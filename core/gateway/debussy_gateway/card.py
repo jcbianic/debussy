@@ -163,6 +163,7 @@ from debussy.card import (
 )
 from debussy.session import Attachment, Told, Tree
 from debussy_gateway.director import Who
+from debussy_gateway.lanes import Route
 
 # A deposited file is shown, never run: opened on its own, an HTML or SVG a session wrote runs no script in the console's origin,
 # where the Director's cookie is sent.
@@ -210,7 +211,7 @@ class CardTalk(BaseModel):
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/cards", tags=["cards"])
+    r = APIRouter(route_class=Route, prefix="/cards", tags=["cards"])
 
     @r.get("", response_model=CardListing)
     def list_cards(
@@ -494,7 +495,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
 def learning_router(bricks: Callable[[], Debussy]) -> APIRouter:
     """`POST /agents/{id}/learn`, the one route of an agent's address that Card serves (ADR 0042, D8): `agent.py` names no brick above Agent."""
-    r = APIRouter(tags=["cards"])
+    r = APIRouter(route_class=Route, tags=["cards"])
 
     @r.post("/agents/{id}/learn", response_model=CardView, status_code=201)
     def learn(id: str, body: Learning, who: Who) -> CardView:

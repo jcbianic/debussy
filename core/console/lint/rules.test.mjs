@@ -129,6 +129,16 @@ test("a :has() whose subject's every child or descendant is styled is refused; a
   }
 });
 
+test("a ::highlight() of no ancestor, or of one every element has, is refused; one under the block that paints it is not", async () => {
+  for (const css of ["::highlight(x) { color: red; }\n", "*::highlight(x) { color: red; }\n", ".a, ::highlight(x) { color: red; }\n",
+    "html ::highlight(x) { color: red; }\n", ":root ::highlight(x) { color: red; }\n", "body > ::highlight(x) { color: red; }\n", "body *::highlight(x) { color: red; }\n"]) {
+    assert.ok((await styleRules("app/assets/css/components/bad.css", css)).includes("selector-disallowed-list"), css);
+  }
+  for (const css of [".source ::highlight(x) { background: none; }\n", ".a ::highlight(x), .b ::highlight(x) { background: none; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/good.css", css), [], css);
+  }
+});
+
 test("a session's page is built by sessionPath alone: a link by its name, in a template or a script, is refused, at the new prefix and at the old", async () => {
   for (const prefix of ["/observability/sessions/", "/sessions/"]) {
     for (const [script, template] of [
@@ -274,6 +284,20 @@ test("a text written in a template of an extension's console layer is refused, i
   assert.deepEqual(await rules("some/debussy_some/console/app/components/Bad.vue", vue("", "<p>Bonjour</p>")), [RAW]);
   assert.deepEqual(await rules("some/debussy_some/console/app/components/Good.vue", vue("const { t } = useI18n();", "<p>{{ t('some.hello') }}</p>")), []);
   assert.deepEqual(await rules("some/debussy_some/console/app/components/Dynamic.vue", vue("const { t } = useI18n(); const k = 'a';", "<p>{{ t(k) }}</p>")), ["@intlify/vue-i18n/no-dynamic-keys"]);
+});
+
+test("a Nuxt UI component named by composition is refused, in the console and in an extension; one named whole is not", async () => {
+  const U = "debussy/u-named-whole";
+  for (const [script, template] of [
+    ["const kind = 'Button';\nconst c = resolveComponent(`U${kind}`);", "<component :is=\"c\" />"],
+    ["const kind = 'Button';", "<component :is=\"'U' + kind\" />"],
+    ["const kind = 'button';", "<component :is=\"`u-${kind}`\" />"],
+  ]) assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue(script, template))).includes(U), `${script} ${template}`);
+  assert.ok((await eslintRules("app/utils/bad.ts", "export const name = (kind: string) => `UButton${kind}`;\n")).includes(U));
+  assert.deepEqual((await eslintRules("layers/card/app/components/card/Good.vue", vue("const c = resolveComponent('UButton');\nconst n = 2;", "<component :is=\"c\" :title=\"`Un ${n}`\" />"))).filter((r) => r === U), []);
+  const installed = new ESLint({ cwd: EXTENSIONS, overrideConfigFile: resolve(ROOT, "eslint.extensions.config.mjs") });
+  const [r] = await installed.lintText(vue("const kind = 'Badge';", "<component :is=\"`U${kind}`\" />"), { filePath: resolve(EXTENSIONS, "some/debussy_some/console/app/components/Bad.vue") });
+  assert.ok(r.messages.some((m) => m.ruleId === U));
 });
 
 test("an unescaped @ in a catalogue is refused, an escaped one passes", async () => {

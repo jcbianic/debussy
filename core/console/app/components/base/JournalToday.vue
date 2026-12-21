@@ -1,20 +1,23 @@
 <script setup lang="ts">
 import type { JournalDigest, JournalOwnerRef } from "~/utils/journal";
 
-const props = defineProps<{ digest: JournalDigest; day: string; now: number; ownerTo?: (owner: string) => string }>();
+const props = defineProps<{ digest: JournalDigest; day: string; clock: () => number; ownerTo?: (owner: string) => string }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const today = computed(() => journalToday(props.digest, props.day));
 const { zone } = useFormat();
 const chip = (o: JournalOwnerRef) => (o.owner.startsWith("card:") ? t("shell.journal.cardRef", { id: o.owner.slice(5) }) : o.name || o.owner.split(":").slice(1).join(":"));
-const since = (iso: string) => journalDuration(Math.max(0, (props.now - Date.parse(iso)) / 1000), tongue.value);
+const since = (iso: string) => journalDuration(Math.max(0, (props.clock() - Date.parse(iso)) / 1000), tongue.value);
+/** What the glance says of time, from the page's clock, drawn again only when it changes: the day's name, and how long each wait has lasted. */
+const title = computed(() => dayLabel(props.day, props.clock(), zone.value, tongue.value));
+const sinceTexts = computed<Record<string, string>>((before) => keepSame(before, Object.fromEntries(today.value.waiting.map((w) => [w.since, since(w.since)]))));
 </script>
 
 <template>
   <section class="journal-today" :aria-label="t('shell.journal.today')" data-test="journal-today">
     <div class="journal-today__grid">
     <header>
-      <span class="journal-today__title">{{ dayLabel(day, now, zone, tongue) }}</span>
+      <span class="journal-today__title">{{ title }}</span>
       <span>{{ t('shell.journal.glance.summary', { lines: t('shell.journal.glance.lines', { n: today.lines }), traces: t('shell.journal.glance.traces', { n: today.traces }) }) }}</span>
     </header>
     <div data-test="journal-today-moved">
@@ -38,7 +41,7 @@ const since = (iso: string) => journalDuration(Math.max(0, (props.now - Date.par
       <b class="num">{{ today.waiting.length }}</b>
       <span v-if="today.waiting.length">{{ t('shell.journal.glance.waiting', { n: today.waiting.length }) }}<template v-if="today.waits"> {{ t('shell.journal.glance.waitsToday', { n: today.waits, duration: journalDuration(today.longest, tongue) }) }}</template></span>
       <span v-else>{{ t('shell.journal.glance.nobody') }}<template v-if="today.waits"> {{ t('shell.journal.glance.waitsToday', { n: today.waits, duration: journalDuration(today.longest, tongue) }) }}</template></span>
-      <p><template v-for="w in today.waiting" :key="`${w.owner}${w.since}`"><NuxtLink v-if="ownerTo?.(w.owner)" :to="ownerTo(w.owner)" :title="`${w.name} : ${w.what.join(', ')}`" data-tone="wait">{{ chip(w) }} <small>{{ t('shell.journal.glance.sinceWhen', { duration: since(w.since) }) }}</small></NuxtLink><span v-else :title="`${w.name} : ${w.what.join(', ')}`" data-tone="wait">{{ chip(w) }} <small>{{ t('shell.journal.glance.sinceWhen', { duration: since(w.since) }) }}</small></span></template></p>
+      <p><template v-for="w in today.waiting" :key="`${w.owner}${w.since}`"><NuxtLink v-if="ownerTo?.(w.owner)" :to="ownerTo(w.owner)" :title="`${w.name} : ${w.what.join(', ')}`" data-tone="wait">{{ chip(w) }} <small>{{ t('shell.journal.glance.sinceWhen', { duration: sinceTexts[w.since] }) }}</small></NuxtLink><span v-else :title="`${w.name} : ${w.what.join(', ')}`" data-tone="wait">{{ chip(w) }} <small>{{ t('shell.journal.glance.sinceWhen', { duration: sinceTexts[w.since] }) }}</small></span></template></p>
     </div>
     </div>
   </section>

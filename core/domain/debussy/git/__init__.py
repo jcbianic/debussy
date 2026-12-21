@@ -55,6 +55,9 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
 
     drafted(root, folder, branch), record(folder, paths, message), pending(folder, branch), busy(folder), dirty(folder), removed(folder), publish(root, folder, branch, title, body, gh)
                                               the instance's draft (ADR 0063 D3 amended, card 331): see draft.py; what `publish` asks of GitHub is github.py's (`open_pull`, `merge_pull`)
+    stamp(folder)                             where a worktree stands, by `stat` alone, no process (its HEAD, its branch's ref, the remote's
+                                              default branch, the packed refs): what the gateway's mark holds of the draft, so that the console
+                                              reads it again when it moves (ADR 0087)
 
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), review.py (a review's body, pure), github.py (`gh`), _process.py (the one launcher of
 `git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure, and a clone's shape), topology.py (that shape's text read, pure), draft.py (the instance's draft: a worktree where the definition's writes wait, and their publication), align.py (the instance's root: what it stands on, and its fast-forward). Nothing else of the core runs `git` or `gh`, nor names a git command to
@@ -66,7 +69,7 @@ anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_
 
 from debussy.git.align import Standing, forward, standing
 from debussy.git.branch import BranchChanges, Ref, branch_changes, claimed
-from debussy.git.draft import Published, armed, busy, dirty, drafted, pending, publish, record, removed
+from debussy.git.draft import Published, armed, busy, dirty, drafted, pending, publish, record, removed, stamp
 from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull, pulled
 from debussy.git.patch import FilePatch, locate
@@ -140,6 +143,7 @@ __all__ = [
     "review_payload",
     "revision",
     "root",
+    "stamp",
     "standing",
     "tagged",
     "tags",

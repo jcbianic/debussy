@@ -11,7 +11,7 @@ const entry = (more: Partial<BoardStewardState> = {}) => ({
   id: "watch", kind: "task", status: "idle", held: 0, pool: 5, post: { function: "x", agent: "board-steward" }, agents: [seat("task-1"), seat("task-2")],
   keepers: [keeper("task-1", [57, 61]), keeper("task-2")], cards: [], ...more,
 }) as unknown as BoardStewardState;
-const base = { kind: "relieve", entry: entry(), stateLabel: "Revue", now: NOW, busy: false, failure: "", reason: "", keeper: "task-1" };
+const base = { kind: "relieve", entry: entry(), stateLabel: "Revue", clock: () => NOW, busy: false, failure: "", reason: "", keeper: "task-1" };
 const text = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 test("nothing is drawn while no confirmation is open", async () => {

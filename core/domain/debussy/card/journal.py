@@ -1553,15 +1553,18 @@ def lines(
     owner (its title), its board as the owner it falls under, its role, weight and tone, and, as its board names its states now, the rank
     of its state in the course and the end that state leads to. A deposit's `file` is read from its row (`held`, by place)."""
     out: list[Read] = []
+    none = Words()  # one for every card whose board and type declare nothing, not one a line
+    ranks: dict[tuple[str, str], dict[str, int]] = {}  # each (board, type)'s states by rank, once, not a list searched a line
     for e in entries:
         c = cards[number(e)]
-        w = words.get((c.board, c.type), Words())
-        out.append(_line(e, c, w, names, held.get(e.id or 0)))
+        w = words.get(k := (c.board, c.type), none)
+        if (r := ranks.get(k)) is None:
+            r = ranks[k] = {s: i for i, s in enumerate(w.states)}
+        out.append(_line(e, c, w, r, names, held.get(e.id or 0)))
     return out
 
 
-def _line(e: Entry, c: CardEntry, w: Words, names: Mapping[str, str], row: Artifact | None) -> Read:
-    states = list(w.states)
+def _line(e: Entry, c: CardEntry, w: Words, ranks: Mapping[str, int], names: Mapping[str, str], row: Artifact | None) -> Read:
     line = Read(
         id=e.id or 0,
         at=e.at,
@@ -1577,9 +1580,10 @@ def _line(e: Entry, c: CardEntry, w: Words, names: Mapping[str, str], row: Artif
         role=_role(e.kind, w),
         state=e.state,
         state_label=w.states.get(e.state, e.state),
-        state_rank=states.index(e.state) if e.state in states else -1,
-        state_ranks=len(states),
+        state_rank=ranks.get(e.state, -1),
+        state_ranks=len(ranks),
         state_end=cast(End, w.ends.get(e.state, "")),
+        files=[],  # given: a list by default is copied deep for each line
     )
     if e.kind == "created":
         line = line.model_copy(update={"files": brief_files(c)})

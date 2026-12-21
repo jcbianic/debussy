@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { watch } from "vue";
 import { mountComposable, tick, startEach } from "../../test/composable.ts";
 import { useNow } from "./useNow.ts";
@@ -38,4 +39,12 @@ test("a hidden page stops the time; shown again, it is set at once", async (t) =
   await tick(0);
   assert.equal(result.value, before + 5000);
   await unmount();
+});
+
+/** The names a component's template reads for the time: `now` drawn there redraws the whole component at each tick. */
+const templateReadsNow = (path: string) => /\bnow\b/.test(readFileSync(new URL(path, import.meta.url), "utf8").split("<template>").slice(1).join("<template>"));
+
+test("the layout and the board, instance and card pages read no clock in their templates: they hand the getter, so a tick redraws none of them", () => {
+  const pages = ["../layouts/default.vue", "../../layers/board/app/pages/boards/[id]/index.vue", "../../layers/instance/app/pages/instance/index.vue", "../../layers/card/app/pages/cards/[id]/index.vue"];
+  assert.deepEqual(pages.filter(templateReadsNow), []);
 });

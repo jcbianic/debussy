@@ -180,6 +180,23 @@ def test_a_file_edited_by_hand_is_shown_beside_the_active_definition_until_the_p
     assert world.boards.file("b").status == "missing" and world.boards.get("b").board.name == "Deux bis"
 
 
+@pytest.mark.parametrize("n", [1, 10])
+def test_at_rest_the_pass_over_the_boards_folder_reads_a_few_rows_and_takes_no_write_lock(world, n):
+    for i in range(n):
+        world.add_board(f"p{i}", "todo", "done")
+    world.boards.sync()
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        with world.ledger.metered() as took:
+            assert world.boards.sync().adopted == []
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    # every file equals its board's definition: the boards and their posts read once each, whatever their number (before: 14, 68 for
+    # ten), and no `BEGIN IMMEDIATE`, which held SQLite's write lock against the CLI's processes for nothing
+    assert took.statements <= 5 and not [x for x in sent if x.startswith("BEGIN")]
+
+
 def test_a_board_is_found_by_its_id_only(world):
     for key in ("x", "Self", ""):
         for read in (world.boards.get, world.boards.rules, world.boards.file):

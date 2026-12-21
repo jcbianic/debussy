@@ -8,7 +8,7 @@ import type { BoardAgentWork as WorkRead, BoardPresence, BoardRecruit } from "..
 defineProps<{
   recruit: BoardRecruit | undefined; presence?: BoardPresence; work: WorkRead | null; board: string; cardTo: (card: { board: string; id: number }) => string; sessionTo: (session: string) => string;
   title: string; conversations: { name: string; title: string; current?: { title: string } | null; cost_usd: number; archived: boolean; outcome: string; working: boolean; due: boolean }[]; session: { id: string; name: string } | null; selected: string; fresh: boolean;
-  now: number; persona: Persona | null; agentTo: string; send?: (text: string, files: File[]) => Promise<unknown>;
+  clock: () => number; persona: Persona | null; agentTo: string; send?: (text: string, files: File[]) => Promise<unknown>;
   context?: string; speech?: string; start?: string;
 }>();
 const open = defineModel<boolean>("open", { required: true });
@@ -25,7 +25,7 @@ const tabs = computed(() => [{ id: "work" as const, label: t("board.agentPanel.w
         <BaseSegmented v-model="tab" :options="tabs" :label="t('board.agentPanel.label')" data-test="agent-tabs" />
         <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="t('board.agentPanel.close')" data-test="agent-close" @click="close" />
       </div>
-      <BoardAgentWork v-if="tab === 'work' && recruit" :recruit="recruit" :presence="presence" :work="work" :board="board" :now="now" :card-to="cardTo" :session-to="sessionTo" @talk="tab = 'talk'" />
+      <BoardAgentWork v-if="tab === 'work' && recruit" :recruit="recruit" :presence="presence" :work="work" :board="board" :now="clock()" :card-to="cardTo" :session-to="sessionTo" @talk="tab = 'talk'" />
       <SessionTalkPane v-else-if="tab === 'talk'" :title="title" :conversations="conversations" :session="session" :selected="selected" :fresh="fresh" :persona="persona" :agent-to="agentTo" :send="send" :files="false" :context="context" :speech="speech" :start="start" @pick="$emit('pick', $event)" @begin="$emit('begin')" @retitled="$emit('retitled')" @dismiss="close" />
     </template>
   </USlideover>

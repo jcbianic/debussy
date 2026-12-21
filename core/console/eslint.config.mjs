@@ -86,6 +86,12 @@ export default withNuxt(
     rules: { "debussy/one-read": "error" },
   },
   {
+    name: "debussy/u-named-whole",
+    files: ["**/*.{ts,vue}"],
+    plugins: { debussy: plugin },
+    rules: { "debussy/u-named-whole": "error" },
+  },
+  {
     name: "debussy/one-composer",
     files: ["**/*.vue"],
     ignores: [COMPOSER_HOME],

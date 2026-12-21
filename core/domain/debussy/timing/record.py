@@ -7,7 +7,6 @@ A line is the aggregate of (minute, kind, name, version): `t` the epoch minute, 
 
 from __future__ import annotations
 
-import asyncio
 import datetime
 import inspect
 import json
@@ -150,6 +149,8 @@ class Recorder:
 
     async def run(self, every: float = 60.0) -> None:
         """The gateway's task: maintain at the start (the days that are late) and each night at 00:05 UTC, flush every `every` seconds."""
+        import asyncio  # here alone: every command of the CLI records through this module, and none runs this loop
+
         await asyncio.to_thread(self.maintain)
         last = cutoff(self._clock())
         while True:

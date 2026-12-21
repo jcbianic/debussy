@@ -6,8 +6,9 @@ Director's badge: a runner's token, a run token, or a Director's login at `join`
     main()                                           `python -m debussy_gateway.door`: listens on DEBUSSY_RUNNERS_ADDRESS and
                                                      DEBUSSY_RUNNERS_PORT with the certificate `debussy start` made under the runtime
 
-It runs beside the gateway, in a process of its own: the ledger is shared by its file, and a wait for an order ends when the ledger moves,
-whoever moved it (`Ledger.mark`)."""
+It runs beside the gateway, in a process of its own: the ledger is shared by its file, and a wait for an order ends when the mark moves,
+whoever moved it (`Debussy.mark`: the ledger's, and the instance's files the console's shell reads, whose move ends a wait that then
+waits again, ADR 0087 amended)."""
 
 from __future__ import annotations
 
@@ -23,13 +24,13 @@ from debussy.build import Debussy
 from debussy.kernel.director import Directors
 from debussy.kernel.settings import Settings
 from debussy_gateway import changes, cli, runners
-from debussy_gateway.app import lazily, translate
+from debussy_gateway.app import lazily, serve, translate
 
 
 def create_door(debussy: Debussy | None = None, *, directors: Directors | None = None, watch_every: float = 1.0) -> FastAPI:
-    """The door. `directors`: the logins `join` checks. `watch_every`: how often the ledger's mark is read, which ends a wait for an order."""
+    """The door. `directors`: the logins `join` checks. `watch_every`: how often the mark is read (`Debussy.mark`), which ends a wait for an order."""
     bricks = lazily(debussy)
-    watch = changes.Watch(lambda: bricks().mark())
+    watch = changes.Watch(lambda wait: bricks().mark(wait))
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -50,13 +51,11 @@ def create_door(debussy: Debussy | None = None, *, directors: Directors | None =
     return app
 
 
-def main() -> None:
-    import uvicorn
-
+def main() -> None:  # `python -m debussy_gateway.door`
     logging.basicConfig(level=logging.INFO)
     settings = Settings.from_env()
     tls = settings.runtime / "runners" / "tls"
-    uvicorn.run(
+    serve(
         create_door(directors=settings.directors),
         host=os.environ["DEBUSSY_RUNNERS_ADDRESS"],
         port=int(os.environ["DEBUSSY_RUNNERS_PORT"]),

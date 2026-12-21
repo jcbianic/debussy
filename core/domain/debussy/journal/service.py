@@ -47,8 +47,9 @@ class Reader(Protocol):
 
     def read(self, entries: Sequence[Entry]) -> list[Line]: ...
 
-    # And, when the owners it reads can be waited on, a `waits(owners, since, until) -> list[Wait]`: the waits on those owners (`ALL`: every
-    # owner of its kind) that overlap [`since`, `until`) or are open now, which the digest passes on as they are.
+    # And, when the owners it reads can be waited on, a `waits(owners, since, until, moved) -> list[Wait]`: the waits on those owners (`ALL`:
+    # every owner of its kind) that overlap [`since`, `until`) or are open now, which the digest passes on as they are; `moved`, those of
+    # its owners that have a line in the window, which the digest has read: the reader does not read them again.
 
 
 class Journal:
@@ -196,12 +197,13 @@ class Journal:
                 owners=owners, owner_kinds=whole, kinds=(), state="", actor=None, before=0, after=0, since=start, until=end, limit=1 << 30
             )
         lines = self._read(entries)
+        moved = {e.owner for e in entries}
         waits: list[Wait] = []
         for r in self._readers:
             if (waiting := getattr(r, "waits", None)) is None:
                 continue
             mine: Iterable[str] | Every = ALL if r.kind in whole else [o for o in owners if o.partition(":")[0] == r.kind]
-            waits += waiting(mine, start, end)
+            waits += waiting(mine, start, end, {o for o in moved if o.partition(":")[0] == r.kind})
         with self._lock:
             earlier = self._store.before({x.owner for x in lines} | {w.owner for w in waits}, start)
         return compute(lines, {x.owner: x for x in self._read(list(earlier.values()))}, waits, names, now)

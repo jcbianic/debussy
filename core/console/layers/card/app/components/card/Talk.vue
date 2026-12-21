@@ -7,7 +7,7 @@ import type { CardAnswers, CardDetail, CardReply } from "../../utils/cards";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
-  detail: CardDetail; now: number; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
+  detail: CardDetail; clock: () => number; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string; replying?: boolean; replyFailure?: string; answering?: boolean; answerFailure?: string;
 }>();
 const emit = defineEmits<{ want: [parties: string[]]; session: [key: string]; tab: [id: string]; tell: []; reply: [r: CardReply]; answer: [a: CardAnswers] }>();
@@ -47,7 +47,7 @@ const treePair = computed({
 });
 const at = defineModel<number | null>("at", { default: null });
 watch(talkView, (v) => { if (v !== "relations") at.value = null; });
-const end = computed(() => (props.relations ? Math.max(Date.parse(props.relations.end), props.relations.live ? props.now : 0) : 0));
+const end = computed(() => (props.relations ? Math.max(Date.parse(props.relations.end), props.relations.live ? props.clock() : 0) : 0));
 const relationsAtTime = computed(() => (props.relations && at.value !== null ? cardRelationsAt(props.relations, at.value, centre.value) : props.relations));
 const seen = computed(() => {
   if (at.value === null || !props.instruments) return props.instruments;
@@ -55,7 +55,7 @@ const seen = computed(() => {
   return Object.fromEntries(Object.entries(props.instruments).map(([k, v]) => [k, cardInstrumentsAt(v, when)]));
 });
 const readingNote = computed(() => (at.value === null ? "" : t("card.talk.readingAt", { time: cardClock(at.value, zone.value) })));
-const exchange = computed(() => (relationsAtTime.value && picked.value && picked.value !== centre.value ? cardExchangeView(relationsAtTime.value, centre.value, picked.value, zone.value, props.now, tongue.value) : null));
+const exchange = computed(() => (relationsAtTime.value && picked.value && picked.value !== centre.value ? cardExchangeView(relationsAtTime.value, centre.value, picked.value, zone.value, props.clock(), tongue.value) : null));
 const stepExchange = (by: number) => { if (relationsAtTime.value && picked.value) picked.value = cardRelationsStep(relationsAtTime.value, centre.value, picked.value, by) ?? picked.value; };
 const recentre = (key: string) => {
   if (!props.relations) return;
@@ -117,8 +117,8 @@ const canCentre = computed(() => !!picked.value && picked.value !== DIRECTOR && 
     </div>
   </template>
   <template v-else-if="talkView === 'tree' && detail.handler">
-    <SessionTreeView v-if="family" v-model:pair="treePair" :tree="family" :now="now" inline @enter="enterSession" />
+    <SessionTreeView v-if="family" v-model:pair="treePair" :tree="family" :clock="clock" inline @enter="enterSession" />
     <BaseEmpty v-else>{{ t("card.talk.readingTree") }}</BaseEmpty>
   </template>
-  <CardTalkAsks v-else v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" :detail="detail" :now="now" :telling="telling ?? false" :told="told ?? ''" :replying="replying ?? false" :reply-failure="replyFailure ?? ''" :answering="answering ?? false" :answer-failure="answerFailure ?? ''" @tell="emit('tell')" @reply="(r) => emit('reply', r)" @answer="(a) => emit('answer', a)" />
+  <CardTalkAsks v-else v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" :detail="detail" :clock="clock" :telling="telling ?? false" :told="told ?? ''" :replying="replying ?? false" :reply-failure="replyFailure ?? ''" :answering="answering ?? false" :answer-failure="answerFailure ?? ''" @tell="emit('tell')" @reply="(r) => emit('reply', r)" @answer="(a) => emit('answer', a)" />
 </template>

@@ -21,7 +21,8 @@ from debussy.kernel.media import Media, read_text
 from debussy.kernel.period import BUCKET_S, PERIODS, SPAN_S, STEP, checked_period, slot
 from debussy.kernel.process import PROC, _state_in, runs
 from debussy.kernel.settings import Settings, checkout
-from debussy.kernel.sqlite import PAIRS, Ledger, _statements, pairs
+from debussy.kernel.sqlite import PAIRS, Ledger, Settled, _statements, pairs
+from debussy.kernel.stamp import stat_stamp
 from debussy.kernel.text import TITLE_MAX, duration, opening_title
 
 
@@ -267,6 +268,25 @@ def test_the_mark_moves_when_a_commit_reaches_the_file_from_this_connection_or_a
     with pytest.raises(sqlite3.IntegrityError), there.transaction():
         there.add(None)
     assert here.mark() == theirs, "a rolled-back transaction leaves it where it was"
+
+
+def test_a_step_settled_runs_again_only_once_the_mark_moved_or_after_a_refusal():
+    at = ["1.0"]
+    step = Settled(lambda: at[0])
+    assert step.due() == "1.0", "a step never run is due"
+    step.ran("1.0")
+    assert step.due() is None, "nothing was written since it ran whole"
+    at[0] = "1.1"
+    first = step.due()
+    assert first == "1.1"
+    at[0] = "1.2"  # a commit lands while it runs: read before its reads, the mark it settles at is behind
+    step.ran(first)
+    assert step.due() == "1.2"
+    step.refused()  # an act refused by what the ledger does not say (the pause)
+    step.ran("1.2")
+    assert step.due() == "1.2", "a refused run is not settled: the next pass runs it again"
+    step.ran("1.2")
+    assert step.due() is None, "the next run, refused nothing, settles"
 
 
 def test_a_transaction_keeps_all_or_nothing():
@@ -641,6 +661,35 @@ def test_the_mark_is_the_writer_s_inside_and_outside_reading(tmp_path):
     assert after != before and ledger.mark() == after
 
 
+def test_a_mark_asked_at_once_is_the_writer_s_when_the_lock_is_free_and_none_while_another_thread_holds_it(tmp_path):
+    import threading
+
+    ledger = _scratch(tmp_path)
+    with ledger.transaction():
+        ledger.db.execute("INSERT INTO t VALUES (1)")
+    with ledger.reading():
+        assert ledger.mark(wait=False) == ledger.mark(), "the same mark, the writer's, as a wait would read"
+    held, release = threading.Event(), threading.Event()
+
+    def hold():
+        with ledger.lock:
+            held.set()
+            release.wait(5)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait(5)
+    try:
+        with ledger.metered() as took:
+            assert ledger.mark(wait=False) is None, "the lock is busy: no wait"
+        assert took.taken == 0 and took.statements == 0
+    finally:
+        release.set()
+        t.join()
+    with ledger.lock:
+        assert ledger.mark(wait=False) is not None, "the thread that holds it reads it"
+
+
 def test_the_version_is_read_apart_while_the_lock_is_held(tmp_path):
     import threading
 
@@ -766,3 +815,36 @@ def test_a_group_s_members_are_read_from_proc_by_their_state_whatever_their_name
     assert runs(g, _proc(tmp_path / "r", *zombies, f"103 (python3) S 1 {g} 0"))
     assert runs(g, _proc(tmp_path / "none", f"100 (other) R 1 {g + 1} 0"))  # none of the group seen: another namespace's /proc
     assert runs(g, tmp_path / "missing")  # no /proc (macOS): the group being there is all that is known
+
+
+def test_a_view_builds_its_validator_and_serializer_on_first_use():
+    """A command uses a handful of the domain's views: none pays at import for the others' validators and serializers (defer_build)."""
+    from debussy.kernel.views import View
+
+    class Probe(View):
+        n: int = 0
+        label: str = ""
+
+    assert not Probe.__pydantic_complete__
+    assert Probe.model_validate({"n": 1}).model_dump() == {"n": 1, "label": ""}
+    assert Probe.__pydantic_complete__
+    assert Probe.model_json_schema(mode="serialization")["required"] == ["n", "label"]  # every field said, as before
+
+
+def test_a_stamp_moves_with_a_file_or_an_entry_and_one_entry_that_does_not_stat_blinds_it_to_none_other(tmp_path):
+    """What the gateway's mark adds of the instance's files (ADR 0087, amended): an entry that does not stat (a dangling link, a file
+    gone while the folder was read) says so, and the folder's other entries still move the stamp."""
+    folder, file = tmp_path / "boards", tmp_path / "debussy.toml"
+    folder.mkdir()
+    (folder / "lost.toml").symlink_to(tmp_path / "nowhere")
+    before = stat_stamp([file], [folder])
+    assert stat_stamp([file], [folder]) == before and len(before) == 12
+    file.write_text("x")
+    assert stat_stamp([file], [folder]) != before
+    before = stat_stamp([file], [folder])
+    (folder / "x.toml").write_text("")
+    assert stat_stamp([file], [folder]) != before
+    before = stat_stamp([file], [folder])
+    (folder / "x.toml").write_text("[board]")
+    assert stat_stamp([file], [folder]) != before
+    assert stat_stamp([file], [folder], known=("cast", 1)) != stat_stamp([file], [folder], known=("cast", 2))

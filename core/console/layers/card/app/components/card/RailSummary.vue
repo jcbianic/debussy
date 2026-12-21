@@ -3,7 +3,7 @@ import type { CardDetail, CardLinkState } from "../../utils/cards";
 
 const { t } = useI18n();
 const tongue = useTongue();
-const props = defineProps<{ detail: CardDetail; links: Readonly<Record<number, CardLinkState>>; now: number }>();
+const props = defineProps<{ detail: CardDetail; links: Readonly<Record<number, CardLinkState>>; clock: () => number }>();
 const emit = defineEmits<{ open: [tab: string]; decide: [] }>();
 function act() {
   emit("open", action.value!.tab!);
@@ -14,9 +14,11 @@ const title = computed(() => activity.value.label || props.detail.card.state);
 const sub = computed(() => tileAwaitedText(props.detail, tongue.value) || props.detail.activity.failure || tileWait(props.detail.activity, tongue.value) || props.detail.activity.progress);
 const jobs = computed(() => props.detail.activity.jobs.map((j) => ({
   job: j,
-  text: j.started_at ? jobTimes(j, props.now, tongue.value) : t("card.rail.jobs.queued", { place: j.place, span: jobSpan(j, props.now, tongue.value) }),
-  long: jobLong(j, props.now) || undefined,
+  text: j.started_at ? jobTimes(j, props.clock(), tongue.value) : t("card.rail.jobs.queued", { place: j.place, span: jobSpan(j, props.clock(), tongue.value) }),
+  long: jobLong(j, props.clock()) || undefined,
 })));
+// The times it says, from the page's clock in computeds: a tick redraws the summary only when a word changes.
+const since = computed(() => (props.detail.activity.since ? tileSince(props.detail.activity, props.clock(), tongue.value) : ""));
 const action = computed(() => cardRailAction(props.detail, props.links, tongue.value));
 const course = computed(() => cardRailCourse(props.detail.course));
 const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
@@ -26,7 +28,7 @@ const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
   <section class="rail-summary" :data-word="detail.activity.word" :aria-label="t('card.rail.where')" data-test="rail-summary">
     <p class="rail-summary__title" data-test="rail-activity">
       <UIcon :name="activity.icon" class="icon-s" /><b>{{ title }}</b>
-      <small v-if="detail.activity.since">{{ tileSince(detail.activity, now, tongue) }}</small>
+      <small v-if="detail.activity.since">{{ since }}</small>
     </p>
     <p v-if="sub" class="rail-summary__sub" data-test="rail-sub">{{ sub }}</p>
     <p v-if="detail.card.learns" class="rail-summary__sub" data-test="card-learns">

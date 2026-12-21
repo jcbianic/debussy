@@ -1,9 +1,12 @@
 """`/changes` (ADR 0087): the console is told when the ledger moved, by a stream, and what moved is not said."""
 
 import asyncio
+import threading
 
 from debussy.card import NewCard
-from debussy_gateway.changes import Watch, stream
+from debussy.kernel import director as kernel
+from debussy.kernel.director import Directors
+from debussy_gateway.changes import MARK, Watch, stream
 
 
 def test_the_watch_moves_when_the_ledger_has_a_commit_and_stays_when_nothing_is_written(world):
@@ -14,11 +17,30 @@ def test_the_watch_moves_when_the_ledger_has_a_commit_and_stays_when_nothing_is_
         assert first and not await watch.moved(0.05), "nothing written: it stays"
         world.cards.create(NewCard(title="Une carte", board="b"))
         waiting = asyncio.create_task(watch.moved(5))
+        await asyncio.sleep(0)  # it waits already, as a stream does: the read below, in the loop, awaits nothing
         await watch.read()
         assert await waiting and watch.now != first
 
     world.define("b", '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n')
     asyncio.run(run())
+
+
+def test_the_watch_reads_the_mark_in_the_loop_while_the_lock_is_free_and_waits_for_it_in_a_thread_while_it_is_held():
+    held, asked = [False], []
+
+    def mark(wait: bool) -> str | None:
+        asked.append(("waits" if wait else "at once", "loop" if threading.current_thread() is threading.main_thread() else "thread"))
+        return None if held[0] and not wait else "1.0"
+
+    async def run() -> None:
+        watch = Watch(mark)
+        await watch.read()  # the first opens the ledger
+        await watch.read()
+        held[0] = True
+        await watch.read()
+
+    asyncio.run(run())
+    assert asked == [("waits", "thread"), ("at once", "loop"), ("at once", "loop"), ("waits", "thread")]
 
 
 def test_a_watch_born_of_another_start_is_another_mark_on_the_same_ledger(world):
@@ -60,3 +82,31 @@ def test_the_gateway_serves_the_stream_as_events(gateway):
         lines = r.iter_lines()
         assert next(lines) == "retry: 2000"
         assert next(line for line in lines if line).startswith("data: ")
+
+
+def test_a_read_says_the_mark_it_was_read_at_the_one_the_stream_sends_and_none_without_a_watch(world, gateway, client):
+    world.define("b", '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n')
+    with gateway(watch_every=0.05) as watched:
+        with watched.stream("GET", "/changes") as r:
+            mark = next(line for line in r.iter_lines() if line.startswith("data: ")).removeprefix("data: ")
+        assert watched.get("/cards/counts").headers[MARK] == mark, "the console's first mark is no move when it is this one"
+        wrote = watched.post("/cards", json={"title": "Une carte", "board": "b"})
+        assert wrote.status_code == 201 and MARK not in wrote.headers, "a write is no read"
+    assert MARK not in client.get("/cards/counts").headers, "no mark read yet: none said"
+
+
+def test_the_mark_is_said_to_a_caller_the_door_knew_never_past_it(world, gateway, tmp_path, monkeypatch):
+    monkeypatch.setattr(kernel, "SCRYPT", (2**4, 8, 1))
+    (tmp_path / "director").mkdir()
+    (tmp_path / "director" / "director.key").write_text("la-cle\n")
+    directors = Directors(tmp_path / "director")
+    directors.found("jc", "JC", "un mot de passe assez long")
+    with gateway(directors=directors, watch_every=0.05) as door:
+        assert door.post("/director", json={"login": "jc", "password": "un mot de passe assez long"}).status_code == 204
+        with door.stream("GET", "/changes") as r:
+            mark = next(line for line in r.iter_lines() if line.startswith("data: ")).removeprefix("data: ")
+        assert door.get("/cards/counts").headers[MARK] == mark == door.get("/health").headers[MARK]
+        door.cookies.clear()  # the badge gone, the mark is still read
+        refused, open_ = door.get("/cards/counts"), door.get("/health")
+        assert refused.status_code == 401 and MARK not in refused.headers, "/changes is behind the door: its mark too"
+        assert open_.status_code == 200 and MARK not in open_.headers, "an open route answered without a badge says none"

@@ -6,7 +6,7 @@ export const cardDiffKey = (card: string, pull = 0) => `card-diff-${card}${pull 
 
 export function useCardDiffRead(card: () => string, pull: () => number = () => 0) {
   const api = useCardsApi();
-  const { data: detail, ready, refresh: reread } = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
+  const { data: detail, ready, refresh: reread } = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card], fresh: true });
   /** What the card is now, as far as the Diff is concerned: a run that ended, a cost that came in, a journal that grew move it; a validation of a walkthrough's step (a line `walk`) does not, it changes nothing of the branch. */
   const moved = computed(() => (detail.value ? JSON.stringify([detail.value.activity.word, detail.value.activity.active, detail.value.activity.cost_usd, detail.value.journal.filter((l) => l.kind !== "walk").length]) : ""));
   const { data, error, status, refresh } = useRead(() => cardDiffKey(card(), pull()), async () => { await ready; const at = moved.value; return { diff: await api.diff(card(), pull()), at }; }, { server: false });

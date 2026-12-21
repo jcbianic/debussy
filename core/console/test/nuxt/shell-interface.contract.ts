@@ -50,7 +50,7 @@ type _BaseComposerProps = Expect<Equal<Props<typeof BaseComposer>, { placeholder
 type _usePolledRead = Expect<Equal<typeof usePolledRead, <T, D = undefined>(
   key: MaybeRefOrGetter<string>,
   fetch: () => Promise<T>,
-  o?: { watch?: WatchSource[]; ms?: number; when?: (data: T | D | undefined) => boolean; during?: () => boolean; outside?: boolean; default?: () => D },
+  o?: { watch?: WatchSource[]; ms?: number; when?: (data: T | D | undefined) => boolean; during?: () => boolean; outside?: boolean; fresh?: boolean; default?: () => D },
 ) => { data: Ref<T | D>; error: Ref<NuxtError<unknown> | undefined>; refresh: (opts?: AsyncDataExecuteOptions) => Promise<void>; ready: Promise<undefined> }>>;
 type _useGateway = Expect<Equal<ReturnType<typeof useGateway>, typeof $fetch>>;
 type _useAct = Expect<Equal<ReturnType<typeof useAct>, { busy: Ref<boolean>; failure: Ref<string>; run: (fn: () => Promise<unknown>) => Promise<boolean> }>>;

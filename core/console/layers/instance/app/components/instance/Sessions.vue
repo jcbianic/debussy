@@ -3,12 +3,13 @@
 // width. A new one starts with the instance's brief, then what the Director writes here (optional), and the page opens it.
 import type { InstanceSession } from "../../utils/instance";
 
-withDefaults(defineProps<{ sessions: readonly InstanceSession[]; busy: boolean; failure: string; now: number; evolve?: boolean }>(), { evolve: false });   // `evolve`: the instance has a board of its own to receive a request (ADR 0101)
+const props = withDefaults(defineProps<{ sessions: readonly InstanceSession[]; busy: boolean; failure: string; clock: () => number; evolve?: boolean }>(), { evolve: false });   // `evolve`: the instance has a board of its own to receive a request (ADR 0101)
 const draft = defineModel<string>({ required: true });
 const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ start: []; evolve: [] }>();
 const { t } = useI18n();
 const { ago } = useFormat();
+const ages = computed<string[]>((before) => keepSame(before, props.sessions.map((s) => ago(s.ended_at ?? s.started_at, props.clock()))));   // from the page's clock: a tick redraws only an age it changed
 </script>
 
 <template>
@@ -18,10 +19,10 @@ const { ago } = useFormat();
     </header>
     <p v-if="!sessions.length" class="instance-panel__text">{{ t("instance.sessions.text") }}</p>
     <ul v-else class="instance-sessions">
-      <li v-for="s in sessions" :key="s.id" data-test="instance-session-row">
+      <li v-for="(s, i) in sessions" :key="s.id" data-test="instance-session-row">
         <NuxtLink :to="sessionPath(s)" class="instance-sessions__link">
           <b>{{ s.title || s.name }}</b>
-          <span class="instance-sessions__meta"><span class="mono">{{ s.name }}</span> · {{ ago(s.ended_at ?? s.started_at, now) }}<template v-if="s.pending"> · {{ t("instance.sessions.pending", { n: s.pending }) }}</template></span>
+          <span class="instance-sessions__meta"><span class="mono">{{ s.name }}</span> · {{ ages[i] }}<template v-if="s.pending"> · {{ t("instance.sessions.pending", { n: s.pending }) }}</template></span>
         </NuxtLink>
         <BasePill :tone="s.status === 'running' || s.status === 'starting' ? 'active' : s.status === 'failed' || s.status === 'lost' ? 'bad' : undefined" outline>{{ s.status }}</BasePill>
       </li>

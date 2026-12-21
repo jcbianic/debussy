@@ -40,7 +40,8 @@ export default defineNuxtConfig({
     detectBrowserLanguage: false,
     defaultLocale: "fr",
     locales: [{ code: "fr", language: "fr", name: "Français", file: "fr.json" }, { code: "en", language: "en", name: "English", file: "en.json" }],
-    experimental: { typedOptionsAndMessages: "default" },
+    // A catalogue's address carries the hash of every layer's catalogues: a browser keeps it a year instead of asking it again every 10 s.
+    experimental: { typedOptionsAndMessages: "default", httpCacheDuration: 31536000 },
   },
   css: ["~/assets/css/main.css"],
   // Dark for whoever has chosen nothing (color-mode remembers a choice, « Auto » included, in localStorage, and keeps it).
@@ -49,11 +50,23 @@ export default defineNuxtConfig({
   runtimeConfig: { coreUrl: "http://127.0.0.1:3151" },   // NUXT_CORE_URL sets it when the console runs: a build serves any gateway
   routeRules: { "/": { ssr: false } },
   spaLoadingTemplate: curtainTemplate,
-  experimental: { spaLoadingTemplateLocation: "body" },
-  hooks: { "build:before": writeCurtainTemplate },
+  // Nothing is fetched on speculation: a link loads its page when the pointer or the focus comes to it, not as soon as it is seen (the
+  // sidebar links to every page, so each load would fetch and evaluate them all), and the first bytes carry no `<link rel=prefetch>` of
+  // the chunks a page might import one day.
+  experimental: { spaLoadingTemplateLocation: "body", defaults: { nuxtLink: { prefetchOn: { visibility: false, interaction: true } } } },
+  hooks: {
+    "build:before": writeCurtainTemplate,
+    "build:manifest": (manifest) => { for (const chunk of Object.values(manifest)) chunk.prefetch = false; },
+  },
   // Où le build est écrit : .output par défaut ; à côté (.output-next) quand une mise à jour construit la prochaine console pendant que
   // celle-ci sert, puis la met à sa place (core/cli/debussy_cli/stack.py, next_console_steps et switch_console).
-  nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" } },
+  // The assets are compressed once, at the build (brotli at its best, and gzip), and served so to a browser that accepts it: entry.css
+  // weighs 843 KB raw, 86 KB in brotli. Nothing is compressed per answer here, so serving one costs what serving the raw file did.
+  nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" }, compressPublicAssets: { gzip: true, brotli: true } },
+  // Tailwind emits the theme of the Nuxt UI components the sources name (`UButton`, `<UPopover>`, every layer's, the extensions' too) and
+  // of those they draw, not of all 125: 177 KB of utilities become 60, and every restyle matches fewer rules. A component is thus named
+  // whole in the sources, never composed (`U${kind}`): ESLint's `debussy/u-named-whole`.
+  ui: { experimental: { componentDetection: true } },
   icon: {
     // Not under /api: all of /api/** is relayed to the gateway, which serves no icons.
     localApiEndpoint: "/_nuxt_icon",
@@ -64,7 +77,10 @@ export default defineNuxtConfig({
     customCollections: [{ prefix: "debussy", dir: "./app/assets/icons" }],
   },
   // The styles name their fonts in --sk-font-* tokens, never in a font-family the module would find: each family is declared globally.
+  // Only the subsets French and English write (latin, and latin-ext for the names they quote): no face for Cyrillic, Greek or Vietnamese,
+  // which the console never writes; a text in those scripts is drawn in the system's face.
   fonts: {
+    defaults: { subsets: ["latin", "latin-ext"] },
     families: [
       { name: "Schibsted Grotesk", provider: "google", global: true, weights: [400, 500, 600, 700] },
       { name: "JetBrains Mono", provider: "google", global: true, weights: [400, 500, 600] },

@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "./tile.ts";
-import { columnsNeed, splitFolded, tileFolded, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileOut, tileFaces, tileSince, tileSpan, tileTime, tileWait, quotaTurns } from "./tile.ts";
+import { columnsNeed, splitFolded, tileFolded, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileOut, tileFaces, tileSince, tileSpan, tileTime, tileWait, quotaTurns, spanAt } from "./tile.ts";
+import { ago } from "./format.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [] };
@@ -23,20 +24,36 @@ const LINE: PlacedCard["waiting"][number] = {
   id: 14, kind: "question", label: "Question au Directeur", by: "director", actor: "session-1", actor_name: "Schubert", agent: "", has_face: false, at: "2026-11-09T11:50:00Z", text: "Une page ou deux ?", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }],
 };
 
+test("a span is worded at spanAt as at the clock, and spanAt moves only when the words do: a second, a minute, an hour, then a day", () => {
+  const start = "2026-11-09T12:00:00Z";
+  const from = Date.parse(start);
+  const words = (now: number) => `${tileSpan(start, null, now, FR_TONGUE)} ${ago(start, now, FR_TONGUE)}`;
+  const steps = [...Array.from({ length: 400 }, (_, i) => from - 2000 + i * 250), ...Array.from({ length: 400 }, (_, i) => from + 3500_000 + i * 997), ...Array.from({ length: 300 }, (_, i) => from + 86_000_000 + i * 4999)];
+  let last = { at: NaN, said: "" };
+  for (const now of steps) {
+    const at = spanAt(start, now);
+    assert.ok(at <= now, `${now}`);
+    assert.equal(words(at), words(now), `${now}`);
+    if (now - from >= 60_000) assert.equal(at === last.at, words(now) === last.said, `${now}`);   // under a minute, every second is the clock's own
+    last = { at, said: words(now) };
+  }
+  assert.equal(spanAt("x", from), 0);
+});
+
 test("the lines that wait for the Director's answer are named after the decisions, and a card may await a line alone", () => {
   const x = (label: string) => ({ id: label, label, on: [], by: "director", options: [] });
   assert.equal(tileAwaitedText({ awaited: [x("Verdict de cadrage")], waiting: [LINE] }, FR_TONGUE), "attend : Verdict de cadrage, Question au Directeur");
   assert.equal(tileAwaitedText({ awaited: [], waiting: [LINE] }, FR_TONGUE), "attend : Question au Directeur");
-  assert.deepEqual(tileMessage(on({ word: "asks" }, [], [LINE]), NOW, FR_TONGUE), { kind: "asks", text: "attend : Question au Directeur", when: "" });
+  assert.deepEqual(tileMessage(on({ word: "asks" }, [], [LINE]), () => NOW, FR_TONGUE), { kind: "asks", text: "attend : Question au Directeur", when: "" });
   const verdict = x("Verdict de cadrage");
-  assert.equal(tileMessage(on({ word: "asks" }, [verdict], [LINE]), NOW, FR_TONGUE)?.text, "attend : Question au Directeur");
+  assert.equal(tileMessage(on({ word: "asks" }, [verdict], [LINE]), () => NOW, FR_TONGUE)?.text, "attend : Question au Directeur");
 });
 
 test("a card put aside says so, with its reason when it has one", () => {
   const aside = { word: "paused" as const, since: "2026-11-09T11:00:00Z" };
   assert.equal(tileBand({ ...QUIET, ...aside }, undefined, FR_TONGUE), "Gelée");
-  assert.equal(tileMessage(on({ ...aside, paused_reason: "le temps de réfléchir" }), NOW, FR_TONGUE)?.text, "Gelée : le temps de réfléchir");
-  assert.match(tileMessage(on(aside), NOW, FR_TONGUE)!.text, /aucun agent ne tourne dessus/);
+  assert.equal(tileMessage(on({ ...aside, paused_reason: "le temps de réfléchir" }), () => NOW, FR_TONGUE)?.text, "Gelée : le temps de réfléchir");
+  assert.match(tileMessage(on(aside), () => NOW, FR_TONGUE)!.text, /aucun agent ne tourne dessus/);
   assert.equal(tileSince({ ...QUIET, ...aside }, NOW, FR_TONGUE), "depuis 1 h");
 });
 
@@ -72,53 +89,53 @@ test("what its sessions cost, « — » when it owns none", () => {
 test("a tile says one thing under its title, by the card's activity", () => {
   const verdict = { id: "framing", label: "Verdict de cadrage", on: [], by: "director", options: [] };
   const look = { id: "check", label: "Vérification", on: [], by: "", options: [] };
-  assert.deepEqual(tileMessage(on({ word: "awaits" }, [verdict]), NOW, FR_TONGUE), { kind: "awaits", text: "attend : Verdict de cadrage", when: "" });
-  assert.deepEqual(tileMessage(on({ word: "asks" }), NOW, FR_TONGUE)?.kind, "asks");
-  assert.equal(tileMessage(on({ word: "asks" }), NOW, FR_TONGUE)!.text, "attend : les réponses à un questionnaire");
-  assert.equal(tileMessage(on({ word: "failed" }), NOW, FR_TONGUE)?.kind, "failed");
-  assert.equal(tileMessage(on({ word: "queued" }), NOW, FR_TONGUE), null);   // a queued card with no wait and no place says nothing: never « capacité pleine »
-  assert.match(tileMessage(on({ word: "unstarted" }), NOW, FR_TONGUE)!.text, /n'a pas démarré/);
-  assert.deepEqual(tileMessage(on({ word: "running", progress: "Plan validé", progress_at: "2026-11-09T11:55:00Z" }), NOW, FR_TONGUE),
+  assert.deepEqual(tileMessage(on({ word: "awaits" }, [verdict]), () => NOW, FR_TONGUE), { kind: "awaits", text: "attend : Verdict de cadrage", when: "" });
+  assert.deepEqual(tileMessage(on({ word: "asks" }), () => NOW, FR_TONGUE)?.kind, "asks");
+  assert.equal(tileMessage(on({ word: "asks" }), () => NOW, FR_TONGUE)!.text, "attend : les réponses à un questionnaire");
+  assert.equal(tileMessage(on({ word: "failed" }), () => NOW, FR_TONGUE)?.kind, "failed");
+  assert.equal(tileMessage(on({ word: "queued" }), () => NOW, FR_TONGUE), null);   // a queued card with no wait and no place says nothing: never « capacité pleine »
+  assert.match(tileMessage(on({ word: "unstarted" }), () => NOW, FR_TONGUE)!.text, /n'a pas démarré/);
+  assert.deepEqual(tileMessage(on({ word: "running", progress: "Plan validé", progress_at: "2026-11-09T11:55:00Z" }), () => NOW, FR_TONGUE),
     { kind: "progress", text: "Plan validé", when: "avancement · il y a 5 min" });
-  assert.equal(tileMessage(on({ word: "idle", progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), NOW, FR_TONGUE)?.kind, "stale");
-  assert.deepEqual(tileMessage(on({ word: "running" }, [look]), NOW, FR_TONGUE), { kind: "quiet", text: "attend : Vérification", when: "" });
-  assert.equal(tileMessage(on({ word: "manual" }), NOW, FR_TONGUE), null);
+  assert.equal(tileMessage(on({ word: "idle", progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), () => NOW, FR_TONGUE)?.kind, "stale");
+  assert.deepEqual(tileMessage(on({ word: "running" }, [look]), () => NOW, FR_TONGUE), { kind: "quiet", text: "attend : Vérification", when: "" });
+  assert.equal(tileMessage(on({ word: "manual" }), () => NOW, FR_TONGUE), null);
 });
 
 test("an idle card that owes a deposit says what its handler must deposit, before any progress", () => {
   const owes = { word: "idle" as const, waits_for: "handler", waits_on: "redéposer « Le cadrage » (antérieur aux réponses)" };
-  assert.deepEqual(tileMessage(on(owes), NOW, FR_TONGUE), { kind: "quiet", text: "Son handler doit redéposer « Le cadrage » (antérieur aux réponses)", when: "" });
-  assert.equal(tileMessage(on({ ...owes, progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), NOW, FR_TONGUE)?.kind, "quiet");
-  assert.equal(tileMessage(on({ word: "idle", progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), NOW, FR_TONGUE)?.kind, "stale");
-  assert.equal(tileMessage(on({ word: "idle" }), NOW, FR_TONGUE), null);
+  assert.deepEqual(tileMessage(on(owes), () => NOW, FR_TONGUE), { kind: "quiet", text: "Son handler doit redéposer « Le cadrage » (antérieur aux réponses)", when: "" });
+  assert.equal(tileMessage(on({ ...owes, progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), () => NOW, FR_TONGUE)?.kind, "quiet");   // the debt comes before the last progress
+  assert.equal(tileMessage(on({ word: "idle", progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), () => NOW, FR_TONGUE)?.kind, "stale");   // idle without a wait: as before
+  assert.equal(tileMessage(on({ word: "idle" }), () => NOW, FR_TONGUE), null);
   const verdict = { id: "framing", label: "Verdict de cadrage", on: [], by: "director", options: [] };
-  assert.equal(tileMessage(on({ word: "awaits", waits_for: "director", waits_on: "x" }, [verdict]), NOW, FR_TONGUE)?.text, "attend : Verdict de cadrage");
+  assert.equal(tileMessage(on({ word: "awaits", waits_for: "director", waits_on: "x" }, [verdict]), () => NOW, FR_TONGUE)?.text, "attend : Verdict de cadrage");
 });
 
 test("a card in its board's line says its place in its band and under its title", () => {
   assert.equal(tileBand({ ...QUIET, word: "queued", turn: 2 }, undefined, FR_TONGUE), "En file · n° 2");
   assert.equal(tileBand({ ...QUIET, word: "running" }, undefined, FR_TONGUE), "En cours");
-  assert.equal(tileBand({ ...QUIET, word: "done" }, "Livrée", FR_TONGUE), "Livrée");
-  assert.match(tileMessage(on({ word: "queued", turn: 1 }), NOW, FR_TONGUE)!.text, /plein.*n° 1/);
-  assert.match(tileMessage(on({ word: "queued", turn: 2, handler: "card-9" }), NOW, FR_TONGUE)!.text, /état est plein.*n° 2/);
-  assert.match(tileMessage(on({ word: "queued", turn: 1, handler: "card-9", paused: true }), NOW, FR_TONGUE)!.text, /état est en pause.*reprise.*n° 1/);
+  assert.equal(tileBand({ ...QUIET, word: "done" }, "Livrée", FR_TONGUE), "Livrée");   // a card that is done shows its state's label
+  assert.match(tileMessage(on({ word: "queued", turn: 1 }), () => NOW, FR_TONGUE)!.text, /plein.*n° 1/);
+  assert.match(tileMessage(on({ word: "queued", turn: 2, handler: "card-9" }), () => NOW, FR_TONGUE)!.text, /état est plein.*n° 2/);
+  assert.match(tileMessage(on({ word: "queued", turn: 1, handler: "card-9", paused: true }), () => NOW, FR_TONGUE)!.text, /état est en pause.*reprise.*n° 1/);   // in line at a state, already at work
 });
 
 test("in English, the band, the message and the time say it in English", () => {
   const en = tongueOf("en");
   assert.equal(tileActivity("asks", en).label, "Answer expected");
   assert.equal(tileBand(on({ word: "queued", turn: 2 }).activity, "", en), "Queued · no. 2");
-  assert.equal(tileMessage(on({ word: "failed" }), NOW, en)?.text, "Its handler failed:");
+  assert.equal(tileMessage(on({ word: "failed" }), () => NOW, en)?.text, "Its handler failed:");
   assert.equal(tileSince(on({ word: "running", since: "2026-11-09T11:48:00Z" }).activity, NOW, en), "for 12 min");
   assert.equal(tileSince(on({ word: "done", since: "2026-11-06T12:00:00Z" }).activity, NOW, en), "3 d ago");
 });
 
 test("a tile says what its card waits for besides the Director, by who the brick names", () => {
   const wait = (word: PlacedActivity["word"], waits_for: string, waits_on: string, more: Partial<PlacedActivity> = {}) => on({ word, waits_for, waits_on, ...more });
-  const say = (p: PlacedCard) => tileMessage(p, NOW, FR_TONGUE);
-  assert.equal(say(wait("queued", "job", "415 « debussy test », en file n° 2")), null);
-  assert.deepEqual(say(wait("running", "job", "415 « debussy test », en cours", { progress: "Plan validé", progress_at: "2026-11-09T11:55:00Z" })), { kind: "progress", text: "Plan validé", when: "avancement · il y a 5 min" });
-  assert.equal(tileWait({ ...QUIET, waits_for: "job", waits_on: "415 « x », en cours" }, FR_TONGUE), "");
+  const say = (p: PlacedCard) => tileMessage(p, () => NOW, FR_TONGUE);
+  assert.equal(say(wait("queued", "job", "415 « debussy test », en file n° 2")), null);   // the job's mark says it, not the message
+  assert.deepEqual(say(wait("running", "job", "415 « debussy test », en cours", { progress: "Plan validé", progress_at: "2026-11-09T11:55:00Z" })), { kind: "progress", text: "Plan validé", when: "avancement · il y a 5 min" });   // the message shows the progress
+  assert.equal(tileWait({ ...QUIET, waits_for: "job", waits_on: "415 « x », en cours" }, FR_TONGUE), "");   // the job's mark and the rail's list say it, no sentence does
   assert.equal(say(wait("running", "delegation", "rapport de reviewer (session relecture)"))!.text, "Attend le rapport de reviewer (session relecture)");
   assert.equal(say(wait("queued", "queue", "message à card-12, attend une place"))!.text, "Message à card-12, attend une place");
   assert.equal(say(wait("queued", "queue", "4 sessions en cours sur 4 : en attente d'une place"))!.text, "4 sessions en cours sur 4 : en attente d'une place");   // the barrier's reason, never « session X »
@@ -133,12 +150,12 @@ test("a tile says what its card waits for besides the Director, by who the brick
 test("in English, what a card waits for besides the Director is said in English", () => {
   const en = tongueOf("en");
   const wait = (word: PlacedActivity["word"], waits_for: string, waits_on: string) => on({ word, waits_for, waits_on });
-  assert.equal(tileMessage(wait("running", "delegation", "reviewer's report"), NOW, en)?.text, "Waiting for the reviewer's report");
-  assert.equal(tileMessage(wait("idle", "handler", "redeposit « X »"), NOW, en)?.text, "Its handler must redeposit « X »");
+  assert.equal(tileMessage(wait("running", "delegation", "reviewer's report"), () => NOW, en)?.text, "Waiting for the reviewer's report");
+  assert.equal(tileMessage(wait("idle", "handler", "redeposit « X »"), () => NOW, en)?.text, "Its handler must redeposit « X »");
 });
 
 test("a handed card says its stage steward has it, before what it waits for", () => {
-  assert.deepEqual(tileMessage(on({ word: "handed", waits_for: "stage", waits_on: "landing", kept_by: "stage-x" }), NOW, FR_TONGUE), { kind: "kept", text: "Son stage steward l'a en charge :", when: "" });
+  assert.deepEqual(tileMessage(on({ word: "handed", waits_for: "stage", waits_on: "landing", kept_by: "stage-x" }), () => NOW, FR_TONGUE), { kind: "kept", text: "Son stage steward l'a en charge :", when: "" });
 });
 
 test("a tile marks the figures the brick judged over their target, each with its words, and marks none when none was", () => {
@@ -160,7 +177,7 @@ test("a board's columns need their minimum width each and the gaps between them,
 
 test("in English, a handed card and the figures over their target are said in English", () => {
   const en = tongueOf("en");
-  assert.equal(tileMessage(on({ word: "handed", waits_for: "stage", waits_on: "landing", kept_by: "stage-x" }), NOW, en)?.text, "Its stage steward has it:");
+  assert.equal(tileMessage(on({ word: "handed", waits_for: "stage", waits_on: "landing", kept_by: "stage-x" }), () => NOW, en)?.text, "Its stage steward has it:");
   assert.equal(tileWait({ ...QUIET, waits_for: "stage", waits_on: "landing" }, en), "Its stage steward has it");
   assert.equal(tileMiss({ ...QUIET, missed: ["lead"] }, en).lead, "Over target: the card's lead time exceeds its board's target");
 });
@@ -214,11 +231,11 @@ test("a handler with no session at work is quiet, in the reader's words", () => 
 test("a card queued for the quota says why and when its handler resumes, its place in the order of the cuts, and when it was cut", () => {
   const cut = (id: number, at: string, word = "queued") => ({ card: { id }, activity: { ...QUIET, word, quota_cut_at: at } }) as unknown as PlacedCard;
   const one = cut(7, "2026-11-09T14:12:00Z");
-  const m = tileMessage(one, NOW, tongueOf("fr"), { reset: "2026-11-09T16:00:00Z", zone: "UTC", turn: 2 })!;
+  const m = tileMessage(one, () => NOW, tongueOf("fr"), { reset: "2026-11-09T16:00:00Z", zone: "UTC", turn: 2 })!;
   assert.deepEqual([m.kind, m.text, m.when], ["quiet", "Le quota est atteint : son handler reprend à 16:00, ou dès qu'on le relance (n° 2)", "arrêtée par le quota à 14:12"]);
-  assert.match(tileMessage(one, NOW, tongueOf("fr"), { reset: "", zone: "UTC", turn: 0 })!.text, /reprend dès qu'il repart, ou dès qu'on le relance$/);
+  assert.match(tileMessage(one, () => NOW, tongueOf("fr"), { reset: "", zone: "UTC", turn: 0 })!.text, /reprend dès qu'il repart, ou dès qu'on le relance$/);
   assert.equal(tileBand(one.activity, "", tongueOf("fr"), 2), "En file · n° 2");
-  assert.equal(tileMessage(cut(8, "2026-11-09T14:12:00Z", "paused"), NOW, tongueOf("fr"))!.text, "Gelée par le Directeur : aucun agent ne tourne dessus.");
+  assert.equal(tileMessage(cut(8, "2026-11-09T14:12:00Z", "paused"), () => NOW, tongueOf("fr"))!.text, "Gelée par le Directeur : aucun agent ne tourne dessus.");
 });
 
 test("the quota's order counts the cards it cut, the first cut first, and leaves out those that resumed", () => {

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
 import { useState } from "../../../../test/nuxt.ts";
+import { LEDGER } from "../../../../app/utils/polling.ts";
 import { useInstanceDraft } from "./useInstanceDraft.ts";
 
 startEach(import.meta.url);
@@ -28,6 +29,25 @@ test("331:C11 the draft is read again and again, the moment the engine takes the
   await tick(2000);
   assert.equal(result.draft.value?.outcome?.state, "publishing");
   await unmount();
+});
+
+test("with the stream open, the draft is read again when the gateway's mark moves (its worktree is in it), not every 2 s", async () => {
+  gateway.on("GET /api/instance/draft", waiting());
+  const { result, unmount } = await open();
+  try {
+    LEDGER.said("g:1");
+    await tick(5000);
+    const read = gateway.to("GET /api/instance/draft").length;
+    await tick(10000);
+    assert.equal(gateway.to("GET /api/instance/draft").length, read, "nothing moved: no git log on a timer");
+    gateway.on("GET /api/instance/draft", waiting({ subjects: ["board edit x"], count: 1 }));
+    LEDGER.said("g:2");   // a gesture committed in the draft: its branch moved the mark
+    await tick(2000);
+    assert.equal(result.draft.value?.count, 1);
+  } finally {
+    LEDGER.lost();
+    await unmount();
+  }
 });
 
 test("331:C11 a refused ask says why and keeps what was read", async () => {

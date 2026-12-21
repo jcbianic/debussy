@@ -187,6 +187,7 @@ from debussy.kernel.instance import ArtifactsFirst, Instance
 from debussy.runtime import Restart, UpdateCheck, locked
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
+from debussy_gateway.lanes import Route
 
 # An icon is shown, never run: opened on its own, an SVG of the instance's folder runs no script in the console's origin.
 SHOWN = {"Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"}
@@ -219,7 +220,7 @@ class SayExtensions(Say):
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/instance", tags=["instance"])
+    r = APIRouter(route_class=Route, prefix="/instance", tags=["instance"])
 
     @r.get("", response_model=About)
     def show() -> About:
@@ -317,7 +318,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
 
 def palettes_router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/palettes", tags=["library"])
+    r = APIRouter(route_class=Route, prefix="/palettes", tags=["library"])
 
     @r.get("", response_model=list[PaletteView])
     def palettes() -> list[PaletteView]:
@@ -335,7 +336,7 @@ def palettes_router(bricks: Callable[[], Debussy]) -> APIRouter:
 
 
 def styles_router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/styles", tags=["library"])
+    r = APIRouter(route_class=Route, prefix="/styles", tags=["library"])
 
     @r.get("", response_model=list[StyleView])
     def styles() -> list[StyleView]:

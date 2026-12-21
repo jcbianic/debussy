@@ -27,7 +27,7 @@ const NOW = Date.parse("2026-11-09T10:17:00Z");
 const answered = (more = {}) => detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })), ...more });
 // The verdict is a region's (CardVerdictRegion): the page puts it in the `verdict` slot while the band is shown; here, a stand-in.
 const verdict = { verdict: () => h("div", { "data-test": "card-decisions" }, "la région") };
-const props = (more = {}) => ({ detail: answered(), tab: "demo", now: NOW, reading: { texts: {} }, lines: [], ...more });
+const props = (more = {}) => ({ detail: answered(), tab: "demo", clock: () => NOW, reading: { texts: {} }, lines: [], ...more });
 
 test("a card's page draws its rail, its bar of tabs, the open type and, at its foot, what it awaits: the description and the totals are the rail's", async () => {
   const { find } = await mount(Dashboard, props(), verdict);

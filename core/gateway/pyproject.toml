@@ -3,7 +3,7 @@ name = "debussy-gateway"
 dynamic = ["version"]
 description = "Debussy's HTTP gateway: a router per brick, relayed by the console."
 requires-python = ">=3.14"
-dependencies = ["debussy", "fastapi>=0.115", "uvicorn>=0.34"]
+dependencies = ["debussy", "fastapi>=0.115", "uvicorn>=0.54,<0.55"]
 
 [tool.uv.sources]
 debussy = { workspace = true }

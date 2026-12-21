@@ -128,6 +128,7 @@ from debussy.library import AvatarView, LibrarySkill, NewPersona, PersonaView, S
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
 from debussy_gateway.instance import SHOWN
+from debussy_gateway.lanes import Route
 
 
 class Talk(BaseModel):
@@ -185,7 +186,7 @@ class SkillText(BaseModel):
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(tags=["assignments"])
+    r = APIRouter(route_class=Route, tags=["assignments"])
 
     @r.get("/assignments", response_model=AssignmentListing)
     def list_assignments(

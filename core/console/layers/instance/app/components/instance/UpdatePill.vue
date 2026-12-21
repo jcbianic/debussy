@@ -5,7 +5,7 @@
 import type { About, UpdateCheck, Upkeep } from "../../utils/instance";
 
 const props = defineProps<{
-  about: About | null; update: UpdateCheck | null; upkeep: Pick<Upkeep, "ledger" | "reads" | "attention"> | null; now: number;
+  about: About | null; update: UpdateCheck | null; upkeep: Pick<Upkeep, "ledger" | "reads" | "attention"> | null; clock: () => number;
   checking: boolean; checkError: string; applying: boolean; applyError: string;
 }>();
 const emit = defineEmits<{ check: []; apply: [version?: string] }>();
@@ -52,11 +52,11 @@ watch(() => props.applyError, (e) => { if (e) open.value = true; });   // a refu
           <li v-for="s in instanceVersionTrack(update)" :key="s.label" :data-at="s.at"><span class="instance-track__dot" />{{ s.label }}</li>
         </ol>
         <p class="instance-pop__text" data-test="update-verdict">{{ verdict?.text ?? t("instance.update.unchecked") }}</p>
-        <p v-if="update" class="instance-pop__hint" :title="update.source">{{ t("instance.update.checked", { ago: ago(update.checked_at, now) }) }}</p>
+        <p v-if="update" class="instance-pop__hint" :title="update.source">{{ t("instance.update.checked", { ago: ago(update.checked_at, clock()) }) }}</p>
         <p v-if="upkeep" class="instance-pop__hint" data-test="update-ledger">{{ t("instance.update.ledger", { ledger: upkeep.ledger, reads: upkeep.reads }) }}</p>
-        <BaseNotice v-if="mismatch" tone="bad" icon="i-lucide-database-zap" data-test="update-ledger-alert">{{ attentionWords(mismatch, tongue, zone, now).title }} {{ attentionWords(mismatch, tongue, zone, now).detail }}</BaseNotice>
+        <BaseNotice v-if="mismatch" tone="bad" icon="i-lucide-database-zap" data-test="update-ledger-alert">{{ attentionWords(mismatch, tongue, zone, clock()).title }} {{ attentionWords(mismatch, tongue, zone, clock()).detail }}</BaseNotice>
         <BaseNotice v-if="alert?.kind === 'no_taker'" tone="bad" icon="i-lucide-circle-alert" data-test="update-taker-alert" class="instance-pop__notice">
-          <span class="instance-pop__notice-text">{{ attentionWords(alert, tongue, zone, now).title }} {{ attentionWords(alert, tongue, zone, now).detail }}</span>
+          <span class="instance-pop__notice-text">{{ attentionWords(alert, tongue, zone, clock()).title }} {{ attentionWords(alert, tongue, zone, clock()).detail }}</span>
           <span class="instance-attention__login" data-test="update-taker-command">
             <code class="mono">{{ alert.command }}</code>
             <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-copy" :aria-label="t('instance.repository.copy')" @click="copy(alert.command)" />

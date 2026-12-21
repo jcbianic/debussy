@@ -127,3 +127,35 @@ def test_a_root_help_in_a_subprocess_loads_no_command_nor_the_domain():
         )
         out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
         assert out.strip() == "[]", argv
+
+
+def test_the_exit_leaves_the_heap_frozen_however_often_main_runs():
+    """The exit freezes what the imports built instead of collecting it (`gc.freeze` at exit, a fifth of a command), once per process."""
+    probe = (
+        "import atexit, gc, sys; from debussy_cli import app; "
+        "atexit.register(lambda: print(gc.get_freeze_count() > 0)); "  # registered first, so it runs last
+        "app.relay.handover = lambda argv: None; app.app = lambda: None; sys.argv = ['debussy']; "
+        "app.main(); n = atexit._ncallbacks(); app.main(); print(atexit._ncallbacks() - n)"
+    )
+    out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
+    assert out.split() == ["0", "True"]  # a second call registers nothing more
+
+
+def test_a_command_s_tree_is_built_once_however_many_ask_for_it(monkeypatch):
+    """The root and the relevé (`timing.resolve`, which names the command run) are handed the same command: its tree is built once."""
+    from debussy_cli import app, timing
+
+    built: list[object] = []
+    real = typer.main.get_command
+
+    def counted(t):
+        built.append(t)
+        return real(t)
+
+    monkeypatch.setattr(typer.main, "get_command", counted)
+    app.load.cache_clear()
+    group = typer.main.get_command(app.app)
+    assert isinstance(group, TyperGroup)
+    assert group.get_command(typer.Context(group), "journal") is app.load("journal")
+    assert timing.resolve(["journal", "--scope", "card:5"]) == "journal"
+    assert len(built) == 2  # the root's, and the noun's once

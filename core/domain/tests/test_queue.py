@@ -367,6 +367,18 @@ def test_a_refused_telling_is_made_again_by_the_next_pass(world):
     assert _reported(world)[0] == 0
 
 
+@pytest.mark.parametrize("n", [1, 10])
+def test_at_rest_the_owners_telling_reads_the_ledger_s_mark_alone(world, n):
+    for _ in range(n):
+        world.queue.submit(["make"], "/w", DIRECTOR, detached=True)
+    world.queue.sweep()
+    assert _reported(world)[0] == n
+    _reported(world)  # the tellings above wrote: read once more, nothing found, settled
+    with world.ledger.metered() as took:
+        assert _reported(world) == (0, [])
+    assert took.statements <= 1  # the mark: a job's end is written by `sweep` (ADR 0087, D7); before, the untold jobs were read again
+
+
 def test_an_expired_and_a_lost_detached_job_are_told_and_a_cancelled_one_is_not(world):
     world.executor.stay = True
     at = ["2026-01-01T00:00:00Z"]

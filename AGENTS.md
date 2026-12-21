@@ -173,17 +173,23 @@ says why for each entry, and only shrinks.
   committed. Every model the gateway answers with derives from `kernel.views.View`.
   `test_every_view_the_gateway_answers_with_says_every_field_is_there`.
 - **What the console polls is cheap.** A read that touches files, streams, processes or git is a verb of its own (`trace`, not a flag on
-  `get`), done with the brick's lock released, and read when something changed. A read of the ledger is read again when `/changes` says
-  the ledger moved (ADR 0087), never more often than its period and at the latest every 30 s; a read outside it says `outside: true`
-  and is named in `TOUCHING`. A brick above Session reads it through `find`, `capacity` and `names`, never `list`.
-  `test_what_the_console_polls_touches_nothing_outside_the_ledger`, `test_a_polled_read_outside_the_ledger_says_so_and_only_it_does`,
+  `get`), done with the brick's lock released, and read when something changed. A read of the ledger, or of the instance's files the
+  gateway's mark stamps (`MARKED`, ADR 0087 amended), is read again when `/changes` says the mark moved, never more often than its period
+  and at the latest every 30 s; any other read outside the ledger says `outside: true` and is named in `TOUCHING`. A brick above Session
+  reads it through `find`, `capacity` and `names`, never `list`. `test_what_the_console_polls_touches_nothing_outside_the_ledger`,
+  `test_a_polled_read_outside_the_ledger_says_so_and_only_it_does`,
+  `test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_nothing`,
   `test_a_brick_above_session_never_reads_the_consoles_page_of_sessions`, and the lock guard of `core/conftest.py`.
 - **The browser hydrates onto what the server drew.** The console reads through `useRead` (`usePolledRead` builds on it), never
   `useAsyncData` or `useFetch`: on the server, a key read once in a request is not read again in it, so the layout's header and a page
   that read the same key draw one answer, and the payload says it. `debussy/one-read`, `useRead.test.ts`.
 - **The console rests when nothing changes.** A state that lasts is drawn still and an animation plays a bounded number of times (the
   curtain's scene alone loops); a hidden tab reads and ticks nothing, and a read that answers the same draws nothing again (`whileShown`,
-  `keepSame` in `app/utils/polling.ts`). Stylelint, `usePolledRead.test.ts`, `useNow.test.ts`.
+  `keepSame` in `app/utils/polling.ts`). The long lists (`BaseColumns` and its tiles, `BaseJournal`, `BaseJournalToday`, `BaseJournalRhythm`),
+  the layout's header and the presenters the board, instance and card pages draw themselves (not their regions) read the page's clock
+  through its getter (`clock`, the page's `() => now.value`) in computeds, so a tick of `useNow` that changes no word draws them not
+  again; a presenter drawn only while open (a popover, a panel) may take `now`. Stylelint, `usePolledRead.test.ts`, `useNow.test.ts` (the templates of the layout and of those
+  three pages read no `now`), the rests of `Columns.test.ts`, `Journal.test.ts` and `CardTile.test.ts`.
 - **Exit codes** of the CLI: 0 done; 1 not found (or what it needs is missing: the instance, the checkout), and `debussy start|stop`
   failing; 2 invalid, fixing the request fixes it; 3 refused by the current state or the caller's rights. A brick raises a `DomainError`
   of that kind (`kernel/errors.py`), which `EXIT` (`cli/…/common.py`) and `STATUS` (`gateway/…/app.py`) alone translate.

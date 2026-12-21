@@ -236,7 +236,7 @@ def test_a_restart_is_refused_to_another_session_and_while_the_definition_does_n
 def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path):
     (tmp_path / FILE).write_text(TOML)
     s = Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")})
-    u = instance.wire(s, world.sessions, world.assignments, world.runtime_for(s))
+    u = instance.wire(s, world.sessions, world.assignments, world.runtime_for(s), mark=world.ledger.mark)
     assert u.restart().asked_at and Cycle(tmp_path / "st").phase().state == "asked"
 
 
@@ -256,7 +256,7 @@ def test_an_installed_debussy_is_updated_by_its_pin_to_a_version_of_its_channel_
     (folder / FILE).write_text(TOML)
     world.published = ["0.1.0", "0.2.0"]
     s = Settings(home=None, runtime=tmp_path / "state", instance=read(folder))
-    installed = instance.wire(s, world.sessions, world.assignments, world.runtime_for(s))
+    installed = instance.wire(s, world.sessions, world.assignments, world.runtime_for(s), mark=world.ledger.mark)
     (folder / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
     assert installed.about().updatable
     installed.update(version="0.1.0")
@@ -273,7 +273,7 @@ def test_an_installed_debussy_is_updated_by_its_pin_to_a_version_of_its_channel_
 def test_the_state_says_when_debussy_is_paused(world, tmp_path):
     (tmp_path / FILE).write_text(TOML)
     settings = Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")})
-    k = instance.wire(settings, world.sessions, world.assignments, world.runtime_for(settings))
+    k = instance.wire(settings, world.sessions, world.assignments, world.runtime_for(settings), mark=world.ledger.mark)
     assert k.state().paused is False
     (tmp_path / "st").mkdir()
     (tmp_path / "st" / "PAUSE").write_text("")

@@ -36,6 +36,7 @@ from debussy.kernel.views import View
 from debussy.runners import Joined, Order, Report, RunnerView, Taken
 from debussy_gateway import cli, director
 from debussy_gateway.changes import Watch
+from debussy_gateway.lanes import Route
 
 WAIT_MAX = 25.0
 NO_RUNNER = "ce jeton n'est pas celui de cet atelier"
@@ -95,7 +96,7 @@ def content(path: Path) -> tuple[bytes, str]:
 
 def router(bricks: Callable[[], Debussy], directors: Directors | None, watch: Watch, *, listing: bool = True) -> APIRouter:
     """The routes of the door. `listing`: also `GET /runners`, the Director's, which the gateway serves and the door of the runners does not."""
-    r = APIRouter(tags=["runners"])
+    r = APIRouter(route_class=Route, tags=["runners"])
     tries = director.Tries(directors) if directors else None
 
     async def shut(request: Request, id: str) -> Response | None:

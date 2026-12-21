@@ -17,6 +17,8 @@
     …               the routes of the extensions that are loaded (extension.py, ADR 0057)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
+A GET of the ledger takes its turn in the readers' lane, the others read beside it (lanes.py, ADR 0095 D4).
+
 The director is the caller of every route, and whoever presents a Director's badge alone reaches one: to anyone else, every
 route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one place,
 `STATUS`: not found 404, invalid 422, refused 409, as `{"detail": why, "code": CODE}` (a `pydantic.ValidationError` a brick lets out
@@ -24,7 +26,10 @@ is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_ev
 so the console needs no other tick; a third reads where the ledger stands every `watch_every` seconds, which `/changes` tells
 the console. Another checks Debussy's published versions at start and then every `update_every` seconds
 (6 h), so the console knows at once when the instance lags (`GET /instance/update`); another reads the instance's folder against the branch it follows, fetching after `repository_delay` seconds (60) and then
-every `repository_every` seconds (10 min, `GET /instance/repository`)."""
+every `repository_every` seconds (10 min, `GET /instance/repository`).
+
+`main` serves it (`serve`, the door's too) on `Server`, uvicorn's with a main loop that sleeps a second at a time: at rest the
+gateway wakes only for its tasks."""
 
 from __future__ import annotations
 
@@ -32,13 +37,20 @@ import asyncio
 import contextlib
 import logging
 import os
-from collections.abc import AsyncIterator, Awaitable, Callable
-from typing import cast
+import time
+import warnings
+from collections.abc import AsyncIterator, Callable
+from types import FrameType
+from typing import Any, cast
 
 import pydantic
-from fastapi import FastAPI, Request, Response
+import uvicorn
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.routing import iter_route_contexts
+from pydantic.warnings import UnsupportedFieldAttributeWarning
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from debussy import timing
 from debussy.build import Debussy, build
@@ -58,6 +70,7 @@ from debussy_gateway import (
     host,
     instance,
     journal,
+    lanes,
     limits,
     plan,
     queue,
@@ -110,6 +123,69 @@ def translate(app: FastAPI) -> None:
         return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
 
 
+class Door:
+    """The Director's door before every route (`director.opens`), a pure ASGI middleware: no task nor stream of its own per request."""
+
+    def __init__(self, app: ASGIApp, directors: Directors | None) -> None:
+        self.app, self.directors = app, directors
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or director.opens(Request(scope), self.directors):
+            await self.app(scope, receive, send)
+        else:
+            await director.refused("UNAUTHENTICATED", director.UNAUTHENTICATED)(scope, receive, send)
+
+
+class Timed:
+    """Says in `Server-Timing` what the request took of the ledger's lock (ms), has a GET read apart (ADR 0095), and records it (timing,
+    card 162), a pure ASGI middleware. Both are taken when the answer starts, as a stream's body is not the route's time. A GET's answer
+    also says where the ledger stood before it was read (`changes.MARK`, the mark `/changes` sends, by `mark`), so that the console's
+    first mark wakes no read when the ledger has not moved since its server's render (ADR 0087); only to a caller the door knew
+    (`director.opens`), as `/changes` is behind it: neither its refusal nor an open route answered without a badge says it. `/changes`, a
+    stream, is left alone."""
+
+    def __init__(self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None], mark: Callable[[], str]) -> None:
+        self.app, self.bricks, self._record, self.mark = app, bricks, record, mark  # the relevé's `record`
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] == "/changes":
+            await self.app(scope, receive, send)
+            return
+        began, recorded = time.perf_counter(), False
+        # Taken before the route reads: a move while it reads leaves the mark older than what it read, never newer (a read again, not one missed).
+        stood = self.mark() if scope["method"] == "GET" else ""
+
+        def record(error: bool) -> float:
+            nonlocal recorded
+            elapsed, recorded = time.perf_counter() - began, True
+            route = scope.get("route")
+            name = f"{scope['method']} {route.path}" if route else "(none)"
+            self._record("route", name, elapsed, took, error=error, slow=scope["path"] if route else None)
+            return elapsed
+
+        async def timed(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                elapsed = record(message["status"] >= 500)
+                headers = MutableHeaders(scope=message)
+                headers.append(
+                    "Server-Timing",
+                    f"lock-wait;dur={took.waited * 1000:.1f}, lock-hold;dur={took.held * 1000:.1f}, total;dur={elapsed * 1000:.1f}",
+                )
+                if stood and scope.get("state", {}).get("known"):  # none until the watch first read the ledger
+                    headers.append(changes.MARK, stood)
+            await send(message)
+
+        with contextlib.ExitStack() as stack:
+            took = stack.enter_context(self.bricks().metered())
+            if scope["method"] == "GET":  # every GET reads on a connection of its own, waiting for no lock (ADR 0095)
+                stack.enter_context(self.bricks().reading())
+            try:
+                await self.app(scope, receive, timed)
+            finally:
+                if not recorded:  # a route that raised before it answered is an error, counted before it goes on
+                    record(True)
+
+
 def create_app(
     debussy: Debussy | None = None,
     *,
@@ -124,10 +200,13 @@ def create_app(
 ) -> FastAPI:
     """The gateway. `directors`: the Directors' key and logins, which it asks of whoever reaches it (`main` reads them in the
     runtime); None, it asks nothing, as for the tests that speak to it directly. `found`: where the extensions' gateway modules come from."""
+    # A view builds on its first use (`kernel.views`), and so does FastAPI's adapter of a view taken as a request body: outside the
+    # filter FastAPI puts around that build, for pydantic's warning that the body's alias means nothing to an adapter. The same filter.
+    warnings.filterwarnings("ignore", "The 'alias' attribute", UnsupportedFieldAttributeWarning)
     edges = extension.Edges(found)
     bricks = lazily(debussy)
 
-    watch = changes.Watch(lambda: bricks().mark())
+    watch = changes.Watch(lambda wait: bricks().mark(wait))
     version, commit = debussy_build()
     recorder = timing.wire(lambda: bricks().settings.runtime / "timings", version=f"{version}@{commit}" if commit else version)
 
@@ -162,6 +241,7 @@ def create_app(
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        lanes.bounded()
         tasks = [asyncio.create_task(pass_loop())] if sweep_every > 0 else []
         tasks += [asyncio.create_task(update_loop())] if update_every > 0 else []
         tasks += [asyncio.create_task(repository_loop())] if repository_every > 0 else []
@@ -182,41 +262,13 @@ def create_app(
     # no OpenAPI served (`/openapi.json`, `/docs`, `/redoc`): nothing reads it; the contract is `debussy_gateway.openapi`, for the console's types
     app = FastAPI(title="debussy gateway", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
-    @app.middleware("http")
-    async def door(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        if director.opens(request, directors):
-            return await call_next(request)
-        return director.refused("UNAUTHENTICATED", director.UNAUTHENTICATED)
-
-    @app.middleware("http")
-    async def timed(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        """Says in `Server-Timing` what the request took of the ledger's lock (ms), has a GET read apart, and records it (timing, card 162).
-        `/changes` is a stream: left alone."""
-        if request.url.path == "/changes":
-            return await call_next(request)
-        took, error = None, True
-        try:
-            with contextlib.ExitStack() as scope:
-                took = scope.enter_context(bricks().metered())
-                if (
-                    request.method == "GET"
-                ):  # every GET reads on a connection of its own, waiting for no lock (ADR 0095); `/changes` returned above
-                    scope.enter_context(bricks().reading())
-                response = await call_next(request)
-            error = response.status_code >= 500
-        finally:
-            route = request.scope.get("route")
-            name = f"{request.method} {route.path}" if route else "(none)"
-            recorder.record("route", name, took.elapsed if took else 0.0, took, error=error, slow=request.url.path if route else None)
-        response.headers["Server-Timing"] = (
-            f"lock-wait;dur={took.waited * 1000:.1f}, lock-hold;dur={took.held * 1000:.1f}, total;dur={took.elapsed * 1000:.1f}"
-        )
-        return response
-
+    app.add_middleware(Door, directors=directors)
+    # added last, it is outermost: a refusal at the door is timed too
+    app.add_middleware(Timed, bricks=bricks, record=recorder.record, mark=lambda: watch.now)
     translate(app)
 
     @app.get("/health")
-    def health() -> dict[str, bool]:
+    async def health() -> dict[str, bool]:
         return {"ok": True}
 
     app.include_router(director.router(directors, lambda: bricks().instance.definition))
@@ -230,13 +282,41 @@ def create_app(
     return app
 
 
-def main() -> None:
-    import uvicorn
+class Server(uvicorn.Server):
+    """uvicorn's server, whose main loop wakes once a second rather than ten times: uvicorn's sleeps 0.1 s between two looks at
+    `should_exit`, so a gateway at rest would wake ten times a second for nothing. Each look still refreshes the `Date` header, once a
+    second as before, and a signal to stop (`handle_exit`) wakes the loop at once."""
 
+    def __init__(self, config: uvicorn.Config) -> None:
+        super().__init__(config)
+        self._asked = asyncio.Event()  # set by a stop asked
+        self._loop: asyncio.AbstractEventLoop | None = None  # the loop that waits on it, once it runs
+
+    async def main_loop(self) -> None:
+        self._loop = asyncio.get_running_loop()
+        while not await self.on_tick(0):  # 0: uvicorn refreshes its headers at a tick whose counter is a multiple of 10
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._asked.wait(), 1.0)
+
+    def handle_exit(self, sig: int, frame: FrameType | None) -> None:
+        super().handle_exit(sig, frame)
+        if self._loop is not None:  # a signal runs in the main thread between two steps of the loop: it wakes it by its pipe
+            self._loop.call_soon_threadsafe(self._asked.set)
+
+
+def serve(app: FastAPI, **config: Any) -> None:
+    """`app` served by `Server` until a signal stops it; `config`: uvicorn's. A Ctrl-C ends it quietly, as `uvicorn.run` does."""
+    with contextlib.suppress(KeyboardInterrupt):
+        Server(uvicorn.Config(app, **config)).run()
+
+
+def main() -> None:  # `python -m debussy_gateway.app`
     directors = Settings.from_env().directors
     port = int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151"))
-    # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway
-    uvicorn.run(create_app(directors=directors), host="127.0.0.1", port=port, timeout_graceful_shutdown=1)
+    # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway. No
+    # access log: a line a request (a console's polling, about two a second per tab) in gateway.log, which nothing reads and nothing
+    # bounds; the relevé counts the routes (`debussy timing top`)
+    serve(create_app(directors=directors), host="127.0.0.1", port=port, timeout_graceful_shutdown=1, access_log=False)
 
 
 if __name__ == "__main__":

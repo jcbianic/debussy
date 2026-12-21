@@ -299,11 +299,14 @@ class Sessions:
             live = self._store.live_runs()
         settled = sum(self._settle(r) for r in live)
         delivered, paused = 0, self._paused()
-        with self._lock, self._store.transaction():
+        with self._lock:
             cut = {s.id: s for s in self._store.cut()}  # those the quota cut, recorded before the status existed too
-            for s in cut.values():
-                if s.status != "held":
-                    self._refresh(s.id)
+            if any(s.status != "held" for s in cut.values()):  # a write only for one not rolled up yet: no write lock taken at rest
+                with self._store.transaction():
+                    cut = {s.id: s for s in self._store.cut()}  # read again in the transaction that writes on it
+                    for s in cut.values():
+                        if s.status != "held":
+                            self._refresh(s.id)
             waiting = self._store.waiting()
             waiting += [s for s in cut.values() if s.id not in {w.id for w in waiting}]
             runners = {s.runner for s in waiting}

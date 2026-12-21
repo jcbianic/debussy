@@ -42,6 +42,15 @@ if TYPE_CHECKING:
     from conftest import World
 
 
+@pytest.fixture(autouse=True)
+def _commands_built_afresh() -> None:
+    """The commands `app.load` builds are kept for the process, and click keeps on each the help option its first context named: a test
+    that reads one under a root of its own would leave `-h` unknown to the next. Each test builds them again."""
+    from debussy_cli import app
+
+    app.load.cache_clear()
+
+
 @pytest.fixture
 def cli(world: World, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Result]:
     """`cli("session", "tell", ...)`: the command on the world's bricks (for the instance of the settings a verb names, if it names
@@ -85,8 +94,12 @@ class FakeStack:
         if self.fail:
             raise stack.StartError(self.fail)
 
-    def wait(self, until=lambda: False):
+    def adopt(self, handed):
+        self.calls.append(("adopt", handed["pids"]))
+
+    def wait(self, until=lambda: False, watch=None):
         self.calls.append(("wait",))
+        self.watch = watch
         if self.waits:
             return self.waits.pop(0)(until)
         return self.died

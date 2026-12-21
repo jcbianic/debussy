@@ -6,7 +6,6 @@ import type { BoardRecruit, BoardWatch } from "../../utils/boardTeam.ts";
 import type { BoardView } from "../../utils/boards.ts";
 import Stewards from "./Stewards.vue";
 
-const NOW = Date.parse("2026-11-19T10:00:00Z");
 const post = (agent: string) => ({ function: "f", agent, agent_name: agent, tunable: false });
 const entry = (id: string, more: Partial<BoardStewardState> = {}) => ({
   id, kind: id === "watch" ? "task" : "stage", state: id === "watch" ? "" : id.slice(6), post: post("board-steward"), brief: "", after: 0, archiving: false, stalled: 15, pool: 5,
@@ -15,7 +14,7 @@ const entry = (id: string, more: Partial<BoardStewardState> = {}) => ({
 const states = (...ids: string[]) => ids.map((id) => ({ id, label: id.toUpperCase() }));
 const board = (more = {}) => ({ id: "flux", name: "Flux", problem: "", steward: post("lead"), watch: { pool: 5, stalled: 15 }, ...more }) as unknown as BoardView;
 const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, posts: [], department: "", working: false, awaits: false, cards: 0, reliefs: 0 }) as unknown as BoardRecruit;
-const props = (more = {}) => ({ board: board(), stewards: [entry("watch")], states: states("a", "b", "c"), now: NOW, watch: null, recruits: [recruit("board-steward")], atWork: null, ...more });
+const props = (more = {}) => ({ board: board(), stewards: [entry("watch")], states: states("a", "b", "c"), watch: null, recruits: [recruit("board-steward")], atWork: null, ...more });
 const watching = (): BoardWatch => ({
   board: "flux", unsaid: [9], stopped: 2,
   keepers: [

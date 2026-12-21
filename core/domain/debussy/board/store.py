@@ -431,6 +431,10 @@ class BoardStore:
             )
         )
 
+    def boards_paused(self) -> set[str]:
+        """The boards that are paused, in one read."""
+        return {str(r[0]) for r in self._db.execute("SELECT board FROM board_pause")}
+
     def set_board_pause(self, id: str, since: str) -> None:
         """The board paused since `since`; an empty `since` lifts the pause. A pause already there keeps its time."""
         if since:

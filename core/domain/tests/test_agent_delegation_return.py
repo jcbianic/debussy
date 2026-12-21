@@ -83,6 +83,18 @@ def test_while_debussy_is_paused_nothing_is_read_and_what_ended_is_told_at_its_r
     assert body.startswith("La délégation relecture (satie) a fini son run 1 : done.\n\nTout ce qu'elle a fait")
 
 
+def test_at_rest_the_pass_reads_the_ledger_s_mark_alone_and_what_ends_next_is_told(line):
+    _, told = delegated(line)
+    line.assignments.report()  # what ended above moves its cursor: a write
+    line.assignments.report()  # read once more, nothing found: settled
+    with line.ledger.metered() as took:
+        assert line.assignments.report() == 0
+    assert took.statements <= 1  # the mark (ADR 0087, D7); before, the pause, the cursor and the runs ended, in a write transaction
+    line.agent.finish(told.run, result="Tout est bon.")
+    line.sessions.sweep()  # Session's pass writes the run's end: the next report reads again
+    assert line.assignments.report() == 1
+
+
 def test_a_word_refused_on_its_way_leaves_the_others_told(line, monkeypatch):
     ravel, told = delegated(line)
     other = line.assignments.tell(Delegation(to="satie", name="autre", text="Et ça."), Caller("session", ravel.session))

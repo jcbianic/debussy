@@ -10,7 +10,7 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const { busy, failure, run } = useAct();
   const scope = computed(() => toValue(cut).boards);   // the boards the page is limited to (none: all): the plan keeps their intakes and those without a board
   const { ready: planReady, plan, error, refresh } = usePlanRead(() => planTriageCut(toValue(cut)));
-  const boardsRead = usePolledRead("plan-boards", () => api.boards(), { outside: true });   // the boards' files: on its period, whatever the ledger says
+  const boardsRead = usePolledRead("plan-boards", () => api.boards());   // the boards' files: read again when the gateway's mark moves
   // The issues are GitHub's: read once when the page opens (in the browser, so that the page is not held by it) and again only when asked,
   // never on a tick: not a polled read. `fresh` is what the next read asks of GitHub, given back to false once asked.
   let fresh = false;

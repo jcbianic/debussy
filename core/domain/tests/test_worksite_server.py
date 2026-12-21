@@ -80,7 +80,10 @@ def test_the_view_of_a_record_says_what_a_person_reads_and_keeps_the_tail_short(
 
 @pytest.fixture
 def sites(tmp_path):
-    return Worksites(tmp_path / "sites", env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2)
+    sites = Worksites(tmp_path / "sites", env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2)
+    yield sites
+    for key in {key for key, _ in sites.servers()}:  # a server a test leaves up would outlive the run
+        sites.stop(key)
 
 
 def wait_until(sites: Worksites, key: str, name: str, states: tuple[str, ...], within: float = 8.0) -> Server:

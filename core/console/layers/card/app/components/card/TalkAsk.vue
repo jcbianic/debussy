@@ -6,7 +6,9 @@ import type { CardQuestion } from "../../utils/cards";
 
 const { t } = useI18n();
 const { lasting } = useFormat();
-const props = defineProps<{ ask: Ask; target: boolean; now: number; busy?: boolean; failure?: string }>();
+const props = defineProps<{ ask: Ask; target: boolean; clock: () => number; busy?: boolean; failure?: string }>();
+// How long it waits, from the page's clock in a computed: a tick redraws the bubble only when the word changes.
+const waits = computed(() => (props.ask.state === "pending" ? t("card.asks.waits", { time: lasting(cardAge(props.ask.at, props.clock())) }) : ""));
 const emit = defineEmits<{ pick: [id: number]; send: [artifact: number, answers: { question: string; option: string; note: string }[], closing: string, files: File[]]; other: [artifact: number, question: CardQuestion] }>();
 const drafts = defineModel<Record<string, CardAnswerDraft>>("drafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
@@ -19,7 +21,7 @@ const answerable = computed(() => !!props.ask.line?.answerable.length);
     <BasePersona :voice="voice">
       <BaseBubble side="in">
         <p class="card-talk-ask__state" data-test="card-ask-state">
-          <template v-if="ask.state === 'pending'"><UIcon name="i-lucide-message-circle-question" />{{ t("card.asks.waits", { time: lasting(cardAge(ask.at, now)) }) }}</template>
+          <template v-if="ask.state === 'pending'"><UIcon name="i-lucide-message-circle-question" />{{ waits }}</template>
           <template v-else><UIcon name="i-lucide-check" />{{ t("card.asks.done") }}</template>
         </p>
         <template v-if="ask.questionnaire">

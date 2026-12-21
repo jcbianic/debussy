@@ -7,8 +7,10 @@ definition waits, one commit a gesture, until it is published (ADR 0063 D3 amend
     .root                         its folder, the worktree made or put back on `origin/<default>` when nothing waits in it; REFUSED `DRAFT_BUSY`
                                   while an agent resolves the draft (the verb has written nothing yet)
     .record(paths, said, caller)  the gesture a commit; REFUSED `DRAFT_BUSY` while an agent resolves the draft
+    .take()                       the publication asked, taken (`take(runtime)`, which also takes one where the instance keeps no draft)
     .removed()                    the paths the draft deletes (a board's file deleted and not yet published)
     .waiting()                    the subjects of what waits, oldest first
+    .stamp()                      where the draft stands, by `stat` alone: its two files under the runtime and its worktree (`git.stamp`)
     .publish()                    what waits pushed, opened as a pull request and merged (a squash): `Published`; REFUSED `NOTHING_TO_PUBLISH`,
                                   `CONFLICT` (the draft stays), `DRAFT_BUSY`, `DRAFT_WRITING` (a verb is writing), `GITHUB`. The root is aligned by the caller, which has the pin's `follow`
 
@@ -32,6 +34,7 @@ from debussy.instance.attention import Change
 from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.clock import now
 from debussy.kernel.errors import refused
+from debussy.kernel.stamp import stat_stamp
 from debussy.kernel.views import View
 
 BRANCH = "debussy/draft"  # Debussy's alone: one constant
@@ -56,6 +59,16 @@ class Outcome(View):
     blockers: list[str] = Field(default_factory=list)
     restart: list[Change] = Field(default_factory=list)
     following: Literal["", "asked", "moved"] = ""
+
+
+def take(runtime: Path) -> bool:
+    """The publication asked in `runtime`, taken: the request is removed. False when none was asked. Also what takes a request where the
+    instance keeps no draft: nobody could publish it, and the loop of `debussy start` wakes for as long as it is there."""
+    try:
+        (runtime / PUBLISH).unlink()
+    except FileNotFoundError:
+        return False
+    return True
 
 
 def title(subjects: Sequence[str]) -> str:
@@ -103,11 +116,7 @@ class Worktree:
 
     def take(self) -> bool:
         """The publication asked, taken: the request is removed. False when none was asked."""
-        request = self._runtime / PUBLISH
-        if not request.exists():
-            return False
-        request.unlink(missing_ok=True)
-        return True
+        return take(self._runtime)
 
     def asked(self) -> bool:
         return (self._runtime / PUBLISH).exists()
@@ -133,6 +142,9 @@ class Worktree:
 
     def waiting(self) -> list[str]:
         return git.pending(self._folder, BRANCH)
+
+    def stamp(self) -> str:
+        return stat_stamp([self._runtime / PUBLISH, self._runtime / PUBLISHED]) + git.stamp(self._folder)
 
     def publish(self) -> git.Published:
         with self._one_at_a_time():

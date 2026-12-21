@@ -16,6 +16,7 @@ from debussy.build import Debussy
 from debussy.kernel.views import View
 from debussy.session import SessionLimits
 from debussy_gateway.extension import Edges
+from debussy_gateway.lanes import Route
 
 
 class Limits(View):
@@ -25,7 +26,7 @@ class Limits(View):
 
 
 def router(bricks: Callable[[], Debussy], edges: Edges) -> APIRouter:
-    r = APIRouter(tags=["limits"])
+    r = APIRouter(route_class=Route, tags=["limits"])
 
     @r.get("/limits", response_model=Limits)
     def limits() -> Limits:

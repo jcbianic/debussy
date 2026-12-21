@@ -378,6 +378,80 @@ test("the console refuses a foreign Host or Origin on /api before it relays it",
   assert.equal(await rawGet("/login", { Host: "evil.example" }), 403, "and a page");
 });
 
+/** The headers the console answers a raw request with: what it sends on the wire, before a client decodes it. */
+const rawHeaders = (path, headers) => new Promise((resolve, reject) => {
+  http.get({ host: "127.0.0.1", port: CONSOLE, path, headers }, (res) => { res.resume(); res.on("end", () => resolve(res.headers)); }).on("error", reject);
+});
+
+test("the console's assets travel compressed as the browser accepts, and are kept for good", EACH, async () => {
+  const html = await (await fetch(`${BASE}/`)).text();
+  const assets = [html.match(/href="(\/_nuxt\/entry\.[^"]+\.css)"/)[1], html.match(/<script[^>]* src="(\/_nuxt\/[^"]+\.js)"/)[1]];
+  for (const asset of assets) {
+    for (const [accepted, encoding] of [["gzip, deflate, br", "br"], ["gzip", "gzip"], ["identity", undefined]]) {
+      const answer = await rawHeaders(asset, { "accept-encoding": accepted });
+      assert.equal(answer["content-encoding"], encoding, `${asset}, accepting ${accepted}`);
+      assert.match(answer["vary"] ?? "", /accept-encoding/i, `${asset}: a cache keeps one answer per encoding`);
+      assert.match(answer["cache-control"], /immutable/, `${asset}: its name changes with its content`);
+    }
+  }
+});
+
+test("at the hub, a page and the relay of /api travel as they were written: the loopback gains nothing by compressing them", EACH, async () => {
+  for (const path of ["/login", "/api/director"]) assert.equal((await rawHeaders(path, { "accept-encoding": "gzip, deflate, br" }))["content-encoding"], undefined, path);
+});
+
+test("the console's faces cover what French and English write, and no other script", EACH, async () => {
+  const html = await (await fetch(`${BASE}/`)).text();
+  const css = await (await fetch(`${BASE}${html.match(/href="(\/_nuxt\/entry\.[^"]+\.css)"/)[1]}`)).text();
+  // A face's `unicode-range`, as [first, last] code points (`U+??` is U+00-FF; a range has no `?` but there).
+  const ranges = [...css.matchAll(/@font-face\s*\{[^}]*unicode-range:\s*([^;}]+)/g)].map(([, r]) => r.split(",").map((u) => {
+    const [first, last = first] = u.trim().slice(2).split("-");
+    return [parseInt(first.replaceAll("?", "0"), 16), parseInt(last.replaceAll("?", "F"), 16)];
+  }));
+  assert.ok(ranges.length, "the console declares its faces");
+  const covered = (char) => ranges.some((face) => face.some(([a, b]) => a <= char.codePointAt(0) && char.codePointAt(0) <= b));
+  for (const char of "aéœ«’€łŒ") assert.ok(covered(char), `${char} is drawn in the console's faces`);
+  for (const char of "ЖΩạ") assert.ok(!covered(char), `no face is declared for ${char}: a script the console never writes`);
+});
+
+test("the catalogue a browser reads is kept for a year: its address changes with its content", EACH, async () => {
+  const context = await browser.newContext();
+  const visit = await context.newPage();
+  const [catalogue] = await Promise.all([
+    visit.waitForResponse((r) => /^\/_i18n\/\w+\/\w+\/messages\.json$/.test(new URL(r.url()).pathname)),
+    visit.goto(`${BASE}/`),   // drawn in the browser: it asks for its catalogue
+  ]);
+  assert.match(catalogue.headers()["cache-control"], /\bmax-age=31536000\b/);
+  await context.close();
+  // At the address of another build, the catalogue is not kept there: the browser is sent to this build's.
+  const own = new URL(catalogue.url()).pathname;
+  const other = await fetch(`${BASE}${own.replace(/^\/_i18n\/\w+\//, "/_i18n/deadbeef/")}`, { headers: { cookie }, redirect: "manual" });
+  assert.equal(other.status, 307);
+  assert.equal(other.headers.get("location"), own);
+  assert.match(other.headers.get("cache-control"), /\bno-store\b/);
+});
+
+test("a page fetches no page it only links to, until the pointer comes to the link", EACH, async () => {
+  assert.doesNotMatch(await (await fetch(`${BASE}/agents`, { headers: { cookie } })).text(), /rel="prefetch"/, "the first bytes prefetch nothing");
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addCookies([{ name: cookie.split("=")[0], value: cookie.split("=").slice(1).join("="), url: BASE, httpOnly: true }]);
+  const visit = await context.newPage();
+  // The routes whose page the browser fetched, but the one shown (already loaded: no import left): a route's loader names its page's chunk
+  // first, whatever the shape the bundler gives the import around it. Were none named, the hover below would find none: red, never green.
+  const fetched = () => visit.evaluate(() => {
+    const files = new Set(performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname.split("/").pop()));
+    return window.useNuxtApp().$router.getRoutes().filter((r) => files.has(String(r.components?.default).match(/[\w-]+\.js\b/)?.[0])).map((r) => r.path);
+  });
+  await visit.goto(`${BASE}/agents`);
+  await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await visit.waitForLoadState("networkidle");
+  assert.deepEqual(await fetched(), [], "the sidebar links to every page, and none was fetched");
+  await visit.hover("[data-test=nav-plan]");
+  for (let i = 0; i < 50 && !(await fetched()).includes("/plan"); i++) await visit.waitForTimeout(100);
+  assert.deepEqual(await fetched(), ["/plan"], "the page under the pointer is fetched before the click");
+  await context.close();
+});
+
 test("the door with no gateway behind it: the scene says it does not answer, never a form, and « Réessayer » opens the door once it does", EACH, async () => {
   const context = await browser.newContext();
   const visit = await context.newPage();
@@ -780,6 +854,27 @@ test("creating a session lands on its page and the answer comes", EACH, async ()
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "persona-provider.png") });   // for a demo, not a check
   assert.equal(await page.locator(".chat__said").first().getAttribute("data-side"), "right");
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+Demo/);
+});
+
+test("a page left lets its reads go and keeps their answers: seen again, it draws them at once and reads them again behind", EACH, async () => {
+  const id = new URL(page.url()).pathname.split("/").pop();
+  const before = errors.length;
+  await hydrated();
+  await page.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions"));
+  await page.waitForURL((u) => u.pathname === "/observability/sessions");
+  // its read (Nuxt's entry, which holds the page it drew) is let go, its answer kept
+  await page.waitForFunction((k) => !(k in window.useNuxtApp()._asyncData) && window.useNuxtApp().payload.data[k] !== undefined, `session-${id}`);
+  let release;
+  const held = new Promise((r) => { release = r; });
+  const reads = `**/api/sessions/${id}**`;   // its detail and its trace, held until the page has drawn
+  await page.route(reads, async (r) => { await held; await r.continue(); });
+  await page.goBack();
+  await said("Réponse à : bonjour la session").waitFor({ timeout: 5000 });
+  assert.equal(await page.evaluate((k) => window.useNuxtApp()._asyncData[k].status.value, `session-${id}`), "pending", "its read again is under way");
+  release();
+  await page.waitForFunction((k) => window.useNuxtApp()._asyncData[k].status.value === "success", `session-${id}`);
+  await page.unroute(reads);
+  assert.deepEqual(errors.slice(before), []);
 });
 
 test("a session's page has two tabs in its header: the conversation, and the tree, flat and saying so while there is no sub-session", EACH, async () => {
@@ -4650,6 +4745,34 @@ test("the images of a demo open in a viewer: a step to the next, zoomed, closed 
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-4-back.png") });
   await page.click("[data-test=card-viewer-close]");
   await page.locator("[data-test=card-image-open]").first().waitFor();
+});
+
+test("a card seen again after its handler deposited meanwhile is read afresh: the Director's verdict on what the page shows goes through", EACH, async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte vue de nouveau", board: "livraison" }) })).json();
+  const demo = join(tmp, "demo-revue.png");
+  writeFileSync(demo, PIXEL);
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await hydrated();
+  await page.locator("[data-test=card-state]").waitFor({ state: "attached" });
+  assert.equal(await page.locator("[data-test=card-option-validation-ok]").count(), 0, "nothing awaited yet");
+  const before = errors.length;
+  await page.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions"));
+  await page.waitForURL((u) => u.pathname === "/observability/sessions");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // its handler deposits while the Director is away
+  await page.goBack();   // the page seen again: the card's own read is never drawn from the answer kept of the page left (ADR 0102's `seen` is fixed on it)
+  await page.waitForURL((u) => u.pathname.endsWith(`/cards/${id}`));
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();
+  await page.click("[data-test=card-option-validation-ok]");
+  let decisions = [];
+  for (let i = 0; i < 50 && !decisions.length; i++) {
+    decisions = (await (await gateway(`/cards/${id}`)).json()).decisions ?? [];
+    if (!decisions.length) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(decisions.at(-1)?.option, "ok", "decided at once");
+  assert.equal(await page.locator("[data-test=card-stale]").count(), 0, "no refusal STALE: what the page showed is what the Director read");
+  assert.deepEqual(errors.slice(before), []);
 });
 
 test("the version shown takes the window's height: its body alone scrolls from 700 px tall and 901 wide; under it the page does, and the Échange stays as it was", EACH, async () => {

@@ -5,7 +5,7 @@
 // names and the act that answers it: see the draft (a conflict), try again (a publication that failed). It closes once back.
 import type { Phase, Transition, Updating } from "../../utils/instance";
 
-const props = defineProps<{ transition: Transition; phase: Phase | null; update?: Updating | null; now: number }>();
+const props = defineProps<{ transition: Transition; phase: Phase | null; update?: Updating | null; clock: () => number }>();
 defineEmits<{ dismiss: []; draft: []; publish: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -15,14 +15,15 @@ const failed = computed(() => (up.value?.reason ? up.value : null));
 const done = computed(() => up.value?.step === "done" && !up.value.reason);
 const held = computed(() => !!up.value?.held && !failed.value && !done.value);
 const back = computed(() => props.transition.phase === "back" || !!failed.value || done.value);
-const outcome = computed<{ tone: string; text: string } | null>(() => {
+const outcome = computed<{ tone: string; text: string } | null>((before) => keepSame(before, outcomeNow()));   // from the page's clock, drawn again when what it says changes
+function outcomeNow(): { tone: string; text: string } | null {
   if (failed.value) return { tone: "bad", text: reasonSaid(failed.value) };
   if (held.value) return { tone: "warn", text: t("instance.transition.heldWhy") };
   if (props.transition.kind === "update" ? done.value : props.transition.phase === "back") {
-    return instanceLastRestart(props.phase, (iso) => ago(iso, props.now), tongue.value);
+    return instanceLastRestart(props.phase, (iso) => ago(iso, props.clock()), tongue.value);
   }
   return null;
-});
+}
 const tone = computed(() => outcome.value?.tone === "active" ? undefined : outcome.value?.tone);
 const steps = computed(() => instanceTransitionSteps(props.transition, up.value, tongue.value));
 const route = computed(() => (up.value?.target && !done.value ? up.value : null));
@@ -63,7 +64,7 @@ function reasonSaid(u: Updating): string {
         <UIcon name="i-lucide-x" class="icon-s" />
       </button>
     </header>
-    <p v-if="route" class="instance-transition__route" data-test="transition-route"><span class="mono">{{ route.running }} → {{ route.target }}</span> · {{ t("instance.transition.askedAgo", { ago: ago(route.asked_at, now) }) }}</p>
+    <p v-if="route" class="instance-transition__route" data-test="transition-route"><span class="mono">{{ route.running }} → {{ route.target }}</span> · {{ t("instance.transition.askedAgo", { ago: ago(route.asked_at, clock()) }) }}</p>
     <ol class="instance-steps">
       <li v-for="s in steps" :key="s.label" :data-state="s.state">
         <UIcon v-if="s.state === 'done'" name="i-lucide-check" class="icon-s" />{{ s.label }}

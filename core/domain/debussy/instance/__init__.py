@@ -31,6 +31,9 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # checked and rewritten by curtain.py: a file refused is refused whole), or none: the lake
     keeper.icon()                             # the file of the instance's icon
     keeper.repository(fresh)                  # where the folder stands against its followed branch (a fetch first with `fresh`)
+    keeper.stamp()                            # where the files `state`, `draft` and the boards' list read stand (the root's `*.toml`, the
+                                              # definition's folders, the personas, the pause, the cycle's, the draft's), by `stat` alone:
+                                              # what `build.py` adds to the ledger's mark (ADR 0087, amended)
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
     keeper.shortcuts(); keeper.set_shortcuts(chosen); keeper.start_shortcuts(text, commands, caller)
@@ -97,6 +100,7 @@ def wire(
     assignments: Assignments,
     runtime: Runtime,
     *,
+    mark: Callable[[], str],
     boards: Boards | None = None,
     upstream: Upstream | None = None,
     queue_held: Callable[[], str] = lambda: "",
@@ -110,7 +114,7 @@ def wire(
     fetch: Callable[[Path], bool] = followed,
 ) -> Keeper:
     """The instance's module on the settings (its definition), the instance's sessions and assignments, and the runtime that runs it
-    here. `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it; `closed`: the quota's, closed or not, which `build.py` reads from Account for it; `quota_queued`: how many cards wait in line for it, which `build.py` reads from Card for it; `boards`: the boards, which `reload` syncs (the instance's page
+    here. `mark`: where the ledger stands (`Ledger.mark`), which the pass over the rewordings reads to run again only once it moved; `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it; `closed`: the quota's, closed or not, which `build.py` reads from Account for it; `quota_queued`: how many cards wait in line for it, which `build.py` reads from Card for it; `boards`: the boards, which `reload` syncs (the instance's page
     says it); `carded`: whether a card exists, which `build.py` reads from Card for it (the setup's last step); `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired.
     It keeps nothing in the ledger (ADR 0064: its mode on this machine went to the runtime)."""
     upkeep = Upkeep(
@@ -140,6 +144,8 @@ def wire(
         upstream=upstream,
         carded=carded,
         draft=draft,
+        mark=mark,
+        pause=settings.pause,
         watch=Watch(settings.instance.folder, look=look, fetch=fetch, clock=clock) if settings.instance else None,
     )
 

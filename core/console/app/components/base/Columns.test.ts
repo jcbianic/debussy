@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
+import { keepSame } from "../../utils/polling.ts";
 import type { PlacedActivity, CardColumn, PlacedCard } from "../../utils/tile.ts";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, nextTick, ref } from "vue";
 import type { CardSplit, SplitGroup } from "../../utils/split.ts";
 import Columns from "./Columns.vue";
+import ColumnsFixture from "../../../test/fixtures/ColumnsFixture.vue";
 import { columnOrder } from "../../utils/columnOrder.ts";
 
 const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] };
@@ -479,4 +481,39 @@ test("497:C2 the cards of a column are linked in the order columnOrder gives, th
   const order = columnOrder({ columns, splits: [] }, "work", owed).map((p) => `/boards/flux/cards/${p.card.id}`);
   assert.deepEqual(order, ["12", "2", "11", "4", "3"].map((n) => `/boards/flux/cards/${n}`));
   assert.deepEqual(hrefs, order);
+});
+
+test("the board rests: a tick of the page's clock that changes no word draws no tile again, one that does draws only the tile it changed", async () => {
+  const at = ref(Date.parse("2026-11-09T12:00:00Z"));
+  const since = (iso: string): Partial<PlacedActivity> => ({ word: "running", since: iso, handler: "h1", handler_name: "Tri" });
+  const columns: CardColumn[] = [{ id: "work", label: "Travail", count: 2, groups: [], drain: false, states: [
+    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(1, "doing", [], since("2026-11-09T10:00:00Z")), placed(2, "doing", [], since("2026-11-09T11:58:30Z"))] },
+  ] }];
+  const { findAll, updates } = await mount(Columns, props({ columns, clock: () => at.value }));
+  const words = () => findAll(".cardtile__since").map((s) => text(s));
+  assert.deepEqual(words(), ["depuis 2 h", "depuis 1 min"]);
+  updates();
+  at.value += 1000;   // 2 h and 1 min still
+  await nextTick();
+  assert.deepEqual(updates(), {});
+  at.value += 30_000;   // the second card's 1 min becomes 2 min
+  await nextTick();
+  assert.deepEqual([updates(), words()], [{ CardTile: 1 }, ["depuis 2 h", "depuis 2 min"]]);
+});
+
+test("a read that changed one card draws its tile alone: the others keep their rows, their faces and their deposit's link", async () => {
+  const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const }, faure: { id: "faure", name: "Fauré", has_face: false, state: "au travail", presence: "working" as const } };
+  const delegated = [{ agent: "faure", agent_name: "Fauré", session: "s-2" }] as PlacedActivity["participants"];   // a face beside the handler's, on the card that changes
+  const read = (title: string): CardColumn[] => [{ id: "todo", label: "À faire", count: 2, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
+    placed(1, "todo", [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1, deposited: [{ id: "plan", label: "Plan", count: 1, asked: "" }] }),
+    { ...placed(2, "todo", [], { handler: "id-2", handler_name: "card-2", handler_agent: "ravel", participants: delegated, deposited: [{ id: "plan", label: "Plan", count: 1, asked: "" }] }), title_provisional: title === "" },
+  ] }] }];
+  const first = read("");
+  const { set, updates, findAll } = await mount(ColumnsFixture, props({ columns: first, agents, depositTo: (c: { id: number }, type: string) => `/cards/${c.id}?vue=${type}` }));
+  updates();
+  await set({ columns: keepSame(first, read("titled")) });
+  const drawn = updates();
+  assert.deepEqual([drawn.Columns, drawn.CardTile, drawn.PersonaFace], [1, 1, undefined]);   // the changed tile alone, and none of the faces, its own included
+  assert.equal(findAll("[data-test=board-card-face]").length, 1);
+  assert.deepEqual(findAll("[data-test=board-card]").map((c) => c.hasAttribute("data-provisional")), [false, false]);
 });

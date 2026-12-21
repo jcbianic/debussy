@@ -2,10 +2,12 @@
 
 import datetime
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from debussy import timing
@@ -72,6 +74,24 @@ def test_a_route_that_raises_counts_an_error_and_goes_on_raising(world):
     with TestClient(app, raise_server_exceptions=False) as client:
         assert client.get("/boom").status_code == 500
     assert rows(world)["GET /boom"]["errors"] == 1
+
+
+@pytest.mark.slow  # it times what it asserts
+def test_a_stream_is_timed_to_the_start_of_its_answer(world):
+    app = create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0)
+
+    @app.get("/stream")
+    def stream() -> StreamingResponse:
+        def body() -> Iterator[bytes]:
+            time.sleep(0.3)
+            yield b"done"
+
+        return StreamingResponse(body())
+
+    with TestClient(app) as client:
+        r = client.get("/stream")
+    assert r.text == "done"
+    assert float(r.headers["server-timing"].rsplit("total;dur=", 1)[1]) < 300 and rows(world)["GET /stream"]["max_ms"] < 300
 
 
 STEPS = ["quota", "runners", "sessions", "assignments", "rewordings", "boards", "plan", "cards", "board", "host", "queue", "jobs"]

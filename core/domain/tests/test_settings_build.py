@@ -96,9 +96,32 @@ def test_a_pass_with_nothing_to_do_writes_nothing_so_the_ledgers_mark_stays(tmp_
     # open, every 2 s, at rest.
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
     d.sweep()  # the first keeps what it found: its cursor, the machine's sample of the slot
-    before = d.mark()
+    before = d.mark(True)
     if d.sweep()["host"] == host.Sampled():  # the same slot of 5 minutes: the machine sampled nothing new
-        assert d.mark() == before
+        assert d.mark(True) == before
+
+
+def test_the_mark_moves_with_a_file_the_consoles_shell_reads_and_a_pass_with_nothing_to_do_leaves_it(tmp_path):
+    # ADR 0087, amended: the gateway watches `Debussy.mark`, the ledger's and the instance's files the console's shell reads (its upkeep,
+    # its draft, its boards' list), which it then reads again when the mark moves rather than every 2 s; a pass that rewrote a board's
+    # file as it was would wake them all, at rest.
+    folder = tmp_path / "acme"
+    (folder / "boards").mkdir(parents=True)
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    (folder / "boards" / "k7m2qx.toml").write_text('[board]\nname = "Deux"\n[[states]]\nid = "todo"\n')
+    env = {"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "rt")}
+    s = Settings.from_env({**env, "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    build.init_ledger(s)
+    d = build.build(s)
+    d.sweep()  # the first adopts the board and keeps what it found
+    before = d.mark(True)
+    if d.sweep()["host"] == host.Sampled():  # the same slot of 5 minutes: the machine sampled nothing new
+        assert d.mark(True) == before
+    before = d.mark(True)
+    (folder / "boards" / "brouillon.toml").write_text("")  # a file of the folder that is no board yet: `unloaded`
+    assert d.mark(True) != before
+    assert build.marking(lambda wait: None, lambda: "x")(False) is None  # the ledger's lock held: no mark yet, the stamp not read
+    assert build.marking(lambda wait: "3.7", lambda: "ab12")(True) == "3.7.ab12"
 
 
 def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):

@@ -120,7 +120,7 @@ from debussy.kernel.clock import now
 from debussy.kernel.draft import Draft, Gestures, Touched
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief as ReliefRules
-from debussy.kernel.sqlite import Ledger
+from debussy.kernel.sqlite import Ledger, Settled
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.kernel.usual import usual_range
 from debussy.library import FILE, Miscast, Persona, SkillNeed, Upstream, inverted, skills_of
@@ -198,6 +198,7 @@ class Assignments:
         `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own).
         A file of `agents/` at the form of an emitted id is adopted when it is read (`Ids.admits`, ADR 0076 amended)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
+        self._reported = Settled(ledger.mark)  # what `report` decides on is the ledger's alone, the pause aside (ADR 0087, D7)
         self._posts, self._recruits, self._relief = posts, recruits, relief or ReliefRules()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
@@ -381,9 +382,12 @@ class Assignments:
         told nothing: it never spoke (the Instance Steward, whose subjects the Director opens and reads). The cursor moves before the
         telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
         would be refused): what ended waits for its resumption. A run whose delegation is not at rest is skipped, its cursor moved all
-        the same (see `_at_rest`): the delegation's end is told when its last word comes (ADR 0028, D2, amended 2026-11-21). How many were told."""
-        if self._sessions.capacity().paused:
+        the same (see `_at_rest`): the delegation's end is told when its last word comes (ADR 0028, D2, amended 2026-11-21). How many were told.
+        A run's end is written by Session's pass: while nothing was written since it last read, it reads nothing (ADR 0087, D7)."""
+        if (at := self._reported.due()) is None:
             return 0
+        if self._sessions.capacity().paused:
+            return 0  # not settled: read again once the pause is lifted, which writes nothing
         with self._lock, self._store.transaction():
             ended = self._sessions.ended(self._store.cursor())
             self._store.save_cursor(ended.cursor)
@@ -397,6 +401,7 @@ class Assignments:
             except DomainError:  # paused meanwhile (a hard barrier): this word is lost, the owner reads its delegation's session itself
                 continue
             told += 1
+        self._reported.ran(at)
         return told
 
     def retire(self, owners: Sequence[str], caller: Caller = DIRECTOR, reason: str = "") -> int:
@@ -865,15 +870,12 @@ class Assignments:
         """Every agent the instance declares, or an assignment plays, by id: the instance's declaration (a file that does not read says why), with how many assignments have it and what they cost.
         Files are read, the lock is not held for it."""
         with self._lock:
-            held = self._store.listed(archived=None)
+            held = self._store.by_role()
         posts = list(self._posts())
         named = self._referents(posts)
-        known = self._organisation({*(x.entry.role for x in held), *named.values()})
-        by: dict[str, list[Listed]] = {}
-        for x in held:
-            by.setdefault(x.entry.role, []).append(x)
+        known = self._organisation({*held, *named.values()})
         return AgentListing(
-            agents=[known.view(id, len(by.get(id, [])), sum(x.cost_usd for x in by.get(id, []))) for id in known.declared],
+            agents=[known.view(id, *held.get(id, (0, 0.0))) for id in known.declared],
             departments=[DepartmentView(department=name, agents=ids) for name, ids in d.departments(known.department, known.names)],
             places=Place.places([p.model_copy(update={"agent": named[p.agent]}) for p in posts], list(self._recruits()), self._labels),
         )
@@ -1809,11 +1811,12 @@ class Assignments:
                     at[s] = owner
         return found
 
-    def reach(self, owners: Sequence[str], depth: int) -> dict[str, Reach]:
+    def reach(self, owners: Sequence[str], depth: int, *, labelled: bool = True) -> dict[str, Reach]:
         """What works for each of `owners`, from the ledger alone (`Reach`): the sessions given to it by hand, its assignments and the
         delegations below them, down to `depth` levels (0 to `depth` - 1), their sessions as `Sessions.states` reads them, in a number of
         reads that depends on neither the owners nor the levels. The current session of an owner's own assignment carries its
-        label (`labels`), the others their name: what a handler shows."""
+        label (`labels`), the others their name: what a handler shows; not `labelled`, every session its name, for a caller that shows
+        none (the engine's line: who works, who waits), which spares the read of the labels and of the agents' files."""
         parsed = self._owners(dict.fromkeys(owners))
         with self._lock:
             found, links = self._store.reach(list(parsed.items()), depth) if parsed else ([], [])
@@ -1826,7 +1829,7 @@ class Assignments:
             beneath[x.root].append(x)  # grouped once: not a pass over `found` per owner
         mine = {o: d.reached_order(x) for o, x in beneath.items()}
         own = {a.key for x in mine.values() for a in x if a.depth == 0}
-        said = self.labels(sorted(own)) if own else {}  # one ask for every owner: only the sessions its own assignments hold
+        said = self.labels(sorted(own)) if own and labelled else {}  # one ask for every owner: only the sessions its own assignments hold
         result: dict[str, Reach] = {}
         for root, reaching in mine.items():
             reached = []

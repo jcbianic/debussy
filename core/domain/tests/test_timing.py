@@ -4,6 +4,8 @@ import asyncio
 import datetime
 import json
 import logging
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -227,3 +229,9 @@ def test_render_draws_a_table_with_its_header(recorder, tmp_path):
     head, columns, *rows = text.splitlines()
     assert "versions: 0.1.0@abc" in head and columns.split()[:4] == ["KIND", "NAME", "CALLS", "TOTAL_S"]
     assert rows[0].split()[:3] == ["route", "GET", "/a"]
+
+
+def test_a_command_that_records_imports_no_asyncio():
+    """The CLI records each command through the relevé; asyncio (and ssl under it) serves the gateway's loop alone (`Recorder.run`)."""
+    probe = "import sys, debussy.timing; print('asyncio' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout.split() == ["False"]

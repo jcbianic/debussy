@@ -635,3 +635,19 @@ def _told(at="2026-12-01T10:00:00Z"):
 )
 def test_the_discussion_holds_until_the_handler_and_its_delegations_have_taken_the_message_in(lines, handler, below, talking):
     assert j.talking(lines, handler, below) is talking
+
+
+def test_the_digest_reads_the_lines_of_its_window_once(asked, tmp_path):
+    at(asked, "10:00")
+    for title in ("A", "B", "C"):
+        frame(asked, new(asked, title, "ask"), tmp_path, "10:10")
+    at(asked, "11:00")
+    sent: list[str] = []
+    asked.ledger.db.set_trace_callback(sent.append)
+    try:
+        asked.journal.digest("*", days=1)
+    finally:
+        asked.ledger.db.set_trace_callback(None)
+    # the card reader's waits are told the cards with a line in the window, which the digest has just read (before: it read every
+    # line of the window again for their owners alone, ~150 ms of the 1 s the digest took at five times the bench)
+    assert len([x for x in sent if f"at>='{DAY}T00:00:00Z'" in x]) == 1

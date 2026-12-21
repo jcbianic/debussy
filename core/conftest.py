@@ -26,7 +26,7 @@ from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, post_of
-from debussy.build import Debussy, card_history, card_jobs, waking
+from debussy.build import Debussy, card_history, card_jobs, marking, waking
 from debussy.card import Cards, NewCard
 from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
@@ -52,6 +52,7 @@ from debussy.session.claude import READER
 from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
 from debussy.worksite import Worksites
+from debussy_gateway.lanes import in_lane
 
 # The Director's password is hashed 32 times lighter in the tests (about 3 ms, not 100): a hash keeps its cost, which `opens` reads back.
 director.SCRYPT = (2**10, 8, 1)
@@ -204,26 +205,28 @@ class Played:
         self._ledger, self._world = ledger, world
 
     def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False) -> tuple[Issue, ...]:
-        return outside(self._ledger, "GitHub", self._world._issues)(repository, state, assignee, milestone, fresh)  # type: ignore[no-any-return]
+        return outside(self._ledger, "GitHub", self._world._issues, network=True)(repository, state, assignee, milestone, fresh)  # type: ignore[no-any-return]
 
     def pull(self, url: str, fresh: bool = False) -> Pull | None:
-        return outside(self._ledger, "GitHub's pull requests", self._world._pull)(url, fresh)  # type: ignore[no-any-return]
+        return outside(self._ledger, "GitHub's pull requests", self._world._pull, network=True)(url, fresh)  # type: ignore[no-any-return]
 
     def pulls(self, repository: str, labels: tuple[str, ...], assignee: str = "", fresh: bool = False) -> tuple[Pull, ...]:
-        return outside(self._ledger, "GitHub's pull request lists", self._world._pulls)(repository, labels, assignee, fresh)  # type: ignore[no-any-return]
+        return outside(self._ledger, "GitHub's pull request lists", self._world._pulls, network=True)(repository, labels, assignee, fresh)  # type: ignore[no-any-return]
 
     def merges(self, repository: str, fresh: bool = False) -> dict[int, str]:
-        return outside(self._ledger, "GitHub's merged pull requests", self._world._merges)(repository, fresh)  # type: ignore[no-any-return]
+        return outside(self._ledger, "GitHub's merged pull requests", self._world._merges, network=True)(repository, fresh)  # type: ignore[no-any-return]
 
 
-def outside(ledger: Ledger, what: str, f: Any, *, noted: bool = True) -> Any:
+def outside(ledger: Ledger, what: str, f: Any, *, noted: bool = True, network: bool = False) -> Any:
     """`f`, slow and outside the ledger (a process, a file, the network), watched: called with the ledger's lock held, a breach; called
     while `touching()` is open, noted there (`noted=False`: a read of the ledger itself, through another brick, which only the first
-    watch applies to)."""
+    watch applies to). `network`: the network played, which a read in the readers' lane never reaches (`unlaned`)."""
 
     def call(*args: Any, **kwargs: Any) -> Any:
         if held(ledger.lock):
             FAULTS.append(f"{what} called with the ledger's lock held")
+        if network:
+            unlaned(what)
         if noted and TOUCHED:
             TOUCHED[-1].append(what)
         return f(*args, **kwargs)
@@ -248,7 +251,20 @@ def _importing(frame: FrameType | None) -> bool:
     return False
 
 
+# A GET in the readers' lane (`debussy_gateway.lanes`) waits on the ledger alone: a process it started or a connection it made would hold
+# every other read of the gateway up while it waits. Such a GET is read beside the lane, its path in `lanes.OUTSIDE` with its why.
+UNLANED = {"subprocess.Popen", "os.posix_spawn", "os.system", "socket.connect"}
+
+
+def unlaned(what: str) -> None:
+    """A fault when `what` (a process, the network) is reached by a read in the readers' lane."""
+    if path := in_lane.get():
+        FAULTS.append(f"GET {path}, in the readers' lane, reached {what}: it belongs in debussy_gateway.lanes.OUTSIDE")
+
+
 def _audit(event: str, args: tuple[Any, ...]) -> None:
+    if event in UNLANED:
+        unlaned(f"{event} {args[1] if event == 'socket.connect' else args[0]}")
     if TOUCHED and event in AUDITED and not _importing(sys._getframe(1)):
         TOUCHED[-1].append(f"{event} {args[0]}" if args else event)
 
@@ -818,7 +834,7 @@ class World:
             runners=Runners(ledger, self.folder.parent / "runtime" / "runners"),
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
-            mark=ledger.mark,
+            mark=marking(ledger.mark, self.instance.stamp),  # as `build.py` hands it: the instance's files with the ledger
             metered=ledger.metered,
             reading=ledger.reading,
             extensions=Extensions(),
@@ -984,6 +1000,7 @@ class World:
             self.sessions,
             self.assignments,
             self.runtime_for(s),
+            mark=self.ledger.mark,
             boards=self.boards,
             queue_held=lambda: self.queue.held(),
             closed=lambda: self._made[-1].quota().closed if self._made else None,
@@ -1008,7 +1025,7 @@ class World:
         return runtime.wire(
             self.ledger,
             s,
-            tags=outside(self.ledger, "Debussy's repository", self._tags),
+            tags=outside(self.ledger, "Debussy's repository", self._tags, network=True),
             clock=self.clock,
             running=self.running,
             alive=lambda pid: self.start_alive,
@@ -1022,6 +1039,7 @@ class World:
     def debussy_for(self, settings):
         """`Debussy` on the world's bricks, for the instance `settings` define, its extensions loaded as `build` does."""
         extensions = Extensions()
+        keeper = self.keeper(settings, lambda: extensions.report)
         d = Debussy(
             sessions=self.sessions,
             assignments=self.assignments,
@@ -1033,12 +1051,12 @@ class World:
             journal=self.journal,
             host=self.host,
             queue=self.queue,
-            instance=self.keeper(settings, lambda: extensions.report),
+            instance=keeper,
             runtime=self.runtime_for(settings),
             runners=self.debussy.runners,
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=settings,
-            mark=self.ledger.mark,
+            mark=marking(self.ledger.mark, keeper.stamp),
             metered=self.ledger.metered,
             reading=self.ledger.reading,
             extensions=extensions,

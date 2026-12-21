@@ -179,6 +179,20 @@ def test_a_rewording_ended_leaves_the_living_sessions_within_one_sweep(world):
     assert told.session not in [s.id for s in world.sessions.find(archived=False)]
 
 
+@pytest.mark.parametrize("n", [1, 10])
+def test_at_rest_the_pass_over_the_rewordings_reads_the_ledger_s_mark_alone(world, n):
+    """Its decision reads the ledger alone (a run's end is written by Session's pass): while nothing was written, it runs again for
+    nothing (ADR 0087, D7)."""
+    told = [ask(world) for _ in range(n)]
+    world.instance.sweep()
+    with world.ledger.metered() as took:
+        assert world.instance.sweep() == 0
+    assert took.statements <= 1  # the mark; before, every assignment of the thread `reword` was read again
+    world.agent.finish(told[0].run, result="Clair.")
+    world.sessions.sweep()  # a write: the next pass reads again
+    assert world.instance.sweep() == 1
+
+
 def test_the_engine_s_pass_runs_the_rewordings_step_after_the_assignments_one(world):
     assert list(world.debussy.sweep())[list(world.debussy.sweep()).index("assignments") + 1] == "rewordings"
 

@@ -25,6 +25,9 @@ inside it takes the real lock and runs on the writer's connection, so a write in
 per request. `metered()` counts what a scope took of the ledger (`LedgerTime`: its duration, the lock, its SQL statements), and by threads that copied its context. In `:memory:`, a
 private database with no possible reader, the scope does nothing.
 
+`mark()` says where the file stands, and moves at every commit to it (ADR 0087); `Settled` keeps the mark a step of the pass that reads
+the ledger alone last ran whole at, so that it runs again only once the mark moved (ADR 0087, D7).
+
     ledger = Ledger("runtime/debussy.sqlite", MIGRATIONS)
     with ledger.lock, ledger.transaction(): ledger.db.execute(...)      # kept, or nothing is"""
 
@@ -41,7 +44,7 @@ import weakref
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast, overload
 
 from debussy.kernel.caller import Party
 from debussy.kernel.errors import refused
@@ -107,25 +110,28 @@ class _Lock:
             self._drop()
 
     @contextlib.contextmanager
-    def real(self) -> Iterator[None]:
-        """The take of the real lock, timed, whatever the scope."""
-        self._take()
+    def real(self, wait: bool = True) -> Iterator[bool]:
+        """The take of the real lock, timed, whatever the scope. `wait=False`: taken only if no other thread holds it; whether it was."""
+        if not self._take(wait):
+            yield False
+            return
         try:
-            yield
+            yield True
         finally:
             self._drop()
 
-    def _take(self) -> bool:
+    def _take(self, wait: bool = True) -> bool:
         mine = self._mine
         depth = getattr(mine, "depth", 0)
-        mine.depth = depth + 1
         if depth:
+            mine.depth = depth + 1
             return self._raw.acquire()
         asked = time.perf_counter()
         meters = self._meters.get()
-        got = self._raw.acquire()
-        mine.took = (meters, asked, time.perf_counter())
-        return got
+        if not self._raw.acquire(wait):
+            return False
+        mine.depth, mine.took = 1, (meters, asked, time.perf_counter())
+        return True
 
     def _drop(self) -> None:
         mine = self._mine
@@ -291,12 +297,17 @@ class Ledger:
         with self.lock.real():
             return int(self._writer.execute("PRAGMA user_version").fetchone()[0])
 
-    def mark(self) -> str:
+    @overload
+    def mark(self, wait: Literal[True] = True) -> str: ...
+    @overload
+    def mark(self, wait: bool) -> str | None: ...
+    def mark(self, wait: bool = True) -> str | None:
         """Where the file stands: a mark that moves at every commit to it, this connection's (the rows it changed) or another
         process's (`PRAGMA data_version`), and stays while nothing is written. What the gateway watches to tell the console that the
-        ledger changed (ADR 0087); it says nothing of what changed. A transaction this connection rolls back may move it too."""
-        with self.lock.real():
-            return f"{self._writer.execute('PRAGMA data_version').fetchone()[0]}.{self._writer.total_changes}"
+        ledger changed (ADR 0087); it says nothing of what changed. A transaction this connection rolls back may move it too.
+        `wait=False`: None at once, rather than wait, while another thread holds the lock (the pass, a write): what an event loop asks."""
+        with self.lock.real(wait) as taken:
+            return f"{self._writer.execute('PRAGMA data_version').fetchone()[0]}.{self._writer.total_changes}" if taken else None
 
     @property
     def latest(self) -> int:
@@ -369,6 +380,37 @@ class Ledger:
                 self.db.execute("COMMIT")
         finally:
             self.db.execute("PRAGMA foreign_keys=ON")
+
+
+class Settled:
+    """Where a step of the engine's pass whose decisions read the ledger alone last settled (ADR 0087, D7): it runs again only once the
+    ledger's mark moved since its last run that nothing refused. The mark is read before the step's reads, so a commit that lands while
+    it runs moves the mark past it; a run that acted wrote, so the next pass runs it once more, finds nothing and settles. An act refused
+    by what the ledger does not say (Debussy's pause, a file that does not read) leaves the run unsettled (`refused`), and so does a run
+    that raised: the next pass tries again. The pass runs it on one thread at a time; a refusal heard from a verb's own telling between
+    two runs is harmless: the next `due` forgets it, and the verb answered its caller."""
+
+    def __init__(self, mark: Callable[[], str]):
+        """`mark`: where the ledger stands (`Ledger.mark`)."""
+        self._mark = mark
+        self._at: str | None = None  # the mark the last settled run started at
+        self._refused = False
+
+    def due(self) -> str | None:
+        """The mark this run starts at, to hand back to `ran`; None while nothing was written since the last settled run."""
+        at = self._mark()
+        if at == self._at:
+            return None
+        self._refused = False
+        return at
+
+    def refused(self) -> None:
+        """An act of this run was refused by what the ledger does not say: the run does not settle."""
+        self._refused = True
+
+    def ran(self, at: str) -> None:
+        """The run that started at the mark `at` went to its end: settled there, unless one of its acts was refused."""
+        self._at = None if self._refused else at
 
 
 def _statements(script: str) -> Iterator[str]:

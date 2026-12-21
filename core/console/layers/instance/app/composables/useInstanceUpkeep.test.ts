@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, nuxt, settle, tick, startEach } from "../../../../test/composable.ts";
+import { LEDGER } from "../../../../app/utils/polling.ts";
 import { useInstanceUpkeep } from "./useInstanceUpkeep.ts";
 
 startEach(import.meta.url);
@@ -133,4 +134,23 @@ test("an update is followed by the field the gateway composes, not by the phase 
   await tick(2000);
   assert.deepEqual(result.transition.value, { kind: "update", phase: "back" });
   await unmount();
+});
+
+test("with the stream open, the upkeep is read again when the gateway's mark moves (its files are in it), not every 2 s", async () => {
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  const { result, unmount } = await open();
+  try {
+    LEDGER.said("g:1");
+    await tick(5000);
+    const read = gateway.to("GET /api/instance/upkeep").length;
+    await tick(10000);
+    assert.equal(gateway.to("GET /api/instance/upkeep").length, read, "nothing moved: no read on a timer");
+    gateway.on("GET /api/instance/upkeep", upkeep("asked", "restart"));
+    LEDGER.said("g:2");   // a restart asked: its file moved the mark
+    await tick(2000);
+    assert.equal(result.upkeep.value?.phase.state, "asked");
+  } finally {
+    LEDGER.lost();
+    await unmount();
+  }
 });

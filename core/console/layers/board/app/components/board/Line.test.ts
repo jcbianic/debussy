@@ -9,7 +9,7 @@ const FR_TONGUE = tongueOf("fr");
 const NOW = Date.parse("2026-11-10T12:05:00Z");
 const wait = (card: number, title: string, reason: string, rank = 0, late = false) => ({ card, title, reason, rank, since: "2026-11-10T09:00:00Z", late });
 const fold = (cards: ReturnType<typeof wait>[], o: { paused?: boolean; failed?: boolean } = {}) => boardWaitingFold({ board: "flux", cards, paused: !!o.paused } as never, !!o.failed, FR_TONGUE);
-const props = (f: ReturnType<typeof fold>) => ({ board: "flux", fold: f, now: NOW });
+const props = (f: ReturnType<typeof fold>) => ({ board: "flux", fold: f, clock: () => NOW });
 
 test("what waits for the Director comes first, under its verbs, then a rule and what the machine holds", async () => {
   const { find, findAll } = await mount(Line, props(fold([wait(4, "Retenue", "capacity", 1), wait(3, "Un verdict", "awaits"), wait(2, "Une question", "asks")])));

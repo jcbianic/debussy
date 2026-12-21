@@ -14,7 +14,7 @@ from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import CONTEXT, Work
 from debussy.queue import Queue, wire
-from debussy.queue.runner import Local
+from debussy.queue.runner import SUPERVISOR, Local
 from debussy.schema import open_ledger
 
 
@@ -351,6 +351,15 @@ def test_the_supervisor_keeps_its_priority(tmp_path):
 
 
 MIB = 1 << 20
+
+
+def test_the_supervisor_of_a_job_imports_no_pathlib_nor_typing(tmp_path):
+    """One supervisor lives as long as its job: it imports what reading `ps` and waiting take, not a megabyte more."""
+    files = {k: str(tmp_path / k) for k in ("out", "mem", "rc")}
+    cfg = {"command": "true", "cwd": "", "every": 1, "mem_mib": 0, "nice": 0, "grace": 1, **files}
+    done = subprocess.run([sys.executable, "-X", "importtime", str(SUPERVISOR), json.dumps(cfg)], capture_output=True, text=True)
+    imported = {line.rsplit("|", 1)[-1].strip() for line in done.stderr.splitlines() if line.startswith("import time:")}
+    assert done.returncode == 0 and "subprocess" in imported and not imported & {"pathlib", "typing"}
 
 
 def test_the_end_of_a_big_output_is_read_alone_with_where_it_starts_and_how_big_the_file_is(tmp_path):

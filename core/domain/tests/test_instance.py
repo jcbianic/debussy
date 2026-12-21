@@ -609,7 +609,14 @@ class Repo:
     def keeper(self, world, tmp_path):
         s = Settings(home=None, runtime=tmp_path / "state", instance=read(self.folder))
         return instance_module.wire(
-            s, world.sessions, world.assignments, world.runtime_for(s), look=self.look, fetch=self.fetch, clock=lambda: self.at
+            s,
+            world.sessions,
+            world.assignments,
+            world.runtime_for(s),
+            mark=world.ledger.mark,
+            look=self.look,
+            fetch=self.fetch,
+            clock=lambda: self.at,
         )
 
 

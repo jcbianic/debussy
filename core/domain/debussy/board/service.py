@@ -616,7 +616,7 @@ class Boards:
         """A message held for the relief of its conversation (its context reached its threshold): the board's conversations at their
         threshold with a message waiting are relieved at once, and what is told back is the relief that took `told`'s message; `told`
         itself when none did (paused: the next pass relieves it)."""
-        for a, relief in self._relieve_due(b, caller):
+        for a, relief in self._relieve_due(b, self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments, caller):
             if a.current is not None and a.current.id == told.session:
                 return relief
         return told
@@ -734,13 +734,15 @@ class Boards:
         waiting for it, relieved; the ones relieved, by name."""
         with self._lock:
             boards = self._store.listed()
-        return [a.name for b in boards for a, _ in self._relieve_due(b, engine("sweep"))]
+        owned = self._agents.owned_by([f"board:{b.id}" for b in boards]) if boards else {}  # every board's posts in one read
+        return [a.name for b in boards for a, _ in self._relieve_due(b, owned[f"board:{b.id}"].assignments, engine("sweep"))]
 
-    def _relieve_due(self, b: BoardEntry, caller: Caller) -> builtins.list[tuple[AssignmentView, Told]]:
-        """The posts of the board `b` whose session reached its threshold, at rest with a message waiting, relieved, each with its relief;
-        a post the board no longer gives, or one that cannot be relieved now (paused), is left to the next pass."""
+    def _relieve_due(self, b: BoardEntry, held: Sequence[AssignmentView], caller: Caller) -> builtins.list[tuple[AssignmentView, Told]]:
+        """The posts of the board `b` (`held`: its assignments) whose session reached its threshold, at rest with a message waiting,
+        relieved, each with its relief; a post the board no longer gives, or one that cannot be relieved now (paused), is left to the next
+        pass. A relief writes only its own board's assignments: the caller may read every board's at once, before."""
         done = []
-        for a in (a for a in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if a.current and self._worn(b, a)):
+        for a in (a for a in held if a.current and self._worn(b, a)):
             birth = self._birth_of(b, a)
             if birth is None:
                 continue
@@ -1442,14 +1444,18 @@ class Boards:
         registered: builtins.list[str] = []
         adopted: builtins.list[str] = []
         found = [(id, self._readable(id)) for id in self._files.ids() if BOARD_ID.fullmatch(id)]
-        declared = self._agents.declared()
         with self._lock:
-            unknown = {id for id, _ in found if self._store.board(id) is None}
+            known = {b.id: b.definition for b in self._store.listed()}
+        unknown = {id for id, _ in found if id not in known}
         removed = (
             self._draft.removed() if unknown else set()
         )  # the sweep reads the root: only a deletion that waits in the draft keeps a file out
         gone = {id for id in unknown if f"{FOLDER}/{id}{SUFFIX}" in removed}
-        with self._lock, self._store.transaction():
+        found = [(id, text) for id, text in found if text is not None and text != known.get(id) and id not in gone]
+        if not found:  # every file is its board's definition: no agent file read, no write transaction (SQLite's write lock) taken
+            return registered, adopted
+        declared = self._agents.declared()
+        with self._lock, self._store.transaction():  # decided again inside, on what the ledger holds now
             for id, text in found:
                 b = self._store.board(id)
                 if text is None or (b is not None and text == b.definition) or (b is None and self._not_emitted(id)):
@@ -1639,8 +1645,8 @@ class Boards:
         its lock, no file and no agent read: what the console's Home polls (card 205), which `list` is not."""
         with self._lock:
             found = [b for b in self._store.listed() if not poste.takes_model(b.definition) and not _is_self(b.definition)]
-            halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
-        return [WorkingBoard(id=b.id, name=b.name, paused=halted[b.id], problem=_problem(b.definition)) for b in found]
+            halted = self._store.boards_paused()  # every board's pause in one read: as many statements for ten boards as for one
+        return [WorkingBoard(id=b.id, name=b.name, paused=b.id in halted, problem=_problem(b.definition)) for b in found]
 
     def conversations(self) -> builtins.list[BoardConversation]:
         """The conversations of every working board (`working`) with its steward and with its recruits, archived ones too, newest first
@@ -1714,9 +1720,10 @@ class Boards:
     def _active(self, board: str) -> tuple[str, definition.Definition]:
         """The board's id and its active definition, read from the ledger alone; refused as `rules` is."""
         with self._lock:
-            if self._store.board(d.key(board)) is None and (founding := self._founding(board)):
+            b = self._store.board(d.key(board))
+            if b is None and (founding := self._founding(board)):
                 raise not_found("UNKNOWN", f"le board {board} est encore en création (agent {founding[0].name}) : pas encore de carte")
-            b = self._need(board)
+            b = b or self._need(board)
         return b.id, _read(b)
 
     def workflow(self, board: str) -> WorkflowText:

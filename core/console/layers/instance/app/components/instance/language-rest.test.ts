@@ -24,16 +24,16 @@ const session = { id: "s1", name: "alpha", title: "", status: "running", pending
 
 test("the sessions, the rail, the steward's panel and pill say their words in English", async () => {
   await inLanguage("en", async () => {
-    const s = await mount(Sessions, { sessions: [session], busy: false, failure: "", now: NOW, modelValue: "" });
+    const s = await mount(Sessions, { sessions: [session], busy: false, failure: "", clock: () => NOW, modelValue: "" });
     assert.match(text(s.find("[data-test=instance-session-row]")), /alpha · 1 h ago · \+2 waiting/);
-    assert.equal(text((await mount(Sessions, { sessions: [], busy: false, failure: "", now: NOW, modelValue: "" })).find("h2")), "The instance's sessions");
-    const rail = await mount(Rail, { about, upkeep: { paused: true, attention: [] }, update, now: NOW });
+    assert.equal(text((await mount(Sessions, { sessions: [], busy: false, failure: "", clock: () => NOW, modelValue: "" })).find("h2")), "The instance's sessions");
+    const rail = await mount(Rail, { about, upkeep: { paused: true, attention: [] }, update, clock: () => NOW });
     assert.match(text(rail.find("[data-test=rail-engine]")), /Runsinstalled, pinned to v0\.2\.0.*Followspypi.*Channelstable.*Checked5 min ago/);
     assert.match(text(rail.find("[data-test=rail-state]")), /Pauseyes: nothing new starts/);
     const pop = await mount(StewardPanel, { sessions: [], busy: false, failure: "", now: NOW, modelValue: "" });
     assert.equal(text(pop.find("[data-test=steward-none]")), "The instance's agent is born with the first subject: open one.");
     assert.match(text(pop.find("[data-test=steward-link]")), /^The Instance page/);
-    const pill = await mount(StewardPill, { sessions: [session], persona: null, busy: false, failure: "", now: NOW, modelValue: "" });
+    const pill = await mount(StewardPill, { sessions: [session], persona: null, busy: false, failure: "", clock: () => NOW, modelValue: "" });
     assert.equal(pill.find("[data-test=steward-text]")!.textContent, "1 running · 2 waiting");
     assert.equal(pill.find("[data-test=steward-pill]")!.getAttribute("aria-label"), "Instance: 1 running · 2 waiting");
   });
@@ -41,7 +41,7 @@ test("the sessions, the rail, the steward's panel and pill say their words in En
 
 test("the header's Debussy pill says its words in English", async () => {
   await inLanguage("en", async () => {
-    const pill = await mount(UpdatePill, { about, update, upkeep: { ledger: 3, reads: 2, attention: [{ kind: "ledger_mismatch", tone: "bad", act: "", ledger: 3, reads: 2, changes: [], unfilled: [] }] }, now: NOW, checking: false, checkError: "", applying: false, applyError: "" });
+    const pill = await mount(UpdatePill, { about, update, upkeep: { ledger: 3, reads: 2, attention: [{ kind: "ledger_mismatch", tone: "bad", act: "", ledger: 3, reads: 2, changes: [], unfilled: [] }] }, clock: () => NOW, checking: false, checkError: "", applying: false, applyError: "" });
     assert.equal(pill.find("[data-test=update-pill]")!.getAttribute("aria-label"), "Debussy 0.2.0: Debussy 0.2.2 available · ledger ahead of the code");
   });
 });

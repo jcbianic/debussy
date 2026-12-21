@@ -122,6 +122,21 @@ def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world)
     assert (scribe.id, scribe.declared_by, scribe.effort, scribe.model, scribe.assignments) == ("scribe", ["instance"], "low", "", 0)
 
 
+def test_each_agent_counts_every_assignment_of_its_role_archived_ones_too_and_sums_their_sessions_costs(world):
+    declare(world, "lead", "")
+    declare(world, "scribe", "")
+    first = tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    second = tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    third = tell(world, "scribe-9", "x", Birth(role="scribe", owner="ticket:9"))
+    for told, cost in ((first, 0.25), (second, 0.5), (third, 0.125)):
+        world.agent.finish(told.run, cost=cost)
+    world.sessions.sweep()
+    world.sessions.archive(first.session)  # its one session archived, the assignment is: still one its agent had, its cost still spent
+    # counted and summed by role in the ledger, a row a role, not every assignment ever born listed with its sessions (1535 rows for a few
+    # roles at five times the bench): the rows read are the review's to hold
+    assert {a.id: (a.assignments, a.cost_usd) for a in world.assignments.agents().agents} == {"lead": (2, 0.75), "scribe": (1, 0.125)}
+
+
 def test_a_role_file_that_does_not_read_is_listed_with_its_error_and_declared_by_nobody(world):
     declare(world, "lead", 'modele = "opus"\n')
     declare(world, "scribe", "effort = 3\n")

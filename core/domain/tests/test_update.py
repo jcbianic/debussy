@@ -196,7 +196,7 @@ def test_the_runtime_reads_the_commit_that_runs_once(world, tmp_path, monkeypatc
 
     monkeypatch.setattr("debussy.runtime.update.git_head", fake_head)
     s = Settings(home=Path("/src/debussy"), runtime=tmp_path / "st")
-    k = instance.wire(s, world.sessions, world.assignments, runtime.wire(world.ledger, s))
+    k = instance.wire(s, world.sessions, world.assignments, runtime.wire(world.ledger, s), mark=world.ledger.mark)
     assert k.about().commit == "abc1234"
     k.state()
     k.about()

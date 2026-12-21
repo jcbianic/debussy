@@ -138,3 +138,29 @@ def test_the_page_of_a_card_reads_one_reach_more_than_before_card_234(world):
     reach = one_reach(world, working)
     assert len(queries(world, lambda: world.cards.get(str(working)))) <= PAGE_AT_WORK + reach + RE_READ
     assert len(queries(world, lambda: world.cards.get(str(waiting)))) <= PAGE_IN_LINE + reach + RE_READ
+
+
+def asked_labels(world, monkeypatch) -> list[str]:
+    """The owners whose sessions' labels `Assignments.labels` is asked from now on, in the order asked."""
+    asked: list[str] = []
+    labels = world.assignments.labels
+
+    def spy(owners):
+        asked.extend(owners)
+        return labels(owners)
+
+    monkeypatch.setattr(world.assignments, "labels", spy)
+    return asked
+
+
+def test_the_line_reads_who_works_without_the_labels_of_their_sessions(world, monkeypatch):
+    world.boards.set_capacity("col", SetCapacity(value=1))
+    working = world.cards.create(NewCard(title="Au travail", board="col")).id
+    waiting = world.cards.create(NewCard(title="En file", board="col")).id
+    world.cards.sweep()
+    handler = world.assignments.reach([f"card:{working}"], 8)[f"card:{working}"].assignment().key
+    asked = asked_labels(world, monkeypatch)
+    world.cards.create(NewCard(title="En file aussi", board="col"))  # the ledger moved: the pass runs
+    assert world.cards.sweep().started == [] and asked == []  # who works and who waits: no label is shown
+    assert world.cards.get(str(waiting)).activity.word != "working"
+    assert handler not in asked  # the rest of the line, read for the rank of a card in line, shows no label either

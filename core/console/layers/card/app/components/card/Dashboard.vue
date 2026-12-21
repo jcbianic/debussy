@@ -9,13 +9,13 @@ import type { CardAnswers, CardSource, CardDetail, CardLinkState, CardReply, Car
 import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardPrototypeMessage } from "../../utils/cardPrototype";
 import type { CardTimelineView } from "../../utils/cardTimeline";
-import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
+import type { JournalAttachment, JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
-  detail: CardDetail; tab: string; now: number; reading: Readonly<{ texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>> }>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
+  detail: CardDetail; tab: string; clock: () => number; reading: Readonly<{ texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>> }>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
@@ -23,6 +23,9 @@ const props = defineProps<{
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
   asking?: { type: string; busy: boolean; failure: string };
 }>();
+// The journal's links, functions of the dashboard: an arrow of its template is a new prop at each render, and every line is drawn again.
+const fileTo = (l: JournalLine) => cardArtifactUrl(props.detail.card.id, l.id);
+const attachmentTo = (_l: JournalLine, f: JournalAttachment) => cardFileUrl(props.detail.card.id, f.name);
 const who = defineModel<JournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
@@ -140,7 +143,7 @@ onBeforeUnmount(() => clearTimeout(forgetting));
         </template>
         <CardTalk
           v-else-if="tab === CARD_TALK_TAB" v-model:lecture="talkView" v-model:pair="pair" v-model:centre="centreName" v-model:joined="joined"
-          v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:at="at" v-model:open="unfolded" v-model:pill="pill" :detail="detail" :now="now" :relations="relations" :instruments="instruments"
+          v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:at="at" v-model:open="unfolded" v-model:pill="pill" :detail="detail" :clock="clock" :relations="relations" :instruments="instruments"
           :telling="telling" :told="told" :replying="replying" :reply-failure="replyFailure" :answering="answering" :answer-failure="answerFailure" @answer="(a) => emit('answer', a)" @reply="(r) => emit('reply', r)" @want="(p) => emit('want', p)" @session="(k) => emit('session', k)" @tab="(to) => emit('tab', to)" @tell="emit('tell')"
         />
         <template v-else-if="tab === CARD_DIFF_TAB">
@@ -177,7 +180,7 @@ onBeforeUnmount(() => clearTimeout(forgetting));
           <header class="card-panel__head">
             <h2>{{ t("card.tabs.journal") }}</h2>
           </header>
-          <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :owner="false" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :attachment-to="(l, f) => cardFileUrl(detail.card.id, f.name)" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
+          <BaseJournal v-model:who="who" :lines="lines" :clock="clock" :scope="`card:${detail.card.id}`" :owner="false" :file-to="fileTo" :attachment-to="attachmentTo" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
         </template>
       </section>
       </div>

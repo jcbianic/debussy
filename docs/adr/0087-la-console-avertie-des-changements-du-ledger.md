@@ -53,3 +53,84 @@ console le rouvre au bout de 5 s ou à la page suivante.
 **D6. Une passe qui n'a rien à faire n'écrit rien.** Sinon le repère bougerait à chaque passe et réveillerait toutes les consoles
 ouvertes, toutes les 2 s, au repos : c'était le cas du curseur de l'Agent (`assignment_ended`), réécrit tel quel à chaque passe. Une
 écriture qui ne change rien ne s'écrit pas ; `test_a_pass_with_nothing_to_do_writes_nothing_so_the_ledgers_mark_stays` le tient.
+
+## Amendement (2026-12-14, la passe au repos)
+
+D6 est la prémisse d'une décision de plus ; le reste tient.
+
+**D7. Une étape de la passe dont les décisions ne lisent que le ledger ne se refait que lorsque son repère a bougé.** Au repos, la
+passe n'écrit rien (D6) : ce qu'une étape lirait du ledger est ce qu'elle a lu au tour d'avant, et elle déciderait de même, c'est-à-dire
+rien. La passe des cartes (`Pass.run`) relisait pourtant à chaque passe toutes les cartes vivantes de tous les boards, leur file et
+l'activité de chaque carte au repos : 70 ms de CPU toutes les 2 s sur une instance de 600 cartes, 420 ms sur une de 3 000, pour rien.
+Elle garde maintenant le repère (`Ledger.mark`, lu avant ses lectures) de son dernier tour qu'aucun refus n'a touché (`Settled`,
+`kernel/sqlite.py`) ; tant que le repère n'a pas bougé, elle ne lit que lui. Un commit qui tombe pendant un tour fait bouger le repère
+au-delà de celui qu'elle garde : le tour suivant relit. Un tour qui a agi (un handler lancé, un message dit) a écrit : il est suivi d'un
+tour de plus, qui ne trouve rien et se règle. La passe des reformulations (`Keeper.sweep`), qui archive la session d'une
+reformulation dont le run a fini, suit la même règle : la fin d'un run est écrite par la passe de Session, avant elle.
+Aussi celle d'Agent qui dit à son propriétaire la fin du run d'une délégation (`Assignments.report` ; la pause la laisse non réglée)
+et celle de la file qui dit la fin d'un job détaché à sa session (`Queue.report` ; un refus la laisse non réglée) : plus aucune
+transaction vide n'est ouverte au repos.
+
+*Un refus défait le réglage.* Ce que le ledger ne dit pas peut refuser un acte : la pause de Debussy (le fichier `runtime/PAUSE`), le
+fichier d'un agent qui ne se lit pas. Un lancement ou un message refusé (une `DomainError`, un réveil qui répond non) laisse le tour
+non réglé, et la passe suivante réessaie, comme avant ; un tour qui lève aussi. Un message que personne ne peut recevoir (pas de
+handler) n'est pas un refus : c'est l'état du ledger, qui ne change que par une écriture.
+
+*N'y entre qu'une étape dont chaque entrée est dans le ledger ou refuse.* L'inventaire en est fait pour la passe des cartes : la
+définition d'un board est lue dans sa ligne du ledger, où son fichier n'arrive que par `boards.sync`, une écriture, juste avant ; les
+capacités, les pauses d'un board, les sessions (dont Session écrit la fin d'un run avant), les assignations, les preuves de ce qui a été
+dit, les jobs de la file sont au ledger ; l'horloge ne nourrit que le retard d'une carte (`late`), jamais le mot qu'elle décide. Ce qui
+lit l'horloge, un fichier ou un processus reste hors du saut et tourne à chaque passe : le balayage des serveurs du Chantier
+(`Cards.sweep`), la passe de Board (routines, délais d'un steward), `boards.sync` (les fichiers), la passe de Session (les processus),
+celle de la file (la charge de la machine). Une entrée nouvelle d'une étape réglée, qui ne serait ni au ledger ni un refus, attendrait la
+prochaine écriture : la revue le tient. `test_the_card_pass_at_rest_reads_the_ledger_s_mark_alone_for_one_board_as_for_ten` et
+`test_the_card_pass_acts_on_the_next_pass_after_a_commit_by_another_connection` tiennent le saut ; un lancement, un message au handler
+et un réveil refusés sans rien écrire (`test_card_pass_at_rest.py`) tiennent le refus. La pause, elle, inscrit son refus au ledger, ce
+qui fait bouger le repère : ses propres tests ne tiennent pas la règle.
+
+## Amendement du 2026-12-15 : la première marque ne réveille rien quand le ledger n'a pas bougé depuis le rendu
+
+À chaque chargement d'une page rendue par le serveur, la première marque du flux réveillait toutes les lectures du ledger de la page :
+une lecture faite avant que le flux s'ouvre a pu manquer un mouvement, et rien ne le dirait avant la lecture de 30 s (D3). Mesuré sur une
+instance de 600 cartes : de 4 à 9 lectures refaites environ 2 s après chaque chargement, pour rien quand le ledger n'avait pas bougé.
+
+**D2, précisée.** Chaque réponse à un GET dit le repère que la passerelle tenait quand la requête est arrivée (`X-Debussy-Mark`, celui
+que `/changes` envoie) : lu avant la lecture, un mouvement pendant la lecture le laisse plus ancien que ce qu'elle a lu, jamais plus
+récent. Seul un appelant que la porte a reconnu (un badge, ou pas de Directeurs) l'entend : `/changes` est derrière la porte, son
+repère aussi, ni le refus de la porte ni une route ouverte répondue sans badge ne le disent. Le serveur de la console garde celui de
+son rendu quand toutes ses lectures ont dit le même, aucun sinon (le ledger a bougé pendant le rendu, ou une lecture n'a pas dit de
+repère), et le navigateur fait partir de ce repère ce qu'il sait du ledger : une première marque égale ne réveille rien, une autre
+réveille comme avant. Une page que le navigateur rend seul (l'Accueil) n'a pas de repère : sa première marque réveille comme avant.
+
+## Amendement du 2026-12-15 : le repère tient aussi les fichiers de l'instance que l'enveloppe de la console lit
+
+L'enveloppe de la console (l'en-tête, la barre latérale) lit sur chaque page trois routes qui lisent des fichiers, pas le ledger : la
+liste des boards (`/boards`, dont les fichiers du dossier qui ne sont pas encore un board), l'entretien de l'instance (`/instance/upkeep`)
+et son brouillon (`/instance/draft`) ; la page Planification lit encore la liste des boards pour elle. Rien ne disait qu'ils avaient
+bougé : ils gardaient leur période (D4), et chaque onglet ouvert les relisait toutes les 2 s, au repos. Mesuré sur une instance de 600
+cartes, un onglet sur `/agents` : de 110 à 112 lectures par minute, dont 90 de ces trois routes, et 12 ms de CPU par seconde à la
+passerelle pour l'onglet (médiane de trois tours) ; 26 à 28 lectures et 4 ms après. Dans une instance qui est un dépôt et tient un
+brouillon, chaque lecture de l'entretien lançait 9 processus git (le brouillon remis sur sa base), chaque lecture du brouillon 2 (son
+`git log`) : 391 processus git par minute pour un onglet ouvert, 27 après.
+
+**D2, élargie.** Le repère que la passerelle surveille (`Debussy.mark`) est celui du ledger suivi d'un tampon des fichiers de
+l'instance que l'enveloppe lit (`Keeper.stamp`, que `build.py` y ajoute : `marking`) : les fichiers `*.toml` de la racine
+(`debussy.toml`, `library.toml`, `cast.toml`, `mcp.toml`), les entrées des dossiers de la définition (`boards/`, `agents/`), les
+personas, dont les équipes montrent les noms (`Personas.stamp`, que la bibliothèque tient déjà), la pause, les fichiers du cycle de
+redémarrage et de mise à jour (`Runtime.stamp`), et du brouillon ses deux fichiers sous le runtime et son arbre de travail : sa `HEAD`,
+la réf de sa branche, celle de la branche par défaut du distant (la base de ce qui attend) et les réfs empaquetées, que le module Git
+seul lit (`git.stamp`, ADR 0063). Le tampon se lit par `stat` seul, jamais un processus : le nom, l'inode, l'heure et la taille de
+chaque fichier, de 100 à 250 µs de CPU par lecture sur ces instances (la seconde valeur quand l'instance est un dépôt au brouillon armé),
+une par seconde pour toutes les consoles ouvertes (et une par seconde à la porte des runners, qui surveille le même repère). Une
+lecture de ces routes ne le fait pas bouger, sans quoi chacune réveillerait la suivante : un brouillon remis là où il est déjà ne
+réécrit pas la réf de sa branche, un `fetch` qui n'apporte rien ne réécrit pas celle du distant, et le tampon lit le fichier d'une réf,
+jamais son dossier, dont un verrou change l'heure. Les étapes de la passe gardent le repère du ledger seul (D7) : ce qu'elles décident
+ne lit pas ces fichiers.
+
+**D4, précisée.** Une lecture de fichiers que le repère tamponne ne dit pas `outside: true` : elle se relit quand le repère bouge, comme
+une lecture du ledger (D3). Ce sont les routes que `MARKED` nomme (core/tests/test_polled.py), chacune avec ce qu'elle lit et ce que le
+tampon n'en tient pas. Ce qui lui échappe se relit au plus tard 30 s après (D3), au lieu de 2 s : ce que les boucles de la passerelle
+gardent en mémoire (la dernière vérification des mises à jour, la veille du dépôt de l'instance), les copies de la bibliothèque
+auxquelles l'attention compare les personas et les avatars (que leur mise à jour, sous le runtime, déplace), et ce qu'un geste écrit dans le
+brouillon avant de le committer. `test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_nothing` tient les deux
+sens : chaque fichier que ces lectures lisent fait bouger le repère, et les lire encore ne le fait pas bouger.

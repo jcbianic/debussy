@@ -18,6 +18,10 @@ const { who, lines, more, older } = journal;
 await page.ready;
 const { live, marked, arrive } = useCardArrival();
 const now = useNow();
+const clock = () => now.value;   // the page's clock for what it draws, a getter that does not change: each presenter draws again only when a time it says does
+// How long the card has been at its state and paused, worded here: the head is drawn again only when the words change.
+const inState = computed(() => (data.value?.since ? lasting(cardAge(data.value.since, now.value)) : ""));
+const pausedFor = computed(() => (data.value?.activity.paused_since ? lasting(cardAge(data.value.activity.paused_since, now.value)) : ""));
 const { director } = useDirectorSpeaker();
 const reviewer = computed(() => directorVoice(director.value));
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
@@ -39,18 +43,18 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
     </template>
     <template #actions>
       <CardAwaiting :count="awaitingCount" :next="awaitingNext" />
-      <CardState :state="data.card.state" :since="data.since ? lasting(cardAge(data.since, now)) : undefined" />
-      <BasePill v-if="data.since" outline class="card-head__since" data-test="card-since">{{ t("card.page.since", { time: lasting(cardAge(data.since, now)) }) }}</BasePill>
+      <CardState :state="data.card.state" :since="inState || undefined" />
+      <BasePill v-if="data.since" outline class="card-head__since" data-test="card-since">{{ t("card.page.since", { time: inState }) }}</BasePill>
       <CardFeedbackRegion :card="id" />
       <CardPause
-        v-if="!data.card.archived_at" :paused="!!data.activity.paused_since" :reason="data.activity.paused_reason" :since="data.activity.paused_since ? lasting(cardAge(data.activity.paused_since, now)) : ''" :busy="pausing.busy.value" :failure="pausing.failure.value"
+        v-if="!data.card.archived_at" :paused="!!data.activity.paused_since" :reason="data.activity.paused_reason" :since="pausedFor" :busy="pausing.busy.value" :failure="pausing.failure.value"
         @pause="pausing.pause" @resume="pausing.resume"
       />
       <CardColumnRegion :card="id" />
     </template>
     <p class="sr-only" aria-live="polite" data-test="card-live">{{ live }}</p>
     <CardDashboard
-      v-model:lecture="lecture" v-model:centre="centre" v-model:pair="pair" v-model:joined="joined" v-model:who="who" v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:view="view" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :now="now" :reading="reading" :shown="shown" :fresh="fresh" :lines="lines" :more="more"
+      v-model:lecture="lecture" v-model:centre="centre" v-model:pair="pair" v-model:joined="joined" v-model:who="who" v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:view="view" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :clock="clock" :reading="reading" :shown="shown" :fresh="fresh" :lines="lines" :more="more"
       :journal-digest="journal.digest.value" :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :asking="{ type: wished, busy: asking.busy.value, failure: asking.failure.value }"
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :answering="answering.busy.value" :answer-failure="answering.failure.value" :review="feedback.review.value" :feedback-who="reviewer" :replying="replying.busy.value" :reply-failure="replying.failure.value" :relations="relations" :instruments="instruments" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
       @want="wantInstruments" @rail="rail" @tab="setTab" @tell="tell" @session="(id) => navigateTo(sessionPath({ id }))" @answer="answer" @reply="reply" @buffer="feedback.add" @evolve="evolution.open.value = true" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @older="older" @links="links.refresh" @frame="frame" @version="showVersion" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
@@ -84,7 +88,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
       <CardRail
         v-model:line="line" v-model:metrics="metricsOpen" :detail="data" :pending="feedback.count.value" :evolve="evolution.available.value" :unread="unread" :busy="busy" :failure="failure" :asking="asking.busy.value"
         :ask-failure="asking.failure.value" :writing="writing.busy.value"
-        :wrote="writing.failure.value" :now="now" :links="links.states.value" :cost="cost" :timeline="timeline" :talking="talking.busy.value" :talk-failure="talking.failure.value" :talked="talked" :relieving="relieving.busy.value" :relieve-failure="relieving.failure.value"
+        :wrote="writing.failure.value" :clock="clock" :links="links.states.value" :cost="cost" :timeline="timeline" :talking="talking.busy.value" :talk-failure="talking.failure.value" :talked="talked" :relieving="relieving.busy.value" :relieve-failure="relieving.failure.value"
         @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand" @open="setTab" @decide="band.unfold" @talk="talk" @relieve="relieving.relieve"
       >
         <template #feedback>

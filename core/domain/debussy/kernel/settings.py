@@ -112,8 +112,13 @@ class Settings:
     def logs(self) -> Path:
         return self.runtime / "logs"
 
+    @property
+    def pause(self) -> Path:
+        """The file whose presence pauses Debussy: what `paused` reads, and the instance's stamp holds (ADR 0087, amended)."""
+        return self.runtime / "PAUSE"
+
     def paused(self) -> bool:
-        return (self.runtime / "PAUSE").exists()
+        return self.pause.exists()
 
     @property
     def directors(self) -> Directors:

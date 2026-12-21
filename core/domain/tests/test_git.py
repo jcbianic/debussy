@@ -29,6 +29,7 @@ from debussy.git import (
     review_payload,
     revision,
     root,
+    stamp,
     tags,
     tree,
     update,
@@ -224,6 +225,25 @@ def a_clone(tmp_path):
         return subprocess.run(["git", "-C", str(clone), *ident, *args], check=True, capture_output=True, text=True).stdout.strip()
 
     return clone, in_clone
+
+
+def test_a_worktree_s_stamp_moves_with_its_branch_and_never_with_a_read(tmp_path):
+    """What the gateway's mark holds of the draft (ADR 0087, amended): read without a process, it moves when a commit, a reset or a
+    checkout moves the worktree, and stays through a read and a reset to where it already is (which writes no ref)."""
+    clone, g = a_clone(tmp_path)
+    g("worktree", "add", "-q", "-b", "debussy/draft", str(tmp_path / "w"), "main")
+    w = lambda *args: subprocess.run(["git", "-C", str(tmp_path / "w"), *args], check=True, capture_output=True)  # noqa: E731
+    seen = {stamp(clone), stamp(tmp_path / "w")}
+    assert len(seen) == 2 and "" not in seen  # a repository's own folder (`.git` a folder) and a linked worktree's (`.git` a file)
+    before = stamp(tmp_path / "w")
+    w("log", "--oneline"), w("status", "--porcelain"), w("reset", "-q", "--hard", "main")
+    assert stamp(tmp_path / "w") == before
+    w("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-q", "--allow-empty", "-m", "geste")
+    assert stamp(tmp_path / "w") != before
+    moved = stamp(tmp_path / "w")
+    w("checkout", "-q", "--detach", "main")  # a rebase's steps run on a detached HEAD: HEAD itself holds the commit
+    assert stamp(tmp_path / "w") not in {moved, ""}
+    assert stamp(tmp_path / "nowhere") == "" and stamp(tmp_path) == ""
 
 
 CARD = Ref("card-7", prefix=True)

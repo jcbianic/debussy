@@ -245,10 +245,113 @@ def test_what_waits_and_what_awaits_the_director_place_the_live_cards_alone(worl
     monkeypatch.setattr(journal, "activity", counted)
     assert [x.card for x in world.cards.reads.waiting("wait").cards] == [live]
     world.cards.reads.awaiting("wait")
-    assert placed == [live, live]
+    assert placed == [live]  # one reading of the board in progress, shared at the ledger's mark
     placed.clear()
     world.cards.reads.on_board("wait")
     assert len(placed) == 4
+
+
+def test_waiting_the_boards_lines_and_awaiting_share_one_reading_of_a_board_in_progress_at_a_mark_of_the_ledger(world, monkeypatch):
+    """The Home reads the boards' lines and what awaits the Director, a board's page what waits and what awaits on it: each reads the
+    board's cards in progress, once for all of them while the ledger has not moved, again once it has, or once the clock is far."""
+    from debussy.card import Cards, journal
+    from debussy.kernel.clock import shifted
+
+    world.define("wait", WAIT)
+    world.paused = True
+    live = new(world)
+    placed: list[int] = []
+    activity = journal.activity
+
+    def counted(c, *args, **kwargs):
+        placed.append(c.id)
+        return activity(c, *args, **kwargs)
+
+    def every_read():
+        world.cards.reads.waiting("wait")
+        world.cards.reads.lines()
+        world.cards.reads.awaiting("wait")
+        world.cards.reads.awaiting()
+
+    monkeypatch.setattr(journal, "activity", counted)
+    world.at = "2026-11-08T10:00:00Z"
+    every_read()
+    assert placed == [live]  # before: once a read, four times
+    other = new(world)  # the ledger moved
+    every_read()
+    assert sorted(placed) == [live, live, other]
+    world.at = shifted(world.at, Cards.AWAITING_AGE_S + 1)  # what the files and the clock say is read again
+    every_read()
+    assert sorted(placed) == [live, live, live, other, other]
+
+
+def test_readers_of_a_board_at_a_mark_wait_for_its_one_reading_under_way_rather_than_read_it_again(world, monkeypatch):
+    """A page's server rendering sends its reads at once, each on a thread of the gateway: those that meet a board being read wait for
+    that reading, and say what it says."""
+    import sys
+    import threading
+    import time
+
+    from debussy.card import journal
+
+    world.define("wait", WAIT)
+    world.paused = True
+    cards = {new(world), new(world, "Une autre")}
+    placed: list[int] = []
+    reading, go = threading.Event(), threading.Event()
+    activity = journal.activity
+
+    def counted(c, *args, **kwargs):
+        placed.append(c.id)
+        if threading.current_thread() is first:
+            reading.set()
+            go.wait(10)
+        return activity(c, *args, **kwargs)
+
+    said: dict[str, object] = {}
+    monkeypatch.setattr(journal, "activity", counted)
+    first = threading.Thread(target=lambda: said.update(waiting=world.cards.reads.waiting("wait")))
+    second = threading.Thread(target=lambda: said.update(lines=world.cards.reads.lines()))
+    first.start()
+    assert reading.wait(10)
+
+    def waits(t):  # blocked on the reading under way
+        frame = sys._current_frames().get(t.ident)
+        while frame is not None:
+            if frame.f_code.co_name == "result" and "concurrent" in frame.f_code.co_filename:
+                return True
+            frame = frame.f_back
+        return False
+
+    second.start()
+    deadline = time.monotonic() + 10
+    while not waits(second) and len(placed) < 3 and time.monotonic() < deadline:  # before: it read the board again
+        time.sleep(0.001)
+    go.set()
+    first.join()
+    second.join()
+    assert sorted(placed) == sorted(cards)  # the board's cards, read once
+    assert said == {"waiting": world.cards.reads.waiting("wait"), "lines": world.cards.reads.lines()}
+
+
+def test_a_reading_of_a_board_that_fails_is_read_again_by_the_next_reader(world, monkeypatch):
+    import pytest
+
+    from debussy.kernel.errors import DomainError, not_found
+
+    world.define("wait", WAIT)
+    world.paused = True
+    live = new(world)
+    holding = world.boards.holding
+
+    def gone(board):
+        raise not_found("UNKNOWN", f"pas de board {board!r}")
+
+    monkeypatch.setattr(world.boards, "holding", gone)
+    with pytest.raises(DomainError):
+        world.cards.reads.waiting("wait")
+    monkeypatch.setattr(world.boards, "holding", holding)
+    assert [x.card for x in world.cards.reads.waiting("wait").cards] == [live]  # at the same mark: not the failure kept
 
 
 def test_what_waits_is_every_card_in_progress_even_when_many_newer_ones_have_ended(world):

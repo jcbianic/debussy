@@ -180,6 +180,17 @@ Pourquoi : on demande là où l'artefact prend place, et la barre ne disait pas 
 
 Pourquoi : c'est la règle de la carte 532, étendue à la barre latérale. Une barre qui se rouvrait seule reprenait la place que la page venait de quitter : au retour d'une carte, le board se décalait sous le pointeur, puis, à 1200 px, son rail se repliait. Le prix : après une carte, la barre reste repliée jusqu'au geste du Directeur. Les tests `561:C1` à `561:C6` (`layout-shift.e2e.test.mjs`, `useShell.test.ts`, `Page.test.ts`) tiennent cette règle. Il reste une dette, hors de cette carte : `useBoardDockedTalk` écrit encore `sidebar-squeezed` directement, et rouvre la barre en partant. C'est la voie que l'amendement de la carte 459 écartait.
 
+*Amendement du 2026-12-15 : `usePolledRead` gagne `fresh`, pour un lecteur que sa page fige sur sa première réponse.* La part épinglée
+s'élargit d'une option facultative de `usePolledRead`, `fresh?: boolean`. `test/nuxt/shell-interface.contract.ts` la fige ;
+`app/interface.json` et son compte ne bougent pas, puisque aucun nom n'entre. Une page revue se dessine désormais d'emblée des
+dernières réponses que l'onglet a gardées de ses clés, relues aussitôt derrière (`useRead`). Une page qui fige quelque chose sur la
+première réponse d'une clé le figerait alors sur le passé : ce que le Directeur a lu (ADR 0102), l'onglet ou la version sur lesquels
+une carte s'ouvre, la page d'une liste que son total ramène dans l'adresse. Un tel lecteur passe `fresh` : il ne se dessine que de ce
+qu'il a lu, comme avant, et tous les lecteurs d'une même clé le disent. Une extension publiée qui ne le passe pas voit sa page revue
+dessinée plus tôt et relue aussitôt ; si elle fige une première réponse, elle passe `fresh`. Après un acte de l'onglet (une écriture
+par `useGateway` qui a réussi), une réponse gardée d'avant lui dit l'état que l'acte a changé : la clé laissée avant le dernier acte est
+relue avant d'être dessinée, si bien qu'une carte qu'on vient d'archiver ne reparaît pas un instant sur son board.
+
 **D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
 les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre
 (`SessionConversationRegion`) et les présentateurs qu'elle offre (`SessionLink`, `SessionStatus`…). Les types n'y figurent pas : ils

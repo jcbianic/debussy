@@ -1,13 +1,14 @@
 // The instance's draft, for the header's « Publier (N) »: what waits in it and how the last publication went (read again and again: a
-// read of files, outside the ledger, so it keeps its period), and the one act, to ask its publication (the Director's alone; the
-// `debussy start` that runs takes the ask). What the ask answers is shown at once, the next read then follows the engine.
+// read of files the gateway's mark stamps, read again when it moves as a read of the ledger is), and the one act, to ask its publication
+// (the Director's alone; the `debussy start` that runs takes the ask). What the ask answers is shown at once, the next read then follows
+// the engine.
 import { instanceRefusal } from "../utils/instance";
 
 export function useInstanceDraft(instance: () => string) {
   const api = useInstanceApi();
   const asyncData = useRead("instance-draft", () => api.draft());
   const { data: draft } = asyncData;
-  usePolling(async () => { draft.value = keepSame(draft.value, await api.draft()); }, { key: "instance-draft", outside: true });
+  usePolling(async () => { draft.value = keepSame(draft.value, await api.draft()); }, { key: "instance-draft" });
 
   const asking = useAct();
   const tongue = useTongue();

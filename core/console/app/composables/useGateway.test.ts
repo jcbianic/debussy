@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, nuxt, startEach } from "../../test/composable.ts";
 import { useGateway } from "./useGateway.ts";
+import { readRule } from "./useRead.ts";
 
 startEach(import.meta.url);
 
@@ -29,5 +30,26 @@ test("an answer is the gateway's", async () => {
   gateway.on("GET /api/limits", { session: { title: 120 } });
   const { result, unmount } = await mountComposable(() => useGateway());
   assert.deepEqual(await result("/api/limits"), { session: { title: 120 } });
+  await unmount();
+});
+
+test("a write that succeeded is an act of the tab: an answer kept from before it is read before a page draws it; a read or a refusal is none", async () => {
+  const rule = readRule(false);
+  type App = Parameters<typeof rule.getCachedData>[1];
+  const tab = { isHydrating: false, payload: { data: { a: 1, b: 2 }, _errors: {} }, static: { data: {} }, _asyncData: { a: { _deps: 0 }, b: { _deps: 0 } } } as unknown as App;
+  const kept = (k: string) => rule.getCachedData(k, tab, { cause: "initial" });
+  gateway.on("GET /api/limits", {});
+  gateway.on("POST /api/cards/2/archive", () => { throw gateway.failure(409, "déjà archivée"); });
+  const { result, unmount } = await mountComposable(() => useGateway());
+  rule.left(tab, "a");
+  await result("/api/limits");
+  await assert.rejects(result("/api/cards/2/archive", { method: "POST" }));
+  await Promise.resolve();
+  assert.equal(kept("a"), 1, "a read and a refused write change nothing");
+  gateway.on("POST /api/cards/2/archive", {});
+  await result("/api/cards/2/archive", { method: "POST" });
+  await Promise.resolve();
+  rule.left(tab, "b");
+  assert.deepEqual([kept("a"), kept("b")], [undefined, 2], "left before the act: read; after it: drawn");
   await unmount();
 });

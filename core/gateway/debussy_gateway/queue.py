@@ -26,13 +26,14 @@ from fastapi.responses import StreamingResponse
 from debussy.build import Debussy
 from debussy.queue import JobView, OutputView, QueueCeilings, SetQueueCeilings
 from debussy_gateway.director import Who
+from debussy_gateway.lanes import Route
 
 OUTPUT_WINDOW = 1 << 20
 RAW_CHUNK = 64 << 10
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/queue", tags=["queue"])
+    r = APIRouter(route_class=Route, prefix="/queue", tags=["queue"])
 
     @r.get("/jobs", response_model=list[JobView])
     def list_jobs(history: int = Query(50, ge=0, le=500)) -> list[JobView]:

@@ -76,8 +76,9 @@ class Plan:
         self._arming = threading.Lock()  # one arming at a time: Card creates, then the plan writes, without a transaction in common
 
     def _lines(self) -> list[tuple[str, str]]:
-        """The boards Card knows, as (id, name), in the order of its lines: the ledger alone."""
-        return [(b.board, b.board_name) for b in self._cards.reads.lines().boards] if self._cards is not None else []
+        """The working boards, as (id, name), in the order of Card's lines (`Boards.working`): Board's rows alone, no card read; none when
+        Card is not wired."""
+        return [(b.id, b.name) for b in self._boards.working()] if self._boards is not None and self._cards is not None else []
 
     def _on_boards(self, boards: Iterable[str], code: str) -> None:
         """INVALID `code` unless every one of `boards` is a board of the instance."""
