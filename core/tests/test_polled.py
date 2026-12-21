@@ -185,9 +185,12 @@ def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_n
     """`MARKED` holds: each file its reads read moves `Debussy.mark`, what the gateway watches (ADR 0087, amended), and reading them again
     and again moves nothing, or each read would wake the next one. The instance is a repository with its draft, as a real one is."""
     r = drafted_repo
+    r.world.boards.edit(
+        "x", BOARD.format(name="Deux"), Caller(kind="session", ref="s")
+    )  # a gesture makes the draft's worktree: a read does not
     d = r.world.debussy_for(r.settings)
     with TestClient(create_app(d, sweep_every=0, update_every=0, watch_every=0)) as client:
-        assert all(client.get(url).status_code == 200 for url in MARKED)  # the first read makes the draft's worktree
+        assert all(client.get(url).status_code == 200 for url in MARKED)
         settled = d.mark(True)
         assert all(client.get(url).status_code == 200 for url in MARKED)  # what the first made, the next ones leave as it is
         assert d.mark(True) == settled
@@ -216,7 +219,7 @@ def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_n
             before = d.mark(True)
             move()
             assert d.mark(True) != before, what
-        assert client.get("/instance/draft").json()["count"] == 1
+        assert client.get("/instance/draft").json()["count"] == 2  # the gesture of the board, and the one of the test
 
 
 def test_the_polled_reads_are_read_from_the_consoles_source():

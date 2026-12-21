@@ -42,6 +42,15 @@ if TYPE_CHECKING:
     from conftest import World
 
 
+@pytest.fixture(autouse=True)
+def _commands_built_afresh() -> None:
+    """The commands `app.load` builds are kept for the process, and click keeps on each the help option its first context named: a test
+    that reads one under a root of its own would leave `-h` unknown to the next. Each test builds them again."""
+    from debussy_cli import app
+
+    app.load.cache_clear()
+
+
 @pytest.fixture
 def cli(world: World, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Result]:
     """`cli("session", "tell", ...)`: the command on the world's bricks (for the instance of the settings a verb names, if it names
