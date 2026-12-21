@@ -19,7 +19,8 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   // The conversations are the thread's: read when it opens (the detail only tallies them), and while it is open.
   const board = computed(() => detail.value?.board.id ?? "");
   const wanted = computed(() => always || open.value);
-  const talks = usePolledRead<BoardConversation[] | null>(() => `board-steward-${board.value}`, () => (wanted.value && board.value ? api.stewardTalks(board.value) : Promise.resolve(null)), { watch: [wanted], when: () => wanted.value });
+  // Its key says what it reads: the null a closed panel keeps is not the answer of a page that reads at once (`always`).
+  const talks = usePolledRead<BoardConversation[] | null>(() => `board-steward-${always ? "kept-" : ""}${board.value}`, () => (wanted.value && board.value ? api.stewardTalks(board.value) : Promise.resolve(null)), { watch: [wanted], when: () => wanted.value });
   const conversations = computed(() => talks.data.value ?? []);
   const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : detail.value?.steward ?? null));
   /** The name of the conversation shown ("": a new one, or none yet). */
