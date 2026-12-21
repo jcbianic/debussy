@@ -691,6 +691,10 @@ _Avoid_: Tag, label, category, epic
 A release target a board declares, by a name (`1.9.0`) and a goal, `open` until the Director lands it (ADR 0123). A card is carried by one open lot of its board, or none. French: *lot*.
 _Avoid_: Release, target, milestone, version
 
+**Lot Steward**:
+The post a board declares (`[lots] steward`) for one conversation per **lot**, thread `lot:<name>`, opened by the Director's message (`board tell --lot`). It reads the board's cards, attaches them to a lot and tells their handlers; it moves no card and never sets, lands or removes a lot (ADR 0123 D7). French: *steward de lot*.
+_Avoid_: Release manager, lot agent
+
 **Recap**:
 What a finished card keeps of itself: the words its archivist wrote and the figures Debussy computed (ADR 0055). French: *récap*.
 _Avoid_: Summary, report, post-mortem
