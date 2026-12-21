@@ -4,7 +4,7 @@ import type { PlacedCard, CardColumn } from "../../../../app/utils/tile.ts";
 import { cardColumnPlace, cardColumnShown, cardColumnSuite } from "./cardColumn.ts";
 
 const placed = (id: number): PlacedCard => ({ card: { id, title: `Carte ${id}`, state: "s", board: "flux" } } as PlacedCard);
-const state = (id: string, ids: number[]) => ({ state: id, label: id, start: false, fold: false, grouped: 0, end: "", total: 0, cards: ids.map(placed) });
+const state = (id: string, ids: number[]) => ({ state: id, label: id, start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: ids.map(placed) });
 const col = (id: string, label: string, states: ReturnType<typeof state>[]): CardColumn => ({ id, label, count: 0, groups: [], drain: false, states } as CardColumn);
 const read = (columns: CardColumn[]) => ({ board: "flux", columns, splits: [] });
 const COLUMNS = [col("todo", "À faire", [state("todo", [1])]), col("review", "En revue", [state("a", [5, 6]), state("b", [7, 8, 9])])];

@@ -14,7 +14,7 @@ startEach(import.meta.url);
 
 const placed = (id: number) => ({ card: { id, title: `Carte ${id}`, state: "review", board: "debussy" } });
 const board = { board: "debussy", strays: [], splits: [], columns: [
-  { id: "review", label: "En revue", count: 3, groups: [], drain: false, states: [{ state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(6), placed(7), placed(8)] }] },
+  { id: "review", label: "En revue", count: 3, groups: [], drain: false, states: [{ state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(6), placed(7), placed(8)] }] },
 ] };
 const serve = (card: number, onBoard = "debussy") => {
   gateway.on(`GET /api/cards/${card}`, detail({ card: { ...detail().card, id: card, board: onBoard } }));
