@@ -5,7 +5,7 @@ import { directorKeyOf, directorReturn, doorCurtain, foundingFault, type Foundin
 test("the key comes in the link's fragment", () => {
   assert.equal(directorKeyOf("#Ab-9_x"), "Ab-9_x");
   assert.equal(directorKeyOf(""), "");
-  assert.equal(directorKeyOf("#ma%20cl%C3%A9"), "ma clé");   // one the Director wrote, as a browser encodes it
+  assert.equal(directorKeyOf("#ma%20cl%C3%A9"), "ma clé");
   assert.equal(directorKeyOf("#100%"), "100%");
 });
 
@@ -19,9 +19,9 @@ test("the door's curtain: a read that failed is `failed` at once, a retry waits,
   assert.equal(doorCurtain("up", false, false), "up");
   assert.equal(doorCurtain("down", false, false), "down");
   assert.equal(doorCurtain("failed", false, false), "failed");
-  assert.equal(doorCurtain("up", true, false), "failed");   // nothing answered the reading of /api/director: no form that cannot succeed
+  assert.equal(doorCurtain("up", true, false), "failed");
   assert.equal(doorCurtain("down", true, false), "failed");
-  assert.equal(doorCurtain("up", true, true), "down");   // « Réessayer » is under way
+  assert.equal(doorCurtain("up", true, true), "down");
   assert.equal(doorCurtain("failed", true, true), "down");
   assert.equal(doorCurtain("up", false, true), "down");
 });
@@ -49,6 +49,6 @@ test("a blank required field is `empty`, a login and a name at their limits are 
   assert.equal(fault({ login: "a".repeat(33) })?.problem, "login");
   assert.equal(fault({ login: "9a" })?.problem, "login");
   assert.equal(fault({ name: "a".repeat(61) })?.problem, "name");
-  assert.equal(fault({ name: " " + "a".repeat(60) + " " }), null);   // trimmed, as it is sent
+  assert.equal(fault({ name: " " + "a".repeat(60) + " " }), null);
   assert.equal(fault({ password: "x".repeat(11), again: "x".repeat(11) })?.problem, "short");
 });

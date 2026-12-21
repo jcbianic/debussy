@@ -15,7 +15,7 @@ test("the Director is read once, and a failed read draws them generic", async ()
 });
 
 test("without an answer there is no Director to show", async () => {
-  const { result, unmount } = await mountComposable(() => useDirectorSpeaker());   // no route: the fake gateway fails the read
+  const { result, unmount } = await mountComposable(() => useDirectorSpeaker());
   assert.equal(result.director.value, null);
   await unmount();
 });

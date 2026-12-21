@@ -6,7 +6,6 @@ import { useReading } from "./useReading.ts";
 
 startEach(import.meta.url);
 
-// The browser's observer, reduced to what the composable asks of it: what it watches and the entries it is told of.
 type Entry = { target: Element; isIntersecting: boolean; boundingClientRect: { top: number } };
 const observers: FakeObserver[] = [];
 class FakeObserver {

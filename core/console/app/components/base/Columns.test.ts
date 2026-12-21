@@ -7,7 +7,6 @@ import type { CardSplit, SplitGroup } from "../../utils/split.ts";
 import Columns from "./Columns.vue";
 import { columnOrder } from "../../utils/columnOrder.ts";
 
-/** A move to `state`, refused with `why` (empty: admitted), as the brick judged it. */
 const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] };
 const placed = (id: number, at: string, awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   held: [],
@@ -23,14 +22,13 @@ const COLUMNS: CardColumn[] = [
     { state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [] },
   ] },
 ];
-/** The page names the links: a card's page on its board, and a session's page by its id. */
 const props = (more = {}) => ({
   columns: COLUMNS, strays: [], busy: false, cardTo: (c: { board: string; id: number }) => `/boards/${c.board}/cards/${c.id}`, sessionTo: (id: string) => `/sessions/${id}`, ...more,
 });
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 const fire = (el: Element, type: string) => el.dispatchEvent(new Event(type, { cancelable: true }));
 
-const F = (dense: boolean, cards: Record<number, boolean> = {}) => ({ dense, splits: {}, cards });   // the folds the page says
+const F = (dense: boolean, cards: Record<number, boolean> = {}) => ({ dense, splits: {}, cards });
 
 test("each column shows its count, and the heads of its states only when it has several or they are named apart", async () => {
   const { find } = await mount(Columns, props());
@@ -86,7 +84,7 @@ test("each card is drawn as it is doing, and its relaunch is the page's to do", 
   const columns: CardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, cards: [failed] }] }];
   const { find, emitted } = await mount(Columns, props({ columns }));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "failed");
-  assert.equal(find("[data-test=board-card-message] a")!.getAttribute("href"), "/sessions/id-2");   // its session's page is the page's to name
+  assert.equal(find("[data-test=board-card-message] a")!.getAttribute("href"), "/sessions/id-2");
   (find("[data-test=board-relaunch]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.relaunch, [[2]]);
 });
@@ -143,9 +141,9 @@ test("the page draws what holds a state's cards back in the head of a column tha
   const wrapper = defineComponent({ render: () => h(Columns, props(), { limit: (p: { state: string }) => h("i", { class: "slot-limit" }, p.state) }) });
   const { find, findAll } = await mount(wrapper);
   assert.deepEqual(findAll(".slot-limit").map((e) => e.textContent), ["todo", "doing", "review"]);
-  assert.ok(find("[data-test=board-column-todo] header .slot-limit"));   // one state: in the column's head
+  assert.ok(find("[data-test=board-column-todo] header .slot-limit"));
   assert.equal(find("[data-test=board-column-work] header .slot-limit"), null);
-  assert.ok(find("[data-test=board-state-doing] .columns__state-head .slot-limit"));   // several: in each state's head
+  assert.ok(find("[data-test=board-state-doing] .columns__state-head .slot-limit"));
 });
 
 test("the verdict a tile offers is the page's to open: the columns relay it with the card's number", async () => {
@@ -166,7 +164,6 @@ test("a card's keeper is told by its tile, and the page is told by the columns",
   assert.deepEqual(emitted.keeper, [[2, "task-flux-1"]]);
 });
 
-/** A split of the board's columns `todo` and `work` (the first and the last), as the brick reads it. */
 const SPLIT = (parent: number, columns: string[]): CardSplit => ({ parent, title: `Mère ${parent}`, cards: [], done: 0, total: 2, waiting: 1, columns });
 
 test("a board with no split draws no band", async () => {
@@ -201,7 +198,6 @@ test("splits that overlap take rows of their own, in the two colours, each frame
   assert.equal((find("[data-test=board-columns]") as HTMLElement).style.getPropertyValue("--sk-rows"), "3");
 });
 
-/** A column of the board holding groups: its states (`todo`, `doing`), the cards at them (`cards`), and the groups above them. */
 const sub = (id: number, word: PlacedActivity["word"] = "running", outcome = "") => ({ id, title: `Sous-carte ${id}`, state: "", column: "", outcome, word });
 const SPLIT40: CardSplit = { parent: 40, title: "Graphe de cartes", cards: [sub(41, "done", "success"), sub(42), sub(43)], done: 1, total: 3, waiting: 0, columns: ["todo", "work"] };
 const withGroups = (groups: { todo?: SplitGroup[]; work?: SplitGroup[] }, ordinary: Record<string, PlacedCard[]> = {}, grouped: Record<string, number> = {}): CardColumn[] => COLUMNS.map((c) => ({
@@ -219,7 +215,6 @@ test("a group is a halo above the column's own cards: « k sur M ici », the par
   assert.deepEqual([...halo.querySelectorAll("[data-test=board-card]")].map((c) => c.hasAttribute("data-meta")), [true, false, false]);
   assert.deepEqual([...halo.querySelectorAll(".cardtile__title")].map(text).slice(1), ["Carte 42", "Carte 43"]);
   assert.equal(halo.querySelector("[data-test=split-ghost]") === null, true);
-  // the ordinary card is under the halo, not in it
   assert.equal(halo.compareDocumentPosition(col.querySelector("[data-test=board-state-todo] [data-test=board-card]")!) & Node.DOCUMENT_POSITION_FOLLOWING, Node.DOCUMENT_POSITION_FOLLOWING);
   assert.equal(findAll("[data-test=board-card]").length, 4);
 });
@@ -253,7 +248,7 @@ test("where a state has sub-cards grouped above, it points up to them, with thei
   const columns = withGroups({ work: [{ parent: 40, here: 2, cards: [inState(41, "doing"), inState(42, "doing")] }] }, {}, { doing: 2 });
   const { find } = await mount(Columns, props({ columns, board: "flux", splits: [SPLIT40] }));
   assert.equal(text(find("[data-test=board-state-doing] [data-test=split-above]")), "2 plus haut, avec leur mère");
-  assert.equal(find("[data-test=board-state-doing] .columns__state-empty:not([data-test=split-above])") === null, true);   // not the « — » of an empty state
+  assert.equal(find("[data-test=board-state-doing] .columns__state-empty:not([data-test=split-above])") === null, true);
   assert.equal(find("[data-test=board-state-review] [data-test=split-above]") === null, true);
 });
 
@@ -299,7 +294,7 @@ test("only a board with a split is marked as one, for the mobile layout that sna
 
 test("the halos of a column follow the rows of the bands, not the parents' numbers", async () => {
   const narrow: CardSplit = { ...SPLIT40, parent: 40, columns: ["work"] };
-  const wide: CardSplit = { ...SPLIT40, parent: 41, columns: ["todo", "work"] };   // the widest band is on top, whatever its number
+  const wide: CardSplit = { ...SPLIT40, parent: 41, columns: ["todo", "work"] };
   const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [inState(42, "doing")] }, { parent: 41, here: 1, cards: [inState(43, "doing")] }] });
   const { findAll } = await mount(Columns, props({ columns, board: "flux", splits: [narrow, wide] }));
   assert.deepEqual(findAll("[data-test=split-band] [data-test=split-tag]").map(text), ["Carte mère 41", "Carte mère 40"]);
@@ -315,7 +310,7 @@ test("a card shows the agent its activity names, as the page gives it, and a cli
   const { findAll, emitted } = await mount(Columns, props({ columns, agents }));
   const [one, two] = findAll("[data-test=board-card]");
   assert.equal(text(one!.querySelector("[data-test=board-card-agent] b")), "Ravel");
-  assert.equal(two!.querySelector("[data-test=board-card-agent]"), null);   // an agent the page does not know is not drawn
+  assert.equal(two!.querySelector("[data-test=board-card-agent]"), null);
   (one!.querySelector("[data-test=board-card-agent]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.agent, [["ravel"]]);
 });
@@ -367,7 +362,6 @@ test("a column's title carries its full name as a tooltip, for when its head cut
   assert.equal(find("[data-test=board-column-todo] header b")!.getAttribute("title"), "À faire");
 });
 
-/** Card 475: the cards that await the Director (`owed`, the page's list) are pinned at the head of their column. */
 const pinned = (find: (s: string) => Element | null, col: string) => [...(find(`[data-test=board-column-${col}] [data-test=board-pinned]`)?.querySelectorAll("[data-test=board-card]") ?? [])].map((c) => text(c.querySelector(".cardtile__title")));
 
 test("475:C1 the cards that await the Director are in a pinned block under the column's head, after the start slot; a column with none has no block", async () => {
@@ -483,6 +477,6 @@ test("497:C2 the cards of a column are linked in the order columnOrder gives, th
   const { findAll } = await mount(Columns, props({ columns, owed }));
   const hrefs = findAll("[data-test=board-column-work] [data-test=board-card]").map((c) => c.querySelector("a")!.getAttribute("href"));
   const order = columnOrder({ columns, splits: [] }, "work", owed).map((p) => `/boards/flux/cards/${p.card.id}`);
-  assert.deepEqual(order, ["12", "2", "11", "4", "3"].map((n) => `/boards/flux/cards/${n}`));   // the literal the board draws
+  assert.deepEqual(order, ["12", "2", "11", "4", "3"].map((n) => `/boards/flux/cards/${n}`));
   assert.deepEqual(hrefs, order);
 });

@@ -69,10 +69,10 @@ test("a key's timer ticks a holder still on it: the first holder moving away lea
   a.to("K");
   b.to("K");
   a.to("K2");
-  ticks[0]!();   // K's timer
-  ticks[1]!();   // K2's timer
+  ticks[0]!();
+  ticks[1]!();
   assert.deepEqual(rang, ["B", "A"]);
-  b.release();   // K has no holder left
+  b.release();
   assert.equal(t.count(), 1);
 });
 
@@ -87,7 +87,6 @@ test("a key moving onto one that another holds shares its timer", () => {
   assert.deepEqual([f.started.length, f.stopped, t.count()], [2, [2], 1]);
 });
 
-/** A page whose visibility the test sets, as the browser does when a tab goes to the background and comes back. */
 function page() {
   const p = Object.assign(new EventTarget(), { hidden: false });
   const set = (hidden: boolean) => { p.hidden = hidden; p.dispatchEvent(new Event("visibilitychange")); };
@@ -122,7 +121,7 @@ test("a clock stopped stops its timer and no longer hears the page", () => {
   const shown = whileShown(clock, () => p);
   const handle = shown.start(() => { rang++; }, 1000);
   set(true);
-  ticks[0]!();   // missed while hidden
+  ticks[0]!();
   shown.stop(handle);
   set(false);
   assert.deepEqual([rang, stopped], [0, [1]]);
@@ -142,27 +141,26 @@ test("the data kept is said once: the reads that follow compare the answer to wh
   let told = 0;
   const counted = (cards: unknown[]) => ({ cards, toJSON() { told += 1; return { cards }; } });
   const first = counted([{ id: 1 }]);
-  assert.equal(keepSame(first, counted([{ id: 1 }])), first);   // said here, the first time it is compared
+  assert.equal(keepSame(first, counted([{ id: 1 }])), first);
   told = 0;
   assert.equal(keepSame(first, counted([{ id: 1 }])), first);
-  assert.equal(told, 1);   // the answer alone
+  assert.equal(told, 1);
   const moved = counted([{ id: 2 }]);
   assert.equal(keepSame(first, moved), moved);
   told = 0;
-  assert.equal(keepSame(moved, counted([{ id: 2 }])), moved);   // the answer that took its place was said when it came
+  assert.equal(keepSame(moved, counted([{ id: 2 }])), moved);
   assert.equal(told, 1);
 });
 
 test("a read changed when it says something else than the read before; the first read is no change, an empty one is a read", () => {
-  assert.equal(changed(null, ""), false);   // nothing read yet, then a first read
+  assert.equal(changed(null, ""), false);
   assert.equal(changed(undefined, "r1:done"), false);
-  assert.equal(changed("", "r1:done"), true);   // read with no run, then with one: it started (and here already ended)
+  assert.equal(changed("", "r1:done"), true);
   assert.equal(changed("r1:running", "r1:done"), true);
   assert.equal(changed("r1:done", "r1:done"), false);
-  assert.equal(changed("r1:done", null), false);   // nothing to read any more: nothing to read again
+  assert.equal(changed("r1:done", null), false);
 });
 
-/** A clock whose ticks the test fires, and a time the test moves. */
 function manual() {
   const ticks = new Map<number, () => void>();
   let n = 0;
@@ -245,7 +243,7 @@ test("a period longer than 30 s is kept when the stream is open", () => {
   const clock = changing(m.clock, feed, () => at);
   let ticks = 0;
   clock.start(() => { ticks += 1; }, 300_000);
-  feed.said("a:1");   // the first mark: what was read before is read again, at the period's tick
+  feed.said("a:1");
   at = 60_000; m.fire();
   assert.equal(ticks, 1);
   at = 300_000; m.fire();

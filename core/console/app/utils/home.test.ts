@@ -43,7 +43,7 @@ test("nothing awaiting is no group", () => assert.deepEqual(homeGroups([], board
 test("the gesture is to answer a card that asks, and to rule on one that awaits a verdict", () => {
   assert.equal(homeGesture({ word: "asks" }, FR_TONGUE), "Répondre");
   assert.equal(homeGesture({ word: "awaits" }, FR_TONGUE), "Trancher");
-  assert.equal(homeGesture({ word: "failed" }, FR_TONGUE), "Voir pourquoi");   // its handler was stopped for a missing tool: look, then relaunch
+  assert.equal(homeGesture({ word: "failed" }, FR_TONGUE), "Voir pourquoi");
 });
 
 const calm = { running: 1, cap: 3, waiting: 0, paused: false, budget_held: false } as never;
@@ -126,7 +126,6 @@ test("a line carries the cards of its board that wait, the longest wait first, a
   assert.deepEqual(d!.cards.map((a) => a.card.id), [3, 1]);
 });
 
-// The band: the Director's hand, what runs, waits and failed, the quota's gauge, and whether all is calm.
 const band = (o: Record<string, unknown> = {}) => homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: false, quota: { level: "ok", reading: { windows: [{ used: 0.62, reset: false }] } } as never, ...o }, FR_TONGUE);
 
 test("the four counters are the hand, what runs, what waits and what failed, each with its tone: a zero has none, the hand is human, a failure bad", () => {
@@ -182,7 +181,6 @@ test("the Home says « tu » everywhere: no « vous », « votre » or « vos »
   assert.doesNotMatch(said, /\b(vous|votre|vos)\b/i);
 });
 
-// The threads (card 205, T4b): a conversation of the instance as a row, its type by its kind, its state by `hand.who`, its age by `hand.since`.
 const TNOW = Date.parse("2026-11-27T12:00:00Z");
 const ago = (minutes: number) => new Date(TNOW - minutes * 60_000).toISOString();
 const conv = (key: string, kind: string, who: string, minutes: number, o: Record<string, unknown> = {}) =>
@@ -264,7 +262,6 @@ test("a thread is titled by its current session (the Director's opening line), e
   assert.equal(title({ current: null, title: "", label: "Agent · k" }), "Agent · k");
 });
 
-// The cards as threads (card 205, T5): the learnings of the instance's own board and the requests of the post boards.
 const SELF = { id: "self", name: "Medicis", is_self: true, states: [
   { id: "cadrage", label: "Cadrage", end: "" }, { id: "diff", label: "Diff proposé", end: "" }, { id: "pr", label: "PR à fusionner", end: "" },
   { id: "abandon", label: "Abandonné", end: "failure" }, { id: "merged", label: "Fusionnée", end: "success" },
@@ -315,7 +312,6 @@ test("a card of the own board that makes no agent learn is a request, never lost
   assert.deepEqual(cardThreads([{ board: "self", failed: true }, { board: "elsewhere", listing: listing([card(1, "elsewhere", "x", 5)]) }]), []);
 });
 
-// The gestures (card 205, T6): what a thread carries to be replied to, in place or from its panel.
 test("a conversation carries the door it is spoken to by (its kind, agent, board, name, the agent a discussion is about) and what it last said", () => {
   const withA = (kind: string, top: Record<string, unknown>, a: Record<string, unknown>) => {
     const base = conv("k", kind, "director", 5) as unknown as { assignment: Record<string, unknown> };
@@ -359,7 +355,6 @@ test("a conversation can be closed unless it is already closed; a card never", (
   assert.equal(homeCanClose(th({ type: "learning", card: 7 })), false);
 });
 
-// Card 563: « À toi » by board.
 const HNOW = Date.parse("2026-11-27T12:00:00Z");
 const hand = (cards: unknown[], threads = homeThreads([], HNOW), looks = boards) => homeHand(threads, cards as never, looks, HNOW);
 

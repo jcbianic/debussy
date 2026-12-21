@@ -15,8 +15,6 @@ export const languageCookie = (instance: string): string => `debussy-lang-${inst
 export const languageOf = (cookie: unknown, instance: unknown): Language =>
   known(cookie) ? cookie : known(instance) ? instance : DEFAULT_LANGUAGE;
 
-/** vue-i18n applies the English rule to every language that gives none ("0 attentes"); French has 0 and 1 in the singular. A message
- * has two forms ("one | many"), or three ("zero | one | many"). */
 export const pluralRules: Record<string, (choice: number, choicesLength: number) => number> = {
   fr: (choice, choicesLength) => {
     const one = new Intl.PluralRules("fr").select(choice) === "one";

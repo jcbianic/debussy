@@ -49,11 +49,10 @@ test("a file above the composer is signalled, and no longer once it leaves", asy
   assert.equal(form.hasAttribute("data-drop"), false);
 });
 
-// Keys: one behaviour, in the composer, for every form and conversation that uses it.
 const hint = "Entrée envoie · Maj+Entrée : nouvelle ligne";
 const win = window as unknown as Record<string, unknown>;
 const original = win.matchMedia;
-afterEach(() => { win.matchMedia = original; while (told.length) told.pop()!(); });   // one process runs every file: the stub leaves nothing behind
+afterEach(() => { win.matchMedia = original; while (told.length) told.pop()!(); });
 const pointer = (fine: boolean) => { (window as unknown as Record<string, unknown>).matchMedia = (q: string) => ({ matches: q === "(pointer: fine)" && fine }); };
 const press = (el: Element, init: KeyboardEventInit & { keyCode?: number }) => {
   const e = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });
@@ -163,7 +162,6 @@ test("the hint describes the area, and a key held down sends once", async () => 
   assert.equal(emitted.submit, undefined);
 });
 
-// Mentions: `@` and `#` open the shell's suggestions; choosing writes the id, not the sign.
 const flush = () => new Promise((r) => setTimeout(r));
 const source: MentionSource = async (trigger, query) =>
   trigger === "@" ? [{ id: "card-5", label: "Recrues · card-5", insert: "card-5" }, { id: "hr", label: "hr", insert: "hr" }].filter((m) => m.id.includes(query))
@@ -254,7 +252,6 @@ test("no source, or a sign inside a word, suggests nothing", async () => {
   assert.equal((await typing("jc@re")).find("[data-test=mentions]"), null);
 });
 
-// Form mode: the same field in a form (a brief, a verdict's note, a review comment): no send button, the form validates.
 const formHint = "⌘/Ctrl+Entrée valide · Entrée : nouvelle ligne";
 const form = (more: Record<string, unknown> = {}, fine = true) => typed({ mode: "form", ...more }, fine);
 
@@ -305,7 +302,6 @@ test("in form mode files and mentions work as in a conversation", async () => {
   assert.equal(m.findAll("[data-test=mention]").length, 1);
 });
 
-// Reformuler: an agent proposes, the Director decides; nothing is sent meanwhile.
 const service = () => {
   const seen = reactive<Record<string, Reworded>>({});
   const calls = { ask: [] as RewordAsk[], cancel: [] as string[], forget: [] as string[] };
@@ -463,7 +459,6 @@ test("the files joined do not move while the text is reworded", async () => {
   assert.equal(r.emitted["update:files"], undefined);
 });
 
-// What the composer tells an extension's layer (ADR 0086): where, how it ended, how many files; never what was written.
 const told: (() => void)[] = [];
 const heard = () => { const events: ConsoleEvent[] = []; told.push(onConsoleEvent((e) => events.push(e))); return events; };
 
@@ -501,7 +496,7 @@ test("nothing is said when nothing is sent: empty, busy, frozen, composing a wor
   press((await typed({ surface: "reply" })).area, { shiftKey: true });
   press((await typed({ surface: "reply" })).area, { isComposing: true });
   const r = await rewording({ surface: "reply" });
-  await click(r.button());   // working: the field is frozen
+  await click(r.button());
   events.length = 0;
   press(r.area, {});
   assert.equal(r.emitted.submit, undefined);
@@ -528,7 +523,6 @@ test("rejecting a proposal, or a request refused, says nothing more; a listener 
   assert.equal(r.emitted.submit?.length, 1);
 });
 
-// focus(): the caret goes to the end; an aria-describedby given joins the hint's.
 const hosted = async (more: Record<string, unknown> = {}) => {
   pointer(true);
   let api: { focus: () => void } | null = null;

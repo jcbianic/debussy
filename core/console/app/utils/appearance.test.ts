@@ -3,15 +3,12 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { CURTAINS, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
-/** The face of the prose a page reads in (`--sk-font-read`): global, a style does not choose it. */
 const READ_FONT = "Source Serif 4";
 const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
 
-/** The tokens a block of a CSS file declares, its comments aside. */
 const declared = (body: string) =>
   Object.fromEntries([...body.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--sk-[a-z0-9-]+)\s*:\s*([^;]+);/g)].map(([, name = "", value = ""]) => [name, value.trim()]));
 
-/** A palette's tokens in each mode: the light one (`html[data-palette]`), and the dark one, which overrides it (`html.dark[data-palette]`). */
 function paletteModes(id: string) {
   const own: Record<string, Record<string, string>> = {};
   for (const [, dark, of, body = ""] of css(`theme/palettes/${id}.css`).matchAll(/^html(\.dark)?\[data-palette="([^"]*)"\]\s*\{([^}]*)\}/gm)) {
@@ -22,7 +19,6 @@ function paletteModes(id: string) {
   return { light, dark, both: { light, dark: { ...light, ...dark } } };
 }
 
-/** A style's tokens: one block, `html[data-style]`, the same in both modes. */
 function styleTokens(id: string) {
   const file = css(`theme/styles/${id}.css`);
   const blocks = [...file.matchAll(/^html[^{]*\{([^}]*)\}/gm)];
@@ -33,7 +29,6 @@ function styleTokens(id: string) {
 
 type Rgba = [number, number, number, number];
 
-/** A colour as a palette writes it: #rrggbb, or rgb(r g b / a), which may be translucent. */
 function rgba(value: string): Rgba {
   const hex = /^#([0-9a-f]{6})$/i.exec(value)?.[1];
   if (hex) return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).concat(1) as Rgba;
@@ -42,10 +37,8 @@ function rgba(value: string): Rgba {
   return [Number(r), Number(g), Number(b), Number(a)];
 }
 
-/** What is seen of a colour laid over an opaque one. */
 const over = ([r, g, b, a]: Rgba, [R, G, B]: Rgba): Rgba => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a), 1];
 
-/** WCAG's contrast ratio of a colour on another, both laid over the ground (a translucent panel shows the ground through it). */
 function contrast(fg: string, bg: string, ground: string) {
   const luminance = ([r, g, b]: Rgba) => {
     const [lr = 0, lg = 0, lb = 0] = [r, g, b].map((c) => c / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -62,7 +55,6 @@ test("every palette and every style has an id and a label, and the defaults are 
   assert.ok(isPalette(DEFAULT_PALETTE) && isStyle(DEFAULT_STYLE));
 });
 
-/** What every palette declares, in its light mode: written out, so that a token the default palette forgets is not forgiven to the others. */
 const PALETTE_TOKENS = [
   "--sk-accent",
   "--sk-accent-fill",
@@ -131,7 +123,6 @@ const PALETTE_TOKENS = [
   "--sk-warn",
 ];
 
-/** What every style declares. */
 const STYLE_TOKENS = [
   "--sk-backdrop",
   "--sk-density",
@@ -219,25 +210,21 @@ test("the verdict banner is opaque and in front of what sticks on a card's page,
   }
 });
 
-/** What the console draws on what: its text, and its marks (a role's colour, what is drawn on a tint, a border). */
 const TEXT = [
   ...["ink", "ink2", "ink3"].flatMap((ink) => ["ground", "surface", "raised"].map((on) => [ink, on])),
   ["ink", "docked"], ["ink2", "docked"], ["ink2", "sunk"], ["accent", "surface"], ["on-accent", "accent"], ["ok", "surface"], ["warn", "surface"], ["bad", "surface"], ["info", "surface"],
   ["rail-ink", "rail-bg"], ["rail-ink2", "rail-bg"], ["rail-warn", "rail-bg"],
-  ["ink", "float"], ["ink2", "float"], ["ink3", "float"],   // the sheet of a page to read (`md--page`) is drawn on the float
-  ...["warn", "ok", "bad", "strike"].map((s) => ["tint-on", s]),   // a count on a solid state (`page__tally`, `source__tag`, `card-note__n`)
+  ["ink", "float"], ["ink2", "float"], ["ink3", "float"],
+  ...["warn", "ok", "bad", "strike"].map((s) => ["tint-on", s]),
 ];
 const MARKS = [
   ...["director", "none", "1", "2", "3", "4", "5", "6", "7"].map((r) => [`role-${r}`, "surface"]),
   ...["red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"].map((t) => ["tint-on", `tint-${t}`]),
-  ...["warn", "ok", "bad", "strike", "accent"].map((m) => [m, "float"]),   // an annotation's marks, on the sheet
+  ...["warn", "ok", "bad", "strike", "accent"].map((m) => [m, "float"]),
 ];
 
-/** Asserts that every pair reads at `least` at least, in both modes of the palette; what is drawn on the accent reads on each colour
- *  of its fill, a gradient's too. */
 function assertReads(id: string, pairs: string[][], least: number) {
   for (const [mode, tokens] of Object.entries(paletteModes(id).both)) {
-    // A token may be another's (`--sk-float: var(--sk-surface)`, or `var(--sk-lib-float, var(--sk-docked))`: the first that the palette gives).
     const resolve = (value: string): string => {
       const via = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(value.trim());
       return via ? resolve(tokens[via[1]!] ?? via[2] ?? "") : value;
@@ -260,14 +247,12 @@ test("every palette's text reads on what it is drawn on, in both modes (WCAG AA;
   }
 });
 
-/** A colour's place in OKLab (Björn Ottosson's), where a distance is close to what the eye tells apart. */
 function oklab(value: string): [number, number, number] {
   const [r = 0, g = 0, b = 0] = rgba(value).slice(0, 3).map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
 }
 
-/** The least OKLab distance two of a palette's role colours (the seven, and the Director's) may have: under it, two roles on a card read as one. */
 const ROLE_APART = 0.08;
 
 test("in every palette, in both modes, the seven role colours and the Director's are far enough from one another to be told apart", () => {
@@ -285,7 +270,6 @@ test("in every palette, in both modes, the seven role colours and the Director's
   }
 });
 
-/** The curtain's own palette, as theme/curtain.css writes it: the `--sk-curtain-*` custom properties of `.curtain` (light) or `html.dark .curtain` (dark). */
 function curtainRoles(mode: string) {
   const rules = css("theme/curtain.css").replace(/\/\*[\s\S]*?\*\//g, "").split("}").map((r) => r.split("{") as [string, string | undefined]);
   const block = (name: string) => rules.find(([sel, b]) => b && sel.split(",").map((x) => x.trim().replace(/\s+/g, " ")).includes(name))?.[1] ?? "";
@@ -355,8 +339,6 @@ test("the mode is the system's, light or dark; anything else is the system's", (
   assert.equal(modeOr(undefined), "system");
 });
 
-// ---- the palettes a library offers (ADR 0093, D3): data, dressed by the console ----
-
 const COLOURS = ["ground", "surface", "ink", "accent", "docked"];
 const pulled = (word: string, extra: Partial<PulledPalette> = {}): PulledPalette => ({
   word, name: "", state: "pulled", problem: "",
@@ -371,7 +353,7 @@ test("a pulled palette is chosen as library:<word>; one that vanished, was only 
   assert.ok(isLibrary("library:aurore") && !isLibrary("library:") && !isLibrary("orbite"));
   assert.equal(paletteOr("library:aurore", here), "library:aurore");
   for (const gone of ["library:disparue", "library:offerte", "library:cassee"]) assert.equal(paletteOr(gone, here), DEFAULT_PALETTE, gone);
-  assert.equal(paletteOr("library:aurore"), DEFAULT_PALETTE);   // nothing known of the library: the default
+  assert.equal(paletteOr("library:aurore"), DEFAULT_PALETTE);
   assert.equal(paletteOr("contraste", here), "contraste");
   assert.equal(isPalette("library:aurore", here), true);
 });
@@ -445,8 +427,6 @@ test("the curtain's field and alert read in both modes: the alert on the night a
   assert.equal(curtainRoles("dark").alert, "#ffc96b");
 });
 
-// ---- the styles a library offers (ADR 0093, D12): typed values, which the console composes into the style's tokens ----
-
 const pulledStyle = (word: string, values: Record<string, unknown> = {}, extra: Partial<PulledStyle> = {}): PulledStyle =>
   ({ word, name: "", state: "pulled", problem: "", base: "orbite", values, ...extra }) as PulledStyle;
 
@@ -467,7 +447,7 @@ test("a pulled style is chosen as library:<word>; one that vanished, was only of
   assert.equal(isStyle("library:sobre", here), true);
   assert.equal(styleOr("library:sobre", here), "library:sobre");
   for (const gone of ["library:disparu", "library:offert", "library:casse", "library:autre"]) assert.equal(styleOr(gone, here), DEFAULT_STYLE, gone);
-  assert.equal(styleOr("library:sobre"), DEFAULT_STYLE);   // nothing known of the library: the default
+  assert.equal(styleOr("library:sobre"), DEFAULT_STYLE);
 });
 
 test("a style of the console is dressed by its own file alone: its id on <html>, no variable", () => {
@@ -494,7 +474,7 @@ test("each value of a style becomes the token the console writes for it, from th
   assert.equal(vars["--sk-title-case"], "uppercase");
   assert.equal(vars["--sk-density"], "1.2");
   assert.match(vars["--sk-elevation"] ?? "", /var\(--sk-cast\)/);
-  assert.equal(vars["--sk-key-depth"], "4px");   // a lip is a key: it sinks when pressed
+  assert.equal(vars["--sk-key-depth"], "4px");
   assert.match(vars["--sk-glass"] ?? "", /^blur\(/);
   assert.match(vars["--sk-backdrop"] ?? "", /var\(--sk-aura-a\)[\s\S]*16px 16px[\s\S]*var\(--sk-ground\)$/);
   const more = { "title-tracking": -0.02, "label-tracking": 0.16, "font-label": "mono", stroke: 2, round: 6 };
@@ -503,7 +483,7 @@ test("each value of a style becomes the token the console writes for it, from th
   assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { "font-label": "ui" })]).vars, "--sk-font-label:var(--sk-font-ui);");
   assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { elevation: "print" })]).vars, "--sk-elevation:3px 3px 0 0 var(--sk-cast);--sk-key-depth:0px;");
   assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { texture: "dots", "texture-size": 18 })]).vars, "--sk-backdrop:radial-gradient(var(--sk-texture) 1.2px, transparent 1.6px) 0 0 / 18px 18px, var(--sk-ground);");
-  const written = Object.values(vars).join(" ");   // the colours are the palette's: none written here
+  const written = Object.values(vars).join(" ");
   assert.doesNotMatch(written, /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i);
   assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { texture: "grain" })]).vars, "--sk-backdrop:var(--sk-grain), var(--sk-ground);");
 });
@@ -538,7 +518,6 @@ test("the grain a style may lay is a token of the theme", () => {
   assert.match(css("theme/base.css"), /:root\s*\{[^}]*--sk-grain:\s*url\("data:image\/svg\+xml/);
 });
 
-/** The colour OKLab says: the inverse of `oklab`, back in sRGB as `rgb(r g b)`. */
 function fromOklab([L, a, b]: [number, number, number]): string {
   const [l, m, s] = [L + 0.3963377774 * a + 0.2158037573 * b, L - 0.1055613458 * a - 0.0638541728 * b, L - 0.0894841775 * a - 1.291485548 * b].map((x) => x ** 3) as [number, number, number];
   const linear = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
@@ -546,20 +525,17 @@ function fromOklab([L, a, b]: [number, number, number]): string {
   return `rgb(${[r, g, bl].map((c) => (c as number).toFixed(3)).join(" ")})`;
 }
 
-/** `color-mix(in oklab, a p%, b)` of two opaque colours. */
 function mix(a: string, percent: number, b: string): string {
   const [x, y] = [oklab(a), oklab(b)], p = percent / 100;
   return fromOklab([x[0] * p + y[0] * (1 - p), x[1] * p + y[1] * (1 - p), x[2] * p + y[2] * (1 - p)]);
 }
 
-/** A colour laid over the others, from the ground up, as the eye sees it. */
 function flat(...layers: string[]): string {
   const [ground = "", ...on] = layers;
   const [r, g, b] = on.reduce((under, layer) => over(rgba(layer), under), rgba(ground));
   return `rgb(${[r, g, b].map((c) => (c as number).toFixed(3)).join(" ")})`;
 }
 
-/** What `[data-tok]` rules of components/base.css draw: kind -> [the tint the colour is taken from, its share of the mix with the ink]. */
 function codeColours(): Record<string, [string, number]> {
   const rules = [...css("components/base.css").matchAll(/^\[data-tok="(\w+)"\]\s*\{([^}]*)\}/gm)];
   return Object.fromEntries(rules.map(([, kind = "", body = ""]) => {
@@ -569,7 +545,6 @@ function codeColours(): Record<string, [string, number]> {
   }));
 }
 
-/** The three grounds of a diff row: the context, the added line, the removed line (14 % of ok or bad over the raised surface). */
 function diffGrounds(v: (name: string) => string): [string, string][] {
   const tint = (c: string, a: number) => `rgb(${rgba(c).slice(0, 3).join(" ")} / ${a})`;
   return [
@@ -607,7 +582,7 @@ test("every code token reads on every ground code is drawn on, in every palette 
 test("547:C3 the anchor is a frame with no tint and the selection a margin and a frame, and what is written on a selected row reads, in every palette and mode", () => {
   const sheet = css("components/card-artifact.css"), base = css("components/base.css");
   const rules = [...sheet.matchAll(/^\.diff--rows\s+([^{]*\[data-(?:anchor|range)[^{]*)\{([^}]*)\}/gm)];
-  rules.splice(0, rules.length, ...rules.filter(([, selector = ""]) => !/data-noted/.test(selector)));   // the tint of the lines already commented is not the anchor's nor the selection's
+  rules.splice(0, rules.length, ...rules.filter(([, selector = ""]) => !/data-noted/.test(selector)));
   assert.ok(rules.length >= 2, "the rules of the anchor and of the selection");
   for (const [, selector = "", body = ""] of rules) {
     const background = /(?:^|;|\s)background(?:-image)?:\s*([^;]*)/.exec(body)?.[1] ?? "";
@@ -652,8 +627,6 @@ test("the Source view's code keeps its ligatures cut: the cell's font shorthand 
   const rule = css("components/card-artifact.css").match(/^\.source__table--lines \.source__cell\s*\{([^}]*)\}/m)![1]!;
   assert.match(rule, /font:[^;]*;[^}]*font-variant-ligatures:\s*none/);
 });
-
-// --- the waiting screen's mode: Animated, Still, Bare (card 317, T5) ---
 
 test("the waiting screen has three modes, Animated by default; a value that is none is Animated", () => {
   assert.deepEqual(CURTAINS.map((c) => c.id), ["animated", "still", "bare"]);

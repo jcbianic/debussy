@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// What became of the Director's answer, in three icons (remise ↗, lue ✓✓, reprise ▶) the steps reached light up; « Non reçue » with « Lui redire » when
-// it is lost (`receiptView`: the domain's `lost_at` read against `now`); what the recipient said once it resumed (when `said` and not `compact`). A resumed
-// receipt past its `until` draws nothing. It emits `retell` with the line of the answer. Presenter: the domain computed it, the page sends.
 import type { Schemas } from "~/utils/gateway.gen";
 
 const props = withDefaults(defineProps<{ receipt: Schemas["AnswerReceipt"]; now: number; compact?: boolean; busy?: boolean }>(), { compact: false, busy: false });

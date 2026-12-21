@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The row under a conversation's title in the panel that reads it: « Clore : » then the two ways to close it, done or dropped. It decides nothing: it emits the outcome chosen,
-// which is why the session layer's panel, that knows no outcome, only gives it a slot (`actions`). `busy` disables both while the layout acts. Presenter: the layout closes.
 defineProps<{ busy: boolean }>();
 defineEmits<{ close: [outcome: "done" | "dropped"] }>();
 const { t } = useI18n();

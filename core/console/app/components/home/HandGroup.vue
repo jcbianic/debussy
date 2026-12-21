@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A group of « À toi » (card 563): the header of a working board (or of « Hors board »), a button that folds it, and the rows under it unless it is folded. The header shows its figures even folded
-// (the count, the late ones, the longest wait), and says them whole to a screen reader. The fold is the Home's (`folded`); this only says it. Presenter.
 import type { HomeHandGroup as HandGroupData, HomeThread, ThreadAct } from "~/utils/home";
 
 const props = withDefaults(defineProps<{ group: HandGroupData; folded: boolean; composing?: string; fresh?: { session: string; card: number } | null; pulls?: Readonly<Record<number, string>>; busy?: boolean; failure?: string }>(), { composing: "", fresh: null, pulls: () => ({}), busy: false, failure: "" });

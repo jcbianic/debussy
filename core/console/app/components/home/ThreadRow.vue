@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// A thread as a row of 44 px: the state (the border and an icon), the type, its agent and title (the whole row opens it), a card's stage (dots and its name), its place, and its age. A click opens the
-// thread; a click with ⌘ or Ctrl asks for its page instead (only when there is a session or a card to lead to). Its menu ⋯ holds the other gestures (`ThreadMenu`), and under it a reply in place
-// (`ThreadReply`) when the thread is at the Director's hand and can be replied to (`homeCanReply`), or when its composer was asked (`composing`: « Relancer » on a conversation). The gestures
-// other than opening leave as one `act` (`ThreadAct`). Presenter: the Home gives the thread, already worked out, and acts.
 import type { HomeGestureKind, HomeThread, ThreadAct, ThreadState, ThreadType } from "~/utils/home";
 
 const props = withDefaults(defineProps<{ thread: HomeThread; composing?: boolean; fresh?: boolean; pull?: string; busy?: boolean; failure?: string; grouped?: boolean }>(), { grouped: false, composing: false, fresh: false, pull: undefined, busy: false, failure: "" });
@@ -13,19 +9,15 @@ const { lasting } = useFormat();
 const label = useLabel();
 const ICONS: Record<ThreadState, string> = { director: "i-lucide-hand", agent: "i-lucide-play", queued: "i-lucide-pause", failed: "i-lucide-circle-alert", idle: "i-lucide-moon", closed: "i-lucide-check" };
 const TYPES: Record<ThreadType, string> = { conversation: "i-lucide-message-circle", board: "i-lucide-layout-dashboard", instance: "i-lucide-landmark", learning: "i-lucide-graduation-cap", request: "i-lucide-inbox", card: "i-lucide-square-kanban" };
-// A closed thread says how it ended after its state (« Clos, abouti », « Clos, fait »), by its icon and a short word before its place; an open one is never given an outcome.
 const state = computed(() => label(THREAD_STATE_WORDS[props.thread.state]));
 const closed = computed(() => props.thread.state === "closed");
 const ended = computed(() => (closed.value && props.thread.outcome ? label(THREAD_OUTCOME_WORDS[props.thread.outcome]) : ""));
 const told = computed(() => (ended.value ? `${state.value}, ${ended.value}` : state.value));
-// A thread that ended without success (a card in a failure state, a conversation dropped) is crossed; any other end is checked.
-// In a group of « À toi » (card 563) the first icon is the gesture the row waits for, and a card that leads to its page says that gesture's word (a card with a question is answered in place).
 const GESTURES: Record<HomeGestureKind, string> = { asks: "i-lucide-hand", awaits: "i-lucide-gavel", failed: "i-lucide-circle-alert", resume: "i-lucide-message-circle" };
 const gesture = computed(() => homeThreadGesture(props.thread));
 const gestureWord = computed(() => label(HOME_GESTURE_WORDS[gesture.value]));
 const go = computed(() => (props.grouped && props.thread.card && !replying.value ? gestureWord.value : ""));
 const icon = computed(() => (props.grouped ? GESTURES[gesture.value] : closed.value && (props.thread.outcome === "failure" || props.thread.outcome === "dropped") ? "i-lucide-x" : ICONS[props.thread.state]));
-// All the dots of a card closed with success are done; the stage a card is at is the one marked now.
 const dots = computed(() => { const s = props.thread.step; return s ? Array.from({ length: s.of }, (_, i) => ({ done: i < s.at || (closed.value && props.thread.outcome === "success"), now: i === s.at && !closed.value })) : []; });
 const type = computed(() => label(THREAD_TYPE_WORDS[props.thread.type]));
 const click = (e: MouseEvent) => {

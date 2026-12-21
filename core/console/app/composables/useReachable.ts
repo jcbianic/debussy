@@ -1,9 +1,3 @@
-// Whether the console reaches its server, for the whole page (utils/reachable.ts holds the rule). Every read through `useGateway`
-// reports to it (`useReachableReport`); the layout asks `useReachable()` once, for the curtain. While the server is out of reach, the
-// usual polls keep quiet (`pausePolling`) and /api/health is probed every 1.5 s, directly (not through `useGateway`: a probe that fails
-// is no read to count), in a page that is shown. When it answers, the build it serves is compared with the one this page was loaded
-// from: another one (an update) reloads the page, the same one (a restart) reads the data again, so that what is typed stays.
-// After 3 minutes, `failed`: the probe stops and `retry` gives it another 3 minutes.
 import { CURTAIN_SHOWN_MS, REACHABLE, reachAfterRead, reachRetry, reachReturn, reachWait, type Reach } from "../utils/reachable";
 
 const PROBE_MS = 1500;
@@ -12,7 +6,6 @@ const probing = Symbol("reachable");
 
 const reach = () => useState<Reach>("reachable", () => REACHABLE);
 
-/** What `useGateway` calls after each read: did it fail to reach the server? */
 export function useReachableReport() {
   const r = reach();
   return (failed: boolean) => { r.value = reachAfterRead(r.value, failed, Date.now()); };

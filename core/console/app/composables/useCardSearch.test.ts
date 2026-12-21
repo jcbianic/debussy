@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shallowRef } from "vue";
 import { gateway, mountComposable, settle, startEach, tick } from "../../test/composable.ts";
-import { useCardSearch as search } from "./useCardSearch.ts";   // aliased: the shell names no brick (a `useCard*` call), the layout alone composes them
+import { useCardSearch as search } from "./useCardSearch.ts";
 
 startEach(import.meta.url);
 
 const found = (id: number, title = `Carte ${id}`) => ({ id, title, board: "self", board_name: "Self", state: "draft", state_label: "Brouillon", archived: false });
-const type = async (term: { value: string }, text: string) => { term.value = text; await settle(); };   // the watcher runs before the clock moves
+const type = async (term: { value: string }, text: string) => { term.value = text; await settle(); };
 const ROUTE = "GET /api/cards/search";
 
 test("an empty term, or one character that is not a number, asks nothing; a number does", async () => {
@@ -52,7 +52,7 @@ test("an older answer arriving after a newer one does not replace it; the last a
   release.aa!(); await settle();
   assert.deepEqual(result.cards.value.map((c) => c.id), [2]);
   await type(term, "cc"); await tick(150);
-  assert.deepEqual(result.cards.value.map((c) => c.id), [2]);   // no blink while "cc" is asked
+  assert.deepEqual(result.cards.value.map((c) => c.id), [2]);
   release.cc!(); await settle();
   await unmount();
 });

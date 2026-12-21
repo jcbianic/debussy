@@ -1,8 +1,4 @@
-// The gateway's stream of the ledger's moves (`/api/changes`, ADR 0087), opened once for the console in the browser: what it says feeds
-// `LEDGER` (utils/polling.ts), which every read of the ledger hears; while it is closed, they read on their period as before. Not on the
-// door (`/login`): the gateway refuses it until the Director is in, and the browser would say so in its console; the first page after
-// it opens it. The browser opens a lost stream again by itself (after the `retry` the gateway says); one it refused (the session over,
-// a gateway down at start) it gives up, and the plugin opens it again after `AGAIN_MS`, or at the next page.
+// Not on `/login`: the gateway refuses the stream until the Director is in. The browser reopens a lost stream by itself; one it refused it gives up, so it is reopened after `AGAIN_MS`.
 const AGAIN_MS = 5000;
 
 export default defineNuxtPlugin(() => {

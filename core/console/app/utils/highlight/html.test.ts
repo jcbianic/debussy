@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { highlight } from "../highlight.ts";
 
-/** The tokens of lines, as [text, kind] pairs of those that have a kind; and the lines back, which must be exact. */
 function read(lines: string[], of = "html") {
   const rows = highlight(lines, of);
   rows.forEach((row, i) => assert.equal(row.map((t) => t.text).join(""), lines[i], `line ${i} comes back exactly`));

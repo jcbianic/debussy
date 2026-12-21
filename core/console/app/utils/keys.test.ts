@@ -127,7 +127,7 @@ test("414:C10 « Publier le brouillon » is a gesture of the console, with no ke
 });
 
 test("the console's own keys never collide, and the shortcut that opens the palette is ⌘K or ?", () => {
-  const keys = Object.values(CONSOLE_COMMANDS).flatMap((c) => c.keys);   // « Demander une évolution » has none by default: the instance may choose one
+  const keys = Object.values(CONSOLE_COMMANDS).flatMap((c) => c.keys);
   assert.equal(new Set(keys).size, keys.length);
   assert.deepEqual(CONSOLE_COMMANDS.palette.keys, ["meta+k", "?"]);
   assert.deepEqual(CONSOLE_COMMANDS.sidebar.keys, ["meta+b"]);
@@ -176,8 +176,8 @@ test("the catalogue has every command, the console's gestures whether they act h
   const entries = keyCatalogue(global, pages, { "go.sessions": ["g x"] }, french);
   assert.deepEqual(entries.map((e) => [e.id, e.page, e.own, e.keys, e.chosen]), [
     ["go.sessions", "", ["g s"], ["g x"], true],
-    ["up", "", ["u"], ["u"], false],   // everywhere « u » goes up…
-    ["session.chat", "Session", ["c", "u"], ["c", "u"], false],   // …but on a session's page, the page's command takes it first
+    ["up", "", ["u"], ["u"], false],
+    ["session.chat", "Session", ["c", "u"], ["c", "u"], false],
     ["sessions.page.next", "Sessions", ["n"], ["n"], false],
   ]);
   assert.deepEqual(entries.map((e) => e.label), ["Sessions", "Remonter", "Conversation", "Page suivante"]);
@@ -196,14 +196,14 @@ test("the console's own gestures are said in the reader's language, from their k
 test("an extension's commands are the console's gestures: listed whatever they do now, bound once the extension gives them an act", () => {
   const declared = [{ id: "ext.act", label: tk("shell.palette.groups.go"), keys: ["meta+shift+e"] }, { id: "ext.later", label: tk("shell.palette.groups.console") }];
   assert.deepEqual(extensionSpecs(declared, FR_TONGUE).map((c) => [c.id, c.group]), [["ext.act", "console"], ["ext.later", "console"]]);
-  assert.deepEqual(extensionCommands(declared, {}, FR_TONGUE), []);  // no act: not bound, not in the palette
+  assert.deepEqual(extensionCommands(declared, {}, FR_TONGUE), []);
   const bound = keymap(extensionCommands(declared, { "ext.act": () => ran.push("ext.act") }, FR_TONGUE));
   assert.deepEqual(bound.map((c) => [c.id, c.keys]), [["ext.act", ["meta+shift+e"]]]);
   assert.deepEqual(paletteGroups(bound, FR_TONGUE).map((g) => [g.id, g.items.map((i) => i.id)]), [["console", ["ext.act"]]]);
-  assert.equal(keymap(extensionCommands(declared, { "ext.act": () => 0 }, FR_TONGUE), { "ext.act": ["meta+j"] })[0]!.keys[0], "meta+j");  // the instance's choice, by id
+  assert.equal(keymap(extensionCommands(declared, { "ext.act": () => 0 }, FR_TONGUE), { "ext.act": ["meta+j"] })[0]!.keys[0], "meta+j");
   const entries = keyCatalogue([...extensionSpecs(declared, FR_TONGUE)], [], { "ext.later": ["g x"] }, french);
   assert.deepEqual(entries.map((e) => [e.id, e.keys, e.chosen]), [["ext.act", ["meta+shift+e"], false], ["ext.later", ["g x"], true]]);
-  assert.equal(whileTyping("meta+shift+e"), true);  // a chord with a modifier acts while a field is typed in: the extension acts on that field
+  assert.equal(whileTyping("meta+shift+e"), true);
 });
 
 test("the Instance Steward's destination names its command, and its keys collide with none of the sidebar's", () => {
@@ -225,7 +225,7 @@ test("an extension's entry is a destination like the sidebar's: its command is g
   c.run();
   assert.deepEqual(went, ["/usage"]);
   assert.deepEqual(keymap([c])[0]!.keys, ["g u"]);
-  assert.deepEqual(keymap([c], { "go.usage": ["g j"] })[0]!.keys, ["g j"]);   // the instance's choice, by id
+  assert.deepEqual(keymap([c], { "go.usage": ["g j"] })[0]!.keys, ["g j"]);
 });
 
 test("in English, the palette's groups and the catalogue's sections are named in English", () => {

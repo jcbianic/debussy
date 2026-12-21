@@ -1,7 +1,4 @@
-/* What belongs to the Board brick alone (layers/board/app/components/board/). The rest of its look comes from the base components
-   (base.css). The colours come from the palette's tokens, never from a component. */
 
-/* BoardTable and the instance's boards page: a link to a board or a session. */
 .board-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .board-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .board-states { color: var(--sk-ink2); font-size: 12.5px; }
@@ -19,13 +16,9 @@
 .board-description__toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
 .board-open { margin-left: 10px; vertical-align: middle; font-size: 13px; }
 
-/* The boards page: the files of the folder that are no boards. */
 .board-unloaded { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
 .board-unloaded h2 { margin: 0 0 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 
-/* BoardAddCard: put a card. */
-
-/* BoardIssueGroups: the board's issue and pull request groups, a table above the definition, and the form that adds one, a row of fields. */
 .board-groups { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 22px; }
 .board-groups__head h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .board-groups__head p { margin: 2px 0 0; color: var(--sk-ink2); font-size: 12.5px; }
@@ -38,10 +31,8 @@
 .board-groups .kind { color: var(--sk-ink2); }
 .board-groups .lbl { display: inline-block; margin-right: 4px; padding: 0 7px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink2); font: 500 11px/17px var(--sk-font-mono); }
 .board-groups .na { color: var(--sk-ink3); }
-.board-groups__add .board-move { height: 28px; font-size: 12px; }   /* as high and as small as the inputs beside it (UInput size sm) */
+.board-groups__add .board-move { height: 28px; font-size: 12px; }
 
-/* BoardArm: arm a card from an issue, a wide dialog of two panes: the groups and their issues, the issue chosen and its button. */
-/* The « Depuis une PR » tab (card 442): the list of a group's pull requests, the row that cannot be chosen, the one read before it is armed. */
 .board-arm__or { margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--sk-line); }
 .pull-list { display: flex; flex-direction: column; max-height: 34vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; border-top: 1px solid var(--sk-line); }
 .pull-list li { display: flex; align-items: flex-start; gap: 8px; border-bottom: 1px solid var(--sk-line); }
@@ -58,7 +49,6 @@
 .pull-row__mark a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .pull-row__mark span { display: block; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .06em; }
 .pull-row__state, .pill[data-state] { font: 600 11px var(--sk-font-mono); }
-/* A pull request's state carries one accent (card 517): open is green; draft, merged and closed are muted, the icon's shape and the word say which. */
 :is(.pull-row__state, .pill, .pull-icon)[data-state="open"] { color: var(--sk-ok); }
 :is(.pull-row__state, .pill, .pull-icon)[data-state="draft"] { color: var(--sk-ink3); }
 :is(.pull-row__state, .pill, .pull-icon)[data-state="merged"] { color: var(--sk-ink3); }
@@ -106,7 +96,6 @@
   .board-arm { grid-template-columns: minmax(0, 1fr); min-height: 0; }
 }
 
-/* BoardDefinition: the file's editor, in a fixed-width font, and the grammar folded below. */
 .board-definition { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
 .board-definition__file { margin: 0; color: var(--sk-ink2); font-size: 13px; overflow-wrap: anywhere; }
 .board-definition__actions { display: flex; gap: 8px; }
@@ -114,7 +103,6 @@
 .board-grammar > summary { cursor: pointer; color: var(--sk-ink2); font-size: 13px; }
 .board-grammar pre { margin: 10px 0 0; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 12px/1.6 var(--sk-font-mono); }
 
-/* BoardRail: the states and their rules, the steward, the sessions. */
 .board-steward { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: 8px; margin: 0 0 10px; font-size: 13px; }
 .board-conversations, .board-agents { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 13px; }
 .board-conversation { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -127,10 +115,7 @@
 .board-watch__cards { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .board-watch__cards li { display: flex; flex-direction: column; gap: 1px; }
 .board-agents li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.board-agents li .role { flex: 1; }   /* the title between the name and the posts: it takes the room and gives way first */
-/* « Par type » of a board's stats (ADR 0078): a block per type, a cost cell and a lead cell stacked (it fits the rail at 320 px). A cell: the median, the range in words,
-   then a track: the band (`--sk-band`), the median's tick and a point per card; a point the brick marks is a diamond in `--sk-warn` (never colour alone: its shape, and
-   its words to a screen reader), the latest card is ringed; a value past the scale is held at its edge. */
+.board-agents li .role { flex: 1; }
 .board-types { display: flex; flex-direction: column; gap: 12px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .board-types > li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .type-spread { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -153,10 +138,8 @@
 .board-recipes small { color: var(--sk-ink2); font-size: 12px; }
 .board-none { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }
 
-/* BoardJournalState: which lines of the board's journal its rail shows, all of its cards' or those written at one of its states. */
 .board-journal-state { width: 100%; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
 
-/* A board's capacity: a pill with a square per place (a card at work, ringed when it awaits the Director; a free place, empty) and what waits, a minus and a plus beside it. */
 .board-capacity { display: inline-flex; align-items: center; gap: 6px; }
 .board-capacity__pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line); border-radius: 999px; color: var(--sk-ink2); font-size: 12px; }
 .board-capacity__pill[data-paused] { border-color: var(--sk-human); color: var(--sk-ink); }
@@ -182,8 +165,6 @@
 .board-line__cards small { color: var(--sk-ink2); }
 .board-line__cards .num { white-space: nowrap; }
 
-/* BoardStewardPill: a board's steward in its page's header, the first of its actions: the crown, « Steward », its status. It is what the
-   Director talks to, so it stands out from the buttons beside it by its accent. */
 .steward-pill { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 5px; border: 1px solid var(--sk-accent); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .steward-pill:hover, .steward-pill:focus-visible { background: var(--sk-sunk); }
 .steward-pill__crown { color: var(--sk-warn); }
@@ -200,8 +181,6 @@
 .talk-count[data-kind="yours"]:not([data-zero]) { padding: 1px 7px 1px 5px; border-radius: var(--sk-round); background: var(--sk-human); color: var(--sk-human-on); }
 .steward-pill__badge { display: none; position: absolute; bottom: -3px; left: 22px; min-width: 16px; padding: 0 4px; border-radius: var(--sk-round); background: var(--sk-human); box-shadow: 0 0 0 2px var(--sk-docked); color: var(--sk-human-on); font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; }
 
-/* BoardSteward: the conversation with a steward, in a panel wide enough for two columns: the conversations at the left (BoardTalks), the chat
-   at the right, which fills the height. Under the width of the page's rail the list folds above the chat. */
 :root { --sk-talk-width: 80rem; --sk-talk-list: 18rem; }
 .board-talk { display: flex; flex-flow: column; max-width: min(var(--sk-talk-width), 100vw); }
 .board-talk__body { flex: 1; min-height: 0; padding: 16px; overflow: hidden; }
@@ -214,7 +193,6 @@
 .board-talk__chat .chat { flex: 1; height: auto; min-height: 0; }
 .board-talk__chat .chat__footer { position: relative; background: none; }   /* the panel already holds the foot at its bottom: it keeps the panel's ground, not the docked one */
 .board-talk__start { display: flex; flex-direction: column; gap: 14px; }
-/* The region of the conversation is the body and the layout at once (the head above it, which the region draws first, stays outside the padding): its chat or its start is the second column. */
 .board-talk__body.board-talk__layout { height: auto; }
 .board-talk__layout > .chat { min-width: 0; min-height: 0; height: auto; }
 .board-talk__layout > .conversation__start { min-width: 0; }
@@ -225,7 +203,6 @@
 }
 .board-talk__layout[data-folded] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
 
-/* BoardTalks: the conversations, a row each: its title, its name in small, its status, what marks it. */
 .board-talks { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
 .board-talks__tally { display: inline-flex; align-items: center; gap: 8px; }
 .board-talks__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -235,7 +212,7 @@
 .board-talks__close { display: flex; flex: none; align-items: center; gap: 2px; padding: 4px 4px 0 0; }
 .board-talks__close button { color: var(--sk-ink2); }
 .board-talks__close button:hover:not(:disabled), .board-talks__close button:focus-visible { color: var(--sk-ink); }
-.board-talks__close button:disabled { opacity: .35; cursor: not-allowed; }   /* the conversation works: its closing waits */
+.board-talks__close button:disabled { opacity: .35; cursor: not-allowed; }
 .board-talks__row:hover { background: var(--sk-sunk); }
 .board-talks__row[aria-current] { border-color: var(--sk-accent); background: var(--sk-raised); }
 .board-talks__row[data-archived] { opacity: .65; }
@@ -246,7 +223,7 @@
 .board-talks__full { padding: 0 6px; border: 1px solid var(--sk-warn); border-radius: var(--sk-round); color: var(--sk-warn); font-size: 11px; }
 .board-talks__tag { display: inline-flex; align-items: center; color: var(--sk-ink2); }
 
-/* A column's drain (card 175, ADR 0078 D11), in its head beside the limit: a quiet figure, not a control, a line on hover and focus; its tooltip (UTooltip, in a portal, so `__bubble` sets back what Nuxt UI gives a one-line tip) says what it rests on. Its line-height keeps the head's height. */
+/* A column's drain, in its head beside the limit: a quiet figure, not a control, a line on hover and focus; its tooltip (UTooltip, in a portal, so `__bubble` sets back what Nuxt UI gives a one-line tip) says what it rests on. Its line-height keeps the head's height. */
 .column-drain { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; line-height: 1.25; border: 1px solid transparent; border-radius: var(--sk-round); color: var(--sk-ink2); font-size: 12px; white-space: nowrap; cursor: help; }
 .column-drain:hover, .column-drain:focus-visible { border-color: var(--sk-line2); color: var(--sk-ink); }
 .column-drain .icon-s { color: var(--sk-ink3); }
@@ -256,9 +233,6 @@
 .column-drain__tip b { display: block; margin-bottom: 2px; color: var(--sk-ink); font-weight: 600; }
 .column-drain__tip small { display: block; margin-top: 4px; color: var(--sk-ink3); font-size: 11.5px; }
 
-/* BoardJournal: what happened to the board, oldest first, each line signed; a note to write below. */
-
-/* A state's limit, a chip in the head of its column (ADR 0036, 0037): the cards placed over its places, a pause icon when it is paused; its popover holds the settings. */
 .column-limit { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: transparent; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }
 .column-limit:hover, .column-limit[aria-expanded="true"] { border-color: var(--sk-ink3); color: var(--sk-ink); }
 .column-limit[data-paused] { border-color: var(--sk-warn); color: var(--sk-warn); }
@@ -275,12 +249,11 @@
 .card-fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 24px; box-shadow: var(--sk-elevation); cursor: pointer; }
 .card-fab:hover { filter: brightness(1.08); }
 .card-fab:focus-visible { outline: 2px solid var(--sk-ink); outline-offset: 3px; }
-.card-fab__boards, .board-new-card__types { display: flex; flex-wrap: wrap; width: 100%; }   /* many boards or types: the tabs wrap rather than overflow the dialog */
+.card-fab__boards, .board-new-card__types { display: flex; flex-wrap: wrap; width: 100%; }
 .card-fab__boards button { flex: 1 1 auto; }
 .board-new-card__types { gap: var(--sk-stroke); background: var(--sk-line2); }   /* the joint is the group's ground seen through the gap: a wrapped row keeps no orphan left border */
 .segmented.board-new-card__types button { flex: 1 1 5.5rem; border-left: 0; }
 
-/* BoardRoutines: a board's routines in its rail, one block each: its name and interval, what holds it back, its last card, its buttons. */
 .board-routines { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
 .board-routine { display: flex; flex-direction: column; border: 1px solid var(--sk-line2); border-radius: 12px; background: var(--sk-raised); transition: border-color .14s; }
 .board-routine[data-chosen] { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in oklab, var(--sk-accent) 35%, transparent); }
@@ -305,7 +278,6 @@
 .board-routine__actions button { color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .board-routine__actions button:disabled { opacity: .5; cursor: default; }
 
-/* The configuration page's banner (the file's health, its tally, its alerts, the draft) and its two modes */
 .board-health { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); }
 .board-health[data-tone="warn"] { border-color: var(--sk-warn); }
 .board-health[data-tone="bad"] { border-color: var(--sk-bad); }
@@ -325,7 +297,6 @@
 .board-alert[data-status="bad"] { color: var(--sk-bad); }
 .board-alert:hover { background: var(--sk-sunk); }
 
-/* The tool row (the view and its legend), then the grids of tiles, the dock and the sections */
 .board-settings__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 10px; }
 .board-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--sk-ink3); font-size: 12px; }
 .board-legend__item { display: inline-flex; align-items: center; gap: 5px; }
@@ -354,7 +325,6 @@
 [data-status="bad"] > .board-tile__dot { background: var(--sk-bad); }
 [data-status="unchecked"] > .board-tile__dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sk-ink3); }
 
-/* The dock: the families again under the page's header, once the grids have scrolled away; it takes no room (its wrapper is as high as nothing), so showing it moves nothing. */
 .board-toc-wrap { z-index: 9; height: 0; }
 .board-toc { display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 8px; overflow-x: auto; border: var(--sk-stroke) solid var(--sk-line); border-top: 0; border-radius: 0 0 12px 12px; background: var(--sk-docked); box-shadow: 0 10px 24px -16px var(--sk-cast); scrollbar-width: none; opacity: 0; translate: 0 -6px; pointer-events: none; transition: opacity .14s, translate .14s; mask-image: linear-gradient(90deg, transparent 0, var(--sk-ink) 12px, var(--sk-ink) calc(100% - 12px), transparent 100%); }
 .board-toc[data-shown] { opacity: 1; translate: 0; pointer-events: auto; }
@@ -371,7 +341,7 @@
 .board-settings__detail { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 26px 2px 8px; }
 .board-settings__detail h2 { margin: 0; color: var(--sk-ink3); font: 600 10.5px/1.2 var(--sk-font-mono); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
 .board-settings__sections { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.board-fold { border: var(--sk-stroke) solid var(--sk-line); border-radius: 12px; background: var(--sk-surface); scroll-margin-top: 50px; }   /* the dock's height and a gap: the header's is the page's `scroll-padding-top` (page.css) */
+.board-fold { border: var(--sk-stroke) solid var(--sk-line); border-radius: 12px; background: var(--sk-surface); scroll-margin-top: 50px; }
 .board-fold[data-status="bad"] { border-color: var(--sk-bad); }
 .board-fold[data-status="warn"] { border-color: color-mix(in oklab, var(--sk-warn) 55%, transparent); }
 .board-fold__bar { margin: 0; font: inherit; }
@@ -386,7 +356,7 @@
 .board-fold[data-open] .board-fold__head { border-bottom: var(--sk-stroke) solid var(--sk-line); border-radius: 12px 12px 0 0; }
 .board-fold__body { padding: 12px 14px 14px; }
 .board-fold__body > * + * { margin-top: 12px; }
-.board-fold__body[hidden] { padding: 0; }   /* folded (hidden until found): no box left */
+.board-fold__body[hidden] { padding: 0; }
 .board-status { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; background: var(--sk-sunk); color: var(--sk-ink3); font: 600 10.5px/18px var(--sk-font-mono); white-space: nowrap; }
 .board-status[data-status="set"] { background: none; padding: 0; color: var(--sk-ink2); }
 .board-status[data-status="default"] { background: none; padding: 0; }
@@ -404,10 +374,10 @@
 button.board-reveal { cursor: pointer; }
 button.board-reveal:hover { background: var(--sk-sunk); }
 span.board-reveal { color: var(--sk-ink3); }
-.board-settings code, .board-settings .form-stack, .board-clones, .board-clones code { min-width: 0; overflow-wrap: anywhere; }   /* a clone's path, a command: they wrap in the width */
+.board-settings code, .board-settings .form-stack, .board-clones, .board-clones code { min-width: 0; overflow-wrap: anywhere; }
 .board-clones code, .board-t .mono { font-size: 12px; }
 .board-settings__sub { margin: 10px 0 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
-.board-table { min-width: 0; overflow-x: auto; container-type: inline-size; }   /* its own width decides when its rows stack (below), not the screen's */
+.board-table { min-width: 0; overflow-x: auto; container-type: inline-size; }
 .board-t { width: 100%; border-collapse: collapse; font-size: 13px; }
 .board-t th { padding: 6px 8px; border-bottom: var(--sk-stroke) solid var(--sk-line2); color: var(--sk-ink3); font: 600 11px var(--sk-font-mono); letter-spacing: .04em; text-align: left; white-space: nowrap; }
 .board-t td { padding: 7px 8px; border-bottom: var(--sk-stroke) solid var(--sk-line); vertical-align: top; overflow-wrap: break-word; }   /* never `anywhere`: it shrinks the column's minimum to a letter, and a word breaks letter by letter */
@@ -417,12 +387,12 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-t tr[data-end="success"] > td:first-child { box-shadow: inset 3px 0 0 var(--sk-ok); }
 .board-t tr[data-end="failure"] > td:first-child { box-shadow: inset 3px 0 0 var(--sk-bad); }
 .board-t tr[data-tone="warn"] td { background: color-mix(in oklab, var(--sk-warn) 7%, transparent); }
-.board-t .board-t__group th { padding-top: 10px; border-bottom: 0; color: var(--sk-ink2); text-align: left; white-space: normal; width: auto; }   /* a group of artifacts: a heading over its rows */
+.board-t .board-t__group th { padding-top: 10px; border-bottom: 0; color: var(--sk-ink2); text-align: left; white-space: normal; width: auto; }
 .board-t td > div { min-width: 0; }
 .board-t small { display: block; color: var(--sk-ink3); font-size: 11.5px; }
 .board-t td > div > small:not(:first-child) { margin-top: 1px; }
-.board-t td > div > code, .board-t td > div > span[data-key="states.demandable"] { display: block; }   /* a condition and what may be asked for are two lines, not run together */
-.board-marks { display: flex; flex-wrap: wrap; gap: 4px; }   /* the marks of a requirement wrap, one under another when the cell is narrow */
+.board-t td > div > code, .board-t td > div > span[data-key="states.demandable"] { display: block; }
+.board-marks { display: flex; flex-wrap: wrap; gap: 4px; }
 .board-marks > .board-tag { margin-left: 0; }
 .board-t td > div > code + span { margin-top: 2px; }
 .board-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -450,7 +420,7 @@ span.board-reveal { color: var(--sk-ink3); }
 }
 /* Six columns fit a table of ~480 px: narrower than that, whatever the screen (the sidebar and the rail take their share), a row is a card of labelled cells. */
 @container (max-width: 480px) {
-  .board-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the labels are said by each cell */
+  .board-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .board-t, .board-t tbody, .board-t tr, .board-t td { display: block; }
   .board-t tr { padding: 8px 0; border-bottom: var(--sk-stroke) solid var(--sk-line); }
   .board-t tr:last-child { border-bottom: 0; }
@@ -461,7 +431,6 @@ span.board-reveal { color: var(--sk-ink3); }
   .board-t tr[data-start] > td:first-child, .board-t tr[data-end] > td:first-child { box-shadow: none; }
 }
 
-/* A board's workflow, drawn beside its definition */
 .board-configure { display: flex; flex-direction: column; gap: 20px; }
 .board-flow { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; min-width: 0; }
 .board-flow__svg { max-width: 100%; height: auto; overflow: visible; }
@@ -486,7 +455,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-flow__fold { cursor: pointer; }
 .board-flow__fold-hit { fill: transparent; }
 .board-flow__fold:hover .board-flow__fold-hit, .board-flow__fold:focus-visible .board-flow__fold-hit { fill: var(--sk-raised); }
-/* Who steps in on the workflow (WorkflowWho, WorkflowMarks, WorkflowLegend): the band, the marks on a box, the key. A post is a plain ring and its badge, a recruit a dashed ring, the lit one the accent's. The Director is --sk-human. */
 .board-flow__svg .board-flow__node { transition: opacity .18s; }
 .board-flow__svg .board-flow__link, .board-flow__svg .board-flow__zone { transition: opacity .18s; }
 .board-flow__initial { fill: var(--sk-ink); font: 600 10px var(--sk-font-ui); }
@@ -566,7 +534,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-flow-key .gdisc { width: 16px; height: 16px; }
 .board-flow-key .gdisc > * { width: 10px; height: 10px; }
 @media (max-width: 640px) {
-  .board-flow__scroll { margin: 0 -14px; padding: 0 14px 6px; overflow-x: auto; }   /* bleeds to the fold's border: its body's padding (.board-fold__body) */
+  .board-flow__scroll { margin: 0 -14px; padding: 0 14px 6px; overflow-x: auto; }
   .board-flow__scroll .board-flow__svg { max-width: none; }
   .board-who { flex-wrap: wrap; }
   .board-who__group[data-level="state"] { order: 3; flex: 1 1 100%; border-left: 0; border-top: var(--sk-stroke) solid var(--sk-line); }
@@ -581,9 +549,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-presets { display: inline-flex; align-items: center; gap: 6px; }
 .board-presets__modified { color: var(--sk-human); font-size: 12px; font-style: italic; }
 
-/* BoardRecruitPills, BoardRecruitPill: the recruits that follow the steward in the header, a stack of round faces overlapping (the hovered one on
-   top, its peek in a popover), « +N » last; a dot says its state (accent, filled: au travail; a ring: silencieux)
-   and another top right while a relief of it lives. Compact or narrow, the faces give way to « +N », which counts how many of the team are at work (« 2/6 »). */
 .recruit-pills { display: inline-flex; align-items: center; gap: 10px; padding-left: 12px; }
 .recruit-avatar { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sk-ink); font: inherit; text-decoration: none; cursor: pointer; }
 .recruit-avatar .persona__face { border: 2px solid var(--sk-docked); }
@@ -597,7 +562,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .recruit-more:hover, .recruit-more:focus-visible, .recruit-more[aria-expanded="true"] { color: var(--sk-ink); border-color: var(--sk-accent); }
 .recruit-more__all { display: none; }
 .page[data-compact] .steward-pill { padding: 4px; }
-/* BoardAgentPeek: the card a hover or a focus on a recruit's face opens, in a popover. */
 .agent-peek { display: flex; flex-direction: column; gap: 8px; width: 304px; max-width: 90vw; padding: 12px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); box-shadow: 0 18px 40px -12px var(--sk-drawer-shadow); color: var(--sk-ink); font-size: 12.5px; }
 .agent-peek__who { display: flex; align-items: center; gap: 10px; }
 .agent-peek__text { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.25; }
@@ -631,7 +595,6 @@ span.board-reveal { color: var(--sk-ink3); }
   .recruit-more__all { display: inline; }
 }
 
-/* BoardMore: the board's rare actions in a menu under a « ⋯ » button, out of the header's flow. */
 .board-more { position: relative; display: inline-flex; }
 .board-actions { display: inline-flex; align-items: center; gap: 4px; }
 .board-sessions > li { display: flex; align-items: center; gap: 8px; }
@@ -641,17 +604,14 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-more__menu > :focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sk-accent); }
 .board-more__menu > [data-danger] { margin-top: 4px; border-top: 1px solid var(--sk-line); border-top-left-radius: 0; border-top-right-radius: 0; color: var(--sk-bad); }
 
-/* BoardTools: the header's second level: the board's state on the left, the tools of its view on the right; each group wraps by itself. */
 .board-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .board-tools__state, .board-tools__view { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
 .board-tools__view .search { width: 230px; }
-/* The chip of the agent whose cards are shown: its face, its words, the cross that removes the filter. */
 .board-tools__agent { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 4px 0 8px; border: 1px solid var(--sk-accent); border-radius: 16px; background: var(--sk-sunk); font-size: 13px; }
 .board-tools__agent .persona { width: 20px; height: 20px; font-size: 11px; }
 .board-tools__agent-clear { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--sk-ink2); cursor: pointer; }
 .board-tools__agent-clear:hover, .board-tools__agent-clear:focus-visible { color: var(--sk-ink); background: var(--sk-raised); }
 
-/* BoardRecruits: the whole list in the rail, a line per recruit. */
 .board-recruits { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .board-recruits__add { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 10px; font-size: 12px; border: 1px solid var(--sk-line); border-radius: 6px; background: none; color: var(--sk-ink2); cursor: pointer; }
 .board-recruits__add:hover, .board-recruits__add:focus-visible, .board-recruits__add[aria-expanded="true"] { border-color: var(--sk-ink3); background: var(--sk-sunk); color: var(--sk-ink); }
@@ -692,8 +652,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-recruit__count:hover { color: var(--sk-ink); }
 .board-recruit__count[aria-pressed="true"] { border-color: var(--sk-accent); color: var(--sk-ink); font-weight: 600; }
 
-/* BoardStewards: the Veille, a fold of the board's rail: the guard, a row per watched state, the routines. A row is a button across the rail's width: its icon or its
-   agent's face, a label over a small line, its status dot; dashed when it only offers (a guard to ask for), struck when the post is switched off. */
 .veille__part { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .veille__part:last-child { margin-bottom: 0; }
 .veille__title { margin: 0; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .18em; text-transform: uppercase; }
@@ -710,8 +668,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .veille__row[data-status="off"] b { text-decoration: line-through; }
 .veille__row[data-status="off"] { border-style: dashed; }
 
-/* The status dot of a steward, the same in the band, the marks and the panel: at work (ringed, still: nothing on the page loops), at rest, not yet born (dashed), failed,
-   switched off (the dot is struck, and the label with it). */
 .steward-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-ink3); }
 .steward-dot[data-status="running"] { background: var(--sk-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 30%, transparent); }
 .steward-dot[data-status="idle"] { background: var(--sk-ok); }
@@ -719,8 +675,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .steward-dot[data-status="failed"] { background: var(--sk-bad); }
 .steward-dot[data-status="off"] { background: var(--sk-warn); }
 
-/* BoardStageMark: the watch mark in the head of a watched state (a state with no stage steward shows none). A pill (a button) that never breaks and goes under the label when
-   the head lacks room; it shows its agent's face (small) and state. */
 .stage-mark { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer; }
 .stage-mark:hover, .stage-mark:focus-visible { border-color: var(--sk-accent); }
 .stage-mark .icon-s { color: var(--sk-accent); }
@@ -732,7 +686,6 @@ span.board-reveal { color: var(--sk-ink3); }
 /* Whatever its end holds (a drain, a limit chip, a stage mark: 24 px at most), a head is as tall as the tallest of them, so the cards of every column start at the same height. */
 .columns__head { min-height: 24px; }
 
-/* BoardStewardsPanel: the panel of a steward or a routine, the same slide-over as the Steward's, 480 px, the whole screen on a phone. */
 .stewards-panel { max-width: min(480px, 100vw); }
 .stewards-panel__body { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
 .stewards-panel__holders { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -813,7 +766,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .stage-mark[data-status="off"] { border-style: dashed; }
 .stewards-panel__label { margin: 12px 0 4px; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .14em; text-transform: uppercase; }
 .stewards-panel__pre { margin: 0; padding: 12px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-sunk); color: var(--sk-ink2); font: 12.5px/1.55 var(--sk-font-mono); white-space: pre-wrap; }
-/* The brief of a routine, folded to two lines; its cards follow, the list in the panel's first screen. */
 .routine-brief .clamp__box { max-height: 3.1em; }
 .routine-brief .stewards-panel__pre { margin-top: 0; }
 .routine-cards__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: 12px; overflow: hidden; background: var(--sk-raised); }
@@ -834,7 +786,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-quality__head small { color: var(--sk-ink2); font-size: 12px; }
 .board-quality__path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The ⋯ menu of a steward's panel and its confirmations. */
 .steward-menu { display: flex; flex-direction: column; width: min(290px, calc(100vw - 24px)); padding: 6px; }
 .steward-menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--sk-line); }
 .steward-menu__item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--sk-ink); font-size: 13px; text-align: left; cursor: pointer; }
@@ -854,7 +805,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .steward-now__relieved { padding: 8px 10px; border: 1px dashed var(--sk-ok); border-radius: 9px; color: var(--sk-ink2); font-size: 12.5px; }
 .steward-now__relieved b { color: var(--sk-ok); }
 
-/* A link in the foot of a rail fold (« Séjours par état → »): a text link, not a button. */
 .board-fold-foot { margin: 12px 0 0; padding-top: 10px; border-top: 1px dashed var(--sk-line); font-size: 13px; }
 .board-fold-foot a { color: var(--sk-accent); font-weight: 600; text-decoration: none; }
 .board-fold-foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -895,7 +845,6 @@ span.board-reveal { color: var(--sk-ink3); }
   .stay-cards { display: block; }
 }
 
-/* BoardAgentPanel and BoardAgentWork: a recruit's panel, « En cours » and « Conversation » in two tabs (card 171). */
 .agent-panel__tabs { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--sk-line); }
 .agent-work { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; padding: 14px; overflow-y: auto; }
 .agent-work__who { display: flex; align-items: center; gap: 10px; }
@@ -920,8 +869,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .agent-work__empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .agent-work__elsewhere { color: var(--sk-ink3); font-size: 12px; }
 
-/* Screen: the tree of a board a library offers (Dependencies), its agents, then their skills, then their avatars; each node a row, an agent to
-   pull with its grants under it. */
 .board-tree { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .board-tree__group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .board-tree__kind { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
@@ -934,12 +881,11 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-tree__problem { color: var(--sk-ink); }
 .board-tree__node .template-screen__grants { margin-top: 4px; padding-left: 10px; border-left: 2px solid var(--sk-line); }
 .board-tree__tool:not(:last-child)::after { content: ","; }
-@media (max-width: 640px) {  /* every list of the screen stacked, its own and each agent's: beside its label, a value is cut letter by letter */
+@media (max-width: 640px) {
   .board-screen .template-screen__grants { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .board-screen .template-screen__grants dd + dt { margin-top: 6px; }
 }
 
-/* The reliefs of a stage steward (BoardStewardReliefs): a thread, one relief under the other, the latest on top; everything wraps, nothing has a fixed width. */
 .reliefs { margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: 12px; background: var(--sk-surface); }
 .relief { position: relative; min-width: 0; padding: 0 10px 10px 30px; border-bottom: 1px solid var(--sk-line); }
 .relief:last-child { border-bottom: 0; }
@@ -977,7 +923,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .reliefs-empty { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px dashed var(--sk-line2); border-radius: 12px; color: var(--sk-ink2); font-size: 13px; }
 .reliefs-empty p { margin: 0; min-width: 0; }
 .reliefs-empty small { display: block; margin-top: 2px; color: var(--sk-ink3); font-size: 12px; }
-/* The long thread (card 186, T5): a day where births change day, the fold of the older reliefs, the note of those out of the window, the unknown relief apart. */
 .relief-day { margin: 0; padding: 6px 10px 2px 30px; border-bottom: 1px solid var(--sk-line); background: var(--sk-sunk); color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; }
 .reliefs__foot { padding: 8px 10px 8px 30px; border-top: 1px dashed var(--sk-line2); border-bottom: 0; }
 .reliefs__more { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
@@ -992,7 +937,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .stage-mark__awaits { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: var(--sk-round); background: var(--sk-human); color: var(--sk-human-on); }
 .stage-mark .stage-mark__awaits .icon-s { color: inherit; }
 
-/* The requests for an evolution in the steward's panel (ADR 0101): a section under the conversations, the request's bar above its handler's chat. */
 .board-talk__side { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; overflow-y: auto; }
 .board-evolutions { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--sk-line); }
 .board-evolutions__head { display: flex; align-items: center; gap: 8px; }
@@ -1001,9 +945,8 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-evolutions__state { padding: 0 7px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); font-size: 11px; white-space: nowrap; }
 .board-evolutions__none { margin: 0; color: var(--sk-ink3); font-size: 12.5px; }
 .board-evolution__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; }
-.board-evolution__bar--head { padding: 12px 16px 0; }   /* under the head, over both columns */
+.board-evolution__bar--head { padding: 12px 16px 0; }
 
-/* The Delivered tab (ADR 0111): a tile per theme, tinted by the skin's own tints (neutral past the eighth and for no theme), one opened across the row. */
 .delivered-islands { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-items: start; }
 .delivered-tile { --sk-delivered-tint: var(--sk-ink3); border: var(--sk-stroke) solid var(--sk-line); border-left: 4px solid var(--sk-delivered-tint); border-radius: var(--sk-panel-radius); background: var(--sk-raised); }
 .delivered-tile[data-tint="red"] { --sk-delivered-tint: var(--sk-tint-red); }
@@ -1023,7 +966,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .delivered-card:hover .delivered-card__title { text-decoration: underline; text-underline-offset: 3px; }
 .delivered-card__no, .delivered-card__at { color: var(--sk-ink2); font-size: 12.5px; }
 
-/* The network of the delivered (ADR 0111): colours are the skin's tints, never written here; the neutral is --sk-ink3. */
 .delivered-network { position: relative; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); overflow: hidden; }
 .delivered-network__svg { display: block; width: 100%; height: min(70vh, 720px); cursor: grab; touch-action: none; }
 .delivered-network__hull, .delivered-network__node { --sk-delivered-tint: var(--sk-ink3); }
@@ -1073,7 +1015,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .delivered-days__bar { width: 8px; height: calc(4px + 32px * var(--sk-n)); padding: 0; border: 0; border-radius: 2px; background: var(--sk-ink3); cursor: pointer; }
 .delivered-days__bar[data-in] { background: var(--sk-ink); }
 
-/* Who steps in on the state selected (WorkflowFacts), under the drawing. */
 .board-flow-facts .who-h { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; color: var(--sk-ink2); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .board-flow-facts .who-list { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; padding: 0; list-style: none; }
 .board-flow-facts .who-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; }
@@ -1088,7 +1029,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-flow-facts .who-list .who-list__sep { min-height: 22px; margin-top: 6px; color: var(--sk-ink3); font-size: 11.5px; }
 .board-flow-facts .who-list__empty { color: var(--sk-ink2); font-size: 12.5px; }
 
-/* A board steward's conversation docked beside the page (BoardSteward `docked`, above 1100 px): a column of the page that sticks under the bar, the drawing beside it. */
 .board-dock { display: flex; align-items: flex-start; gap: 0; min-width: 0; }
 .board-dock__main { display: flex; flex: 1; flex-direction: column; gap: 16px; min-width: 0; }
 .board-talk--docked { position: sticky; top: var(--sk-head-bottom, var(--sk-bar-h)); flex: none; align-self: flex-start; width: 400px; height: calc(100dvh - var(--sk-head-bottom, var(--sk-bar-h))); max-width: none; margin-left: 24px; border-left: var(--sk-stroke) solid var(--sk-line); background: var(--sk-docked); overflow: hidden; }
@@ -1108,14 +1048,12 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-flow-facts .facts-ul { margin: 0 0 12px; padding-left: 18px; list-style: disc; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
 .gdisc[data-k="children"], .gdisc[data-k="tested"] { color: var(--sk-ink2); }
 
-/* What ties the conversation to the drawing: the state it is about, a chip over the composer, and the states the steward names, chips to press. */
 .board-talk__about { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 2px 6px; color: var(--sk-ink2); font-size: 11.5px; }
 .board-talk__chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border: 1px solid var(--sk-accent); border-radius: 99px; color: var(--sk-accent); font-size: 11.5px; font-weight: 600; }
 .board-talk__chip-drop { display: inline-grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .board-talk [data-state-chip] { padding: 0 6px; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-docked); color: var(--sk-ink); font-weight: 600; cursor: pointer; }
 .board-talk [data-state-chip]:hover, .board-talk [data-state-chip]:focus-visible { border-color: var(--sk-accent); color: var(--sk-accent); }
 
-/* The tuning of a new card (card 353, ADR 0115): a closed fold in the form, last; its head says what the card would run with. */
 .board-tuning { border-top: 1px solid var(--sk-line); margin-top: 2px; }
 .board-tuning .disclosure__head { min-height: 44px; align-items: flex-start; padding: 10px 2px; }
 .board-tuning .disclosure__label { flex: 1; min-width: 0; align-items: flex-start; }
@@ -1140,7 +1078,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-tuning__help { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--sk-ink3); font-size: 12px; }
 .board-tuning .segmented--harness { display: flex; width: 100%; }
 .board-tuning .segmented--harness button { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; padding: 8px; font-size: 13.5px; }
-/* Model and effort fill the line; at phone width they stay on one line and scroll, a fade saying there is more. */
 .board-tuning .segmented:not(.segmented--harness) { display: flex; width: 100%; }
 .board-tuning .segmented:not(.segmented--harness) button { flex: 1 1 auto; }
 @media (max-width: 480px) {
@@ -1148,7 +1085,6 @@ span.board-reveal { color: var(--sk-ink3); }
   .board-tuning .segmented:not(.segmented--harness) { flex-wrap: nowrap; overflow-x: auto; mask-image: linear-gradient(90deg, var(--sk-ink) 85%, transparent); }
   .board-tuning .segmented:not(.segmented--harness) button { flex: none; padding: 7px 12px; }
 }
-/* Section Postes (card 534): a legend of counts, then a card per agent with a neutral pastille per post held (the icon says the kind). */
 .board-posts__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 10px; padding: 0; list-style: none; color: var(--sk-ink2); font-size: 12.5px; }
 .board-posts__legend li { display: inline-flex; align-items: center; gap: 4px; }
 .board-posts__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -1156,14 +1092,12 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-post-holder__who { display: flex; flex-direction: column; min-width: 0; }
 .board-post-holder__chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .board-post-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border: var(--sk-stroke) solid var(--sk-line); border-radius: 999px; color: var(--sk-ink2); font-size: 12px; }
-/* The posts' tile (card 534): the holders' faces overlap after the figure and a count per kind of post, each led by its icon, takes the facts' line. */
 .board-tile__faces { display: inline-flex; min-width: 0; margin-left: 4px; overflow: hidden; }
 .board-tile__faces > * + * { margin-left: -6px; }
 .board-tile__marks { grid-area: facts; display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; color: var(--sk-ink3); font-size: 12px; }
 .board-tile__mark { display: inline-flex; align-items: center; gap: 3px; }
 .board-flow-facts .made-note { margin: 0 0 12px; color: var(--sk-ink2); font-size: 11px; }
 
-/* The Gates of a board, in its rail (card 544): the same pills as a card's closed foot, counting cards. */
 .board-gates__tally { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .board-gates__chip { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-docked); color: var(--sk-ink2); font: 600 12px/1 var(--sk-font-mono); white-space: nowrap; }
 .board-gates__chip--bare { width: 18px; height: 18px; padding: 0; justify-content: center; }
@@ -1185,18 +1119,16 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-gates__rows > .board-gates__ok { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--sk-ink2); font-size: 13px; }
 .board-gates__nums { color: var(--sk-ink3); font-size: 12px; }
 
-/* BoardLots: the board's lots, a table above the definition, and the form that declares one (the pattern of .board-groups). */
 .board-lots { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 22px; min-width: 0; overflow-x: auto; }
 .board-lots__head h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .board-lots__head p { margin: 2px 0 0; color: var(--sk-ink2); font-size: 12.5px; }
 .board-lots .table-wrap { min-width: 0; container-type: inline-size; }   /* a flex child never shrinks under its content: it is cut off by the region instead of scrolling */
 .board-lots .table td { white-space: normal; overflow-wrap: break-word; vertical-align: top; }   /* the goal wraps in its column; the base table keeps every cell on one line */
 .board-lots .table td:last-child { min-width: 11ch; }
-.board-lots__actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; }   /* « Changer l'objectif », « Atterrir », « Retirer »: one under another when the cell is narrow */
+.board-lots__actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; }
 .board-lots__actions button { color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .board-lots__open { color: var(--sk-ok); }
 .board-lots__landed { color: var(--sk-ink3); }
-/* Five columns fit ~520 px: narrower than that, whatever the screen, a lot is a card of labelled cells (the pattern of .board-t) and its actions are in reach. */
 @container (max-width: 520px) {
   .board-lots .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .board-lots .table, .board-lots .table tbody, .board-lots .table tr, .board-lots .table td { display: block; }
@@ -1214,7 +1146,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lots__add > button { flex: 0 0 auto; }
 .board-lots__note { margin: 6px 0 0; color: var(--sk-ink3); font-size: 12px; line-height: 1.45; }
 
-/* the lots strip above the columns (card 584) */
 .board-lotstrip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--sk-line); border-radius: 12px; background: var(--sk-raised); }
 .board-lotstrip__label { margin-right: 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
 .board-lotstrip__chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--sk-line2); border-radius: 99px; background: var(--sk-raised); cursor: pointer; font: 600 12px var(--sk-font-mono); }
@@ -1228,6 +1159,6 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lotstrip__chip[aria-pressed="true"] { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
 .board-lotstrip__chip[aria-pressed="true"] small { color: inherit; opacity: .75; }
 .board-lotstrip__clear, .board-lotstrip__see { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.board-lotpick { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 99px; color: var(--sk-ink3); cursor: pointer; }   /* always drawn: a touch screen has no hover */
+.board-lotpick { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 99px; color: var(--sk-ink3); cursor: pointer; }
 .board-lotpick:hover { color: var(--sk-ink); background: var(--sk-sunk); }
 .board-lotpick:disabled { opacity: .45; cursor: not-allowed; }

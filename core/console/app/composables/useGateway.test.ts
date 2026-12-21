@@ -9,7 +9,7 @@ test("a read refused because the Director's session is over leads back to the do
   Object.assign(nuxt.route, { path: "/boards/self", fullPath: "/boards/self?view=x" });
   gateway.on("GET /api/boards", () => { throw gateway.failure(401, "la passerelle ne répond qu'au Directeur"); });
   const { result, unmount } = await mountComposable(() => useGateway());
-  await assert.rejects(result("/api/boards"));   // the page still says the read failed
+  await assert.rejects(result("/api/boards"));
   assert.deepEqual(nuxt.navigations, [{ path: "/login", query: { then: "/boards/self?view=x" } }]);
   await unmount();
 });

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The end of the pile, in the panel's body once the last thread is closed (or stepped past): « Plus rien dans cette liste » when no thread is left, « Fin de la liste » when some were left behind and may be seen
-// again, then the tally of the way (done, dropped, replied) and the way back to the Home. It decides nothing: it emits `back` (the last thread left) and `home`. Presenter: the layout holds the pile.
 defineProps<{ left: number; tally: { done: number; dropped: number; replied: readonly string[] } }>();
 defineEmits<{ back: []; home: [] }>();
 const { t } = useI18n();

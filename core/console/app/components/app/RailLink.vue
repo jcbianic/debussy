@@ -1,12 +1,8 @@
 <script setup lang="ts">
-// A link of the sidebar (AppSidebar's navigation, and the instance's at its foot): the icon (or an image, or the icon on a tile of its
-// tint: a board's look), the label and its hint, a tag (« dev »), a badge (a count) and a pipeline (its cards by state, a bar). With the
-// sidebar folded, the icon alone, its label and its shortcut in a tooltip; unfolded, the tooltip says its shortcut when it has one. A
-// presenter: it reads nothing. An entry `paused` is dimmed and, unfolded, offers a play button (it emits `resume`).
 defineProps<{ item: NavItem; path: string; collapsed: boolean }>();
 defineEmits<{ resume: [id: string] }>();
 const { t } = useI18n();
-const broken = ref(new Set<string>());   // the images that do not load: their icon comes back
+const broken = ref(new Set<string>());
 </script>
 
 <template>

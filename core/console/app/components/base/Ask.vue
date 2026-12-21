@@ -1,11 +1,4 @@
 <script setup lang="ts">
-// What the Director asks for a step of a card (ADR 0044): the step it aims at (`steps`, the states ahead that declare what may be
-// demanded for them) and, for that step, each type of artifact it makes demandable, none, optional or required. Presenter: the page
-// holds the form (v-model:form) and sends it (`askBody`); the board judges it. The form follows the step: `to` is always one of
-// `steps` (the first by default) and a pick no longer demandable for it is dropped. Drawn when a card is created, in a decision's
-// form and as a demand of its own. Folded by default to a line that says what is asked; unfolded, a chip per type (a click toggles
-// none / optional) and a padlock (required). `flat` (the creation of a card, whose one step is implicit, ADR 0044) shows no fold, no
-// summary and no step choice: a field label, the chips, and a help that says the padlock's step.
 import type { AskForm, AskHow } from "../../utils/ask";
 
 type Step = { state: string; label: string; demandable: readonly string[] };
@@ -16,7 +9,7 @@ const open = ref(false);
 const id = useId();
 const step = computed(() => props.steps.find((s) => s.state === form.value.to) ?? props.steps[0]);
 const offered = computed(() => props.types.filter((t) => step.value?.demandable.includes(t.id)));
-watch([step, form], () => {   // the form follows its step: aimed at one of them, holding only what it makes demandable
+watch([step, form], () => {
   const s = step.value;
   if (!s) return;
   const kept = Object.fromEntries(Object.entries(form.value.picks).filter(([type]) => s.demandable.includes(type)));

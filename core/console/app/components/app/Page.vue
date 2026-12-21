@@ -1,35 +1,13 @@
 <script setup lang="ts">
-// The frame of every page, the grammar the bricks share: the page fills slots, the shell does the rest. `title`, `meta`, `description` and `actions` make
-// the header (the description is out of sight in the compact one, like the meta; `tools`, optional, is a second level under the first, which the compact one drops too); the default slot, the content, across the column's whole width. `rail`, when given: a rail on the right that starts at the
-// very top; its button folds it into a gutter that keeps that button and an icon per section (each opens its section alone in a popover, the rail staying folded), and unfolds it (the fold holds for every
-// page, the shell remembers it); under 1100 px a panel that slides in from the right, opened by the header's button and closed by its
-// cross, the scrim, Escape or a navigation. `wide`: the page needs the sidebar's width (the card's three columns): the sidebar is folded when the page arrives and left so when it goes, never remembered: the Director alone unfolds it. `railLabel` names the rail and titles it; `needs`, the width its content needs (a board's columns): with less room beside the rail's column, the rail folds into its gutter for this page, never remembered; it is decided at the first draw, the server's too, from the window's width that the layout keeps in a cookie (`useAsideClaim`), and the page's own measure corrects it once mounted. The page has nothing to wire: the frame declares its
-// rail to the shell (useAsideClaim), the layout holds its behaviour (useAsideDrawer), AppPageRail draws it, and its sections (BaseFold)
-// declare themselves to it. The rail is there or not from the frame's creation; unfolded it is a column of the page, no box: a rule on its left from the bar to the foot, its head on the header's line. The header keeps under the shell's bar (52 px) and,
-// once the page has scrolled past where it began, turns compact (`data-compact`: its title on one line, its meta away, its actions
-// kept, the look is the CSS's): a sentinel above it, watched by an observer, so that nothing listens to the scroll. Compact makes the
-// header, so the document, shorter: where the scroll the page has left, less the header's height, would bring the sentinel back into view,
-// the browser would clamp the scroll, the header flip again and so for ever; such a page stays as it is.
-// `head="line"`: a page whose header is a line from its first render and stays so (the card's): `data-compact` from the mount, so every compact
-// rule and `.page-dock` apply as they are, no sentinel and no observer; `data-head="line"` carries the differences alone (page.css): its meta in
-// view beside the title, its actions never scrolled aside (the page degrades them itself, by a container query on the header), the header
-// against the bar with no margin above it.
-// `head="card"`: a page whose header stays the full card (title, meta, description, actions) wherever the page is scrolled: never compact, not sticky (`data-head="card"`, page.css), no sentinel nor observer; what docks beside the content docks under the bar.
-// `keepTools`: the compact header keeps its `tools` (not the description): the Library's bar of views stays under the title as the page scrolls.
-// `focus`: the mode of a page (not the keyboard's focus): it gives its content the whole width. The rail is a gutter from the first render, the server's included, and the root carries `data-focus`, the one hook the page's CSS reads (a card sets its artifact bar and panel by it; its course stays in the rail, folded or not). The Director's unfold (`f` by `asideFocus`, the gutter by `asideToggle`) holds while `focus` keeps its value and falls when it changes or the page does; `false` keeps the rail, `undefined` too. It wins over `needs`; with no rail it is ignored (ADR 0104, D1). A page that arrives by `move` takes the fold of the one it replaces instead of its own `focus` at the start (card 532: the walk's arrows do not jump); its later changes apply.
-// `railWide`: the page's rail is for reading long (the Plan's conversation): the root carries `data-rail-wide` from the first render, the server's included, and page.css gives the column, the popover and the panel one width, 480 px instead of 320; the fold for room counts it, and the sidebar is folded for it when the rail becomes a column (once mounted, never remembered, left folded when it stops: the Director alone unfolds it). The shell holds the numbers, the page only says why. Ignored with no rail (ADR 0104, D1).
-// `move`: the page arrives from another page of the same kind (a card from a card), read once at the creation like the rail: its header and
-// content enter by the side it says (`data-move` on the root, which page.css moves; the rail only fades in), the page is `inert` while it moves
-// (no sign: a click never lands on what is leaving) and, once `--sk-move` has run (`moveMs`), it says `arrived`.
 const props = withDefaults(defineProps<{ railLabel?: string; head?: "line" | "card"; needs?: number; focus?: boolean; wide?: boolean; railWide?: boolean; move?: "forward" | "back"; keepTools?: boolean }>(), { railLabel: undefined, head: undefined, needs: undefined, move: undefined, focus: undefined });   // `focus` absent is not false: a boolean prop would be cast to it
 const emit = defineEmits<{ arrived: [] }>();
 const { t } = useI18n();
 const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
 const slots = useSlots();
 const kept = props.move && slots.rail ? useAside().squeezed.value : undefined;   // a page that arrives by `move` (a walk, ‹ ›) keeps the fold of the one it replaces: read before the claim clears it
+// `wide`: the page's room is taken from the sidebar, folded when the page arrives and left so when it goes, never remembered. `railWide`: the same, once the rail is a column (under 1100 px it is a panel).
 const aside = slots.rail ? useAsideClaim(props.focus === undefined ? props.needs : 0) : null;   // `focus` wins over `needs`: then the room is not guessed
 const mounted = ref(false);   // the layout is drawn before the page's setup runs: `railWide` folds the sidebar once mounted, so the payload never contradicts what the server drew
-// `wide`: the page's room is taken from the sidebar, folded when the page arrives and left so when it goes, never remembered. `railWide`: the same, once the rail is a column (under 1100 px it is a panel).
 useSidebarClaim(() => !!props.wide || (!!aside && !!props.railWide && mounted.value && !aside.narrow.value));
 const root = ref<HTMLElement>();
 const moving = ref(props.move);
@@ -58,8 +36,6 @@ const header = ref<{ $el: HTMLElement }>();
 const line = props.head === "line";
 const compact = ref(line);
 let watcher: IntersectionObserver | undefined;
-// Where the header's foot is while it sticks (its docking height, then its own, which changes when it turns compact or its content wraps): what a panel
-// that sticks beside the content docks under, `--sk-head-bottom`, whatever state the header is in.
 const headBottom = ref(0);
 let sizer: ResizeObserver | undefined;
 const measure = () => {

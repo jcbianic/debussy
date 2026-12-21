@@ -13,12 +13,11 @@ test("the formatters are bound to the reader's zone, and follow it when it chang
   assert.equal(result.hour("2026-11-08T13:05:00Z"), "13:05");
   assert.equal(result.shortTime("2026-11-08T13:05:00Z"), "08/11 13:05");
   assert.equal(result.dayTime("2026-11-08T13:05:00Z"), "8 nov., 13:05");
-  result.zone.value = "Asia/Tokyo";   // what the reader's zone will do: every formatter follows it
+  result.zone.value = "Asia/Tokyo";
   assert.equal(result.hour("2026-11-08T13:05:00Z"), "22:05");
   await unmount();
 });
 
-// The stub of `useCookie` keeps the cookie's value in the state `cookie:<name>`.
 const withCookie = async (value: string | null) => {
   const { result, unmount } = await mountComposable(() => { useState("cookie:debussy-zone", () => value); return useFormat(); });
   return { zone: result.zone.value, unmount };

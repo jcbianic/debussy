@@ -4,14 +4,12 @@ import { nextTick } from "vue";
 import { mount } from "../../../test/mount.ts";
 import CurtainMusic from "./CurtainMusic.vue";
 
-// A message as the window gets it: from an origin, and from a window (`source`), the embed's own when `from` is given.
 const say = async (origin: string, from?: unknown) => {
   const event = new MessageEvent("message", { origin, data: { type: "ready" } });
   Object.defineProperty(event, "source", { value: from ?? null });
   window.dispatchEvent(event);
   await nextTick();
 };
-/** The embed's window: the iframe's `contentWindow`, which happy-dom does not load, stood in for. */
 const embed = (frame: Element) => { const w = {}; Object.defineProperty(frame, "contentWindow", { value: w }); return w; };
 
 test("at mount: the listening line, and no sign of the player being ready", async () => {

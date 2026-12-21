@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sameInRequest } from "./useRead.ts";
 
-// A request's payload, as Nuxt holds it: the answers read so far, by key.
 const app = (o: { hydrating?: boolean; data?: Record<string, unknown>; fixed?: Record<string, unknown> } = {}) =>
   ({ isHydrating: o.hydrating ?? false, payload: { data: o.data ?? {} }, static: { data: o.fixed ?? {} } }) as unknown as Parameters<typeof sameInRequest>[1];
 

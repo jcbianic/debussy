@@ -11,7 +11,7 @@ const cy = (el: Element) => Number(el.getAttribute("cy"));
 test("without min nor band the scale is 0 to max, as the host and the quota draw it", async () => {
   const { findAll, find } = await mount(LineChart, { ...base, series: series(piece(0, 50, 100)) });
   const points = find("polyline")!.getAttribute("points")!.split(" ").map((p) => Number(p.split(",")[1]));
-  assert.deepEqual(points, [154, 80, 6]);   // H 160, PAD 6: 0 at the bottom, 100 at the top
+  assert.deepEqual(points, [154, 80, 6]);
   assert.equal(findAll(".line-chart__band").length, 0);
   assert.equal(findAll(".line-chart__edge").length, 0);
 });

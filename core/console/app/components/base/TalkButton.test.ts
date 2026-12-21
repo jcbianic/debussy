@@ -8,7 +8,7 @@ test("the button names whom it is for, and a click asks to converse", async () =
   const button = find("[data-test=talk-button]") as HTMLButtonElement;
   assert.equal(button.getAttribute("aria-label"), "Converser avec Maurice Ravel");
   assert.equal(button.getAttribute("title"), "Converser avec Maurice Ravel");
-  assert.equal(button.textContent, "");   // an icon only
+  assert.equal(button.textContent, "");
   button.click();
   assert.deepEqual(emitted.talk, [[]]);
 });

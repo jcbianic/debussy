@@ -1,15 +1,11 @@
 <script setup lang="ts">
-// The V2 sidebar (brand, fold, navigation in sections, each under its header when it has one, and at its foot the `foot` slot: the instance, the account, the appearance). Presenter: the sections come from the bricks
-// through the layout, the fold and drawer state too, the brand (whom the console runs for: its name, its logo, Debussy's when it has none
-// or it does not load) and `tag`, a word set on the brand (a dev instance: « dev »); it only emits `toggle` (fold, unfold) and `close`
-// (close the drawer: the fold button, and any link chosen while it is open, the current page's too, which no route change would close). `foldKeys`: the shortcut that folds it, as the keymap binds it (app/utils/keys.ts).
 const props = defineProps<{ sections: NavSection[]; brand: Brand; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string; foldKeys?: string[] }>();
 const { t } = useI18n();
 const folded = computed(() => props.collapsed && !props.narrow);   // the drawer (narrow) is never drawn in icons: it has no fold button, only its cross
 const broken = ref(false);
 watch(() => props.brand.logo, () => { broken.value = false; });
 const emit = defineEmits<{ toggle: []; close: []; resume: [id: string] }>();
-const choose = (e: MouseEvent) => {   // a plain click on a link, in the drawer: it closes (a button, a modified click or another button keeps it open)
+const choose = (e: MouseEvent) => {
   if (props.narrow && props.open && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && (e.target as Element).closest("a[href]")) emit("close");
 };
 </script>

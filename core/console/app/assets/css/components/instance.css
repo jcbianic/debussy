@@ -1,17 +1,12 @@
-/* What belongs to the instance alone (layers/instance/app/components/instance/); the rest comes from the base components (base.css).
-   The Instance page, a control room: what waits for the Director, then panels of one shape; the rail keeps the details. */
 
-/* The page: its column, its panels (two columns while they fit; the sessions and the boards take the whole width). */
 .instance-page { display: grid; gap: 16px; }
 .instance-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
 .instance-panel--wide { grid-column: 1 / -1; }
 
-/* The title: the instance's icon (InstanceLogo), then its name. */
 .instance-title { display: inline-flex; align-items: center; gap: 12px; }
 .instance-logo { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; overflow: hidden; background: var(--sk-accent); color: var(--sk-on-accent); font: 700 18px/1 var(--sk-font-display); }
 .instance-logo img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: var(--sk-raised); }
 
-/* InstanceAttention: what waits for the Director, a line per thing, a tinted band on the left, its act on the right. */
 .instance-attention { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .instance-attention__head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--sk-line); }
 .instance-attention__head h2 { margin: 0; font-size: 14px; font-weight: 600; }
@@ -31,7 +26,6 @@
 .instance-attention__login code { padding: 2px 6px; border-radius: 4px; background: var(--sk-sunk); font-size: 12px; overflow-wrap: anywhere; }
 .instance-attention__acts { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* The panels (definition, Debussy, sessions, boards): a head (its name, its state), its content, its acts at the bottom. */
 .instance-panel { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .instance-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .instance-panel__head h2 { margin: 0; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
@@ -44,9 +38,8 @@
 .instance-panel .facts dd[data-changed] { color: var(--sk-accent); font-weight: 600; }
 .instance-panel .facts dd[data-changed]::after { content: " · " attr(data-mark); color: var(--sk-ink3); font: 400 11px var(--sk-font-ui); }
 
-/* The logins (InstanceLogins): a row per login, its initial, its name, « vous », its state. */
 .instance-logins__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.instance-logins__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13.5px; }   /* what does not fit goes under the name */
+.instance-logins__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13.5px; }
 .instance-logins__initial { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11px var(--sk-font-ui); }
 .instance-logins__who { flex: 1 1 8ch; min-width: min(100%, min-content); overflow-wrap: break-word; }   /* never narrower than its longest word: the name and the login are not cut inside a word */
 .instance-logins__confirm { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
@@ -56,7 +49,6 @@
 .instance-logins__state { color: var(--sk-ink2); font-size: 12.5px; }
 .instance-logins__row[data-state="revoked"] { color: var(--sk-ink3); }
 
-/* The track of versions (InstanceDebussyPanel): the running one, filled; those above, ringed; a line between them. */
 .instance-track { display: flex; align-items: flex-start; margin: 4px 0 0; padding: 0; list-style: none; font: 12px/1.2 var(--sk-font-mono); }
 .instance-track li { display: grid; justify-items: center; gap: 5px; flex: 1 1 0; min-width: 0; position: relative; text-align: center; overflow-wrap: anywhere; }
 .instance-track li + li::before { content: ""; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: var(--sk-line2); }
@@ -65,7 +57,6 @@
 .instance-track li[data-at="skipped"] { color: var(--sk-ink3); }
 .instance-track li[data-at="skipped"] .instance-track__dot { border-style: dashed; border-color: var(--sk-line2); }
 
-/* InstanceSessions: a row per session of the instance, a link to its page, its status on the right. */
 .instance-sessions { display: grid; margin: 0; padding: 0; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .instance-sessions li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
 .instance-sessions li + li { border-top: 1px solid var(--sk-line); }
@@ -77,7 +68,6 @@
 .instance-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .meta .instance-link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font-weight: 500; }
 
-/* InstanceTransition: a restart or an update, its steps as pills. */
 .instance-transition { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--sk-accent); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .instance-transition[data-phase="back"] { border-color: var(--sk-ok); }
 .instance-transition[data-tone="warn"] { border-color: var(--sk-warn); }
@@ -98,16 +88,13 @@
 .instance-steps li[data-state="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
 .instance-steps li[data-state="now"] { border-color: var(--sk-accent); background: var(--sk-accent-fill); color: var(--sk-on-accent); }
 
-/* InstancePath: a short path, and its button to copy it. */
 .instance-path { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
 .instance-path .mono { overflow-wrap: anywhere; }
 .instance-path__copy { flex: none; padding: 2px; border: 0; background: none; color: var(--sk-ink3); cursor: pointer; }
 .instance-path__copy:hover { color: var(--sk-ink); }
 
-/* InstanceRestart: the Definition panel's button, then its confirmation. */
 .instance-restart { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* InstanceUpdatePill: in the header, on every page, the Debussy that runs, its dot tinted by the last check, its lag; its popover. */
 .instance-pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); cursor: pointer; }
 .instance-pill:hover, .instance-pill[aria-expanded="true"] { border-color: var(--sk-ink3); color: var(--sk-ink); }
 .instance-pill__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink3); }
@@ -137,9 +124,6 @@
 .instance-pop__link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .instance-pop__link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* InstanceDraftPill (card 331, then 414): in the header, left of the version's pill. Three forces: full when a gesture waits (Publier, Échec),
-   tinted when it asks an eye (Conflit, Pas alignée, a publication with an alert), neutral while the engine works. Four states carry a word;
-   it yields below 1100px on the tinted ones, never on the full ones. One voice: the interface's font, tabular figures. */
 .draft-pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 12.5px/18px var(--sk-font-ui); font-variant-numeric: tabular-nums; cursor: pointer;
   transition: border-color .2s, color .2s, background-color .2s; animation: draft-pill-in .32s cubic-bezier(.16,1,.3,1); }
 .draft-pill:hover, .draft-pill[aria-expanded="true"] { border-color: var(--sk-ink3); color: var(--sk-ink); }
@@ -183,8 +167,6 @@
   .draft-pill { animation: none; }
 }
 
-/* The Raccourcis page (ADR 0031): a section per kind of command, a row each: what it is, the keys that act, the instance's field, its two
-   gestures (none, its own). */
 .shortcuts { display: grid; gap: 24px; }
 .shortcuts__title { margin: 0 0 8px; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
 .shortcuts__list { margin: 0; padding: 0; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
@@ -203,7 +185,6 @@
   .shortcuts__field { grid-column: 1; }
 }
 
-/* The instance steward's pill, in the header (InstanceStewardPill), and its panel */
 .instance-steward { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 4px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .instance-steward:hover, .instance-steward:focus-visible, .instance-steward[aria-expanded="true"] { background: var(--sk-sunk); }
 .instance-steward__crown { margin-left: 8px; color: var(--sk-accent); }
@@ -216,7 +197,6 @@
 .instance-steward__list > li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
 .instance-steward__list > li + li { border-top: 1px solid var(--sk-line); }
 
-/* The Extensions page: what the instance declares, one card each, and the agent that manages them. */
 .instance-agent { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 4px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font-size: 13px; }
 .instance-agent .instance-steward__crown { margin-left: 8px; }
 .instance-agent__post { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
@@ -234,12 +214,10 @@
 .instance-extension__ask { display: grid; gap: 8px; }
 .instance-extension__sugg { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* The Skins of the Library (pages/library/skins.vue): its two kinds, the palettes then the styles, each under its heading. */
 .library-skins { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 .library-skins__kind { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .library-skins__kind > h2 { margin: 0; color: var(--sk-ink2); font-family: var(--sk-font-label); font-size: 12px; font-weight: 600; letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
 
-/* The cards of the Skins (LibraryPalettes, LibraryStyles): a palette is seen in both modes before its name is read, a style as the shape it gives. */
 .skins-section { min-width: 0; }
 .skins-shelf { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; }
 .skin { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }

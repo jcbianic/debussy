@@ -20,7 +20,7 @@ test("a row per day, the newest first, each with its 24 cells, its volume and it
   assert.deepEqual(rows.map((r) => r.getAttribute("data-day")), ["2026-11-09", "2026-11-08"]);
   assert.match(rows[0]!.textContent!, /Aujourd'hui/);
   assert.equal(rows[0]!.querySelectorAll(".journal-heat i").length, 24);
-  assert.match(rows[0]!.querySelector(".journal-rhythm__volume")!.textContent!, /11/);   // facts and traces
+  assert.match(rows[0]!.querySelector(".journal-rhythm__volume")!.textContent!, /11/);
   assert.match(rows[0]!.querySelector(".journal-facts")!.textContent!, /2 ont bougé.*1.*1 livrée/);
 });
 

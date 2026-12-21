@@ -44,7 +44,6 @@ test("the cards found come as a last group, under the commands, whose shortcuts 
   assert.deepEqual(findAll("[data-group]").map((g) => g.getAttribute("data-group")), ["Cette page", "Aller à", "Console", "Cartes"]);
   assert.equal(find("[data-item='go.sessions']")!.getAttribute("data-kbds"), "G S");
   assert.ok(find("[data-group='Cartes']")!.hasAttribute("data-ignore-filter"));
-  // a card whose title does not hold what was typed stays listed
   assert.deepEqual(findAll("[data-group='Cartes'] [data-item]").map((i) => [i.getAttribute("data-prefix"), i.textContent, i.getAttribute("data-suffix")]),
     [["#99", "La palette cherche", "Self · Brouillon"], ["#12", "Vieille carte", "Ancien · Fini · archivée"]]);
 });

@@ -1,10 +1,4 @@
 <script setup lang="ts">
-// A frame to look at images: zoom by steps and, when there are several, a step to the
-// previous or the next one. Keys: ← → step, ⇧← ⇧→ jump (a larger step, told to its user as `jump`), + - 0 zoom. It knows nothing of what it shows: the default slot draws the
-// stage and is given the zoom (`data-zoom` on the frame sizes every `img` in it), `bar` adds its own controls to the bar. A step is told
-// to its user (`step`), who holds which one is shown. With `autofocus` the frame takes the focus on opening, so the arrows work at once.
-// Zoom (`v-model:zoom`, one of VIEWER_ZOOMS) is the user's to set too. Full screen (`v-model:full`, local when nobody binds it): the whole frame covers the window (`data-full`) and the document asks the browser for
-// its full screen, so what is drawn over the page (the palette, the discussion) stays visible; a browser with no such API (iPhone) leaves the CSS alone, and Escape leaves.
 
 const props = withDefaults(defineProps<{ count?: number; index?: number; autofocus?: boolean; zoom?: number }>(), { count: 0, index: 0, autofocus: false, zoom: undefined });
 const emit = defineEmits<{ step: [by: 1 | -1]; jump: [by: 1 | -1]; "update:zoom": [zoom: number] }>();
@@ -24,8 +18,7 @@ watch(full, (now) => {
   } else if (document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
 }, { flush: "sync" });
 function onScreen() { if (full.value && !document.fullscreenElement) full.value = false; }
-// Full, the frame covers the window: Escape leaves it wherever the focus went (a button redrawn under it, a click on the page's body). In
-// the browser's full screen, the browser takes Escape itself.
+// Full, the frame covers the window: Escape leaves it wherever the focus went. In the browser's full screen, the browser takes Escape itself.
 function onEscape(e: KeyboardEvent) {
   if (e.key !== "Escape" || !full.value || document.fullscreenElement || e.defaultPrevented) return;
   full.value = false;

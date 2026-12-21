@@ -1,4 +1,3 @@
-// What waits for the Director, worded from the kind and the facts the domain gives: French is the text of before, English is new.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
@@ -6,7 +5,7 @@ import { attentionWords, changeSaid, type Attention } from "./attention.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
-const PAST = Date.parse("2026-11-10T00:00:00Z");   // a moment after every reopening below: the quota says its hour, no span
+const PAST = Date.parse("2026-11-10T00:00:00Z");
 const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], connectors: [], agents: [], template: "", name: "", ledger: 0, reads: 0, window: "", until: "" };
 const a = (over: object): Attention => ({ ...facts, tone: "warn", ...over }) as unknown as Attention;
 const both = (item: Attention, french: [string, string], english: [string, string]) => {
@@ -22,7 +21,7 @@ test("the ledger, a file that does not read, a failed cycle and a failed session
   both(a({ kind: "ledger_mismatch", ledger: 87, reads: 88 }),
     ["Le ledger est en v87, ce Debussy lit jusqu'à v88 : il a été remplacé par une copie plus ancienne", ""],
     ["The ledger is at v87, this Debussy reads up to v88: it was replaced by an older copy", ""]);
-  both(a({ kind: "unreadable", why: "bad toml" }), ["debussy.toml ne se lit pas", "bad toml"], ["debussy.toml cannot be read", "bad toml"]);   // `why` is shown as it comes
+  both(a({ kind: "unreadable", why: "bad toml" }), ["debussy.toml ne se lit pas", "bad toml"], ["debussy.toml cannot be read", "bad toml"]);
   both(a({ kind: "not_restarted", cycle: "update", why: "not a fast-forward" }),
     ["La dernière mise à jour a échoué", "not a fast-forward ; Debussy tourne toujours sur l'ancien code"], ["The last update failed", "not a fast-forward; Debussy still runs on the old code"]);
   both(a({ kind: "not_restarted", cycle: "restart" }),

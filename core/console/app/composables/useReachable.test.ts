@@ -10,7 +10,6 @@ startEach(import.meta.url);
 const LATEST = "GET /_nuxt/builds/latest.json";
 const HEALTH = "GET /api/health";
 
-/** A page: the layout's `useReachable`, a read through the gateway, and a poll (what every page does) that counts its ticks. */
 async function page() {
   const ticks = { n: 0 };
   const host = await mountComposable(() => {

@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { markdownOutline, markdownUnits, parseInline, parseMarkdown, type MdBlock, type MdOutlineEntry } from "./markdown.ts";
 
-/** The tree without its spans, which `the lines a block or an item takes` tests apart. */
 const bare = <T,>(x: T): T => JSON.parse(JSON.stringify(x, (k, v) => (k === "from" || k === "to" ? undefined : v)));
 const blocksOf = (source: string): MdBlock[] => bare(parseMarkdown(source));
 
@@ -151,8 +150,7 @@ test("a list has its span, each item its own lines (continuations too), a sub-it
 });
 
 test("a text made of the brick's lines puts its blocks on the same lines, whatever breaks the file had", () => {
-  // the brick splits "un\u2028deux\n\n# Titre\x0csuite\r\n- a\r- b\x85fin" on \u2028, \x0c, \x85, a lone \r…; the console is handed those lines joined by \n alone
-  const lines = ["un", "deux", "", "# Titre", "suite", "- a", "- b", "fin"];   // what the brick's splitlines makes of the file above
+  const lines = ["un", "deux", "", "# Titre", "suite", "- a", "- b", "fin"];
   assert.equal(lines.length, 8);
   assert.deepEqual(spans(lines.join("\n")), [["paragraph", 1, 2], ["heading", 4, 4], ["paragraph", 5, 5], ["list", 6, 7], ["paragraph", 8, 8]]);
 });

@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The gesture « Demander une évolution » (ADR 0101): the composer for a request, and its provenance above it: the message becomes a card of the
-// instance's own board (`target`), asked from a place (`from`, a key; `fromName`, what a person reads). Tinted with the ok token so that it is not
-// taken for a conversation. Presenter: the layer that mounts it owns the draft, sends it through useEvolution and reads the answer.
 defineProps<{ from: string; fromName: string; target: string; busy: boolean; failure: string }>();
 const message = defineModel<string>("message", { required: true });
 const files = defineModel<File[]>("files", { required: true });

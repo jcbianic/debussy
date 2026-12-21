@@ -32,7 +32,6 @@ test("an option with an alert draws a dot, hidden from screen readers, and says 
   assert.equal(plain!.querySelector(".segmented__dot"), null);
 });
 
-// The test DOM has no layout: the boxes are given by hand, and the group's scroll is a plain number.
 function laidOut(el: Element, box: { left: number; right: number }) {
   el.getBoundingClientRect = () => ({ left: box.left, right: box.right, top: 0, bottom: 20, width: box.right - box.left, height: 20, x: box.left, y: 0, toJSON: () => ({}) });
 }
@@ -48,12 +47,12 @@ test("a chosen option out of the group's view scrolls the group itself, never th
     Object.defineProperty(group, "scrollLeft", { get: () => scroll, set: (v: number) => { scroll = v; }, configurable: true });
     laidOut(group, { left: 100, right: 300 });
     const [cadrage, plan] = findAll("button");
-    laidOut(cadrage!, { left: 100, right: 180 });   // in view
-    laidOut(plan!, { left: 320, right: 400 });   // 100 px beyond the group's right edge
+    laidOut(cadrage!, { left: 100, right: 180 });
+    laidOut(plan!, { left: 320, right: 400 });
     await set({ modelValue: "b" });
     await new Promise((r) => setTimeout(r, 2));
     assert.equal(scroll, 100);
-    laidOut(plan!, { left: 60, right: 140 });   // now 40 px before its left edge
+    laidOut(plan!, { left: 60, right: 140 });
     await set({ modelValue: "a" });
     await set({ modelValue: "b" });
     await new Promise((r) => setTimeout(r, 2));
@@ -70,7 +69,7 @@ test("an option with a level draws a gauge of five bars, level of them full, wit
   assert.deepEqual(bars(high!), [true, true, true, false, false]);
   assert.equal(high!.querySelector(".segmented__gauge")!.getAttribute("aria-hidden"), "true");
   assert.equal(high!.querySelector(".sr-only")!.textContent, "Haut");
-  assert.doesNotMatch(high!.textContent!.replace("Haut", ""), /\S/);   // the label is not drawn
+  assert.doesNotMatch(high!.textContent!.replace("Haut", ""), /\S/);
 });
 
 test("busy disables every option and marks the chosen one as beating", async () => {

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The inline marks of BaseMarkdown (text, code, line breaks, strong, emphasis, links), drawn as elements; a link opens apart. A link to
-// a section (`#md-…`) is one only in a document of sections (BaseMarkdown `outlined`), and leads there in the same tab; else it is text.
 import type { MdInline } from "../../utils/markdown";
 
 defineProps<{ nodes: MdInline[] }>();

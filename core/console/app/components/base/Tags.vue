@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Labels with a count: a name, a number (of uses, of calls). Nothing when there are none.
 defineProps<{ tags: readonly { label: string; count: number; icon?: string }[] }>();
 </script>
 

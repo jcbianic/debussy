@@ -1,19 +1,13 @@
-/* The base components (components/base/), with nothing that belongs to one brick: what session, and tomorrow card and board,
-   compose. The colours come from the palette's tokens (--sk-*), never from a component. */
 
-/* BaseMeta: a line of small facts. */
 .meta--fixed { min-height: 1.5em; }   /* a line kept whether or not it has anything to say: what is under it does not move */
 .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 13px; color: var(--sk-ink2); }
 
-/* BaseNotice: a boxed message (error, information). */
 .notice { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); }
 .notice[data-tone="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
 .notice[data-tone="warn"] { border-color: var(--sk-warn); color: var(--sk-warn); }
 
-/* BaseEmpty: nothing to show. */
 .empty { padding: 28px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }
 
-/* BaseSegmented: one choice among a few options, as joined buttons. Wider than its place, it scrolls along (the chosen option is brought into view). */
 .segmented { display: inline-flex; max-width: 100%; scrollbar-width: thin; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); overflow: auto hidden; }
 .segmented button, .segmented > a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; white-space: nowrap; padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
 .segmented__dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--sk-bad); vertical-align: 1px; }
@@ -24,7 +18,7 @@
 .segmented button:disabled:not([aria-pressed="true"]), .segmented > a[aria-disabled="true"]:not([aria-current]) { opacity: .55; }
 .segmented button[data-busy], .segmented > a[data-busy] { animation: segmented-beat 1s ease-in-out 6;   /* a write lasts a moment: it beats a few times, not for ever */ }
 .segmented > a { text-decoration: none; }
-/* A pull request's state on its option (card 319): the shape says it, the colour repeats it; the chosen option, on ink, keeps the shape alone. */
+/* A pull request's state on its option: the shape says it, the colour repeats it; the chosen option, on ink, keeps the shape alone. */
 .segmented__icon { width: 14px; height: 14px; }
 .segmented__icon[data-state="open"] { color: var(--sk-ok); }
 .segmented__icon[data-state="draft"] { color: var(--sk-ink3); }
@@ -32,7 +26,6 @@
 .segmented__icon[data-state="closed"] { color: var(--sk-ink3); }
 .segmented [aria-current] .segmented__icon { color: inherit; }
 @keyframes segmented-beat { 50% { opacity: .55; } }
-/* The effort's gauge: five rising bars, `data-on` the full ones. */
 .segmented__gauge { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; }
 .segmented__gauge i { width: 3px; border-radius: 1px; background: currentColor; opacity: .22; }
 .segmented__gauge i:nth-child(1) { height: 5px; }
@@ -53,7 +46,6 @@
   margin-top: calc(var(--sk-key-depth) * .75); border-bottom-width: calc(var(--sk-key-depth) * .25);
 }
 
-/* BasePill: a rounded label, tinted by `data-tone` (the tones: app/utils/tone.ts). */
 .pill { display: inline-block; padding: 2px 10px; border-radius: var(--sk-round); background: var(--sk-sunk); font: 600 11.5px/18px var(--sk-font-mono); }
 .pill[data-tone="active"] { background: var(--sk-accent-fill); color: var(--sk-on-accent); box-shadow: var(--sk-glow); }
 .pill[data-tone="ok"] { color: var(--sk-ok); }
@@ -62,8 +54,6 @@
 .pill[data-outline] { background: none; border: 1px solid currentColor; padding: 0 8px; font-size: 11px; }
 .pill[data-outline][data-tone="active"] { color: var(--sk-accent); }   /* without its fill, the accent is the ink, not its contrast */
 
-/* BaseMark: an icon on a tile, of its tint (`data-tint`, a colour of the palette: --sk-tint-<colour>, --sk-tint-on drawn on it)
-   or of the neutral without one; `data-size` s, as big as an icon in a line, or l, beside a page's title. */
 .mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; background: var(--sk-sunk); color: var(--sk-ink2); vertical-align: middle; }
 .mark__icon { width: 12px; height: 12px; }
 .mark[data-size="l"] { width: 32px; height: 32px; margin-right: 12px; border-radius: max(5px, var(--sk-radius)); vertical-align: -5px; }
@@ -78,31 +68,23 @@
 .mark[data-tint="violet"] { background: var(--sk-tint-violet); }
 .mark[data-tint="pink"] { background: var(--sk-tint-pink); }
 
-/* BaseShortId: a shortened identifier. */
 .short-id { color: var(--sk-ink2); font-size: 12px; }
-/* BaseCopyId: the icon that copies an id, which is never shown; quiet until hover or focus. */
 .copy-id { display: inline-flex; align-items: center; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--sk-ink2); cursor: pointer; opacity: 0.6; }
 .copy-id:hover, .copy-id:focus-visible { background: var(--sk-sunk); color: var(--sk-ink); opacity: 1; }
 
-/* BaseToolbar, BaseSearch, BaseCheck: the row of tools above a list. */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
 .search { width: min(340px, 100%); }
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); cursor: pointer; }
 
-/* A native select, which fills the width it is given (a form's field, or what a button leaves it on a line: `inline-form`). */
 .select { flex: 1; width: 100%; min-width: 0; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
 
-/* A form of one field and its button, on one line (BaseMoves; a rail's other small forms). */
 .inline-form { display: flex; gap: 8px; }
 
-/* BaseArchive: the archiving's button, then its confirmation (and the reason, a field that takes a whole line). */
 .archive { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
 .archive__reason { flex: 1 1 100%; }
 
-/* What a rail says when it has nothing to show: a small muted note. */
 .rail-note { margin: 0; color: var(--sk-ink2); font-size: 12px; }
 
-/* BaseTable: a table; `data-align="end"` aligns a column right, `data-dim` dims a row. */
 .table-wrap { overflow-x: auto; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .table th { padding: 9px 14px; text-align: left; white-space: nowrap; font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); background: var(--sk-surface); border-bottom: 1px solid var(--sk-line); }
@@ -111,7 +93,6 @@
 .table tbody tr:hover { background: var(--sk-surface); }
 .table tr[data-dim] { opacity: .62; }
 .table [data-align="end"] { text-align: right; }
-/* A header that sorts, a clickable row (`data-selectable`), the chosen row (`data-selected`). */
 .table__sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .table__note { display: block; margin-top: 4px; font-size: 11px; line-height: 1.2; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--sk-ink3); }
 .table__sort:hover, .table th[aria-sort="ascending"], .table th[aria-sort="descending"] { color: var(--sk-ink); }
@@ -119,21 +100,17 @@
 .table tbody tr[data-selected] td { background: var(--sk-surface); }
 .table tbody tr[data-selected] td:first-child { box-shadow: inset 3px 0 0 var(--sk-accent); }
 
-/* Forms (BaseComposer, BaseFormDialog): a stack of fields, fields full width. */
 .form-stack { display: flex; flex-direction: column; gap: 16px; }
 .form-stack--start { align-items: flex-start; }
 .form-stack--start > .field-wide { width: 100%; }
 .field-wide { width: 100%; }
 
-/* A foldable group of options (<details>) in a form. */
 .form-more > summary { cursor: pointer; font-size: 13px; color: var(--sk-ink2); margin-bottom: 12px; }
 .form-more > summary:hover { color: var(--sk-ink); }
 
-/* BaseBubble: a chat bubble; `data-side` in | out, `data-wait` not read yet, `data-tone` bad for a failure. */
 .bubble { position: relative; max-width: min(720px, 94%); padding: 10px 14px; border-radius: calc(var(--sk-radius) * 2); overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 6px; }
 .bubble[data-side="out"] { align-self: flex-end; background: var(--sk-accent-fill); color: var(--sk-on-accent); border-bottom-right-radius: 4px; box-shadow: var(--sk-glow); white-space: pre-wrap; }
 .bubble[data-side="in"] { align-self: flex-start; max-width: min(80ch, 100%); padding: 12px 16px; background: var(--sk-raised); border: var(--sk-stroke) solid var(--sk-line); border-top-left-radius: 4px; box-shadow: 0 1px 2px color-mix(in oklab, var(--sk-shadow) 20%, transparent); backdrop-filter: var(--sk-glass); }
-/* `other`: said by a third party (an agent, the engine) to the one who answers: at the left, warm-tinted and edged in the warning hue, plainly apart from the answer's `in`. */
 .bubble[data-side="other"] { align-self: flex-start; max-width: min(80ch, 100%); background: color-mix(in oklab, var(--sk-warn) 16%, var(--sk-raised)); border: var(--sk-stroke) solid color-mix(in oklab, var(--sk-warn) 45%, var(--sk-line)); border-left: 5px solid var(--sk-warn); border-top-left-radius: 4px; }
 .bubble[data-wait] { background: none; color: var(--sk-ink); border: 1.5px dashed var(--sk-accent); }
 .bubble[data-tone="bad"] { border-color: color-mix(in oklab, var(--sk-bad) 60%, var(--sk-line)); background: color-mix(in oklab, var(--sk-bad) 5%, var(--sk-raised)); }
@@ -155,7 +132,6 @@
 @keyframes bubble-wave { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .bubble__typing i { animation: none; } }
 
-/* BaseMarkdown: a markdown text drawn, at a reading size; its code on the sunk ground, a wide table scrolls on its own. */
 .md { color: var(--sk-ink); font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; }
 .md:not(.md--page) > :first-child { margin-top: 0; }
 .md:not(.md--page) > :last-child { margin-bottom: 0; }
@@ -191,11 +167,7 @@
 .md a { color: var(--sk-accent); text-decoration: underline; text-underline-offset: 2px; }
 .md strong { font-weight: 600; }
 .md em { font-style: italic; }
-/* BaseMarkdown `page`: a text to read, not a text to glance at (the artifact's page, the card's tab, the Formatted view). The column is `--sk-read-col` of the
-   reading face; the headings are the interface's, `#` `##` `###` at 31 / 20.5 / 18 px (h3 h4 h5, under = 2), the body 17 px. The margins are made
-   to merge: a block's own margins stay its own whether it is drawn in one document or in a `.md` of its own per unit (a row, a cell and a unit
-   carry no padding, border, grid or overflow: the Formatted view's row keeps it so), and only the document's first and last block are brought to
-   the sheet's edge. */
+/* BaseMarkdown `page`: a text to read, not a text to glance at (the artifact's page, the card's tab, the Formatted view). The column is `--sk-read-col` of the reading face; the headings are the interface's, `#` `##` `###` at 31 / 20.5 / 18 px (h3 h4 h5, under = 2), the body 17 px. */
 .md--page { --sk-col: var(--sk-read-col); color: var(--sk-ink); font-family: var(--sk-font-read); font-size: 17px; line-height: 1.68; text-wrap: pretty; }
 /* `ch` is the font of the element that uses it: a heading (31px, the interface's face) or a code block (mono) would get a measure of its own. The column is computed once, at the
    page root's font (the reading face, 17px), as a length every block takes (`@property` computes it where it is declared), on both paths. */
@@ -213,7 +185,7 @@
 .md--page li > :is(ul, ol) { margin: .3em 0 0; }
 .md-units .md--page :is(ul, ol) { margin-bottom: 0; }   /* a unit is one item: the list's end, and only it, leaves a space */
 .md-units .md--page :is(ul, ol)[data-end] { margin-bottom: 1em; }
-.md-units .md--page > [data-depth] { margin-left: 1.55em; }   /* the sub-item's own indent: the list's 1.4em and its item's .15em, as in the document */
+.md-units .md--page > [data-depth] { margin-left: 1.55em; }
 .md--page pre { margin: 1.2em 0 1.3em; padding: 12px 16px; border: 0; border-radius: 8px; background: var(--sk-sunk); box-shadow: inset 0 1px 3px color-mix(in oklab, var(--sk-ink) 10%, transparent); }
 .md--page pre[data-lang]::before { content: attr(data-lang); display: block; margin-bottom: 8px; color: var(--sk-ink3); font: 600 11px/1 var(--sk-font-ui); letter-spacing: .06em; text-transform: uppercase; }
 .md--page blockquote { margin: 1.2em 0; padding: 0 0 0 1.5em; border: 0; color: var(--sk-ink2); }
@@ -223,7 +195,6 @@
 .md--page th { border-bottom: 1px solid var(--sk-line2); color: var(--sk-ink2); font-size: 12.5px; letter-spacing: .02em; }
 .md--page hr { margin: 2em 0; }
 
-/* BaseDisclosure: a folded detail one unfolds; `data-dense` for a line in a list. */
 .disclosure__head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
 .disclosure__head:hover { color: var(--sk-ink); }
 .disclosure__label { flex: none; display: inline-flex; align-items: center; gap: 6px; }
@@ -231,7 +202,6 @@
 .disclosure__body { margin: 2px 0 6px; padding-left: 14px; }
 .disclosure[data-dense] .disclosure__label { color: var(--sk-ink); font-weight: 600; }
 
-/* BaseFold: a foldable section of a rail. */
 .fold { border-top: 1px solid var(--sk-line); }
 .fold:first-of-type { border-top: 0; }
 .fold__bar { display: flex; align-items: center; gap: 6px; }
@@ -250,20 +220,17 @@
 .fold__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; font-size: 12px; font-weight: 400; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--sk-ink2); }
 .fold__body { padding: 0 0 12px; }
 
-/* BaseFacts: facts, label and value. */
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
 .facts dt { color: var(--sk-ink2); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .facts dd[data-tone="warn"] { color: var(--sk-warn); font-weight: 650; }
 
-/* BaseTiles: key figures. */
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
 .tiles > div { padding: 8px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); }
 .tiles > [data-wide] { grid-column: 1 / -1; }
 .tiles dt { font: 600 10px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); }
 .tiles dd { margin: 4px 0 0; font: 600 18px/1.1 var(--sk-font-display); }
 
-/* BaseGauge: a ring gauge, tinted by `data-tone` (ok, warn, bad). */
 .gauge { position: relative; width: 148px; height: 148px; }
 .gauge__ring { width: 100%; height: 100%; }
 .gauge__track { fill: none; stroke: var(--sk-sunk); stroke-width: 9; }
@@ -276,7 +243,6 @@
 .gauge__center b { font: 600 30px/1 var(--sk-font-display); }
 .gauge__center small { margin-top: 4px; font-size: 11.5px; color: var(--sk-ink2); }
 
-/* BaseLineChart: a history, a line per series in the hue its brick gives `--sk-series` (through `data-series`), its axis, its legend. */
 .line-chart { display: grid; gap: 10px; min-width: 0; }
 .line-chart__plot { display: block; width: 100%; height: 180px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .line-chart__grid { stroke: var(--sk-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -292,7 +258,6 @@
 .line-chart__legend li[data-series] { display: inline-flex; align-items: center; gap: 6px; }
 .line-chart__legend li[data-series]::before { width: 14px; height: 3px; border-radius: 2px; background: var(--sk-series); content: ""; }
 
-/* BaseDiff: a diff, line by line, tinted by `data-kind`. */
 .diff { margin: 4px 0 8px; padding: 8px 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 11.5px; line-height: 1.5; overflow-x: auto; }
 /* The lines of BaseDiff and the gutter of a numbered row: not every span of a row, since a token is one. */
 .diff > span, .diff__gut { display: block; padding: 0 10px; white-space: pre; }
@@ -306,15 +271,12 @@
 .diff--rows [data-kind="del"] code::before { content: "−"; margin-right: 1ch; color: color-mix(in oklab, var(--sk-bad) 70%, var(--sk-ink)); }
 .diff--rows [data-kind="ctx"] code::before { content: " "; margin-right: 1ch; }
 .diff--rows code { font: inherit; }
-/* A row's text is in the ink, for its tokens to be read on the tint: the marker alone says added or removed in colour. */
 .diff--rows [data-kind="add"] code, .diff--rows [data-kind="del"] code { color: var(--sk-ink); }
 
-/* BaseTags: labels with a count. */
 .tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .tags li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-round); background: var(--sk-raised); font-size: 12px; }
 .tags b { color: var(--sk-ink2); font-weight: 500; }
 
-/* BasePager: a list's pagination (the current page carries aria-current). */
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 12px; font-size: 13px; color: var(--sk-ink2); }
 .pager__nav { display: inline-flex; align-items: center; gap: 4px; }
 .pager__nav button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; cursor: pointer; }
@@ -324,21 +286,16 @@
 .pager__gap { padding: 0 4px; }
 .pager__size select { margin-left: 6px; padding: 4px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; }
 
-/* BaseTabs: tabs that are pages, under a page's header; the current one (`aria-current`, set by the router) underlined. */
 .tabs { display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid var(--sk-line); overflow-x: auto; }
 /* The row scrolls; where tabs are left to see it fades out (as Clamp's does at its foot): the mask only lets less of the row through, whatever the skin's colours. */
 .tabs[data-fade="end"] { mask-image: linear-gradient(to right, var(--sk-ink) calc(100% - 3em), transparent); }
 .tabs[data-fade="start"] { mask-image: linear-gradient(to left, var(--sk-ink) calc(100% - 3em), transparent); }
 .tabs[data-fade="both"] { mask-image: linear-gradient(to right, transparent, var(--sk-ink) 3em, var(--sk-ink) calc(100% - 3em), transparent); }
-/* A view apart (Sources, Updates in the Library): a rule before its tab, which the others have not. */
 .tabs__tab[data-apart] { position: relative; margin-left: 12px; }
 .tabs__tab[data-apart]::before { content: ""; position: absolute; left: -9px; top: 10px; bottom: 10px; border-left: 1px solid var(--sk-line); }
-/* The bar of the Library: its tabs, then, 8 px of air below, the band to find (source, search) on a sunk ground, apart from them; in a header's tools the tabs
-   carry no margin of their own. */
 .library-bar { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .library-bar .tabs { margin: 0; }
 .library-bar__find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px; border-radius: var(--sk-radius); background: var(--sk-sunk); }
-/* The search of every view: a field that takes what the band leaves, with a cross while there is a term to empty. */
 .library-search { position: relative; flex: 1 1 200px; min-width: 0; }
 .library-search .search { width: 100%; }
 .library-search .search input { padding-right: 34px; }
@@ -352,7 +309,6 @@
 .library-source__icon { flex: none; color: var(--sk-ink2); }
 .library-source__face { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-source__select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
-/* Under 900 px the band stays one line, with a source chosen: the selector shrinks (its face is cut short) and the field takes what is left. */
 @media (max-width: 900px) {
   .library-bar__find { flex-wrap: nowrap; }
   .library-source { flex: 0 1 auto; }
@@ -363,7 +319,6 @@
   .library-source { height: 36px; }
   .library-source:not([data-on]) .library-source__face { display: none; }
 }
-/* The name of a source in a view of the Library: a button that filters the views by it. */
 .library-by { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
 .library-by:hover, .library-by:focus-visible { color: var(--sk-accent); }
 .tabs__mark { vertical-align: -2px; }
@@ -372,8 +327,6 @@
 .tabs__tab:hover { color: var(--sk-ink); }
 .tabs__tab[aria-current="page"] { border-bottom-color: var(--sk-ink); color: var(--sk-ink); }
 
-/* BaseColumns: the columns side by side, sharing the whole width in equal parts (scrolling sideways only when they no longer fit), the
-   states stacked in their column, the cards in their state. */
 .columns { display: grid; grid-template-columns: repeat(var(--sk-cols, 1), minmax(220px, 1fr)); gap: 14px; margin-top: 4px; padding-bottom: 8px; overflow-x: auto; align-items: start; }
 .columns__column { display: flex; grid-row: var(--sk-rows, 1); min-width: 220px; flex-direction: column; gap: 10px; padding: 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .columns__head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
@@ -386,8 +339,6 @@
 .columns__pinned { display: flex; flex-direction: column; gap: 8px; padding: 6px; border: 1px solid color-mix(in oklab, var(--sk-warn) 40%, transparent); border-radius: var(--sk-radius); }
 .columns__pinned-head { margin: 0; color: var(--sk-warn); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .columns__state-empty { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
-/* BaseSplitBand: a parent card's band above the columns, from the first of its split to the last (--from, --to: columns, --row: its row, set by
-   the page's grid), in the colour of its row (--sk-family, then --sk-family-2) */
 .splitband { --sk-band: var(--sk-family); position: relative; grid-row: var(--sk-row); grid-column: var(--sk-from) / calc(var(--sk-to) + 1); min-width: 0; min-height: 46px; padding: 6px 8px 6px 12px; border: 2px solid var(--sk-band); border-radius: 10px; background: color-mix(in oklab, var(--sk-band) 13%, var(--sk-surface)); backdrop-filter: var(--sk-glass); }
 .splitband[data-tone="family-2"] { --sk-band: var(--sk-family-2); }
 .splitband__lead { position: sticky; left: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; max-width: calc(100vw - 72px); min-height: 30px; }
@@ -400,19 +351,15 @@
 .splitband__fold[aria-expanded="false"] { background: color-mix(in oklab, var(--sk-band) 18%, transparent); border-color: var(--sk-band); }
 .splitband__progress { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .splitband__pill { padding: 1px 8px; border-radius: 99px; background: var(--sk-human); color: var(--sk-human-on); font: 700 11.5px var(--sk-font-ui); white-space: nowrap; }
-/* BaseSplitBar: one box for each sub-card. */
-/* Mobile, a board with a split: a column almost as wide as the screen, snapped, so that a halo reads whole. */
 @media (width <= 720px) {
   .columns[data-split] { grid-template-columns: repeat(var(--sk-cols, 1), minmax(84vw, 1fr)); scroll-snap-type: x mandatory; }
   .columns[data-split] .columns__column { scroll-snap-align: start; }
 }
 
-/* A parent card's meta tile, at home: compact, the split's bar and counts under her title. */
 .cardtile[data-meta] .cardtile__band { color: var(--sk-band); }
 .cardtile__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--sk-ink2); font-size: 12px; }
 .cardtile__meta-waiting { padding: 1px 8px; border-radius: 99px; background: var(--sk-human); color: var(--sk-human-on); font: 700 11.5px var(--sk-font-ui); white-space: nowrap; }
 
-/* The halo of a split in a column: frame, tinted ground, rail on the left, in the colour of its split's row; her ghost elsewhere. */
 .splitgroup { --sk-band: var(--sk-family); position: relative; display: flex; flex-direction: column; gap: 6px; margin: 0 -4px; padding: 6px 6px 8px 10px; border: 2px solid var(--sk-band); border-radius: 10px; background: color-mix(in oklab, var(--sk-band) 9%, var(--sk-sunk)); }
 .splitgroup[data-tone="family-2"] { --sk-band: var(--sk-family-2); }
 .splitgroup::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; border-radius: 8px 0 0 8px; background: var(--sk-band); }
@@ -429,13 +376,10 @@
 .splitbar i[data-kind="closed"] { background: var(--sk-ink3); }
 .splitbar i[data-kind="you"] { background: var(--sk-human); }
 .splitbar i[data-kind="bad"] { background: var(--sk-bad); }
-/* The cards at a state the board does not declare, apart under its columns. */
 .columns__strays { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; max-width: 520px; }
 .columns__strays p { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .columns__strays h2 { margin: 0 0 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 
-/* BaseCardTile: a card on its board (ADR 0022). Its band, its message and its look follow its activity (`data-activity`), a word of the
-   core, never its state, a word of the instance's board. */
 .cardtile { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; overflow: clip; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); font-size: 13.5px; cursor: grab; }
 .cardtile:active { cursor: grabbing; }
 .cardtile__band { display: flex; align-items: center; gap: 7px; min-height: 30px; margin: -10px -12px 0; padding: 3px 6px 3px 12px; border-bottom: 1px solid var(--sk-line); color: var(--sk-ink2); font-size: 12px; }
@@ -476,7 +420,7 @@
 .cardtile__title:hover, .cardtile__link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cardtile__title { display: -webkit-box; overflow: hidden; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .cardtile__message { margin: 0; padding: 5px 9px; border-left: 3px solid var(--sk-line2); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-ink) 5%, transparent); color: var(--sk-ink); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
-.cardtile[data-steady] .cardtile__message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* a page that holds its tiles still (card 532): the message is one line, whatever it says; its title says it whole */
+.cardtile[data-steady] .cardtile__message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* a page that holds its tiles still: the message is one line, whatever it says; its title says it whole */
 .cardtile[data-steady] .cardtile__message small { display: inline; margin: 0 0 0 .5em; }
 .cardtile__message small { display: block; margin-top: 2px; color: var(--sk-ink3); font-size: 11px; font-weight: 400; }
 .cardtile__message:is([data-kind="asks"], [data-kind="awaits"]) { border-left-color: var(--sk-human); background: color-mix(in oklab, var(--sk-human) 14%, transparent); font-weight: 600; }
@@ -489,7 +433,6 @@ button.cardtile__link { padding: 0; border: 0; background: none; font: inherit; 
 .cardtile__skeleton { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin: 0; color: var(--sk-ink3); font-size: 11px; }
 .cardtile__skeleton span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cardtile__deposits { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
-/* A card's job (card 108): a mark of its first job, its two durations (never added), and a pip once folded; the wait in line turns warn when it is long. */
 .cardtile__job { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; font-size: 12px; color: var(--sk-ink2); }
 .cardtile__job .cardtile__link { color: var(--sk-ink); }
 .cardtile__job small { color: var(--sk-ink3); font-size: 11px; }
@@ -508,7 +451,6 @@ a.cardtile__deposit[data-asked="required"]:hover { border-color: var(--sk-human)
 .cardtile__more { min-width: 24px; min-height: 24px; border-radius: var(--sk-round); }
 .cardtile__more:hover { color: var(--sk-ink); }
 .cardtile__mark { display: inline-flex; align-items: center; margin-left: auto; color: var(--sk-ink2); }
-/* The pip of a card's lot (card 568), in the tile's `mark` slot; drawn apart once the lot has landed. */
 .lotpip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: 1px solid var(--sk-line2); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: 600 11px/1 var(--sk-font-mono); white-space: nowrap; margin-left: auto; }
 .lotpip + .cardtile__mark { margin-left: 0; }
 button.lotpip { cursor: pointer; font-family: var(--sk-font-mono); }
@@ -531,7 +473,6 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .cardtile__cell[data-kind="asks"] { background: color-mix(in oklab, var(--sk-info) 13%, transparent); color: var(--sk-info); }
 .cardtile__cell[data-kind="relaunch"] { background: color-mix(in oklab, var(--sk-accent) 13%, transparent); color: var(--sk-accent); }
 
-/* BaseCardTile folded: one line, its title then its signals. */
 .cardtile[data-folded] { padding: 4px 4px 4px 10px; }
 .cardtile__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
 .cardtile__row .cardtile__title { display: block; overflow: hidden; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
@@ -541,7 +482,6 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .cardtile__live { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: var(--sk-round); background: var(--sk-ok); color: var(--sk-raised); font-weight: 700; }
 .cardtile__live .cardtile__led { background: var(--sk-raised); box-shadow: none; }
 
-/* BaseViewer: a frame to look at images, a bar over a stage. The frame's `data-zoom` (per cent) sizes the images in it. */
 .viewer { display: flex; flex-direction: column; gap: 12px; outline: none; }
 .viewer:focus-visible { outline: 2px solid var(--sk-human); outline-offset: 4px; border-radius: var(--sk-radius); }
 .viewer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -563,7 +503,6 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .viewer[data-zoom="300"] img { width: 300%; }
 .viewer[data-zoom="400"] img { width: 400%; }
 
-/* BaseClamp: a content held to a fixed height (about 6 lines), a fade where it is cut, a button that unfolds it. */
 .clamp { position: relative; }
 .clamp__box { max-height: 9.5em; overflow: hidden; }
 .clamp[data-open] .clamp__box { max-height: none; }
@@ -571,18 +510,17 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .clamp__toggle { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
 .clamp__toggle:hover { color: var(--sk-ink); }
 
-/* BaseComposer: a card (raised, accent at focus) holding a row [paperclip] [area] [send]; the error above it, the keys' hint under. */
 .composer { position: relative; display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .composer__card { position: relative; padding: 4px 4px 4px 8px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .composer__card:focus-within { border-color: var(--sk-accent); }
-.composer[data-drop] .composer__card { outline: 2px dashed var(--sk-accent); outline-offset: 2px; }   /* a file above a composer that takes files */
+.composer[data-drop] .composer__card { outline: 2px dashed var(--sk-accent); outline-offset: 2px; }
 .composer__row { display: flex; align-items: flex-end; gap: 4px; }
 .composer__area { flex: 1; min-width: 0; }
 /* The area grows to five lines, but never past a fifth of a short window: the thread and the foot keep their room. */
 .composer__area textarea { max-height: max(6.5rem, 20dvh); padding: 8px 4px; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; }
-.composer__area textarea:focus, .composer__area textarea:focus-visible { border: 0; outline: 0; box-shadow: none; }   /* the card shows the focus, not the area */
+.composer__area textarea:focus, .composer__area textarea:focus-visible { border: 0; outline: 0; box-shadow: none; }
 .composer[data-mode="form"] .composer__row { align-items: flex-start; }
-.composer[data-mode="form"] .composer__area textarea { min-height: 5.5rem; max-height: max(12rem, 40dvh); }   /* a form's field starts at a few lines and has no send button */
+.composer[data-mode="form"] .composer__area textarea { min-height: 5.5rem; max-height: max(12rem, 40dvh); }
 .composer__icon { flex: none; width: 36px; height: 36px; justify-content: center; }
 .composer__send:not(:disabled) { background: var(--sk-accent); color: var(--sk-on-accent); }
 .composer__send:disabled { background: var(--sk-sunk); color: var(--sk-ink3); opacity: 1; }
@@ -591,22 +529,21 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .composer__foot .composer__hint { flex: 1; }
 .composer__reword { margin-left: auto; }
 .composer__proposal { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 8px; border-top: var(--sk-stroke) dashed var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-sunk); }
-.composer__proposed { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: max(10rem, 30dvh); overflow-y: auto; }   /* the text proposed, read as it would be sent */
+.composer__proposed { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: max(10rem, 30dvh); overflow-y: auto; }
 .composer__verdict { display: flex; gap: 6px; }
-.composer[data-mode="form"] .composer__area textarea[readonly], .composer__area textarea[readonly] { color: var(--sk-ink3); }   /* frozen: it waits for the Director's choice */
-.composer__files { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 2px 0 6px; overflow-x: auto; }   /* one line, scrolling */
+.composer[data-mode="form"] .composer__area textarea[readonly], .composer__area textarea[readonly] { color: var(--sk-ink3); }
+.composer__files { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 2px 0 6px; overflow-x: auto; }
 .composer__files > * { flex: none; max-width: 16rem; }
-.composer__mentions { position: fixed; inset: auto; width: max-content; min-width: 12rem; max-width: 22rem; max-height: 14rem; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); color: var(--sk-ink); box-shadow: var(--sk-elevation); font-size: 13px; }   /* in the top layer (popover), placed by the composer (`mentionsPlace`) above its card or below it */
+.composer__mentions { position: fixed; inset: auto; width: max-content; min-width: 12rem; max-width: 22rem; max-height: 14rem; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); color: var(--sk-ink); box-shadow: var(--sk-elevation); font-size: 13px; }
 .composer__mentions li { padding: 6px 10px; border-radius: var(--sk-radius); cursor: pointer; }
 .composer__mentions li:hover { background: var(--sk-raised); }
 .composer__mentions li[data-active] { background: var(--sk-accent); color: var(--sk-on-accent); }
 @media (max-width: 700px) {
   .composer__icon { width: 40px; height: 40px; }
-  .composer__area textarea { font-size: 16px; }   /* under 16px, iOS zooms the page at focus */
+  .composer__area textarea { font-size: 16px; }
   .composer__hint { display: none; }
 }
 
-/* BaseAsk: what the Director asks for a step of a card, folded to a line; unfolded, a chip per type of artifact (none / optional) and its padlock (required). */
 .ask { display: flex; flex-direction: column; gap: 8px; padding: 6px 12px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); }
 .ask--flat { padding: 0; border: 0; border-radius: 0; gap: 4px; }
 .ask__label { color: var(--sk-ink); font-size: 14px; font-weight: 500; }
@@ -624,8 +561,6 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .ask__chip:not([data-how=""]) .ask__pick { color: var(--sk-accent); font-weight: 600; }
 .ask__chip[data-how="required"] .ask__lock { color: var(--sk-accent); }
 
-/* BasePersonaFace, the one drawing of an agent's face: round, the sunk disc and the line while it loads and for its initial; `size` is the scale (xs 18, s 22, m 28, l 40, xl 96). The ring and the margins are the place's.
-   BasePersona: who speaks, a face at the left, and at its right its name, function and what the `meta` slot says above the body. */
 .persona { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
 .persona__face { width: 40px; height: 40px; flex: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: 50%; background: var(--sk-sunk); object-fit: cover; }
 .persona__initial { display: grid; place-items: center; color: var(--sk-ink2); font-weight: 600; }
@@ -643,7 +578,6 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .persona[data-side="right"] .persona__main { align-items: flex-end; }
 .persona[data-side="right"] .persona__head { justify-content: flex-end; }
 
-/* BaseBars: a few values as bars, each as tall as `--sk-bar` (0 to 1, set by the component) of the plot. */
 .bars { display: grid; gap: 6px; min-width: 0; }
 .bars__plot { display: flex; align-items: stretch; gap: 3px; height: 160px; margin: 0; padding: 8px; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .bars__bar { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -652,19 +586,15 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .bars__fill { display: block; width: 100%; height: calc(var(--sk-bar) * 100%); min-height: 1px; border-radius: 2px 2px 0 0; background: var(--sk-accent); }
 .bars__axis { display: flex; justify-content: space-between; color: var(--sk-ink3); font-size: 11.5px; }
 
-/* « Converser » with an agent: an icon beside its name (or with its word), the same everywhere the agent is shown */
 .talk-button { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 3px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
 .talk-button:hover, .talk-button:focus-visible { background: var(--sk-sunk); color: var(--sk-ink); }
 .talk-button[data-labelled] { padding: 4px 10px; border: 1px solid var(--sk-line); }
 
-/* BaseRole: an agent's role on one line, cut where the room ends; its description is the tooltip. */
 .role { display: block; min-width: 0; overflow: hidden; color: var(--sk-ink2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-/* BaseRole beside a name (a conversation's header, the instance steward's pill) rather than under it: inline, still cut on one line. */
 .meta .role, .instance-agent .role { display: inline-block; max-width: 18ch; margin-left: 6px; vertical-align: bottom; }
 .columns__see-all { color: var(--sk-ink); text-decoration: none; font: 600 12px/1.4 var(--sk-font-label); white-space: nowrap; }
 .columns__see-all:hover, .columns__see-all:focus-visible { text-decoration: underline; }
 
-/* A question that waits (BaseQuestion): who asks, the text (cut to two lines when `compact`), the reply in place. */
 .question { display: flex; flex-direction: column; gap: 5px; padding: 5px 9px; border-left: 3px solid var(--sk-human); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-human) 12%, transparent); font-size: 12.5px; }
 .question__who { display: flex; align-items: center; gap: 5px; margin: 0; color: var(--sk-ink2); font-size: 11.5px; }
 .question__who .persona__face { border-color: var(--sk-human); box-shadow: 0 0 0 2px color-mix(in oklab, var(--sk-human) 35%, transparent); }
@@ -675,7 +605,6 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .question__reply, .question__cancel, .receipt__retell { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--sk-accent); font: 600 12px var(--sk-font-ui); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .question__cancel { color: var(--sk-ink2); font-weight: 400; }
 
-/* What became of an answer (BaseAnswerReceipt): ↗ ✓✓ ▶, the steps reached lit; « Non reçue » in warn. */
 .receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 4px 9px; border-left: 3px solid var(--sk-line2); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-ink) 4%, transparent); color: var(--sk-ink2); font-size: 12px; }
 .receipt__steps { display: inline-flex; gap: 4px; }
 .receipt__steps [data-reached="false"] { opacity: .3; }
@@ -686,7 +615,6 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .receipt[data-k="lost"] { border-left-color: var(--sk-warn); background: color-mix(in oklab, var(--sk-warn) 10%, transparent); color: var(--sk-warn); }
 .receipt[data-k="lost"] .receipt__retell { margin-left: auto; color: var(--sk-warn); }
 
-/* The request for an evolution (AskEvolution): the composer tinted with the ok token, its provenance above it. */
 .ask-evolution { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .ask-evolution__to { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 4px 2px 0; color: var(--sk-ink2); font-size: 12px; }
 .ask-evolution__to b { color: var(--sk-ok); font-weight: 600; }
@@ -694,7 +622,6 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .ask-evolution .composer__card { border-color: var(--sk-ok); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-ok) 14%, transparent); }
 .ask-evolution .composer__send:not(:disabled) { background: var(--sk-ok); color: var(--sk-float); }
 .ask-evolution__hint { padding: 0 4px; color: var(--sk-ink3); font-size: 11.5px; }
-/* A view the filter leaves empty: where the results are, as links with their figure. */
 .library-empty__where { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin: 6px 0 0; color: var(--sk-ink2); font-size: 13.5px; }
 .library-empty__link { color: var(--sk-accent); font-weight: 600; text-decoration: none; }
 .library-empty__link:hover, .library-empty__link:focus-visible { text-decoration: underline; }

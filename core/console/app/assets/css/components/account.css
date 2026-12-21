@@ -1,6 +1,4 @@
-/* What belongs to the account alone (layers/account/app/components/account/); the rest comes from the base components (base.css). */
 
-/* AccountExpected: in a connected section, the account the instance expects, and the warning when Claude Code is logged in to another. */
 .account-expected { display: grid; gap: 12px; margin-top: 24px; max-width: 72ch; }
 .account-expected h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .account-hint { margin: 0; color: var(--sk-ink2); font-size: 13.5px; line-height: 1.55; }
@@ -10,10 +8,8 @@
 .account-code { display: flex; flex-wrap: wrap; gap: 8px; }
 
 
-/* AccountLogout: the header's button, then its confirmation. */
 .account-logout { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* AccountQuota: under the facts, a gauge per window, when it starts again, who read it, and the probe's button. */
 .account-quota { display: grid; gap: 12px; margin-top: 24px; max-width: 72ch; }
 .account-quota h2, .account-quota h3 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .account-quota__windows { display: flex; flex-wrap: wrap; gap: 20px 28px; margin: 0; padding: 0; list-style: none; }
@@ -26,8 +22,6 @@
 .account-quota__none .icon-m { color: var(--sk-ink3); }
 .account-quota code { padding: 1px 6px; border-radius: 6px; background: var(--sk-sunk); font: 12px var(--sk-font-mono); }
 
-/* AccountQuotaCard: in the header beside the machine's card, the quota at a glance; dimmed when stale; on a narrow screen, its icon
-   and the dot of its level. */
 .quota-card { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); text-decoration: none; }
 button.quota-card { cursor: pointer; }
 .quota-card:hover { border-color: var(--sk-ink3); color: var(--sk-ink); }
@@ -44,7 +38,6 @@ button.quota-card { cursor: pointer; }
 .quota-card__other { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-warn); }
 @media (width < 700px) { .quota-card__value, .quota-card__other-text { display: none; } }
 
-/* The card's popover: the account, each window's bar (as the machine's popover), the ways on. */
 .quota-pop { display: grid; gap: 12px; width: min(320px, calc(100vw - 32px)); padding: 14px; }
 .quota-pop__who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .quota-pop__other { margin: 0; color: var(--sk-warn); font-size: 12px; }
@@ -66,9 +59,8 @@ button.quota-card { cursor: pointer; }
 .quota-pop__option[aria-pressed="true"] { background: var(--sk-raised); color: var(--sk-ink); box-shadow: 0 0 0 1px var(--sk-line2); }
 .quota-pop__pace-state { margin: 0; color: var(--sk-ink2); font-size: 12px; text-wrap: balance; }
 .quota-pop__pace-state[data-held] { color: var(--sk-warn); }
-.quota-pop__pace-state::first-letter { text-transform: uppercase; }   /* the reason is the barrier's sentence, which starts in lower case */
+.quota-pop__pace-state::first-letter { text-transform: uppercase; }
 .quota-pop__seen { margin: 0; color: var(--sk-ink3); font-size: 12px; }
-/* One group per harness, Claude Code then Mistral Vibe, each titled; what Mistral says with no allowance or no right to see it. */
 .quota-pop__harness { display: grid; gap: 10px; }
 .quota-pop__harness + .quota-pop__harness { padding-top: 12px; border-top: 1px solid var(--sk-line); }
 .quota-pop__name { margin: 0; color: var(--sk-ink3); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
@@ -79,7 +71,6 @@ button.quota-card { cursor: pointer; }
 .quota-pop__link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .quota-pop__link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* AccountQuotaChart: the quota's consumption (BaseLineChart), a line per window in a role's hue, the period chosen above it. */
 .quota-history { display: grid; gap: 10px; margin-top: 28px; min-width: 0; }
 .quota-history__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .quota-history__bar h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
@@ -95,7 +86,6 @@ button.quota-card { cursor: pointer; }
 .account-quota__pacing p { margin: 0; }
 .account-quota__pacing-state[data-held] { color: var(--sk-warn); }
 
-/* The closed quota's block in the popover (ADR 0094): what is held, when it resumes, the one click to relaunch, and what the last try found. */
 .quota-hold { display: grid; gap: 10px; padding: 12px; border: 1px solid color-mix(in oklab, var(--sk-bad) 45%, transparent); border-radius: 10px; background: color-mix(in oklab, var(--sk-bad) 7%, transparent); }
 .quota-hold__said { display: flex; gap: 8px; margin: 0; color: var(--sk-ink); font-size: 13px; line-height: 1.4; }
 .quota-hold__said .icon-s { margin-top: 2px; color: var(--sk-bad); }
@@ -107,12 +97,10 @@ button.quota-card { cursor: pointer; }
 .quota-hold__refused { display: flex; gap: 8px; margin: 0; padding: 8px 10px; border-left: 3px solid var(--sk-warn); border-radius: 0 8px 8px 0; background: color-mix(in oklab, var(--sk-warn) 10%, transparent); color: var(--sk-ink); font-size: 12.5px; line-height: 1.4; }
 .quota-hold__refused .icon-s { margin-top: 2px; color: var(--sk-warn); }
 
-/* AccountConnectRegion: an MCP server's login, unfolded under its row. The address is shown in clear and selects whole. */
 .account-connect { display: grid; gap: 12px; padding: 12px 0; max-width: 72ch; }
 .account-connect__url { display: block; margin-top: 4px; overflow-wrap: anywhere; font-family: var(--sk-font-mono); font-size: 12px; user-select: all; }
 @media (max-width: 640px) { .account-connect { max-width: none; } .account-code > * { flex: 1 1 100%; } }
 
-/* AccountProviderRegion: a section per provider, the same anatomy (head, body, foot), numbered steps, who is connected (card 463). */
 .provider { display: grid; gap: 16px; max-width: 72ch; padding: 24px 0 28px; }
 .provider + .provider { border-top: 1px solid var(--sk-line2); }
 .provider__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
@@ -151,11 +139,10 @@ button.quota-card { cursor: pointer; }
 .who__line .ok { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ok); font-weight: 500; }
 .provider[data-fresh] .who { animation: provider-fresh 2.6s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes provider-fresh { 0%, 35% { background: color-mix(in oklab, var(--sk-ok) 13%, transparent); } 100% { background: transparent; } }
-.spin { animation: provider-spin 1s linear 60; }   /* bounded: a check is given up after a minute, the console rests */
+.spin { animation: provider-spin 1s linear 60; }
 @keyframes provider-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .provider[data-fresh] .who { animation: none; } }
 
-/* The empty page and the way to add a provider (card 463, T3b): the choice opens in place; Retirer sits at the foot's right. */
 .blank { display: grid; justify-items: center; gap: 12px; margin-top: 8px; padding: 40px 28px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); text-align: center; }
 .blank__title { margin: 0; font-size: 16px; font-weight: 600; }
 .blank .account-hint { max-width: 52ch; }

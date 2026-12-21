@@ -54,7 +54,7 @@ test("the section the address names is brought up once the text is there, only o
   const was = { scroll: Element.prototype.scrollIntoView, resize: globalThis.ResizeObserver };
   Element.prototype.scrollIntoView = function (this: Element) { brought.push(this); };
   let settle = () => {};
-  globalThis.ResizeObserver = class { constructor(notify: () => void) { settle = notify; } observe() { /* the test says when */ } disconnect() { /* nothing is kept */ } } as never;
+  globalThis.ResizeObserver = class { constructor(notify: () => void) { settle = notify; } observe() { } disconnect() { } } as never;
   try {
     nuxt.route.hash = "#md-b";
     const { set, unmount } = await mount(Markdown, { text: "…", outlined: true });
@@ -64,7 +64,7 @@ test("the section the address names is brought up once the text is there, only o
     assert.equal(document.activeElement?.id, "md-b");
     await set({ text: HEADINGS });
     assert.equal(brought.length, 1);
-    settle();   // the header shrank: the heading is back on its line
+    settle();
     assert.deepEqual(brought.map((el) => el.id), ["md-b", "md-b"]);
     unmount();
   } finally { Element.prototype.scrollIntoView = was.scroll; globalThis.ResizeObserver = was.resize; }
@@ -74,8 +74,8 @@ test("a text that scrolls inside its page is put back on its line when the text 
   reset();
   const observed: Element[] = [];
   const was = { scroll: Element.prototype.scrollIntoView, resize: globalThis.ResizeObserver };
-  Element.prototype.scrollIntoView = function () { /* brought */ };
-  globalThis.ResizeObserver = class { observe(el: Element) { observed.push(el); } disconnect() { /* nothing is kept */ } } as never;
+  Element.prototype.scrollIntoView = function () { };
+  globalThis.ResizeObserver = class { observe(el: Element) { observed.push(el); } disconnect() { } } as never;
   try {
     nuxt.route.hash = "#md-b";
     const { find, unmount } = await mount(Markdown, { text: HEADINGS, outlined: true });
@@ -99,8 +99,8 @@ test("the slot unit draws the text unit by unit, given the lines of each block a
   } as never);
   assert.deepEqual(findAll(".u").map((e) => e.firstChild?.textContent), ["1-1", "3-4", "6-6", "7-7", "8-8", "10-12"]);
   assert.deepEqual(findAll(".u > :is(h3, p, ul, pre)").map((e) => e.tagName), ["H3", "P", "UL", "UL", "UL", "PRE"]);
-  assert.equal(findAll(".u ul[data-depth='1']").length, 1);   // the sub-item one level in
-  assert.equal(findAll(".u ul[data-end]").length, 1);   // the last item closes the list
+  assert.equal(findAll(".u ul[data-depth='1']").length, 1);
+  assert.equal(findAll(".u ul[data-end]").length, 1);
   assert.equal(plain.find(".u"), null);
   assert.equal(plain.findAll("li").length, 3);
 });

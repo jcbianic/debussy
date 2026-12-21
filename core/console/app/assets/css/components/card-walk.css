@@ -1,8 +1,4 @@
-/* The walkthrough (cards 457, 458, 527, 549). What sticks in it docks at `--sk-walk-top`: under the page's header (`--sk-head-bottom`) while the page scrolls, at 0 while the card's panel
-   scrolls by itself (card.css: sticky measures from its scroller, which already starts under the header and the tabs). The bar is the panel's first thing and sticks flush at its top.
-   The walkthrough (cards 457, 458): its header, then all its steps one under the other, each in two columns (the story on the left, the diff on the right), the story above the
-   diff under 720px of the container (not of the screen: the card's rail takes a share). Its rows are the Diff tab's (`.diff--rows`). A pill aims at a step, a file of the list at its first anchor, by their ids
-   (`#etape-n`, `#etape-n-ancre-j`): the target keeps clear of what sticks above it, and an anchor gone to is signalled once (`data-flash`). */
+/* The walkthrough. What sticks in it docks at `--sk-walk-top`: under the page's header (`--sk-head-bottom`) while the page scrolls, at 0 while the card's panel scrolls by itself (card.css: sticky measures from its scroller, which already starts under the header and the tabs). The bar is the panel's first thing and sticks flush at its top. */
 .card-walk { --sk-walk-bar: 44px; --sk-walk-top: var(--sk-head-bottom, var(--sk-dock-compact, 0px)); display: flex; flex-direction: column; gap: 28px; container: card-walk / inline-size; }
 .card-walk__intro { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
 .card-walk__intro h2 { margin: 0; font-size: 20px; }
@@ -25,8 +21,7 @@
 .card-walk__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; scroll-margin-top: calc(var(--sk-walk-top) + var(--sk-walk-bar)); }
 @container card-walk (min-width: 720px) {
   .card-walk__step { grid-template-columns: minmax(300px, 5fr) minmax(0, 9fr); gap: 20px; }
-  /* Card 549: the story stays under the bar while the step's diffs scroll; it stays in its own step's cell (it leaves with it), and scrolls by itself when taller than what the bar leaves.
-     100cqh is the panel's height where the panel scrolls (card.css makes it a size container), the window's elsewhere. */
+  /* the story stays under the bar while the step's diffs scroll; it stays in its own step's cell (it leaves with it), and scrolls by itself when taller than what the bar leaves. 100cqh is the panel's height where the panel scrolls (card.css makes it a size container), the window's elsewhere. */
   .card-walk__story { position: sticky; top: calc(var(--sk-walk-top) + var(--sk-walk-bar) + 12px); max-height: calc(100cqh - var(--sk-walk-top) - var(--sk-walk-bar) - 24px); overflow-y: auto; }
 }
 .card-walk__story { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -42,9 +37,9 @@
 .card-walk__seen[aria-pressed="true"] { color: var(--sk-ink); }
 .card-walk__ask--why { float: right; margin: 0 0 0 8px; padding: 2px; border: 0; background: none; color: var(--sk-ink3); cursor: pointer; }
 .card-walk__ask--why:hover { color: var(--sk-ink); }
-.card-walk__ask-line { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 6px 8px; }   /* under the field's actions, to their right: an outline button of the same size as « Annuler » */
+.card-walk__ask-line { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 6px 8px; }
 .card-walk__why::after { content: ""; display: table; clear: both; }
-.card-walk-ask__to { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 13px; color: var(--sk-ink2); }   /* « À », the select and its mention on one line, wrapping whole on a phone */
+.card-walk-ask__to { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 13px; color: var(--sk-ink2); }
 .card-walk-ask__to label { display: flex; align-items: center; gap: 8px; }
 .card-walk-ask__to .select { flex: 0 1 auto; width: auto; max-width: 100%; }
 .card-walk-ask__to small { font-size: 12px; color: var(--sk-ink3); }
@@ -60,7 +55,7 @@
 .card-walk__file .card-walk__legend { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-walk__tally { color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .card-walk__anchor { min-width: 0; scroll-margin-top: calc(var(--sk-walk-top) + var(--sk-walk-bar)); }
-.card-walk__anchor[data-flash] { animation: card-walk-flash 1.2s ease-out 1; }   /* once: the console rests */
+.card-walk__anchor[data-flash] { animation: card-walk-flash 1.2s ease-out 1; }
 @keyframes card-walk-flash { from { outline: 2px solid var(--sk-accent-fill); outline-offset: 3px; } to { outline: 2px solid transparent; outline-offset: 3px; } }
 @media (prefers-reduced-motion: reduce) { .card-walk__anchor[data-flash] { animation: none; outline: 2px solid var(--sk-accent-fill); outline-offset: 3px; } }
 .card-walk__anchor .diff { margin: 0; }

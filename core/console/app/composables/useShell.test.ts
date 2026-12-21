@@ -66,7 +66,7 @@ test("539 a conditional claim takes the fold when it turns true, and takes it af
   assert.equal(folded(), false, "a claim that is not on folds nothing");
   on.value = true; await settle();
   assert.equal(folded(), true);
-  nuxt.states.get("sidebar-squeezed")!.value = false;   // the Director unfolds
+  nuxt.states.get("sidebar-squeezed")!.value = false;
   await settle();
   assert.equal(folded(), false, "the Director's unfold stands while the claim keeps its value");
   on.value = true; await settle();
@@ -90,14 +90,13 @@ test("561:C1, 561:C4 a claim that turns false, or whose page leaves, leaves the 
   assert.equal(state().value, true, "the claim turned false: the sidebar stays folded");
   await unmount(); await settle();
   assert.equal(state().value, true, "the page left: the sidebar stays folded");
-  state().value = false;   // the Director unfolds
+  state().value = false;
   const again = await mountComposable(() => useSidebarClaim(() => true));
   await settle();
   assert.equal(state().value, true, "the claim was given back: a page that arrives afresh folds again");
   await again.unmount();
 });
 
-// 532: the layout tells the window's width in a cookie, so that the next draw (the server's too) knows the room before it measures anything.
 test("532 the window's width is written at the mount, once a burst of resizes has settled, and no longer once the layout is gone", async () => {
   const was = window.innerWidth;
   const set = (w: number) => { Object.defineProperty(window, "innerWidth", { configurable: true, value: w }); window.dispatchEvent(new Event("resize")); };

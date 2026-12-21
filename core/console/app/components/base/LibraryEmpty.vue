@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// What a view of the Library says when the filter leaves it empty: that nothing answers in it, and where something does (a link to each other view that holds
-// something, with its figure); or, when nothing does anywhere, how to widen the search: all the sources (with what they hold) and clearing the term.
-// Presenter: props in (`view`: its name; `elsewhere`: the other views that answer; `source`, `q`: the filter; `all`: what the view holds from every source),
-// `source` and `term` out (the same events as the bar's, `useLibraryBar`).
 defineProps<{ view: string; elsewhere: readonly { to: string; label: string; n: number }[]; source?: string; q?: string; all?: number }>();
 defineEmits<{ source: [source: string]; term: [term: string] }>();
 const { t } = useI18n();

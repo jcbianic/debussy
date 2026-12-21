@@ -20,7 +20,7 @@ test("a read that answers resets the count, a refusal or a server error included
 test("only a network error and a 502, 503 or 504 are a failed read: never 401, another 4xx or a 500", () => {
   for (const status of [502, 503, 504]) assert.equal(isUnreachable({ status }), true, String(status));
   for (const status of [200, 304, 401, 403, 404, 422, 500]) assert.equal(isUnreachable({ status }), false, String(status));
-  assert.equal(isUnreachable(undefined), true);   // no answer at all: the network
+  assert.equal(isUnreachable(undefined), true);
   assert.equal(isUnreachable(new TypeError("Failed to fetch")), true);
 });
 
@@ -43,7 +43,7 @@ test("reachRetry starts the delay again", () => {
   const again = reachRetry(failed, 500_000);
   assert.deepEqual([again.state, again.since], ["down", 500_000]);
   assert.equal(reachWait(again, 500_000 + FAILED_AFTER_MS - 1).state, "down");
-  assert.equal(reachRetry(REACHABLE, 5), REACHABLE);   // nothing to reachRetry while up
+  assert.equal(reachRetry(REACHABLE, 5), REACHABLE);
 });
 
 test("a curtain that was shown stays at least 600 ms; one never shown leaves at once", () => {
@@ -57,5 +57,5 @@ test("a curtain that was shown stays at least 600 ms; one never shown leaves at 
 test("back: the same build refreshes the data, another reloads the page", () => {
   assert.equal(reachReturn("abc", "abc"), "refresh");
   assert.equal(reachReturn("def", "abc"), "reload");
-  assert.equal(reachReturn(undefined, "abc"), "refresh");   // the manifest could not be read: keep the drafts
+  assert.equal(reachReturn(undefined, "abc"), "refresh");
 });

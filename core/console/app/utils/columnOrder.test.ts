@@ -24,7 +24,7 @@ test("the cards owed to the Director come first, once: the halos', then the stat
 test("the halos follow the rows of the bands, not the numbers", () => {
   const board = {
     columns: [col("c1", [state("a", [])], [group(5, [51]), group(9, [91])]), col("c2", [state("a", [])])],
-    splits: [split(5, ["c1"]), split(9, ["c1", "c2"])],   // the widest band (9) is on top
+    splits: [split(5, ["c1"]), split(9, ["c1", "c2"])],
   };
   assert.deepEqual(ids(columnOrder(board, "c1", [])), [91, 51]);
   assert.deepEqual(columnDrawing(board, "c1", []).halos.map((g) => g.parent), [9, 5]);

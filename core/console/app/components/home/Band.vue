@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The band that heads the Home: the light « Ça tourne ? » (the worst level of the instance, a link to the tab that watches its worst part), four counters
-// (what awaits the Director, what runs, what waits in line, what failed), each a button that filters the threads below, the quota's gauge, and the place of
-// « + Demande » (a slot, empty until a demand can be made). Calm turns the hand into a tick. While the reads are not done the figures are dashes.
-// Presenter: it computes nothing, the Home hands it the verdict, the figures and the filter pressed.
 import type { HomeBand, HomeFilter, HomeHealth, HomeScope } from "~/utils/home";
 
 defineProps<{ band: HomeBand; health: HomeHealth; filter: HomeScope; loading?: boolean }>();

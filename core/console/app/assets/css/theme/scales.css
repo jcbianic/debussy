@@ -1,4 +1,4 @@
-/* The scales of Nuxt UI's semantic colours (11 steps each), derived from a single anchor per palette: a palette declares only one hue. */
+/* A palette declares only one hue: each scale is derived from a single anchor. */
 @theme static {
   --font-sans: var(--sk-font-ui);
   --font-mono: var(--sk-font-mono);
@@ -29,7 +29,6 @@
   --color-skin-neutral-950: color-mix(in oklab, var(--sk-ink) 55%, black);
 }
 
-/* A scale per state colour, derived from its anchor. */
 @theme static {
   --color-skin-ok-50: color-mix(in oklab, var(--sk-ok) 8%, white);
   --color-skin-ok-100: color-mix(in oklab, var(--sk-ok) 15%, white);
@@ -80,7 +79,6 @@
   --color-skin-info-950: color-mix(in oklab, var(--sk-info) 26%, black);
 }
 
-/* The motion of a change of card, one for the page: how long, which curve, how far the new card travels, and how soon its fade is over. Plain properties, outside the @theme. */
 :root {
   --sk-move: 220ms;
   --sk-move-ease: cubic-bezier(.2, .8, .2, 1);

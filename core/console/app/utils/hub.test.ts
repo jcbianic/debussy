@@ -30,9 +30,6 @@ test("a landmark nothing hangs on shows no sign: no board, no bank", () => {
   assert.deepEqual(signs.map((s) => s.landmark), ["house", "moon"]);
 });
 
-// The window as the CSS draws it (curtain.css): the scale, the world's corner, each tag at its landmark, the legend at the bottom. A tag is
-// estimated large: 300 px wide (an icon, a label, a count, a key), a row of 18 px and the link's padding, the bank's five boards, every frame
-// and ring around it; the legend 820 px wide (the name, Resume, three links of the shore, the hint), two rings.
 const shows = (w: number, h: number) => SIGNS.split(", ").some((c) => [...c.matchAll(/(min|max)-(width|height): (\d+)px/g)].every(([, mm, dim, v]) => {
   const at = dim === "width" ? w : h;
   return mm === "min" ? at >= Number(v) : at <= Number(v);
@@ -42,7 +39,7 @@ const overlap = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.to
 function boxes(w: number, h: number): Box[] {
   const px = Math.max(2, Math.ceil(Math.max(w / 480, h / 432))), sw = 480 * px;
   const left = Math.round(Math.min(0, Math.max(w - sw, w / 2 - 240 * px))), top = Math.round(Math.min(0, Math.max(h - sw * 432 / 480, 0.45 * h - 255 * px)));
-  const frame = 4 * px;   // the tag's border and its two rings
+  const frame = 4 * px;
   const out: Box[] = hubOf(SECTIONS, [], hang).signs.map(({ landmark: what, mark: m }) => {
     const rows = what === "bank" ? 5 : 1, tagW = 300, tagH = rows * (18 + 2 * px) + 2 * px;
     const x = left + m.x * px, y = top + m.y * px, from = x - (m.end ? 0.88 : 0.2) * tagW;
@@ -70,7 +67,7 @@ test("in every window SIGNS matches, each sign shows whole, clear of the others 
   }
   assert.ok(checked > 5000, `the grid covers the windows of the signs (${checked})`);
   for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864], [1600, 900], [1680, 1050], [1920, 1080], [2560, 1440], [3840, 2160]] as const) assert.ok(shows(w, h), `${w}x${h} hangs the signs`);
-  for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864], [1600, 900], [1680, 1050], [1920, 1080], [2560, 1440], [3840, 2160]] as const) assertFits(w, h);   // the common windows, whatever the grid's step
-  for (const k of [3, 4, 5, 6, 7, 8]) for (const [w, h] of [[Math.max(384 * k, 480 * (k - 1) + 1), 200 * k], [480 * k, 432 * k]] as const) { assert.ok(shows(w, h), `${w}x${h} hangs the signs`); assertFits(w, h); }   // the corners of each scale
+  for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864], [1600, 900], [1680, 1050], [1920, 1080], [2560, 1440], [3840, 2160]] as const) assertFits(w, h);
+  for (const k of [3, 4, 5, 6, 7, 8]) for (const [w, h] of [[Math.max(384 * k, 480 * (k - 1) + 1), 200 * k], [480 * k, 432 * k]] as const) { assert.ok(shows(w, h), `${w}x${h} hangs the signs`); assertFits(w, h); }
   for (const [w, h] of [[390, 844], [1024, 768], [3440, 1440], [1280, 1600]] as const) assert.ok(!shows(w, h), `${w}x${h} stands them in a column`);
 });

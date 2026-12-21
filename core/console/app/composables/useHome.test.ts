@@ -10,7 +10,6 @@ startEach(import.meta.url);
 const board = (id: string) => ({ id, name: id.toUpperCase(), color: "violet", icon: "rocket" });
 const wait = (id: number, b: string, since: string) => ({ card: { id, board: b, title: `Carte ${id}` }, word: "awaits", since, late: false }) as never;
 const attention = (kind: string) => ({ kind, tone: "warn", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], ledger: 0, reads: 0 });
-/** What the layout hands over when everything was read and fine; `o` overrides a read. */
 const reads = (o: Record<string, unknown> = {}) => ({
   cards: ref([]), cardsError: ref(undefined), boards: ref([board("debussy"), board("site")]), upkeep: ref({ attention: [] }),
   capacity: ref({ running: 1, cap: 3, waiting: 0, paused: false, budget_held: false }), capacityError: ref(undefined),
@@ -113,7 +112,7 @@ test("a failed read of the instance's attention is not « nothing waits » eithe
 test("the light is the worst of capacity, machine, quota and the line: a line held is a warning, a machine saturated is bad", async () => {
   assert.equal((await openLevel(reads({ upkeep: ref({ attention: [{ ...attention("queue_held"), why: "machine saturée" }] }) }))), "warn");
   const { result, unmount } = await open(reads({ upkeep: ref({ attention: [{ ...attention("queue_held"), why: "file en pause" }] }) }));
-  assert.equal(result.health.value.parts.find((p) => p.id === "queue")?.said, "file en pause");   // the attention's why: the pause, or the machine's reason
+  assert.equal(result.health.value.parts.find((p) => p.id === "queue")?.said, "file en pause");
   await unmount();
   assert.equal((await openLevel(reads({ host: ref({ level: "bad" }) }))), "bad");
 });
@@ -221,7 +220,6 @@ test("resuming a board is the layout's act, then the lines are read again", asyn
   await unmount();
 });
 
-// The threads (card 205, T4b).
 const thread = (key: string, who: string, kind = "talk", o: Record<string, unknown> = {}) =>
   ({ kind, board: "", board_name: "", about: "", about_name: "", assignment: { key, name: key, title: `Titre ${key}`, label: key, role_name: "Agent", current: { id: `s-${key}` }, hand: { who, since: new Date(Date.now() - 600_000).toISOString(), said: "" } }, ...o }) as never;
 
@@ -389,7 +387,6 @@ test("563:C9 under « À toi » the list is reading while the cards are, and the
   await failed.unmount();
 });
 
-// The cards as threads (card 205, T5): the own board's learnings and the post boards' requests.
 const own = { ...board("self"), is_self: true, model: "", states: [{ id: "cadrage", label: "Cadrage", end: "" }, { id: "merged", label: "Fusionnée", end: "success" }] };
 const post = { ...board("post-hr"), name: "Équipe RH", model: "poste", states: [{ id: "ask", label: "Demande", end: "" }, { id: "done", label: "Faite", end: "success" }] };
 const listed = (b: string, id: number, o: Record<string, unknown> = {}) => ({
@@ -451,7 +448,6 @@ test("opening a card's thread leads to the card, a conversation's to the layout'
   await unmount();
 });
 
-// The gestures on a thread (card 205, T6): each kind of conversation is replied to by its own door, and a refusal is a toast.
 const hthread = (o: Record<string, unknown> = {}) => ({
   key: "assignment:a1", type: "conversation", state: "director", agent: "Ravel", title: "T", place: "", since: "2026-11-27T10:00:00Z", minutes: 5, session: "s1", said: "Tu valides ?",
   door: { kind: "talk", agent: "ag1", board: "", name: "talk-ag1", about: "" }, ...o,

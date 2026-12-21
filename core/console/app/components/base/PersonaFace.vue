@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// An agent's face, round: its image, or the initial of its name while it has none or its image does not load (the tag is then removed, never a broken image). The one drawing of it:
-// `voice` (a name and an image) wins over `persona`; with neither it is the provider's logo. `alt` is its text alternative where the name is not written beside it (decorative otherwise); `size` is the scale (`xs` to `xl`, in base.css); the ring and the margins are the place's, on `class` / `data-*`. Presenter.
 import type { Persona, Voice } from "~/utils/persona";
 
 const props = withDefaults(defineProps<{ persona?: Persona | null; voice?: Voice; alt?: string; size?: "xs" | "s" | "m" | "l" | "xl" }>(), { size: "l", persona: undefined, voice: undefined, alt: undefined });

@@ -42,7 +42,6 @@ test("every pattern the scene fills is drawn by the shell", () => {
 
 test("a pattern lights the cells of the 8x8 Bayer matrix under 4 x its level", () => {
   const html = curtainHtml("", WORDS);
-  // level 1 of 16 lights 4 cells of 64 (thresholds 0..3); level 15 lights 60. Each lit cell is a 1-pixel run on the row's middle.
   const cells = (id: string) => {
     const d = new RegExp(`<pattern id="${id}"[^>]*><path class="[^"]*" d="([^"]*)"`).exec(html)![1]!;
     return [...d.matchAll(/M\d+ \d+\.5h(\d+)/g)].reduce((n, m) => n + Number(m[1]), 0);
@@ -97,7 +96,6 @@ test("the listening line's label and mention are escaped", () => {
 const css = readFileSync(new URL("../assets/css/components/curtain.css", import.meta.url), "utf8");
 const START = "@media (prefers-reduced-motion: no-preference) {";
 
-/** The text of the `no-preference` block (its braces balanced), and what lies outside it. */
 function split(text: string): { motion: string; rest: string } {
   const from = text.indexOf(START);
   assert.ok(from >= 0, "the motion lives in one @media (prefers-reduced-motion: no-preference) block");
@@ -110,7 +108,6 @@ function split(text: string): { motion: string; rest: string } {
   return { motion: text.slice(from, to + 1), rest: text.slice(0, from) + text.slice(to + 1) };
 }
 
-/** Every `selector { body }` of a flat stylesheet, comments out (the keyframes' inner blocks are read as rules too: fine here). */
 function rules(text: string): { selector: string; body: string }[] {
   const flat = text.replace(/\/\*[\s\S]*?\*\//g, "");
   return [...flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1]!.trim(), body: m[2]! }));
@@ -121,7 +118,6 @@ test("every translation lands on whole pixels of the scene: 0, or a whole number
   const moves = [...motion.matchAll(/(?:^|[\s;{])(?:translate|transform)\s*:\s*([^;}]+)/g)].map((m) => m[1]!);
   assert.ok(moves.length >= 10, `the keyframes translate (found ${moves.length})`);
   for (const move of moves) {
-    // take out the whole-pixel values and the functions that carry them: nothing numeric may remain
     const left = move.replace(/-?calc\(-?\d+ \* var\(--sk-px\)\)/g, "").replace(/translate[XY]?\(|[(),\s]|\b0\b/g, "");
     assert.equal(left, "", `a translation between two pixels: ${move}`);
   }
@@ -191,8 +187,6 @@ test("a template with no animation started, or none at all, changes nothing", ()
   assert.equal(scene[0]!.startTime, 900);
 });
 
-// --- the kept scene (card 317, T3) ---
-
 const layer = (inner: string, attrs = 'class="curtain__layer"') =>
   `<svg ${attrs} viewBox="0 0 480 300" style="--sk-x:0;--sk-y:0;--sk-w:480;--sk-h:300" aria-hidden="true">${inner}</svg>`;
 const ok = layer('<path class="curtain__moon" d="M1 1h4"/>');
@@ -260,9 +254,6 @@ test("coldCurtain: a kept scene replaces the lake, a hostile one does not", () =
   assert.equal(cold(kept(layer("<script>alert(1)</script>"))), lake);
 });
 
-// --- the cartouche names the instance (card 317, T4) ---
-
-// The name in pixels, as the cartouche draws it (`nameHtml`): the svg, or null where it falls back to text or to the word « debussy ».
 const pixelWord = (name: string): string | null => { const html = name ? nameHtml(name) : ""; return html.startsWith('<svg class="curtain__word"') ? html : null; };
 
 test("pixelWord: « Medicis » is a path on the scene's grid, sized to its letters", () => {
@@ -354,8 +345,6 @@ test("one query says where the door's music has room, and the CSS beside the doo
 });
 
 test("beside the door, the player never leaves the window: in every window WIDE matches, its right edge keeps 16 px", () => {
-  // The scale (--sk-px) grows with the window's height as well as its width: ceil(max(w / 480, h / 432)), 2 at least. The door is 19rem + 18 px wide, the player
-  // as wide, at 8 px from the door's right side; one px is the smallest whole number of pixels per pixel of the scene.
   const clauses = WIDE.split(", ").map((c) => ({ minW: Number(/min-width: (\d+)px/.exec(c)![1]), maxH: Number(/max-height: (\d+)px/.exec(c)![1]) }));
   let checked = 0;
   for (let w = 1100; w <= 3200; w += 7) for (let h = 300; h <= 2200; h += 11) {
@@ -367,7 +356,6 @@ test("beside the door, the player never leaves the window: in every window WIDE 
     checked++;
   }
   assert.ok(checked > 10000, `the grid covers the wide windows (${checked})`);
-  // and the two windows a review named are not wide: they get the player above the moon
   const wide = (w: number, h: number) => clauses.some((c) => w >= c.minW && h <= c.maxH);
   assert.equal(wide(1180, 1300), false);
   assert.equal(wide(1200, 1800), false);

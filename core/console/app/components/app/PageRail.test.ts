@@ -36,7 +36,6 @@ test("↑ and ↓ go from icon to icon, round; no other key moves", () => {
   assert.equal(railStep("Tab", 1, 3), -1);
 });
 
-// The rail's popover: a rail of folds (one holds a draft), its decisions in rail.ts, held through the sections the folds declare.
 let rail: ReturnType<typeof provideRailSections>;
 const Rail = defineComponent({
   props: { gone: Boolean },

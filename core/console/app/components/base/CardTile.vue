@@ -1,16 +1,4 @@
 <script setup lang="ts">
-// A card on its board, as the brick computed it (ADR 0022), shared by every page that draws a board's cards (BaseColumns). Unfolded: a
-// band says what it is doing and since when (late, when it has awaited the Director longer than its board allows; stalled, when its handler stopped without a word for longer than its board's watch allows), its title leads to
-// its page, one message says what matters, a fixed skeleton gives its number, its time, what its sessions cost and how many are at
-// work, its type's artifacts say what was deposited (a pill per type the card carries, with its count, or is still asked for: the hand, and no count when nothing is deposited yet), and its foot offers the one useful gesture (decide, relaunch, start or open).
-// Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
-// handler's (`cardHandlerTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; its faces (`faces`: the handler first, then the other participants, three at most and « +N ») are drawn above the foot, and a click emits the agent (`agent`); the sessions' count shows only when that row is empty; a pill that has a deposit leads to its type's tab (`depositTo`, named by the page); it
-// emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a card a steward holds (`kept_by`, the brick's: the tile counts nothing; a task steward's when it is stalled, a badge in the band; a stage steward's when it is handed, a link in the message, a flag once folded), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
-// that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
-// activity of her own, her sub-cards' bar and what ended; the brick computes the counts. A card whose figures are out of their range (`out`, the brick's count, the page's too: card 262) takes an icon and « N hors plage », `data-out`, folded or not; none when `out` is 0.
-// The `mark` slot, given the `card`, is where a page says where the card comes from (a routine, card 470): it ends the agent's line, or the band when no agent is drawn, or the signals once folded; it counts for nothing here.
-// With `TILE_STEADY` provided and true, a tile gains no block while the page is open (see `stay`). A figure over its board's target (`missed`, the brick's, ADR 0078)
-// takes a mark, `data-miss`, the target for its icon and its words in `title` and `aria-label`: the cost, the time, or, for the stay, the band's time since; folded, the cost, and a target for a late time.
 import type { PlacedCard, TileAgent, TileFaces, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
 import type { AskReply } from "../../utils/receipt";
@@ -25,7 +13,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 const look = computed(() => tileActivity(a.value.word, tongue.value, props.placed.outcome));
 const { zone } = useFormat();
-const quotaReset = inject(QUOTA_RESET, ref(""));   // when the closed quota starts again, which the layout provides (a tile cut by it says when its handler resumes)
+const quotaReset = inject(QUOTA_RESET, ref(""));
 const label = computed(() => tileBand(a.value, props.state, tongue.value, props.quotaTurn));
 const message = computed(() => tileMessage(props.placed, props.now, tongue.value, { reset: quotaReset.value, zone: zone.value, turn: props.quotaTurn }));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));
@@ -35,15 +23,16 @@ const out = computed(() => tileOut(props.placed, tongue.value));
 const job = computed(() => a.value.jobs[0] ?? null);
 const jobText = computed(() => (job.value ? jobTimes(job.value, props.now, tongue.value) : ""));
 const jobLabel = computed(() => (job.value ? t("shell.job.pip", { id: job.value.id, times: jobText.value }) : ""));
-const question = computed(() => (a.value.word === "asks" ? props.placed.waiting[0] ?? null : null));   // who asks and what: the first line the Director can answer
+const question = computed(() => (a.value.word === "asks" ? props.placed.waiting[0] ?? null : null));
 const receipts = computed(() => (question.value ? [] : props.placed.answered.filter((r) => !receiptView(r, props.now).hidden)));
-// A page that says `steady` (TILE_STEADY: the board, card 532) does not let a drawn tile grow while it is open: a block the tile came without (its message, question, deposits, job, figures out of range) is not added, and comes with the next arrival; a text that changes in place stays live, its message on one line (`[data-steady]`, base.css), so that its height does not change.
+// A page that says `steady` (TILE_STEADY: the board) does not let a drawn tile grow while it is open: a block the tile came without (its message,
+// question, deposits, job, figures out of range) is not added, and comes with the next arrival; a text that changes in place stays live, its message
+// on one line (`[data-steady]`, base.css), so that its height does not change.
 const steady = inject(TILE_STEADY, ref(false));
 const stay = (live: () => boolean) => { const first = live(); return computed(() => live() && (!steady.value || first)); };
 const hasMessage = stay(() => !!message.value), hasQuestion = stay(() => !!question.value), hasDeposits = stay(() => a.value.deposited.length > 0), hasJob = stay(() => !!job.value), hasOut = stay(() => !!out.value);
 const crowded = computed(() => !!props.faces.handler || props.faces.others.length > 0 || props.faces.more.length > 0);
 const names = computed(() => props.faces.more.map((x) => x.name).join(", "));
-/** What a face says to a screen reader: who it opens, and its state, or that it is off the team. */
 const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: x.name }) : x.state ? t("shell.tile.agentTalkState", { name: x.name, state: x.state }) : t("shell.tile.agentTalk", { name: x.name }));
 </script>
 

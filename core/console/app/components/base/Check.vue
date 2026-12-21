@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// A checkbox and its label (slot). The component's attributes go to the box.
 defineOptions({ inheritAttrs: false });
 const checked = defineModel<boolean>({ required: true });
 </script>

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { emitConsoleEvent, onConsoleEvent, type ConsoleEvent } from "./useConsoleEvents.ts";
 
 const stops: (() => void)[] = [];
-afterEach(() => { while (stops.length) stops.pop()!(); });   // one process runs every file: no listener is left behind
+afterEach(() => { while (stops.length) stops.pop()!(); });
 const listen = (f: (e: ConsoleEvent) => void) => { stops.push(onConsoleEvent(f)); };
 
 const command: ConsoleEvent = { type: "command", id: "go.boards", via: "key" };

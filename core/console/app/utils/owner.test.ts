@@ -18,5 +18,5 @@ test("the Director is « Directeur », a mission its name without a link, an own
 test("a brick above that names its owners is asked, with the reference and the name the domain gave", () => {
   const owners: Owners = { card: (ref, name) => ({ icon: "i-x", label: `#${ref} ${name}`, to: `/cards/${ref}` }) };
   assert.deepEqual(ownerShown(owners, "card:89", "Repenser l'onglet", FR_TONGUE), { icon: "i-x", label: "#89 Repenser l'onglet", to: "/cards/89" });
-  assert.equal(ownerShown(owners, "board:main", "Main", FR_TONGUE).label, "Main");   // a kind nobody resolves falls back
+  assert.equal(ownerShown(owners, "board:main", "Main", FR_TONGUE).label, "Main");
 });

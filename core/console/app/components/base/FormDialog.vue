@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A form in a dialog: the button that opens it, the fields (default slot), the error, the button that sends it. The
-// component's attributes go to the button that opens it; with no `trigger`, there is none (the page opens the dialog itself). It sends nothing itself: it emits `submit`.
 defineOptions({ inheritAttrs: false });
 withDefaults(defineProps<{ title: string; trigger?: string; triggerIcon?: string; submit: string; busy?: boolean; error?: string; ready?: boolean }>(),
   { trigger: "", triggerIcon: "i-lucide-plus", busy: false, error: "", ready: true });

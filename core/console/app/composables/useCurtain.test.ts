@@ -69,7 +69,7 @@ test("localStorage that throws: the lake, no error", async () => {
     await read.unmount();
     nuxt.states.clear();
     const fed = await mountComposable(() => useCurtain({ scene: SCENE, language: "fr" }));
-    assert.equal(fed.result.value?.scene, SCENE);   // drawn from memory for this page, though nothing could be written
+    assert.equal(fed.result.value?.scene, SCENE);
     await fed.unmount();
   } finally { Object.defineProperty(globalThis, "localStorage", real); }
 });

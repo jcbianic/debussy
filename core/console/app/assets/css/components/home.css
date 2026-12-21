@@ -1,10 +1,7 @@
-/* The Home (pages/index.vue): the band (the light « Ça tourne ? », four counters, the quota), then « À traiter »: a group per board, a line per card that waits. Still: no
-   animation. A level is a tone of the palette (--sk-ok, --sk-warn, --sk-bad), « unknown » the neutral ink. */
 .home { container: home / inline-size; display: grid; gap: 20px; }
 .home__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 16px; align-items: start; }
 .home__side { display: grid; gap: 16px; min-width: 0; }
 
-/* The band: the light, four counters that filter, the quota and the place of « + Demande ». A level is a tone of the palette; the gauge is a bar of the level. */
 .band { display: grid; grid-template-columns: minmax(220px, 1fr) repeat(4, auto) auto auto; align-items: stretch; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .band__health { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-right: 1px solid var(--sk-line); color: inherit; font-size: 13.5px; text-decoration: none; min-width: 0; }
 .band__health b { font-weight: 500; text-wrap: pretty; }
@@ -30,8 +27,6 @@
 .band__gauge[data-level="bad"] { --sk-band-gauge: var(--sk-bad); }
 .band__demand:not(:empty) { display: flex; align-items: center; padding: 6px 12px; border-left: 1px solid var(--sk-line); }
 
-/* The band is one row while the column is wide; under 1100 px the counters, the quota and « + Demande » are the row and the light's sentence goes below; under 720 px it is tiles:
-   the four counters in a row, then the light, then the quota with « + Demande » (never alone on a row). */
 @container home (max-width: 1100px) {
   .band { grid-template-columns: repeat(4, minmax(0, 1fr)) auto auto; }
   .band__health { grid-column: 1 / -1; order: 2; border-top: 1px solid var(--sk-line); border-right: 0; }
@@ -85,7 +80,6 @@
 .home-row--answer { align-items: center; }
 .home-row--answer .receipt { flex: 1 1 260px; }
 
-/* « Boards » : une ligne de chiffres par board de travail ; la main déplie ses cartes en attente. */
 .home-boards { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); container: boards / inline-size; }
 .home-boards__head { padding: 10px 14px; border-bottom: 1px solid var(--sk-line); }
 .home-boards__head h2 { margin: 0; font: var(--sk-title-weight) 17px/1.2 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); }
@@ -112,7 +106,6 @@
 .home-boards__legend span { display: inline-flex; align-items: center; gap: 4px; }
 @container boards (max-width: 400px) { .home-board__stat { min-width: 28px; padding: 2px; } }
 
-/* « Fils » : les conversations hors board, une ligne de 44 px chacune, liseré selon l'état. */
 .threads { container: threads / inline-size; min-width: 0; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .threads__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
 .threads__head h2 { margin: 0 6px 0 0; font: var(--sk-title-weight) 17px/1.2 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); }
@@ -127,12 +120,11 @@
 .thread:first-child { border-top: 0; }
 .thread[data-state="director"] { box-shadow: inset 3px 0 0 var(--sk-human); }
 .thread[data-state="failed"] { box-shadow: inset 3px 0 0 var(--sk-bad); }
-/* In a group of « À toi » (card 563) every row is the Director's: no border to tell them, the gesture's icon does. */
 .thread[data-grouped] { box-shadow: none; }
 .thread__go { position: relative; z-index: 1; flex: none; padding: 0 6px; border: 0; background: none; color: var(--sk-human); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .thread__go:hover { text-decoration: underline; }
 .thread__why { flex: 0 1 28ch; min-width: 0; overflow: hidden; color: var(--sk-bad); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.thread .question[data-compact]:has(.question__cancel) .question__text { display: block; -webkit-line-clamp: unset; overflow: visible; }   /* « Répondre » pressed: the question whole */
+.thread .question[data-compact]:has(.question__cancel) .question__text { display: block; -webkit-line-clamp: unset; overflow: visible; }
 .thread__line { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 12px; }
 .thread:hover .thread__line { background: color-mix(in oklab, var(--sk-sunk) 55%, transparent); }
 .thread__state, .thread__type { display: inline-grid; place-items: center; flex: none; width: 18px; color: var(--sk-ink2); }
@@ -143,7 +135,7 @@
 .thread__main { display: flex; flex: 1 1 auto; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .thread__agent { flex: none; color: var(--sk-ink2); font-size: 13px; }
 .thread__open { all: unset; overflow: hidden; cursor: pointer; font-size: 14px; font-weight: 500; text-overflow: ellipsis; }
-.thread__open::after { content: ""; position: absolute; inset: 0; }   /* the whole row opens the thread */
+.thread__open::after { content: ""; position: absolute; inset: 0; }
 .thread__open:focus-visible { outline: none; }
 .thread:has(.thread__open:focus-visible) { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
 .thread[data-state="closed"] .thread__open, .thread[data-state="closed"] .thread__agent, .thread[data-state="idle"] .thread__open { color: var(--sk-ink3); font-weight: 400; }
@@ -159,7 +151,7 @@
 .thread__place span { overflow: hidden; text-overflow: ellipsis; }
 .thread__age { flex: none; min-width: 44px; color: var(--sk-ink2); font: 12px var(--sk-font-mono); text-align: right; }
 .thread__late { display: inline-grid; flex: none; margin-right: -4px; color: var(--sk-bad); }
-.thread__menu { position: relative; z-index: 1; flex: none; }   /* above the row's own click (.thread__open::after) */
+.thread__menu { position: relative; z-index: 1; flex: none; }
 .thread__menu .icon-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; }
 .thread__menu .icon-btn:hover, .thread__menu .icon-btn[aria-expanded="true"] { border-color: var(--sk-line2); background: var(--sk-raised); color: var(--sk-ink); }
 .thread__menu .menu { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; display: grid; min-width: 210px; padding: 4px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: var(--sk-elevation); }
@@ -180,15 +172,13 @@
 .threads__ghost:first-child { border-top: 0; }
 .threads__ghost i { display: block; width: 18px; height: 10px; border-radius: 99px; background: var(--sk-sunk); }
 
-/* Under 880 px the boards go under the threads. */
 @container home (max-width: 880px) { .home__body { grid-template-columns: minmax(0, 1fr); } }
-/* A thread is two rows when its panel is under 720 px: the state, the type, the title and the menu above; the agent, the stage, the place and the age below, the age in a column on the right. */
 @container threads (max-width: 720px) {
   .thread__line { flex-wrap: wrap; align-items: flex-start; gap: 3px 8px; padding: 9px 8px 9px 12px; }
-  .thread__line::before { content: ""; order: 5; flex: 0 0 100%; height: 0; }   /* the end of row 1 */
-  .thread__line::after { content: ""; order: 6; flex: 0 0 44px; height: 0; }   /* row 2 starts under the title */
+  .thread__line::before { content: ""; order: 5; flex: 0 0 100%; height: 0; }
+  .thread__line::after { content: ""; order: 6; flex: 0 0 44px; height: 0; }
   .thread__state, .thread__type { order: 1; height: 20px; }
-  .thread__main { display: contents; }   /* the title goes up in the line, the agent down into row 2 */
+  .thread__main { display: contents; }
   .thread__open { order: 3; display: -webkit-box; flex: 1 1 0; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; white-space: normal; }
   .thread__menu { order: 4; margin: -4px 0; }
   .thread__agent { order: 7; font-size: 12px; line-height: 18px; }
@@ -200,7 +190,6 @@
   .thread__late + .thread__age { margin-left: 0; }
 }
 
-/* « À toi » by board (card 563): a group is a section of the panel, its header a button of 40 px (44 at the finger) on a sunk ground, a rule between the groups. */
 .hand-group { border-top: 1px solid var(--sk-line); }
 .hand-group:first-of-type { border-top: 0; }
 .hand-group__head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; background: var(--sk-sunk); color: var(--sk-ink); font: 600 13.5px var(--sk-font-ui); text-align: left; cursor: pointer; }
@@ -214,7 +203,6 @@
 @media (pointer: coarse) { .hand-group__head { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .hand-group__chevron { transition: none; } }
 
-/* A thread a request just made: tinted once, then left to rest (reduced motion: tinted, still). */
 .thread[data-fresh] { animation: thread-fresh 1.8s ease-out 1; }
 @keyframes thread-fresh { from { background: color-mix(in oklab, var(--sk-accent) 22%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .thread[data-fresh] { animation: none; background: color-mix(in oklab, var(--sk-accent) 12%, transparent); } }

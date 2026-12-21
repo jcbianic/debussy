@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// « Fils »: the conversations held off the boards, the learnings and the requests of the post boards, as the Home orders them (`homeThreadView`: yours first, then what failed, what works, what waits, what rests, what
-// is closed). A segmented filter by state (the band's counters are its shortcuts) and a toggle per type; the foot counts the threads closed for more than 24 h, which
-// « Clos » shows over 7 days. A source that failed says so, one notice each, and the others are shown as usual: a missing line is never taken for « nothing ». The gestures of a row (`ThreadAct`) go up as they are. Presenter: the view, the scope, the types kept, the notices, the composer asked and the pull requests read come from the Home.
 import type { HomeHandGroup as HandGroupData, HomeRead, HomeScope, HomeSource, HomeThread, HomeThreadView, ThreadAct, ThreadType } from "~/utils/home";
 
 const props = withDefaults(defineProps<{ view: HomeThreadView; scope: HomeScope; types: readonly ThreadType[]; read: HomeRead; hand?: readonly HandGroupData[] | null; folded?: readonly string[]; notices?: readonly HomeSource[]; composing?: string; fresh?: { session: string; card: number } | null; pulls?: Readonly<Record<number, string>>; busy?: boolean; failure?: string }>(), { hand: null, folded: () => [], notices: () => [], composing: "", fresh: null, pulls: () => ({}), busy: false, failure: "" });

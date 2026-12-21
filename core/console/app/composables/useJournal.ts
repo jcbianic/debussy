@@ -1,28 +1,18 @@
-// A journal read at a scope (`card:12`, `board:debussy`, `*`, ADR 0070): the page the gateway gives first (the last day that has lines),
-// older ones on demand (`before` the oldest place held, 500 lines at most each, no cap on all of them), and, to stay fresh, only what is
-// newer (`after` the newest place held). A card's page asks for the newer lines when the card's journal grew (`changed`); a board's page
-// and the instance's ask on every tick of the polling (`poll`). A change of scope, of state, of the kinds kept (`kinds`: none, all of them) or of whose lines starts again from the first
-// page. Beside the lines it holds the scope's digest (`digest`: the glance and the waits, T3b), whatever the state and whose lines: read at
-// the start, and again only when a page of newer lines brought places. `goTo(day)` brings a UTC day into the lines (its page, and the days
-// between it and what is held) and scrolls to it; `rhythmOpen` is false on a narrow screen. `shown` says when it is drawn (a fold opened, a tab
-// chosen): until then it reads nothing, its digest neither, and polls nothing; a board's journal is up to 500 lines a day, dear to draw. It reads through the shell's gateway, as `useMentions` does, and calls no brick's composable.
 import type { JournalDigest, JournalPage, JournalScope, JournalWho } from "~/utils/journal";
 
 export function useJournal(scope: () => JournalScope, o: { state?: () => string | undefined; kinds?: () => readonly string[] | undefined; changed?: () => unknown; poll?: boolean; shown?: () => boolean } = {}) {
   const tongue = useTongue();
-  const gateway = useGateway();   // with the Director's session (ADR 0027)
+  const gateway = useGateway();
   const who = ref<JournalWho>("all");
   const state = () => o.state?.() ?? "";
   const kinds = () => o.kinds?.() ?? [];
   const shown = () => o.shown?.() ?? true;
-  // Hidden, a key of its own that reads nothing: once shown, the key moves and the first page is read.
   const key = () => (shown() ? `journal-${scope()}-${state()}-${kinds().join(",")}-${who.value}` : `journal-${scope()}-hidden`);
   const read = usePolledRead<JournalPage | null>(
     key,
     () => (shown() ? gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, {}, state(), kinds()) }) : Promise.resolve(null)),
     { when: () => false },   // the first page is not read again: what is newer comes by `after`
   );
-  // The glance reads the scope alone: no state, no person; what is newer than it asks for it again (`refreshNewer`).
   const digestRead = usePolledRead<JournalDigest | null>(
     () => (shown() ? `journal-digest-${scope()}` : `journal-digest-${scope()}-hidden`),
     () => (shown() ? gateway<JournalDigest>("/api/journal/digest", { query: { scope: scope() } }) : Promise.resolve(null)),
@@ -30,9 +20,9 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
   );
   const rhythmOpen = ref(true);
   onMounted(() => { if (window.matchMedia?.("(max-width: 639px)").matches) rhythmOpen.value = false; });
-  const olders = ref<JournalPage[]>([]);   // the pages asked for after the first, oldest last
-  const newers = ref<JournalPage[]>([]);   // what came since, oldest first
-  const olderMore = ref<boolean | null>(null);   // whether older lines remain, once an older page said it; before, the first page's say
+  const olders = ref<JournalPage[]>([]);
+  const newers = ref<JournalPage[]>([]);
+  const olderMore = ref<boolean | null>(null);
   const asking = ref(false);
   const failed = ref("");
   watch(key, () => { olders.value = []; newers.value = []; olderMore.value = null; failed.value = ""; });
@@ -53,7 +43,6 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
     }
   }
 
-  /** One more page of older lines: before the oldest place held. */
   async function older() {
     const oldest = lines.value[0]?.id;
     if (!oldest || asking.value) return;
@@ -90,9 +79,8 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
   }
 
   let refreshing = false;
-  /** What is newer than the newest place held, asked again while a page says more remains; with no line held, the first page again. */
   async function refreshNewer() {
-    if (refreshing || !shown()) return;   // hidden, nothing is asked: once shown, its key reads the first page
+    if (refreshing || !shown()) return;
     refreshing = true;
     let grew = false;
     try {

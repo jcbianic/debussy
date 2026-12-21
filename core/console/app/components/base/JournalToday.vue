@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The glance of a journal's scope for one UTC day (« Aujourd'hui »), read from the digest alone, whatever the page's filters: how many
-// cards changed state, which were judged (green or sent back), which were delivered or closed, and what waits for the Director now
-// (pink; with today's waits and the longest). Each number is a link where the page says (`ownerTo`, an owner's address to a path; none:
-// the number alone). Nothing is read or written here.
 import type { JournalDigest, JournalOwnerRef } from "~/utils/journal";
 
 const props = defineProps<{ digest: JournalDigest; day: string; now: number; ownerTo?: (owner: string) => string }>();
@@ -10,7 +6,6 @@ const { t } = useI18n();
 const tongue = useTongue();
 const today = computed(() => journalToday(props.digest, props.day));
 const { zone } = useFormat();
-/** What an owner is called in a chip: a card by its number, anything else by its name. */
 const chip = (o: JournalOwnerRef) => (o.owner.startsWith("card:") ? t("shell.journal.cardRef", { id: o.owner.slice(5) }) : o.name || o.owner.split(":").slice(1).join(":"));
 const since = (iso: string) => journalDuration(Math.max(0, (props.now - Date.parse(iso)) / 1000), tongue.value);
 </script>

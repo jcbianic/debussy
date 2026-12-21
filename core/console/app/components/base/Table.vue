@@ -1,8 +1,4 @@
 <script setup lang="ts" generic="R">
-// A table: columns, a row per item. Each cell is filled by its column's `cell-<id>` slot (failing that, the raw value of the field of the same
-// name). `rowAttrs` sets attributes on each row (data-test, a state for the theme); the component's attributes go to the <table>. A column that
-// sorts (`sort`) has a clickable header that emits `sort`, and shows the current order (`sort` as a prop); `hint` explains a column's header, on hover, and `note` is a few words under it; `selectable` makes the rows clickable:
-// a click emits `select` (a button or a link in a cell stops its own).
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
   rows: readonly R[]; columns: readonly TableColumn[]; rowKey: (row: R) => string | number; rowAttrs?: (row: R) => Record<string, unknown>;

@@ -135,7 +135,7 @@ test("it reads the digest of its scope at the start, with no filter: the glance 
   await settle();
   result.who.value = "director";
   await settle();
-  assert.equal(digests().length, 1);   // neither a state nor a person's lines reads the glance again
+  assert.equal(digests().length, 1);
   await unmount();
 });
 
@@ -151,7 +151,7 @@ test("the digest is read again only when a page of newer lines brings places, ne
   gateway.on("GET /api/journal/digest", { ...DIGEST, waiting_now: [{ owner: "card:1", owner_name: "T", since: "2026-11-09T10:00:00Z", what: [] }] });
   await tick(2000);
   assert.equal(digests().length, 2);
-  assert.equal(result.digest.value!.waiting_now.length, 1);   // the bar follows without a reload
+  assert.equal(result.digest.value!.waiting_now.length, 1);
   gateway.on("GET /api/journal", page([]));
   await tick(2000);
   assert.equal(digests().length, 2);
@@ -178,11 +178,11 @@ test("a day asked for that is not held is read by `day`, with the days between i
     ? { lines: [line(2, { at: "2026-11-06T09:00:00Z" }), line(3, { at: "2026-11-06T10:00:00Z" })], more: true, day: "2026-11-06" }
     : { lines: [line(4, { at: "2026-11-07T09:00:00Z" }), line(5, { at: "2026-11-08T09:00:00Z" })], more: false, day: "" }));
   await result.goTo("2026-11-06");
-  assert.deepEqual(ids(result), [2, 3, 4, 5, 10]);   // no day missing between the day and the first page
+  assert.deepEqual(ids(result), [2, 3, 4, 5, 10]);
   assert.deepEqual(asked().slice(1), [{ scope: "board:b", day: "2026-11-06" }, { scope: "board:b", after: 3 }]);
   await result.goTo("2026-11-09");
   await result.goTo("2026-11-06");
-  assert.equal(asked().length, 3);   // held: nothing more is asked
+  assert.equal(asked().length, 3);
   await unmount();
 });
 

@@ -26,7 +26,7 @@ test("423:C2 the place counts from 1 and the ends have no way further", () => {
 test("423:C3 423:C8 a thread that changes state, and so its rank in the list, keeps its place in the suite", () => {
   const [a, b, c] = [th("a"), th("b"), th("c")];
   const pile = pileOpen([a, b, c], "a");
-  const after = known(a, th("b", { state: "agent" }), c);   // b was answered: it would now sort below c
+  const after = known(a, th("b", { state: "agent" }), c);
   assert.deepEqual(pileSuite(pile, after), ["a", "b", "c"]);
 });
 

@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The rhythm of a journal's scope, a row per UTC day of the digest (the newest first): the 24 hours as cells, the day's volume (its facts
-// beside its traces) and its facts. A click on a day with lines says which (`day`); the page loads it. Read from the digest alone, whatever the
-// page's filters. It folds under its title; `open` is the page's (folded on a narrow screen). Nothing is read or written here.
 import type { JournalDigest } from "~/utils/journal";
 
 const props = defineProps<{ digest: JournalDigest; now: number }>();

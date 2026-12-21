@@ -1,19 +1,11 @@
 <script setup lang="ts">
-// « À traiter »: what waits for the Director, in two parts the domain computed: the cards that ask an answer or await a verdict (or whose handler was stopped for a missing tool, its reason on its line), set out by
-// board (the board's name and tint, how many of its cards wait), the longest wait first, and what the instance says waits (its attention).
-// Each line leads to where the gesture is made; a gesture with a stake (restart, update) stays on its page. A source that failed says so
-// and never reads as « nothing waits ». The one exception is the closed quota (ADR 0094): its line carries the gesture of the moment, « Relancer maintenant »
-// (a probe that costs next to nothing), beside the way to the quota; it asks the Home to relaunch (`relaunch`) and says what the last try found (`refusedAt`).
-// Presenter: the groups, the reads and the clock come from the Home.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { HomeGroup, HomeRead } from "~/utils/home";
 import type { AskReply } from "~/utils/receipt";
 
 const props = withDefaults(defineProps<{ groups: readonly HomeGroup[]; items: readonly Schemas["Attention"][]; cards: HomeRead; attention: HomeRead; now: number; relaunching?: boolean; refusedAt?: string; answered?: readonly Schemas["AnsweredCard"][]; answering?: boolean }>(), { relaunching: false, refusedAt: "", answered: () => [], answering: false });
 const emit = defineEmits<{ relaunch: []; reply: [card: number, reply: AskReply]; retell: [card: number, line: number] }>();
-// A card that asks with its question (`waiting`, the lines the Director can answer) draws it to be answered in place, with « voir #N » to its page; one without leads to its page as a whole.
 const questioned = (a: Schemas["AwaitingCard"]) => a.word === "asks" && a.waiting.length > 0;
-/** The answers given, minus the resumed ones past their `until` ("Tes réponses" keeps a lost answer, and a resumed one for five minutes). */
 const shown = computed(() => props.answered.filter((a) => !receiptView(a.receipt, props.now).hidden));
 const attentionTo = (a: Schemas["Attention"]) => (a.act === "open" && a.session ? sessionPath({ id: a.session }) : "/instance");
 const { t } = useI18n();

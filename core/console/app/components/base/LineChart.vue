@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// A history drawn as lines, from `min` (0) to `max` (100 unless said otherwise, with the gridlines `grid`), over the whole span from `start` to `end`, so a silence at either end stays empty. A series
-// is a line in pieces never joined to one another (where nothing was read, where it started again); a lone point is a dot. Its hue
-// comes from the brick's CSS, through `data-series`; its legend says what it is, then `unit`. `label` names the chart for a screen reader.
-// A `band` (low, high) is laid under the lines. A point may carry an `id` (it is then a dot one focuses, whose Enter or click emits `pick(id)`), a `label` (what hovering it says)
-// and `hollow` (an empty dot, off the line: it is not of the same kind as the others). A value beyond [min, max] rests at the edge, marked when its point has an id (ADR 0104 D1, card 261).
 type Point = { t: number; v: number; id?: number | string; label?: string; hollow?: boolean };
 const props = defineProps<{
   start: string;

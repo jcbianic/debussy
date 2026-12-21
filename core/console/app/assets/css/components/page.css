@@ -1,29 +1,15 @@
-/* The page (AppPage): it takes the whole main column, on a wide screen too; its header (BasePageHeader: title, meta, actions). */
-/* No scroll anchoring on a page: the header turning compact moves the content up, and the browser, which holds the content still by
-   scrolling with it, would bring the sentinel back into view, unfold the header, and so on (e2e: « a card's header turns compact… »).
-   Its cost: where content grows above what the reader looks at (a thread that lengthens upward, a list that reloads), the view no longer
-   holds still by itself; a page that needs it holds it itself. It is on the whole page: the content that moves is the whole page's, and
-   there is no node to spare that the browser would not pick as its anchor instead. */
-.page { --sk-bleed-l: 28px; --sk-bleed-r: 28px; padding: 24px 28px var(--sk-fab-clear); overflow-anchor: none; }  /* the side padding, which a compact header and a `.page-dock` bleed over */
+/* No scroll anchoring on a page: the header turning compact moves the content up, and the browser, which holds the content still by scrolling with it, would bring the sentinel back into view, unfold the header, and so on (e2e: « a card's header turns compact… »). */
+.page { --sk-bleed-l: 28px; --sk-bleed-r: 28px; padding: 24px 28px var(--sk-fab-clear); overflow-anchor: none; }
 
-/* The title keeps at least 240 px: where the actions would squeeze it (a phone), they go under it. */
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .page-head__main { flex: 1 1 240px; min-width: 0; }
 .page-head__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; flex: none; max-width: 100%; }
 .page__sentinel { height: 1px; margin-bottom: -1px; pointer-events: none; }
-/* The header keeps under the shell's bar, on an opaque ground (`--sk-docked`: a skin of glass would let what scrolls show through). Past
-   the sentinel (AppPage: `data-compact`) it is compact: the title on one line with its lead, the meta out of sight but still read by a
-   screen reader, the actions kept on that line. A focus or a scroll to an element clears the bar and the compact header (`scroll-padding-top`:
-   `--sk-dock-compact`, topbar.css). The rail sits in the next column, so it does not depend on the header's height.
-   Compact, the header docks to the bar with no gap: at `--sk-bar-h`, across the whole column (it bleeds over the page's side padding, `--sk-bleed-l`
-   and `--sk-bleed-r`; not over the rail's side, where the gutter between them stays), square, a rule under it instead of a shadow, `--sk-head-h` tall.
-   A second header of any page sticks under it by wearing `.page-dock` (below): it needs nothing else. */
+/* The header keeps under the shell's bar, on an opaque ground (`--sk-docked`: a skin of glass would let what scrolls show through). Past the sentinel (AppPage: `data-compact`) it is compact: the title on one line with its lead, the meta out of sight but still read by a screen reader, the actions kept on that line. A focus or a scroll to an element clears the bar and the compact header (`scroll-padding-top`: `--sk-dock-compact`, topbar.css). */
 html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page .page-head { position: sticky; top: var(--sk-dock); z-index: 10; margin: 0 0 20px; padding: 12px 16px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-docked); box-shadow: var(--sk-elevation); transition: padding .18s cubic-bezier(.2, .8, .2, 1), margin .18s cubic-bezier(.2, .8, .2, 1); }
 .page-head__lead { display: none; }
 .page[data-compact] .page-head { top: var(--sk-bar-h); flex-wrap: nowrap; align-items: center; box-sizing: border-box; min-height: var(--sk-head-h); margin: 0 calc(-1 * var(--sk-bleed-r)) 12px calc(-1 * var(--sk-bleed-l)); padding: 6px max(var(--sk-bleed-r), 16px) 6px var(--sk-bleed-l); border-width: 0 0 var(--sk-stroke); border-radius: 0; box-shadow: none; }
-/* A second header that sticks under the compact one, on any page: `class="page-dock"` on an element of the page's content. It docks at `--sk-dock-compact`,
-   on the opaque ground, and, the page compact, bleeds over the page's side padding like the header (what it stacks under it uses `--sk-dock-compact` plus its own height). */
 .page-dock { position: sticky; top: var(--sk-dock-compact); z-index: 9; background: var(--sk-docked); }
 .page[data-compact] .page-dock { margin-inline: calc(-1 * var(--sk-bleed-l)) calc(-1 * var(--sk-bleed-r)); padding-inline: var(--sk-bleed-l) var(--sk-bleed-r); }
 .page[data-compact] .page-head__main { flex-basis: 0; }
@@ -31,9 +17,6 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-compact] .page-head__main > :not(.page-title, :focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page[data-compact] .page-title { overflow: hidden; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .page[data-compact] .page-head__lead { display: inline-block; margin-right: 8px; vertical-align: -2px; color: var(--sk-ink2); }
-/* `head="line"` (AppPage): the compact header from the first render, with only what differs from it. The meta stays in view on the line, beside the title, and
-   only the title gives way; the actions are never scrolled aside (the page degrades them, by a container query on the header, which this makes the
-   container); the header touches the bar and what comes after it. The rail keeps its own top (`padding-top` was the page's, shared with it). */
 .page[data-head="line"], .page[data-head="line"][data-rail] { padding-top: 0; }   /* the rail's own rule (below) would give it 16px back */
 .page[data-head="line"] .page-head { container-type: inline-size; margin-bottom: 0; }
 .page[data-head="line"] .page-head__main { display: flex; flex-basis: 0; align-items: center; gap: 4px 12px; }
@@ -50,16 +33,12 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .page[data-head="line"] .page-head__actions { flex: 0 1 auto; min-width: 0; max-width: 44%; overflow-x: auto; scrollbar-width: none; }
   .page[data-head="line"] .page-head__main > .meta > :not(:first-child) { display: none; }
 }
-/* A header with tools (`tools` slot) has two levels: the title and the actions, then, in `.page-head__below` and full width, the description and the
-   tools. Compact, it keeps its first level only (the page puts what must stay there, `.page-head__compact`, which shows only then); its actions do not
-   scroll sideways, a menu opens out of them. */
 .page-head[data-tools] { row-gap: 10px; }
 .page-head[data-tools] .page-head__actions { gap: 8px; }
 .page-head__below { display: flex; flex: 1 1 100%; flex-direction: column; gap: 10px; min-width: 0; }
 .page-head__tools { padding-top: 10px; border-top: 1px solid var(--sk-line); }
 .page-head .page-head__compact { display: none; }
 .page[data-compact] .page-head[data-tools]:not([data-tools="kept"]) .page-head__below { display: none; }
-/* `keepTools` (`data-tools="kept"`): the compact header keeps its tools, under the first level, and drops all else of the second (the description). */
 .page[data-compact] .page-head[data-tools="kept"] .page-head__below { display: flex; }
 .page[data-compact] .page-head[data-tools="kept"] .page-head__below > :not(.page-head__tools) { display: none; }
 .page[data-compact] .page-head[data-tools] .page-head__actions { max-width: none; overflow: visible; }
@@ -67,12 +46,10 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 @media (prefers-reduced-motion: reduce) { .page .page-head { transition: none; } }
 .page-title { margin: 0; font: var(--sk-title-weight) var(--sk-title-size)/1.15 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); text-transform: var(--sk-title-case); overflow-wrap: anywhere; }
 
-/* A page that has a rail: it moves up, and its rail goes right with the title; folded, it becomes a gutter that keeps only its button
-   and an icon per section (AppPageRail), and gives its width back to the content; under 1100 px, a panel that slides in from the right. */
 .page[data-rail] { --sk-rail: 320px; --sk-bleed-r: 0px; display: grid; grid-template-columns: minmax(0, 1fr) var(--sk-rail); gap: 0; align-items: start; padding-top: 16px; padding-bottom: var(--sk-fab-clear); }
-.page[data-rail-wide] { --sk-rail: 480px; }   /* AppPage `railWide`: a rail for reading long (a conversation); the one place of the number besides utils/rail.ts */
+.page[data-rail-wide] { --sk-rail: 480px; }
 .page__main { min-width: 0; }
-.page[data-rail] .page__main { padding-right: 24px; }   /* the gap the rail's column used to have: the rule is the rail's own, from the bar to the foot */
+.page[data-rail] .page__main { padding-right: 24px; }
 .page__rail { position: sticky; top: var(--sk-bar-h); min-height: calc(100dvh - var(--sk-bar-h)); max-height: calc(100dvh - var(--sk-bar-h)); overflow-y: auto; padding: 0 14px var(--sk-fab-clear); border-left: var(--sk-stroke) solid var(--sk-line); background: var(--sk-ground); }
 .page__rail-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: flex-end; box-sizing: border-box; height: var(--sk-head-h); margin: 0 -14px 8px; padding: 0 8px; border-bottom: var(--sk-stroke) solid var(--sk-line); background: var(--sk-docked); }
 .page__close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
@@ -82,17 +59,16 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .page[data-rail][data-folded] { grid-template-columns: minmax(0, 1fr) 48px; }
   .page[data-folded] .page__rail { padding: 0; overflow: hidden auto; scrollbar-width: none; }
   .page[data-folded] .page__rail > :not(.page__rail-head, .page__gutter, .page__peek), .page[data-folded] .page__rail-head b { display: none; }
-  .page[data-folded] .page__rail-head { justify-content: center; margin: 0; padding: 0; }   /* the same head as the unfolded rail's: same height, same rule */
+  .page[data-folded] .page__rail-head { justify-content: center; margin: 0; padding: 0; }
   .page[data-folded] .page__gutter { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; }
   .page[data-folded] .page__gutter:empty { display: none; }
   .page[data-folded] .page__gutter .page__close { position: relative; width: 36px; height: 36px; border-radius: 10px; color: var(--sk-ink2); }
   .page[data-folded] .page__gutter .page__close:hover { color: var(--sk-ink); }
-  .page[data-folded] .page__gutter .page__close[data-active] { background: var(--sk-raised); color: var(--sk-accent); box-shadow: inset -2px 0 0 var(--sk-accent); }   /* the stroke on the popover's side */
+  .page[data-folded] .page__gutter .page__close[data-active] { background: var(--sk-raised); color: var(--sk-accent); box-shadow: inset -2px 0 0 var(--sk-accent); }
   .page__dot { position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--sk-accent); box-shadow: 0 0 0 2px var(--sk-docked); }
   .page__dot[data-kind="awaits"] { background: var(--sk-human); }
   .page__tally { position: absolute; top: 0; right: 0; min-width: 16px; padding: 0 4px; border-radius: var(--sk-round); background: var(--sk-warn); box-shadow: 0 0 0 2px var(--sk-docked); color: var(--sk-tint-on); font: 600 10px/16px var(--sk-font-mono); text-align: center; }
 }
-/* The popover: one section alone, opened from the gutter (AppPageRail; in the top layer, so out of the rail's overflow and the sticky header; its place is set by script). */
 .page__peek { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: min(var(--sk-rail), 100vw - 24px); padding: 0 14px 12px; overflow-y: auto; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); color: var(--sk-ink); box-shadow: var(--sk-elevation), 0 18px 44px -16px var(--sk-cast); }
 .page__peek:popover-open { opacity: 1; translate: 0; transition: opacity .14s cubic-bezier(.2, .8, .2, 1), translate .14s cubic-bezier(.2, .8, .2, 1), overlay .14s allow-discrete, display .14s allow-discrete; }
 @starting-style { .page__peek:popover-open { opacity: 0; translate: 6px 0; } }
@@ -110,9 +86,7 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .page__rail[data-drawer] { transform: none; visibility: visible; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
 }
 
-/* A page that arrives from another of its kind (AppPage `move`, read from the card's route): its header and content enter by the right with the tokens `--sk-move*`,
-   through `@starting-style`; the old page left at once. `clip`, not `hidden`, holds the sideways overflow: `hidden` would make the page a scroll container
-   and break the sticky header. The rail only fades in, and only where it is a column: under 1100 px it is a fixed drawer, and nothing on `.page` may carry a transform. */
+/* A page that arrives from another of its kind (AppPage `move`, read from the card's route): its header and content enter by the right with the tokens `--sk-move*`, through `@starting-style`; the old page left at once. `clip`, not `hidden`, holds the sideways overflow: `hidden` would make the page a scroll container and break the sticky header. */
 .page[data-move] { overflow-x: clip; }
 .page[data-move] > .page__main { transition: translate var(--sk-move) var(--sk-move-ease), opacity var(--sk-move-fade) linear; }
 @starting-style { .page[data-move] > .page__main { translate: var(--sk-move-by) 0; opacity: 0; } }
@@ -122,11 +96,9 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   @starting-style { .page[data-move] > .page__rail { opacity: 0; } }
 }
 @media (prefers-reduced-motion: reduce) { @starting-style { .page[data-move] > .page__main { translate: none; } } }
-/* A header that keeps its tools (the Library's bar), on a phone: its first level shares a line (the actions beside the title when they fit), its meta is
-   left for the wider screens, and its gaps are tight: title, tabs and band under 200 px. */
 @media (max-width: 640px) {
   .page-head[data-tools="kept"] { padding-block: 8px; gap: 6px 8px; }
-  .page-head[data-tools="kept"] .page-head__main { flex: 1 0 auto; }   /* the title stays whole: the actions go below when they do not fit beside it */
+  .page-head[data-tools="kept"] .page-head__main { flex: 1 0 auto; }
   .page:not([data-compact]) .page-head[data-tools="kept"] .page-title { font-size: 22px; }
   .page-head[data-tools="kept"] .page-head__main > .meta { display: none; }
   .page-head[data-tools="kept"] .page-head__tools { padding-top: 6px; }

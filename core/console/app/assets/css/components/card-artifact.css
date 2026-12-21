@@ -1,14 +1,8 @@
-/* What a card's pieces are read and answered with: the demands of its rail, a questionnaire one question at a time, the review of the
-   diff, the page of a version, a text drawn as a review draws a file, and the threads of a review. After card-timeline.css, before
-   card-relations.css: the order is the cascade's. */
-/* CardRail's demands: what the Director asked for, a line each; one still missing is marked. */
 .card-demands { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12.5px; color: var(--sk-ink2); }
 .card-demands li[data-missing] { color: var(--sk-ink); font-weight: 600; }
 
-/* CardQuestionnaire: one question at a time, its progress, the steps, the recap before the send. */
 .card-questions__progress { margin: 0; color: var(--sk-ink2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .card-steps { display: flex; gap: 8px; }
-/* The looks CardQuestionSteps takes on request (`list`, `column`): the options as radios, the questions listed beside the card. Plain, both are invisible wrappers. */
 .card-stepper, .card-stepper__main { display: contents; }
 .card-opts { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .card-opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; min-height: 44px; padding: 10px 11px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-surface); cursor: pointer; line-height: 1.35; }
@@ -37,21 +31,17 @@
 .card-recap li span { display: block; color: var(--sk-ink2); font-size: 13px; }
 .card-recap li[data-open] span { color: var(--sk-human); }
 
-/* The review of the diff: the margin's « + », the field under a line, the notes, the queue. */
 .card-changed__badge { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--sk-accent); color: var(--sk-on-accent); font-size: 11px; line-height: 18px; text-align: center; }
 .diff__gut { display: flex; align-items: center; justify-content: center; }
 .card-diff__add { visibility: hidden; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; line-height: 1; cursor: pointer; touch-action: none; }
 .diff--rows [data-kind]:hover .card-diff__add, .card-diff__add:focus-visible, .diff--rows :is([data-range="first"], [data-range="last"], [data-range="only"]) .card-diff__add { visibility: visible; }
 @media (hover: none) { .card-diff__add { visibility: visible; } }
-/* The anchor (`data-anchor`, the walkthrough's block) and the selection (`data-range`, the lines being commented) are two marks that compose on one row: each writes its own shadow, the row stacks them.
-   The anchor is a 2px frame in the ink and no tint: each row keeps its own ground (add, del, context). The selection fills the margin with the accent (the « + » and the numbers) and adds a 2px frame
-   inside the anchor's: the code keeps its ground. The edges: the top on the first row, the bottom on the last, no line between the rows. */
+/* The anchor (`data-anchor`, the walkthrough's block) and the selection (`data-range`, the lines being commented) are two marks that compose on one row: each writes its own shadow, the row stacks them. The anchor is a 2px frame in the ink and no tint: each row keeps its own ground (add, del, context). The selection fills the margin with the accent (the « + » and the numbers) and adds a 2px frame inside the anchor's: the code keeps its ground. */
 .diff--rows :is([data-anchor], [data-range]) { box-shadow: var(--sk-anchor-frame, 0 0 transparent), var(--sk-range-frame, 0 0 transparent); }
 .diff--rows [data-anchor] { --sk-anchor-side: 2px; --sk-anchor-frame: inset 2px 0 0 var(--sk-ink3), inset -2px 0 0 var(--sk-ink3); }
 .diff--rows [data-anchor="first"] { --sk-anchor-top: 2px; --sk-anchor-frame: inset 2px 0 0 var(--sk-ink3), inset -2px 0 0 var(--sk-ink3), inset 0 2px 0 var(--sk-ink3); }
 .diff--rows [data-anchor="last"] { --sk-anchor-bottom: 2px; --sk-anchor-frame: inset 2px 0 0 var(--sk-ink3), inset -2px 0 0 var(--sk-ink3), inset 0 -2px 0 var(--sk-ink3); }
 .diff--rows [data-anchor="only"] { --sk-anchor-top: 2px; --sk-anchor-bottom: 2px; --sk-anchor-frame: inset 2px 0 0 var(--sk-ink3), inset -2px 0 0 var(--sk-ink3), inset 0 2px 0 var(--sk-ink3), inset 0 -2px 0 var(--sk-ink3); }
-/* The margin alone is filled: it follows base.css's grid (6px, then 2ch 4ch 4ch and their gaps); if the grid changes, this width changes. */
 .diff--rows [data-range] {
   --sk-range-x: calc(var(--sk-anchor-side, 0px) + 2px);
   --sk-range-frame: inset var(--sk-range-x) 0 0 var(--sk-accent), inset calc(-1 * var(--sk-range-x)) 0 0 var(--sk-accent);
@@ -62,7 +52,6 @@
 .diff--rows [data-range="only"] { --sk-range-frame: inset var(--sk-range-x) 0 0 var(--sk-accent), inset calc(-1 * var(--sk-range-x)) 0 0 var(--sk-accent), inset 0 calc(var(--sk-anchor-top, 0px) + 2px) 0 var(--sk-accent), inset 0 calc(-1 * (var(--sk-anchor-bottom, 0px) + 2px)) 0 var(--sk-accent); }
 .diff--rows [data-range] .diff__n { color: var(--sk-on-accent); }
 .diff--rows [data-range] .card-diff__add { background: var(--sk-on-accent); color: var(--sk-accent); }
-/* Lines already commented: a faint tint, no bar */
 .diff--rows [data-noted]:not([data-range]) { background-image: linear-gradient(color-mix(in oklab, var(--sk-accent) 7%, transparent), color-mix(in oklab, var(--sk-accent) 7%, transparent)); }
 .diff--rows .diff__n { cursor: pointer; touch-action: none; }
 .diff--rows .diff__gut { user-select: none; }
@@ -101,23 +90,19 @@
 .card-kept__title { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .card-kept__text { font-size: 13.5px; }
 
-/* The page of a version of an artifact: its file, with what says it is old, decided or pruned above it. */
 .card-artifact { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
 .card-artifact > .card-doc, .card-artifact > .viewer, .card-artifact > .card-file { align-self: stretch; }
 /* The page of a version fills the window (its height less the bar): what it shows (an image, a video, a prototype, a text) takes the height
    the header leaves instead of sitting at the top under a 70vh cap; a text alone scrolls. */
 .page:has(.card-artifact) { box-sizing: border-box; min-height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); }
-/* From 700 px tall the page is the window's height, no more: the document never scrolls and what the version shows (a long text) scrolls inside the page, under the bar. */
 @media (min-height: 700px) { .page:has(.card-artifact) { height: calc(100dvh - var(--sk-bar-h)); } .page__main > .card-artifact { overflow-y: auto; } }
-@media (min-height: 700px) { .card-artifact .source__margin-bar { top: 8px; } }   /* 543: the page scrolls in itself here, so the narrow bar sticks to its top, not under the window's header */
+@media (min-height: 700px) { .card-artifact .source__margin-bar { top: 8px; } }   /* The page scrolls in itself here, so the narrow bar sticks to its top, not under the window's header. */
 /* The rail is as tall as the window less the bar, and so is the page (border box): the page's own foot padding would push the rail past its row and make the document scroll by that much, for a page that has nothing more to show. The rail rests on that padding instead. */
 .page:has(.card-artifact) .page__rail { margin-bottom: calc(-1 * var(--sk-fab-clear)); }
 .page:has(.card-artifact) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
 .page:has(.card-artifact) .page-head { flex: none; }
 .page__main > .card-artifact { flex: 1; min-height: 0; }
-/* The page's title (the type, the version) is the h1's, for the page's name and a reader: out of sight, the line begins with the meta. */
 .page:has(.card-artifact) .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* The one line of tools: the files on the left (they scroll), on the right what is said of the version, held to its width. */
 .card-artifact__tools { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; gap: 6px 12px; min-width: 0; }
 .card-artifact__files { flex: 1 1 240px; min-width: 0; overflow-x: auto; }
 .card-artifact__aside { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-width: 100%; margin-left: auto; color: var(--sk-ink2); font-size: 12.5px; white-space: nowrap; }
@@ -126,13 +111,11 @@
 .card-artifact > .viewer > .card-file { flex: 1; min-height: 0; }
 .card-artifact .viewer__stage { flex: 1; max-height: none; min-height: 0; }
 .card-artifact .card-file video { flex: 1; min-height: 0; max-height: none; object-fit: contain; }
-/* A prototype's page (card 460): the stage is the bar, the scene (the frame, and over it the Zone layer in the mode) and the list. The scene is what the frame fills, down to its 480 px. */
 .card-prototype-stage { display: flex; flex-direction: column; gap: 8px; }
 .card-prototype-stage__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .card-prototype-stage__scene { position: relative; display: flex; flex: 1; min-height: 480px; }
 .card-prototype-stage__scene > .card-prototype { flex: 1; height: auto; min-height: 480px; }
 
-/* The author of a version, in the rail of its page, and the panel that talks to it. */
 .card-author { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .card-author__name { font-weight: 600; overflow-wrap: anywhere; }
 .card-author__hint { font-size: 13px; color: var(--sk-ink2); }
@@ -140,7 +123,6 @@
 .card-author-talk__body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
 .card-author-talk__body .chat { flex: 1; height: auto; min-height: 0; }
 
-/* A card's title in its header, and the pencil that renames it in place. */
 .card-title[data-provisional] { color: var(--sk-ink3); }
 .card-title { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; vertical-align: bottom; }
 .card-title__editor { display: inline-flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
@@ -155,11 +137,6 @@
 .cardpause__reason { flex: 1 1 200px; }
 .cardpause__failure { flex-basis: 100%; color: var(--sk-bad); font: 400 13px/1.3 var(--sk-font-ui); letter-spacing: normal; text-transform: none; }
 
-/* A text drawn as a code review draws a file: a head with its name, then a table of units, each a row: a gutter in the mono face that says the
-   unit's lines (`3`, `3–4`), as wide on every row as its longest number, and the unit beside it (a line in the mono face, 20 px; or a block of
-   the markdown, its number on the block's first line). Hovering a unit shows a blue square « + » astride its number (always shown on a touch
-   screen); a number points, and the units marked are tinted yellow, their gutter more; the threads and the field are inserted in line, under
-   their unit, on the file's quiet ground. The Source and the Formatted views are the same table: only the unit's content differs. */
 .source { --sk-source-gutter: max(52px, calc(var(--sk-source-digits, 3) * 7.3px + 24px)); align-self: stretch; margin: 0; position: relative; overflow: visible; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .source__head { border-radius: var(--sk-radius) var(--sk-radius) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
 .source__name { color: var(--sk-ink); font-size: 12px; font-weight: 600; }
@@ -173,9 +150,9 @@
 .source__table { overflow-x: auto; }
 .source__table--md { position: relative; margin-right: 68px; overflow: visible; font: 17px/1.68 var(--sk-font-read); }   /* the units' own margins carry the rhythm (a padding here would stop them merging); the measure of `ch` is the column's */
 .source__table--md .source__row { display: block; }
-.source__row { display: grid; grid-template-columns: var(--sk-source-gutter) minmax(0, 1fr); align-items: baseline; }   /* the number on the first line of its unit, whatever its size */
+.source__row { display: grid; grid-template-columns: var(--sk-source-gutter) minmax(0, 1fr); align-items: baseline; }
 .source__cell { min-width: 0; }
-.source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; white-space: pre; display: flex; align-items: baseline; }   /* after the shorthand, which resets them: the code inherits it */
+.source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; white-space: pre; display: flex; align-items: baseline; }
 .source__table--lines .source__cell code { display: block; padding: 0 12px 0 22px; font: inherit; flex: none; }
 /* The Formatted view is one page: row, cell and unit are `display: block` with no padding, so that the blocks' margins merge through them as they do in the document. */
 .source__table--md > .source__row:first-child .md > :first-child { margin-top: 0; }
@@ -186,7 +163,6 @@
 .source__row[data-kind="add"] { background: color-mix(in oklab, var(--sk-ok) 10%, var(--sk-raised)); }
 .source__row[data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 10%, var(--sk-raised)); }
 .source__row[data-kind="hunk"] { color: var(--sk-ink3); }
-/* Changements: the version before's number, the line's, then its sign; a removed line is no gesture's */
 .source__table--changes .source__row { grid-template-columns: 44px var(--sk-source-gutter) minmax(0, 1fr); }
 .source__table--changes .source__row[data-kind="ctx"] { background: transparent; }
 .source__o { padding: 0 6px 0 10px; color: var(--sk-ink3); font: 12px/20px var(--sk-font-mono); text-align: right; user-select: none; opacity: .75; }
@@ -197,7 +173,7 @@
 .source__row[data-kind="del"] .source__cell { opacity: .85; }
 .source__same { margin: 0; padding: 14px 16px; color: var(--sk-ink2); font-size: 13px; }
 .source__table--lines .source__row[data-noted] { box-shadow: inset 2px 0 0 var(--sk-warn); }
-.source__table--lines .source__row[data-pending] { background: color-mix(in oklab, var(--sk-warn) 9%, transparent); }   /* a passage that waits for the review's send: tinted, its number at the end */
+.source__table--lines .source__row[data-pending] { background: color-mix(in oklab, var(--sk-warn) 9%, transparent); }
 .source__table--lines .source__row[data-pending][data-focus] { background: color-mix(in oklab, var(--sk-warn) 24%, transparent); box-shadow: inset 2px 0 0 var(--sk-warn); }
 .source__row[data-pulse] { animation: source-pulse 1.2s ease-out 1; }
 @keyframes source-pulse { from { background: color-mix(in oklab, var(--sk-warn) 45%, transparent); } }
@@ -209,10 +185,10 @@
 .source__row:is([data-proposal], [data-item]) { position: relative; }
 .source__table--lines .source__row:is([data-proposal="conform"], [data-mark="conform"]) { background: color-mix(in oklab, var(--sk-ok) 10%, transparent); }
 .source__table--lines .source__row:is([data-proposal="adjust"], [data-mark="adjust"]) { background: color-mix(in oklab, var(--sk-bad) 10%, transparent); }
-.source__judge { display: inline-flex; gap: 4px; margin: 0 8px 0 24px; }   /* ✓ ✗ set back from the proposal's text */
+.source__judge { display: inline-flex; gap: 4px; margin: 0 8px 0 24px; }
 /* Formatted view: ✓ ✗ 💬 are a column of an item's row, at the end of its first line and outside its cell (a selection never takes them): their width, the « reprise » label of a `[Pn]` included, pushes the text aside, never over it. Hidden by opacity alone: `visibility` or `display` would take the buttons out of the Tab order. */
 .source__table--md .source__row[data-item], .source__table--md .source__row[data-proposal] { position: relative; }
-.source__table--md .source__judge { position: absolute; top: .3em; left: calc(var(--sk-col) + 12px); margin: 0; flex-wrap: nowrap; font: 12px/1.4 var(--sk-font-ui); user-select: none; opacity: 0; transition: opacity 0.12s; }   /* out of the flow, right of the column: appearing moves no text */
+.source__table--md .source__judge { position: absolute; top: .3em; left: calc(var(--sk-col) + 12px); margin: 0; flex-wrap: nowrap; font: 12px/1.4 var(--sk-font-ui); user-select: none; opacity: 0; transition: opacity 0.12s; }
 .source__table--md .source__row:is(:hover, :focus-within, [data-proposal], [data-mark]) .source__judge { opacity: 1; }
 @media (hover: none) { .source__table--md .source__judge { opacity: 0.55; } }
 .source__judge button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink3); cursor: pointer; }
@@ -227,7 +203,7 @@
 .source__table--md .source__row[data-range] { background: color-mix(in oklch, var(--sk-tint-yellow) 30%, transparent); }
 .source__row[data-range] .source__n { color: var(--sk-ink); }
 .source__add { position: absolute; top: 0; right: -11px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: var(--sk-info); color: var(--sk-tint-on); font-size: 14px; cursor: pointer; opacity: 0; transform: scale(.85); transition: opacity .1s, transform .1s; }
-.source__bar { position: absolute; z-index: 3; display: inline-flex; gap: 4px; transform: translateX(-50%); }   /* the selection's gestures: Commenter, Supprimer */
+.source__bar { position: absolute; z-index: 3; display: inline-flex; gap: 4px; transform: translateX(-50%); }
 .source__ask { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 7px; border: 0; border-radius: 8px; background: var(--sk-info); color: var(--sk-tint-on); font: 500 12.5px/1 var(--sk-font-ui); white-space: nowrap; cursor: pointer; user-select: none; box-shadow: var(--sk-elevation); }
 .source__ask--strike { background: var(--sk-strike); }
 .source__ask b { font: 500 11.5px var(--sk-font-mono); opacity: .85; }
@@ -241,8 +217,6 @@
 .source__inset > .card-notes { margin: 0; }
 .source > .card-notes { padding: 10px 12px; border-top: 1px solid var(--sk-line); max-width: none; }
 
-/* A thread of a review: bordered, its lines in a quiet head when there are several, then a face, a name and « En attente » (a yellow outline) or
-   when it was sent, a menu ⋯ to edit or delete it, and its text; the field to write one has the same frame, « Ajouter à la revue » in green. */
 .card-thread { display: flex; flex-direction: column; margin: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: 13px/1.5 var(--sk-font-ui); white-space: normal; }
 .card-thread__span { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font-size: 12px; }
 .card-thread__body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
@@ -283,16 +257,12 @@
 .card-review-pop__back, .card-seen__back { margin: 0; color: var(--sk-ink); font-size: 13px; font-weight: 600; }
 .card-seen__acts { display: inline-flex; gap: 8px; }
 .card-whole > .card-thread { align-self: stretch; }
-/* The page keeps a mark while a file's queue holds comments not yet sent; under 1100 px the rail is a panel and its button wears it. */
 body:has([data-rail-pending]) #aside-menu { position: relative; }
 body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-accent); }
 
-/* The header of a card keeps its metadata on one line: its actions (the state, the pause, the age) stand close. */
 .page:has(.card-dash) .page-head__actions { gap: 8px; }
-/* The questions beside the card: the column of them at the left (wide), a row of chips (medium), gone (narrow: the foot says where one is). */
 .card-questions, .card-dag__main { container: card-stepper / inline-size; }
-/* An inline-size container has no content width of its own: the questionnaire that holds it fills the page rather than shrink to nothing. */
-.card-artifact > .card-questionnaire { align-self: stretch; }
+.card-artifact > .card-questionnaire { align-self: stretch; }   /* an inline-size container has no content width of its own: the questionnaire fills the page rather than shrink to nothing */
 .card-stepper[data-column] { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: start; }
 .card-stepper[data-column] > .card-stepper__main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 @container card-stepper (max-width: 599px) {
@@ -309,10 +279,9 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 @media (max-width: 640px) {
   .card-review-form__marks { flex-basis: 100%; order: 2; }
 }
-.source__carry { font-size: 12px; color: var(--sk-ink3); margin-right: 8px; }   /* the version a proposal's mark comes from, or the mark it had before being reworded */
+.source__carry { font-size: 12px; color: var(--sk-ink3); margin-right: 8px; }
 .source__carry[data-rejudge] b { color: var(--sk-warn); font-weight: 600; }
 
-/* Changements: the unchanged lines folded into a band, and the changed words of a pair */
 .source__fold { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; margin: 4px 0; padding: 0 14px 0 var(--sk-source-gutter); border: 0; border-block: 1px solid var(--sk-line); background: color-mix(in oklab, var(--sk-ink) 3.5%, transparent); color: var(--sk-ink2); font-size: 12.5px; text-align: left; cursor: pointer; }
 .source__fold:hover { background: color-mix(in oklab, var(--sk-accent) 8%, transparent); color: var(--sk-ink); }
 .source__fold-in { min-width: 0; margin-left: auto; overflow: hidden; color: var(--sk-ink3); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
@@ -321,7 +290,6 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__row[data-kind="add"] [data-changed] { border-radius: 2px; background: color-mix(in oklab, var(--sk-ok) 30%, transparent); }
 .source__row[data-kind="del"] [data-changed] { border-radius: 2px; background: color-mix(in oklab, var(--sk-bad) 30%, transparent); }
 
-/* The words a pending item cites, highlighted in the text (CSS Custom Highlight API, `paint` in ArtifactSource): the passage itself is no longer tinted as a whole. */
 .source__row[data-pending][data-words]:not([data-focus]) { background: none; }
 ::highlight(card-excerpt-comment) { background-color: color-mix(in oklab, var(--sk-warn) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-warn) 70%, transparent); text-underline-offset: .28em; }
 ::highlight(card-excerpt-conform) { background-color: color-mix(in oklab, var(--sk-ok) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-ok) 70%, transparent); text-underline-offset: .28em; }
@@ -330,23 +298,18 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 ::highlight(card-excerpt-draft) { background-color: color-mix(in oklab, var(--sk-info) 24%, transparent); }
 ::highlight(card-excerpt-sent) { text-decoration: underline dotted 2px var(--sk-warn); text-underline-offset: .3em; }
 
-/* A deletion proposed (a flag of the buffer, sent as a comment): the passage is struck through, magenta; the « + » of the gutter is the only thing that shows on hover. */
 .source__table--lines .source__row[data-strike] { background: color-mix(in oklab, var(--sk-strike) 9%, transparent); }
 .source__row[data-strike]:not([data-words]) .source__cell > :is(code, .md) { text-decoration: line-through; text-decoration-color: var(--sk-strike); }
-/* The Formatted view's annotation (card 462 T2): a passage annotated carries a rule in the sheet's left margin, its colour the state's, and no tint on the block
-   (only `data-range`, the selection's, keeps one). The rule is a shadow of the row, in the margin (a shadow takes no room: the row's box, its
-   width and its text never move when a mark comes or goes); a first shadow in the sheet's colour leaves the gap between the rule and the text, and the row stays
-   unpositioned (the selection's bar is a child of the root, so no row positions it), with no vertical padding or border, so the blocks' margins still merge.
-   The cascade's order is the priority: sent, waiting, 👍, 👎, struck. `data-focus` thickens it. */
+/* The Formatted view's annotation: a passage annotated carries a rule in the sheet's left margin, its colour the state's, and no tint on the block (only `data-range`, the selection's, keeps one). */
 .source__table--md .source__row:is([data-noted], [data-pending], [data-mark], [data-proposal], [data-strike]) { --sk-trait: var(--sk-warn); box-shadow: -11px 0 0 0 var(--sk-float), -14px 0 0 0 var(--sk-trait); }
 .source__table--md .source__row:is([data-proposal="conform"], [data-mark="conform"]) { --sk-trait: var(--sk-ok); }
 .source__table--md .source__row:is([data-proposal="adjust"], [data-mark="adjust"]) { --sk-trait: var(--sk-bad); }
 .source__table--md .source__row[data-strike] { --sk-trait: var(--sk-strike); }
 .source__table--md .source__row[data-focus] { box-shadow: -11px 0 0 0 var(--sk-float), -16px 0 0 0 var(--sk-trait); }
-.source__table--md .source__row[data-pulse] { animation: source-pulse-trait 1.2s ease-out 1; }   /* the Formatted view has no tint to flash: its rule (the trait) thickens once */
+.source__table--md .source__row[data-pulse] { animation: source-pulse-trait 1.2s ease-out 1; }
 @keyframes source-pulse-trait { from { box-shadow: -11px 0 0 0 var(--sk-float), -20px 0 0 0 var(--sk-accent); } }
 /* The numbers of the pending items (before the text in the Formatted view): floated into the left margin, net width nil, so that they take no line and shorten none. */
-/* A pending item in the margin (card 537): its badge takes the tints of `.source__tag` (not its class: in the Formatted view that one floats at -32px); the one lit, with its passage, is ringed. */
+/* A pending item in the margin: its badge takes the tints of `.source__tag` (not its class: in the Formatted view that one floats at -32px); the one lit, with its passage, is ringed. */
 .card-thread__n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-tint-on); font: 600 11px/1 var(--sk-font-ui); }
 .card-thread__n[data-kind="conform"] { background: var(--sk-ok); }
 .card-thread__n[data-kind="adjust"] { background: var(--sk-bad); }
@@ -356,18 +319,14 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__table--md .source__tag { float: left; margin: 2px 14px 0 -32px; }
 .source__table--md .source__tag + .source__tag { margin-left: -54px; margin-right: 36px; }
 .source__table--md .source__tag + .source__tag + .source__tag { margin-left: -76px; margin-right: 58px; }
-/* The threads (`.source__inset`) of the Formatted view are cards on the column, not bands: under the passage by default, in the margin from 940 px of sheet.
-   In the margin each is level with its passage, `trackCardMarginNotes` writes its `top` and pushes it under the one before; the CSS alone places it under
-   its line until then (its static position), so the server's render never moves text. A thread lights with its passage, and the passage with its thread. */
+/* The threads (`.source__inset`) of the Formatted view are cards on the column, not bands: under the passage by default, in the margin from 940 px of sheet. In the margin each is level with its passage, `trackCardMarginNotes` writes its `top` and pushes it under the one before; the CSS alone places it under its line until then (its static position), so the server's render never moves text. */
 .source__table--md > .source__inset { max-width: var(--sk-col); margin: 4px 0 1em; padding: 10px 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); transition: border-color .12s, box-shadow .12s; }
 .source__table--md > .source__row:hover + .source__inset, .source__table--md > .source__inset:hover { border-color: var(--sk-accent); box-shadow: 0 6px 18px -10px color-mix(in oklab, var(--sk-ink) 40%, transparent); }
 .source__table--md > .source__row:has(+ .source__inset:hover) { box-shadow: -11px 0 0 0 var(--sk-float), -16px 0 0 0 var(--sk-trait); }
 @container (min-width: 940px) {
-  .source__table--md { margin-right: -20px; }   /* the sheet's right padding goes to the margin: the notes take what the column leaves, 14rem at least */
+  .source__table--md { margin-right: -20px; }
   .source__table--md > .source__inset { position: absolute; right: 0; left: calc(var(--sk-col) + 136px); min-width: 14rem; max-width: none; margin: 0; }
 }
-/* A thread of the margin out of its passage's reach is one line (`data-docked`, `trackCardMarginNotes`): ↑ k or ↓ k, its author and the start of its text; a click on it leads to
-   the thread (`reach`). Its height is the util's `ROW`. The ones beyond the four nearest of an edge are `data-hidden`. */
 .source__inset[data-docked] { height: 30px; padding: 0 12px; overflow: hidden; cursor: pointer; border-radius: var(--sk-radius); }
 .source__inset[data-docked]::before { position: absolute; inset-block: 0; left: 12px; display: flex; align-items: center; color: var(--sk-ink3); font: 600 12px var(--sk-font-ui); }
 .source__inset[data-docked="up"]::before { content: "↑ " attr(data-rank); }
@@ -380,9 +339,6 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__inset[data-docked] .card-thread__text { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); }
 .source__inset[data-hidden] { visibility: hidden; }
 
-/* The bar of the margin (`CardMarginBar`: « Fil k sur N ‹ ›`), sister of the Formatted table. On a wide sheet it heads the visible band of the margin (`position: absolute`,
-   `trackCardMarginNotes` writes its `top`), level with the insets; its left is theirs: the sheet's padding, the column (`--sk-col`, which it declares here at the reading size
-   as the table does) and the 136px the insets leave. On a narrow sheet it is in the flow, stuck at the top right. */
 .source__margin-bar { overflow-anchor: none; --sk-col: var(--sk-read-col); position: sticky; top: calc(var(--sk-dock-compact) + 12px); z-index: 2; display: flex; align-items: center; gap: 4px; width: fit-content; height: 32px; margin: 0 0 8px auto; padding: 0 4px 0 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 600 12px var(--sk-font-ui); color: var(--sk-ink2); }
 .source__margin-bar button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--sk-radius); color: var(--sk-ink2); cursor: pointer; }
 .source__margin-bar button:hover:not(:disabled) { background: color-mix(in oklab, var(--sk-ink) 8%, var(--sk-surface)); color: var(--sk-ink); }
@@ -391,5 +347,4 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 @container (min-width: 940px) {
   .source__margin-bar { position: absolute; left: calc(28px + var(--sk-col) + 136px); right: 8px; width: auto; min-width: 14rem; margin: 0; }
 }
-/* The thread read now keeps its whole inset, ruled in the accent. */
 .source__inset[data-current] { border-color: var(--sk-accent); }

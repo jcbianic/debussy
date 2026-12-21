@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The palette (ADR 0031): every command of the moment, grouped (this page's, where to go, the console's), searched by their label, each
-// with its shortcut: the way to go anywhere, and the keyboard's help; under them, the cards the typed term finds (a last group the palette's own
-// search leaves as found). A presenter: it emits the command chosen (`run`) or the card chosen (`open`, its number) and closes; the term typed
-// goes up (`search-term`), where the layout asks for the cards; `answered`: a search came back, so that « nothing » names the cards too.
 const props = withDefaults(defineProps<{ commands: readonly BoundCommand[]; cards?: readonly FoundCard[]; answered?: boolean }>(), { cards: () => [], answered: false });
 const open = defineModel<boolean>("open", { required: true });
 const term = defineModel<string>("searchTerm", { default: "" });

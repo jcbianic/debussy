@@ -1,15 +1,9 @@
-/* The curtain: what every page shows while the console cannot reach its server (a restart, an update). A pixel-art moonlit lake covers the
-   window: the scene (utils/curtain.ts, assets/brand/clair-de-lune.svg.txt, written by scripts/curtain/) is 480 x 432 pixels of its own, drawn
-   at a whole scale and cropped around the moon, never stretched. This file holds what the scene does not: the scale, the cartouche, the states. The cold-start template (no JS) draws the same.
-   Appears after 300 ms (a blink shows nothing: CURTAIN_DELAY_MS in utils/reachable.ts), leaves in a 200 ms fade. Colours: theme/curtain.css. */
 .curtain, .curtain-failed, .curtain-door, .curtain-music, .hub {
   --sk-curtain-lag: 300ms;
-  /* The scale: the smallest whole number of pixels per pixel of the scene that covers the window, 2 at least. */
   /* stylelint-disable-next-line declaration-property-value-no-unknown -- round() is CSS, newer than stylelint's data */
   --sk-sw: max(round(up, 100vw, 480px), round(up, calc(100vh * 480 / 432), 480px), 960px);
   --sk-px: calc(var(--sk-sw) / 480);
-  --sk-door: min(calc(100vw - 32px), calc(19rem + 18 * var(--sk-px)));   /* the door's width, and the player's */
-  /* The world's corner: placed on whole pixels, the focal point (240, 255) at 50 % of the width and 45 % of the height, never leaving a gap. */
+  --sk-door: min(calc(100vw - 32px), calc(19rem + 18 * var(--sk-px)));
   /* stylelint-disable declaration-property-value-no-unknown -- round() is CSS, newer than stylelint's data */
   --sk-left: round(clamp(calc(100vw - var(--sk-sw)), calc(50vw - 240 * var(--sk-px)), 0px), 1px);
   --sk-top: round(clamp(calc(100vh - var(--sk-sw) * 432 / 480), calc(45vh - 255 * var(--sk-px)), 0px), 1px);
@@ -24,9 +18,7 @@
 .curtain-leave-active { transition: opacity 200ms ease; }
 .curtain-leave-to { opacity: 0; }
 
-/* The world: at its corner (--sk-left, --sk-top), the hub's signs placed from the same. */
 .curtain__world { position: absolute; width: var(--sk-sw); height: calc(var(--sk-sw) * 432 / 480); left: var(--sk-left); top: var(--sk-top); }
-/* The name's wrapper (components/app/CurtainName.vue) takes no box: the word or the text is the grid item. */
 .curtain__head { display: contents; }
 .curtain__defs { position: absolute; width: 0; height: 0; }
 .curtain__layer {
@@ -44,7 +36,6 @@
 .curtain__star { stroke: var(--sk-curtain-star); }
 .curtain__sea { stroke: var(--sk-curtain-sea); }
 
-/* Still: only the first image of each flip-book shows, the stars' flash and the shooting star wait for the motion. */
 .curtain__layer--frame:not(.curtain__layer--rest), .curtain__layer--twinkle, .curtain__layer--shoot { visibility: hidden; }
 
 /* Motion: all of it here, and only for the Animated mode (html:not([data-curtain=still], [data-curtain=bare]), the reader's choice in Appearance), so that under reduced motion nothing is declared and the still image above is what shows. Every move is by whole pixels
@@ -54,7 +45,6 @@
   /* stylelint-disable declaration-property-value-disallowed-list -- the curtain scene: stars, flip-books, boat, clouds and shooting star loop while the server is out of reach, behind the Director's door and under the hub */
   html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--rise { will-change: transform; animation: curtain-rise 2.5s step-end var(--sk-curtain-lag) backwards; }
   html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--frame { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite; }
-  /* The reflection's images fade in together: `fade` joins `frame`, which then lists two animations. */
   html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--frame.curtain__layer--fade { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite, curtain-fade 2.5s step-end var(--sk-curtain-lag) backwards; }
   html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--twinkle { animation: curtain-twinkle var(--sk-period) step-end infinite; }
   html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--drift { will-change: transform; animation: curtain-drift 720s steps(480) infinite; }
@@ -71,11 +61,8 @@
     80% { transform: translateY(calc(0 * var(--sk-px))); }
     100% { transform: translateY(0); }
   }
-  /* The reflection (`fade`) grows in four steps. */
   @keyframes curtain-fade { 0% { opacity: 0; } 40% { opacity: 0.35; } 70% { opacity: 0.7; } }
-  /* A flip-book of four slots: its image shows in the first quarter of its period, from its own start (--sk-at = rank x slot). */
   @keyframes curtain-frame { 0% { visibility: visible; } 25% { visibility: hidden; } 100% { visibility: hidden; } }
-  /* A star flashes on the 3rd and the 5th slot of 8. */
   @keyframes curtain-twinkle { 0% { visibility: hidden; } 37.5% { visibility: visible; } 50% { visibility: hidden; } 62.5% { visibility: visible; } 75% { visibility: hidden; } 100% { visibility: hidden; } }
   @keyframes curtain-drift { to { transform: translateX(calc(-480 * var(--sk-px))); } }
   @keyframes curtain-shoot {
@@ -86,7 +73,7 @@
   @keyframes curtain-bob { 50% { transform: translateY(calc(1 * var(--sk-px))); } }
 }
 
-/* Bare: no scene, a plain ground; the cartouche stays (status, name, mention, Retry). The ground is the curtain's own night. */
+/* Bare: no scene, a plain ground; the cartouche stays. site/src/build.py cuts the scene's CSS here. */
 html[data-curtain="bare"] .curtain__world { display: none; }
 
 /* The cartouche: the word on the scene's own grid, the status in real text. Opaque, so that it reads over any crop. */
@@ -97,34 +84,27 @@ html[data-curtain="bare"] .curtain__world { display: none; }
   background: var(--sk-curtain-night); border: var(--sk-px) solid var(--sk-curtain-haze); box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-night), 0 0 0 calc(2 * var(--sk-px)) var(--sk-curtain-haze);
 }
 .curtain__word { width: calc(var(--sk-ww, 34) * var(--sk-px)); height: calc(8 * var(--sk-px)); margin-bottom: calc(3 * var(--sk-px)); shape-rendering: crispEdges; fill: none; stroke: var(--sk-curtain-word); stroke-width: 1; }
-/* Fallback: a name too long, or with a letter the pixel font lacks. Real text, larger than the status, never cut. */
 .curtain__name { margin: 0 0 calc(3 * var(--sk-px)); max-width: 22ch; font-size: 20px; font-weight: 700; line-height: 1.2; color: var(--sk-curtain-word); overflow-wrap: anywhere; text-wrap: balance; }
 .curtain__status { margin: 0; font-size: 13px; color: var(--sk-curtain-status); }
 .curtain__slow { margin: calc(2 * var(--sk-px)) 0 0; overflow: hidden; font-size: 12px; color: var(--sk-curtain-status); animation: curtain-grow 400ms linear calc(var(--sk-curtain-lag) + 8s) backwards; }
-/* The mention under a rule: « powered by Debussy vX », read in the status colour (4.5:1 on the night, tested). */
 .curtain__by { justify-self: stretch; margin: calc(3 * var(--sk-px)) 0 0; padding-top: calc(2 * var(--sk-px)); border-top: var(--sk-px) solid var(--sk-curtain-haze); font-size: 11px; line-height: 1.4; color: var(--sk-curtain-status); text-align: center; }
 .curtain__by-name { display: none; }
 @keyframes curtain-in { from { opacity: 0; } }
-/* The slow line adds a line to the cartouche 8 s in: its height from 0, then it fades in; no room is kept for it before. */
 @keyframes curtain-grow { 0% { max-height: 0; margin-top: 0; opacity: 0; } 40% { max-height: 4em; margin-top: calc(2 * var(--sk-px)); opacity: 0; } 100% { max-height: 4em; opacity: 1; } }
 @media (max-height: 520px) {
   .curtain__cartouche { bottom: 4vh; padding: calc(3 * var(--sk-px)) calc(8 * var(--sk-px)); }
-  /* A low window: the name stays as text, in the mention. */
   .curtain__word, .curtain__name { display: none; }
   .curtain__by-name { display: inline; }
 }
 
-/* Failed: nothing answered for 3 minutes; the scene stops and dims, and a cartouche drawn by Vue (Curtain.vue) takes the place of the waiting one. */
 .curtain-host[data-state="failed"] .curtain * { animation-play-state: paused; }
 .curtain-host[data-state="failed"] .curtain__world { opacity: 0.45; }
 .curtain-host[data-state="failed"] .curtain .curtain__cartouche { display: none; }
-/* Up (the door, card 178) and the hub: the server answers, so the scene arrives whole: no entry fade, no delay; the slot takes the waiting cartouche's place. */
 .curtain-host:is([data-state="up"], [data-state="hub"]) .curtain { animation: none; --sk-curtain-lag: 0s; }
 .curtain-host:is([data-state="up"], [data-state="hub"]) .curtain .curtain__cartouche { display: none; }
 .curtain__cartouche.curtain-door { position: fixed; z-index: 1001; justify-items: stretch; text-align: start; width: var(--sk-door); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
 .curtain-door .curtain__word, .curtain-door .curtain__name, .door .curtain__word, .door .curtain__name { justify-self: center; text-align: center; }
 @media (max-height: 520px) { .curtain-door .curtain__word, .door .curtain__word, .door .curtain__name { display: none; } .door .curtain__by-name { display: inline; } }
-/* The door's form (components/app/Door.vue): fields on the scene's grid, the title read by a screen and drawn by the word. */
 .door { display: grid; gap: calc(3 * var(--sk-px)); margin: 0; }
 .door__title, .curtain__hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 .door__field { display: grid; gap: var(--sk-px); }
@@ -139,8 +119,6 @@ html[data-curtain="bare"] .curtain__world { display: none; }
 .door__input[aria-invalid="true"] { border-color: var(--sk-curtain-alert); }
 .door__input[aria-invalid="true"]:focus { box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-alert); }
 .door__input:-webkit-autofill { -webkit-text-fill-color: var(--sk-curtain-word); box-shadow: inset 0 0 0 40px var(--sk-curtain-field); }
-/* The first login's form (card 413): the rule of a field on its label's line, said before the error; a note that is no error. The door, taller
-   with up to five fields, scrolls in its frame rather than be cut off by the top of a low window. */
 .door__top { display: flex; justify-content: space-between; align-items: baseline; gap: calc(3 * var(--sk-px)); }
 .door__rule { font-size: 11px; color: var(--sk-curtain-status); text-align: end; }
 .door__under { margin: 0; font-size: 11px; line-height: 1.45; color: var(--sk-curtain-status); }
@@ -154,7 +132,7 @@ html[data-curtain="bare"] .curtain__world { display: none; }
 .door__hint { margin: calc(-1 * var(--sk-px)) 0 0; font-size: 12px; line-height: 1.45; color: var(--sk-curtain-status); }
 .door__hint code { color: var(--sk-curtain-word); white-space: nowrap; }
 .door__error { display: flex; gap: calc(2 * var(--sk-px)); align-items: baseline; margin: 0; font-size: 13px; color: var(--sk-curtain-alert); }
-.door__mark {   /* a « ! » of pixels */
+.door__mark {
   flex: none; width: calc(2 * var(--sk-px)); height: calc(5 * var(--sk-px)); transform: translateY(calc(0.5 * var(--sk-px)));
   background: linear-gradient(var(--sk-curtain-alert) 0 0) top / 100% 60% no-repeat, linear-gradient(var(--sk-curtain-alert) 0 0) bottom / 100% 20% no-repeat;
 }
@@ -165,13 +143,10 @@ html[data-curtain="bare"] .curtain__world { display: none; }
 .door .door__give { justify-content: center; border-radius: 0; background: var(--sk-curtain-word); color: var(--sk-curtain-night); }
 .curtain-failed p { margin: 0; font-size: 14px; }
 
-/* Reduced motion: the curtain comes and goes with a clean cut. */
 @media (prefers-reduced-motion: reduce) {
   .curtain, .curtain__slow { animation-duration: 0s; }
   .curtain-leave-active { transition: none; }
 }
-/* The listening line (card 320): Clair de lune on Spotify, in a new tab, in the waiting cartouches (down, failed), in the door's cartouche when the
-   player has no room, and in the player's own until it is there. A quaver of the scene's pixels, coloured as the moon, and the cartouche's own text, underlined: the one link of the scene. */
 .curtain__listen {
   justify-self: center; display: inline-flex; align-items: center; gap: calc(2 * var(--sk-px));
   margin-top: calc(4 * var(--sk-px)); padding: var(--sk-px) calc(2 * var(--sk-px));
@@ -182,15 +157,12 @@ html[data-curtain="bare"] .curtain__world { display: none; }
 .curtain__listen:hover span { text-decoration-color: currentColor; }
 .curtain__listen:focus-visible { outline: var(--sk-px) solid var(--sk-curtain-word); }
 .curtain__note { flex: none; width: calc(5 * var(--sk-px)); height: calc(6 * var(--sk-px)); shape-rendering: crispEdges; fill: none; stroke: var(--sk-curtain-moon); stroke-width: 1; }
-.curtain-failed .curtain__listen { margin-top: var(--sk-px); }   /* the failed cartouche has its own gap of 3 */
+.curtain-failed .curtain__listen { margin-top: var(--sk-px); }
 @media (max-height: 520px) { .curtain__listen { margin-top: calc(2 * var(--sk-px)); padding-block: 0; } .curtain-failed .curtain__listen { margin-top: 0; } }
 @media (forced-colors: active) { .curtain__note { stroke: LinkText; } }
 /* Forced colours: the system's, whatever the roles. */
 @media (forced-colors: active) { .curtain__layer path, .curtain__defs path { stroke: CanvasText; } }
 
-/* The door's music (card 320): Spotify's player in a cartouche of its own, in the sky above the moon, on the door's axis and at its width (tall and narrow windows),
-   so that it covers neither the moon nor the form, whatever the form's height. Square, framed like every cartouche. Until the player has
-   announced itself (data-ready), it holds the listening line and the iframe waits unseen: offline, nothing but the line shows. */
 .curtain__cartouche.curtain-music {
   position: fixed; z-index: 1001; top: max(5vh, calc(6 * var(--sk-px))); bottom: auto;
   padding: calc(1 * var(--sk-px)) calc(3 * var(--sk-px)); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -202,7 +174,6 @@ html[data-curtain="bare"] .curtain__world { display: none; }
 .curtain-music[data-ready] .curtain__listen { display: none; }
 @media (max-height: 520px) { .curtain__cartouche.curtain-music { top: 4vh; } }
 
-/* Wide windows (WIDE, utils/curtain.ts): beside the door, on its right, the bottoms aligned, under the horizon and never facing the moon. */
 @media (min-width: 1180px) and (max-height: 1296px), (min-width: 1230px) and (max-height: 1728px), (min-width: 1300px) and (max-height: 2160px) {
   .curtain__cartouche.curtain-music {
     inset: auto auto max(7vh, calc(10 * var(--sk-px))) calc(50vw + var(--sk-door) / 2 + 8 * var(--sk-px)); margin: 0;
@@ -217,9 +188,6 @@ html[data-curtain="bare"] .curtain__world { display: none; }
 }
 @media (max-height: 520px) { .curtain-door .curtain__listen--door { top: calc(100% + 2 * var(--sk-px)); line-height: 1; } }
 
-/* The hub (components/app/CurtainHub.vue): the places to go over the scene, framed like the cartouches. By default (an instance's own scene, a window
-   that does not show every landmark) the signs stand in a column in the middle; hung (data-hung: the window matches SIGNS, utils/hub.ts) each hangs
-   on its landmark, at its pixel of the world, from a post of the scene's pixels. The legend lies under them: the name, Resume, the shore. */
 .hub { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; line-height: 1.35; color: var(--sk-curtain-status); }
 .hub__tag, .hub__legend {
   display: grid; padding: var(--sk-px) calc(2 * var(--sk-px));
@@ -249,9 +217,8 @@ html[data-curtain="bare"] .curtain__world { display: none; }
 .hub__legend .curtain__word { margin: 0; }
 .hub__legend .curtain__name { margin: 0; font-size: 15px; }
 @media (max-height: 520px) { .hub__legend .curtain__word, .hub__legend .curtain__name { display: none; } }
-.hub[data-hung] .hub__signs { position: static; max-height: none; overflow: visible; padding: 0; }   /* no box: the signs are placed on the window */
+.hub[data-hung] .hub__signs { position: static; max-height: none; overflow: visible; padding: 0; }
 .hub[data-hung] .hub__sign { position: fixed; z-index: 1001; width: 0; height: 0; left: calc(var(--sk-left) + var(--sk-hub-x) * var(--sk-px)); top: calc(var(--sk-top) + var(--sk-hub-y) * var(--sk-px)); }
-/* the post: a point of three pixels, ringed in night, and a stem toward the tag, ten pixels unless the landmark says (--sk-hub-reach) */
 .hub[data-hung] .hub__sign::before {
   content: ""; position: absolute; left: calc(-1 * var(--sk-px)); top: calc(-1 * var(--sk-px)); width: calc(3 * var(--sk-px)); height: calc(3 * var(--sk-px));
   background: var(--sk-curtain-word); box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-night);

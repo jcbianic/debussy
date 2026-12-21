@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The name that heads a cartouche of the curtain: the instance's, in pixels or (too long, or a letter the font lacks) in text; none: the word « debussy ».
-// Presenter. What it draws with v-html is `nameHtml`'s: a path made of numbers, or text escaped; never what was kept.
 
 defineProps<{ name?: string | null }>();
 </script>

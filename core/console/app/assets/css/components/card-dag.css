@@ -1,9 +1,4 @@
-/* What belongs to a card's dag (layers/card/app/components/card/Dag*.vue): the boxes drawn as a graph, the trail a box open leaves in its
-   place, the box's rail. The look of the prototype of card 55, with the console's tokens. A box's state is a style, by `data-state`
-   (done, ready, reopened, blocked, dashed), in one table of the rules below. The zone is measured, not the screen: the card's rail takes a
-   share of it. Wide (900px and more: the box's three columns need about that), the levels run left to right; narrower, top to bottom, and below 480px as a list; both drawings are in the page and the sheet shows one. */
 .card-dag { display: flex; flex-direction: column; gap: 14px; container: card-dag / inline-size; scroll-margin-top: calc(var(--sk-dock-compact, 0px) + 8px); }
-/* Under the card's foot (« Réponse attendue ») and the floating « + »: the end of the dag scrolls clear of them. */
 @container card-dag (max-width: 899px) { .card-dag__status { margin-bottom: 88px; } }
 .card-dag__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .card-dag__tab { padding-bottom: 2px; border-bottom: 2px solid var(--sk-accent); font: 650 11px/1.4 var(--sk-font-mono); letter-spacing: .12em; text-transform: uppercase; }
@@ -31,7 +26,6 @@
 .card-dag__tracks [data-on="cur"]::before, .card-dag__track [data-on="cur"]::before { border-color: var(--sk-accent); background: var(--sk-accent); }
 .card-dag__track { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
 
-/* The DAG in full: boxes set by `--hx --hy` (levels left to right) or `--vx --vy` (top to bottom) and a drawing of links under them. */
 .card-dag__sheet { display: flex; overflow: auto; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background-color: var(--sk-surface); background-image: radial-gradient(var(--sk-texture) 1px, transparent 1.3px); background-size: 16px 16px; }
 .card-dag__graph { position: relative; flex: none; width: var(--sk-dag-vw); height: var(--sk-dag-vh); margin-inline: auto; zoom: var(--sk-dag-kv, 1); }
 .card-dag__edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -74,7 +68,6 @@
 .card-dag__box[data-state="blocked"] .card-dag__sub { color: var(--sk-ink3); }
 .card-dag__sub[data-live] { color: var(--sk-accent); }
 
-/* A box open: the trail under the header (« ← DAG », the miniature, what it comes after, the box, what it unblocks), then the rail. */
 .card-dag__trail { position: sticky; top: var(--sk-dock-compact, 0); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 0; border-bottom: var(--sk-stroke) solid var(--sk-line); background: var(--sk-ground); }
 .card-dag__mini { display: block; flex: none; padding: 4px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); cursor: pointer; }
 .card-dag__mini:hover { border-color: var(--sk-accent); }
@@ -117,7 +110,6 @@
 .card-dag__progress .card-dag__bar i { height: 6px; }
 .card-dag__context { max-width: 78ch; color: var(--sk-ink2); font-size: 13.5px; line-height: 1.55; }
 
-/* The flags of a box (comments, new), the thread and the comment beside a box open. */
 .card-dag__flags { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .card-dag__com { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-ink2); font: 600 11px var(--sk-font-mono); letter-spacing: 0; }
 .card-dag__new { padding: 1px 6px; border-radius: 999px; background: var(--sk-accent); color: var(--sk-on-accent); font: 650 10px/1.4 var(--sk-font-mono); letter-spacing: .02em; text-transform: none; }
@@ -137,7 +129,6 @@
   .card-dag__side { position: sticky; top: calc(var(--sk-dock-compact, 0px) + 72px); grid-column: 2; grid-row: 2 / span 2; }
 }
 
-/* The strip of marks and the list by level: the DAG of a zone narrower than 480px (a phone). A laptop with the sidebar and the rail open leaves about 510px: there the graph is drawn, top to bottom, scaled to fit. */
 .card-dag__strip { display: flex; align-items: center; gap: 6px; }
 .card-dag__lv { display: inline-flex; gap: 3px; }
 .card-dag__lv + .card-dag__lv::before { content: ""; align-self: center; width: 8px; height: 1px; margin-right: 3px; background: var(--sk-line2); }

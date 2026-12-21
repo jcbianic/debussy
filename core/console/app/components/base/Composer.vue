@@ -1,21 +1,4 @@
 <script setup lang="ts">
-// Write and send: a card holding a row, [paperclip] [text area] [send], both buttons icons (`label` is their name); the last send's error
-// above the card. The component's attributes go to the text area. `optional`: the
-// text may be empty (the button still sends). Bound to `files` (v-model:files), it also takes files, by the paperclip, a drop or a paste
-// (an image copied): they wait as chips on one scrolling line, each removable, and the button sends them alone. The area starts at one
-// line and grows to five. Keys, the same everywhere: Enter sends and
-// Shift+Enter breaks the line; Ctrl/Cmd+Enter always sends; on a touch screen Enter breaks the line, the button sends.
-// `@` (an agent) or `#` (a card), typed at the start of a word, opens a list the shell provides (MENTIONS), in the top layer (`popover="manual"`: no frame cuts it) above the card, or below it when there is no room above (`mentionsPlace`): arrows move in it, Enter or Tab
-// chooses, Escape closes it.
-// `mode`: "conversation" (the default) is what is above; "form" is the same field inside a form (a brief, a verdict's note, a review comment):
-// the root is a div (no form in a form), no send button, Enter breaks the line, Ctrl/Cmd+Enter emits `submit`, which each form wires to its own validation. Choosing replaces the sign and what followed with the precise id: the sign only opened the list.
-// `surface` (required: the word of the place the text is written, `utils/reword.ts`) and `about` (what it points at, `card:12`) tell an agent where a draft comes from.
-// « Reformuler » (ADR 0081), when the shell provides REWORD and the text is not empty: an agent proposes, the Director decides. The area is frozen, with « Annuler », while it works
-// or a barrier holds it; a proposal is shown under the original, to accept (the text is replaced, Ctrl/Cmd+Z puts the original back while the text is as accepted) or reject (Escape too);
-// nothing is sent meanwhile; the files do not move. A failure says why and leaves the draft as it was.
-// It tells an extension's console layer, if one listens (ADR 0086, `emitConsoleEvent`), where and how a draft ended: sent, rewording asked, rewording accepted, with the
-// surface (also on the root, `data-surface`) and the number of files waiting; never the text, nor its length.
-// `focus()` (exposed) puts the caret at the end of the text; an `aria-describedby` given joins the hint's id instead of replacing it.
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{ placeholder?: string; busy?: boolean; failure?: string; label?: string; icon?: string; optional?: boolean; mode?: "conversation" | "form"; surface: ComposerSurface; about?: string }>(),
   { placeholder: "", busy: false, failure: "", label: undefined, icon: "i-lucide-send", optional: false, mode: "conversation", about: "" });
@@ -30,19 +13,19 @@ const picker = ref<HTMLInputElement | null>(null);
 const add = (more: Iterable<File> | null | undefined) => { if (files.value && more) files.value = [...files.value, ...more]; };
 const onPick = (e: Event) => { const input = e.target as HTMLInputElement; add(input.files); input.value = ""; };
 const onPaste = (e: ClipboardEvent) => { const pasted = [...(e.clipboardData?.files ?? [])]; if (files.value && pasted.length) { e.preventDefault(); add(pasted); } };
-const over = ref(false);   // a file is above: the form says it takes it
+const over = ref(false);
 const onDrop = (e: DragEvent) => { over.value = false; if (files.value) add(e.dataTransfer?.files); };
 const canSend = computed(() => props.optional || !!text.value.trim() || !!files.value?.length);
 const reword = inject(REWORD, null);
-const rewording = ref("");   // the session of the rewording asked here
-const waiting = ref(false);   // the request is on its way
-const refused = ref("");   // why the request was refused
+const rewording = ref("");
+const waiting = ref(false);
+const refused = ref("");
 const proposal = computed(() => (reword && rewording.value ? reword.seen[rewording.value] : undefined));
 const going = computed(() => rewordGoes(proposal.value));
 const proposing = computed(() => proposal.value?.state === "done");
-const locked = computed(() => waiting.value || going.value || proposing.value);   // the field is frozen and nothing is sent
+const locked = computed(() => waiting.value || going.value || proposing.value);
 const reason = computed(() => refused.value || (proposal.value && proposal.value.state !== "done" ? proposal.value.why : ""));
-const accepted = ref<{ original: string; text: string } | null>(null);   // what Ctrl/Cmd+Z puts back
+const accepted = ref<{ original: string; text: string } | null>(null);
 const drop = () => { if (reword && rewording.value) reword.forget(rewording.value); rewording.value = ""; };
 const say = (outcome: "sent" | "reword-asked" | "reword-accepted") => emitConsoleEvent({ type: "compose", surface: props.surface, outcome, files: files.value?.length ?? 0 });
 const reformulate = async () => {
@@ -55,18 +38,17 @@ const reformulate = async () => {
 };
 const cancel = async () => { const s = rewording.value; rewording.value = ""; if (reword && s) await reword.cancel(s).catch(() => {}); };
 const accept = () => { const p = proposal.value; if (!p) return; accepted.value = { original: text.value, text: p.text }; text.value = p.text; drop(); say("reword-accepted"); };
-// Escape rejects a proposal, wherever the focus is. A dialog closes on Escape from a listener of the document, in capture: the window's, which comes first, takes the key.
+// A dialog closes on Escape from a listener of the document, in capture: the window's, which comes first, takes the key.
 const onEscape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); drop(); } };
 watch(proposing, (on) => { if (on) window.addEventListener("keydown", onEscape, true); else window.removeEventListener("keydown", onEscape, true); });
 onBeforeUnmount(() => window.removeEventListener("keydown", onEscape, true));
-// One way to send, for the form and for the keys: nothing leaves while the field is frozen, busy, or has nothing to send (a form's field sends what it holds).
 const send = () => { if (locked.value || props.busy || !(inForm.value || canSend.value)) return; emit("submit"); say("sent"); };
 const source = inject(MENTIONS, null);
-const area = ref<HTMLTextAreaElement | null>(null);   // the text area, known by the events it sends
+const area = ref<HTMLTextAreaElement | null>(null);
 const mention = ref<{ trigger: MentionTrigger; start: number; caret: number } | null>(null);
 const items = ref<Mention[]>([]);
-const at = ref(0);   // the suggestion the keys are on
-let asked = 0;   // an answer that comes after a newer question is dropped
+const at = ref(0);
+let asked = 0;
 const close = () => { asked++; mention.value = null; items.value = []; };
 const look = async (e: Event) => {
   area.value = e.target as HTMLTextAreaElement;
@@ -90,7 +72,6 @@ const choose = async (m: Mention) => {
 };
 const card = useTemplateRef<HTMLElement>("card");
 const list = useTemplateRef<HTMLElement>("list");
-// The list, placed at the card by the window's measure: replaced as it changes, and as the window or any scroller moves.
 function place(e?: Event) {
   if (e?.target === list.value) return;   // the list's own scroll: placing it again would put its scroll back
   const ul = list.value, box = card.value?.getBoundingClientRect();
@@ -107,7 +88,7 @@ function place(e?: Event) {
 watch(items, async (now, was) => {
   if (!now.length) return;
   await nextTick();
-  if (!was.length) list.value?.showPopover?.();   // the list is born with each opening
+  if (!was.length) list.value?.showPopover?.();
   place();
 }, { flush: "post" });
 watch(() => items.value.length > 0, (open) => {
@@ -134,9 +115,9 @@ const onKeydown = (e: KeyboardEvent) => {
   if (chord && !e.shiftKey && e.key.toLowerCase() === "z" && accepted.value && text.value === accepted.value.text) {   // the native history does not know the replacement
     e.preventDefault(); text.value = accepted.value.original; accepted.value = null; return;
   }
-  if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || (!chord && (inForm.value || !fine.value))) return;   // 229: a word being composed
-  e.preventDefault();   // sent or not, the key adds no line
-  if (!e.repeat) send();   // a key held down sends once
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || (!chord && (inForm.value || !fine.value))) return;
+  e.preventDefault();
+  if (!e.repeat) send();
 };
 </script>
 

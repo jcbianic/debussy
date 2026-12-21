@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// Archiving, in two steps: a button, then its confirmation, which can be cancelled. When `askReason` is given (the placeholder of its
-// field), the confirmation also asks why, and cancelling forgets what was typed. Presenter: it emits the archiving asked for, with the
-// reason typed (empty: none); the caller sends it and says what it did.
 defineProps<{ busy: boolean; askReason?: string }>();
 const emit = defineEmits<{ archive: [reason: string] }>();
 const confirming = ref(false);

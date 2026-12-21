@@ -1,15 +1,9 @@
-// The kept curtain (ADR 0104, amendment of card 317): the instance's scene, its name, the Debussy that runs it and the reader's language,
-// kept by the browser (`localStorage`) to be drawn when the server does not answer. The layout feeds it on each load (`fresh`); the door
-// and the invitation read it without feeding it. Nothing is read before the mount: the server draws the lake, the browser the kept scene.
-// What is kept is checked again by `sceneOr` before it is drawn (a cache must never become a persistent XSS): a scene that no longer passes
-// is the lake (`scene: null`).
 import { sceneOr, KEPT_KEY } from "../utils/curtain";
 
-/** What the browser keeps: `scene` null is the lake. */
 export interface Kept { v: 1; scene: string | null; name: string | null; version: string | null; language: string }
-/** What the layout knows now; `scene` undefined: not read (the server did not answer), the kept one stays; null: the lake (none, or refused). */
 export interface FreshCurtain { scene?: string | null; name?: string | null; version?: string | null; language: string }
 
+// What is kept is checked again by `sceneOr` before it is drawn: a cache must never become a persistent XSS. Nothing is read before the mount: the server draws the lake.
 function read(): Kept | null {
   try {
     const k = JSON.parse(localStorage.getItem(KEPT_KEY) ?? "null");
