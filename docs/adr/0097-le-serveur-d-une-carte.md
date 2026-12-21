@@ -98,9 +98,11 @@ tourne en deux morceaux : un helper local que l'agent lance, et un script d'over
 le Directeur lance (D1, D7) sert la maquette ; l'overlay vient du helper, sur la boucle locale. Le mécanisme est celui-là, pas l'outil :
 tout skill dont la map le permet peut s'en servir.
 
-**A1.1. Une page servie peut charger un script du helper de l'agent.** On attend du helper qu'il écoute sur `127.0.0.1` (le core ne le
-vérifie pas, il ne le lance pas) et la page l'appelle depuis l'autre hôte de D5 : c'est une requête entre origines, que le helper doit
-permettre. Le cadre de D9 (sandbox, `no-referrer`) ne change pas.
+**A1.1. Une page servie peut charger un script du helper de l'agent.** Relevé par la carte 585 : le helper écoute sur `127.0.0.1` en IPv4
+seul, alors que le script injecté appelle `http://localhost:8400` ; un navigateur qui essaie d'abord `::1` doit se rabattre sur IPv4. Le
+core ne le vérifie pas et ne le lance pas. La page l'appelle depuis l'autre hôte de D5 : c'est une requête entre origines, que le helper
+permet en renvoyant l'origine reçue comme origine autorisée, et la requête préalable obtient un 204. Cela est testé à `curl` seulement :
+**non vérifié** dans le cadre de la console. Le cadre de D9 (sandbox, `no-referrer`) ne change pas.
 
 **A1.2. Le helper est borné par le skill, pas par le Chantier.** Ce n'est pas un serveur de D2 : il n'a ni état, ni durée de vie de 1 h, ni
 place parmi les deux de `SERVERS`, ni contrôle d'adresse. Sa borne est écrite dans la map du skill : il n'est lancé que si la délégation
@@ -122,5 +124,12 @@ script est injecté dans la page.
   qu'on le tue.
 - **Le cadre démonté.** Si le Directeur quitte la page, le cadre disparaît et le helper sort quelque temps après ; l'onglet séparé
   (« Ouvrir dans un onglet ») le contourne.
-- **Non vérifié à l'écriture.** Le démarrage du helper sans serveur de dev qui répond, le rechargement de la page sans HMR, l'entête
-  CORS du helper et la survie du helper à la fin d'un run `-p` seront constatés par la carte 585 ; un constat contraire amende ce texte.
+- **Sans serveur de dev.** Le démarrage automatique du helper répond `config_missing` quand la page n'est pas servie par un serveur de dev ;
+  on écrit alors sa configuration à la main, et le démarrage passe (sans adresse de dev, `devUrl` nul).
+- **L'attente au premier plan.** L'attente d'un événement du helper (`live-poll`) rend la main à son délai de 600 s, exactement la limite
+  d'un appel Bash. Le troisième appel l'a dépassée : il est passé en fond, s'est terminé seul et sa notification a réveillé la session. Cela
+  marche, de justesse ; la reprise ne perd rien, puisque l'appel suivant reprend la file.
+- **Dans une session `-p`.** Le helper a survécu 30 minutes à la fin du tour de l'agent, sous le même processus : c'est ce qui rend le helper
+  orphelin possible.
+- **Non vérifié.** Le rechargement de la page sans HMR, et l'entête CORS dans le cadre de la console ; un constat contraire amende ce
+  texte.
