@@ -594,3 +594,10 @@ test("a scroll of the cells carries the heads' track along", async () => {
   fire(grid, "scroll");
   assert.equal((find(".columns__track") as HTMLElement).style.transform, "translateX(-40px)");
 });
+
+test("heads born while the cells are already scrolled start at their offset", async () => {
+  const { find, set } = await mount(Columns, lanesProps({ lanes: undefined }));
+  Object.defineProperty(find(".columns")!, "scrollLeft", { value: 40, configurable: true });
+  await set({ lanes: LANES });
+  assert.equal((find(".columns__track") as HTMLElement).style.transform, "translateX(-40px)");
+});

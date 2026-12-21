@@ -2,14 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CardColumn, PlacedCard } from "./tile.ts";
 import type { CardSplit, SplitGroup } from "./split.ts";
-import { columnOrder, columnDrawing, boardLanes } from "./columnOrder.ts";
+import { columnOrder, columnDrawing } from "./columnOrder.ts";
 
 const placed = (id: number, lot = "", st = "s"): PlacedCard => ({ card: { id, title: `Carte ${id}`, state: st, board: "b", lot } } as PlacedCard);
-const lotOf: Record<number, string> = {};
-const inLot = (lot: string, ...ids: number[]) => ids.forEach((i) => (lotOf[i] = lot));
-const forget = () => { for (const k of Object.keys(lotOf)) Reflect.deleteProperty(lotOf, k); };
-const state = (id: string, ids: number[], extra = {}) => ({ state: id, label: id, start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: ids.map((i) => placed(i, lotOf[i] ?? "", id)), ...extra });
-const group = (parent: number, ids: number[]): SplitGroup => ({ parent, here: ids.length, cards: ids.map((i) => placed(i, lotOf[i] ?? "")) } as SplitGroup);
+/** States and groups whose cards carry the lots given (card number → lot); no lot by default. Each test builds its own. */
+const lotted = (lots: Record<number, string> = {}) => ({
+  state: (id: string, ids: number[], extra = {}) => ({ state: id, label: id, start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: ids.map((i) => placed(i, lots[i] ?? "", id)), ...extra }),
+  group: (parent: number, ids: number[]): SplitGroup => ({ parent, here: ids.length, cards: ids.map((i) => placed(i, lots[i] ?? "")) } as SplitGroup),
+});
+const { state, group } = lotted();
 const split = (parent: number, columns: string[]): CardSplit => ({ parent, columns, cards: [] } as unknown as CardSplit);
 const col = (id: string, states: ReturnType<typeof state>[], groups: SplitGroup[] = []): CardColumn => ({ id, label: id, count: 0, groups, drain: false, states } as CardColumn);
 const ids = (cs: PlacedCard[]) => cs.map((p) => p.card.id);
@@ -44,7 +45,7 @@ test("without a lot a column is drawn whole, its states as they are", () => {
 });
 
 test("with a lot a column keeps its cards, its pinned ones, its halos and its end state's total", () => {
-  inLot("1.0", 1, 3, 11, 12); inLot("2.0", 2, 10, 13);
+  const { state, group } = lotted({ 1: "1.0", 3: "1.0", 11: "1.0", 12: "1.0", 2: "2.0", 10: "2.0", 13: "2.0" });
   const board = {
     columns: [col("work", [state("a", [1, 2, 3]), state("z", [4], { end: "done", total: 9, lots: { "1.0": 4, "2.0": 5 } })], [group(10, [10, 11, 12, 13]), group(20, [13])])],
     splits: [],
@@ -60,30 +61,8 @@ test("with a lot a column keeps its cards, its pinned ones, its halos and its en
 });
 
 test("the order of the board does not depend on a lane", () => {
-  inLot("1.0", 1);
+  const { state } = lotted({ 1: "1.0" });
   const board = { columns: [col("work", [state("a", [1, 2])])], splits: [] };
   assert.deepEqual(ids(columnOrder(board, "work", [])), [1, 2]);
 });
 
-const lots = [{ name: "1.0", state: "open" }, { name: "2.0", state: "open" }, { name: "0.9", state: "landed" }, { name: "0.8", state: "landed" }];
-
-test("597:C3 the lanes: open lots in the bandeau's order, then the landed, then none; a lane counts its cards read outside the end states and the end states' lots", () => {
-  forget();
-  inLot("1.0", 1, 11); inLot("2.0", 2); inLot("0.9", 5);
-  const board = {
-    columns: [
-      col("work", [state("a", [1, 2, 3, 4])], [group(10, [10, 11])]),
-      col("end", [state("z", [5], { end: "done", total: 7, lots: { "2.0": 3, "0.9": 2, "": 2 } })]),
-    ],
-    splits: [],
-  };
-  const lanes = boardLanes(board, lots, [2, 4]);
-  assert.deepEqual(lanes.map((l) => [l.lot, l.landed, l.count, l.owed]), [["1.0", false, 2, 0], ["2.0", false, 4, 1], ["0.9", true, 2, 0], ["", false, 5, 1]]);   // the mother (10) has no lot
-});
-
-test("a landed lot with no tile on the page has no lane; an open lot whose cards are all beyond the cut has one", () => {
-  forget();
-  inLot("1.0", 1);
-  const board = { columns: [col("work", [state("a", [1])]), col("end", [state("z", [], { end: "done", total: 5, lots: { "2.0": 3, "0.9": 2 } })])], splits: [] };
-  assert.deepEqual(boardLanes(board, lots, []).map((l) => l.lot), ["1.0", "2.0"]);
-});

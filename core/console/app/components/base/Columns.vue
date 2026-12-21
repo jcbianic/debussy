@@ -27,7 +27,9 @@ const headRow = (i: number) => bandRows.value + 2 + 2 * i;
 const birth = computed(() => props.columns.findIndex((c) => c.states.some((s) => s.start)));
 /** The heads' track follows the cells' scroll, written straight to the style: a reactive offset would draw every cell at each scroll event. */
 const track = ref<HTMLElement>();
-const follow = (e: Event) => { if (track.value) track.value.style.transform = `translateX(${-(e.currentTarget as HTMLElement).scrollLeft}px)`; };
+const grid = ref<HTMLElement>();
+const follow = () => { if (track.value && grid.value) track.value.style.transform = `translateX(${-grid.value.scrollLeft}px)`; };
+watch(track, follow, { flush: "post" });   // a track born while the cells are already scrolled (the switch to lanes) starts at their offset
 /** The strays, those owed to the Director first (card 475). */
 const straysFirst = computed(() => [...props.strays.filter(isOwed), ...props.strays.filter((p) => !isOwed(p))]);
 const pinnedIn = (s: { cards: PlacedCard[] }) => s.cards.filter(isOwed).length;
@@ -61,7 +63,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
       </div>
     </div>
   </div>
-  <div class="columns" :data-split="splits.length > 0 || undefined" :data-lanes="lanes ? '' : undefined" :style="{ '--sk-rows': bandRows + 1, '--sk-cols': columns.length }" data-test="board-columns" @scroll.passive="lanes && follow($event)">
+  <div ref="grid" class="columns" :data-split="splits.length > 0 || undefined" :data-lanes="lanes ? '' : undefined" :style="{ '--sk-rows': bandRows + 1, '--sk-cols': columns.length }" data-test="board-columns" @scroll.passive="lanes && follow()">
     <BaseSplitBand v-for="b in bands" :key="b.split.parent" :split="b.split" :to="cardTo({ id: b.split.parent })" :tone="b.tone"
                    :style="{ '--sk-row': b.row + 1, '--sk-from': b.from + 1, '--sk-to': b.to + 1 }"
                    :folded="splitFolded(folds, b.split.parent)" @fold="emit('foldSplit', b.split.parent, !splitFolded(folds, b.split.parent))" />

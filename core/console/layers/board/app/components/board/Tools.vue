@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A board's tools, the header's second level: on the left the state of the board (its capacity, its presets), on the right the tools of the view
-// (the agent whose cards are shown, a chip with its cross; the search among its cards, or among the branches of its clone; folding the cards; cutting them into lanes by lot, `byLot`: absent when the board has no lots, card 597; the choice between its views, which the page lists in `tabs`). A board whose definition does not read has no
+// (the agent whose cards are shown, a chip with its cross; the search among its cards, or among the branches of its clone; folding the cards; cutting them into lanes by lot, `byLot`: absent on a post's board, which has no lots, card 597; the choice between its views, which the page lists in `tabs`). A board whose definition does not read has no
 // state and no search, only its views. Presenter: it emits what is asked; the page does it.
 import type { BoardPreset, BoardTurns } from "../../utils/boards";
 import type { BoardRecruit } from "../../utils/boardTeam";

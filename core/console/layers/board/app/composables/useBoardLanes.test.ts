@@ -23,7 +23,7 @@ test("597:C7 the mode is kept per board, in `board-by-lot-<board>`, off by defau
   await other.unmount();
 });
 
-test("a landed lane is folded by default, and the Director's gesture wins; a narrowed page unfolds all", async () => {
+test("a landed lane is folded by default, and the Director's gesture wins; a narrowed page unfolds all by default", async () => {
   const { result, unmount } = await open(LOTS, false, "folds");
   result.toggle();
   assert.deepEqual(result.lanes.value!.map((l) => l.folded), [false, true, false]);
@@ -34,6 +34,8 @@ test("a landed lane is folded by default, and the Director's gesture wins; a nar
   const narrow = await open(LOTS, true, "narrow");
   narrow.result.toggle();
   assert.deepEqual(narrow.result.lanes.value!.map((l) => l.folded), [false, false, false]);
+  narrow.result.foldLane("1.0");   // the Director's gesture still wins under a filter, and stays when the filter goes
+  assert.deepEqual(narrow.result.lanes.value!.map((l) => l.folded), [true, false, false]);
   await narrow.unmount();
 });
 

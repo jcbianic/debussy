@@ -1,0 +1,21 @@
+// Which lanes a board drawn by lot has, in which order and with what count (card 597): a rule of the board, since it reads its lots, and `useBoardLanes`'s alone. The
+// shell's `columnDrawing` cuts a column by one lot; this says which lots have a lane.
+import type { Lane } from "../../../../app/utils/columnOrder";
+import type { CardColumn } from "../../../../app/utils/tile";
+
+/** The lanes of a board drawn by lot (card 597): its `lots` in the order the page has them (open, then landed), then no lot. A lane counts its
+ * cards read outside the end states (a halo's and a mother's included) plus the end states' `lots[lot]`, so it follows every filter of the page;
+ * it exists if that is above 0 and, for a landed lot, if the page also draws one of its cards. */
+export function boardLanes(board: { columns: CardColumn[] }, lots: readonly { name: string; state: string }[], owed: readonly number[]): Omit<Lane, "folded">[] {
+  const ends = new Set(board.columns.flatMap((c) => c.states.filter((s) => s.end).map((s) => s.state)));
+  const drawn = board.columns.flatMap((c) => [...c.groups.flatMap((g) => g.cards), ...c.states.flatMap((s) => s.cards)]);
+  const seen = new Map(drawn.map((p) => [p.card.id, p]));
+  const open = [...seen.values()].filter((p) => !ends.has(p.card.state));
+  const owedIn = (lot: string) => [...seen.values()].filter((p) => p.card.lot === lot && owed.includes(p.card.id)).length;
+  const atEnds = (lot: string) => board.columns.flatMap((c) => c.states).reduce((n, s) => n + (s.end ? s.lots[lot] ?? 0 : 0), 0);
+  return [...lots.map((l) => ({ lot: l.name, landed: l.state === "landed" })), { lot: "", landed: false }].flatMap(({ lot, landed }) => {
+    const count = open.filter((p) => p.card.lot === lot).length + atEnds(lot);
+    const shown = !landed || [...seen.values()].some((p) => p.card.lot === lot);
+    return count > 0 && shown ? [{ lot, landed, count, owed: owedIn(lot) }] : [];
+  });
+}
