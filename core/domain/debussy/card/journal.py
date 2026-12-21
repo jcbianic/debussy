@@ -554,7 +554,7 @@ def measurement(e: Entry) -> ms.Measure:
         {
             k: UsualRange(low, high, n) for k, (low, high, n) in json.loads(x.get("usual", "{}")).items()
         },  # none for a line written before `usual` was kept
-        ms.read_structure(json.loads(x["structure"])) if x.get("structure") else None,  # none for a line written before `structure` was kept
+        ms.read_structure(json.loads(x["structure"])) if x.get("structure") else None,  # none before `structure` was kept
     )
 
 
