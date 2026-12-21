@@ -57,7 +57,7 @@ before(async () => {
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
   first = await create("Une première carte");
   second = await create("Une seconde carte");
-  const given = await fetch(`${instance.gatewayUrl}/director`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });
+  const given = await fetch(`${instance.gatewayUrl}/director`, { method: "POST", headers: { "content-type": "application/json", connection: "close" }, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });   // not on the connection `until` pooled: the gateway closes it after 5 s idle, while the cards are made
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   browser = await chromium.launch();
 }, { timeout: 900_000 });
