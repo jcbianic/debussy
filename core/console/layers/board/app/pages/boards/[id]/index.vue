@@ -220,6 +220,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
     <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.narrowed.value" :whole="delivered.delivered.value" :filter="delivered.filter.value" :failure="delivered.failure.value" :filtered="!!search.trim() || deliveredFiltered(delivered.filter.value)" :shape="shape" :axis="axis" :lens="lens" @shape="chooseShape" @axis="chooseAxis" @lens="lensOpened = true" @filter="delivered.setFilter" @clear="search = ''; delivered.clear()" />
     <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
     <template v-else>
+      <BoardLotsStripRegion v-if="!boardIsPost(data.board)" :board="id" />
       <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">
         {{ search.trim() ? $t('board.page.noAgentMatch', { name: filtered.agent_name, search: search.trim() }) : $t('board.page.noAgentCard', { name: filtered.agent_name }) }}
         <button type="button" class="board-recruits__link" data-test="board-no-agent-all" @click="noFilter">{{ $t('board.page.seeAll') }}</button>

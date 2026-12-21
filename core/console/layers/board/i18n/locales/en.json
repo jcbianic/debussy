@@ -614,6 +614,7 @@
       "notMade": "not cloned yet",
       "state": "{where} — {made}"
     },
+    "lotStrip": {"title": "Lots", "add": "New lot", "none": "No open lot: declare one to group cards into a delivery.", "taken": "{name} already exists (open, {cards})", "cards": "{n} card | {n} cards", "takenLanded": "{name} has landed, pick another name", "manage": "Manage lots"},
     "lots": {
       "pip": "Lot {name}",
       "pipLanded": "Lot {name} · landed",
