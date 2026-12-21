@@ -1,5 +1,5 @@
 // What watches a board, as its page draws it: its stewards (the guard's task stewards, each state's stage steward, the archivist: what the
-// brick says, GET /boards/{id}/stewards, read again and again, the ledger alone, and not at all while its definition is unreadable), the
+// brick says, GET /boards/{id}/stewards, read on a slow tick (a minute) and at once after a gesture of the Director (`refresh`), the ledger alone, and not at all while its definition is unreadable), the
 // board's watch the tiles badge (taken from the same read), the panel that shows one (its key; its view, activity or conversation; the keeper chosen,
 // which filters its queue and is the one talked to), the keeper at work (whose run « Maintenant » shows),
 // and which keeper's session the conversation is of (the conversation itself is the Session layer's region: it reads and says). Nothing is computed here: who is in charge, which card is next and when are the brick's.
@@ -8,7 +8,7 @@ import type { BoardKeeper, BoardStewards, BoardStewardState, BoardStewardsView }
 /** `board`: the board's id; `problem`: whether its definition is unreadable (it has no stewards to read then). */
 export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () => boolean) {
   const api = useBoardsApi();
-  const read = usePolledRead<BoardStewards | null>(() => `board-stewards-${toValue(board)}`, () => (problem() ? Promise.resolve(null) : api.stewards(toValue(board))), { watch: [() => problem()] });
+  const read = usePolledRead<BoardStewards | null>(() => `board-stewards-${toValue(board)}`, () => (problem() ? Promise.resolve(null) : api.stewards(toValue(board))), { watch: [() => problem()], ms: 60_000 });
   const stewards = computed<BoardStewardState[]>(() => read.data.value?.stewards ?? []);
   /** Its watch (who keeps which stalled card, at which try), what the tiles badge: from this read, none read apart (ADR 0040). */
   const watch = computed(() => boardWatchOf(read.data.value));
@@ -73,5 +73,5 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
 
   /** Show the conversation, if there is someone to talk to. */
   const talk = () => { if (session.value) view.value = "talk"; };
-  return { stewards, watch, watchedByCard, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, show, keeper, choose, target, session, live, talk };
+  return { refresh: read.refresh, stewards, watch, watchedByCard, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, show, keeper, choose, target, session, live, talk };
 }

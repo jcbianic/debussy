@@ -17,7 +17,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   // What waits for the Director, and its tally, is the brick's too, whatever the search or the agent: the sidebar's figure for this board.
   const owed = usePolledRead(() => `board-awaiting-${id.value}`, () => api.awaiting(id.value), { watch: [id] });
   // Its figures change slowly and cost an aggregate of the ledger: a read of their own on a slow tick, not the cards' tick, not `refresh`;
-  // in the browser, asked once what the page awaits has answered: the gateway serves one read at a time, and they would hold the page back.
+  // in the browser, asked once what the page awaits has answered: each read costs the gateway Python compute, and concurrent reads add up (the GIL): they would hold the page back.
   const awaited = () => Promise.all([detail.ready, cards.ready, waited.ready, owed.ready]);
   const statted = usePolledRead(() => `board-stats-${id.value}`, async () => { if (!import.meta.server) await awaited(); return api.stats(id.value); }, { watch: [id], ms: 60_000 });
   const stats = computed<BoardStats | null>(() => statted.data.value ?? null);
