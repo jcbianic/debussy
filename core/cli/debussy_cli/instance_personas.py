@@ -34,7 +34,7 @@ def list_(as_json: Json = False) -> None:
     """Each persona the libraries offer and the instance has: offered, pulled or own."""
     personas = wiring.debussy().library.personas
     shown = {p.word: p for p in personas.offered()}
-    shown.update({p.word: p for p in personas.list()})  # what the instance has, as it has it
+    shown.update({p.word: p for p in personas.list()})
     found = [shown[w] for w in sorted(shown)]
     if as_json:
         typer.echo("[" + ",".join(p.model_dump_json() for p in found) + "]")

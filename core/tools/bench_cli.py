@@ -25,7 +25,7 @@ import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-BAR_MEDIAN = 0.100  # seconds: the median overhead the card allows
+BAR_MEDIAN = 0.100  # seconds: the median overhead allowed
 BAR_P95 = 0.250
 REST = 0.25  # load of the last minute, per core, under which the machine is at rest
 
@@ -72,9 +72,6 @@ def at_rest(load: Sequence[float], cpus: int, limit: float = REST) -> bool:
 
 def summary(durations: Sequence[float]) -> dict[str, float]:
     return {"median_ms": median(durations) * 1000, "p95_ms": p95(durations) * 1000}
-
-
-# --- what is timed (run by hand) ---------------------------------------------------------------------------------------------------
 
 
 def timed(argv: Sequence[str], env: Mapping[str, str]) -> float:
@@ -127,7 +124,7 @@ def measure(args: argparse.Namespace) -> dict[str, object]:
     who = who_asks(launcher, work)
     results: dict[str, dict[str, list[float]]] = {}
     for name, argv in verbs(args.card).items():
-        for _ in range(3):  # warm-up of the disk cache, not measured
+        for _ in range(3):
             timed([args.debussy, *argv], direct_env(args, who))
         direct = [timed([args.debussy, *argv], direct_env(args, who)) for _ in range(args.calls)]
         via = [timed([launcher, *argv], work) for _ in range(args.calls)]

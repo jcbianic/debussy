@@ -35,7 +35,7 @@ def directors(tmp_path):
 
 @pytest.fixture
 def door(gateway, directors, monkeypatch):
-    monkeypatch.setattr(director, "PAUSE", 0)  # no pause after a wrong try, but in the test of the pause
+    monkeypatch.setattr(director, "PAUSE", 0)
     return gateway(directors=directors)
 
 
@@ -74,7 +74,7 @@ def test_the_key_founds_the_first_login_and_sets_its_badge(door, directors):
     r = door.post("/director/found", json={"key": "la-cle", "login": "jc", "name": "Jean-Claude", "password": PASSWORD})
     assert r.status_code == 204
     set_cookie = r.headers["set-cookie"]
-    assert directors.key() != "la-cle"  # founding renewed it
+    assert directors.key() != "la-cle"
     assert set_cookie.startswith(director.cookie(directors.key()) + "=") and not set_cookie.startswith(director.cookie("la-cle") + "=")
     assert (
         "HttpOnly" in set_cookie and "samesite=lax" in set_cookie.lower() and "Max-Age=86400" in set_cookie and "la-cle" not in set_cookie
@@ -91,7 +91,7 @@ def test_a_wrong_key_founds_nothing_after_the_pause(door, directors, monkeypatch
     assert time.monotonic() - began >= 0.2
     assert wrong.status_code == 401 and wrong.json()["code"] == "WRONG_KEY" and not wrong.cookies
     assert directors.logins() == [] and directors.key() == "la-cle"
-    assert door.post("/director/found", json={"login": "jc", "password": PASSWORD}).status_code == 422  # no key at all
+    assert door.post("/director/found", json={"login": "jc", "password": PASSWORD}).status_code == 422
     assert directors.logins() == []
 
 
@@ -117,7 +117,7 @@ def test_once_a_login_exists_found_is_409_without_comparing_the_key(door, direct
     for key in (directors.key(), "une autre"):
         r = door.post("/director/found", json={"key": key, "login": "bob", "password": PASSWORD})
         assert r.status_code == 409 and r.json()["code"] == "EXISTS" and not r.cookies
-    directors.invite("jc")  # reset, then revoked: no login is active, and a revoked one still counts
+    directors.invite("jc")
     directors.revoke("jc")
     assert [x.state for x in directors.logins()] == ["revoked"]
     assert door.post("/director/found", json={"key": directors.key(), "login": "bob", "password": PASSWORD}).status_code == 409
@@ -148,7 +148,7 @@ def test_two_founds_at_once_make_one_login_and_the_second_is_409_not_a_wrong_key
     send = lambda n: door.post("/director/found", json={"key": "la-cle", "login": f"jc{n}", "password": PASSWORD}).status_code  # noqa: E731
     with door, ThreadPoolExecutor(2) as pool:
         first = pool.submit(send, 0)
-        assert inside.wait(5)  # key renewed, directors.json not written
+        assert inside.wait(5)
         assert directors.asks() == "found" and directors.key() != "la-cle"
         second = pool.submit(send, 1)
         threading.Timer(0.5, release.set).start()  # the second has reached the lock by then, or sees the login: 409 either way
@@ -175,7 +175,7 @@ def test_a_revoked_login_s_badge_is_refused_at_the_next_request(door, directors)
     directors.welcome(directors.invite("bob"), PASSWORD)
     door.post("/director", json={"login": "jc", "password": PASSWORD})
     assert door.get("/sessions").status_code == 200
-    directors.revoke("jc")  # by the terminal, in another process
+    directors.revoke("jc")
     assert door.get("/sessions").status_code == 401
     assert door.post("/director", json={"login": "jc", "password": PASSWORD}).status_code == 401
 
@@ -192,11 +192,10 @@ def test_a_right_password_under_twelve_says_to_reset(door, directors):
 
 def test_the_welcome_sets_the_password_and_opens_the_door(door, directors):
     secret = directors.invite("bob", "Bob")
-    assert door.post("/director/welcome", json={"secret": secret, "password": "court"}).status_code == 422  # under twelve: not spent
+    assert door.post("/director/welcome", json={"secret": secret, "password": "court"}).status_code == 422
     r = door.post("/director/welcome", json={"secret": secret, "password": PASSWORD})
     assert r.status_code == 204 and r.headers["set-cookie"].startswith(director.cookie("la-cle") + "=")
     assert door.get("/sessions").status_code == 200 and door.get("/director/persona").json() == {"name": "Bob", "has_avatar": False}
-    # the invitation served: a second time, 401
     again = door.post("/director/welcome", json={"secret": secret, "password": PASSWORD})
     assert again.status_code == 401 and again.json()["code"] == "INVITATION" and not again.cookies
 
@@ -220,7 +219,7 @@ def test_the_open_door_says_the_instance_s_id_and_language_read_at_each_ask(worl
         "asks": "found",
         "instance": "",
         "language": "fr",
-    }  # none held: French
+    }
     shown = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=held)), directors=directors)
     assert shown.get("/director").json() == {
         "director": False,
@@ -228,8 +227,8 @@ def test_the_open_door_says_the_instance_s_id_and_language_read_at_each_ask(worl
         "asks": "found",
         "instance": "acme",
         "language": "en",
-    }  # no badge
-    held.language = "fr"  # what a reload does: the next ask reads it
+    }
+    held.language = "fr"
     assert shown.get("/director").json()["language"] == "fr"
 
 
@@ -258,7 +257,7 @@ def test_the_persona_is_the_badge_s(door, directors):
     assert door.get("/director/persona").json() == {"name": "Jean-Claude", "has_avatar": True}
     assert door.get("/director/avatar").content == PNG
     door.cookies.clear()
-    door.post("/director/welcome", json={"secret": secret, "password": PASSWORD})  # bob's badge
+    door.post("/director/welcome", json={"secret": secret, "password": PASSWORD})
     assert door.get("/director/persona").json() == {"name": "Bob", "has_avatar": False}
     assert door.get("/director/avatar").status_code == 404
 
@@ -311,7 +310,7 @@ def test_the_door_says_who_is_asking_and_the_journal_signs_each_director(world, 
 
 def test_what_awaits_the_director_is_read_for_the_login_the_badge_opens(door, directors, world, tmp_path):
     world.define("auto", AUTO)
-    for who in (named("alice"), named("bob"), DIRECTOR):  # cards 1, 2 and 3: alice's, bob's and a shared one
+    for who in (named("alice"), named("bob"), DIRECTOR):
         world.cards.create(NewCard(title="T", board="auto"), who)
     demo = tmp_path / "demo.gif"
     demo.write_bytes(b"GIF89a")
@@ -346,7 +345,7 @@ def test_a_board_hidden_behind_one_badge_stays_in_the_other_s_list(door, directo
     hidden("alice")
     assert door.delete("/boards/auto/hidden").status_code == 204
     assert hidden("alice") is False
-    assert door.put("/boards/zz/hidden").status_code == 404  # a login, but no such board
+    assert door.put("/boards/zz/hidden").status_code == 404
 
 
 def test_hiding_a_board_leaves_what_awaits_its_director_as_it_was(door, directors, world, tmp_path):
@@ -367,22 +366,19 @@ def test_hiding_a_board_leaves_what_awaits_its_director_as_it_was(door, director
     assert reads() == before
 
 
-# ---- the hub on the local network (ADR 0107)
-
-
 @pytest.mark.proves("413:C9")
 def test_off_loopback_the_key_founds_nothing(gateway, tmp_path, monkeypatch):
     monkeypatch.setattr(director, "PAUSE", 0)
     (tmp_path / "director").mkdir()
     (tmp_path / "director" / "director.key").write_text("la-cle\n")
-    exposed = Directors(tmp_path / "director", exposed=True)  # no login yet, and the hub is exposed
+    exposed = Directors(tmp_path / "director", exposed=True)
     door = gateway(directors=exposed)
     assert door.get("/director").json() == {"director": False, "login": "", "asks": "login", "instance": "", "language": "fr"}
     found = door.post("/director/found", json={"key": "la-cle", "login": "jc", "password": PASSWORD})
     assert found.status_code == 409 and found.json()["code"] == "EXISTS" and not found.cookies and exposed.logins() == []
     assert door.get("/sessions").status_code == 401
     exposed.found("jc", "JC", PASSWORD)
-    assert door.post("/director", json={"login": "jc", "password": PASSWORD}).status_code == 204  # a login opens it
+    assert door.post("/director", json={"login": "jc", "password": PASSWORD}).status_code == 204
     assert door.get("/sessions").status_code == 200
 
 
@@ -409,7 +405,7 @@ def test_wrong_tries_on_unknown_logins_share_one_line_and_each_known_login_has_i
     took, _ = parallel(door, [{"login": f"inconnu-{n}", "password": "x"} for n in range(3)])
     assert took >= 3 * 0.2  # unknown logins: one lock for all, so the names an attacker invents grow nothing
     took, codes = parallel(door, [{"login": "jc", "password": "x"}, {"login": "bob", "password": "x"}])
-    assert codes == [401, 401] and took < 2 * 0.2  # two known logins wait side by side
+    assert codes == [401, 401] and took < 2 * 0.2
 
 
 def test_scrypt_runs_two_at_most(door, directors, monkeypatch):
@@ -423,7 +419,7 @@ def test_scrypt_runs_two_at_most(door, directors, monkeypatch):
     def spy(password, stored):
         running[0] += 1
         most[0] = max(most[0], running[0])
-        time.sleep(0.1)  # long enough for the others to ask
+        time.sleep(0.1)
         running[0] -= 1
         return real(password, stored)
 

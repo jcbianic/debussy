@@ -60,8 +60,8 @@ def _noun(module: str, attr: str, help: str) -> Entry:
     return Entry(module, attr, help, True)
 
 
-# name -> entry, in the order `debussy -h` lists them, except `whoami` (below, in this file), listed after the verbs and before the nouns.
-# The help of an entry is the first paragraph of its command's help, line breaks kept (rich draws them), which the root's help draws, kept equal by test_every_entry_of_the_table_loads_under_its_name.
+# name -> entry, in the order `debussy -h` lists them, except `whoami`, listed after the verbs and before the nouns
+# an entry's help is its command's first paragraph, line breaks kept (rich draws them); test_every_entry_of_the_table_loads_under_its_name keeps it equal to the root's
 TABLE: dict[str, Entry] = {
     "start": _verb(
         "start",

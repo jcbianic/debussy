@@ -17,7 +17,7 @@ from debussy_cli.common import EXIT
 def test_a_command_on_a_ledger_behind_the_code_is_refused_and_leaves_it_as_it_was(tmp_path, monkeypatch: pytest.MonkeyPatch):
     runtime = tmp_path / "runtime"
     runtime.mkdir()
-    Ledger(runtime / "debussy.sqlite", MIGRATIONS[:-1])  # the ledger of the Debussy the instance pins, one migration behind
+    Ledger(runtime / "debussy.sqlite", MIGRATIONS[:-1])
     for key in ("DEBUSSY_SESSION_ID", "DEBUSSY_JOB_ID", "DEBUSSY_INSTANCE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("DEBUSSY_HOME", str(tmp_path))

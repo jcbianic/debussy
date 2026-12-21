@@ -84,7 +84,7 @@ def sync_step(s: Site) -> Command:
     return Command("sync", ("uv", "sync", "--locked"), Path(sys.prefix).parent)
 
 
-_timer = time.monotonic  # what times a light step (a test plays it)
+_timer = time.monotonic
 REPORT_FILE = ".venv/debussy-report.json"  # in `core/`, beside the coverage data the report reads
 
 
@@ -96,7 +96,7 @@ class Step:
     argv: tuple[str, ...]
     cwd: Path
     heavy: bool = False
-    report: Path | None = None  # the file this step writes, a report of named numbers for the measure (ADR 0072); its failure fails nothing
+    report: Path | None = None  # a report of named numbers for the measure (ADR 0072); its failure fails nothing
 
 
 Lane = Literal["python", "console"]
@@ -125,7 +125,7 @@ def default_steps(root: Path, fast: bool = False, lane: Lane | None = None) -> l
         Step("pytest", ("uv", "run", "pytest", "-n", "auto", *pytest), core, True),
     ]
     node = [
-        Step("types", ("pnpm", "gen:gateway"), console),  # the gateway's types, which the console's tests import
+        Step("types", ("pnpm", "gen:gateway"), console),
         Step("lint", ("pnpm", "lint"), console),
         Step("typecheck", ("pnpm", "typecheck"), console, True),  # before `test`, which takes longer: a type error shows sooner
         Step("test", ("pnpm", "test"), console),
@@ -232,7 +232,7 @@ def apply(
     running = stack.running(s)
     ask = lambda v: d.runtime.update(v, agreed=True)  # noqa: E731  what a folder with no draft does while a start runs: ask, never wait for the switch
     waiting = d.instance.update(caller_of(d), version, lock=locked, follow=ask if running is not None else follows)
-    if not waiting.armed:  # no draft: the pin was written in place and `follows` did the rest
+    if not waiting.armed:
         typer.echo(
             "the instance's pin moved in place, no pull request (its folder keeps no draft); `debussy start` applies the ledger's migrations"
         )
@@ -277,7 +277,7 @@ def run_tests(
     fast track: the checks under 3 minutes on the CI, in two lanes, the full suite left for later; it measures, without coverage. `--lane python|console`: one lane of the track (the CI's), nothing measured. For a long suite (a tool call has a time
     limit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`."""
     settings = wiring.settings()
-    if kernel_settings.checkout() is None or settings.instance is not None:  # installed, or the checkout an instance runs (`init --dev`)
+    if kernel_settings.checkout() is None or settings.instance is not None:
         _suite(settings, board, list_steps, fast, lane, detach, timeout, isolated=False)
         return
     if detach:
@@ -365,7 +365,7 @@ def _suite(  # type: ignore[no-untyped-def]
             "TEST: run from a checkout, on a runtime of its own: nothing is measured, `debussy test` of the instance measures", err=True
         )
         return
-    assert root is not None  # the steps came from it
+    assert root is not None
     _measure(d, who, root, report, {**timings, "total": sum(timings.values())}, "fast" if fast and not declared else "full")
 
 

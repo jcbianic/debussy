@@ -46,4 +46,4 @@ def test_a_work_folder_kept_for_work_not_pushed_is_named_in_the_output(world, cl
 
 def test_refusals_have_their_exit_codes(world, cli):
     world.add_board("alpha", "todo", "shipped")
-    assert cli("board", "delete", "--yes").exit_code == 2  # no --id
+    assert cli("board", "delete", "--yes").exit_code == 2

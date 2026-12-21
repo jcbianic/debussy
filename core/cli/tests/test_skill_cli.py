@@ -67,7 +67,7 @@ def test_skills_are_pulled_upgraded_made_own_written_and_dropped(cli, world, rem
     assert "offered" in lines[0] and lines[1].split()[0] == "tdd" and "update" in lines[1]
     shown = cli("agent", "skill", "show", "--skill", "tdd").output
     assert "Body of tdd" in shown and "files: extra.md" in shown and "+New body" in shown
-    assert cli("skills", "upgrade", "--skill", "pr").exit_code == 3  # not pulled
+    assert cli("skills", "upgrade", "--skill", "pr").exit_code == 3
     assert cli("skills", "upgrade").output.strip() == "upgraded: tdd"
     assert cli("skills", "upgrade").output.strip() == "upgraded: nothing"
     assert cli("skills", "own", "--skill", "tdd").output.strip() == "skills/tdd: the instance's own"
@@ -89,11 +89,11 @@ def test_skills_are_installed_read_and_uninstalled_and_a_name_nobody_holds_is_re
     assert {s["name"]: s["installed"] for s in json.loads(cli("agent", "skill", "list", "--json").output)} == {"pr": False, "tdd": False}
     assert json.loads(cli("agent", "skill", "show", "--skill", "tdd", "--json").output)["files"] == ["extra.md"]
     assert cli("agent", "skill", "show", "--skill", "ghost").exit_code == 1
-    assert cli("skills", "drop", "--skill", "tdd").exit_code == 3  # installed
+    assert cli("skills", "drop", "--skill", "tdd").exit_code == 3
     assert cli("agent", "edit", "--id", "lead", "--remove-skill", "tdd").output.strip() == "lead: pr"
     assert cli("agent", "edit", "--id", "lead", "--remove-skill", "tdd").exit_code == 1
     assert cli("agent", "edit", "--id", "lead", "--remove-skill", "pr").output.strip() == "lead: no skill"
-    assert cli("agent", "edit", "--id", "ravel", "--add-skill", "tdd").exit_code == 1  # no file
+    assert cli("agent", "edit", "--id", "ravel", "--add-skill", "tdd").exit_code == 1
 
 
 def test_a_session_may_not_plug_a_library_nor_pull_nor_install_a_skill(cli, remote, lead, spawn):
@@ -147,13 +147,13 @@ def test_add_warns_on_stderr_of_a_skill_the_agent_cannot_call_and_exits_0(cli, w
     cli("library", "source", "add", "--source", "acme/skills")
     agent = world.folder.parent / "agents" / "lead.toml"
     called = cli("agent", "edit", "--id", "lead", "--add-skill", "pr")
-    assert called.exit_code == 0 and called.stderr == ""  # callable: nothing said
+    assert called.exit_code == 0 and called.stderr == ""
     agent.write_text('allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
     r = cli("agent", "edit", "--id", "lead", "--add-skill", "tdd")
     assert r.exit_code == 0 and r.stdout.strip() == "lead: tdd"
     assert r.stderr.startswith("lead: tdd not callable: no Skill tool: ") and "allowed_tools" in r.stderr
     assert 'skills = ["tdd"]' in agent.read_text()
-    agent.write_text('allowed_tools = ["Read"]\n')  # Skill is not forbidden: install gives it
+    agent.write_text('allowed_tools = ["Read"]\n')
     assert cli("agent", "edit", "--id", "lead", "--add-skill", "pr").stderr == ""
     assert '"Skill"' in agent.read_text()
     assert cli("agent", "edit", "--id", "lead", "--add-skill", "ghost").exit_code == 1
@@ -172,7 +172,7 @@ def test_a_skill_reserved_to_the_human_is_made_callable_and_its_message_says_how
     assert cli("skills", "unlock", "--skill", "ghost").exit_code == 1
 
 
-def test_a_plugin_is_pinned_by_its_folder_and_says_what_it_brings_and_a_folder_without_manifest_is_refused(cli, remote):  # 427:C1
+def test_a_plugin_is_pinned_by_its_folder_and_says_what_it_brings_and_a_folder_without_manifest_is_refused(cli, remote):
     (remote / "plug" / ".claude-plugin").mkdir(parents=True)
     (remote / "plug" / ".claude-plugin" / "plugin.json").write_text('{"name": "plug"}')
     (remote / "plug" / "agents").mkdir()

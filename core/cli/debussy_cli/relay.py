@@ -52,7 +52,7 @@ def _to_pin(argv: Sequence[str], s: Settings, folder: Path, prefix: Path, run: E
     venv = Path(s.env.get("UV_PROJECT_ENVIRONMENT") or ".venv")
     if prefix.resolve() == (venv if venv.is_absolute() else folder / venv).resolve():
         return False
-    env = {k: v for k, v in s.env.items() if k != "DEBUSSY_HOME"}  # the pinned Debussy is installed: no checkout
+    env = {k: v for k, v in s.env.items() if k != "DEBUSSY_HOME"}
     return _exec(argv, folder, {**env, "DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(s.runtime)}, run, "as the instance pins it")
 
 

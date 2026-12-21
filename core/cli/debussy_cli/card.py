@@ -589,7 +589,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         if d.stray:
             lines.append("stray: off its type's path; its board's steward puts it back")
         lines += [f"may not become {t.type}: {t.refused}" if t.refused else f"may become {t.type}" for t in d.retypes]
-        for g in d.course:  # a line per stage (cut by the decisions of its type) with its states and their visits, then its decisions
+        for g in d.course:
             states = "  ".join(f"{s.state}{'*' if s.status == 'current' else ''} {len(s.visits)}x" for s in g.steps)
             lines.append(f"course {g.stage}{'*' if g.status == 'current' else ''}{' [result]' if g.result else ''}: {states}")
             for y in g.decisions:
@@ -616,16 +616,14 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"its journal takes (card write): {kinds}")
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
-        lines += [
-            f"shelf {t.type}  {t.label}: {t.description}" for g in d.groups for t in g.types if t.description and not t.count
-        ]  # what an empty shelf is waiting for
+        lines += [f"shelf {t.type}  {t.label}: {t.description}" for g in d.groups for t in g.types if t.description and not t.count]
         for a in d.artifacts:
             lines.append(
                 f"artifact {a.id}  {a.label}: {a.name}" + (f"  {a.url}" if a.url and a.url != a.name else "") + f"  by {a.actor_name}"
             )
             for q in a.questions:
                 lines.append(question_text(q, "  "))
-            if a.nodes:  # the last dag of a type: a line of count, then box by box
+            if a.nodes:
                 lines.append(f"  boxes {len(a.nodes)}: " + ", ".join(f"{s} {n}" for s, n in a.tally.items()))
                 for n in a.nodes:
                     lines.append(f"  box {n.id} « {n.label} »  {n.state}  needs {', '.join(n.needs) or '-'}")
@@ -712,7 +710,7 @@ def relations(id: Id = "", as_json: Json = False) -> None:
             who = " · ".join(x for x in (p.persona, p.agent) if x)
             state = p.states[-1].state if p.states else "-"
             off = sum(1 for m in r.messages if m.lateral and m.sender == p.key)
-            worked = p.kind in ("assignment", "steward")  # the Director and the others have no state, runs or cost
+            worked = p.kind in ("assignment", "steward")
             post, cost = party_post(p), party_cost(p)
             lines.append(
                 "  ".join(
@@ -917,9 +915,9 @@ def clone_lines(t: CloneTree) -> list[str]:
         lines.append(f"root   {worktree_glyph(t.root)}  {t.root.path}")
     for side, word, count in (("work", "at work", t.at_work), ("off", "off circuit", len(t.off)), ("rest", "at rest", t.at_rest)):
         if side == "rest" and t.at_spent:
-            lines.append(f"to clean  {t.at_spent}")  # card 554: the worktrees of finished cards, counted here and listed in the JSON
+            lines.append(f"to clean  {t.at_spent}")
         if side == "off" and not t.off:
-            continue  # the block is there when there is something off circuit
+            continue
         lines.append(f"{word}  {count}")
         for b in t.off if side == "off" else (x for x in t.branches if x.side == side):
             if side == "off":
@@ -968,7 +966,7 @@ def tracked_lines(t: QualityTrend) -> list[str]:
         r, counted = u.range, sum(p.counted for p in u.points)
         if r.low is None and r.high is None:
             band = f"insufficient history ({r.n}/{r.need})"
-        elif r.n == 0:  # a fixed target, no history behind it
+        elif r.n == 0:
             band = f"target {'-' if r.low is None else f'{r.low:g}'}\u2013{'-' if r.high is None else f'{r.high:g}'}"
         else:
             band = f"{r.low:.1f}\u2013{r.high:.1f} (n {r.n})"

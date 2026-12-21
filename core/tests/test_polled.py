@@ -155,7 +155,7 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
         with touching() as t:
             demo.get(url)
         touched[route] = sorted(set(t))
-    # Mistral Vibe's quota is polled by the header (card 286): the same route, read for another harness, touches nothing either
+    # Mistral Vibe's quota is polled by the header: the same route, read for another harness, touches nothing either
     assert demo.get("/account/quota", params={"harness": "vibe"}).status_code == 200
     with touching() as t:
         demo.get("/account/quota", params={"harness": "vibe"})
@@ -169,7 +169,7 @@ def test_the_draft_s_read_touches_the_outside_once_the_instance_keeps_a_draft(dr
     r = drafted_repo
     r.world.boards.edit("x", BOARD.format(name="Deux"), Caller(kind="session", ref="s"))
     with TestClient(create_app(r.world.debussy_for(r.settings), sweep_every=0, update_every=0, watch_every=0)) as client:
-        assert client.get("/instance/draft").json()["count"] == 1  # warm
+        assert client.get("/instance/draft").json()["count"] == 1
         with touching() as t:
             client.get("/instance/draft")
     assert sorted(set(t)) != [], "no longer touches anything: leaves TOUCHING"
@@ -237,7 +237,7 @@ def test_the_load_asked_when_arming_opens_touches_nothing_outside_the_ledger(wor
     key = world.plans.create(NewIdea(title="Un tri", brief="x"), DIRECTOR).key
     world.plans.set(key, PlanChange.triaged("ready", board="b", type="card", brief="x"), DIRECTOR)
     url = f"/plan/intakes/{key.split(':')[1]}/arming"
-    assert demo.get(url).status_code == 200  # warm
+    assert demo.get(url).status_code == 200
     with touching() as t:
         assert demo.get(url).status_code == 200
     assert sorted(set(t)) == []
@@ -253,7 +253,7 @@ def test_every_cut_of_the_plan_touches_nothing_outside_the_ledger(world, demo):
     key = world.plans.create(NewIdea(title="Une idée", brief="x"), DIRECTOR).key
     world.plans.set(key, PlanChange.attached(feature), DIRECTOR)
     for params in ({"rows": "feature"}, {"rows": "board"}, {"scope": feature}):
-        assert demo.get("/plan", params=params).status_code == 200  # warm
+        assert demo.get("/plan", params=params).status_code == 200
         with touching() as t:
             assert demo.get("/plan", params=params).status_code == 200
         assert sorted(set(t)) == [], params

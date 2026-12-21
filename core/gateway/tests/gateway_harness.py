@@ -75,7 +75,7 @@ def gateway(world: World) -> Iterator[Callable[..., TestClient]]:
             GATEWAYS.append((create_app(cast(Debussy, served), sweep_every=0, update_every=0, repository_every=0, watch_every=0), served))
         app, served = GATEWAYS[held]
         served.now, held = debussy or world.debussy, held + 1
-        opened.callback(setattr, served, "now", None)  # the test's bricks let go with it
+        opened.callback(setattr, served, "now", None)
         return opened.enter_context(TestClient(app))  # its lifespan starts nothing: no pass, no update check, no watch
 
     with opened:

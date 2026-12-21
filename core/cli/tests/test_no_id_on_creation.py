@@ -29,7 +29,7 @@ def creators_with_an_id(command, path: tuple[str, ...] = (), ctx: typer.Context 
 
 def test_no_verb_that_creates_takes_an_id():
     found, wrong = creators_with_an_id(typer.main.get_command(debussy.app))
-    assert {"board create", "agent create", "instance agents pull", "card create"} <= set(found)  # the guard sees the verbs it guards
+    assert {"board create", "agent create", "instance agents pull", "card create"} <= set(found)
     assert wrong == [], f"a verb that creates takes an id, which the system emits: {wrong}"
 
 
@@ -40,7 +40,7 @@ def test_the_guard_fails_when_a_creating_verb_takes_an_id():
     def create(id: str = typer.Option("")): ...
 
     @board.command("list")
-    def list_(id: str = typer.Option("")): ...  # only creation is guarded
+    def list_(id: str = typer.Option("")): ...
 
     root = typer.Typer()
     root.add_typer(board, name="board")
@@ -66,21 +66,21 @@ def test_the_guard_walks_a_group_that_serves_its_commands_by_get_command():
         def get_command(self, ctx, name):
             return _leaf("--id")
 
-    assert not Serving(name="board").commands  # nothing in `.commands`
+    assert not Serving(name="board").commands
     root = TyperGroup(name="root")
     root.add_command(Serving(name="board"))
     assert creators_with_an_id(root) == (["board create"], ["board create"])
 
 
 def test_no_body_of_a_creation_the_gateway_takes_has_an_id(contract):
-    doc = contract  # every route, nothing opened
+    doc = contract
     made = {
         path: op
         for path, ops in doc["paths"].items()
         for verb, op in ops.items()
         if verb == "post" and op["operationId"].startswith(("create_", "pull_"))
     }
-    assert {"/boards", "/cards"} <= set(made)  # the guard sees the creations it guards
+    assert {"/boards", "/cards"} <= set(made)
     for path, op in made.items():
         schema = op["requestBody"]["content"]["application/json"]["schema"]
         body = doc["components"]["schemas"][schema["$ref"].rsplit("/", 1)[1]] if "$ref" in schema else schema

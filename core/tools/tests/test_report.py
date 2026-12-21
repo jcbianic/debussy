@@ -20,7 +20,7 @@ COVERAGE = {
     "totals": {"percent_covered": 90.0, "covered_lines": 8, "num_statements": 10, "covered_branches": 1, "num_branches": 2},
     "files": {
         "src/a.py": {"executed_lines": [1, 2, 3], "missing_lines": [4, 5]},
-        f"{CORE}/src/new.py": {"executed_lines": [1], "missing_lines": []},  # a path may be absolute
+        f"{CORE}/src/new.py": {"executed_lines": [1], "missing_lines": []},
     },
 }
 DIFF = """diff --git a/src/a.py b/src/a.py
@@ -65,12 +65,11 @@ def test_coverage_is_the_totals_the_tests_left_in_percent():
 
 
 def test_added_lines_are_those_a_zero_context_diff_adds_to_a_file_still_there():
-    assert rp.added_lines(DIFF) == {"src/a.py": {2, 3, 4, 5}, "src/new.py": {1}}  # a file removed adds none
+    assert rp.added_lines(DIFF) == {"src/a.py": {2, 3, 4, 5}, "src/new.py": {1}}
 
 
 def test_the_patch_is_the_added_statements_and_those_the_tests_ran():
     runner = says({"merge-base": "abc\n", "git diff": DIFF})
-    # a.py: lines 2-5 added; 2, 3 ran, 4, 5 are statements the tests missed; new.py's line 1 ran
     assert rp.patch_figures(runner, CORE, COVERAGE) == {"coverage.patch_covered": 3, "coverage.patch_total": 5}
 
 
@@ -84,19 +83,19 @@ def test_complexity_counts_the_functions_above_the_limit_in_each_tool_output():
     eslint = json.dumps([{"messages": [{"ruleId": "complexity"}, {"ruleId": "other"}]}, {"messages": [{"ruleId": "complexity"}]}])
     assert rp.complexity_python(says({"ruff": ruff}), CORE) == {"complexity.python": 2}
     assert rp.complexity_console(says({"eslint": eslint}), CORE) == {"complexity.console": 2}
-    assert rp.complexity_python(says({"ruff": "[]"}), CORE) == {"complexity.python": 0}  # none above the limit is a measure: 0
+    assert rp.complexity_python(says({"ruff": "[]"}), CORE) == {"complexity.python": 0}
 
 
 def test_a_literal_counts_its_entries_whatever_its_shape():
     count = lambda text: rp.entries(rp.ast.parse(text).body[0].value)  # noqa: E731
     assert count("x = {'a': 1, 'b': 2}") == 2
-    assert count("x = {'a': {1, 2}, 'b': {3}}") == 3  # a dict of sets: its members
+    assert count("x = {'a': {1, 2}, 'b': {3}}") == 3
     assert count("x = frozenset({1, 2, 3})") == 3
     assert count("x = set()") == 0 and count("x = [1, 2]") == 2
 
 
 def test_the_lists_that_only_shrink_are_all_found_in_the_repository():
-    assert rp.debts_lists(CORE)["debts.lists"] > 0  # one renamed or removed raises here: change LISTS in the script
+    assert rp.debts_lists(CORE)["debts.lists"] > 0
 
 
 def test_a_named_list_that_disappears_fails(tmp_path):
@@ -114,9 +113,9 @@ def test_the_lists_count_what_was_added_to_them_after(tmp_path, monkeypatch):
 
 
 def test_an_escape_hatch_is_a_line_of_a_tracked_file_that_holds_one(tmp_path):
-    (tmp_path / "a.py").write_text("x = 1  # no" + "qa\ny = 2  # type: " + "ignore  # no" + "qa\nz = 3\n")  # two lines, not three escapes
+    (tmp_path / "a.py").write_text("x = 1  # no" + "qa\ny = 2  # type: " + "ignore  # no" + "qa\nz = 3\n")
     (tmp_path / "b.ts").write_text("// @ts-expect-" + "error\n")
-    (tmp_path / "c.md").write_text("# no" + "qa\n")  # not a source
+    (tmp_path / "c.md").write_text("# no" + "qa\n")
     runner = says({"ls-files": "a.py\0b.ts\0c.md\0gone.py\0"})
     assert rp.debts_escapes(runner, tmp_path) == {"debts.escapes": 3}
 
@@ -125,11 +124,11 @@ def test_a_number_that_cannot_be_computed_is_left_out_and_said_never_zero(tmp_pa
     monkeypatch.setattr(rp, "LISTS", {"t.py": ("A",)})
     (tmp_path / "t.py").write_text("A = {1}\n")
     said: list[str] = []
-    runner = says({"ruff": "[]", "ls-files": ""})  # no coverage data, no eslint, no merge-base
+    runner = says({"ruff": "[]", "ls-files": ""})
     found = rp.report(runner, tmp_path, said.append)
     assert found == {"complexity.python": 0, "debts.lists": 1, "debts.escapes": 0}
     assert any("coverage" in s for s in said) and any("console complexity" in s for s in said)
-    assert "patch" not in " ".join(said)  # the patch is attempted only when there is a coverage to read it in
+    assert "patch" not in " ".join(said)
 
 
 def test_main_writes_the_report_where_it_is_told(tmp_path, monkeypatch):
@@ -156,7 +155,7 @@ def write_junit(core, name, *cases):
 
 
 def test_the_tests_are_counted_by_suite_and_those_above_a_second_are_slow(tmp_path):
-    write_junit(tmp_path, "pytest", ("a", 0.2, False), ("b", 1.0, False), ("c", 1.01, False))  # exactly a second is not slow
+    write_junit(tmp_path, "pytest", ("a", 0.2, False), ("b", 1.0, False), ("c", 1.01, False))
     write_junit(tmp_path, "console", ("a", 4, False), ("b", 0.0, True))
     write_junit(tmp_path, "e2e", ("a", 30, False))
     assert rp.junit_figures(tmp_path, print) == {"tests.pytest": 3, "tests.console": 1, "tests.e2e": 1, "tests.slow": 3}
@@ -168,7 +167,7 @@ def test_a_suite_with_no_file_is_left_out_and_said_and_with_none_there_is_no_slo
     assert len(said) == 3
     write_junit(tmp_path, "e2e", ("a", 5, False))
     (tmp_path / rp.JUNIT["console"]).parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / rp.JUNIT["console"]).write_text("<not xml")  # unreadable is left out like a missing one
+    (tmp_path / rp.JUNIT["console"]).write_text("<not xml")
     assert rp.junit_figures(tmp_path, said.append) == {"tests.e2e": 1, "tests.slow": 1}
 
 
@@ -177,9 +176,6 @@ def test_the_report_holds_the_tests_beside_the_other_numbers(tmp_path, monkeypat
     write_junit(tmp_path, "pytest", ("a", 2, False))
     found = rp.report(says({"ruff": "[]", "ls-files": ""}), tmp_path, lambda s: None)
     assert found["tests.pytest"] == 1 and found["tests.slow"] == 1
-
-
-# --- the fast report: what the fast track can say (no coverage, no ESLint, no e2e), whatever an earlier full suite left behind
 
 
 def refusing(table):
@@ -203,7 +199,7 @@ def test_the_fast_report_reads_no_coverage_nor_eslint_nor_e2e_even_when_their_fi
     said: list[str] = []
     found = rp.report(refusing({"ruff": "[]", "ls-files": "", "hash-object": "E", "numstat": ""}), tmp_path, said.append, fast=True)
     assert not any(k.startswith("coverage.") or k in ("complexity.console", "tests.e2e") for k in found)
-    assert said == []  # what a fast report leaves out is not a failure
+    assert said == []
 
 
 def test_the_fast_report_holds_the_tests_complexity_and_debts(tmp_path, monkeypatch):
@@ -211,7 +207,7 @@ def test_the_fast_report_holds_the_tests_complexity_and_debts(tmp_path, monkeypa
     (tmp_path / "t.py").write_text("A = {1, 2}\n")
     write_junit(tmp_path, "pytest", ("a", 2, False), ("b", 0.1, False))
     write_junit(tmp_path, "console", ("c", 0.1, False))
-    write_junit(tmp_path, "e2e", ("e", 9, False))  # a slow one that the fast report does not count
+    write_junit(tmp_path, "e2e", ("e", 9, False))
     monkeypatch.setattr(rp, "structure_figures", lambda runner, core, say: {})
     found = rp.report(refusing({"ruff": "[]", "ls-files": ""}), tmp_path, lambda s: None, fast=True)
     assert found == {
@@ -235,9 +231,6 @@ def test_main_takes_fast_before_the_file(tmp_path, monkeypatch):
     out = tmp_path / "r.json"
     assert rp.main(["--fast", str(out)]) == 0 and json.loads(out.read_text()) == {"debts.lists": 3} and seen == [True]
     assert rp.main([str(out)]) == 0 and seen == [True, False]
-
-
-# --- structure: what the branch moved of the repository's shape, against its merge-base
 
 
 ARCH = "INTERFACE = {\n    'card': (10, 5),  # a comment\n    'board': (3, 2),\n}\n"
@@ -292,15 +285,14 @@ def test_the_dependencies_are_the_distinct_direct_names_of_every_manifest_but_th
     root = tree(tmp_path)
     (root / "extensions/x").mkdir(parents=True)
     (root / "extensions/x/pyproject.toml").write_text('[project]\nname = "ext"\ndependencies = ["debussy", "foo.bar", "Zed"]\n')
-    # a, foo-bar (one name whatever its spelling), pytest, zed, and the console's two; the workspace's own are not counted
     assert rp.dependency_names(root) == {"a", "foo-bar", "pytest", "zed", "npm:nuxt", "npm:vitest"}
 
 
 def test_an_edge_is_a_pair_of_modules_one_imports_the_other_and_none_within_a_module(tmp_path):
     root = tree(tmp_path, imports=(("card", "queue"),))
-    (root / "core/domain/debussy/card/inner.py").write_text("from debussy.card import x\n")  # within a module: no edge
+    (root / "core/domain/debussy/card/inner.py").write_text("from debussy.card import x\n")
     (root / "core/cli/debussy_cli/app.py").write_text("import debussy.queue\n")
-    assert rp.edge_count(rp.run, root) == 2  # card -> queue, debussy_cli -> queue
+    assert rp.edge_count(rp.run, root) == 2
 
 
 def test_structure_is_the_move_against_the_merge_base_zeros_included(tmp_path):
@@ -354,9 +346,6 @@ def test_the_fast_report_holds_structure(tmp_path, monkeypatch):
     assert found["structure.deps"] == 1
 
 
-# --- structure by brick (card 310): the edges, the interface names and the files the branch moved, in the closed key `structure`
-
-
 def set_up(tmp_path, before=None, after=None, first=None):
     """A repository whose tree is committed as `before` says (the keywords of `tree`) and `first` changes, `origin/HEAD` on that commit,
     then changed by `after` (uncommitted): the tree measured is the working tree. Returns the root."""
@@ -389,7 +378,7 @@ def test_the_edges_added_and_removed_are_the_pairs_one_tree_has_and_the_other_no
     root = set_up(tmp_path, {"imports": (("card", "queue"),)}, after)
     found = rp.structure_figures(rp.run, root / "core", print)
     edges = found["structure"]["edges"]
-    assert edges == {"added": [["cli", "card"], ["queue", "card"]], "removed": [["card", "queue"]]}  # `cli`, not `debussy_cli`
+    assert edges == {"added": [["cli", "card"], ["queue", "card"]], "removed": [["card", "queue"]]}
     assert found["structure.edges"] == len(edges["added"]) - len(edges["removed"]) == 1
 
 
@@ -414,7 +403,7 @@ def test_the_files_of_each_brick_are_those_the_diff_touches_uncommitted_included
     touch(root, "core/domain/debussy/card/journal.py", "core/domain/debussy/build.py", "core/domain/tests/test_x.py", "docs/a.md")
     git(root, "add", ".")
     git(root, "commit", "-qm", "committed")
-    touch(root, "core/cli/debussy_cli/app.py", "core/tools/report.py")  # not committed
+    touch(root, "core/cli/debussy_cli/app.py", "core/tools/report.py")
     git(root, "update-ref", "refs/remotes/origin/HEAD", "HEAD~1")
     # `git diff` sees tracked files only: `-N` makes the uncommitted ones count (a file not tracked is not in `bricks`)
     git(root, "add", "-N", "core/cli/debussy_cli/app.py", "core/tools/report.py")
@@ -475,7 +464,7 @@ def test_a_shape_that_dies_loses_its_two_families_and_nothing_else(tmp_path):
     root = set_up(tmp_path)
 
     def runner(argv, cwd):
-        return "" if "-I" in argv else rp.run(argv, cwd)  # the script of each tree gives no JSON
+        return "" if "-I" in argv else rp.run(argv, cwd)
 
     said: list[str] = []
     found = rp.structure_figures(runner, root / "core", said.append)
@@ -489,9 +478,6 @@ def test_an_architecture_test_that_exits_leaves_the_edges_measured(tmp_path):
     found = rp.structure_figures(rp.run, root / "core", print)
     assert found["structure"]["unmeasured"] == {"console": "console", "names": "tool"} and "edges" in found["structure"]
     assert found["structure.edges"] == 0
-
-
-# --- the proofs of a criterion: a test that declares `<card>:Cn` is a name of the report, `proof:<card>:Cn:<suite>:<test>` (ADR 0072 D1, card 309)
 
 
 def pytest_case(name, classname, *proves, skipped=False):
@@ -509,8 +495,8 @@ def test_a_passing_declared_test_is_a_proof_name(tmp_path):
     path.parent.mkdir(parents=True)
     path.write_text(
         raw_junit(
-            pytest_case("test_a", "tests.test_x", "309:C1", "309:C2"),  # one test, two criteria
-            pytest_case("test_skipped", "tests.test_x", "309:C1", skipped=True),  # a skipped test proves nothing
+            pytest_case("test_a", "tests.test_x", "309:C1", "309:C2"),
+            pytest_case("test_skipped", "tests.test_x", "309:C1", skipped=True),
             pytest_case("test_plain", "tests.test_x"),
         )
     )
@@ -595,7 +581,7 @@ def test_a_declared_test_is_not_taken_for_run_by_a_namesake_of_another_file(tmp_
     (tests / "test_b.py").write_text("def test_waits():\n    pass\n")
     path = tmp_path / rp.JUNIT["pytest"]
     path.parent.mkdir(parents=True)
-    path.write_text(raw_junit(pytest_case("test_waits", "tests.test_b")))  # the namesake ran, the declared one did not
+    path.write_text(raw_junit(pytest_case("test_waits", "tests.test_b")))
     found = rp.proof_figures(tmp_path, print, ("pytest",))
     assert found == {"proof:309:C1:pytest:tests/test_a.py": 0}
 
@@ -644,7 +630,7 @@ def test_a_declared_test_under_a_decorator_over_several_lines_is_declared_too():
         ("core/conftest.py", "other", True),
         ("core/tools/report.py", "other", False),
         ("core/tools/tests/test_report.py", "other", True),
-        ("core/domain/debussy/test_support/x.py", "domain", False),  # `test_support` is no `test_*.py` file nor a test folder
+        ("core/domain/debussy/test_support/x.py", "domain", False),
         ("core/pyproject.toml", "other", False),
     ],
 )
@@ -692,4 +678,4 @@ def test_lines_that_cannot_be_counted_are_left_out_and_said(tmp_path, monkeypatc
     assert not any(k.startswith("loc.") for k in found)
     assert any("lines" in s for s in said)
     found = rp.report(says({"ruff": "[]", "ls-files": "", "hash-object": "E", "numstat": NUMSTAT}), tmp_path, said.append, fast=True)
-    assert found["loc.edges.tests"] == 5  # both tracks carry the lines
+    assert found["loc.edges.tests"] == 5

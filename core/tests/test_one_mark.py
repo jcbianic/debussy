@@ -7,8 +7,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 COPIES = {
-    "core/console/public/debussy.svg": "site/brand/logo/debussy-mark-16.svg",  # the favicon
-    "core/console/public/debussy-mark.svg": "site/brand/logo/debussy-mark.svg",  # the sidebar's fallback image
+    "core/console/public/debussy.svg": "site/brand/logo/debussy-mark-16.svg",
+    "core/console/public/debussy-mark.svg": "site/brand/logo/debussy-mark.svg",
 }
 
 

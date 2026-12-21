@@ -26,7 +26,7 @@ def test_show_prints_each_measure_its_level_and_the_numbers_behind_it(world, cli
 
 
 def test_show_prints_only_what_could_be_read(world, cli):
-    world.machine = Reading(at="", cores=4, load=1.0, mem_total=8 * GIB)  # no available memory read: no RAM measure
+    world.machine = Reading(at="", cores=4, load=1.0, mem_total=8 * GIB)
     r = cli("host", "show")
     assert r.output.splitlines()[1:] == ["CPU      25.0 %  ok    load 1.00 / 4 cores"]
 

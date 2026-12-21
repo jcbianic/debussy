@@ -55,7 +55,7 @@ class Say(BaseModel):
 
 
 class Annotate(BaseModel):
-    title: str = ""  # empty clears it
+    title: str = ""
 
 
 class Why(BaseModel):

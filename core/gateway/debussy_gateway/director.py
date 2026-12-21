@@ -76,21 +76,21 @@ OPEN = (
     "/cli",
 )  # what answers without a badge: whether the gateway is up, where one is given, and the CLI of a run, which keeps its own door (a run token)
 OPEN_UNDER = "/runners/"  # what is under it answers a runner's token, or a Director's login at its `join` (runners.py); `GET /runners` is the Director's
-AGE = 24 * 3600  # a badge lasts a day: then the Director opens the door again
+AGE = 24 * 3600
 PAUSE = 1.0  # after a wrong try, so that passwords are not tried by the thousand
 SCRYPTS = 2  # password checks at once, at most: each takes 32 MiB
 UNAUTHENTICATED = "la passerelle ne répond qu'au Directeur"
 WRONG_KEY = "cette clé n'est pas celle du Directeur"
 WRONG_LOGIN = "login ou mot de passe incorrect"
-ANONYMOUS = "Directeur"  # how a Director is named when the gateway has no directors (the tests that speak to it)
+ANONYMOUS = "Directeur"
 
 
 class Director(BaseModel):
     director: bool
-    login: str  # who the badge opens for; "" while none does
-    asks: Literal["found", "login"]  # what the door shows: the first login to found (the key proves it), or the login to give
-    instance: str  # the instance's id ("" when none is held): the console names the reader's language cookie after it
-    language: Language  # the instance's language, for a browser with no cookie
+    login: str
+    asks: Literal["found", "login"]
+    instance: str
+    language: Language
 
 
 IMAGE_BODY = {"requestBody": {"required": True, "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}}}}
@@ -104,14 +104,14 @@ class Persona(View):
 class LoginLine(View):
     login: str
     name: str
-    state: Literal["invited", "active", "revoked"]  # the same words `debussy director list` prints
+    state: Literal["invited", "active", "revoked"]
     last: bool  # the only active login, which is never revoked (`LAST_LOGIN`): the domain says it, the console shows it
 
 
 class Logins(View):
     logins: list[LoginLine]
-    manages: bool  # whether the browser is at the hub's machine: the console's fact (`at_hub`), the only place logins are managed from
-    you: str  # the login of the badge
+    manages: bool
+    you: str
 
 
 class Invited(BaseModel):
@@ -120,7 +120,7 @@ class Invited(BaseModel):
 
 
 class Invitation(BaseModel):
-    name: str = ""  # the display name (the login shows when empty)
+    name: str = ""
 
 
 class Opening(BaseModel):
@@ -202,7 +202,7 @@ def opens(request: Request, directors: Directors | None) -> bool:
 
 def _called(request: Request, directors: Directors | None) -> Caller:
     login = _who(request, directors) if directors else None
-    return director(login) if login else DIRECTOR  # the anonymous Director: no directors at all
+    return director(login) if login else DIRECTOR
 
 
 def caller(request: Request) -> Caller:
@@ -248,10 +248,10 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         if directors is None:
             return Response(status_code=204)
         assert tries
-        async with tries.lock(body.login):  # a wrong try's pause is held in it: the next try of this login waits it out
+        async with tries.lock(body.login):
             try:
                 badge = await tries.check(directors.opens, body.login, body.password)
-            except DomainError as e:  # a right password, too short to open: it says to reset
+            except DomainError as e:
                 await asyncio.sleep(PAUSE)
                 return refused(e.code, e.why)
             if badge is None:
@@ -272,7 +272,7 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
             return refused("WRONG_KEY", WRONG_KEY)
         assert tries
         badge = await tries.check(directors.found, body.login, body.name, body.password)
-        return cookied(badge)  # named by the new key
+        return cookied(badge)
 
     @r.post("/director/welcome", status_code=204, response_class=Response, responses={401: {}})
     async def welcome(body: Welcome) -> Response:
@@ -293,7 +293,7 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         if directors is None:
             raise refusal("NO_DIRECTORS", "cette passerelle n'a pas de login de Directeur")
         if not (login := _who(request, directors)):
-            raise refusal("NO_LOGIN", "aucun login n'est connecté : ouvrez la porte de la console")  # the door lets only a badge in
+            raise refusal("NO_LOGIN", "aucun login n'est connecté : ouvrez la porte de la console")
         return login
 
     @r.get("/director/persona", response_model=Persona)

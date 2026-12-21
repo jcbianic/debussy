@@ -98,9 +98,8 @@ def start(
     previous = {n: signal.signal(n, _as_ctrl_c) for n in (signal.SIGTERM, signal.SIGHUP)}
     try:
         st = wiring.stack(s)
-        # until neither a restart nor an update is asked; the Director's key is made, or read, before each start of the gateway
         while why := _serve(s, st, settings, dev=dev, rebuild=rebuild, console=not no_console):
-            if why == "update":  # prepared, the next console built aside: switch to it, and run the new code in this process
+            if why == "update":
                 Cycle(s.runtime).advance("switching")
                 stack.switch_console(s)
                 wiring.reexec()
@@ -183,7 +182,7 @@ def _update_installed(s: stack.Site, st: stack.Stack, cycle: Cycle, settings: Se
             st.run(stack.next_console_steps(s), logged=False)
     except (stack.StartError, DomainError) as e:
         why = e.why if isinstance(e, DomainError) else str(e)
-        if console:  # the former sources again, whether or not the new ones were laid out
+        if console:
             with suppress(stack.StartError, DomainError):
                 stack.stage_console(s, version=debussy_version(), keep=(stack.SERVED,))
         typer.echo(f"UPDATE: {e}; Debussy keeps running as it was; {checkout.way_out()}", err=True)
@@ -271,7 +270,7 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
                     "console: built without the extensions' layers, one of them broke the build (see /extensions, and logs/build.log)"
                 )
         stack.settle(s)  # the gateway reads the record at start: a stale one must not fail an extension whose layers serve
-        if s.runners_listen:  # the door's certificate: made the first time, read after; a runner pins its fingerprint
+        if s.runners_listen:
             typer.echo(f"runners: the door listens on {s.runners_host}:{s.runners_port}, fingerprint {stack.certificate(s.runtime)}")
         st.up(stack.commands(s, dev=dev, console=console))
     except stack.StartError as e:
@@ -279,7 +278,7 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
         raise typer.Exit(1) from None
     stack.mark_up(s)
     cycle = Cycle(s.runtime)
-    went = cycle.settle(debussy_version())  # what was taken is done once everything is up again; how it went is kept, for the console
+    went = cycle.settle(debussy_version())
     typer.echo(preflight.door(settings, s, console=console))
     if went == "update":
         _verify()
@@ -294,7 +293,7 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
             if died != stack.RESTART or cycle.take() != "update":
                 break
             if _update(s, st, cycle, settings, console=console and not dev):  # nuxt dev serves the sources: nothing to build aside
-                return "update"  # the finally below stops everything first
+                return "update"
     finally:
         st.down()
         stack.mark_down(s)

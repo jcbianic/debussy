@@ -25,8 +25,8 @@ def test_what_follows_the_dashes_is_the_command_even_when_it_is_a_verb_of_run(wo
 def test_the_command_keeps_its_options_and_the_job_is_the_callers(world, cli):
     cli("run", "--", "pnpm", "e2e", "--grep", "a b")
     job = world.queue.list()[0]
-    assert (job.command, job.owner) == ("pnpm e2e --grep 'a b'", "director")  # none declared: the Director
-    refused = cli("run", "--", "make", env={"DEBUSSY_SESSION_ID": "nobody"})  # an unknown session is refused, never the Director
+    assert (job.command, job.owner) == ("pnpm e2e --grep 'a b'", "director")
+    refused = cli("run", "--", "make", env={"DEBUSSY_SESSION_ID": "nobody"})
     assert refused.exit_code == 1 and "UNKNOWN_SESSION" in refused.output and len(world.queue.list()) == 1
 
 
@@ -122,7 +122,7 @@ def test_a_group_that_will_not_stop_is_refused_in_words(world, cli):
 
 def test_a_command_run_here_that_is_cancelled_or_expires_says_so_and_exits_130_or_124(world, cli):
     world.executor.stay = True
-    world.queue._sleep = lambda s: world.queue.cancel(1)  # while the CLI waits, someone cancels
+    world.queue._sleep = lambda s: world.queue.cancel(1)
     r = cli("run", "--", "x")
     assert (r.exit_code, "cancelled" in r.output) == (130, True)
     world.executor.stay = True
@@ -134,9 +134,7 @@ def test_a_command_run_here_that_is_cancelled_or_expires_says_so_and_exits_130_o
 
 def test_a_command_run_here_that_the_queue_killed_for_memory_says_so_and_exits_137(world, cli):
     world.executor.stay = True
-    world.queue._sleep = lambda s: world.executor.finish(
-        1, 137, peak_mib=5400, stopped_by="memory"
-    )  # while the CLI waits, the queue kills it
+    world.queue._sleep = lambda s: world.executor.finish(1, 137, peak_mib=5400, stopped_by="memory")
     r = cli("run", "--", "x")
     assert r.exit_code == 137
     assert (
@@ -148,7 +146,7 @@ def test_show_says_the_peak_the_limit_and_the_cause(world, cli):
     world.executor.stay = True
     cli("run", "--detach", "--", "a")
     cli("run", "--detach", "--", "b")
-    assert "memory" not in cli("run", "show", "--id", "2").output  # a job that waits has weighed nothing
+    assert "memory" not in cli("run", "show", "--id", "2").output
     assert "memory    peak —, limit 4 GiB" in cli("run", "show", "--id", "1").output
     world.executor.finish(1, 0, peak_mib=1434)
     world.queue.sweep()
@@ -177,13 +175,13 @@ def test_ceilings_are_read_set_and_handed_back_with_their_exit_codes(world, cli)
     assert set_.exit_code == 0
     assert set_.output.strip() == "cap 2 (ledger), from 1 to 8; timeout 45m (ledger); hold at warn (ledger); memory 4 GiB a job (default)"
     assert world.queue.ceilings().cap == 2
-    assert cli("run", "ceilings", "--timeout", "30s").exit_code == 2  # under a minute
+    assert cli("run", "ceilings", "--timeout", "30s").exit_code == 2
     assert cli("run", "ceilings", "--cap", "9").exit_code == 2
     assert cli("run", "ceilings", "--hold-at", "hot").exit_code == 2
     assert cli("run", "ceilings", "--timeout", "soon").exit_code == 2
     both = cli("run", "ceilings", "--cap", "3", "--reset", "cap")
     assert both.exit_code == 2 and "CEILINGS" in both.output
-    assert world.queue.ceilings().cap == 2  # none of those wrote anything
+    assert world.queue.ceilings().cap == 2
     back = cli("run", "ceilings", "--reset", "cap", "--reset", "timeout", "--reset", "hold_at", "--reset", "mem")
     assert back.output.strip() == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default); memory 4 GiB a job (default)"
 
@@ -200,7 +198,7 @@ def test_the_memory_ceiling_is_set_in_sizes_zero_is_no_limit_and_handed_back(wor
         r = cli("run", "ceilings", "--mem", bad)
         assert r.exit_code == 2, bad
     assert "MEM" in cli("run", "ceilings", "--mem", "32M").output and "64" in cli("run", "ceilings", "--mem", "32M").output
-    assert world.queue.ceilings().mem_source == "default"  # the refusals wrote nothing
+    assert world.queue.ceilings().mem_source == "default"
 
 
 def test_ceilings_as_json(world, cli):
@@ -238,7 +236,7 @@ def test_under_a_job_a_command_runs_in_line_with_its_output_and_exact_code_and_i
     r = cli("run", "--", "sh", "-c", "echo inline; exit 3", env=env)
     assert (r.exit_code, capfd.readouterr().out) == (3, "inline\n")  # the command writes to the terminal itself
     assert cli("run", "--", "no-such-command-here", env=env).exit_code == 127
-    assert world.queue.list() == []  # nothing waited for a place: the job that runs it holds the only one
+    assert world.queue.list() == []
 
 
 def test_under_a_job_a_command_run_in_line_carries_no_context_of_the_instance(world, cli, capfd):
@@ -251,7 +249,7 @@ def test_under_a_job_a_command_run_in_line_carries_no_context_of_the_instance(wo
 def test_under_a_job_there_is_no_detaching_and_the_timeout_still_stops_the_command(world, cli):
     env = {"DEBUSSY_JOB_ID": "7"}
     r = cli("run", "--detach", "--", "true", env=env)
-    assert r.exit_code == 2 and "en ligne" in r.output  # refused in words: nothing to detach from
+    assert r.exit_code == 2 and "en ligne" in r.output
     assert cli("run", "--timeout", "1", "--", "sleep", "30", env=env).exit_code == 124
     assert world.queue.list() == []
 

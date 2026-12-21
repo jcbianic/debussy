@@ -61,12 +61,12 @@ from debussy.kernel.instance import (
 )
 from debussy.kernel.settings import Settings, console_dir
 
-MARKER = ".built-from"  # in a build: the fingerprint of the sources it was made from
-SERVED = ".output"  # in the console's folder: the build that serves
+MARKER = ".built-from"
+SERVED = ".output"
 NEXT = ".output-next"  # beside .output: the next console, built while the current one serves, switched in once everything is down
-ASIDE = "node_modules/.cache/debussy-builds"  # the builds made from other sources (other layers), each at its fingerprint, until they serve again
+ASIDE = "node_modules/.cache/debussy-builds"
 KEPT_ASIDE = 2  # builds kept aside at most, the latest set aside first: an e2e alternates two sets of layers
-LOCKED = ".debussy-lock"  # in node_modules: the fingerprint of the lockfile they were installed from
+LOCKED = ".debussy-lock"
 SOURCES = (
     "app",
     "i18n",
@@ -83,11 +83,11 @@ SOURCES = (
 LINT_TOOLS = ("lint/debussy.mjs", "lint/nuxt-maps.mjs")
 # ^ shipped with the wheel too, outside SOURCES: the build does not read them (a change to them must not rebuild the console), an extension's
 #   repository loads `layer-calls` from them (ADR 0104 D1)
-SHIPPED = Path(__file__).parent / "console"  # the console's sources in the wheel (core/cli/pyproject.toml, force-include)
-STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
+SHIPPED = Path(__file__).parent / "console"
+STAGED = ".debussy-version"
 PIDFILE = "debussy.pid"
-LAYERS = "DEBUSSY_CONSOLE_LAYERS"  # for the build and the dev server: the extensions' console layers, folders joined by `os.pathsep`
-LISTEN = "DEBUSSY_LISTEN_ADDRESS"  # the address the console listens on
+LAYERS = "DEBUSSY_CONSOLE_LAYERS"
+LISTEN = "DEBUSSY_LISTEN_ADDRESS"
 EXPOSED = "DEBUSSY_LISTEN_EXPOSED"  # for the gateway: the hub listens off loopback, so the key opens no door
 START_PID = "DEBUSSY_START_PID"  # for the gateway: the pid of the `debussy start` that launched it, whose loop takes the update, restart and publication requests
 HOSTS = "DEBUSSY_CONSOLE_HOSTS"  # for the console: the `Host` values it answers to (`server/middleware/hub.ts`), comma-separated
@@ -135,15 +135,15 @@ class Site:
     gateway_port: int = GATEWAY_PORT
     console_port: int = CONSOLE_PORT
     instance: Path | None = None  # the instance's folder, handed to the gateway, so the sessions it runs know it too
-    gateway_from: Origin = "default"  # where each port came from
+    gateway_from: Origin = "default"
     console_from: Origin = "default"
-    layers: tuple[Path, ...] = ()  # the console layers of the extensions the instance turns on (`kernel.extension.console_layers`)
-    listen: str = LOOPBACK  # the address the console listens on, as written; the gateway's is loopback
+    layers: tuple[Path, ...] = ()
+    listen: str = LOOPBACK
     listen_from: Origin = "default"
     runners_listen: str = ""  # the address the door of the runners listens on, as written; "" when `[runners]` is left out: no door
     runners_port: int = RUNNERS_PORT
     runners_from: Origin = "default"
-    layer_names: tuple[str, ...] = ()  # the extension each of `layers` belongs to, in the same order
+    layer_names: tuple[str, ...] = ()
 
     @classmethod
     def of(cls, s: Settings) -> Site:
@@ -272,10 +272,10 @@ class Command:
     env: Mapping[str, str] = field(default_factory=dict)
     url: str = ""
     marker: tuple[Path, str] | None = None
-    origin: Origin | None = None  # for a service: where its port was set, said when something else already answers there
-    fallback: Command | None = None  # a build: the same without the extensions' layers, run when this one fails (C3, 446)
-    on_failure: Callable[[str], None] | None = None  # told this step's log when it fails, before its `fallback` runs
-    on_success: Callable[[], None] | None = None  # called once it succeeded
+    origin: Origin | None = None
+    fallback: Command | None = None  # a build without the extensions' layers, run when this one fails
+    on_failure: Callable[[str], None] | None = None
+    on_success: Callable[[], None] | None = None
     inherit: bool = True  # False: `env` is the whole environment of the command, not added to this process's (a test step, ADR 0075)
 
 
@@ -372,7 +372,7 @@ def next_console_steps(s: Site) -> list[Command]:
     beside the one that serves (`NEXT`: Nuxt builds where `CONSOLE_OUTPUT_DIR` says), to be switched in once everything is down."""
     s = tolerant(s)
     c = s.console_dir
-    shutil.rmtree(c / NEXT, ignore_errors=True)  # what an interrupted update left aside is not this update's
+    shutil.rmtree(c / NEXT, ignore_errors=True)
     steps = []
     locked = c / "node_modules" / LOCKED
     if not locked.is_file() or locked.read_text().strip() != lock_key(c):
@@ -408,11 +408,11 @@ def reuse_console(s: Site) -> bool:
     made_from = marker.read_text().strip() if marker.is_file() else None
     if made_from == want:
         return False
-    if made_from and made_from.isalnum() and (served / "server" / "index.mjs").is_file():  # a fingerprint, not an older marker
+    if made_from and made_from.isalnum() and (served / "server" / "index.mjs").is_file():
         aside.mkdir(parents=True, exist_ok=True)
         shutil.rmtree(aside / made_from, ignore_errors=True)
         served.rename(aside / made_from)
-        os.utime(aside / made_from)  # the latest set aside is the last to go
+        os.utime(aside / made_from)
     kept = aside / want
     reused = (kept / "server" / "index.mjs").is_file()
     if reused:
@@ -497,7 +497,7 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
     return out
 
 
-TLS = "runners/tls"  # under the runtime: the door's certificate and key
+TLS = "runners/tls"
 VALID_DAYS = 3650  # a certificate is pinned by its fingerprint, never judged by its date; it is made once and never renewed by itself
 
 
@@ -534,7 +534,7 @@ def http_ok(url: str) -> bool:
         with urllib.request.urlopen(url, timeout=1, context=_UNVERIFIED if url.startswith("https:") else None):
             return True
     except urllib.error.HTTPError:
-        return True  # it answers
+        return True
     except OSError, ValueError:
         return False
 
@@ -595,7 +595,7 @@ class Stack:
                     stderr=subprocess.STDOUT if logged else None,
                     stdin=subprocess.DEVNULL,
                 ).returncode
-            if rc != 0 and st.fallback:  # a build the layers broke: the console is served without them (C3, 446)
+            if rc != 0 and st.fallback:  # a build the layers broke: the console is served without them
                 if st.on_failure:
                     st.on_failure(log.read_text(errors="replace") if logged else "")
                 self._say("the extensions' layers broke the build: building the console without them…")

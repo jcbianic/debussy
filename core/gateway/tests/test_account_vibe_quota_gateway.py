@@ -17,7 +17,7 @@ def keyed(world) -> None:
 def test_the_month_is_read_through_the_probe_route_and_kept_for_the_get(client, world):
     keyed(world)
     world.mistral.serve("billing/budget", BUDGET)
-    assert client.get("/account/quota", params=VIBE).json()["reading"] is None  # cheap: nothing is asked of Mistral
+    assert client.get("/account/quota", params=VIBE).json()["reading"] is None
     assert world.mistral.calls == []
     q = client.post("/account/quota/probe", params=VIBE, json={"force": True}).json()
     w = q["reading"]["windows"][0]
@@ -46,7 +46,6 @@ def test_claude_s_answer_is_the_same_without_the_parameter_and_with_claude(clien
     plain, named = client.get("/account/quota").json(), client.get("/account/quota", params={"harness": "claude"}).json()
     assert plain == named
     assert set(plain) == {"reading", "level", "fresh", "closed", "probed_at", "problem", "expected", "pacing"}
-    # what was there, as it was: the window and the reading keep their fields and values; two fields come with their default
     w = plain["reading"]["windows"][0]
     assert {k: v for k, v in w.items() if k != "beyond"} == {
         "kind": "five_hour", "used": 0.25, "resets_at": "2026-11-09T15:00:00Z", "status": "allowed", "reset": False, "level": "ok",

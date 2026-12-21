@@ -326,7 +326,7 @@ def _watched_ledgers():
 
     def watched(self: Ledger, *args: Any, **kwargs: Any) -> None:
         opened(self, *args, **kwargs)
-        self.db = cast(sqlite3.Connection, Watched(self.db, self.lock))  # its stand-in: what a store calls of it
+        self.db = cast(sqlite3.Connection, Watched(self.db, self.lock))
 
     transaction = Ledger.transaction
 
@@ -340,7 +340,7 @@ def _watched_ledgers():
         patch.setattr(Ledger, "transaction", counted)
         patch.setattr(Ledger, "_migrate", _copied)
         yield
-    if (census := os.environ.get("DEBUSSY_TEST_CENSUS")) and CENSUS:  # appended by every worker
+    if (census := os.environ.get("DEBUSSY_TEST_CENSUS")) and CENSUS:
         with open(census, "a") as out:
             out.write("\n".join(dict.fromkeys(CENSUS)) + "\n")
 
@@ -385,7 +385,7 @@ def _a_queue_read_often():
         yield
 
 
-REPLAYED = Ledger._migrate  # the migrations replayed on a ledger, statement by statement
+REPLAYED = Ledger._migrate
 MIGRATED: list[bytes] = []  # a `:memory:` ledger at the last version, as bytes, migrated once for the suite
 
 
@@ -483,11 +483,9 @@ def _mistral_is_played():
         _MISTRAL[0].reset()
 
 
-UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of the tests
-FAKE_VIBE = (
-    Path(__file__).resolve().parent / "domain" / "tests" / "fake-vibe-account.py"
-)  # Mistral Vibe's `-p`, the account's check, played
-FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"  # Claude Code's `auth`, played
+UPSTREAM = "https://example.org/debussy.git"
+FAKE_VIBE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-vibe-account.py"
+FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"
 LOGGED_IN = {
     "loggedIn": True,
     "authMethod": "claude.ai",
@@ -511,7 +509,6 @@ class Later:
 
 
 BOARDS = {
-    # a board whose type `work` is held by `card-handler`: build, then done (success)
     "build": """[board]
 name = "Travail"
 
@@ -526,7 +523,6 @@ id = "build"
 id = "done"
 end = "success"
 """,
-    # a board whose type `idea` is held by `card-handler`: framing, then done (success) or closed (failure)
     "idea": """[board]
 name = "Produit"
 
@@ -546,7 +542,6 @@ end = "success"
 id = "closed"
 end = "failure"
 """,
-    # the same, `done` waiting for the children of the card to end
     "parent": """[board]
 name = "Produit"
 
@@ -567,7 +562,6 @@ when = { children = "ended" }
 id = "closed"
 end = "failure"
 """,
-    # a type `work` held by `card-handler`, framing and nothing else: the caller adds the artifacts it needs in `extra`
     "bare": """[board]
 name = "Auto"
 
@@ -578,7 +572,6 @@ handler = "card-handler"
 [[states]]
 id = "framing"
 """,
-    # the same, framing then done (success)
     "work": """[board]
 name = "Auto"
 
@@ -593,7 +586,6 @@ id = "framing"
 id = "done"
 end = "success"
 """,
-    # two states, the first free to leave for the second, a steward, and no type: the caller adds the types it needs in `extra`
     "two": """[board]
 name = "Deux"
 steward = "ravel"
@@ -623,14 +615,14 @@ class World:
         return released
 
     def __init__(self, cap=4, folder=None, ledger_at=None, remote=False, product="acme/produit", draft=None):
-        self.draft = draft  # where the instance's definition is written (card 331): None, in place
-        self.ledger = ledger = open_ledger(ledger_at or ":memory:")  # a copy of the suite's ledger (`_copied`)
+        self.draft = draft
+        self.ledger = ledger = open_ledger(ledger_at or ":memory:")
         self.agent = FakeAgent()
         for verb in ("launch", "send", "observe", "kill"):
             setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
         self.paused = False
-        self.at = ""  # the instant the clock says, when a test sets one (it counts seconds from 10:00 otherwise)
-        self.quota = "ok"  # the level of the account's quota the cards' routines read (`Accounts.within` in the real composition)
+        self.at = ""
+        self.quota = "ok"
         ids, ticks = itertools.count(1), itertools.count(0)
 
         def clock():
@@ -639,7 +631,7 @@ class World:
             t = next(ticks)
             return f"2026-11-08T10:{t // 60:02d}:{t % 60:02d}Z"
 
-        if folder is None:  # a world of no test's folder: its own, removed when the worker ends
+        if folder is None:
             atexit.register(shutil.rmtree, made := tempfile.mkdtemp(prefix="debussy-world-"), True)
             folder = Path(made) / "boards"
         self.folder = folder
@@ -656,9 +648,7 @@ class World:
             roots={"runtime": self.folder.parent / "runtime"},
             cap=cap,
             paused=lambda: self.paused,
-            pace=lambda runner: (
-                self._made[-1].holds() if self._made and runner == "" else ""
-            ),  # the Account on this ledger, if a test made one: it reads the ledger alone
+            pace=lambda runner: self._made[-1].holds() if self._made and runner == "" else "",
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
@@ -705,46 +695,28 @@ class World:
             lambda id: self.assignments.kept(id),
             clock=clock,
             draft=self.draft,
-        )  # the documents an agent keeps, beside it: it gives what an agent keeps; the Product's clone, a test plugs (`world.documents._repo`)
-        self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
-            owner, role
-        )  # what an owner says at each launch
-        self.aside: Callable[[str], bool] = lambda owner: any(
-            k.aside for k in self.cards.known([owner]).values()
-        )  # whether an owner is put aside: Card's, a test may hand a made-up port
-        self.team: Callable[[str], Any] = lambda owner: (
-            None
-        )  # the team a root owner bounds a delegation's birth to (None: not bounded), a test may hand a made-up port
-        self.members: Callable[[str], Any] = lambda owner: (
-            None
-        )  # the whole team of an owner, as (its key, its agents) (None: no such team), a test may hand a made-up port
-        self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
-        self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
-        self.logins: list[
-            director.Login
-        ] = []  # the Directors' logins the plan may address an intake to (`Directors.logins`), set by a test
-        self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
+        )
+        self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(owner, role)
+        self.aside: Callable[[str], bool] = lambda owner: any(k.aside for k in self.cards.known([owner]).values())
+        self.team: Callable[[str], Any] = lambda owner: None
+        self.members: Callable[[str], Any] = lambda owner: None
+        self.instance_subjects: list[str] = []
+        self.remotes = self.folder.parent / "remotes"
+        self.logins: list[director.Login] = []
+        self.on_github: dict[str, list[Issue]] = {}
         self.github_asked: list[tuple[str, str, str, str]] = []
-        self.github_down = ""  # why GitHub refuses ("": it answers)
-        self.groups: tuple[
-            tuple[str, tuple[str, ...]], ...
-        ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
-        self.first: list[str] = []  # the instance's `[artifacts] first`, changed by a test at will
-        self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
-        self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
-        self.pull_labels: dict[
-            str, tuple[str, ...]
-        ] = {}  # the labels each of them carries, by address: what `gh pr list --label` filters by
-        self.atelier: dict[str, str] = {}  # the atelier a card's key works at (card 226); none: the seat
-        self.copy_of: dict[str, Path] = {}  # where the seat's copy of a repository (`owner/name`) comes from
-        self.merges: dict[
-            str, dict[int, str]
-        ] = {}  # the merge commit of each merged pull request GitHub knows, by repository (`owner/name`)
-        self.pull_lists: list[
-            tuple[str, tuple[str, ...], str]
-        ] = []  # the pull request lists GitHub was asked: repository, labels, assignee
-        self.pulls_read: list[str] = []  # the addresses GitHub was asked of, in order
-        self.fresh_asked: list[str] = []  # what GitHub was asked anew (`fresh`): a repository for issues, an address for a pull request
+        self.github_down = ""
+        self.groups: tuple[tuple[str, tuple[str, ...]], ...] = ()
+        self.first: list[str] = []
+        self.archive: Archive | None = None
+        self.on_pulls: dict[str, Pull] = {}
+        self.pull_labels: dict[str, tuple[str, ...]] = {}
+        self.atelier: dict[str, str] = {}
+        self.copy_of: dict[str, Path] = {}
+        self.merges: dict[str, dict[int, str]] = {}
+        self.pull_lists: list[tuple[str, tuple[str, ...], str]] = []
+        self.pulls_read: list[str] = []
+        self.fresh_asked: list[str] = []
         files = BoardFiles(self.folder)
         for verb in ("read", "write", "ids", "delete"):
             setattr(files, verb, outside(ledger, f"the boards' files ({verb})", getattr(files, verb)))
@@ -768,7 +740,7 @@ class World:
             ids=self.registry,
             draft=self.draft,
         )
-        self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
+        self.media = self.folder.parent / "runtime" / "media" / "cards"
         self.cards = Cards(
             ledger,
             self.sessions,
@@ -779,22 +751,16 @@ class World:
             media=self.media,
             clock=clock,
             wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),
-            jobs=outside(
-                ledger, "the queue's jobs", lambda: card_jobs(self.queue)(), noted=False
-            ),  # the queue is on the ledger: no process, no file
-            history=outside(
-                ledger, "the queue's history", lambda owners: card_history(self.queue)(owners), noted=False
-            ),  # the same, read for a timeline
+            jobs=outside(ledger, "the queue's jobs", lambda: card_jobs(self.queue)(), noted=False),
+            history=outside(ledger, "the queue's history", lambda owners: card_history(self.queue)(owners), noted=False),
             gh=Played(ledger, self),
             copies=self.folder.parent / "runtime" / "copies",
             where=lambda key: self.atelier.get(key, ""),
             runners=self.runners,
             copy_url=lambda name: f"file://{self.copy_of.get(name, self.folder.parent / 'absent')}",
         )
-        self.journal = Journal(
-            ledger, readers=(self.cards.reader(), self.boards.reader()), clock=clock
-        )  # the journal read at any scope (ADR 0070)
-        self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
+        self.journal = Journal(ledger, readers=(self.cards.reader(), self.boards.reader()), clock=clock)
+        self.machine = Reading(at="", cores=4, load=1.0)
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.plans = Plan(
             ledger,
@@ -805,17 +771,17 @@ class World:
             agents=self.assignments,
             directors=lambda: self.logins,
             runners=self.runners,
-        )  # the plan: intakes taken in before a card is born (ADR 0110)
-        self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
+        )
+        self.executor = FakeExecutor()
         for verb in (
             "start",
             "alive",
             "ending",
             "output",
             "stop",
-        ):  # processes and files: never with the ledger's lock held, noted when touched
+        ):
             setattr(self.executor, verb, outside(ledger, f"the queue's {verb}", getattr(self.executor, verb)))
-        self.pressure = Pressure()  # how loaded the machine is, for the queue: unloaded, unless a test says otherwise
+        self.pressure = Pressure()
         self.queue: Queue = Queue(
             ledger,
             self.executor,
@@ -823,18 +789,18 @@ class World:
             pressure=lambda: self.pressure,
             clock=clock,
             sleep=lambda s: None,
-            ram=16 << 30,  # a quarter: 4 GiB a job
+            ram=16 << 30,
         )
-        self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
-        self.upstream_down = False  # the fake upstream does not answer
-        self.start_alive = True  # the `start` DEBUSSY_START_PID names lives
-        self.running = "0.0.0"  # the version the runtime of a keeper made now runs
+        self.published: list[str] = []
+        self.upstream_down = False
+        self.start_alive = True
+        self.running = "0.0.0"
         self.clock = clock
-        bare = Settings(home=None, runtime=self.folder.parent / "runtime")  # Debussy runs bare: no instance; its Data in the test's folder
+        bare = Settings(home=None, runtime=self.folder.parent / "runtime")
         self.instance = self.keeper(bare)
         self.ledger = ledger
-        self._made: list[account.Accounts] = []  # the account bricks made on a played Claude Code, a login each may leave under way
-        self._played: account.Accounts | None = None  # `accounts`, once asked
+        self._made: list[account.Accounts] = []
+        self._played: account.Accounts | None = None
         self._claude_state: Path | None = None
         self.debussy = Debussy(
             library=self.library,
@@ -971,7 +937,7 @@ class World:
     def _state(self) -> Path:
         """The played Claude Code's state file: the last made (`_accounts`), else that of `accounts`, made for it."""
         if self._claude_state is None:
-            _ = self.accounts  # made: its state file is there
+            _ = self.accounts
         assert self._claude_state is not None
         return self._claude_state
 
@@ -1020,12 +986,10 @@ class World:
             self.runtime_for(s),
             boards=self.boards,
             queue_held=lambda: self.queue.held(),
-            closed=lambda: (
-                self._made[-1].quota().closed if self._made else None
-            ),  # as `build.py` hands it: the quota's, read from the ledger
+            closed=lambda: self._made[-1].quota().closed if self._made else None,
             quota_queued=lambda: self.cards.quota_queued(),
             extensions=extensions,
-            upstream=upstream or self.library,  # as `build.py` hands it: the one fonds
+            upstream=upstream or self.library,
             draft=self.draft,
             clock=lambda: self.clock(),
         )
@@ -1170,7 +1134,7 @@ class World:
         """The catalogue's board `kind` (`BOARDS`), defined as `id` (`kind` by default). `keys` are lines added to its `[board]` table and `extra`
         tables added at its end: the caller never has to know that a table's keys come before any other table."""
         text = BOARDS[kind]
-        cut = text.index("[[")  # the `[board]` table ends where the first other table begins
+        cut = text.index("[[")
         keys = keys + "\n" if keys and not keys.endswith("\n") else keys
         return self.define(id or kind, text[:cut] + keys + text[cut:] + extra)
 
@@ -1284,10 +1248,10 @@ class InstanceRepo:
         self.world = World(folder=self.root / "boards", ledger_at=None)
         self.world.registry.adopt(["x"], "board")
         self.world.boards.sync()
-        git(self.root, "add", "--all", "boards")  # the posts the pass wrote (the engine writes them, T3): the instance had committed them
+        git(self.root, "add", "--all", "boards")
         git(self.root, "commit", "-qm", "posts", "--allow-empty")
         git(self.root, "push", "-q", "origin", "HEAD:main")
-        if drafted:  # the remote refuses a direct push to `main` (the ruleset of card 331's last sub-card); the draft is armed on the root
+        if drafted:  # the remote refuses a direct push to `main` (a ruleset); the draft is armed on the root
             self.world.close()
             hook = self.remote / "hooks" / "pre-receive"
             hook.parent.mkdir(exist_ok=True)
@@ -1307,7 +1271,7 @@ class InstanceRepo:
 
     def drafted(self) -> list[str]:
         """The subjects of the commits the draft holds beyond `origin/main`, oldest first."""
-        if not self.draft.is_dir():  # a verb that refused before it wrote, and a sweep that only reads, make no draft
+        if not self.draft.is_dir():
             return []
         return git(self.draft, "log", "--reverse", "--format=%s", "origin/main..HEAD").splitlines()
 
@@ -1351,8 +1315,6 @@ def instance_repo(tmp_path):
     yield made
     made.world.close()
 
-
-# ---- a card whose pull request the Director merges (card 471): its board, its forge and its card, for the tests of the domain, the CLI and the gateway
 
 MERGE_URL = "https://github.com/acme/app/pull/18"
 MERGE_OTHER = "https://github.com/acme/elsewhere/pull/3"
@@ -1413,7 +1375,7 @@ def merge_deposit(world, c, type, url):
 
 def card_to_merge(world, tmp_path, command="exit 0", type="pr", url=MERGE_URL):
     """A card with a pull request deposited, its handler at rest (nothing works on it), and the recipe `command` (`MARK` is the marker)."""
-    marker = tmp_path / "benches" / "1" / "merged"  # the command runs in the bench of the card 1: it touches `merged` there
+    marker = tmp_path / "benches" / "1" / "merged"
     world.with_benches(tmp_path / "sites", tmp_path / "benches")
     world.on_pulls = MergeForge(marker)
     world.on_pulls[MERGE_URL] = merge_pull()

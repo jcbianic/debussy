@@ -91,7 +91,7 @@ def record(argv: list[str], seconds: float, code: int) -> None:
         recorder = timing.wire(wiring.settings().runtime / "timings", version=f"{version}@{commit}" if commit else version)
         recorder.record("command", name, seconds, error=code != 0)
         recorder.flush()
-    except DomainError:  # no instance here: nothing to write in
+    except DomainError:
         pass
     except Exception:  # the relevé never costs a command its output or its exit code
         pass

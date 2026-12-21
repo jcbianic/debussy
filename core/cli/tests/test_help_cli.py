@@ -43,8 +43,8 @@ def misparsed(run: str, *, resilient: bool = False) -> str:
 @pytest.mark.proves("541:T0")
 def test_the_strict_parse_reads_a_template_and_refuses_what_the_cli_does_not_have():
     assert misparsed("debussy card show --id 1") == ""
-    assert "--idd" in misparsed("debussy card show --idd 1")  # an option the command lacks
-    assert "nope" in misparsed("debussy card nope")  # a command the group lacks
+    assert "--idd" in misparsed("debussy card show --idd 1")
+    assert "nope" in misparsed("debussy card nope")
     # `card state --to` has a default (a refusal comes later, from the domain), so click requires nothing: the template reads, and it is said here.
     assert misparsed("debussy card state --id 1") == ""
 
@@ -56,8 +56,6 @@ def test_a_resilient_parse_swallows_the_unknown_option_which_is_why_the_guard_pa
     assert misparsed("debussy card show --idd 1", resilient=True) == ""
     assert misparsed("debussy card show --idd 1") != ""
 
-
-# ---- T1: the index, the topic `card`, the guards
 
 SIX = ["card", "artifacts", "questions", "delegate", "test", "board"]
 
@@ -237,9 +235,6 @@ def test_the_help_guards_bite():
     assert [x for x in prose([cites]) if re.search(r"\bdebussy\b", x, re.I)] != []
 
 
-# ---- T3: a word of the glossary, word for word
-
-
 def glossary_text() -> str:
     return helps.glossary_path().read_text(encoding="utf-8")
 
@@ -252,7 +247,7 @@ def test_a_word_is_its_definition_word_for_word_and_what_it_is_not_to_be_confuse
     assert "Avoid: Agent, session, job" in out
     confused = out.split("NOT TO BE CONFUSED WITH")[1]
     assert all(w in confused for w in ("Agent", "Session", "Job"))
-    assert cli("help", "ASSIGNMENT").output == out  # the case of what is asked is no matter
+    assert cli("help", "ASSIGNMENT").output == out
 
 
 @pytest.mark.proves("541:C6")
@@ -286,7 +281,7 @@ def test_a_page_of_a_word_holds_in_40_lines_of_80_columns(cli):
 def test_a_topic_that_is_also_a_word_ends_on_an_also_line_that_gives_the_word(cli):
     page = cli("help", "card").output
     entry = next(e for e in helps.entries(glossary_text()) if e.word == "Card")
-    assert "also: word Card" in page and page.index("also:") > page.index("Declare its branch")  # after the gestures, not before
+    assert "also: word Card" in page and page.index("also:") > page.index("Declare its branch")
     assert " ".join(entry.definition.split()[:6]) in " ".join(page.split())
     assert "also:" not in cli("help", "artifacts").output
 
@@ -302,10 +297,7 @@ def test_without_a_glossary_a_word_exits_1_and_a_topic_still_answers(cli, monkey
     gone = cli("help", "handler")
     assert gone.exit_code == 1 and "GLOSSARY" in gone.output
     assert cli("help", "card").exit_code == 0 and cli("help").exit_code == 0
-    assert "Usage: debussy start" in cli("help", "start").output  # no word to read, so the command answers, as it does with a glossary
-
-
-# ---- T4: a command, the page of `-h` without its frames when the output is redirected
+    assert "Usage: debussy start" in cli("help", "start").output
 
 
 @pytest.mark.proves("541:C3")
@@ -357,9 +349,6 @@ def test_a_name_that_is_a_topic_a_word_and_a_command_ends_on_its_two_other_forms
 def test_a_name_that_is_topic_and_command_is_closest_once(cli):
     near = cli("help", "nope").output.split("Closest:")[1].split("Topics:")[0].split()
     assert near and len(near) == len(set(near))
-
-
-# ---- a topic's meaning follows the glossary: each topic holds the fingerprint of the definition it re-read, per word
 
 
 def fingerprint(entry) -> str:

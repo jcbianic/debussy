@@ -37,7 +37,7 @@ def test_inside_a_session_setting_a_ceiling_is_refused(world, cli):
     env = {"DEBUSSY_SESSION_ID": t.session}  # the caller is the session that runs it: the ceilings are the Director's
     r = cli("session", "ceilings", "--cap", "2", env=env)
     assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
-    assert cli("session", "ceilings", env=env).exit_code == 0  # reading is open
+    assert cli("session", "ceilings", env=env).exit_code == 0
     assert world.sessions.ceilings().cap_source == "default"
 
 
@@ -45,15 +45,15 @@ def test_the_budget_is_set_read_and_lifted_with_its_exit_codes(world, cli):
     set_ = cli("session", "ceilings", "--budget", "10", "--period", "week")
     assert set_.exit_code == 0 and set_.output.strip() == "cap 4 (default), from 1 to 99; budget $0.00 of $10.00 over week"
     assert (world.sessions.ceilings().budget_usd, world.sessions.ceilings().period) == (10, "week")
-    assert cli("session", "ceilings", "--budget", "5").output.strip().endswith("budget $0.00 of $5.00 over day")  # a day when none is said
+    assert cli("session", "ceilings", "--budget", "5").output.strip().endswith("budget $0.00 of $5.00 over day")
     assert cli("session", "ceilings").output.strip().endswith("over day")
     assert cli("session", "ceilings", "--no-budget").output.strip().endswith("; no budget")
     assert world.sessions.ceilings().budget_usd is None
     assert cli("session", "ceilings", "--budget", "0").exit_code == 2
     assert cli("session", "ceilings", "--budget", "5", "--period", "year").exit_code == 2
     assert cli("session", "ceilings", "--budget", "5", "--no-budget").exit_code == 2
-    assert cli("session", "ceilings", "--period", "week").exit_code == 2  # a period belongs to an amount
-    assert world.sessions.ceilings().budget_usd is None  # none of those wrote anything
+    assert cli("session", "ceilings", "--period", "week").exit_code == 2
+    assert world.sessions.ceilings().budget_usd is None
 
 
 def test_the_list_says_the_budget_and_that_it_holds(world, cli):

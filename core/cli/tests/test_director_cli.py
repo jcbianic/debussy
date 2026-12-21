@@ -18,7 +18,7 @@ def directors(tmp_path):
 
 def test_start_makes_the_director_s_key_and_prints_the_console_s_door_without_it(tmp_path, start_cmd, FakeStack):
     r = start_cmd(FakeStack())
-    assert (tmp_path / "runtime" / "director.key").read_text().strip()  # the gateway asks it, the console signs in with it
+    assert (tmp_path / "runtime" / "director.key").read_text().strip()
     assert "open      http://127.0.0.1:3150/login\n" in r.output and "login#" not in r.output  # a login exists: the key is in no link
     assert "logins    directeur  (to invite or reset one: debussy director invite <login>)" in r.output
     block = r.output.split("debussy is up")[1]
@@ -62,7 +62,7 @@ def test_invite_prints_a_link_that_serves_once(tmp_path, director):
 
 
 def test_invite_prints_its_link_at_the_address_the_hub_listens_on(director):
-    r = director("invite", "bob", "--listen", "192.168.1.20")  # as `debussy start --listen` says it
+    r = director("invite", "bob", "--listen", "192.168.1.20")
     assert r.exit_code == 0, r.output
     assert r.stdout.strip().startswith("http://192.168.1.20:3150/welcome#")
 

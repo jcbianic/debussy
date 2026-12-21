@@ -193,20 +193,20 @@ SHOWN = {"Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'n
 
 
 class Say(BaseModel):
-    text: str = ""  # may be empty: the brief is said anyway
+    text: str = ""
     files: list[Attachment] = []
 
 
 class UpdateTarget(BaseModel):
-    version: str | None = None  # the version an update reaches; None: the last the channel offers
+    version: str | None = None
 
 
 class Chosen(BaseModel):
-    chosen: dict[str, list[str]] = Field(default_factory=dict)  # by command id, its keys; []: none; an id left out keeps its own
+    chosen: dict[str, list[str]] = Field(default_factory=dict)
 
 
 class SayShortcuts(Say):
-    commands: list[ConsoleCommand] = Field(default_factory=list)  # the console's commands and their own keys
+    commands: list[ConsoleCommand] = Field(default_factory=list)
 
 
 class LibraryPull(BaseModel):
@@ -215,7 +215,7 @@ class LibraryPull(BaseModel):
 
 
 class SayExtensions(Say):
-    extension: str | None = None  # the extension the talk is about; None: the extensions in general
+    extension: str | None = None
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:

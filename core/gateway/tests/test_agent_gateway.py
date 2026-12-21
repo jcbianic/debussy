@@ -29,7 +29,7 @@ def test_the_agents_listed_narrowed_and_one_read_with_its_sessions(world, client
 
 def test_a_conversation_is_closed_by_its_outcome_or_refused(world, client):
     told = world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
-    assert client.post("/assignments/assignment:1/close", json={"outcome": "done"}).status_code == 409  # its run goes on
+    assert client.post("/assignments/assignment:1/close", json={"outcome": "done"}).status_code == 409
     world.agent.finish(told.run, result="Fini.")
     world.sessions.sweep()
     assert client.post("/assignments/assignment:1/close", json={"outcome": "maybe"}).status_code == 422
@@ -66,12 +66,12 @@ def test_one_agent_read_with_its_assignments_and_its_versions_and_its_face_serve
     mine = client.get("/agents/lead/assignments", params={"among": "own"}).json()
     assert "assignments" not in d and (d["agent"]["name"], d["versions"][0]["assignments"], d["counts"]["missions"]) == ("Ravel", 1, 1)
     assert (mine["total"], mine["assignments"][0]["key"], mine["assignments"][0]["version"]) == (1, "assignment:1", 1)
-    assert client.get("/agents/lead/face").status_code == 404  # named, not there
+    assert client.get("/agents/lead/face").status_code == 404
     (repository / "imagery").mkdir()
     (repository / "imagery" / "ravel.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
     face = client.get("/agents/lead/face")
     assert face.status_code == 200 and face.headers["content-type"].startswith("image/svg+xml")
-    assert "sandbox" in face.headers["content-security-policy"]  # shown, never run
+    assert "sandbox" in face.headers["content-security-policy"]
 
 
 def test_an_agent_unknown_malformed_or_whose_face_leaves_the_repository_is_refused(world, client):
@@ -89,7 +89,7 @@ def test_the_director_makes_an_agent_learn_a_card_of_the_own_board_is_born(world
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\n')
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
-    assert client.post("/agents/lead/learn", json={"among": "all"}).status_code == 409  # no board `self`
+    assert client.post("/agents/lead/learn", json={"among": "all"}).status_code == 409
     world.define("own", SELF)
     r = client.post("/agents/lead/learn", json={"among": "all"})
     assert r.status_code == 201
@@ -99,7 +99,7 @@ def test_the_director_makes_an_agent_learn_a_card_of_the_own_board_is_born(world
         "lead",
         "Apprendre : lead",
     )
-    assert client.post("/agents/lead/learn", json={"among": "all"}).status_code == 409  # one is open
+    assert client.post("/agents/lead/learn", json={"among": "all"}).status_code == 409
 
 
 def test_an_agents_page_counts_its_missions_and_its_comparison_route_is_gone(world, client):
@@ -124,7 +124,7 @@ def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignm
         "description": "",
         "department": "",
     }
-    assert client.get("/assignments/director/persona").json() is None  # no agent owns it: 200, nobody to show
+    assert client.get("/assignments/director/persona").json() is None
     assert client.get("/assignments/ticket:7/persona").json() is None
     assert client.get("/assignments/assignment:99/persona").status_code == 404
 
@@ -136,9 +136,7 @@ def test_the_director_talks_with_an_agent_in_conversations_shown_on_its_page(wor
     assert (r.status_code, r.json()["name"]) == (201, "talk-air")
     assert client.post("/agents/air/conversations", json={"text": "bis", "new": True}).json()["name"] == "talk-air.2"
     assert client.post("/agents/air/conversations", json={"text": "re", "conversation": "talk-air"}).json()["name"] == "talk-air"
-    assert (
-        client.post("/agents/air/conversations", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]}).status_code == 201
-    )  # a file alone
+    assert client.post("/agents/air/conversations", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]}).status_code == 201
     assert [c["name"] for c in client.get("/agents/air").json()["conversations"]] == ["talk-air.2", "talk-air"]
 
 
@@ -185,7 +183,7 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     world.fonds(tmp_path / "rt", lambda url, here: git.clone(f"file://{root}", here))
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "x"\n')
-    assert client.post("/skills/sources", json={"source": str(tmp_path)}).status_code == 422  # a folder is no library
+    assert client.post("/skills/sources", json={"source": str(tmp_path)}).status_code == 422
     assert client.post("/skills/sources", json={"source": "nope"}).status_code == 422
     plugged = client.post("/skills/sources", json={"source": "acme/skills"})
     assert (
@@ -206,7 +204,7 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     (funnel,) = client.get("/skills/sources").json()
     assert (funnel["available"], funnel["pulled"], funnel["adopted"], funnel["used"]) == (1, 1, 1, None)
     (read,) = client.get("/skills/sources/usage").json()
-    assert (read["available"], read["pulled"], read["adopted"], read["used"]) == (1, 1, 1, 0)  # no session called it
+    assert (read["available"], read["pulled"], read["adopted"], read["used"]) == (1, 1, 1, 0)
     (got,) = client.get("/skills", params={"agent": "lead"}).json()
     assert {k: got[k] for k in ("name", "state", "installed", "agents", "update")} == {
         "name": "tdd",
@@ -229,13 +227,13 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     (world.folder.parent / "agents" / "lead.toml").write_text('skills = ["tdd"]\nallowed_tools = ["Read"]\n')
     assert client.get("/agents/lead/skills/usage").json()[0]["uncallable"] == "no_tool"
     (world.folder.parent / "agents" / "lead.toml").write_text('skills = ["tdd"]\n')
-    assert client.post("/skills/drop", json={"skills": ["tdd"]}).status_code == 409  # installed
+    assert client.post("/skills/drop", json={"skills": ["tdd"]}).status_code == 409
     assert client.post("/skills/sources/remove", json={"source": "acme/skills"}).status_code == 409
     assert client.post("/skills/upgrade", json={"skills": []}).json() == []
     owned = client.post("/skills/tdd/own")
     assert owned.json()["skill"]["state"] == "own" and owned.json()["skill"]["origin"].startswith("acme/skills@")
     assert client.post("/skills/ghost/unlock").status_code == 404
-    unlocked = client.post("/skills/tdd/unlock")  # already the instance's own: the lock line is removed, nothing else asked
+    unlocked = client.post("/skills/tdd/unlock")
     assert unlocked.status_code == 200 and unlocked.json()["skill"]["state"] == "own"
     edited = client.put("/skills/tdd", json={"text": "---\nname: tdd\ndescription: Ours\n---\nOurs\n"})
     assert edited.json()["skill"]["description"] == "Ours" and edited.json()["text"].endswith("Ours\n")
@@ -320,7 +318,7 @@ def test_the_agents_listing_serves_the_places_the_instance_first_each_agent_with
     assert set(steward) == {"agent", "posts", "recruit"} and steward["recruit"] is False
     assert set(steward["posts"][0]) == {"post", "function_name", "requests"} and steward["posts"][0]["post"] == "Board Steward"
     assert (cage["agent"], cage["posts"], cage["recruit"]) == ("cage", [], True)
-    assert "posts" not in body  # no box of posts: the places say what each agent holds
+    assert "posts" not in body
 
 
 def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_replaced_or_kept_over_http(world, demo, tmp_path):
@@ -344,7 +342,7 @@ def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_rep
     world.library.avatars.pull(["bach.png"], DIRECTOR)
     assert client.get("/avatars/bach.png").content == old and client.get("/avatars/bach.png").headers["content-type"] == "image/png"
     assert client.get("/avatars/ghost.png").status_code == 404 and client.get("/avatars/bach.png/replace").status_code == 405
-    assert client.post("/avatars/bach.png/keep").status_code == 409  # nothing changed upstream
+    assert client.post("/avatars/bach.png/keep").status_code == 409
     (root / "avatars" / "bach.png").write_bytes(new)
     commit()
     client.post("/skills/sources/update", json={"source": ""})
@@ -378,7 +376,7 @@ def test_the_avatars_a_source_offers_are_listed_seen_and_pulled_over_http(world,
     assert client.get("/avatars").json() == []
     client.post("/skills/sources", json={"source": "acme/templates"})
     assert [(a["name"], a["state"]) for a in client.get("/avatars").json()] == [("bach.png", "offered"), ("logo.svg", "offered")]
-    assert client.get("/avatars/bach.png/upstream").content == png  # seen before it is pulled
+    assert client.get("/avatars/bach.png/upstream").content == png
     assert client.get("/avatars/nope.png/upstream").status_code == 404
     assert client.post("/avatars/pull", json={"avatars": ["nope.png"]}).status_code == 404
     assert client.post("/avatars/pull", json={"avatars": ["logo.svg"]}).status_code == 422
@@ -415,13 +413,13 @@ def test_the_personas_a_source_offers_are_pulled_with_their_avatar_then_replaced
     assert (one["word"], one["state"], one["personality"]) == ("farrenc", "offered", "Rigoureuse.")
     assert client.get("/personas/farrenc/upstream").text == farrenc and client.get("/personas/ghost/upstream").status_code == 404
     assert client.post("/personas/pull", json={"words": ["ghost"]}).status_code == 404
-    assert client.post("/personas/pull", json={"words": ["farrenc"], "version": "0000000"}).status_code == 409  # MOVED
+    assert client.post("/personas/pull", json={"words": ["farrenc"], "version": "0000000"}).status_code == 409
     assert client.post("/personas/pull", json={"words": ["farrenc"]}).json() == ["farrenc"]
     assert client.get("/avatars/farrenc.png").content == png and not (world.folder.parent / "cast.toml").exists()
-    assert client.post("/personas/pull", json={"words": ["farrenc"]}).status_code == 409  # EXISTS
+    assert client.post("/personas/pull", json={"words": ["farrenc"]}).status_code == 409
     [mine] = client.get("/personas").json()
     assert (mine["state"], mine["source"], mine["update"]) == ("pulled", "acme/templates", "")
-    assert client.post("/personas/farrenc/keep").status_code == 409  # nothing changed upstream
+    assert client.post("/personas/farrenc/keep").status_code == 409
     (root / "personas" / "farrenc.toml").write_text(farrenc.replace("Farrenc", "Farrenc II"))
     commit()
     client.post("/skills/sources/update", json={"source": ""})
@@ -448,7 +446,7 @@ def test_a_collection_of_avatars_is_listed_and_pulled_whole_over_http(world, dem
     assert {(a["name"], a["collection"]) for a in client.get("/avatars").json()} >= {("r2.png", "robots"), ("logo.png", "")}
     assert client.post("/avatars/pull", json={"collection": "nope"}).status_code == 404
     assert client.post("/avatars/pull", json={"collection": "robots"}).json() == ["r2.png"]
-    assert client.post("/avatars/pull", json={"collection": "musiciens"}).status_code == 409  # bach.png: two collections
+    assert client.post("/avatars/pull", json={"collection": "musiciens"}).status_code == 409
     assert not (world.folder.parent / "avatars" / "liszt.png").exists()
 
 
@@ -466,7 +464,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     (root / "agents" / "bad.toml").write_text(text.replace("agent show", "agent shw"))
     (root / "personas").mkdir()
     (root / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/ravel.png"\n')
-    (root / "cast.toml").write_text('ravel = "chopin"\n')  # the source says who plays its template
+    (root / "cast.toml").write_text('ravel = "chopin"\n')
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"\x89PNG\r\n\x1a\nravel")
     (root / "skills" / "tdd").mkdir(parents=True)
@@ -498,7 +496,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     assert shown["text"] == text and shown["model"] == "opus" and shown["face_offer"] == "ravel.png" and shown["commands"][0]["wrong"] == ""
     assert client.get("/templates/nope/preview", params={"source": "acme/templates"}).status_code == 404
     assert client.get("/templates/ravel/preview", params={"source": "acme/none"}).status_code == 404
-    assert not list(agents.glob("*.toml"))  # a preview writes nothing
+    assert not list(agents.glob("*.toml"))
     bad = client.get("/templates/bad/preview", params={"source": "acme/templates"}).json()
     assert "no command" in bad["commands"][0]["wrong"]
     assert client.post("/templates/bad/pull", json={"source": "acme/templates", "version": bad["version"]}).status_code == 422
@@ -506,7 +504,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     commit()
     client.post("/skills/sources/update", json={"source": ""})
     assert client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": shown["version"]}).status_code == 409
-    assert not list(agents.glob("*.toml"))  # MOVED: nothing written
+    assert not list(agents.glob("*.toml"))
     again = client.get("/templates/ravel/preview", params={"source": "acme/templates"}).json()
     [need] = again["skills_needed"]
     assert (need["name"], need["state"], need["version"]) == ("tdd", "to_pin", again["version"])
@@ -515,7 +513,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     commit()
     client.post("/skills/sources/update", json={"source": ""})
     stale = client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": "", "pins": pins})
-    assert stale.status_code == 409 and not list(agents.glob("*.toml"))  # a skill's copy moved: nothing written
+    assert stale.status_code == 409 and not list(agents.glob("*.toml"))
     again = client.get("/templates/ravel/preview", params={"source": "acme/templates"}).json()
     pins = {"tdd": again["skills_needed"][0]["version"]}
     pulled = client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": again["version"], "pins": pins})
@@ -566,7 +564,7 @@ def test_an_agents_delegations_are_counted_by_its_page_and_paged_by_its_route_ne
     assert client.get("/agents/satie").json()["counts"]["received"] == 5
     own = client.get("/agents/satie/assignments", params={"among": "received"}).json()
     assert (own["total"], own["assignments"][0]["version"]) == (5, 1)
-    assert len(client.get("/agents/ravel/assignments").json()["assignments"]) == 1  # `own` by default: its one assignment
+    assert len(client.get("/agents/ravel/assignments").json()["assignments"]) == 1
     assert client.get("/agents/ravel/assignments", params={"limit": 201}).status_code == 422
     assert client.get("/agents/ravel/assignments", params={"among": "all"}).status_code == 422
     assert client.get("/agents/ghost/assignments").status_code == 404
@@ -632,7 +630,7 @@ def test_the_face_and_the_persona_served_are_those_of_the_persona_of_the_day(wor
         "description": "",
         "department": "",
     }
-    (repository / "cast.toml").write_text("")  # dissociated: no persona, no face
+    (repository / "cast.toml").write_text("")
     assert client.get("/agents/lead/face").status_code == 404
     assert client.get("/assignments/assignment:1/persona").json()["has_face"] is False
 
@@ -651,7 +649,7 @@ def test_the_personas_are_written_cast_renamed_and_dropped_by_their_routes(world
     assert {p["word"] for p in client.get("/personas").json()} >= {"alpha", "farrenc"}
     cast = client.patch(f"/agents/{b}", json={"persona": "farrenc"})
     assert cast.status_code == 200 and cast.json()["agent"]["persona"] == "farrenc"
-    assert client.patch(f"/agents/{a}", json={"persona": "farrenc"}).status_code == 409  # held by Beta
+    assert client.patch(f"/agents/{a}", json={"persona": "farrenc"}).status_code == 409
     assert client.patch("/agents/ghost", json={"persona": ""}).status_code == 404
     assert client.patch(f"/agents/{b}", json={"persona": "ghost"}).status_code == 404
     assert client.post("/personas/farrenc/rename", json={"to": "alpha"}).status_code == 409
@@ -707,7 +705,7 @@ def test_a_patch_writes_the_instructions_and_the_get_says_where_the_commit_stand
     folder.mkdir(exist_ok=True)
     (folder / "lead.toml").write_text("instructions = 'Tu mènes.'\n")
     got = client.get("/agents/lead/instructions").json()
-    assert got["commit"] == {"state": "written", "hash": "", "why": ""}  # no draft records it here: not a repository
+    assert got["commit"] == {"state": "written", "hash": "", "why": ""}
     put = client.patch("/agents/lead", json={"instructions": "Tu tranches.", "fingerprint": got["fingerprint"]})
     assert put.status_code == 200 and put.json()["instructions"]["commit"]["state"] == "written"
     assert client.get("/agents/lead/instructions").json()["text"] == "Tu tranches."

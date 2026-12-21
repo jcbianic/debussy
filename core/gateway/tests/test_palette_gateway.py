@@ -38,16 +38,16 @@ def test_the_library_serves_the_palettes_a_source_offers_their_screen_and_the_pu
 
     (offer,) = client.get("/palettes").json()[:1]
     assert offer["word"] == "aurore" and offer["state"] == "to_pull" and set(offer["light"]) == set(palette.TOKENS)
-    assert [p["word"] for p in client.get("/palettes").json()] == ["aurore"]  # the invalid ones are not offered, the .css never
+    assert [p["word"] for p in client.get("/palettes").json()] == ["aurore"]
     shown = client.get("/palettes/aurore/preview", params=params)
     assert shown.status_code == 200 and shown.json()["dark"]["ink"] == "#112233"
     bad = client.get("/palettes/url/preview", params=params)
     assert bad.status_code == 422 and bad.json()["code"] == "BAD_PALETTE" and "ink (light)" in bad.text
-    assert client.get("/palettes/glass/preview", params=params).status_code == 422  # a translucent docked
+    assert client.get("/palettes/glass/preview", params=params).status_code == 422
     assert client.get("/palettes/aurore.css/preview", params=params).status_code == 404
-    assert client.post("/palettes/aurore/pull", json={**params, "version": "0000000"}).status_code == 409  # MOVED
+    assert client.post("/palettes/aurore/pull", json={**params, "version": "0000000"}).status_code == 409
     done = client.post("/palettes/aurore/pull", json={**params, "version": shown.json()["version"]})
     assert done.status_code == 200 and done.json()["state"] == "pulled"
     assert (folder / "palettes" / "aurore.toml").read_text() == palette_text()
     assert [(p["word"], p["state"], p["update"]) for p in client.get("/palettes").json()] == [("aurore", "pulled", "")]
-    assert client.post("/palettes/aurore/pull", json=params).status_code == 409  # EXISTS
+    assert client.post("/palettes/aurore/pull", json=params).status_code == 409

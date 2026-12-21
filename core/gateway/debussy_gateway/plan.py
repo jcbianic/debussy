@@ -57,7 +57,7 @@ class Decision(BaseModel):
 
 
 class Say(BaseModel):
-    text: str = ""  # may be empty when files go with it
+    text: str = ""
     conversation: str = ""
     new: bool = False
     files: list[Attachment] = []

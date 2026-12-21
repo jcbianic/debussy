@@ -26,7 +26,7 @@ def test_a_key_is_given_to_the_login_and_only_its_last_four_characters_come_back
     r = c.post("/account/login/code", params=q, json={"code": KEY})
     assert r.status_code == 200 and r.json()["logged_in"] is True and r.json()["hint"] == "abcd" and KEY not in r.text
     assert KEY not in c.get("/account", params=q).text
-    assert c.post("/account/login/code", params=q, json={"code": KEY}).status_code == 404  # none under way
+    assert c.post("/account/login/code", params=q, json={"code": KEY}).status_code == 404
 
 
 def test_a_refused_key_is_422_without_the_key(client, world):
@@ -46,7 +46,7 @@ def test_the_check_says_ok_or_why_and_the_logout_takes_the_key_out(client, world
     c = client.post("/account/check", params=q).json()
     assert c["ok"] is True and c["why"] == "" and c["at"] and c["account"]["hint"] == "abcd"
     assert client.post("/account/logout", params=q).json()["logged_in"] is False
-    assert client.post("/account/check").json()["ok"] is True  # Claude Code's, by default
+    assert client.post("/account/check").json()["ok"] is True
 
 
 def test_a_logout_is_refused_while_a_session_of_that_harness_runs(client, world):
@@ -54,6 +54,6 @@ def test_a_logout_is_refused_while_a_session_of_that_harness_runs(client, world)
     client.post("/account/login", params=q)
     client.post("/account/login/code", params=q, json={"code": KEY})
     world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=".")))
-    assert client.post("/account/logout", params=q).status_code == 200  # a Claude session does not hold Mistral's key
+    assert client.post("/account/logout", params=q).status_code == 200
     world.sessions.tell(Tell(name="beta", text="x", start=Start(cwd=".", harness="vibe")))
     assert client.post("/account/logout", params=q).status_code == 409

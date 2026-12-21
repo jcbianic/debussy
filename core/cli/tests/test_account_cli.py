@@ -133,7 +133,7 @@ def test_pace_shows_the_setting_then_sets_it(cli):
     assert r.exit_code == 0 and r.output.splitlines() == ["pacing burn seven_day"]
     r = cli("account", "pace", "--mode", "target", "--kind", "five_hour")
     assert r.exit_code == 0 and r.output.splitlines() == ["pacing target five_hour"]
-    r = cli("account", "pace", "--mode", "burn")  # the window stays
+    r = cli("account", "pace", "--mode", "burn")
     assert r.exit_code == 0 and r.output.splitlines() == ["pacing burn five_hour"]
     assert "pacing burn five_hour" in cli("account", "quota").output.splitlines()
 

@@ -31,9 +31,7 @@ def test_the_library_serves_the_styles_a_source_offers_their_screen_and_the_pull
 
     listed = client.get("/styles")
     assert listed.status_code == 200
-    assert [(s["word"], s["state"], s["base"]) for s in listed.json()] == [
-        ("atelier", "to_pull", "orbite")
-    ]  # the hostile one is not offered
+    assert [(s["word"], s["state"], s["base"]) for s in listed.json()] == [("atelier", "to_pull", "orbite")]
     shown = client.get("/styles/atelier/preview", params=params)
     assert shown.status_code == 200 and shown.json()["values"] == {"radius": 4, "elevation": "flat"}
     bad = client.get("/styles/hostile/preview", params=params)
@@ -45,4 +43,4 @@ def test_the_library_serves_the_styles_a_source_offers_their_screen_and_the_pull
     assert done.status_code == 200 and done.json()["state"] == "pulled"
     assert (folder / "styles" / "atelier.toml").read_text() == STYLE
     assert client.post("/styles/hostile/pull", json=params).status_code == 422
-    assert client.post("/styles/atelier/pull", json=params).status_code == 409  # EXISTS
+    assert client.post("/styles/atelier/pull", json=params).status_code == 409

@@ -21,7 +21,7 @@ CARD = [
     ("card list", 0, "-- 1 of 1 card(s)"),
     ("card awaiting", 0, "0 card(s) await the Director"),
     ("card stats --board {board}", 0, "1 und"),
-    ("card stats", 2, "BOARD"),  # the edge's own refusal: no --board
+    ("card stats", 2, "BOARD"),
     ("card trend", 2, "BOARD"),
     ("card waiting", 2, "BOARD"),
     ("card clone --board {board}", 0, "clone of product"),
@@ -35,9 +35,9 @@ CARD = [
     ("card split --id {card} --title S --brief b", 2, "SPLIT_COUNT"),
     ("card archive --id {card} --reason r", 0, "archived 1"),
     ("card pause --id {card} --reason r", 0, "paused 1"),
-    ("card follow --id {card} --on {card}", 2, "SELF_FOLLOW"),  # a card follows another: the one card of the world is not another
+    ("card follow --id {card} --on {card}", 2, "SELF_FOLLOW"),
     ("card relieve --id {card} --reason r", 3, "WORKING"),
-    ("card merge --id {card} --pull 99", 3, "PR"),  # a pull request no deposit of the card names
+    ("card merge --id {card} --pull 99", 3, "PR"),
     ("card publish --id {card} --pull 99", 3, "PR"),
     ("card resume --id {card}", 0, "resumed 1"),
     ("card recap --id {card}", 2, "RECAP"),
@@ -186,7 +186,7 @@ INSTANCE_STATE = [
 INSTANCE = [
     ("instance show", 0, "instance - (none"),
     ("instance curtain", 0, "no curtain"),
-    ("instance init --name X", 2, "IN_CHECKOUT"),  # the checkout holds no instance: refused before any write
+    ("instance init --name X", 2, "IN_CHECKOUT"),
     ("instance rename Foo", 1, "NO_INSTANCE"),
     ("instance reload", 0, "boards: registered"),
     ("instance align", 1, "NO_INSTANCE"),
@@ -242,7 +242,7 @@ def contract(world, cli):
     world.board("idea")
     cli("card", "create", "--title", "T", "--board", "idea")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\n')  # an agent the board could recruit
+    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\n')
     return cli
 
 

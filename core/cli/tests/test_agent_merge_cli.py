@@ -54,4 +54,4 @@ def test_with_yes_the_merge_is_done_in_words_or_json(world, cli):
 
 def test_merge_without_into_is_the_edges_own_refusal(world, cli):
     files(world, SRC, DST)
-    assert cli("agent", "merge", "--id", SRC, "--yes").exit_code == 2  # no --into
+    assert cli("agent", "merge", "--id", SRC, "--yes").exit_code == 2

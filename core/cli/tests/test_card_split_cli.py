@@ -51,8 +51,8 @@ def test_the_options_that_do_not_pair_are_refused_with_exit_2(world, cli):
         cli("card", "split", "--id", "1", "--title", "A", "--title", "B", "--title", "C", "--type", "work", "--type", "spike").exit_code
         == 2
     )
-    assert cli("card", "split", "--id", "1", "--title", "Seule").exit_code == 2  # one sub-card
-    assert cli("card", "split", "--title", "A", "--title", "B").exit_code == 2  # no --id
+    assert cli("card", "split", "--id", "1", "--title", "Seule").exit_code == 2
+    assert cli("card", "split", "--title", "A", "--title", "B").exit_code == 2
     assert world.cards.list().total == 1
 
 

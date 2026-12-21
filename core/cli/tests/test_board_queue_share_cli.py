@@ -24,5 +24,5 @@ def test_refusals_have_their_exit_codes(world, cli):
     env = {"DEBUSSY_SESSION_ID": t.session}
     r = cli("board", "queue-share", "--id", "alpha", "--value", "1", env=env)
     assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
-    assert cli("board", "queue-share", "--id", "alpha", env=env).exit_code == 0  # reading is open
+    assert cli("board", "queue-share", "--id", "alpha", env=env).exit_code == 0
     assert world.boards.queue_share("alpha") == 0

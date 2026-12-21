@@ -32,7 +32,7 @@ def test_a_request_appears_under_its_route_with_where_its_code_is_without_any_co
         assert client.get("/cards/counts").status_code == 200
         deadline = time.monotonic() + 3
         while "GET /cards/counts" not in rows(world) and time.monotonic() < deadline:
-            time.sleep(0.05)  # the task wrote it: no stop yet
+            time.sleep(0.05)
         row = rows(world)["GET /cards/counts"]
     assert row["calls"] == 1 and row["where"].startswith("debussy_gateway/card.py::")
 
@@ -46,9 +46,7 @@ def test_a_route_of_a_router_mounted_under_a_prefix_has_its_whole_path_and_its_w
 
 
 def test_the_minute_under_way_is_on_disk_when_the_gateway_stops(world):
-    with TestClient(
-        create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0)
-    ) as client:  # no tick will come
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0)) as client:
         client.get("/cards/counts")
         assert not list(folder(world).glob("*.jsonl"))
     assert "GET /cards/counts" in rows(world)

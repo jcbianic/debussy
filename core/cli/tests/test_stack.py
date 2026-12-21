@@ -38,9 +38,6 @@ def console(tmp_path, *, modules=True, built=False):
     return c
 
 
-# ---- the plan
-
-
 def test_a_fresh_checkout_installs_then_builds_from_its_sources(tmp_path):
     s = settings(tmp_path)
     console(tmp_path, modules=False)
@@ -55,9 +52,9 @@ def test_a_fresh_checkout_installs_then_builds_from_its_sources(tmp_path):
 def test_a_build_from_other_sources_is_redone_as_after_a_pull(tmp_path):
     c = console(tmp_path, built=True)
     (c / "layers" / "instance").mkdir(parents=True)
-    (c / "layers" / "instance" / "nuxt.config.ts").write_text("export default {}")  # a pull brought a layer
+    (c / "layers" / "instance" / "nuxt.config.ts").write_text("export default {}")
     assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["build"]
-    (c / "node_modules" / "x").mkdir()  # what is not a source does not count
+    (c / "node_modules" / "x").mkdir()
     (c / ".nuxt").mkdir()
     assert stack.sources_key(c) == stack.sources_key(c)
 
@@ -74,7 +71,7 @@ def with_layer(tmp_path, files=None):
 def test_the_console_is_built_with_the_layers_of_the_extensions_turned_on(tmp_path):
     c = console(tmp_path, built=True)
     s, layer = with_layer(tmp_path)
-    assert [x.name for x in stack.prepare_steps(s)] == ["build"]  # turning an extension on rebuilds
+    assert [x.name for x in stack.prepare_steps(s)] == ["build"]
     [build] = stack.prepare_steps(s)
     assert build.env == {stack.LAYERS: str(layer)}
     assert build.marker == (c / ".output" / ".built-from", stack.sources_key(c, s.layers))
@@ -95,7 +92,7 @@ def test_the_key_of_the_sources_follows_the_layers_files_and_their_place(tmp_pat
     c = console(tmp_path)
     one, layer = with_layer(tmp_path)
     before = stack.sources_key(c, one.layers)
-    (layer / "plugin.ts").write_text("export default 1")  # a change in the extension's layer is a change of the sources
+    (layer / "plugin.ts").write_text("export default 1")
     assert stack.sources_key(c, one.layers) != before != stack.sources_key(c)
     other = tmp_path / "other"
     other.mkdir()
@@ -145,11 +142,11 @@ def test_a_build_from_other_layers_is_set_aside_and_serves_again_when_they_do(tm
     plain = settings(tmp_path)
     layered, _ = with_layer(tmp_path)
     built_with(plain, "plain")
-    assert not stack.reuse_console(plain) and stack.prepare_steps(plain) == []  # these sources' build serves: nothing moves
-    assert not stack.reuse_console(layered)  # nothing aside for the layer: the plain build is set aside, the layered one is built
+    assert not stack.reuse_console(plain) and stack.prepare_steps(plain) == []
+    assert not stack.reuse_console(layered)
     assert not (c / ".output").exists() and [x.name for x in stack.prepare_steps(layered)] == ["build"]
     built_with(layered, "layered")
-    assert stack.reuse_console(plain)  # back to the plain sources: their build serves again, nothing is built
+    assert stack.reuse_console(plain)
     assert (c / ".output" / "server" / "index.mjs").read_text() == "plain" and stack.prepare_steps(plain) == []
     assert stack.reuse_console(layered) and (c / ".output" / "server" / "index.mjs").read_text() == "layered"
 
@@ -171,7 +168,7 @@ def test_a_build_with_a_marker_of_an_older_form_is_not_set_aside(tmp_path):
     c = console(tmp_path)
     (c / ".output" / "server").mkdir(parents=True)
     (c / ".output" / "server" / "index.mjs").write_text("")
-    (c / ".output" / stack.MARKER).write_text("http://127.0.0.1:3151 0123456789abcdef")  # the gateway's address, once part of it
+    (c / ".output" / stack.MARKER).write_text("http://127.0.0.1:3151 0123456789abcdef")
     assert not stack.reuse_console(settings(tmp_path)) and not (c / stack.ASIDE).exists()
     assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["build"]
 
@@ -218,8 +215,8 @@ def test_the_ports_come_from_the_default_then_the_file_then_the_environment(tmp_
     s = settings(tmp_path, **file)
     assert (s.gateway_port, s.console_port, s.gateway_from, s.console_from) == (3251, 3250, "debussy.toml", "debussy.toml")
     s = settings(tmp_path, DEBUSSY_GATEWAY_PORT="4000", **file)
-    assert (s.gateway_port, s.gateway_from) == (4000, "environment")  # the environment beats the file...
-    assert (s.console_port, s.console_from) == (3250, "debussy.toml")  # ...for the port it names alone
+    assert (s.gateway_port, s.gateway_from) == (4000, "environment")
+    assert (s.console_port, s.console_from) == (3250, "debussy.toml")
 
 
 def test_a_port_the_file_leaves_out_keeps_its_default_and_says_so(tmp_path):
@@ -277,9 +274,6 @@ def test_dev_runs_nuxt_dev_on_the_console_port(tmp_path):
     assert co.argv[:4] == ("pnpm", "exec", "nuxt", "dev") and "3150" in co.argv
 
 
-# ---- the address the console listens on (ADR 0107)
-
-
 PRIVATE = "192.168.1.20"
 
 
@@ -290,7 +284,7 @@ def test_the_console_listens_on_loopback_unless_an_option_the_environment_or_the
     assert (file.listen, file.listen_from, file.console_url) == (PRIVATE, "debussy.toml", f"http://{PRIVATE}:3150")
     env = settings(tmp_path, DEBUSSY_LISTEN_ADDRESS="10.0.0.5", **an_instance(tmp_path, f'[listen]\naddress = "{PRIVATE}"\n'))
     assert (env.listen, env.listen_from) == ("10.0.0.5", "environment")
-    assert settings(tmp_path, DEBUSSY_LISTEN_ADDRESS="").listen_from == "default"  # empty: not given
+    assert settings(tmp_path, DEBUSSY_LISTEN_ADDRESS="").listen_from == "default"
     assert stack.option_listen(" 10.0.0.6 ") == "10.0.0.6"
     with pytest.raises(DomainError) as e:
         stack.option_listen(" ")
@@ -306,8 +300,8 @@ def test_the_console_listens_on_the_address_and_the_gateway_on_loopback(tmp_path
     gw, co = stack.commands(s)
     assert co.env["HOST"] == PRIVATE and co.url == f"http://{PRIVATE}:3150"
     assert gw.url == "http://127.0.0.1:3151/health" and "HOST" not in gw.env  # the gateway's listen is loopback in its own main
-    assert co.env["NUXT_CORE_URL"] == "http://127.0.0.1:3151"  # the console reaches it there
-    assert co.env["DEBUSSY_CONSOLE_HOSTS"] == f"{PRIVATE}:3150"  # `Host`: the address and the port listened on, nothing else
+    assert co.env["NUXT_CORE_URL"] == "http://127.0.0.1:3151"
+    assert co.env["DEBUSSY_CONSOLE_HOSTS"] == f"{PRIVATE}:3150"
 
 
 def test_on_loopback_the_console_answers_to_its_loopback_names_and_the_gateway_is_not_exposed(tmp_path):
@@ -358,15 +352,12 @@ def test_refuse_dev_off_loopback_and_allow_it_on_loopback(tmp_path):
 def test_refuse_to_listen_off_loopback_without_an_active_login(tmp_path):
     why = refused(tmp_path, PRIVATE, logins=0)
     assert why and "login" in why and "debussy director invite" in why
-    assert refused(tmp_path, PRIVATE, logins=None) is None  # not counted yet: the address alone is judged
-    assert refused(tmp_path, "127.0.0.1", logins=0) is None  # on loopback the key may open the door
+    assert refused(tmp_path, PRIVATE, logins=None) is None
+    assert refused(tmp_path, "127.0.0.1", logins=0) is None
 
 
 def test_no_console_is_the_gateway_alone(tmp_path):
     assert [c.name for c in stack.commands(settings(tmp_path), console=False)] == ["gateway"]
-
-
-# ---- the stack, on fakes
 
 
 class Proc:
@@ -448,7 +439,7 @@ def test_a_port_held_by_what_cannot_be_read_keeps_the_message_as_it_was(tmp_path
     f.answers["http://c/"] = True
     with pytest.raises(StartError, match="something else is running there"):
         st.up([svc("console", "http://c/")])
-    assert asked == [3451]  # a URL without a port asks nobody
+    assert asked == [3451]
 
 
 def test_a_port_that_already_answers_says_where_it_was_set(tmp_path):
@@ -481,7 +472,7 @@ def test_a_port_that_already_answers_is_refused_and_nothing_is_left_running(tmp_
     f.answers["http://c/"] = True
     with pytest.raises(StartError, match="already answers"):
         f.stack.up([svc("gateway", "http://g/"), svc("console", "http://c/")])
-    assert f.killed and f.killed[0][1] == signal.SIGTERM  # the gateway, started first, was stopped
+    assert f.killed and f.killed[0][1] == signal.SIGTERM
 
 
 def test_a_service_that_dies_at_start_is_reported_with_its_log(tmp_path):
@@ -490,7 +481,7 @@ def test_a_service_that_dies_at_start_is_reported_with_its_log(tmp_path):
     (tmp_path / "logs" / "gateway.log").write_text("boom: address in use\n")
     orig = f.popen
 
-    def popen_dead(argv, **kw):  # the service starts, then dies at once with exit 3
+    def popen_dead(argv, **kw):
         p = orig(argv, **kw)
         p.alive, p.returncode = False, 3
         return p
@@ -533,13 +524,13 @@ def test_wait_returns_none_on_interrupt(tmp_path):
 def test_down_terminates_then_kills_what_resists(tmp_path):
     f = Fakes(tmp_path)
     f.stack.up([svc("gateway", "http://g/"), svc("console", "http://c/")])
-    f.procs[0].alive, f.procs[0].returncode = False, 0  # the gateway obeys; the console does not
+    f.procs[0].alive, f.procs[0].returncode = False, 0
     f.killed.clear()
     f.stack.down(grace=1)
     assert (100, signal.SIGTERM) in f.killed and (101, signal.SIGTERM) in f.killed
     assert (101, signal.SIGKILL) in f.killed and (100, signal.SIGKILL) not in f.killed
     f.killed.clear()
-    f.stack.down()  # nothing left: nothing to stop
+    f.stack.down()
     assert f.killed == []
 
 
@@ -581,11 +572,8 @@ def test_a_step_that_does_not_inherit_runs_in_its_own_environment_alone(tmp_path
     monkeypatch.setenv("DEBUSSY_RUNTIME", "/the/instance")
     f = Fakes(tmp_path)
     f.stack.run([Command("ruff", ("ruff",), tmp_path, {"A": "1"}, inherit=False), Command("fmt", ("fmt",), tmp_path, {"A": "1"})])
-    assert f.envs[0] == {"A": "1"}  # a test step: its environment, whole (ADR 0075)
-    assert f.envs[1]["A"] == "1" and f.envs[1]["DEBUSSY_RUNTIME"] == "/the/instance"  # anything else: added to this process's
-
-
-# ---- the pid file: `debussy stop` finds the `debussy start` that is up
+    assert f.envs[0] == {"A": "1"}
+    assert f.envs[1]["A"] == "1" and f.envs[1]["DEBUSSY_RUNTIME"] == "/the/instance"
 
 
 class Host:
@@ -661,9 +649,6 @@ def test_a_start_that_does_not_stop_in_time_is_reported_and_left_alone(tmp_path)
     assert h.signals == [(4242, signal.SIGTERM)] and stack.pidfile(s).exists()
 
 
-# ---- once, for real
-
-
 def _free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -697,9 +682,6 @@ def test_http_ok_is_false_on_a_closed_port_and_true_on_an_http_error(tmp_path):
     assert not stack.http_ok("not a url")
 
 
-# ---- an installed Debussy (no checkout): the console's sources come in the wheel, built in the instance's state
-
-
 def installed(tmp_path):
     return stack.Site(None, tmp_path / "state")
 
@@ -725,7 +707,7 @@ def test_stage_lays_the_sources_out_once_per_version_and_keeps_the_dependencies(
     assert stack.stage_console(s, src, "0.1.0")
     c = s.console_dir
     assert (c / "app" / "app.vue").read_text() == "app/app.vue" and (c / stack.STAGED).read_text() == "0.1.0"
-    assert not stack.stage_console(s, src, "0.1.0")  # the same version: nothing to do
+    assert not stack.stage_console(s, src, "0.1.0")
     (c / "node_modules").mkdir()
     (c / "node_modules" / stack.LOCKED).write_text(stack.lock_key(c))
     (c / ".output").mkdir()
@@ -733,7 +715,7 @@ def test_stage_lays_the_sources_out_once_per_version_and_keeps_the_dependencies(
     (src / "app" / "app.vue").write_text("v2")
     assert stack.stage_console(s, src, "0.2.0")
     assert (c / "app" / "app.vue").read_text() == "v2" and (c / "node_modules").is_dir()
-    assert not (c / "app" / "gone.vue").exists() and not (c / ".output").exists()  # the former sources and build go
+    assert not (c / "app" / "gone.vue").exists() and not (c / ".output").exists()
     assert [x.name for x in stack.prepare_steps(s)] == ["build"]
 
 
@@ -750,24 +732,21 @@ def test_wait_stops_for_a_restart_asked(tmp_path):
     assert f.stack.wait(until=lambda: next(asked)) == stack.RESTART
 
 
-# ---- blue-green: the next console built aside while the current one serves, then switched in
-
-
 def test_the_next_console_is_built_aside_only_when_its_sources_changed(tmp_path):
     c = console(tmp_path, built=True)
     s = settings(tmp_path)
-    assert stack.next_console_steps(s) == []  # the console that serves is the sources' already
-    (c / "app" / "app.vue").write_text("<template>v2</template>")  # a pull changed it
+    assert stack.next_console_steps(s) == []
+    (c / "app" / "app.vue").write_text("<template>v2</template>")
     [build] = stack.next_console_steps(s)
     assert build.env["CONSOLE_OUTPUT_DIR"] == str(c / stack.NEXT) and build.marker == (c / stack.NEXT / stack.MARKER, stack.built_for(s))
-    (c / "pnpm-lock.yaml").write_text("lock v2")  # and its dependencies
+    (c / "pnpm-lock.yaml").write_text("lock v2")
     assert [x.name for x in stack.next_console_steps(s)] == ["install", "build"]
 
 
 def test_switching_puts_the_console_built_aside_in_place_of_the_one_that_served(tmp_path):
     c = console(tmp_path, built=True)
     s = settings(tmp_path)
-    stack.switch_console(s)  # nothing built aside: nothing moves
+    stack.switch_console(s)
     assert (c / ".output" / "server" / "index.mjs").is_file()
     (c / stack.NEXT / "server").mkdir(parents=True)
     (c / stack.NEXT / "server" / "index.mjs").write_text("next")
@@ -781,9 +760,9 @@ def test_a_next_build_left_by_an_interrupted_update_is_not_switched_in(tmp_path)
     s = settings(tmp_path)
     (c / stack.NEXT / "server").mkdir(parents=True)
     (c / stack.NEXT / "server" / "index.mjs").write_text("stale")
-    (c / stack.NEXT / stack.MARKER).write_text("0000000000000000")  # built for other sources
+    (c / stack.NEXT / stack.MARKER).write_text("0000000000000000")
     stack.switch_console(s)
-    assert (c / ".output" / "server" / "index.mjs").read_text() == "" and not (c / stack.NEXT).exists()  # what serves stays
+    assert (c / ".output" / "server" / "index.mjs").read_text() == "" and not (c / stack.NEXT).exists()
 
 
 def test_an_update_starts_without_the_next_build_an_interrupted_one_left(tmp_path):
@@ -801,9 +780,6 @@ def test_nuxt_builds_where_it_is_told():
 def test_nuxt_never_asks_for_its_telemetry_consent():
     """A build has no terminal: Nuxt's consent prompt would crash it (`uv_tty_init returned EINVAL`)."""
     assert "telemetry: false" in (Path(stack.__file__).resolve().parents[2] / "console" / "nuxt.config.ts").read_text()
-
-
-# ---- the services of a start that was lost
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="stack.listeners reads /proc, which only Linux has")
@@ -825,7 +801,7 @@ def test_a_descriptor_that_closes_during_the_scan_does_not_hide_the_others_of_it
     fds.mkdir(parents=True)
     (fds / "0").write_text("")  # no link any more: what a descriptor closed between the listing and its reading looks like
     (fds / "1").symlink_to("socket:[123]")
-    (proc / "31").mkdir()  # a process whose descriptors cannot be read
+    (proc / "31").mkdir()
     assert stack.listeners(3000, proc) == [30]
 
 
@@ -867,7 +843,6 @@ def test_without_proc_the_orphans_are_found_by_lsof_and_ps(tmp_path):
     real.mkdir()
     (tmp_path / "link").symlink_to(real)
     s = replace(settings(tmp_path / "link"), runtime=tmp_path / "run time")
-    # the console folder as lsof reports it: the real path behind the link
     cwd_real = Path(os.path.realpath(s.console_dir))
     mine = f"DEBUSSY_RUNTIME={s.runtime}"
     listening = lambda port: ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"]  # noqa: E731
@@ -968,9 +943,6 @@ def test_the_console_sources_are_the_wheels_force_include_and_exist_in_the_check
         assert all(i.startswith(("node:", "./")) or i == "vue/compiler-sfc" for i in imports), (tool, imports)
 
 
-# ---- the door of the runners: its certificate (card 300, ADR 0106 D6)
-
-
 def test_the_certificate_is_made_once_and_its_fingerprint_survives_a_restart(tmp_path):
     import hashlib
     import ssl
@@ -982,7 +954,7 @@ def test_the_certificate_is_made_once_and_its_fingerprint_survives_a_restart(tmp
     assert first == hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).hexdigest()
     assert stat.S_IMODE(key.stat().st_mode) == 0o600
     made = (cert.read_bytes(), key.read_bytes())
-    assert stack.certificate(tmp_path) == first  # a restart: read, never made again
+    assert stack.certificate(tmp_path) == first
     assert (cert.read_bytes(), key.read_bytes()) == made
 
 
@@ -1008,7 +980,7 @@ def runners_refused(tmp_path, listen, *, logins=None):
 
 
 def test_runners_listen_takes_the_refusals_of_listen(tmp_path):
-    assert runners_refused(tmp_path, "", logins=0) is None  # no door asked for: nothing to refuse
+    assert runners_refused(tmp_path, "", logins=0) is None
     for ok in ("127.0.0.1", "::1", PRIVATE, "fd00::5"):
         assert runners_refused(tmp_path, ok, logins=1) is None
     for bad, said in (
@@ -1020,8 +992,8 @@ def test_runners_listen_takes_the_refusals_of_listen(tmp_path):
         why = runners_refused(tmp_path, bad, logins=1)
         assert why and bad in why and said in why and "[runners] listen" in why and "from debussy.toml" in why
     why = runners_refused(tmp_path, PRIVATE, logins=0)
-    assert why and "no Director has an active login" in why  # `join` opens with a login: none, no one can join
-    assert runners_refused(tmp_path, "127.0.0.1", logins=0) is None  # on loopback the key opens the door as it does elsewhere
+    assert why and "no Director has an active login" in why
+    assert runners_refused(tmp_path, "127.0.0.1", logins=0) is None
 
 
 def test_start_refuses_without_openssl_and_says_why(tmp_path, monkeypatch):
@@ -1114,9 +1086,6 @@ def test_without_proc_the_occupant_is_named_by_ps(tmp_path):
     assert stack.occupant(80, no, ask=lambda a: out.get(tuple(a), "") if a[0] == "lsof" else "") is None
 
 
-# ---- 446:C3: a build that a layer breaks falls back to the console without any layer
-
-
 def breaking_stack(tmp_path, log_text, ran):
     """A `Stack` whose build fails whenever the extensions' layers are given, and writes `log_text` to its log."""
 
@@ -1137,8 +1106,8 @@ def test_a_build_a_layer_breaks_is_made_again_without_layers_and_the_layer_is_re
     s = replace(s, layer_names=("probe",))
     ran: list[dict[str, str]] = []
     breaking_stack(tmp_path, f"x\nERROR  {layer}/pages/a.vue: Unexpected token\n", ran).run(stack.prepare_steps(s))
-    assert [stack.LAYERS in e for e in ran] == [True, False]  # the build with layers, then the same one without
-    assert (c / ".output" / stack.MARKER).read_text() == stack.sources_key(c)  # what serves is the console alone
+    assert [stack.LAYERS in e for e in ran] == [True, False]
+    assert (c / ".output" / stack.MARKER).read_text() == stack.sources_key(c)
     [(name, why)] = extension.condemned(s.runtime)["failed"].items()
     assert name == "probe" and "Unexpected token" in why and "sans aucune couche" in why and "logs/build.log" in why
 
@@ -1158,9 +1127,9 @@ def test_the_next_start_on_the_same_sources_does_not_try_the_layers_again(tmp_pa
     s, layer = with_layer(tmp_path)
     s = replace(s, layer_names=("probe",))
     breaking_stack(tmp_path, f"{layer} broke", []).run(stack.prepare_steps(s))
-    assert stack.prepare_steps(s) == []  # the console alone serves, nothing is built
+    assert stack.prepare_steps(s) == []
     assert stack.LAYERS not in next(x for x in stack.commands(s) if x.name == "console").env
-    (layer / "nuxt.config.ts").write_text("export default { fixed: 1 }")  # the layer changed: it gets its chance
+    (layer / "nuxt.config.ts").write_text("export default { fixed: 1 }")
     [build] = stack.prepare_steps(s)
     assert build.marker and stack.LAYERS in build.env and build.marker[1] == stack.sources_key(c, s.layers)
 
@@ -1195,17 +1164,17 @@ def test_a_return_to_sources_already_built_with_their_layers_drops_the_record_of
     s, layer = with_layer(tmp_path)
     s = replace(s, layer_names=("probe",))
     good = stack.sources_key(c, s.layers)
-    built_with(s, "L1")  # the build of L1, which served
-    (layer / "nuxt.config.ts").write_text("export default { broken: 1 }")  # L2
-    stack.reuse_console(s)  # as `debussy start` does: the build of L1 is set aside
+    built_with(s, "L1")
+    (layer / "nuxt.config.ts").write_text("export default { broken: 1 }")
+    stack.reuse_console(s)
     (s.console_dir / ".output" / "server").mkdir(parents=True, exist_ok=True)
     (s.console_dir / ".output" / "server" / "index.mjs").write_text("bare")
     breaking_stack(tmp_path, f"{layer} broke", []).run(stack.prepare_steps(s))
     assert extension.condemned(s.runtime)
-    (layer / "nuxt.config.ts").write_text("export default {}")  # back to L1: its build is set aside, and serves again
+    (layer / "nuxt.config.ts").write_text("export default {}")
     assert stack.sources_key(c, s.layers) == good
-    assert stack.reuse_console(s) and stack.prepare_steps(s) == []  # nothing is built: nothing cleared the record
+    assert stack.reuse_console(s) and stack.prepare_steps(s) == []
     assert extension.condemned(s.runtime)
     stack.settle(s)
     assert extension.condemned(s.runtime) == {}
-    stack.settle(s)  # nothing recorded: nothing to do
+    stack.settle(s)

@@ -188,7 +188,6 @@ def init(
     made = create(folder.resolve(), name, product, dev=dev or None, language=language, library=library)
     s = Settings.from_env({**wiring.settings().env, "DEBUSSY_INSTANCE": str(made.instance.folder)})
     try:
-        # to the end: Claude Code reachable, the first login is founded by `debussy start`; else the instance is made, and says what is left
         preflight.ensure(s)
     finally:
         typer.echo(f"next: `debussy start`, then open {stack.Site.of(s).console_url}; `debussy instance setup` says what is left")
@@ -296,7 +295,7 @@ def follower(d: Debussy, site: stack.Site) -> Callable[[str], Literal["asked", "
     keeps the ledger and syncs the packages here."""
 
     def follow(version: str) -> Literal["asked", "moved"]:
-        if stack.running(site) is not None:  # the loop of the `debussy start` that runs takes the update, as for the console's button
+        if stack.running(site) is not None:
             d.runtime.update(version, agreed=True)
             _follow_to_the_switch(d)
             return "asked"

@@ -25,9 +25,7 @@ PAGES = [
     "docs/limits.html",
 ]
 # docs/review.html shows no command: the Director answers and decides in the console (DIRECTOR_PAGES, below, still reads it).
-CODE = re.compile(
-    r"<code>((?:cd \S+ &amp;&amp; )?debussy [^<]*(?:<span[^>]*>[^<]*</span>[^<]*)*)</code>", re.S
-)  # a word alone, `debussy`, names the command, not a line
+CODE = re.compile(r"<code>((?:cd \S+ &amp;&amp; )?debussy [^<]*(?:<span[^>]*>[^<]*</span>[^<]*)*)</code>", re.S)
 
 
 def commands_of(page: str) -> list[str]:
@@ -37,7 +35,7 @@ def commands_of(page: str) -> list[str]:
     return [re.sub(r"^cd \S+ && ", "", line) for line in lines]
 
 
-def command_of(line: str) -> tuple[Any, list[str]]:  # typer's own click: a command, a group of commands
+def command_of(line: str) -> tuple[Any, list[str]]:
     """Walk the command tree down the words of the line; the command reached, and the words left (its options and values)."""
     words = shlex.split(line)
     assert words[0] == "debussy", line

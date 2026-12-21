@@ -17,7 +17,7 @@ from collections.abc import AsyncGenerator, Callable
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
-RETRY_MS = 2000  # how long the browser waits before it opens the stream again, once it is lost
+RETRY_MS = 2000
 
 
 class Watch:
@@ -26,7 +26,7 @@ class Watch:
     def __init__(self, mark: Callable[[], str]):
         self._mark = mark
         self._start = secrets.token_hex(4)
-        self.now = ""  # the last mark read; empty until the first read
+        self.now = ""
         self._moved = asyncio.Event()
 
     async def read(self) -> None:
@@ -40,7 +40,7 @@ class Watch:
         while True:
             try:
                 await self.read()
-            except Exception:  # a read that fails is logged, and the next one tries again
+            except Exception:
                 logging.getLogger("debussy.gateway").exception("the ledger's mark could not be read")
             await asyncio.sleep(every)
 

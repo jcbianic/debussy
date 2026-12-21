@@ -91,4 +91,4 @@ def test_the_extensions_the_instance_declares_are_served_with_their_state_and_a_
     assert told.status_code == 200 and told.json()["outcome"] == "started"
     assert client.get("/instance/upkeep").json()["sessions"][0]["title"] == "Éteins-la"
     assert client.post("/instance/extensions/sessions", json={"text": "x", "extension": "nope"}).status_code == 404
-    assert client.post("/instance/extensions/sessions", json={}).status_code == 200  # in general: no text, no extension
+    assert client.post("/instance/extensions/sessions", json={}).status_code == 200

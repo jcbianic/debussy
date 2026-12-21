@@ -127,7 +127,7 @@ class Text(BaseModel):
 
 
 class Say(Text):
-    text: str = ""  # may be empty when files go with it
+    text: str = ""
     conversation: str = ""
     new: bool = False
     files: list[Attachment] = []
@@ -144,13 +144,13 @@ class Switch(BaseModel):
 class BoardPull(BaseModel):
     source: str
     version: str = ""
-    versions: dict[str, str] = {}  # the version the screen showed for each source of the tree, by source
-    repositories: dict[str, str] = {}  # the repository named in each slot of the board, owner/name by the slot's id
+    versions: dict[str, str] = {}
+    repositories: dict[str, str] = {}
 
 
 class Relieve(BaseModel):
     reason: str = ""  # the Director's why: required, the brick says 422 WHY when it is empty
-    name: str = ""  # which task steward, by default the first
+    name: str = ""
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
