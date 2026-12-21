@@ -2308,3 +2308,6 @@ def test_the_board_detail_tallies_the_open_conversations_and_those_awaiting_the_
     world.sessions.archive("steward-b.2")
     d = world.boards.get("b")
     assert (d.tally.open, d.tally.yours) == (1, 0)
+    world.agent.finish(world.sessions.get("steward-b").runs[-1].id, result="Je vous attends.")
+    world.sessions.sweep()
+    assert (world.boards.get("b").tally.open, world.boards.get("b").tally.yours) == (1, 1)

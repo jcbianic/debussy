@@ -104,7 +104,7 @@ test("the tally is the detail's, whatever the panel does, and follows the board'
   await unmount();
 });
 
-test("586:C2 the conversations are read when the panel opens, not before and not while it is closed; always reads them at once", async () => {
+test("586:C6 the conversations are read when the panel opens, not before and not while it is closed; always reads them at once", async () => {
   const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux", "s1")]), noop));
   await settle();
   assert.equal(steward().length, 0);
