@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardView } from "./boards.ts";
-import { boardLineSpan, boardsOpenToCards, cardFabBoard, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardStewardText, boardIcon, boardCloneText, boardConfigPath, boardPath, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, boardArmPullOffered, BOARD_POST_MODEL_TEXT } from "./boards.ts";
+import { boardLineSpan, boardsOpenToCards, cardFabBoard, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardStewardText, boardIcon, boardCloneText, boardConfigPath, boardPath, boardLotPath, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, boardArmPullOffered, BOARD_POST_MODEL_TEXT } from "./boards.ts";
 import { boardNavItems } from "./boardNav.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD, state } from "../../test/fixtures.ts";
@@ -213,4 +213,11 @@ test("a card is put on a board with a title or with what is asked, and not with 
   assert.equal(canCreateBoardCard({ ...form, title: "Le tableau" }), true);
   assert.equal(canCreateBoardCard({ ...form, brief: "Une page." }), true);
   assert.deepEqual(toBoardCardRequest("self", { ...form, brief: " Une page. " }), { title: "", brief: "Une page.", board: "self", type: "" });   // no title: the card derives its own
+});
+
+test("598:C1 a lot's page is the board's, then /lots/ and the name encoded once: a dot, a blank and an accent come back whole", () => {
+  assert.equal(boardLotPath("flux", "1.9.0"), "/boards/flux/lots/1.9.0");
+  assert.equal(boardLotPath("flux", "a b"), "/boards/flux/lots/a%20b");
+  assert.equal(boardLotPath("a b", "Lot été 2"), "/boards/a%20b/lots/Lot%20%C3%A9t%C3%A9%202");
+  for (const name of ["1.9.0", "a b", "Lot été 2"]) assert.equal(decodeURIComponent(boardLotPath("flux", name).split("/lots/")[1]!), name);
 });

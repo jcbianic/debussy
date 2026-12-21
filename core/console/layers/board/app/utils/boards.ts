@@ -78,6 +78,9 @@ export const boardIcon = (b: Pick<BoardView, "icon">) => `i-lucide-${b.icon}`;
 /** A board's page, its cards: each has its own, which its entry in the sidebar opens. */
 export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
 
+/** A lot's page (card 598): the board's, then `/lots/<name>`; the name is encoded here once (the router hands it back decoded). */
+export const boardLotPath = (board: string, lot: string) => `${boardPath(board)}/lots/${encodeURIComponent(lot)}`;
+
 /** A board's configuration (its definition, the sessions that configure it): a page of the instance, under the list of its boards. */
 export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComponent(id)}`;
 
