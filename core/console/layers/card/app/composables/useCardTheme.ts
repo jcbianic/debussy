@@ -6,7 +6,7 @@ export function useCardTheme(id: Ref<string>, refresh: () => Promise<unknown>, b
   watch(board, async (b) => {
     suggestions.value = [];
     if (!b) return;
-    try { const found = await api.boardThemes(b); if (b === board()) suggestions.value = found; } catch { }
+    try { const found = await api.boardThemes(b); if (b === board()) suggestions.value = found; } catch { /* the field works without suggestions */ }
   }, { immediate: true });
   const set = (theme: string) => run(async () => { await api.setTheme(id.value, theme.trim()); await refresh(); });
   return { busy, failure, set, suggestions };

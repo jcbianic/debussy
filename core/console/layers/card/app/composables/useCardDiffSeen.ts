@@ -7,7 +7,7 @@ export function useCardDiffSeen(card: () => string) {
   const seen = computed(() => all.value[card()] ?? {});
   const load = () => {
     let kept: CardDiffSeen = {};
-    try { kept = cardDiffSeenRead(globalThis.localStorage?.getItem(cardDiffSeenStore(card())) ?? null); } catch { }
+    try { kept = cardDiffSeenRead(globalThis.localStorage?.getItem(cardDiffSeenStore(card())) ?? null); } catch { /* a browser that keeps nothing */ }
     all.value = { ...all.value, [card()]: kept };
   };
   const keep = (n: string, s: CardDiffSeen) => {
