@@ -1,12 +1,6 @@
 <script setup lang="ts">
-// The conversation column of a card: the thread of its handler when there is one, read by the Session layer's region (it knows the handler's id and the mark of what the card
-// saw move, `moved`: a message told, a reply written), else its empty state (no handler, or the thread still loading); in both, the questions the handler asked at the end
-// (CardTalkAsk: waiting, or answered and not yet carried by a run: the thread's last run says which) and the field, which answers the ask it targets (`cardTalkTarget`: the last that waits, or the one chosen, none after ✕) or else tells the
-// handler. On a narrow screen a badge « Question en attente ↓ » shows while no ask that waits is on screen and scrolls to the first.
-// The deposits of the card stand in it where the domain placed them (`detail.marks`, `CardTalkMarks`): at its head (`lead`, also first in the empty state), before the answer of the run they were made in (`during`), under the answer (`beneath`).
-// The delegations at work or waiting to be read end the thread, before the asks (`CardDelegationsRegion`, card 453; it reads them itself).
-// A questionnaire ask draws its steps in its bubble; « Autre… » there aims the field at the question (`other`) and the field's send writes that
-// question's draft, nothing leaves. Presenter: it reads nothing but the thread, by the region, and writes nothing; the page holds the drafts and the acts (`tell`, `reply`, `answer`).
+// The Session layer's region reads the thread of the handler; this draws it with the questions the handler asked at the end (CardTalkAsk) and the field, which answers the ask it targets (`cardTalkTarget`) or else tells the handler.
+// The deposits of the card stand where the domain placed them (`detail.marks`). Presenter: the page holds the drafts and the acts (`tell`, `reply`, `answer`).
 import type { CardTalkAsk as Ask } from "../../utils/cardTalk";
 import type { CardAnswerDraft, CardAnswerDrafts } from "../../utils/cardDrafts";
 import type { CardAnswers, CardDetail, CardQuestion, CardReply } from "../../utils/cards";
@@ -20,19 +14,15 @@ const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: ()
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 const emit = defineEmits<{ tell: []; reply: [r: CardReply]; answer: [a: CardAnswers] }>();
 
-// What the field answers depends on the asks that wait alone, which no run changes; the tail draws the others as the thread's last run says (`asksAfter`).
 const asks = computed(() => cardTalkAsks(props.detail, null));
 const asksAfter = (last: { start?: string | null } | null) => cardTalkAsks(props.detail, last?.start ?? null);
-// What the card saw move of its handler or of what was said to it: after a tell its `pending`, `status` or `runs`, after a reply the journal. The thread is read again then.
 const moved = computed(() => `${props.detail.journal.length}|${props.detail.handler ? `${props.detail.handler.id}:${props.detail.handler.status}:${props.detail.handler.runs}:${props.detail.handler.pending}` : ""}`);
 const waiting = computed(() => asks.value.filter((a) => a.state === "pending"));
 const chosen = ref<number | null>(null);
 const dismissed = ref(false);
 const target = computed(() => cardTalkTarget(asks.value, chosen.value, dismissed.value));
-// A new ask that waits is what the field answers again: the choice and the ✕ hold until then.
 const signature = computed(() => waiting.value.map((a) => a.id).join());
 watch(signature, () => { chosen.value = null; dismissed.value = false; });
-// « Autre… » of a question of a questionnaire: the field answers it, until its text is written, ✕, or a new ask comes.
 const other = ref<{ ask: number; question: CardQuestion } | null>(null);
 watch(signature, () => { other.value = null; });
 const keep = (ask: number, d: Record<string, CardAnswerDraft>) => { answerDrafts.value = { ...answerDrafts.value, [String(ask)]: d }; };
@@ -52,11 +42,9 @@ const aim = (ask: number, question: CardQuestion) => { other.value = { ask, ques
 const field = computed(() => ({ target: other.value ? null : target.value, other: other.value?.question.text ?? null, about: `card:${props.detail.card.id}`, busy: target.value && !other.value ? props.replying : props.telling, failure: target.value && !other.value ? props.replyFailure : props.told }));
 const reply = (kind: string) => { if (target.value) emit("reply", { kind, to: target.value.id }); };
 
-// The thread follows its tail: stuck to the bottom, an ask that comes or is answered stays in view.
 const thread = ref<{ follow: () => void } | null>(null);
 watch(() => asks.value.map((a) => `${a.id}:${a.state}`).join(), () => thread.value?.follow(), { flush: "post" });
 
-// The badge: shown on a narrow screen while the asks that wait are all known to be out of the viewport (or of the thread's scroll).
 const root = ref<HTMLElement>();
 const onScreen = ref(new Map<number, boolean>());
 const unseen = computed(() => waiting.value.length > 0 && waiting.value.every((a) => onScreen.value.get(a.id) === false));

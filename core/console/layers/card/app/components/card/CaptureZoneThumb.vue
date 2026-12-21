@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The thumbnail of a zone: the capture's own file cropped around the zone in CSS (no new file, no image size): the frame's custom properties (`cardZoneFrame`) size and
-// centre the image in the box and place the zone's outline in the image's own box. A click opens the capture on the zone (`open`). Presenter.
+// Crops the capture's own file around the zone in CSS (no new file): the frame's custom properties (`cardZoneFrame`) size and centre the image. Presenter.
 import type { CardZone } from "../../utils/cards";
 const props = defineProps<{ src: string; zone: CardZone; label: string }>();
 const emit = defineEmits<{ open: [] }>();

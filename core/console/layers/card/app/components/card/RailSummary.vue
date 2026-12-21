@@ -1,13 +1,10 @@
 <script setup lang="ts">
-// The head of a card's rail, what a glance asks: what it is doing or awaiting (its live jobs listed under, with the gesture that answers it, when the Director is
-// the one awaited, or a pull request waits to be opened), where it is on its course, and what it cost. The brick computed all of it.
 import type { CardDetail, CardLinkState } from "../../utils/cards";
 
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{ detail: CardDetail; links: Readonly<Record<number, CardLinkState>>; now: number }>();
 const emit = defineEmits<{ open: [tab: string]; decide: [] }>();
-/** The gesture: the tab where it is answered or decided opens; a decision also unfolds the verdict band. */
 function act() {
   emit("open", action.value!.tab!);
   if (action.value!.decide) emit("decide");

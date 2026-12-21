@@ -1,4 +1,3 @@
-// The contract's region on the fake gateway: it reads the card by the key the page reads (card-<n>), draws the matrix of the contract the card carries, and nothing without one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -45,7 +44,7 @@ test("the page and the region read the same key and share its timer: a period br
   await page.unmount();
 });
 
-test("a plan on the card's read gives the Ticket column and the size of the promise, drawn as the view says, nothing computed", async () => {  // 311:C12
+test("a plan on the card's read gives the Ticket column and the size of the promise, drawn as the view says, nothing computed", async () => {
   const planned = { ...GRID, tickets: 2, promise: { bricks: 3, edges: 0, interfaces: 0 }, rows: GRID.rows.map((r, i) => ({ ...r, tickets: i === 0 ? ["T1"] : ["T1", "T2"] })) };
   gateway.on("GET /api/cards/7", { card: { id: 7 }, contract: planned });
   const { findAll, find, unmount } = await mount(ContractRegion, { card: "7" });

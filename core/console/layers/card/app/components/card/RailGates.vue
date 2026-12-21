@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The gates ahead of a card (`CardDetail.gates`, judged once by the core): a row each, the state's label and « open » or, held, who holds it
-// and what it takes, in the domain's own words. Presenter.
 import type { CardDetail } from "../../utils/cards";
 
 defineProps<{ gates: CardDetail["gates"] }>();

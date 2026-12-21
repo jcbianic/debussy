@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// A question with the answer the Director gave, read only: what an older deposit and a finished questionnaire both draw.
-// A free text (no option) reads « Autre : « … » »; an option may carry a note. Its title, description and wider context are the question's head
-// (`CardQuestionHead`), unfolded or not as the page says (`v-model:open`).
+// What an older deposit and a finished questionnaire both draw, read only. The question's head (`CardQuestionHead`) is unfolded or not as the page says (`v-model:open`).
 import type { CardShelf } from "../../utils/cards";
 
 type Question = CardShelf["versions"][number]["deposits"][number]["questions"][number];

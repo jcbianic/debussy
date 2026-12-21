@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The « Publier sur la PR (n) » button of a repository's pull request (card 545), its confirmation in a popover on the model of « Fusionner »: `#N · title`, how many comments go, the board's command in mono;
-// the focus is on « Publier sur #N », Enter publishes and Esc closes without launching anything (a publication on GitHub is not taken back). `n` counts what the Director sent and no publication carried yet.
-// Dimmed (aria-disabled, never disabled: a disabled button drops the focus) when n is 0, when the board cites no recipe, or while a publication is unsettled, its reason in the tip; « Publication… » with a
-// fixed icon while it runs. After it, n is 0 and a pill links the pull request (`url`) and says what went on lines and in the body. Nothing is deduced here: the brick says it all. Presenter.
+// Dimmed with aria-disabled, never disabled (a disabled button drops the focus). A publication on GitHub is not taken back, hence the confirmation; Enter publishes and Esc closes without launching anything. Presenter: the brick says it all.
 import type { CardPublishView } from "../../utils/cards.ts";
 
 const props = defineProps<{ publish: CardPublishView | null; publishing?: boolean; url?: string }>();

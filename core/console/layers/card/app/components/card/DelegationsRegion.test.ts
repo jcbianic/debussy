@@ -1,5 +1,3 @@
-// The block of delegations at the end of a card's conversation, as a region (card 453): one line per delegation the brick shows, read under its own key and again when the card says an agent
-// began or stopped working on it. Nothing when none is shown.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -182,7 +180,6 @@ test("a delegation with no step yet is quiet a minute after its run began", asyn
   unmount();
 });
 
-// Unfolding (T3): the pill is a button; its steps are the session's own work region, read only while the block is open, one block open at a time.
 const traced = (id: string) => {
   gateway.on(`GET /api/sessions/${id}`, { session: { id, name: id, status: "running", owner: "assignment:2" }, runs: [{ n: 1, id: "r1", status: "running", started_at: EPOCH, ended_at: null, cost_usd: 0, models: [], debussy: "", applied: null, turns: null, result: "" }], messages: [] });
   gateway.on(`GET /api/sessions/${id}/trace`, { runs: [{ id: "r1", steps: [{ say: "", say_size: 0, say_cut: false, tool: { name: "Read", arg: `${id}.md`, output: "", ok: true, input_size: 0, input_cut: false, output_size: 0, output_cut: false } }] }] });

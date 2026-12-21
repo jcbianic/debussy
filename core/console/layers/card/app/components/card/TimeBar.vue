@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A card's delay in a stacked bar, of the cost's shape: the work, the jobs, the Director's wait, the system, and the delay the brick
-// says. Presenter: the brick's `lead` and, when there is none (a card that failed), `why`: the time is said absent with its reason, never a hole or a 0.
+// Same shape as the cost's bar. Presenter: when the brick has no `lead` (a card that failed), `why` says the time is absent, never a hole or a 0.
 import { cardTimeAbsent, cardTimeSplit, type CardLead } from "../../utils/cardTime.ts";
 
 const tongue = useTongue();

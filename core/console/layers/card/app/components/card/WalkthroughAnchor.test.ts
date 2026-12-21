@@ -48,7 +48,6 @@ test("527:C3 the header of an anchor shows the rank of its file in the step, and
   assert.deepEqual(emitted.hover, [[true], [false]]);
 });
 
-// The « + » of the walkthrough (card 527, T3): the Diff tab's own, by click and shift-click, on the rows the anchor draws (rows 4 to 7 here: the lines 4, 5, 6 and 7).
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const click = async (el: Element, shiftKey = false) => { el.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey, cancelable: true })); await tick(); };
 const plusOf = (findAll: (s: string) => Element[], i: number) => findAll("[data-test=walk-row]")[i]!.querySelector("[data-test=card-comment-add]") as HTMLElement;
@@ -107,7 +106,6 @@ test("527:C6 the header of an anchor says its legend, and nothing without one", 
   assert.equal((await mount(WalkthroughAnchor, props())).find("[data-test=walk-anchor-legend]"), null);
 });
 
-// The drag of the walkthrough (card 545, T1): the Diff tab's own, within the rows the anchor draws (hunk rows 3 to 6: the lines 4 to 7).
 const pointer = async (el: Element, type: string, init: MouseEventInit = {}) => {
   const e = new MouseEvent(type, { bubbles: type !== "pointerleave", cancelable: true, button: 0, ...init });
   el.dispatchEvent(e);
@@ -151,7 +149,7 @@ test("545:C2 a drag over a fold, a jump or a hunk row of another side stops at t
   const { findAll, find, unmount } = await mount(WalkthroughAnchor, props());
   await pointer(plusOf(findAll, 1), "pointerdown");
   await pointer(rowEls(findAll)[2]!, "pointerover");
-  await pointer(find("[data-test=walk-gap]")!, "pointerover");   // no data-row: nothing changes
+  await pointer(find("[data-test=walk-gap]")!, "pointerover");
   await pointer(find("[data-test=walk-fold]")!, "pointerover");
   assert.deepEqual(edges(findAll), [null, "first", "last", null]);
   await pointer(find("[data-test=walk-anchor-rows]")!, "pointerleave");

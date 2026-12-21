@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// A question of the card's handler, a bubble at the end of the conversation: by its author, what it says (markdown) and, while it waits, in the
-// human accent, « Attend ta réponse · depuis 12 min », with « Répondre à celle-ci » unless it is what the field answers (`target`). Once
-// answered, the accent is out and the answer is shown under it. A questionnaire (`ask.questionnaire`) is its steps, in the `inline` look (the thread's field writes
-// the free text of « Autre… »); the drafts and the contexts are the page's (`v-model:drafts`, those of this deposit, `v-model:contexts`). A line the Director may not answer says who does. Presenter: the asks and
-// the target are `cardTalkAsks` and `cardTalkTarget`'s.
+// A questionnaire (`ask.questionnaire`) is its steps in the `inline` look: the thread's field writes the free text of « Autre… ». The drafts and the contexts are the page's. Presenter.
 import type { CardTalkAsk as Ask } from "../../utils/cardTalk";
 import type { CardAnswerDraft } from "../../utils/cardDrafts";
 import type { CardQuestion } from "../../utils/cards";

@@ -12,7 +12,7 @@ test("the trail names the box, what it needs and what it unblocks, two of each a
   assert.match(find("[data-test=card-dag-trail]")!.textContent!, /Après.*A.*B.*\+1.*D.*Débloque.*E.*F.*\+1/s);
   assert.deepEqual(findAll("[data-test=card-dag-needs] button").map((x) => x.textContent), ["A", "B"]);
   assert.equal(find("[data-test=card-dag-needs-more]")!.textContent, "+1");
-  assert.equal(find("[data-test=card-dag-needs-more]")!.tagName === "BUTTON", false);   // it counts, it leads nowhere
+  assert.equal(find("[data-test=card-dag-needs-more]")!.tagName === "BUTTON", false);
   assert.deepEqual(findAll("[data-test=card-dag-unblocks] button").map((x) => x.textContent), ["E", "F"]);
   assert.match(find("[data-test=card-dag-current]")!.textContent!, /D/);
 });

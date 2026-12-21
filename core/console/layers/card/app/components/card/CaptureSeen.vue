@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// « Tout vu »: the last step of the walk, the sum-up before the review goes (its lead counts the zones that wait, `zones`, beside the marks). Each config with its state (« En attente » when a mark or a text waits in the
-// buffer) and a « Revoir » that goes back to it (`go`); then, in the `send` slot, the send (CardFeedbackRegion draws it). Presenter.
 import type { CardSeenZone } from "../../utils/cardFeedback";
 import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();

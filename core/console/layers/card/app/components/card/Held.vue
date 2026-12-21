@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The foot of a card whose decision is asked and not receivable yet (card 544): a lock, a pill per kind of reason in the fixed order, who holds the
-// card (« main : »), and, unfolded, one row per reason. No option and no field: the decision is not offered until the core says it is receivable.
-// It computes nothing: the core judged (`CardDetail.held`), the model only counts (`cardHeldModel`).
+// The decision is not offered until the core says it is receivable (`CardDetail.held`); no option, no field. It computes nothing: the model only counts (`cardHeldModel`).
 import { cardHeldModel, type CardHeldKind } from "../../utils/cardHeld.ts";
 import type { CardHeldDecision, CardHeldReason } from "../../utils/cards";
 
@@ -11,7 +9,6 @@ const { t } = useI18n();
 const unfolded = ref(false);
 const model = computed(() => cardHeldModel(props.held));
 const ICON: Record<CardHeldKind, string> = { missing: "i-lucide-file-x", stale: "i-lucide-message-square", question: "i-lucide-circle-help", talk: "i-lucide-message-circle" };
-/** The words of a reason's row and of whose turn it is: one static key each (the catalogues are checked against what is asked). */
 const row = (r: CardHeldReason) => {
   const named = { label: r.label, n: r.count };
   if (r.kind === "missing") return t("card.held.row.missing", named);

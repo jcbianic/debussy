@@ -5,7 +5,6 @@ import { mount } from "../../../../../test/mount.ts";
 import { COURSE, SHELVES } from "../../../test/fixtures.ts";
 import ArtifactBar from "./ArtifactBar.vue";
 
-// 459 T2: the course drawn as a band, in focus. The bar only reads the detail and says which tab is asked; what the page alone knows (« Parcours ▾ », « Revue N », « Déplier ») arrives by slots.
 const detail = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
 const props = (tab: string) => ({ detail, tab });
 
@@ -44,18 +43,18 @@ test("459 the open tab is brought into view in the strip, at the mount and each 
   const proto = Element.prototype as { scrollIntoView?: unknown };
   const before = proto.scrollIntoView;
   let page = 0;
-  proto.scrollIntoView = () => { page += 1; };   // what would scroll the window as well as the strip
+  proto.scrollIntoView = () => { page += 1; };
   const rect = (el: HTMLElement, left: number, width: number) => { el.getBoundingClientRect = () => ({ left, right: left + width, width, top: 0, bottom: 0, height: 0, x: left, y: 0 }) as DOMRect; };
   try {
     const { find, set } = await mount(ArtifactBar, props("demo"));
     const strip = find("[data-test=card-bar-tabs]") as HTMLElement;
-    rect(strip, 100, 300);   // the strip shows 100…400
-    rect(find("[data-test=card-tab-pr]") as HTMLElement, 450, 80);   // the next tab is past its right edge
+    rect(strip, 100, 300);
+    rect(find("[data-test=card-tab-pr]") as HTMLElement, 450, 80);
     strip.scrollLeft = 0;
     await set({ tab: "pr" });
     await new Promise((r) => setTimeout(r));
     assert.equal(strip.scrollLeft, 130, "the strip brings the open tab to its right edge (450 + 80 − 400)");
-    rect(find("[data-test=card-tab-diff]") as HTMLElement, 20, 80);   // the previous one is past its left edge
+    rect(find("[data-test=card-tab-diff]") as HTMLElement, 20, 80);
     await set({ tab: "diff" });
     await new Promise((r) => setTimeout(r));
     assert.equal(strip.scrollLeft, 50, "and to its left edge when the tab is before it (130 + 20 − 100)");
@@ -148,16 +147,12 @@ const stops = (findAll: (s: string) => Element[]) => findAll("[role=tab]").filte
 
 test("523:C4 the tab order enters the bar on a tab that is drawn: the open one, else the first piece of the stage, else the first tool; never none, never two", async () => {
   const names = ["metrics", "echange", "journal"];
-  // Another stage's piece is open: the bar holds none of it, and the first piece drawn takes the stop.
   const other = await mount(ArtifactBar, { ...staged("validation", "framing"), tools: names }, { tools: TOOLS });
   assert.deepEqual(stops(other.findAll), ["card-tab-demo"]);
-  // A stage with nothing deposited, a piece of another stage open: the first tool takes it.
   const none = await mount(ArtifactBar, { ...staged("build", "demo"), tools: names }, { tools: TOOLS });
   assert.deepEqual(stops(none.findAll), ["card-tab-metrics"]);
-  // A tool is open: it holds it, and no piece does.
   const tool = await mount(ArtifactBar, { ...staged("validation", "journal"), tools: names }, { tools: TOOLS });
   assert.deepEqual(stops(tool.findAll), ["card-tab-journal"]);
-  // The piece open is the stage's own: it holds it.
   const own = await mount(ArtifactBar, { ...staged("validation", "pr"), tools: names }, { tools: TOOLS });
   assert.deepEqual(stops(own.findAll), ["card-tab-pr"]);
 });

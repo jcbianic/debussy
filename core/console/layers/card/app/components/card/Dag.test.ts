@@ -25,7 +25,7 @@ test("a click on a box enters it; « Prochaine prête → » enters the ready on
   const { find, emitted } = await mount(Dag, props());
   await click(find("[data-test=card-dag-box-donnees]"));
   await click(find("[data-test=card-dag-next-ready]"));
-  assert.deepEqual(emitted["update:box"], [["donnees"], ["canal"]]);   // the next after the one entered
+  assert.deepEqual(emitted["update:box"], [["donnees"], ["canal"]]);
 });
 
 test("« Prochaine prête » is not offered when nothing is ready", async () => {
@@ -116,7 +116,7 @@ test("entering a box brings the dag to the top of the page, so that its trail is
   assert.deepEqual(seen, [["card-dag", { block: "start" }]]);
   await set({ box: "" });
   await tick();
-  assert.equal(seen.length, 1);   // back to the DAG: the page stays where it is
+  assert.equal(seen.length, 1);
   assert.ok(find("[data-test=card-dag]"));
 });
 

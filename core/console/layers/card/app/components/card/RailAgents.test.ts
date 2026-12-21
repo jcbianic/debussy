@@ -17,10 +17,10 @@ test("each agent that intervened is a face with its name, its role and its inter
   const first = find("[data-test=rail-agent-card-handler]")!;
   assert.match(first.textContent!, /Ravel/);
   assert.match(first.textContent!, /2 interventions/);
-  assert.doesNotMatch(first.textContent!, /card-handler/);   // the id is not drawn
+  assert.doesNotMatch(first.textContent!, /card-handler/);
   assert.match(find("[data-test=rail-agent-steward]")!.textContent!, /1 intervention(?!s)/);
   assert.equal(find("[data-test=rail-agent-steward] .pill")!.textContent, "done");
-  assert.equal(find("[data-test=rail-talk]"), null);   // nobody chosen
+  assert.equal(find("[data-test=rail-talk]"), null);
 });
 
 test("an agent with a role shows it under its name and in its tooltip, one without shows nothing", async () => {
@@ -39,7 +39,7 @@ test("a click chooses an agent and a message begins the conversation with it, on
   await set({});
   assert.match(find("[data-test=rail-talk]")!.textContent!, /Conversation avec Bach/);
   const send = find("[data-test=rail-talk] button[type=submit]") as HTMLButtonElement;
-  assert.ok(send.disabled);   // nothing said
+  assert.ok(send.disabled);
   const text = find("[data-test=rail-talk-text]") as HTMLTextAreaElement;
   text.value = "  Où en es-tu ?  ";
   text.dispatchEvent(new Event("input"));

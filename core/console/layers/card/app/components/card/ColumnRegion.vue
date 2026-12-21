@@ -1,11 +1,10 @@
 <script setup lang="ts">
-// The region of a card's place in its column (ADR 0104 D3; card 497): « 2 / 7 · En revue » and the two arrows to the neighbours, the last group of the
-// page's header. It reads alone (useCardColumn) and draws nothing for a card the board does not draw in a column.
+// Region (ADR 0104 D3): reads alone (useCardColumn) and draws nothing for a card the board does not draw in a column.
 const props = defineProps<{ card: string }>();
 const { t } = useI18n();
 const { place, open, ready } = useCardColumn(computed(() => props.card));
 const { catalogue } = useKeyboard();
-/** The key a command is bound to now (the instance's choice, else its own), from the catalogue: it has one at an end too, where the command has no act (ADR 0031 D4: never written in the tooltip). */
+/** The key a command is bound to now, from the catalogue; it has one at an end too, where the command has no act (ADR 0031 D4: never written in the tooltip). */
 const keyOf = (id: string) => catalogue.value.find((c) => c.id === id)?.keys[0];
 const withKey = (text: string, id: string) => { const k = kbds(keyOf(id)).join("+"); return k ? `${text} (${k})` : text; };
 await ready;

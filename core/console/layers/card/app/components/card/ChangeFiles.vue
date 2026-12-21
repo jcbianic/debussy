@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The changed files of one repository, as the groups the reading gives them (card 201): a head each (its name, its lines added and removed), which folds
-// the group, and a row per file: created or modified, its folder (not when grouped by folder), its name, the comments sent and queued on it and its
-// lines. The open one is lit; a click chooses another (`select`, with the file's key). A group folded shows its head alone. A mark by each file says
-// whether it is seen and asks to turn it over (`act`, `{ seen, on }`) without choosing it; each head counts the files seen.
+// Changed files of one repository, grouped; a mark by each file turns its seen state without choosing the file. Presenter.
 import type { CardDiffBy, CardDiffGroup } from "../../utils/cardDiffContents";
 import type { CardDiffAct } from "../../utils/cardDiffMove";
 import type { CardChange } from "../../utils/cards";

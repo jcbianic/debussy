@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The panel that follows an open ring of the Relations view: the tools a party used and their calls (the run, the argument, a failed call
-// marked), with the commands of `Bash` as a filter; or the skills it activated and when. It draws what it is given (`read`: undefined while it is
-// being read); the filter and the tool chosen on the graph are the dashboard's.
+// `read` is undefined while it is being read; the filter and the tool chosen on the graph are the dashboard's.
 import type { CardInstrumentKind, CardInstrumentsRead } from "../../utils/cardRelations";
 
 const props = defineProps<{ name: string; kind: CardInstrumentKind; read?: CardInstrumentsRead; command: string | null; tool: string | null; replay?: boolean }>();
@@ -15,11 +13,9 @@ const gap = computed(() => cardInstrumentsEmpty(props.read, props.kind, props.na
 const summary = computed(() => cardInstrumentsSummary(props.read, props.kind, tongue.value, props.replay));
 const tools = computed(() => (props.read?.tools ?? []).map((t) => ({
   ...t,
-  // Open: the one chosen on the graph (a command is Bash's), else all of them when there are few.
   open: props.tool === t.name || (t.name === "Bash" && !!props.command) || (!props.tool && !props.command && (props.read?.tools.length ?? 0) < 3),
   shown: t.name === "Bash" && props.command ? t.calls.filter((c) => c.command === props.command) : t.calls,
 })));
-// MCP: the servers, each with its tools and their calls; a server never called is grey, a failing one bad.
 const ours = computed(() => !props.read?.servers_of_board);   // a steward's servers: their status is the board's
 const servers = computed(() => (props.read?.connectors ?? []).map((c) => ({ ...c, tone: ours.value ? (c.failing ? "bad" : c.calls ? undefined : "unused") : undefined, word: !ours.value ? t("card.relations.onBoard") : c.failing ? t("card.relations.failingOne") : c.calls ? "" : t("card.relations.unused"), calls_: c.tools.flatMap((x) => x.calls.map((k) => ({ ...k, tool: x.name }))) })));
 const toggle = (name: string) => emit("command", props.command === name ? null : name);

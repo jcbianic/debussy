@@ -1,29 +1,16 @@
 <script setup lang="ts">
-// The diff of the open file, alone: its path and its lines added and removed above, then its numbered rows, tinted (the numbers on
-// each side are the brick's: nothing is counted here). A file cut short says so. The margin's « + » of a row opens a field under it;
-// the comment is emitted (`comment`), the queue is the handler's. A comment is on a line or on a range of lines of one side: a
-// shift-click on a second « + » of the same side, or a drag that starts on a « + » or on a line number (and on nothing else: pressing on the
-// code starts nothing, so selecting and copying text stay as they are) and goes over the rows. A range is one block (`data-range`: first, inside, last
-// or only, by `cardRangeEdges`; the rows of the other side caught between its ends are in it) and the field's − and + lengthen or shorten it (`cardSpotStep`). `cardSpotRange` says which ranges
-// are whole; a drag that crosses a hole keeps its last whole one; leaving the diff cancels it. Every listener is on the list: none on `window`.
-// A comment on the whole file (`line` 0, `cardReviewOnFile`) has the head's button « Commenter le fichier » (a badge counts the file's notes) and a band
-// under the head, never in it (`line` reads the head's height): its notes, then its field (focused as it opens, announced by the band's `aria-live`, closed by Échap).
-// Under the last row of a comment, `CardChangeNotes`: those already sent, then those queued (reworded or deleted in place: `amend`, `discard`), then the field. The sent comments whose lines are no longer as they were
-// (`outdated`, or a range no longer whole), and the queued ones with no rows, close the file. The head carries the file's « seen » mark; the foot of a file
-// not seen marks it and goes to the next unseen one (`act`), naming it. The head sticks under the page's: it says the hunk being read and the file's rank
-// in the order shown (`rank`; its `at` is −1 when the filter hides the file). The hunk being read is the one whose head reached the line under the sticky
-// head (`useReading`, no listener on `window`), lit in the margin and told to the reading (`act`, `{ here }`), which `J` and `K` start from; `focus` is what
-// they ask in return: a row of the file to bring under the head (null: the file's top), each time its `seq` changes; its `flash`, the lines of a comment reached, are lit with the notes on them (`data-flash`, an animation that plays once, played again at each `seq`).
+// The diff of the open file: numbered rows, tinted; the numbers are the brick's (nothing is counted here). A range is one block (`data-range`), lengthened or shortened by `cardSpotStep`; a drag that crosses a hole keeps its last whole range.
+// Every listener is on the list: none on `window`.
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import { cardSamePull, type CardChange, type CardReviewComment } from "../../utils/cards.ts";
 const { t } = useI18n();
 
-const SEEN_KEY = "v";   // the card's `card.diff.seen`, shown on the button
+const SEEN_KEY = "v";
 type Spot = { line: number; side: "new" | "old" };
 const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[]; seen?: boolean; next?: CardChange | null; rank?: { at: number; of: number }; focus?: CardDiffFocus | null }>();
 const emit = defineEmits<{ comment: [c: CardReviewComment]; act: [a: CardDiffAct]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
 const { range, dragging, draft, keep, can, step, close, stop, ask, down, over, up, leave } = trackCardSpotDrag(() => props.file.rows);
-const filing = ref(false);   // the field of the whole file is open
+const filing = ref(false);
 const spotOf = (r: { old: number | null; new: number | null }): Spot | null => cardRowSpot(r as never);
 const covers = (c: { line: number; end_line?: number | null; side: string }) => (s: Spot | null) => !!s && s.side === c.side && s.line >= c.line && s.line <= (c.end_line ?? c.line);
 const endOf = (c: { line: number; end_line?: number | null; side: string }): Spot => ({ line: c.end_line ?? c.line, side: c.side as "new" | "old" });
@@ -33,11 +20,11 @@ const mine = computed(() => (props.queued ?? []).flatMap((c, index) => (c.path =
 const onFile = computed(() => props.file.comments.filter(cardReviewOnFile));   // sent on the whole file: they never go with the lines, nor into the old ones
 const queuedOnFile = computed(() => mine.value.filter(cardReviewOnFile));
 const director = directorVoice(null);
-const edgesOf = (cs: readonly { line: number; end_line?: number | null; side: string }[]) => {   // each row's place in the blocks of `cs`, the first block to name it winning
+const edgesOf = (cs: readonly { line: number; end_line?: number | null; side: string }[]) => {
   const per = cs.map((c) => cardRangeEdges(props.file.rows, { line: c.line, end_line: c.end_line ?? c.line, side: c.side }));
   return props.file.rows.map((_, i) => per.map((e) => e[i]).find((e) => e) ?? null);
 };
-const rows = computed(() => { let heads = -1; const mark = range.value && edgesOf([range.value]); const notes = edgesOf([...props.file.comments.filter((c) => !c.outdated && whole(c)), ...mine.value.filter(whole)].filter(many)); return props.file.rows.map((r, i) => {   // `heads`: the hunks met so far, to number them
+const rows = computed(() => { let heads = -1; const mark = range.value && edgesOf([range.value]); const notes = edgesOf([...props.file.comments.filter((c) => !c.outdated && whole(c)), ...mine.value.filter(whole)].filter(many)); return props.file.rows.map((r, i) => {
   if (r.kind === "hunk") heads++;
   const spot = spotOf(r);
   const ends = (c: { line: number; end_line?: number | null; side: string }) => !!spot && cardSpotKey(endOf(c)) === cardSpotKey(spot);
@@ -52,10 +39,9 @@ const rows = computed(() => { let heads = -1; const mark = range.value && edgesO
     sent: sent.filter(ends), queued: queued.filter(ends),
   };
 }); });
-/** The lines a comment was reached on, when the focus is for this file. */
 const lit = computed(() => (props.focus && props.focus.path === props.file.path ? props.focus.flash : null));
 const flashed = (c: { line: number; end_line?: number | null; side: string }) => !!lit.value && c.side === lit.value.side && c.line === lit.value.line && (c.end_line ?? c.line) === lit.value.end_line;
-/** Every row cut into tokens by its language, read once per file: not with `rows`, which a drag recomputes at each move of the pointer. */
+/** Read once per file, not with `rows`, which a drag recomputes at each move of the pointer. */
 const tokens = computed(() => cardDiffTokens(props.file.rows, props.file.path));
 const hunks = computed(() => props.file.rows.filter((r) => r.kind === "hunk").length);
 const lost = computed(() => mine.value.filter((c) => !cardReviewOnFile(c) && !whole(c)));
@@ -63,23 +49,20 @@ const old = computed(() => props.file.comments.filter((c) => !cardReviewOnFile(c
 const lines = (c: { line: number; end_line?: number | null }) => (many(c) ? t("card.diff.manyLines", { span: cardSpanText(c) }) : t("card.diff.oneLine", { line: c.line }));
 const root = ref<HTMLElement | null>(null);
 const bar = ref<HTMLElement | null>(null);
-/** The line under the page's header and this head, where a hunk's head is when it is being read. */
 const line = () => (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) + (bar.value?.offsetHeight ?? 0);
 const reading = useReading(
   () => (rows.value, root.value ? [...root.value.querySelectorAll("[data-kind=hunk]")] : []),
   { line, end: () => root.value?.querySelector(".card-diff__foot, .card-diff__cut") ?? root.value?.querySelector(".diff--rows")?.lastElementChild },
 );
 watch(() => `${reading.value.at}|${reading.value.past}|${reading.value.end}`, () => emit("act", { here: { hunk: reading.value.at, past: reading.value.past, end: reading.value.end } }));
-/** What the reading asked for, once the file it is for is drawn: a row under the head, smoothly within the file, or the file's top when it is above the line. */
 watch(() => props.focus?.seq, async () => {
   const f = props.focus;
   if (!f || f.path !== props.file.path || !root.value) return;
-  for (const on of root.value.querySelectorAll("[data-flash]")) { on.removeAttribute("data-flash"); void (on as HTMLElement).offsetWidth; on.setAttribute("data-flash", ""); }   // the same lines again: the animation plays again
+  for (const on of root.value.querySelectorAll("[data-flash]")) { on.removeAttribute("data-flash"); void (on as HTMLElement).offsetWidth; on.setAttribute("data-flash", ""); }
   const el = f.row === null ? root.value : root.value.querySelector(`[data-row="${f.row}"]`);
   if (!el || (f.row === null && el.getBoundingClientRect().top >= line())) return;
   el.scrollIntoView({ block: "start", behavior: f.row !== null && !f.flash && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
 }, { flush: "post" });
-/** The head's button: the field of the whole file opens, or closes. */
 function toggleFile() { filing.value = !filing.value; }
 function addFile(text: string, files: File[]) {
   if (!text) return;

@@ -1,5 +1,3 @@
-// The region of a card's links tab (ADR 0104 D3): the list of links with the « Fusionner » of its pull requests, on the fake gateway. It takes the links' states and the review from the page,
-// acts itself (useCardMerge) and asks the page to read the states again once the act is done.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

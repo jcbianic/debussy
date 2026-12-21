@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The foot of a card's page, when a question of its handler waits for the Director and the conversation is not what he is reading: one line,
-// « Une question vous attend · Répondre » (counted when there are several), and the button asks to open the conversation, where the
-// question is a bubble and the field answers it (CardTalkAsks). A line a session answers is not his: it is not counted.
+// Drawn when a question of the handler waits and the conversation is not what the Director is reading. A line a session answers is not theirs: it is not counted.
 import type { CardWaitingLine } from "../../utils/cards";
 
 const { t } = useI18n();

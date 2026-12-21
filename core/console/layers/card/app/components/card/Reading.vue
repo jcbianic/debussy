@@ -1,11 +1,9 @@
 <script setup lang="ts">
-// One reading of a card (card 263): its name, its figure, and when the brick read it against a range or a target, the state in words with a
-// tone, an icon and the gap; never the colour alone. The same for a measure, a cost, a time or a stay. The folds (detail, files) are the slot.
-// Presenter: the brick's word is already in `reading`; nothing is compared here.
+// Never the colour alone: tone, icon and the gap. Presenter: the brick's word is already in `reading`; nothing is compared here.
 import { readingTrack, type FigureReading } from "../../utils/cardFigures.ts";
 
 const props = defineProps<{ reading: FigureReading }>();
-// The track: the range as a band, the value as a mark, on the scale `rangeScale` gives. The state is the brick's; only geometry is computed.
+// The state is the brick's; only geometry is computed.
 const track = computed(() => readingTrack(props.reading));
 </script>
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The banner of the verdict (card 309): the contract's rows counted by state, then the findings off contract, each by an icon and a word; a zero is left out. Contested and without proof
-// take the alert tone, off contract stays neutral. It draws the count it is given (`card.contract` computed it).
+// A zero is left out; contested and without-proof take the alert tone, off contract stays neutral. It draws the count it is given.
 import type { CardContract } from "../../utils/cards";
 
 const props = defineProps<{ tally: CardContract["tally"] }>();

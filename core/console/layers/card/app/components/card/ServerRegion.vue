@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The region of a card's server, wherever its page puts it (ADR 0104 D3): the full page of the artifact, the card's tab. It reads the server's state, launches it and stops it, draws the servers that
-// live when the ceiling is reached, and copies the log (useCardServer); CardServer presents. The page names the card, the type and its label; « Citer » goes up, for the host decides where a quotation goes.
+// Region (ADR 0104 D3). « Citer » goes up: the host decides where a quotation goes.
 const props = defineProps<{ card: string; type: string; label: string }>();
 const emit = defineEmits<{ quote: [text: string] }>();
 const { server, url, copy, busy, failure, full, start, stop, stopOther } = useCardServer(() => props.card, () => props.type);

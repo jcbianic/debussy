@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The head of a list of cards: how many of them have figures out of their range, as the brick counted them over every page of the list
-// (`CardListing.out`): a fact, not a score. Nothing is counted or compared here. The alert has its icon and its words, never colour alone.
-// Presenter, one prop; the page mounts it when the brick says a card is out (`CardListing.has_out`), so it compares nothing.
+// The brick counted the cards out of range over every page of the list (`CardListing.out`): a fact, not a score. The alert has its icon and its words, never colour alone.
 const props = defineProps<{ out: number }>();
 const { t } = useI18n();
 const words = computed(() => t("card.state.out", { n: props.out }, props.out));

@@ -5,7 +5,6 @@ import { detail, DEMO, FRAMING, PR, QUESTIONS } from "../../../test/fixtures.ts"
 import type { CardDetail } from "../../utils/cards.ts";
 import Course from "./Course.vue";
 
-// The course of a Debussy-shaped type, the card at « À valider » waiting in its landing: Cadrage ◆ Verdict de cadrage, Construction, then the result stage.
 const step = (state: string, status: string, label = state, more = {}) => ({ state, label, status, visits: [], seconds: 0, ...more });
 const framing = { decision: "framing", label: "Verdict de cadrage", status: "taken", option: "go", option_label: "Go", green: true, before: "build", opens: "build", pieces: [{ type: "framing", role: "judged" }, { type: "questions", role: "answer" }] };
 const validation = { decision: "validation", label: "Validation", status: "awaited", option: "", option_label: "", green: false, before: "landing", opens: "validation", pieces: [{ type: "demo", role: "judged" }] };
@@ -72,7 +71,6 @@ test("523:C7 a finished card says its end on its last stage, never « en cours �
 const key = (k: string) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }); document.activeElement!.dispatchEvent(e); return e; };
 const stageButton = (find: (s: string) => Element | null, stage: string) => find(`[data-test=card-stage-${stage}]`) as HTMLElement;
 
-// 536 T3: under each stage, its pieces as lines, then its tray; the hand asks a wish at once, the lock requires the piece before a step; a refusal is written under what was asked.
 const plan = { ...PR, type: "plan", label: "Le plan", form: "file", count: 0, versions: [], awaited: false };
 const WISHES = (more = {}) => {
   const course = COURSE.map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }, { type: "architecture", role: "free" }, { type: "report", role: "free" }] } : g)) as unknown as CardDetail["course"];

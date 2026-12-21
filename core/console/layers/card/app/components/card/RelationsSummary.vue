@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// What the Relations view says of its centre when no exchange is chosen: its state, its runs, its cost, its sessions, and its exchanges
-// in the order of the star (the one on top, then the right), each of them a button that opens it. It draws what it is given.
 import type { CardRelationsRead } from "../../utils/cardRelations";
 import type { CardAgent } from "../../utils/cardRail";
 
@@ -17,8 +15,7 @@ const talks = computed(() => cardRelationsPartners(props.relations, props.centre
   return p ? [{ key, p, hue: cardPartyHue(p, hues.value), live: cardPartyState(p) === "running", ...cardExchangeCounts(props.relations, props.centre, key) }] : [];
 }));
 const missions = computed(() => (me.value?.missions ?? []).length > 1 ? me.value!.missions.map((m) => ({ ...m, state: m.states.at(-1)?.state ?? "", sessions: m.sessions.map((id) => ({ id, name: props.names?.[id] ?? id }) as unknown as CardAgent["sessions"][number]) })) : []);
-// The contacts beyond the handler of the centre and of what is under it: the brick's `lateral`, listed. A line opens its exchange: from the centre
-// when it is one of its two ends, else from the one who wrote.
+// The contacts beyond the handler of the centre and of what is under it (`lateral`): a line opens its exchange, from the centre when it is one of its two ends, else from the one who wrote.
 const offHandler = computed(() => cardOffHandler(props.relations, props.centre).map((c) => ({ ...c, open: c.by === props.centre ? c.to : c.to === props.centre ? c.by : null })));
 const openContact = (c: (typeof offHandler.value)[number]) => (c.open ? emit("select", c.open) : emit("contact", c.by, c.to));
 const alsoNote = computed(() => (me.value ? cardAlsoNote(props.relations, me.value, tongue.value) : ""));

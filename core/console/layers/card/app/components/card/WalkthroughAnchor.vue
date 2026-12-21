@@ -1,10 +1,6 @@
 <script setup lang="ts">
-// What one anchor of a step designates in the diff: its file and lines above, then its hunk drawn like the Diff tab's rows (the same classes, nothing is counted here: `cardWalkthrough`
-// cut the `parts`): the anchored rows boxed (`data-anchor`, a frame and no tint: the row keeps its own ground), 3 rows around them, the longer runs beyond folded in a band (`open` lists those unfolded by their place among the parts; a click asks
-// to unfold one: `unfold`), and the jumps to the hunks before and after, counted and not unfolded. An anchor whose lines moved since the deposit (`outdated`), or that the diff read does not
-// hold (`missing`), is a notice in place of its rows: the step keeps its why. Its margin's « + » comments a row, as the Diff tab's does (card 527): a click opens a field under the row, a shift-click on a second « + » of the same side
-// marks the range (`cardSpotRange` on the anchor's hunk, `data-range`, its own mark apart from the anchor's: first, inside, last), and so does a drag from a « + » or a line number (`trackCardSpotDrag`, card 545, within the anchor's hunk: a fold or a jump has no `data-row` and stops it). The comment is emitted (`comment`); the queue (`queue`, whole, the card's) is the handler's, and what is drawn under
-// the last line of a comment is `CardChangeNotes`: those sent (`anchor.comments`), then those of the queue on this path, reworded or taken back by their place in it (`amend`, `discard`). Under the field, while it is open, the slot `ask` is given its range, the text written so far and `done`, which closes it. Presents only.
+// Nothing is counted here: `cardWalkthrough` cut the `parts`. An anchor whose lines moved (`outdated`), or that the diff read does not hold (`missing`), is a notice in place of its rows. The anchor's own mark (`data-anchor`) is a frame with no tint, apart from the range's (`data-range`). A fold or a jump has no `data-row` and stops a drag.
+// The queue (`queue`, whole, the card's) is the handler's. While the field is open the slot `ask` is given its range, the text written so far and `done`, which closes it. Presents only.
 import type { CardWalkthroughAnchor } from "../../utils/cardWalkthrough";
 import type { CardRangeEdge } from "../../utils/cardReview";
 import type { CardReviewComment } from "../../utils/cards";
@@ -18,18 +14,16 @@ const director = directorVoice(null);
 const endOf = (c: { line: number; end_line?: number | null; side: string }): Spot => ({ line: c.end_line ?? c.line, side: c.side as "new" | "old" });
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.anchor.hunk, c, endOf(c));
 const sent = computed(() => props.anchor.comments.filter((c) => !c.outdated && whole(c)));
-const queued = computed(() => (props.queue ?? []).flatMap((c, index) => (c.path === props.anchor.path && !c.pull && c.line > 0 && whole(c) ? [{ ...c, index }] : [])));   // `index`: its place in the whole queue
+const queued = computed(() => (props.queue ?? []).flatMap((c, index) => (c.path === props.anchor.path && !c.pull && c.line > 0 && whole(c) ? [{ ...c, index }] : [])));
 const span = computed(() => (props.anchor.end > props.anchor.line ? `${props.anchor.line}–${props.anchor.end}` : `${props.anchor.line}`));
 // The whole hunk is coloured at once, so that a docstring opened above the rows shown colours them right.
 const tokens = computed(() => cardDiffTokens(props.anchor.hunk, props.anchor.path));
 const marks = computed(() => (range.value ? cardRangeEdges(props.anchor.hunk, range.value) : []));
-/** What a row draws: its own place in the anchored block (`anchor`, from `edge`) and in the range being commented (`range`), two marks that compose, and the notes that end on it. */
 const rowOf = (at: number, edge: CardRangeEdge | null) => {
   const spot = cardRowSpot(props.anchor.hunk[at]!);
   const ends = (c: { line: number; end_line?: number | null; side: string }) => !!spot && cardSpotKey(endOf(c)) === cardSpotKey(spot);
   return { at, anchor: edge, range: marks.value[at] ?? null, spot, sent: sent.value.filter(ends), queued: queued.value.filter(ends), last: !!range.value && !!spot && cardSpotKey(endOf(range.value)) === cardSpotKey(spot) };
 };
-/** The rows a part draws: its own, or those of a band unfolded (`edge` none). */
 const rowsOf = (i: number) => {
   const p = props.anchor.parts[i]!;
   if ("row" in p) return [rowOf(p.row, p.edge)];

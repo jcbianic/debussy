@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// Relieving a card's handler (ADR 0042, D5), at the foot of its agents in the rail: a button, then its confirmation, which asks why
-// (the journal keeps it) and can be cancelled. Presenter: it emits what the Director asked for, the caller sends it and says what it did.
+// Presenter (ADR 0042, D5): it emits what the Director asked for; the caller sends it and says what it did. The confirmation asks why, and the journal keeps it.
 const { t } = useI18n();
 defineProps<{ busy: boolean; failure: string }>();
 const emit = defineEmits<{ relieve: [reason: string] }>();

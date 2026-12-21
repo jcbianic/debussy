@@ -9,25 +9,21 @@ import TalkAsks from "./TalkAsks.vue";
 
 startEach(import.meta.url);
 
-// The Session layer's own scroll helper, which the thread draws with: stood in for here (its tests are the Session layer's).
-// Set before each test, not once when the file is read: the files of a process share their globals, and the last one read to stand in
-// for this helper would otherwise be the one every test draws with, whatever its file.
-let follows = 0;   // how many times the thread was asked to stay stuck to its bottom
+// The Session layer's own scroll helper, which the thread draws with: stood in for here.
+// Set before each test, not once when the file is read: the files of a process share their globals, and the last one read to stand in for this helper would be the one every test draws with.
+let follows = 0;
 const stickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() { follows += 1; }, leave() {} });
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 const mounted: (() => void)[] = [];
-/** The handler's session, read by its id through the Session layer's region: nothing said yet, a run, or what the test gives. */
 const IDLE = { session: { id: "id-1", name: "card-42", status: "idle", owner: "director" }, runs: [], messages: [] };
 let session: unknown = IDLE;
 const serve = () => { gateway.on("GET /api/sessions/id-1", () => session); gateway.on("GET /api/sessions/id-1/trace", { runs: [] }); };
-// The stand-in is installed at each mount, not when the file loads: the files of a process share their globals, and the root hooks of other files
-// (Outline, ChangeDiff) delete theirs after every test; `afterEach` gives back what it found. It never deletes `useStickyScroll` outright: other
-// files stand it in once, when they load (Dashboard, RelationsJoin, Steward, ThreadPane), and this root hook runs after every test of the process.
+// Installed at each mount, not when the file loads: the files of a process share their globals, and the root hooks of other files (Outline, ChangeDiff) delete theirs after every test.
+// It never deletes `useStickyScroll` outright: other files stand it in once, when they load (Dashboard, RelationsJoin, Steward, ThreadPane), and this root hook runs after every test of the process.
 let found: { had: boolean; value: unknown } | undefined;
 const mount = async (...args: Parameters<typeof mounting>) => { const g = globalThis as Record<string, unknown>; found ??= { had: "useStickyScroll" in g, value: g.useStickyScroll }; Object.assign(globalThis, { IntersectionObserver: Observer, useStickyScroll: stickyScroll }); serve(); const m = await mounting(...args); await settle(); mounted.push(m.unmount); return m; };
 
-/** An IntersectionObserver that the test drives: it says what each element observed does (`see`). */
 const observed: { cb: (e: unknown[]) => void; els: Element[]; gone: boolean }[] = [];
 class Observer {
   els: Element[] = []; gone = false; cb: (e: unknown[]) => void;
@@ -39,7 +35,6 @@ class Observer {
 const see = (visible: boolean) => { for (const o of observed.filter((x) => !x.gone)) o.cb(o.els.map((target) => ({ target, isIntersecting: visible }))); };
 afterEach(() => { session = IDLE; delete (globalThis as Record<string, unknown>).IntersectionObserver; if (found) { if (found.had) (globalThis as Record<string, unknown>).useStickyScroll = found.value; else delete (globalThis as Record<string, unknown>).useStickyScroll; found = undefined; } for (const unmount of mounted.splice(0)) unmount(); observed.length = 0; useState("nav-narrow", () => false).value = false; });
 
-// The fixture card carries an open questionnaire in its groups: these tests have none unless they say so.
 const detail = (more: Parameters<typeof card>[0] = {}) => card({ groups: [], ...more });
 const handler = { id: "id-1", name: "card-42", status: "idle", runs: 0, pending: 0 } as never;
 const props = (more = {}) => ({ detail: detail({ waiting: [WAITING], handler }), now: NOW, telling: false, told: "", replying: false, replyFailure: "", message: "", files: [], ...more });
@@ -176,7 +171,6 @@ test("the thread follows its tail: a new ask, or one answered, asks it to stay a
   assert.ok(follows > before, "a new ask");
 });
 
-// A questionnaire still open: its two questions, none answered yet (deposit 12).
 const OPEN = { ...QUESTIONS, versions: [{ ...QUESTIONS.versions[0]!, deposits: [{ ...QUESTIONS.versions[0]!.deposits[0]!, questions: QUESTIONS.versions[0]!.deposits[0]!.questions.map((q) => ({ ...q, answer: null })) }] }] };
 const withForm = (more = {}) => props({ detail: detail({ handler, groups: [{ ...GROUPS[0]!, types: [OPEN] }] }), ...more });
 const click = async (el: Element | null) => { (el as HTMLElement).click(); await settle(); };
@@ -211,7 +205,6 @@ test("« Envoyer les réponses » emits the answers with the deposit as their ar
   assert.deepEqual(emitted.answer, [[{ answers: [{ artifact: 12, question: "mobile", option: "keep", note: "" }, { artifact: 12, question: "tri", option: "a", note: "" }] }]]);
 });
 
-// What the card knows of its handler moves after a tell (its pending count, its status, its runs) or a reply (the journal): the thread is read again then.
 test("a new detail whose handler has a message more pending reads the thread again; the same detail does not", async () => {
   const { set } = await mount(TalkAsks, props());
   const reads = () => gateway.to("GET /api/sessions/id-1").length;
@@ -235,9 +228,9 @@ test("a longer journal (a reply was written) reads the thread again", async () =
 test("an answered ask stays in the tail until a run of the thread has begun after the answer", async () => {
   const answered = detail({ journal: [journalLine(14, { kind: "question", label: "Question au Directeur", text: "Une page ou deux ?", at: "2026-11-09T10:05:00Z" }), journalLine(17, { kind: "answer", label: "Réponse du Directeur", actor: "director", actor_name: "Directeur", text: "Une seule.", to: 14, at: "2026-11-09T10:09:00Z" })], handler });
   const run = (start: string) => ({ ...IDLE, runs: [{ id: 1, started_at: start, ended_at: start, result: "ok", cost_usd: 0.1, input_tokens: 1, output_tokens: 1 }] });
-  session = run("2026-11-09T10:07:00Z");   // began before the answer: it does not carry it yet
+  session = run("2026-11-09T10:07:00Z");
   assert.ok((await mount(TalkAsks, props({ detail: answered }))).find("[data-test=thread] [data-test=card-ask-14]"));
-  session = run("2026-11-09T10:12:00Z");   // began after it: the run carries the answer, the ask leaves
+  session = run("2026-11-09T10:12:00Z");
   assert.equal((await mount(TalkAsks, props({ detail: answered }))).find("[data-test=card-ask-14]"), null);
 });
 

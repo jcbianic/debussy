@@ -5,7 +5,6 @@ import type { CardDetail } from "../../utils/cards.ts";
 import { detail as fixture } from "../../../test/fixtures.ts";
 import Rail from "./Rail.vue";
 import Dashboard from "./Dashboard.vue";
-// As they were before T5b (the `…Modifiers` of a model are Vue's, not ours).
 const RAIL_NAMES = [["askFailure", "asking", "busy", "cost", "detail", "evolve", "failure", "line", "links", "metrics", "now", "pending", "relieveFailure", "relieving", "talkFailure", "talked", "talking", "timeline", "unread", "writing", "wrote"], ["archive", "decide", "demand", "evolve", "open", "relieve", "talk", "type", "unarchive", "update:line", "update:metrics", "write"]];
 const DASHBOARD_NAMES = [["answerDrafts", "answerFailure", "answering", "asking", "box", "boxDrafts", "centre", "contexts", "cost", "dagFresh", "dagLast", "detail", "feedbackWho", "files", "fresh", "instruments", "joined", "journalBusy", "journalDigest", "journalFailure", "lecture", "lines", "links", "linksBusy", "message", "more", "now", "pair", "proposal", "prototypeFailure", "prototyping", "reading", "recap", "relations", "replyFailure", "replying", "review", "shown", "tab", "telling", "timeline", "told", "view", "who"], ["amendFeedback", "answer", "buffer", "discardFeedback", "dropPrototype", "frame", "links", "older", "rail", "reply", "sendPrototype", "session", "tab", "tell", "update:answerDrafts", "update:box", "update:boxDrafts", "update:centre", "update:contexts", "update:dagLast", "update:files", "update:joined", "update:lecture", "update:message", "update:pair", "update:view", "update:who", "version", "want"]];
 
@@ -31,7 +30,7 @@ test("a card is archived in two steps, and an archived card is unarchived in one
   await set({ detail: detail("2026-11-09T10:00:00Z") });
   assert.equal(button(find, "archive"), null);
   assert.equal(button(find, "archive-confirm"), null);
-  assert.equal(find("[data-test=card-next-state]"), null);   // an archived card's state no longer changes
+  assert.equal(find("[data-test=card-next-state]"), null);
   button(find, "card-unarchive")!.click();
   assert.deepEqual(emitted.unarchive, [[]]);
 });
@@ -41,15 +40,15 @@ test("the rail answers « where is it? » first: its head, its conversations, it
   const titles = findAll(".fold__title").map((t) => t.textContent);
   assert.deepEqual(titles, ["En cours", "Revue en attente", "Conversations", "Métriques", "Réglages"]);
   const open = (title: string) => findAll(".fold").find((f) => f.querySelector(".fold__title")!.textContent === title)!.getAttribute("data-open");
-  assert.deepEqual(["En cours", "Conversations"].map(open), ["true", "true"]);   // open
-  assert.deepEqual(["Métriques", "Réglages"].map(open), [null, null]);   // folded: nothing is out of range
+  assert.deepEqual(["En cours", "Conversations"].map(open), ["true", "true"]);
+  assert.deepEqual(["Métriques", "Réglages"].map(open), [null, null]);
   assert.equal(findAll(".fold__title").some((t) => /Carte|Handler|Où elle peut aller/.test(t.textContent!)), false);
 });
 
 test("a card off a board has no conversations section; the metrics are read when their section opens", async () => {
   const { findAll, find, emitted } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
   assert.equal(findAll(".fold__title").some((t) => t.textContent === "Conversations"), false);
-  assert.ok(find("[data-test=rail-metrics-wait]"));   // the timeline is not read yet
+  assert.ok(find("[data-test=rail-metrics-wait]"));
   const head = findAll(".fold__head").find((h) => h.textContent!.includes("Métriques")) as HTMLButtonElement;
   head.click();
   await new Promise((r) => setTimeout(r));
@@ -75,7 +74,7 @@ test("the kinds the Director may write are offered, and a line is written from t
   const kinds = [{ id: "note", label: "Réponse", by: "director", answers: "" }, { id: "phase", label: "Phase", by: "", answers: "" }];
   const lines: unknown[] = [];
   const { find, set, emitted } = await mount(Rail, { detail: detail(null, "flux"), busy: false, failure: "", line: { kind: "", text: "" }, "onUpdate:line": (l: unknown) => lines.push(l) });
-  assert.equal(find("[data-test=card-line]"), null); // nothing it may write
+  assert.equal(find("[data-test=card-line]"), null);
   await set({ detail: { ...detail(null, "flux"), writable: kinds } });
   const select = find("[data-test=card-line-kind]") as HTMLSelectElement;
   assert.deepEqual([...select.options].map((o) => o.textContent), ["Réponse", "Phase"]);
@@ -86,7 +85,7 @@ test("the kinds the Director may write are offered, and a line is written from t
   find("[data-test=card-line]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.write, [[]]);
   await set({ detail: { ...detail(null, "flux"), writable: [kinds[0]!] } });
-  assert.equal(find("[data-test=card-line-kind]"), null); // one kind: no choice, its label on the button
+  assert.equal(find("[data-test=card-line-kind]"), null);
   assert.equal(find(".card-line, [data-test=card-line]")!.closest("form")!.querySelector("button[type=submit]")!.getAttribute("aria-label"), "Écrire : Réponse");
 });
 
@@ -136,7 +135,7 @@ test("the demands of a card are listed, each with how it is asked, whether it is
     { state: "validation", state_label: "À valider", type: "proto", type_label: "Le prototype", required: false, deposited: true, missing: false, always: false, description: "" },
   ];
   const { find, findAll, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
-  assert.equal(find("[data-test=card-demands]"), null);   // nothing asked yet
+  assert.equal(find("[data-test=card-demands]"), null);
   await set({ detail: asking({ demands }) });
   assert.deepEqual(findAll("[data-test=card-demands] li").map((li) => li.textContent), ["Les captures · obligatoire · manquant · pour À valider", "Le prototype · facultatif · déposé · pour À valider"]);
   assert.equal(findAll("[data-test=card-demands] li")[0]!.getAttribute("data-missing"), "true");
@@ -151,17 +150,17 @@ test("a demand is made from the rail at any time: types, a step, then « Demande
   (find("[data-test=ask-shots]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
   await set({});
   const step = find("[data-test=ask-step]") as HTMLSelectElement;
-  assert.deepEqual([...step.options].map((o) => o.value), ["validation"]);   // the path but the state it is at (todo)
+  assert.deepEqual([...step.options].map((o) => o.value), ["validation"]);
   step.value = "validation";
   step.dispatchEvent(new Event("change"));
   await set({});
   send().click();
   assert.deepEqual(emitted.demand, [[{ to: "validation", required: ["shots"], optional: [] }]]);
-  assert.equal(pressed(find, "shots"), "required");   // kept until the demand is done: a refusal leaves it to be corrected
+  assert.equal(pressed(find, "shots"), "required");
   await set({ asking: true });
-  assert.ok(send().disabled);   // the demand's own wait (a loading button is disabled)
+  assert.ok(send().disabled);
   await set({ asking: false });
-  assert.equal(pressed(find, "shots"), "");   // done: the form is empty again
+  assert.equal(pressed(find, "shots"), "");
 });
 
 test("a demand the board refuses stays in the form, with its reason", async () => {
@@ -184,7 +183,7 @@ test("nothing picked, nothing is sent even from the keyboard; another act of the
   await set({});
   (find("[data-test=ask-shots]")!.querySelectorAll("button")[0] as HTMLButtonElement).click();
   await set({});
-  assert.equal((find("[data-test=card-demand-submit]") as HTMLButtonElement).disabled, false);   // the rail's busy is not the demand's
+  assert.equal((find("[data-test=card-demand-submit]") as HTMLButtonElement).disabled, false);
 });
 
 test("no demand from the rail for a card off a board, an archived one, or a type that declares no artifact", async () => {
@@ -264,7 +263,7 @@ test("the rail and the Metrics tab read a figure in the same words and the same 
   assert.deepEqual(railed, tabbed);
 });
 
-// The guard until WIDE (ADR 0104, T2): the names of what Rail and Dashboard take and say are not changed by the figures moving into the rail (the Dashboard's lost the Diff's, which its region takes, T6).
+// The guard until WIDE (ADR 0104, T2): the names of what Rail and Dashboard take and say are not changed by the figures moving into the rail.
 test("Rail and Dashboard keep the names of their props and their events", () => {
   const names = (c: { props?: object; emits?: readonly string[] | object }) => [Object.keys(c.props ?? {}).filter((k) => !k.endsWith("Modifiers")).sort(), (Array.isArray(c.emits) ? [...c.emits] : Object.keys(c.emits ?? {})).sort()];
   assert.deepEqual(names(Rail as never), RAIL_NAMES);
@@ -295,7 +294,7 @@ const flag = (find: (s: string) => Element | null) => find("[data-test=card-rail
 
 test("the conversations' head says what waits, even folded: « 1 attend » when the handler awaits the Director, else « nouveau » when it spoke unread, then the agents' count", async () => {
   const { find, set } = await mount(Rail, { detail: withHandler(true), busy: false, failure: "", unread: true });
-  assert.equal(flag(find)!.textContent, "1 attend");   // awaiting wins over unread
+  assert.equal(flag(find)!.textContent, "1 attend");
   assert.equal(flag(find)!.getAttribute("data-kind"), "awaits");
   assert.equal(find("[data-test=card-rail-agents] .fold__head .num")!.textContent, "2");
   await set({ detail: withHandler(false) });
@@ -368,7 +367,7 @@ test("the description is a fold right after « where is it? », open, its text c
   assert.equal(find("[data-test=card-brief]")!.textContent!.includes("Trier par activité."), true);
   const links = findAll("[data-test=card-brief-file]") as HTMLAnchorElement[];
   assert.deepEqual(links.map((a) => a.getAttribute("href")), [`/api/cards/1/files/0a1b2c3d4e5f-photo.png`, `/api/cards/1/files/6f7e8d9c0b1a-notes.txt`]);
-  assert.equal(findAll("[data-test=card-brief-file] img").length, 1);   // the image only
+  assert.equal(findAll("[data-test=card-brief-file] img").length, 1);
   await set({ detail: { ...withBrief, card: { ...withBrief.card, brief: "" } } });
   assert.ok(titles().includes("Description"), "files alone keep it");
   await set({ detail: { ...withBrief, card: { ...withBrief.card, brief: "", brief_files: [] } } });
@@ -397,7 +396,7 @@ test("the gates ahead of a card are a section of the rail, open when the Directo
   const gates = (who: "handler" | "director") => [{ state: "plan", label: "Plan", open: false, holds: [{ who, what: "dépose un plan", briefs: [] }] }];
   const { find, set } = await mount(Rail, { detail: { ...detail(null, "flux"), gates: gates("handler") }, busy: false, failure: "" });
   const fold = () => find("[data-test=rail-gates]")?.closest(".fold");
-  assert.equal(fold()!.getAttribute("data-open"), null);   // held by the handler: folded
+  assert.equal(fold()!.getAttribute("data-open"), null);
   await set({ detail: { ...detail(null, "flux"), gates: gates("director") } });
   assert.equal(fold()!.getAttribute("data-open"), "true");
   await set({ detail: detail(null, "flux") });

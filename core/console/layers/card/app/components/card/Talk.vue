@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The talk tab of a card's page: the conversation with its handler and what to tell it; the tree of the card; or its relations as a star,
-// with the exchange chosen, the conversation joined, what a party used and the replay. The dashboard draws it in its panel and holds what
-// must outlive the tab (the replay's time, the ring unfolded, the pill chosen); the page reads and acts.
+// The dashboard draws it in its panel and holds what must outlive the tab (the replay's time, the ring unfolded, the pill chosen); the page reads and acts.
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../../utils/cardRelations";
 import type { CardAnswerDrafts } from "../../utils/cardDrafts";
 import type { CardAnswers, CardDetail, CardReply } from "../../utils/cards";
@@ -13,14 +11,12 @@ const props = defineProps<{
   telling?: boolean; told?: string; replying?: boolean; replyFailure?: string; answering?: boolean; answerFailure?: string;
 }>();
 const emit = defineEmits<{ want: [parties: string[]]; session: [key: string]; tab: [id: string]; tell: []; reply: [r: CardReply]; answer: [a: CardAnswers] }>();
-const sessionNames = computed(() => Object.fromEntries(props.detail.agents.flatMap((a) => a.sessions.map((s) => [s.id, s.name]))));   // the sessions of the card, by id, to say them by name
+const sessionNames = computed(() => Object.fromEntries(props.detail.agents.flatMap((a) => a.sessions.map((s) => [s.id, s.name]))));
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-// The party whose conversation is joined from the star (its key; null: none): the page holds it, the panel's region keeps the draft written to it.
 const joined = defineModel<string | null>("joined", { default: null });
-// The view of the talk tab (the page keeps it in the address), and the exchange chosen in the Relations view (null: none).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const TALK_VIEWS = computed(() => [
   { id: "chat" as const, label: t("card.talk.chat") }, { id: "tree" as const, label: t("card.talk.tree"), hint: t("card.talk.treeHint") },
@@ -29,18 +25,14 @@ const TALK_VIEWS = computed(() => [
 // The exchange chosen, `a|b`, is the page's to hold (`v-model:pair`): the star and the tree both show it, so it stays chosen from one to the other.
 const { zone } = useFormat();
 const pair = defineModel<string | null>("pair", { default: null });
-// The centre of the star is asked by the page from the address (`?centre=`, an assignment's name; "" the handler, and so a name nobody bears).
 const centreName = defineModel<string>("centre", { default: "" });
 const centre = computed(() => (props.relations ? cardRelationsCentre(props.relations, centreName.value) : ""));
 const centreParty = (key: string) => props.relations?.parties.find((p) => p.key === key);
-// What the star calls its choice: the other end of the pair, when the pair is the centre's.
 const picked = computed({
   get: () => cardPickedOf(pair.value, centre.value),
   set: (key: string | null) => { pair.value = key ? cardPairKey(centre.value, key) : null; },
 });
-// The tree is the same reading, drawn as columns and arrows; its pair is the index among its pairs of the one chosen (the first when none is).
 const family = computed(() => (props.relations ? cardTree(props.relations) : null));
-// A node of the tree is an assignment, which may have had several sessions: a click opens the one of its latest run.
 const enterSession = (key: string) => emit("session", cardPartySession(props.relations, key) ?? key);
 const treePair = computed({
   get: () => {
@@ -53,8 +45,6 @@ const treePair = computed({
     pair.value = chosen ? cardPairKey(chosen.a, chosen.b) : null;
   },
 });
-// The replay: the time of the frieze's cursor (ms; null is the card as it is), and the card and its tools as they stood then: the star, its panel and
-// its pills all read these; the brick's `states` give each state at that time.
 const at = defineModel<number | null>("at", { default: null });
 watch(talkView, (v) => { if (v !== "relations") at.value = null; });
 const end = computed(() => (props.relations ? Math.max(Date.parse(props.relations.end), props.relations.live ? props.now : 0) : 0));
@@ -67,17 +57,13 @@ const seen = computed(() => {
 const readingNote = computed(() => (at.value === null ? "" : t("card.talk.readingAt", { time: cardClock(at.value, zone.value) })));
 const exchange = computed(() => (relationsAtTime.value && picked.value && picked.value !== centre.value ? cardExchangeView(relationsAtTime.value, centre.value, picked.value, zone.value, props.now, tongue.value) : null));
 const stepExchange = (by: number) => { if (relationsAtTime.value && picked.value) picked.value = cardRelationsStep(relationsAtTime.value, centre.value, picked.value, by) ?? picked.value; };
-// Moving the centre lets go of the choice; the handler is "" in the address.
 const recentre = (key: string) => {
   if (!props.relations) return;
   picked.value = null;
   centreName.value = key === props.relations.root ? "" : centreParty(key)?.name ?? "";
 };
-// The tools and skills: one ring unfolded at a time, and the pill chosen in its column (a tool, or a command of Bash). The page reads for the parties
-// asked here: the centre, and the delegate chosen.
 const unfolded = defineModel<CardRingOpen | null>("open", { default: null });
 const pill = defineModel<string | null>("pill", { default: null });
-/** Joining a party opens its conversation and chooses it, so that closing the panel gives back its exchange. */
 const joinParty = (key: string | null) => { joined.value = key; if (key && key !== centre.value) picked.value = key; };
 const unfold = (ring: CardRingOpen | null) => { unfolded.value = ring; pill.value = null; };
 const delegate = computed(() => (picked.value && picked.value !== DIRECTOR && picked.value !== centre.value && centreParty(picked.value) ? picked.value : null));

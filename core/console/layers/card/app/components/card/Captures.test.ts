@@ -76,11 +76,11 @@ test("a config is marked 👍 or 👎 or commented, each put in the buffer in on
   assert.equal(sendButton(find).disabled, true);
   assert.equal((find("[data-test=card-buffer-add]") as HTMLButtonElement).disabled, true, "the text alone needs a text");
   assert.equal(find("[data-test=card-validate]"), null, "no switch any more");
-  click(find("[data-test=card-mark-conform]"));   // a mark with no text goes at once
+  click(find("[data-test=card-mark-conform]"));
   await Promise.resolve();
   assert.deepEqual(emitted.buffer![0]![0], { artifact: 22, type: "screens", version: 1, quote: "Le board · mobile · dark", text: "", mark: "conform" });
   assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-1", "on to the next config");
-  click(find("[data-test=card-config-0]"));   // back to the first, to mark it again, with a text
+  click(find("[data-test=card-config-0]"));
   await Promise.resolve();
   await type(find("[data-test=card-note]"), " Trop sombre. ");
   assert.equal((find("[data-test=card-buffer-add]") as HTMLButtonElement).disabled, false);
@@ -94,7 +94,7 @@ test("a config is marked 👍 or 👎 or commented, each put in the buffer in on
   click(find("[data-test=card-config-1]"));
   await Promise.resolve();
   await type(find("[data-test=card-note]"), "Le bandeau manque.");
-  click(find("[data-test=card-buffer-add]"));   // the text alone: no mark
+  click(find("[data-test=card-buffer-add]"));
   assert.deepEqual(emitted.buffer![2]![0], { artifact: 23, type: "screens", version: 1, quote: "Le board · desktop · light", text: "Le bandeau manque." });
 });
 
@@ -253,7 +253,7 @@ test("between commits is offered only when there are two versions", async () => 
   assert.ok(button(findAll, "Entre commits") === null);
 });
 
-/** The first config's two sides of the first version, made by the recipe `demo` (jobs 412 and 413), the others deposited by hand. */
+/** The first config's two sides of the first version come from the recipe `demo` (jobs 412 and 413), the others were deposited by hand. */
 const MADE = { recipe: "demo", recipe_label: "Parcours de démo, avant et après" };
 function madeBy(shelf: CardShelf, version: number, job: number): CardShelf {
   return { ...shelf, versions: shelf.versions.map((v) => v.n !== version ? v : { ...v, proofs: v.proofs.map((p, i) => i !== 0 ? p : {
@@ -343,7 +343,7 @@ test("with the mouse, a press anywhere puts the curtain and a drag follows it", 
   await Promise.resolve();
   assert.equal(sweep(), "--sk-sweep: 75%;");
   pointer(frame, "pointerup", { clientX: 150 });
-  pointer(frame, "pointermove", { clientX: 20 });   // released: no longer follows
+  pointer(frame, "pointermove", { clientX: 20 });
   await Promise.resolve();
   assert.equal(sweep(), "--sk-sweep: 75%;");
 });
@@ -368,7 +368,7 @@ test("the curtain keeps its place from one key to the next", async () => {
   const { find, frame } = await sweeping();
   pointer(frame, "pointerdown", { clientX: 60 });
   pointer(frame, "pointerup", { clientX: 60 });
-  click(find("[data-test=viewer-next]"));   // the other key has no after: it is shown side by side
+  click(find("[data-test=viewer-next]"));
   await Promise.resolve();
   click(find("[data-test=viewer-prev]"));
   await Promise.resolve();
@@ -391,13 +391,13 @@ test("a range carries the curtain for the keyboard and its arrows do not change 
   await Promise.resolve();
   assert.match(find("[data-test=card-expect]")!.textContent!, /La colonne Activité/);
   pointer(frame, "pointerdown", { clientX: 100 });
-  assert.notEqual(document.activeElement, range);   // a click never gives the curtain the focus
+  assert.notEqual(document.activeElement, range);
 });
 
 
 test("in full screen the keys still step, « n / N » follows, the footer keeps the count and the send, and leaving keeps the key, the config and the mode", async () => {
   const { find, findAll } = await mount(Captures, props);
-  click(findAll(".card-config")[1]!);   // the config chosen: the one with no before
+  click(findAll(".card-config")[1]!);
   click(find("[data-test=viewer-full]"));
   await Promise.resolve();
   assert.equal(find("[data-test=card-captures]")!.hasAttribute("data-full"), true);
@@ -431,7 +431,7 @@ test("a file dropped on a config's note goes with its item in the buffer", async
   assert.deepEqual([...(emitted.buffer![0]![0] as { files: File[] }).files], [photo]);
 });
 
-const where = (find: (s: string) => Element | null) => `${find("[data-test=card-progress-pos]")!.textContent} ${find("[data-test=card-progress-where]")!.textContent}`;   // « 2/3 Le board… »
+const where = (find: (s: string) => Element | null) => `${find("[data-test=card-progress-pos]")!.textContent} ${find("[data-test=card-progress-where]")!.textContent}`;
 const press = (find: (s: string) => Element | null, key: string) => find("[data-test=card-captures]")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
 
 test("the walk goes key by key, the reference config first, and ends on a step « Revue »", async () => {
@@ -452,11 +452,11 @@ test("a feedback on the last config arrives on « Tout vu », which lists the co
   const { find, findAll, emitted } = await mount(Captures, props);
   click(find("[data-test=card-seg-1]"));
   await Promise.resolve();
-  click(find("[data-test=card-mark-conform]"));   // config 2 of 3: on to the third
+  click(find("[data-test=card-mark-conform]"));
   await Promise.resolve();
   assert.match(where(find), /^3\/3 /);
   assert.equal(emitted.buffer!.length, 1);
-  click(find("[data-test=card-progress-next]"));   // the third has nothing to mark: › to the end
+  click(find("[data-test=card-progress-next]"));
   await Promise.resolve();
   assert.ok(find("[data-test=card-seen]") !== null);
   assert.match(where(find), /Tout vu/);
@@ -618,7 +618,6 @@ test("the expected folds on the line and a click unfolds it", async () => {
   assert.match(find("[data-test=card-expect-full]")!.textContent!, /La colonne Activité tient sans déborder\./);
 });
 
-// — Zones (card 184, B2) —
 const stageOf = (find: (s: string) => Element | null, side: "before" | "after") => find(`[data-test=card-shot-${side}] [data-test=zone-layer]`) as HTMLElement;
 const boxed = (layer: HTMLElement) => { layer.getBoundingClientRect = () => ({ left: 100, top: 50, width: 400, height: 200, right: 500, bottom: 250, x: 100, y: 50, toJSON: () => ({}) }) as DOMRect; layer.setPointerCapture = () => {}; return layer; };
 const pointerAt = (el: Element, type: string, x: number, y: number, id = 1) => {
@@ -764,12 +763,12 @@ test("leaving a capture puts a written draft in the buffer and drops an empty on
   drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
   await Promise.resolve();
   await type(find("[data-test=zone-note]"), "Écrite.");
-  click(find("[data-test=card-config-1]"));   // another config
+  click(find("[data-test=card-config-1]"));
   await Promise.resolve();
   assert.equal(emitted.buffer!.length, 1);
   assert.equal((emitted.buffer![0]![0] as { text: string }).text, "Écrite.");
   assert.equal(find("[data-test=zone-draft]"), null);
-  drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);   // an empty one, then back to the first config
+  drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
   await Promise.resolve();
   click(find("[data-test=card-config-0]"));
   await Promise.resolve();
@@ -795,7 +794,7 @@ test("the mode is a model: bound, it follows the page; a side with no image take
   click(zoneButton(find));
   assert.deepEqual(emitted["update:zoning"], [[false]]);
   await set({ zoning: false });
-  click(find("[data-test=card-config-1]"));   // before is missing here
+  click(find("[data-test=card-config-1]"));
   await Promise.resolve();
   assert.equal(find("[data-test=card-shot-before] [data-test=zone-layer]"), null);
   assert.ok(find("[data-test=card-shot-after] [data-test=zone-layer]") !== null);
@@ -807,7 +806,7 @@ test("between commits each pane carries the zones of its own artifact", async ()
   await Promise.resolve();
   click(zoneButton(find));
   await Promise.resolve();
-  drag(boxed(stageOf(find, "before")), [140, 70], [300, 150]);   // the older version's pane
+  drag(boxed(stageOf(find, "before")), [140, 70], [300, 150]);
   await Promise.resolve();
   const note = find("[data-test=zone-note]") as HTMLTextAreaElement;
   await type(note, "Avant le correctif.");
@@ -817,7 +816,7 @@ test("between commits each pane carries the zones of its own artifact", async ()
   assert.deepEqual([item.artifact, item.version], [22, 1], "the older version's own artifact");
 });
 
-/** The capture's first key with a zone already sent on its after side (comment 5, at 34–54 % × 10–30 %). */
+/** The capture's first key has a zone already sent on its after side (comment 5, at 34–54 % × 10–30 %). */
 function sentZone(shelf: CardShelf): CardShelf {
   const v = shelf.versions[0]!;
   const proofs = v.proofs.map((p, i) => (i === 0 ? { ...p, after: { ...p.after!, comments: [...p.after!.comments, { id: 5, text: "Envoyée", at: "2026-11-10T10:00:00Z", actor: "director", actor_name: "director", mark: null, zone: { x: 0.34, y: 0.1, w: 0.2, h: 0.2 }, line: 0, end_line: 0, anchor: "" }] } } : p));
@@ -828,7 +827,7 @@ test("a click on a thumbnail goes to its capture, side by side, zoomed on it, an
   const pending = [{ artifact: 23, type: "screens", version: 1, quote: "Le board · desktop · light", side: "after", text: "Ici.", zone: { x: 0.4, y: 0.4, w: 0.2, h: 0.2 } }];
   const { find, findAll, emitted } = await mount(Captures, { ...props, pending });
   click(button(findAll, "Balayage"));
-  for (let i = 0; i < 3; i++) { click(find("[data-test=card-progress-next]")); await Promise.resolve(); }   // « Tout vu », the zone's thumbnail listed
+  for (let i = 0; i < 3; i++) { click(find("[data-test=card-progress-next]")); await Promise.resolve(); }
   click(find("[data-test=card-seen-zone] [data-test=zone-thumb]"));
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(find("[data-test=card-seen]"), null);

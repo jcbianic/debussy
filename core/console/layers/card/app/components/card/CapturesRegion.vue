@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The region of a card's captures (ADR 0104 D3; card 542): the captures of a shelf, with what they need around them. It reads the review buffer alone (useCardFeedback, under the
-// page's key), holds the Zone mode when the page does not (`v-model:zoning`), and gives `z` (`card.viewer.zone`) only while Zone can be used, so that the key drawn on the button, the palette
-// and the empty list say what the console really has. The card's tab and the artifact's page both draw it.
+// Region (ADR 0104 D3): reads the review buffer alone, holds the Zone mode when the page does not, and gives `z` (`card.viewer.zone`) only while Zone can be used, so that the key on the button, the palette and the empty list say what the console really has.
 import type { CardShelf } from "../../utils/cards";
 const props = defineProps<{ card: string; shelf: CardShelf }>();
 const full = defineModel<boolean>("full", { default: false });

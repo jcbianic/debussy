@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import MarginBar from "./MarginBar.vue";
 
-// 543 ticket 03: the bar of the margin only shows the current thread and says the step asked.
 const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
 
 test("543:C2 before the first thread the bar says how many there are and where to start", async () => {

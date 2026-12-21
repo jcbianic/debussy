@@ -15,7 +15,7 @@ test("the head says the box's state, its title and how many of its questions are
   assert.match(head.textContent!, /Prête.*Données.*0\/3 répondues/s);
   assert.match(find("[data-test=card-dag-context]")!.textContent!, /Où vivent les données\./);
   assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 3");
-  assert.equal(find("[data-test=card-send]"), null);   // nothing leaves before the recap
+  assert.equal(find("[data-test=card-send]"), null);
 });
 
 test("the questions are the steps, the send names the box, and one send carries every answer of it", async () => {
@@ -119,7 +119,7 @@ test("a refusal is told and the draft stays", async () => {
 test("the questions of a box are a list of radios with « Conseillée », a column of them at the left, and a foot that says « Suivante · i/N › »", async () => {
   const { find, findAll } = await mount(DagBox, base("donnees"));
   assert.equal(findAll("[data-test=card-question-donnees1] input[type=radio]").length > 2, true);
-  assert.equal(find("[data-test=card-steps-col]")!.querySelectorAll("button").length, 4);   // three questions, then « Revoir et envoyer »
+  assert.equal(find("[data-test=card-steps-col]")!.querySelectorAll("button").length, 4);
   assert.match(find("[data-test=card-next]")!.textContent!, /^Suivante · 2\/3 ›$/);
 });
 

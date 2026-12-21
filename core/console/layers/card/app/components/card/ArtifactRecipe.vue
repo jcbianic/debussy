@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// Where an artifact comes from when a recipe made it (ADR 0099): the recipe as the board names it now, the job that ran it (a link to the
-// queue) and the commit read. Presenter.
+// Where a recipe-made artifact comes from (ADR 0099). Presenter.
 defineProps<{ recipeLabel: string; job: number; commit: string }>();
 </script>
 

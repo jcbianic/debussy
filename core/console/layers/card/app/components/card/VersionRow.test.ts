@@ -120,7 +120,7 @@ test("the chevrons show only on the side where the row overflows, and none when 
     await settle();
     assert.equal(more(find, "newer")!.getAttribute("aria-label"), "Versions plus récentes");
     assert.ok(more(find, "older"));
-    at.value = 1300;   // 1300 + 600 = 1900: the oldest is seen
+    at.value = 1300;
     row.dispatchEvent(new Event("scroll"));
     await settle();
     assert.ok(more(find, "newer"));

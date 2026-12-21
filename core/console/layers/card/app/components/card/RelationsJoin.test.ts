@@ -7,7 +7,6 @@ import RelationsJoin from "./RelationsJoin.vue";
 
 startEach(import.meta.url);
 
-// The panel reads its party's session through the Session layer's region, on the fake gateway.
 const serve = (session: Record<string, unknown> = {}) => {
   gateway.on("GET /api/sessions/s2", { session: { id: "s2", name: "d1", status: "idle", owner: "director", ...session }, runs: [], messages: [] });
   gateway.on("GET /api/sessions/s2/trace", { runs: [] });

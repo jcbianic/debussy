@@ -5,7 +5,7 @@ import { mount as mountWith } from "../../../../../test/mount.ts";
 import type { CardFeedbackGroup } from "../../utils/cardFeedback.ts";
 import Feedback from "./Feedback.vue";
 
-/** The buffer leaves the review's send a slot: a stand-in fills it here (the region that does, with its own test, is FeedbackRegion). */
+/** The buffer leaves the review's send a slot: a stand-in fills it here (the real region is FeedbackRegion). */
 const mount = (component: Parameters<typeof mountWith>[0], p: Record<string, unknown> = {}) => mountWith(component, p, { finish: () => h("button", { "data-test": "review-finish" }, "Terminer la revue") });
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const row = (index: number, item: object, flags: string[] = []) => ({ index, item: { artifact: 5, type: "framing", version: 1, text: "Pourquoi ?", ...item }, flags, sendable: !flags.includes("gone") && !flags.includes("pruned") });
@@ -19,7 +19,7 @@ test("the items are grouped by artifact version, each with its quote and its fla
   const { findAll, unmount } = await mount(Feedback, { groups: GROUPS });
   assert.deepEqual(findAll("h4").map((h) => h.textContent), ["Cadrage · v1", "Démo · v1"]);
   assert.equal(findAll("[data-test=card-buffered]").length, 3);
-  assert.equal(findAll("[data-test=note-anchor]")[0]!.textContent, "L3");   // where it aims, then the line quoted
+  assert.equal(findAll("[data-test=note-anchor]")[0]!.textContent, "L3");
   assert.equal(findAll("[data-test=note-quote]")[0]!.textContent, "Le plan");
   assert.match(findAll("[data-test=note-anchor]")[1]!.textContent!, /b1/);
   assert.deepEqual(findAll("[data-test=card-buffered-mark]").map((m) => m.getAttribute("data-flag")), ["newer", "pruned"]);

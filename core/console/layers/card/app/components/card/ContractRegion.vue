@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The region of a card's contract (ADR 0104 D3): the matrix of the grid its framing promises, read through useCardContract (the page's own read of the card, no request more).
-// A card with no contract draws nothing: its frieze has no Contrat line either.
+// Region (ADR 0104 D3): reads through useCardContract (the page's own read of the card, no request more); a card with no contract draws nothing.
 const props = defineProps<{ card: string }>();
 const { contract } = useCardContract(toRef(props, "card"));
 </script>

@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The bar of the artifacts, at the head of the content in focus and out of it (523): a tab per artifact, under the stage it belongs to, a dot (and its words) on what waits for the Director's answer, `n / N` with ‹ and ›, and the tab
-// open kept in view when the tabs overflow. With a `stage` (the one chosen in the rail) the bar holds that stage's deposited pieces and the stray ones, and names no stage; what a stage expects, or could still take, is the rail's (536).
-// « Échange » (526) leads it, fixed, outside the strip that scrolls, with a link to the handler's session: the talk is always one click away, the leftmost control (it is no tab). What the page alone knows arrives by slots: `tools` (the card's own views, the Diff among them, in the same tablist, after the pieces; `tools` names them, for the tab order),
-// `end` (« Revue N », « Déplier », in focus only). ← and → move the focus along the tabs, a button's own Enter or click opens.
+// Tab strip of the artifacts, under the stage they belong to. The strip alone scrolls; what only the page knows arrives by the `tools` and `end` slots.
 import { type CardDetail, CARD_TALK_TAB } from "../../utils/cards.ts";
 
 const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract" | "demands" | "handler">>; tab: string; stage?: string; tools?: readonly string[]}>(), { tools: () => [], stage: undefined });
@@ -12,13 +9,11 @@ const bar = computed(() => cardArtifactBar(props.detail, props.tab, props.stage)
 const named = computed(() => props.detail.course.find((g) => g.stage === props.stage)?.label ?? "");
 const tongue = useTongue();
 const tabs = useTemplateRef<HTMLElement>("tabs");
-/** The tabs drawn, in order: the pieces of the bar, then the tools. */
 const shown = computed(() => [...bar.value.groups.flatMap((g) => g.tabs.map((x) => x.tab)), ...props.tools]);
-/** The one tab in the tab order: the open one when it is drawn, else the first drawn (a piece, else a tool): the open piece may be another stage's, and the bar then holds none of it. */
 const entry = computed(() => (shown.value.includes(props.tab) ? props.tab : shown.value[0] ?? ""));
 const stop = (x: string) => entry.value === x;
 const onKey = (e: KeyboardEvent) => cardRoveFocus(e, ["ArrowLeft", "ArrowRight"]);
-/** The open tab, brought into view in the strip: at the mount and when the tab changes. The strip alone scrolls: `scrollIntoView` would scroll the window too, under the Director's pointer (card 532). */
+/** The strip alone scrolls: `scrollIntoView` would scroll the window too, under the Director's pointer. */
 const show = () => {
   const strip = tabs.value, tab = strip?.querySelector<HTMLElement>("[aria-selected=true]");
   if (!strip || !tab) return;

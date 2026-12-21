@@ -1,13 +1,8 @@
 <script setup lang="ts">
-// The steps of a set of questions, drawn wherever a questionnaire is: the questions asked one by one (previous, next, « n / N »), then a recap.
-// The Director composes a draft here: an option, a free text (« Autre… », which is an answer on its own: no option, its own field below it, the caret in it), or an option
-// with its own note (folded until asked, below the option). The text of « Autre » and each option's note are three drafts that never share: choosing moves none. A click on an option ticks it and stays on the question (the bubble, `inline`, still moves on at once); the footer's button moves on (« Suivant », « Récapitulatif » on the last question or when the question was reached from the recap: it is named for where it leads). Nothing leaves before the recap: one `send` carries every answer, once all the questions have
-// one, and the closing word (empty if none) with the files that go with the send (one list, the closing composer's). Once every question asked has an answer, it is read only (`doneLabel`); « Modifier mes réponses »
-// reopens the steps, the only way to send again. `locked`: the questions are read and nothing is answered or sent (a box of a dag that waits for another). The drafts (`v-model:drafts`, those of one container, by question) and the wider contexts
-// unfolded (`v-model:contexts`, keys of `deposit` and question) are the parent's to keep; a question with no draft starts from the answer it
-// already has. Starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it.
-// The options are a list of radios, the advised one tagged « Conseillée » with its reason in its row (the look of a dag's box). Two optional looks, off by default:
-// `column` lists the questions beside the card (numbered, ticked once answered, the current one marked; a click goes to it); `compact` words the way on (« ‹ Précédente », « Suivante · i/N › ») to fit one line; `inline` is the look of the conversation's bubble: no note field and no closing word (the thread's field writes the free text, « Autre… » emits `other` to ask for it).
+// The steps of a questionnaire: the questions one by one, then a recap; nothing leaves before the recap: one `send` carries every answer. The text of « Autre », each option's note and the option are three drafts that never share: choosing moves none.
+// The drafts (`v-model:drafts`) and the wider contexts unfolded (`v-model:contexts`) are the parent's to keep; starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it.
+// `inline` is the look of the conversation's bubble: no note field and no closing word (the thread's field writes the free text, « Autre… » emits `other` to ask for it).
+// `column` lists the questions beside the card; `compact` words the way on to fit one line.
 import type { CardAnswerDraft as Draft } from "../../utils/cardDrafts";
 import type { CardQuestion } from "../../utils/cards";
 
@@ -27,14 +22,12 @@ const unfold = (q: { id: string }, open: boolean) => {
 const step = ref(0);
 const editing = ref(false);
 const closing = ref("");
-const closingFiles = ref<File[]>([]);   // the send's one list of files, carried by the closing word (ADR 0080)
+const closingFiles = ref<File[]>([]);
 // Set when a question is reached from the recap (« Modifier »): once it is answered, the Director goes back to the recap.
 const fromRecap = ref(false);
-// Finished: the questions say every one asked has an answer (never a draft's say).
 const asked = computed(() => every.value.filter((q) => q.asked));
 const finished = computed(() => asked.value.length > 0 && asked.value.every((q) => q.answer));
 const readOnly = computed(() => finished.value && !editing.value);
-// A question with no draft starts from the answer it already has (an answer with no option is a free text); the drafts are dropped to start again from the answers.
 const clear = () => { drafts.value = {}; };
 function restart() {
   step.value = 0;
@@ -56,14 +49,12 @@ function advance() {
   fromRecap.value = false;
 }
 const choose = (id: string, option: string) => { patch(id, { option, other: false }); if (props.inline) advance(); };
-// The three places of a draft are never shared: « Autre » has its text (`free`), each option its note. Choosing moves none of them.
 const typeFree = (id: string, free: string) => patch(id, { free });
 const typeNote = (id: string, option: string, text: string) => patch(id, { notes: { ...draftOf(id).notes, [option]: text } });
 // The notes opened and still empty are the component's alone (a folded note and an empty one are the same to the draft), keyed by question and option.
 const opened = ref(new Set<string>());
 const noteKey = (id: string, option: string) => `${id}\n${option}`;
 const noteShown = (id: string, option: string) => opened.value.has(noteKey(id, option)) || !!draftOf(id).notes[option]?.trim();
-/** The field of a question's draft, to put the caret in once it is drawn. */
 const fields = ref(new Map<string, { focus: () => void }>());
 const aim = (key: string) => nextTick(() => fields.value.get(key)?.focus());
 const bind = (key: string) => (el: unknown) => { if (el) fields.value.set(key, el as { focus: () => void }); else fields.value.delete(key); };
@@ -79,8 +70,7 @@ const edit = (i: number) => { fromRecap.value = true; step.value = i; };
 const state = (id: string) => cardDraftState(draftOf(id));
 const stateLabel = (id: string) => (state(id) === "done" ? t("card.steps.stateDone") : state(id) === "todo" ? t("card.steps.stateTodo") : t("card.steps.unanswered"));
 const answered = (id: string) => state(id) === "done";
-// The questions asked by the draft: one that follows an option (`after`) is there only when that question is asked and the draft chose it
-// (a free « Autre… » chooses none). Progress, recap and send read these alone.
+// A question that follows an option (`after`) is asked only when its option is chosen by the draft (a free « Autre… » chooses none). Progress, recap and send read these alone.
 const steps = computed(() => {
   const shown = new Set<string>();
   for (const q of every.value) {

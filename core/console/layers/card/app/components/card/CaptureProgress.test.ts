@@ -11,7 +11,7 @@ const rows = [
   { pos: 2, key: "card", keyLabel: "La carte", where: "sans axe", state: { pending: false, note: false } },
 ];
 const props = { rows, pos: 1 };
-/** The bar leaves the review's send a slot: a stand-in fills it here (the region that does, with its own test, is FeedbackRegion). */
+/** The bar leaves the review's send a slot: a stand-in fills it here (the real region is FeedbackRegion). */
 const mount = (component: Parameters<typeof mountWith>[0], p: Record<string, unknown> = props) => mountWith(component, p, { finish: () => h("button", { "data-test": "review-finish" }, "Terminer la revue") });
 
 test("the bar says where one is, groups the segments by key, ends on the review, and marks each config's state", async () => {
@@ -74,7 +74,7 @@ test("the list button opens the keys and choosing one emits go to its reference 
   const { find, emitted } = await mount(CaptureProgress, props);
   assert.equal(find("[data-test=card-progress-list]")!.getAttribute("aria-label"), "Liste des clés");
   assert.equal(find("[data-test=card-keys]"), null, "drawn once opened");
-  find("[data-popover]")!.dispatchEvent(new MouseEvent("mouseenter"));   // the stub's popover opens on a pointer entering
+  find("[data-popover]")!.dispatchEvent(new MouseEvent("mouseenter"));
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(find("[data-test=card-keys-row-board]")!.getAttribute("aria-current"), "true");
   click(find("[data-test=card-keys-row-card]"));

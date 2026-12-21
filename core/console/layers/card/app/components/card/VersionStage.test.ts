@@ -16,7 +16,7 @@ test("a version is drawn with its decision's note folded to a line, and no head 
   assert.ok(find("[data-test=card-version-open-1]") === null);
   assert.equal(find("blockquote")!.textContent, "Garde le tri actuel.");
   assert.ok(find("blockquote")!.closest(".clamp"), "the note is in a BaseClamp");
-  assert.equal(find("[data-test=card-version-1] .md li")!.textContent, "un");   // a markdown is shown formatted, once read
+  assert.equal(find("[data-test=card-version-1] .md li")!.textContent, "un");
   assert.ok(find("details") === null && find("summary") === null);
 });
 
@@ -109,7 +109,7 @@ test("a prototype is played in a frame, with its link kept below it to open it a
   const { find, findAll, emitted } = await stage(proto, 1);
   assert.deepEqual([findAll("iframe").length, find("iframe")!.getAttribute("src"), find("iframe")!.getAttribute("sandbox")], [1, "/api/cards/1/artifacts/21", "allow-scripts"]);
   assert.equal(find("figcaption a")!.getAttribute("href"), "/api/cards/1/artifacts/21");
-  assert.deepEqual(emitted.frame?.map(([el, on]) => [el === find("iframe"), on]), [[true, true]]);   // its frame is said to the page
+  assert.deepEqual(emitted.frame?.map(([el, on]) => [el === find("iframe"), on]), [[true, true]]);
   assert.ok((await stage(FRAMING, 2)).find("iframe") === null);
 });
 

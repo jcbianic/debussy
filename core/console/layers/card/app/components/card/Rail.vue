@@ -1,8 +1,6 @@
 <script setup lang="ts">
-// A card's rail, from « where is it? » to the settings: what it is doing or awaits, where it is on its course and what it cost
-// (RailSummary), its split when it is in one (RailSplit, ADR 0069), its description (a fold of four lines, files included), the Director's feedback waiting to be sent (its slot `feedback`: the page draws it, the rail counts it, `pending`, and opens it again whenever one joins it), the conversations: the agents that intervened, the handler first, each one a click from a conversation with the card in its context and unfolding on its sessions (RailAgents), the tuning it was given at its creation, locked (RailTuning, ADR 0115), its figures (CardFigures in rail mode, read when opened): the signal in the fold's head, open by itself when one is out of range, and in it only what is out or the value that sums a section up (cost, targets, time, measure: one fold, as the Metrics tab reads them), what the Director asked for
-// (Demandes), and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
-// (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
+// Section order: where is it, split, description, feedback waiting (`feedback` slot: the page draws it, the rail counts it and opens it whenever one joins), conversations, tuning (locked, ADR 0115), figures (read when opened, open by itself when one is out of range), demands, then the folded settings.
+// Archiving keeps the journal, but the state no longer changes; no move in the facts: the handler moves it (ADR 0065).
 import type { CardCost, CardDetail, CardLinkState, CardWrite } from "../../utils/cards";
 import type { CardTimelineView } from "../../utils/cardTimeline";
 import type { AskBody } from "../../../../../app/utils/ask";
@@ -30,13 +28,13 @@ const ask = ref(emptyAsk());
 const asked = computed(() => askBody(ask.value));
 const askable = computed(() => !!card.value.board && !card.value.archived_at && !!props.detail.type?.artifacts.length);
 function submitAsk() { if (asked.value) emit("demand", asked.value); }
-watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });   // done: empty again; refused: kept, to be corrected
+watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });
 const card = computed(() => props.detail.card);
 const feedbackCount = computed(() => props.pending);
-const feedbackOpen = ref(true);   // the buffer's section, right under « where is it? »: opened again whenever a comment joins it
+const feedbackOpen = ref(true);
 watch(feedbackCount, (n, was) => { if (n > was) feedbackOpen.value = true; });
-const agentsFlag = computed(() => (props.detail.handler?.awaits ? { kind: "awaits" as const, label: t("card.rail.awaitsOne") } : props.unread ? { kind: "new" as const, label: t("card.rail.newMessage") } : undefined));   // what waits, said in the head even folded: the handler awaits the Director, else it spoke unread
-const summaryFlag = computed(() => (cardRailAction(props.detail, props.links, tongue.value)?.decide ? { kind: "awaits" as const, label: t("card.rail.awaitsYou") } : undefined));   // a decision awaits
+const agentsFlag = computed(() => (props.detail.handler?.awaits ? { kind: "awaits" as const, label: t("card.rail.awaitsOne") } : props.unread ? { kind: "new" as const, label: t("card.rail.newMessage") } : undefined));
+const summaryFlag = computed(() => (cardRailAction(props.detail, props.links, tongue.value)?.decide ? { kind: "awaits" as const, label: t("card.rail.awaitsYou") } : undefined));
 const signal = computed(() => cardFigureSignal(props.detail.signal, tongue.value));
 watch(() => props.detail.signal.outside, (out) => { if (out) metricsOpen.value = true; }, { immediate: true });   // a figure out of range opens the fold; folded again by hand, it stays so until another comes
 const facts = computed(() => [

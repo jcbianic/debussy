@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The wood of a clone: a vertical tree, the newest at the top, the trunk in the middle, the branches at work on its left and those at rest on its
-// right, under two headers that count every branch of their side. The wood is SVG (strokes are CSS classes, never an attribute), the leaves are
-// HTML placed by the same coordinates (utils/cardCloneLayout.ts). Presenter: the side, the order and the choice are the brick's, it only draws.
+// The wood is SVG (strokes are CSS classes, never an attribute); the leaves are HTML placed by the same coordinates (utils/cardCloneLayout.ts). Presenter: the side, the order and the choice are the brick's.
 import { cloneWorktree, type CloneBranch, type CloneTree } from "../../utils/cardClone.ts";
 import { cloneLayout, lanePath } from "../../utils/cardCloneLayout.ts";
 import { shortPath } from "../../../../../app/utils/format.ts";
@@ -13,7 +11,6 @@ const tongue = useTongue();
 const layout = computed(() => cloneLayout(props.tree, props.narrow, props.width));
 const lead = (side: "work" | "rest", x: number, y: number) => (side === "work" ? `M${x - 8} ${y} H${layout.value.lRight + 4}` : `M${x + 8} ${y} H${layout.value.rLeft - 4}`);
 const worktree = (b: CloneBranch) => (b.state ? cloneWorktree(b.state, tongue.value) : null);
-/** The colour of a lane: lost when its worktree is gone, bright when a session runs on it, amber when they are all held, else its side's. */
 const laneKind = (b: CloneBranch) =>
   b.state?.missing ? "lost" : b.sessions.some((s) => s.status !== "held") ? "live" : b.sessions.length ? "held" : b.side;
 /** A solid stroke is normalised to one unit so that it can grow (CSS draws it from 0 to 1); a dashed one keeps its pixels. */
@@ -27,7 +24,6 @@ const pick = (name: string) => { emit("select", name); emit("open", name); };
 /** Enter, on the tree, opens the selected branch's panel: the tree's own key (a shortcut would also fire on a link the focus is on). */
 const enter = () => { if (props.selected && chosen.value) emit("open", props.selected); };
 const rootState = computed(() => (props.tree.root ? cloneWorktree(props.tree.root, tongue.value) : null));
-/** The distances and the upstream of a branch, as the leaf says them: ↑ ahead, ↓ behind, then ⊘ deleted, ◌ none or ⇡ not pushed. */
 const inds = (b: CloneBranch) => {
   const o = [
     { test: "clone-ahead", text: `↑${num(b.ahead)}`, tone: "info", title: t("card.clone.ahead", { n: b.ahead }) },

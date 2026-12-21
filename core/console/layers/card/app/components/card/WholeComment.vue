@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// A comment on an artifact as a whole (an image, a video, a prototype's rendering, a link), as a code review draws a comment: the threads already
-// sent, then those that wait in the card's buffer, « En attente », edited and deleted in place (`amend`, `discard`, by their place in the buffer,
-// `index`), then « Commenter l'ensemble », which opens the field (arriving with `seed`, a video's playing time). The comment is emitted (`add`);
-// the buffer is the card's.
+// Threads sent, then those waiting in the card's buffer (`amend`, `discard`), then the field to comment on the whole; `seed` is a video's playing time. The buffer is the card's.
 import type { CardArtifact } from "../../utils/cards";
 import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
@@ -10,7 +7,7 @@ const { shortTime } = useFormat();
 const { t } = useI18n();
 const props = defineProps<{ name: string; who?: Voice; sent?: readonly CardArtifact["comments"][number][]; queued?: readonly (Pick<CardFeedbackItem, "text" | "attached"> & { index: number })[]; seed?: string; opened?: boolean }>();
 const emit = defineEmits<{ add: [text: string, files: File[]]; amend: [index: number, text: string, files?: File[]]; discard: [index: number] }>();
-const open = ref(!!props.opened);   // `opened`: it arrives with its field open, as a quotation asks (card 182)
+const open = ref(!!props.opened);
 function add(text: string, files: File[]) {
   emit("add", text, files);
   open.value = false;

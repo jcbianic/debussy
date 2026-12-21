@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// A card's server (ADR 0097), drawn: a bar (its state, where it listens, how long it has been starting, the way to open it in a tab, and one
-// button that is always at the end) over a frame that says what the state means: what would run (off), the last line of the log
-// (starting), the application's address (up: the application itself, in a sandboxed frame on the other host than the console's), the failure and the end of the log (failed). It reads nothing and
-// launches nothing: the page does, from the events. The state is announced in a polite region, a failure by its notice (an alert).
+// It reads nothing and launches nothing: the page does, from the events. The application runs in a sandboxed frame on another host than the console's. The state is announced in a polite region, a failure by its notice (an alert).
 import type { CardServerState } from "../../utils/cards";
 import { cardServerBadge, cardServerLeft, cardServerStopped } from "../../utils/cardServer.ts";
 
@@ -13,23 +10,20 @@ const state = computed(() => props.server.state);
 const running = computed(() => state.value === "starting" || state.value === "up");
 const label = computed(() => ({ off: t("card.server.state.off"), starting: t("card.server.state.starting"), up: t("card.server.state.up"), failed: t("card.server.state.failed") })[state.value] ?? state.value);
 const action = computed(() => (running.value ? t("card.server.stop") : state.value === "failed" ? t("card.server.retry") : t("card.server.start")));
-/** Where it listens, as the Director's tab reaches it: the host of the address, never the console's own. */
 const where = computed(() => (props.url ? new URL(props.url).host : `127.0.0.1:${props.server.port}`));
 const elapsed = computed(() => Math.min(props.server.within, Math.max(0, Math.floor((props.now - Date.parse(props.server.started_at)) / 1000))));
 const reason = computed(() => (props.server.why === "exit" ? t("card.server.why.exit", { code: props.server.code ?? "?" }) : props.server.why === "timeout" ? t("card.server.why.timeout", { within: props.server.within, port: props.server.port }) : props.server.why === "exposed" ? t("card.server.why.exposed") : props.server.why));
-/** Why it is off, in the Chantier's closed words (the Director's stop, its end of life, a verdict, the archiving, Debussy's stop, a loss). */
 const stoppedKey = computed(() => (state.value === "off" ? cardServerStopped(props.server.why) : null));
 const stopped = computed(() => (stoppedKey.value ? { manual: t("card.server.stopped.manual"), expired: t("card.server.stopped.expired"), verdict: t("card.server.stopped.verdict"), archive: t("card.server.stopped.archive"), stop: t("card.server.stopped.stop"), lost: t("card.server.stopped.lost") }[stoppedKey.value] ?? "" : ""));
-/** The time left before its automatic stop, while it is up: orange at 5 minutes or less. */
+/** Orange at 5 minutes or less. */
 const left = computed(() => (state.value === "up" ? cardServerLeft(props.server.until, props.now) : null));
 const log = computed(() => props.server.tail.join("\n"));
-/** The gap of the folder from the deposit, drawn in every state: it qualifies the folder, not the process. */
+/** The gap of the folder from the deposit is drawn in every state: it qualifies the folder, not the process. */
 const badge = computed(() => cardServerBadge(props.server.drift));
 const drift = computed(() => props.server.drift);
 const n = computed(() => badge.value?.n ?? 0);
 const gapLabel = computed(() => ({ at: t("card.server.drift.at"), ahead: t("card.server.drift.ahead", { n: n.value }), modified: t("card.server.drift.modified", { n: n.value }), elsewhere: t("card.server.drift.elsewhere") })[badge.value?.key ?? "at"] ?? "");
 const gapTitle = computed(() => t("card.server.drift.title", { deposited: drift.value?.deposited ?? "", head: drift.value?.head ?? "" }));
-/** What « Citer » hands the comment on the whole: the reason and the last five lines of the log, indented as a quotation. */
 const quoted = computed(() => t("card.server.quoted", { reason: reason.value, log: props.server.tail.slice(-5).map((l) => `    ${l}`).join("\n") }));
 </script>
 

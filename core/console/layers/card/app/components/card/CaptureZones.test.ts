@@ -6,7 +6,6 @@ import CaptureZones from "./CaptureZones.vue";
 const zone = (x: number, y: number, w = 0.2, h = 0.1) => ({ x, y, w, h });
 const entry = (n: number, state: "sent" | "pending", z = zone(0.1, 0.1), more = {}) => ({ artifact: 22, n, side: "after" as const, state, zone: z, text: `note ${n}`, ...more });
 const props = { side: "after", active: true, zones: [], draft: null, hot: null, empty: false };
-/** A pointer event at a place, the layer's box standing at (100, 50), 400 × 200. */
 const press = (el: Element, type: string, x: number, y: number, pointerId = 1) => {
   const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
   Object.defineProperties(e, { pointerId: { value: pointerId }, pointerType: { value: "mouse" } });

@@ -1,4 +1,3 @@
-// The confirmation of a tidy (card 554, T2): what goes, what the card keeps, what stays whatever happens; Cancel has the focus.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// One annotation waiting in the card's buffer, as the rail draws it: its number (the same in the text), its kind in colour (a comment, validated, invalidated),
-// where it was made (`anchor`: `L5`, `L5–7`, the whole), what it quotes and what it says. The pencil edits it in place (`amend`), the trash drops it (`discard`),
-// both shown on hover. A `strike` (a deletion proposed, magenta) quotes what it would remove, struck: its reason is optional (« Ajouter une raison » opens the same field) and « Annuler » takes it out (`discard`). Hovering the card says so (`hover`, for the text to light its passage) and a click on its anchor goes to the passage (`go`); `focused`
-// says the passage is the one hovered. The `flags` slot says what keeps it from being sent. Presenter: the edit field is its own.
+// One annotation waiting in the buffer, as the rail draws it. A `strike` (a deletion proposed) quotes what it would remove, struck; its reason is optional. The `flags` slot says what keeps it from being sent. Presenter: the edit field is its own.
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{ n: number; anchor: string; text: string; quote?: string; mark?: "conform" | "adjust"; strike?: boolean; files?: readonly string[]; focused?: boolean; sendable?: boolean }>();
@@ -14,7 +11,7 @@ const attached = ref<File[]>([]);
 function edit() { draft.value = props.text; attached.value = []; editing.value = true; }
 function save() {
   const text = draft.value.trim();
-  if (!text && !props.mark && !props.strike) return;   // a mark, a strike may lose all their words
+  if (!text && !props.mark && !props.strike) return;
   emit("amend", text, attached.value.length ? attached.value : undefined);
   editing.value = false;
 }

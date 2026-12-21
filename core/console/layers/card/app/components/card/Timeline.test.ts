@@ -74,7 +74,7 @@ test("the frieze: a phase per state, as long as its time, unfolded when it is th
   ]);
   assert.match(rows[1]!.textContent!, /12 min\s*\$1\.20/);
   assert.notEqual(rows[2]!.getAttribute("data-friction"), null);
-  assert.match(phases[1]!.textContent!, /card-1 Question : Quel tri \?/); // the phase the card is in
+  assert.match(phases[1]!.textContent!, /card-1 Question : Quel tri \?/);
 });
 
 test("a phase without friction that the card left is folded, and a click unfolds it", async () => {

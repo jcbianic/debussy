@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The author of a version, in the rail of its page: who made it, and, when it is a session, the way to talk to it. A Director's or the
-// engine's deposit has nobody to talk to. An archived session is woken by the message, and the section says so once it is known.
+// Who made a version and, when it is a session, the way to talk to it: a Director's or the engine's deposit has nobody to talk to.
 const { t } = useI18n();
 defineProps<{ name: string; kind: string; archived?: boolean }>();
 defineEmits<{ discuss: [] }>();

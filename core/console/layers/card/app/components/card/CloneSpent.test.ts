@@ -1,4 +1,3 @@
-// The "À nettoyer" group, drawn (card 554, T1): its count, two bullets (what may go, what was closed without delivery) and the list on demand.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

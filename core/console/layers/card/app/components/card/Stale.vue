@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The refusal STALE (ADR 0102): a decision was taken on a reading that a line has outdated. One line above the decision's band, no modal: who wrote that line, what, and when (in the
-// reader's zone), since his reading; then that nothing was sent, that his note is kept, and the places he read and the card is at now. The Director reads, then decides again. The page
-// computes nothing: the card said which line passed (`gate`), this draws it.
+// The refusal STALE (ADR 0102): nothing was sent and the Director's note is kept. The page computes nothing: the card said which line passed (`gate`).
 import type { CardRefusal } from "../../utils/cards";
 
 defineProps<{ stale: CardRefusal }>();

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The region of the verdict at a card's foot (ADR 0104 D3; card 560): the band of its decisions and, just above it, the notice of a refusal STALE. It reads the card under the page's own key (`card-<n>`), decides alone and
-// leads to the next card that waits (useCardVerdict); the dashboard that holds it in its `verdict` slot knows nothing of the verdict. `tab` is the view open, for « Ouvrir » on the piece the decision is taken on; the event `tab` opens it.
+// Region (ADR 0104 D3): reads the card under the page's own key, decides alone and leads to the next card that waits (useCardVerdict). The dashboard that holds it in its `verdict` slot knows nothing of the verdict.
 const props = defineProps<{ card: string; tab: string }>();
 const emit = defineEmits<{ tab: [id: string] }>();
 const verdict = useCardVerdict(() => props.card);

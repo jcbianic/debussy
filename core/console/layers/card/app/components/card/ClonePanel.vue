@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The panel of a branch of the clone: what the tree's leaf has no room for. Its worktree (path, copiable, state), its last commit, its distance to
-// the trunk, its upstream, the card that aims at it with its pull request, and the sessions alive on it. Presenter: it reads one `CloneBranch`
-// and decides nothing; the page opens it, closes it and copies (a bottom sheet on a phone, which is the CSS's).
+// What the tree's leaf has no room for; a bottom sheet on a phone, by the CSS. Presenter: the page opens, closes and copies.
 import { cloneWorktree, type CloneBranch } from "../../utils/cardClone.ts";
 
 const props = defineProps<{ branch: CloneBranch; trunk: string; now: number; readAt: string; fetched: string }>();

@@ -1,11 +1,5 @@
 <script setup lang="ts">
-// A dag on a card, in its tab (or on its artifact's page). Two modes, by the box the page holds open (`v-model:box`, empty: none).
-// Navigation: the head (the tab, the version read, the count by state, « L'agent travaille », « Prochaine prête → »), the status line
-// (`aria-live`: the last event, and what became ready between two reads), the follow-up of the last sends, and the DAG in full: both drawings are
-// in the page, the graph (`CardDagMap`) and the list by level (`CardDagList`), and the sheet shows one by the width of the zone. The arrows follow the
-// links, the box chosen taking the focus so that Enter, on its button, enters it (the page's commands, `useCardDagNav`, which holds the box chosen, `v-model:last`, and what is new, `fresh`).
-// A box: the DAG shrunk to a trail with its miniature (`CardDagTrail`), and the box's questions in the rail (`CardDagBox`). The page reads and
-// sends and comments; this draws, and keeps the drafts it is given by box (`v-model:drafts`: a draft stays while its question is the same, see `cardDagReconcile`).
+// Two modes, by the box the page holds open (`v-model:box`). The page reads, sends and comments; this draws, and keeps the drafts it is given by box (`v-model:drafts`: a draft stays while its question is the same, see `cardDagReconcile`).
 import type { CardAnswerDraft, CardBoxDrafts } from "../../utils/cardDrafts";
 import type { CardAnswers } from "../../utils/cards";
 import type { CardFeedbackItem } from "../../utils/cardFeedback";
@@ -24,13 +18,12 @@ const drafts = defineModel<CardBoxDrafts>("drafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 
 const open = computed(() => props.nodes.find((n) => n.id === box.value));
-const last = defineModel<string>("last", { default: "" });   // the box entered last, or chosen by the arrows: the map marks it, and the next ready one is the one after it
+const last = defineModel<string>("last", { default: "" });
 watch(box, (id) => { if (id) last.value = id; }, { immediate: true });
 const enter = (id: string) => { last.value = id; box.value = id; };
-// Entering a box takes the Director to the top of the dag: the trail is where he looks, not under the card's sticky header (the CSS leaves room for it, `scroll-margin-top`).
+// Entering a box takes the Director to the top of the dag: the trail is where they look, not under the sticky header (`scroll-margin-top` leaves room for it).
 watch(box, async (id, was) => { if (id && !was) { await nextTick(); root.value?.scrollIntoView({ block: "start" }); } });
 const root = ref<HTMLElement>();
-// The box the arrows chose takes the focus, in the graph and in the list (the one the sheet hides has none to give); Enter on it enters, as a click does.
 watch(last, async (id) => {
   if (box.value) return;
   await nextTick();
@@ -46,7 +39,6 @@ const counts = computed(() => cardDagCounts(props.tally, tongue.value));
 const next = computed(() => cardDagReady(props.nodes, last.value, 1));
 const nextLabel = computed(() => (next.value ? t("card.dag.nextReadyGo") : props.nodes.every((n) => n.state === "done") ? t("card.dag.allDone") : t("card.dag.nothingReady")));
 
-// The drafts of a box follow its questions: read again, the dag loses those of a question that was rewritten.
 watch(() => props.nodes, () => {
   const kept = cardDagReconcile(drafts.value, props.type, props.nodes);
   if (JSON.stringify(kept) !== JSON.stringify(drafts.value)) drafts.value = kept;
@@ -57,7 +49,6 @@ function keep(d: Record<string, CardAnswerDraft>) {
   drafts.value = now ? { ...rest, [keyOf(box.value)]: now } : rest;
 }
 
-// The status line: a send just made, or the version just read, and the boxes that became ready.
 const event = ref<"" | "sent" | "version">("");
 const pending = ref("");   // the box being sent: told once a read shows it sent
 const ready = ref<string[]>([]);

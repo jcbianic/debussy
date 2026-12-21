@@ -40,9 +40,9 @@ test("Replay runs the card in 22 s from the start, then comes back to live; Paus
   const tick = clock();
   const { find, emitted, set } = await mount(RelationsReplay, { relations: staircase(), at: null, end });
   (find("[data-test=replay-play]") as HTMLElement).click();
-  tick.frame(1000);                 // the first frame sets the origin
+  tick.frame(1000);
   assert.equal(last(emitted), start);
-  tick.frame(1000 + 11000);         // half of 22 s
+  tick.frame(1000 + 11000);
   assert.equal(last(emitted), start + (end - start) / 2);
   await set({ at: last(emitted) });
   assert.equal(find("[data-test=replay-play]")!.textContent!.trim(), "❚❚ Pause");
@@ -52,7 +52,7 @@ test("Replay runs the card in 22 s from the start, then comes back to live; Paus
   assert.equal(tick.waiting(), 0, "paused: no frame waits");
   assert.equal(emitted["update:at"]!.length, n);
   assert.equal(find("[data-test=replay-play]")!.textContent!.trim(), "▶ Lire");
-  (find("[data-test=replay-play]") as HTMLElement).click();   // Lire: from where it stood
+  (find("[data-test=replay-play]") as HTMLElement).click();
   tick.frame(50000);
   tick.frame(50000 + 11000);
   assert.equal(last(emitted), null, "the end is live again");

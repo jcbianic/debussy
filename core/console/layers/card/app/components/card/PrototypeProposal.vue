@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// What a prototype proposes to write, put to the Director before anything is written: the text, and two ways out. It draws; the page sends.
 const { t } = useI18n();
 defineProps<{ text: string; busy?: boolean }>();
 const emit = defineEmits<{ send: []; ignore: [] }>();

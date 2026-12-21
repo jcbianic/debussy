@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// A card's page under its header: what is asked; its course as a rail in the left column (« À toi », its stages, its decisions), in focus and out of it; beside it, the bar of the artifacts (the pieces of the stage chosen in the rail, then the Diff, the Metrics, the Contract, the Échange, the Journal and the Timeline) above the view open (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the measure, or the journal, or the journal told as time);
-// and, held at its foot, what it awaits: the answer first (one line), then the decisions, and a line that leads to the questions of its handler that
-// wait (CardWaiting; the questions are bubbles of the conversation, CardTalkAsks, where the field answers them; a questionnaire's questions are in its tab).
-// The page reads and acts; this draws and asks.
+// The page reads and acts; this draws and asks. The rail, the bar of the artifacts and the view open sit under the header; what the card awaits is held at the foot.
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../../utils/cardRelations";
 import type { CardRailGesture } from "../../utils/cardCourse";
 import type { CardDagFreshness } from "../../utils/dag";
@@ -24,21 +21,19 @@ const props = defineProps<{
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; review?: CardReview; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
-  asking?: { type: string; busy: boolean; failure: string };   // the gesture of the rail awaited or refused (536)
+  asking?: { type: string; busy: boolean; failure: string };
 }>();
 const who = defineModel<JournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
-const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
+const dagLast = defineModel<string>("dagLast", { default: "" });
 const box = defineModel<string>("box", { default: "" });
-const view = defineModel<CardTextView>("view", { default: "formatted" });   // Formaté, Source or Changements of the texts of the version shown: the page holds it, in the address (`?view=`)
-// The party whose conversation is joined from the star (its key; null: none): the page holds it.
+const view = defineModel<CardTextView>("view", { default: "formatted" });
 const joined = defineModel<string | null>("joined", { default: null });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 const emit = defineEmits<{ rail: [gesture: CardRailGesture]; want: [parties: string[]]; tab: [id: string]; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: [] }>();
-// What the talk tab must keep while another tab is open: the replay's time, the ring unfolded and the pill chosen in it (CardTalk).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const pair = defineModel<string | null>("pair", { default: null });
 const centreName = defineModel<string>("centre", { default: "" });
@@ -46,25 +41,19 @@ const at = ref<number | null>(null);
 const unfolded = ref<CardRingOpen | null>(null);
 const pill = ref<string | null>(null);
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
-/** « N PR » when each link read is a pull request, else « N liens »: one per address. */
 const linksHead = computed(() => {
   const items = shelf.value ? cardLinkItems(shelf.value) : [];
   return items.length && items.every((d) => props.links?.[d.id]?.kind === "pull") ? t("card.dash.pulls", { n: items.length }) : t("card.versions.links", { n: items.length });
 });
-/** The dag of the open tab: the last deposit of its last version, which holds the boxes as they are now. */
 const dag = computed(() => shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1) : undefined);
 // While an answer is awaited the verdict is held back: the Director chooses first.
 const expected = computed(() => cardAnswerAwaited(props.detail.groups));
-/** A box of the dag is open: the page is the answer being given, so the foot does not ask for it again. */
 const inBox = computed(() => !!dag.value && !!box.value);
-/** The line at the foot that leads to a question that waits: not on the conversation, where the question is a bubble and the field answers it. */
 const refer = computed(() => props.detail.waiting.some((l) => l.answerable.length) && !(props.tab === CARD_TALK_TAB && talkView.value === "chat"));
-/** The stage chosen in the rail (E2): that of the piece open at the load, else the stage the card is in; a click on a stage shows its pieces and opens the first (unless the piece open is one of them); `[` and `]` to a piece of another
- *  stage move the choice; a tool keeps it; another card starts again. */
+/** The stage chosen in the rail: that of the piece open at the load, else the stage the card is in. `[` and `]` to a piece of another stage move the choice; a tool keeps it; another card starts again. */
 const stage = ref(cardStageChoice(props.detail, props.tab));
 watch(() => props.detail.card.id, () => { stage.value = cardStageChoice(props.detail, props.tab); });
 watch(() => props.tab, (to) => { const own = cardStageOf(props.detail, to); if (own) stage.value = own; });
-/** The open view has its tab in the bar (a piece of the stage chosen, or a tool): the panel is named by it; else, a piece of another stage, it names itself. */
 const named = computed(() => props.tab !== CARD_TALK_TAB && (tools.value.includes(props.tab) || cardArtifactBar(props.detail, props.tab, stage.value).groups.some((g) => g.tabs.some((x) => x.tab === props.tab))));
 function chooseStage(to: string) {
   stage.value = to;
@@ -73,7 +62,6 @@ function chooseStage(to: string) {
   const first = bar.groups.find((g) => g.stage)?.tabs[0];
   if (first) emit("tab", first.tab);
 }
-/** The card's own views, after the pieces in the bar: what they count is theirs (the files of the Diff, the lines of the Journal, the metrics measured, the criteria of the contract). The Diff, which belongs to no stage, leads them. */
 const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
   [CARD_DIFF_TAB]: { icon: "i-lucide-file-diff", label: tk("card.tabs.diff") },
   [CARD_METRICS_TAB]: { icon: "i-lucide-chart-no-axes-column", label: tk("card.tabs.metrics") }, [CARD_CONTRACT_TAB]: { icon: "i-lucide-list-checks", label: tk("card.tabs.contract") },
@@ -81,11 +69,11 @@ const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
 };
 const tools = computed(() => [CARD_DIFF_TAB, CARD_METRICS_TAB, ...(props.detail.contract ? [CARD_CONTRACT_TAB] : []), CARD_JOURNAL_TAB, CARD_TIMELINE_TAB]);
 const count = (tab: string) => (tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : tab === CARD_CONTRACT_TAB ? props.detail.contract?.criteria ?? null : null);
-// The tab clicked stays under the pointer (card 532): the page changes its geometry with the tab (the rail, the bar), so the click's place is noted, and once the tab has changed the window is
-// scrolled by the gap to the element clicked, measured again (or, if the change replaced it, the element of that tab that is drawn). A tab changed with no click (keys, the address) moves nothing.
+// The tab clicked stays under the pointer: the page changes its geometry with the tab (the rail, the bar), so the click's place is noted and, once the tab has changed, the window is scrolled by the gap to the element clicked, measured again.
+// A tab changed with no click (keys, the address) moves nothing.
 const dash = ref<HTMLElement | null>(null);
 let clicked: { tab: string; top: number; el: Element } | null = null;
-let forgetting: ReturnType<typeof setTimeout> | undefined;   // a click that no tab change follows within 2 s is no longer the one that moved the page
+let forgetting: ReturnType<typeof setTimeout> | undefined;
 const note = (e: MouseEvent) => {
   const el = (e.target as Element | null)?.closest?.("[data-tab]");
   clicked = el && el.getAttribute("data-tab") !== props.tab ? { tab: el.getAttribute("data-tab")!, top: el.getBoundingClientRect().top, el } : null;
@@ -96,7 +84,6 @@ watch(() => props.tab, (tab) => {
   const from = clicked;
   clicked = null;
   if (!from || from.tab !== tab) return;
-  // the element clicked, if it is still in the page and drawn; else (the change replaced it) the one of that tab that is drawn
   const el = from.el.isConnected && from.el.getClientRects().length ? from.el : [...(dash.value?.querySelectorAll<HTMLElement>(`[data-tab="${CSS.escape(tab)}"]`) ?? [])].find((x) => x.getClientRects().length);
   const gap = el ? el.getBoundingClientRect().top - from.top : 0;
   if (gap) window.scrollBy(0, gap);
@@ -108,12 +95,10 @@ onBeforeUnmount(() => clearTimeout(forgetting));
   <div ref="dash" class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true" @click.capture="note">
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
-      <!-- The one rail, in focus and out of it: « À toi », the stages, the decisions. -->
       <CardCourse :detail="detail" :stage="stage" :tab="tab" :asking="asking" @stage="chooseStage" @tab="(to) => emit('tab', to)" @ask="(type) => emit('rail', { ask: type })" @require="(type, step) => emit('rail', { require: type, step })" @dismiss="emit('rail', { dismiss: true })">
         <template v-if="$slots['for-you']" #head><slot name="for-you" /></template>
       </CardCourse>
       <div class="card-main">
-      <!-- The bar of the artifacts, above the panel in both modes, not in it (the panel is the tabpanel its tabs name): the pieces, then the card's own views. The page puts « Revue N » and « Déplier » in `bar-end`. -->
       <CardArtifactBar :detail="detail" :tab="tab" :stage="stage" :tools="tools" @tab="(to) => emit('tab', to)">
         <template #tools="slot">
           <span class="card-artifact-bar__sep" role="presentation" />

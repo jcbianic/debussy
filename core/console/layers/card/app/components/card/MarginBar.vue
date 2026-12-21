@@ -1,11 +1,9 @@
 <script setup lang="ts">
-// The bar of the margin, « Fil k sur N ‹ › » (card 543): where the Formatted view's threads are read from, one at a time. It only shows the thread now current (`current`, 0-based, -1
-// before the first) among `count`, and says `step` (±1) when ‹ or › is clicked; what a step does (bring the passage up, pulse it) is the text's. The tooltips read the keys the console
-// gives `thread.next` / `thread.prev`, read only.
+// It only shows the thread now current (`current`, 0-based, -1 before the first) among `count`, and says `step` (±1); what a step does is the text's.
 defineProps<{ current: number; count: number }>();
 const emit = defineEmits<{ step: [by: 1 | -1] }>();
 const { t } = useI18n();
-const keyboard = useKeyboard();   // in setup: a computed read on the server has no instance, and inject gives nothing
+const keyboard = useKeyboard();   // read in setup: a computed read on the server has no instance, and inject gives nothing
 const prevKeys = computed(() => commandKbds(keyboard.bound.value, "thread.prev").join(" "));
 const nextKeys = computed(() => commandKbds(keyboard.bound.value, "thread.next").join(" "));
 const tip = (label: string, keys: string) => (keys ? `${label} (${keys})` : label);

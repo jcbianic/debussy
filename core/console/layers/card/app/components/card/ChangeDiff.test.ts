@@ -67,11 +67,11 @@ test("a single line is emitted with no end_line", async () => {
 test("a shift-click that cannot make a range (other side, a hole) is a plain click", async () => {
   const { findAll, unmount } = await mount(ChangeDiff, { file: FILE });
   await click(plus(findAll, 3));
-  await click(plus(findAll, 2), true);   // a removed line: the other side
+  await click(plus(findAll, 2), true);
   assert.deepEqual(marked(findAll), [2], "the field moved to that line alone");
-  await click(plus(findAll, 6), true);   // new 9 from old 5: not the same side as the last « + »
+  await click(plus(findAll, 6), true);
   assert.deepEqual(marked(findAll), [6]);
-  await click(plus(findAll, 7), true);   // new 11 from new 9: the 10 is missing
+  await click(plus(findAll, 7), true);
   assert.deepEqual(marked(findAll), [7]);
   unmount();
 });
@@ -113,11 +113,11 @@ test("a drag that crosses a removed line or a hole keeps its last valid range", 
   const { findAll, unmount } = await mount(ChangeDiff, { file: FILE });
   await pointer(plus(findAll, 3), "pointerdown");
   await pointer(rowsOf(findAll)[4]!, "pointerover");
-  await pointer(rowsOf(findAll)[2]!, "pointerover");   // removed line, other side
+  await pointer(rowsOf(findAll)[2]!, "pointerover");
   assert.deepEqual(marked(findAll), [3, 4]);
-  await pointer(rowsOf(findAll)[7]!, "pointerover");   // new 11: the 10 is missing
+  await pointer(rowsOf(findAll)[7]!, "pointerover");
   assert.deepEqual(marked(findAll), [3, 4]);
-  await pointer(rowsOf(findAll)[5]!, "pointerover");   // back on a valid line: the range goes on
+  await pointer(rowsOf(findAll)[5]!, "pointerover");
   assert.deepEqual(marked(findAll), [3, 4, 5]);
   await pointer(rowsOf(findAll)[5]!, "pointerup");
   assert.equal(composerAfter(findAll), 5);
@@ -215,7 +215,7 @@ test("another file starts from nothing", async () => {
   await set({ file: { ...FILE, path: "autre.py" } });
   assert.deepEqual(marked(findAll), []);
   assert.equal(findAll("[data-test=card-composer]").length, 0);
-  await click(plus(findAll, 3), true);   // the last « + » of the other file does not count
+  await click(plus(findAll, 3), true);
   assert.deepEqual(marked(findAll), [3]);
   unmount();
 });

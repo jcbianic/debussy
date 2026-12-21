@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The picture of a dag on a narrow screen, neutral like `CardDagMap`: the strip of marks, then the boxes by level (« Niveau n · d'abord »), a line
-// each, full width, that says in plain words what the box needs (« après : Périmètre, Données »). Each line is a button of 44 px at least.
+// The picture of a dag on a narrow screen, neutral like `CardDagMap`. Each line is a button of 44 px at least.
 import type { CardDagBoxView } from "../../utils/dag";
 
 const { t } = useI18n();

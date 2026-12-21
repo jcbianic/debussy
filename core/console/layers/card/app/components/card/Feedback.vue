@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// A card's feedback buffer, its review in waiting: what the Director commented on its artifacts and has not sent, one numbered card (CardFeedbackNote) per item, in the order of the
-// text (`numbers`: the latest version first, then by line), grouped by artifact version; each card says where it was made (the lines, a box, the whole), marked when its version is not the latest,
-// its file pruned, its artifact gone (these two are not sent) or its files lost. A click on a card's anchor opens it there (`open`); hovering a card lights its passage and the passage's items light the card
-// (`focus`, the item's place in the buffer). Edited and deleted in place (`amend`, `discard`). At its foot, the `finish` slot, drawn only once something waits (the
-// empty buffer says how to fill it): whoever knows the card puts « Terminer la revue (n) » there (CardFeedbackRegion). Nothing is sent by itself.
+// The card's feedback buffer: one numbered note per item, in the order of the text (the latest version first, then by line). Nothing is sent by itself; the `finish` slot is drawn only once something waits, and whoever knows the card puts « Terminer la revue (n) » there (CardFeedbackRegion).
 import type { CardFeedbackGroup, CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 
@@ -13,7 +9,6 @@ const props = defineProps<{ groups: readonly CardFeedbackGroup[]; numbers?: read
 const emit = defineEmits<{ discard: [index: number]; amend: [index: number, text: string, files?: File[]]; open: [group: CardFeedbackGroup, item: CardFeedbackItem, index: number]; focus: [index: number | null] }>();
 const total = computed(() => props.groups.reduce((n, g) => n + g.rows.length, 0));
 const numberOf = (index: number) => props.numbers?.[index] ?? index + 1;
-/** The groups in the order of the text: each one's rows by number, the groups by their first. */
 const ordered = computed(() => props.groups.map((g) => ({ ...g, rows: [...g.rows].sort((a, b) => numberOf(a.index) - numberOf(b.index)) })).sort((a, b) => numberOf(a.rows[0]!.index) - numberOf(b.rows[0]!.index)));
 const flagText = (mark: string, g: CardFeedbackGroup) => (mark === "newer" ? t("card.feedback.newer", { n: g.version }) : tongue.value.label(CARD_FEEDBACK_FLAGS[mark]!));
 const where = (item: CardFeedbackItem) => cardFeedbackWhere(item, tongue.value);

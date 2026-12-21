@@ -1,5 +1,3 @@
-// The Clone tab's region on the fake gateway (card 476, ADR 0104 D3): it reads the board's clone itself (the repository and the search from the
-// address), draws it under the board's header, and gives the clone's commands only while it is mounted.
 import { defineComponent, h, Suspense } from "vue";
 import { test } from "node:test";
 import assert from "node:assert/strict";

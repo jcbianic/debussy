@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The spent group of a clone (card 554, *à nettoyer*): the worktrees of finished cards. Its count, two bullets (what may go, what was closed
-// without delivery) and the list on demand: branch, card, path, and why it stays when it does. Presenter: the brick chose the branches and said
-// why one stays (`stays`); nothing is computed here but the cut of the list.
+// Worktrees of finished cards. Presenter: the brick said why one stays (`stays`); nothing is computed here but the cut of the list.
 import { SPENT_LIST_LIMIT, type CloneBranch } from "../../utils/cardClone.ts";
 import { shortPath } from "../../../../../app/utils/format.ts";
 import type { Schemas } from "~/utils/gateway.gen";

@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// The versions of a type as a row of chips, the newest on the left: a number, a short time, a dot for what is said of the version (a
-// decision taken, or awaited), the number of items of the review waiting on it (`pending`, by version) and « nouvelle » on a version that arrived while reading, else « dernière » on the newest. The one shown is the one selected; a click, or the arrows in the row,
-// choose another (→ the older neighbour, ← the newer, Home the newest, End the oldest: no wrap, the focus follows). It knows nothing of the address: it says which version is asked for.
-// With many versions the row scrolls sideways (never wraps), keeps the shown chip in view, and shows a chevron on each side where chips are left to see: it scrolls
-// by one width and changes nothing else. The vertical wheel is not taken: it scrolls the page. What is said of the version shown (the `aside` slot: who, the decision, a way to its page...) sits to the right of the strip, held to its width, out of what scrolls.
+// It knows nothing of the address: it says which version is asked for. The row scrolls sideways (never wraps) by one width and changes nothing else; the vertical wheel is not taken, it scrolls the page. The `aside` slot sits right of the strip, held to its width, out of what scrolls.
 import type { CardShelf } from "../../utils/cards";
 import type { ScrollEdges } from "~/utils/scroll";
 

@@ -158,7 +158,7 @@ test("with several pull requests each is a link that keeps the address's query a
   assert.equal(links[0]!.getAttribute("title"), "#412 · Le tri · fusionnée");
   assert.deepEqual(links.map((a) => a.querySelector("[data-state]")!.getAttribute("data-state")), ["merged", "closed", "open"]);
   assert.equal(find("[data-test=card-repo-pulls] [role=group]")!.getAttribute("aria-label"), "PR lue dans acme/app");
-  const out = find("[data-test=card-repo-pull]")!;   // the link to GitHub is the one of the pull read
+  const out = find("[data-test=card-repo-pull]")!;
   assert.equal(out.getAttribute("href"), PULLS[2]!.url);
   assert.equal(out.getAttribute("aria-label"), "Ouvrir la PR #421 sur GitHub");
   nuxt.route.query = {};
@@ -186,7 +186,7 @@ test("beyond four pull requests the selector is a menu: its button says the one 
   assert.match(button.textContent!, /Le tri, ter/);
   assert.equal(button.querySelector("[data-state]")!.getAttribute("data-state"), "open");
   assert.equal(button.getAttribute("aria-label"), "PR lue dans acme/app : #421, ouverte. Choisir une autre PR");
-  assert.equal(find("[data-test=card-repo-pull]")!.getAttribute("href"), FIVE[4]!.url);   // the link to GitHub stays
+  assert.equal(find("[data-test=card-repo-pull]")!.getAttribute("href"), FIVE[4]!.url);
 });
 
 test("four pull requests stay a group of options, not a menu", async () => {

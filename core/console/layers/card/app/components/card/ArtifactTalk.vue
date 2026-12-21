@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The conversation with the author of a version, in a panel opened from the rail of its page: the Session layer's region reads its session and writes to it, and the
-// field begins with `prefill`, the artifact it is about (nothing goes before the Director sends it; what they wrote is kept, even if the panel is closed).
+// Nothing goes before the Director sends; what they wrote is kept, even if the panel is closed.
 const { t } = useI18n();
 defineProps<{ name: string; session: string; prefill: string }>();
 const open = defineModel<boolean>("open", { required: true });

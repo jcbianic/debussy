@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A stacked bar and its legend: a part a width (`grow`), a title on each, the figure of each beside its name. The shape of the cost's
-// and of the time's; the parts are told by the caller, which adds nothing up here.
 defineProps<{ parts: { part: string; label: string; value: string; grow: number; title: string }[]; aria: string; name: string }>();
 </script>
 

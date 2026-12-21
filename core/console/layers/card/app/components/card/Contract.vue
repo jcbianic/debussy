@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A card's contract as a matrix: a row per criterion (its identifier and its title, in the order of its framing), a column per proof (Test, Capture, Structure). A proof the framing
-// promises is an empty cell with the icon and the word of its state (« promis » before the verdict); one it does not promise is a dash, no word. It draws the view it is given and computes nothing (card.contract did).
+// A proof the framing promises is an empty cell with the icon and the word of its state; one it does not promise is a dash. It draws the view it is given and computes nothing.
 import type { CardContract } from "../../utils/cards";
 
 const props = defineProps<{ contract: CardContract; card: string }>();

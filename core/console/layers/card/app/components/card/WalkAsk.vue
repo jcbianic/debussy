@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The panel of a question put from the walkthrough (card 548): a slide-over without a veil, so that the step stays readable beside it. Its head says who is asked (`agents`, a native select of
-// name and role; the choice is `agent`) and whether the choice is kept for the next questions; its body is the conversation of that agent about the card, which the Session layer's region reads
-// and writes to (one region per agent, remounted when the choice changes, so that its draft and its prefill are the same agent's; `send` is the owner's route: the card's `converse`); `prefill` is the address the field begins with. Presents only: the region acts.
+// A slide-over without a veil, so that the step stays readable beside it. One region per agent, remounted when the choice changes, so that its draft and its prefill are the same agent's; `send` is the owner's route (the card's `converse`). Presents only: the region acts.
 const { t } = useI18n();
 const props = defineProps<{ card: string; agents: readonly { id: string; name: string; title: string }[]; agent: string; kept: boolean; session: string; prefill: string; send: (text: string) => Promise<unknown> }>();
 const open = defineModel<boolean>("open", { required: true });

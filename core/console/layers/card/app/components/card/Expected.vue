@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The answer a card awaits, in one line at the foot of its page, where its decisions are held back until it is given: the card's
-// board, its number, its state, then which artifact asks and how many questions are open, and a button that opens it. No decision, no
-// note: the Director chooses first, and the verdict comes after. The page computes what is open; this draws it and asks to open it.
+// The answer a card awaits, in one line at the foot of its page, where its decisions are held back until it is given: the Director chooses first.
 import type { CardShelf, CardView } from "../../utils/cards";
 
 const { t } = useI18n();

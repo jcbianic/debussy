@@ -15,8 +15,7 @@ test("the button is there only when the repository has a merge to offer", async 
   assert.equal(find("[data-test=card-merge]"), null);
 });
 
-// The popover is the stand-in of test/stubs.mjs: its content always drawn, `data-open` its state, a pointer entering it the request to open. Esc and the focus on the first
-// button are reka-ui's own (the real popover); here the confirmation's content and what each of its buttons emits are proved.
+// The popover is the stand-in of test/stubs.mjs: its content always drawn, `data-open` its state, a pointer entering it the request to open. Esc and the focus on the first button are reka-ui's own: here the confirmation's content and what each of its buttons emits are proved.
 const popover = (find: (s: string) => Element | null) => find("[data-popover]")!;
 const ask = async (find: (s: string) => Element | null) => { popover(find).dispatchEvent(new MouseEvent("mouseenter")); await nextTick(); };
 
@@ -30,7 +29,7 @@ test("the confirmation says #N · title, the base and the command of the board i
   assert.match(pop.textContent!, /Bouton Fusionner/);
   assert.match(pop.textContent!, /Vers main/);
   assert.match(pop.querySelector("code")!.textContent!, /gh pr merge https:\/\/github\.com\/acme\/app\/pull\/18 --squash/);
-  assert.equal(pop.querySelector("button")!.getAttribute("data-test"), "card-merge-go");   // the first thing to focus
+  assert.equal(pop.querySelector("button")!.getAttribute("data-test"), "card-merge-go");
   (find("[data-test=card-merge-go]") as HTMLButtonElement).click();
   await nextTick();
   assert.deepEqual(emitted.merge, [[]]);

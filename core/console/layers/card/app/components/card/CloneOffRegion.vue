@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The region of a clone's off-circuit group (ADR 0104 D3): it reads the clone by the page's own key (useCardClone: one timer), draws the group
-// before the tree, arms a card from a branch's pull request and reads again. The page gives it its board, repository and filter, nothing else.
+// Region (ADR 0104 D3): reads the clone by the page's own key (useCardClone: one timer).
 const props = defineProps<{ board: string; repository: string; query: string }>();
 const el = ref<HTMLElement>();
 const now = useNow();

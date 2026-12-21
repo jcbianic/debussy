@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// What a card's branch changed, in two columns: its files stacked on the left by repository, each under its head (`CardChangeRepo`: what was
-// compared, and what is missing), the diff of the open file on the right. Nothing read yet says so, and so does a failed read; a card on no board has
-// no repository to read. The handler holds the open file (`selected`) and how the files are read (`reading`: their groups, the grouping, the filter, and the row the open file is asked to bring to the screen, `focus`); this
-// draws them, the total, the selector and the filter above, and emits `select`, `act` (what the reading is asked) and `reread`. With no `reading`, the files
-// are grouped by module, unfiltered.
+// A card's branch changes in two columns: the files by repository, the open file's diff. The handler holds the open file (`selected`) and how the files are read (`reading`); this draws them.
 import type { CardDiffBy, CardDiffContents } from "../../utils/cardDiffContents";
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import { cardPullWord, type CardChange, type CardDiffSource, type CardReviewComment } from "../../utils/cards.ts";
@@ -16,16 +12,13 @@ const contents = computed(() => props.reading?.contents ?? cardDiffContents(prop
 const by = computed(() => props.reading?.by ?? "module");
 const filter = computed(() => props.reading?.filter ?? "");
 const open = computed(() => props.selected ?? contents.value.order[0]?.change ?? props.files?.[0] ?? null);
-/** The next unseen file after the open one, in the order shown: what the foot of the diff names. */
 const next = computed(() => (open.value ? cardDiffMove(contents.value, { open: open.value }, { unseen: true }).to : null));
 const isSeen = computed(() => !!open.value && contents.value.every.some((e) => e.change === open.value && e.seen));
-/** The open file's rank among those shown (−1: hidden by the filter or folded away), over how many are. */
 const rank = computed(() => ({ at: contents.value.order.findIndex((e) => e.change === open.value), of: contents.value.order.length }));
 const BY_LABEL = { module: tk("card.changes.byModule"), nature: tk("card.changes.byNature"), folder: tk("card.changes.byFolder") };
 const options = computed(() => CARD_DIFF_BY.map((id) => ({ id, label: label(BY_LABEL[id]) })));
 const shut = ref(false);   // under 1100 px the list folds under its head; wider, it is always open
 const nothing = computed(() => !!filter.value.trim() && !contents.value.sections.some((x) => x.groups.length));
-/** Each repository with a selector and the pull request it was read on: what the folded head keeps in view (card 319). */
 const pulled = computed(() => (props.sources ?? []).flatMap((x) => { const p = x.pulls.find((y) => y.read); return p ? [{ key: x.repository, name: x.repository_name || t("card.changes.instance"), pull: p, state: cardPullWord(p.state, t) }] : []; }));
 const lacking = computed(() => contents.value.sections.some((x) => x.source.missing));
 </script>

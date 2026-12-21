@@ -61,7 +61,6 @@ test("the signal heads the figures with the brick's count, and the attention ton
   assert.equal(find("[data-test=figures-signal]"), null);
 });
 
-// ── rail mode (T5b): the same readings, only what is out of range, and the value that sums a section up when nothing is
 const out = (metric: string) => ({ [metric]: { state: "out", reads: "value", head: 40, out: true, delta: 12, side: "high", source: "usual", usual: { low: 1, high: 28, n: 9 } } });
 const inRange = { state: "in", reads: "value", head: 3, out: false, delta: 0, side: "high", source: "usual", usual: { low: 1, high: 28, n: 9 } };
 const ranged = Object.fromEntries(METRICS.map((m) => [m, inRange]));
@@ -119,7 +118,6 @@ test("the cost is a bar as wide as each part's cost, the models in a line, and t
   assert.match(find("[data-section=cost] .rail-legend")!.textContent!, /Handler\s*\$6\.00/);
 });
 
-// ── the review's blockers (card 263, review 2)
 
 test("rail: « Toutes dans la plage » is the brick's word: not said for eight absent readings, nor for readings without a range, nor for no figure tracked", async () => {
   const absent = detail({ signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 } } as never);
