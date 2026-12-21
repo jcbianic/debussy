@@ -14,14 +14,13 @@ const node = (id: string, state: string, level: number, needs: string[] = [], mo
   id, label: id.toUpperCase(), needs, unblocks: [], context: "", level, state, questions: state === "dashed" ? [] : [q(`${id}1`), q(`${id}2`)],
   prints: { [`${id}1`]: "p1", [`${id}2`]: "p2" }, comments: [], progress: "", taken: 0, ...more,
 });
-// a → b, c → d (a diamond), and e dashed after d
 const DAG = [node("a", "done", 0), node("b", "ready", 1, ["a"]), node("c", "ready", 1, ["a"]), node("d", "blocked", 2, ["b", "c"]), node("e", "dashed", 3, ["d"])];
 
 test("the levels run left to right at the desk and top to bottom when narrower, each box centred on the boxes it needs", () => {
   const h = cardDagLayout(DAG, "h");
   assert.deepEqual([h.pos.a!.x, h.pos.b!.x, h.pos.d!.x], [18, 18 + 276, 18 + 2 * 276]);
-  assert.equal(h.pos.b!.y < h.pos.c!.y, true);   // the file's order within a level
-  assert.equal(h.pos.a!.y, (h.pos.b!.y + h.pos.c!.y) / 2);   // a lone box sits among the two of its neighbours
+  assert.equal(h.pos.b!.y < h.pos.c!.y, true);
+  assert.equal(h.pos.a!.y, (h.pos.b!.y + h.pos.c!.y) / 2);
   assert.deepEqual([h.W, h.Ht], [222, 104]);
   const v = cardDagLayout(DAG, "v");
   assert.deepEqual([v.pos.a!.y, v.pos.b!.y, v.pos.d!.y], [18, 18 + 154, 18 + 2 * 154]);
@@ -38,7 +37,7 @@ test("the miniature is the same drawing at a small scale", () => {
 test("a level is ordered by the middle of the boxes its boxes need, so that links do not cross", () => {
   const two = [node("a", "done", 0), node("b", "done", 0), node("x", "ready", 1, ["b"]), node("y", "ready", 1, ["a"])];
   const { pos } = cardDagLayout(two, "h");
-  assert.equal(pos.y!.y < pos.x!.y, true);   // y follows a, which is above b
+  assert.equal(pos.y!.y < pos.x!.y, true);
 });
 
 test("a link goes from a box to the one that needs it: curved, dashed towards a dashed box, tinted when its need is done", () => {
@@ -57,8 +56,8 @@ test("the next ready box follows the file's order and comes back round; the prev
   assert.equal(cardDagReady(DAG, "b", -1), "c");
   assert.equal(cardDagReady(DAG, "a", 1), "b");
   assert.equal(cardDagReady([node("a", "done", 0)], "a", 1), undefined);
-  assert.equal(cardDagReady([node("a", "ready", 0)], "a", 1), undefined);   // only itself
-  assert.equal(cardDagReady([node("a", "reopened", 0)], "", 1), "a");   // a reopened box waits for the Director as a ready one does
+  assert.equal(cardDagReady([node("a", "ready", 0)], "a", 1), undefined);
+  assert.equal(cardDagReady([node("a", "reopened", 0)], "", 1), "a");
 });
 
 test("the count says each state present, in words, in a fixed order", () => {
@@ -73,7 +72,7 @@ test("a box's line below says what it is waiting for, in the words of the framin
   assert.equal(cardDagSub(DAG[3]!, DAG, 0, ZONE, FR_TONGUE), "2 questions · après : B, C");
   assert.equal(cardDagSub(DAG[4]!, DAG, 0, ZONE, FR_TONGUE), "après : D");
   assert.equal(cardDagSub(node("z", "dashed", 0), DAG, 0, ZONE, FR_TONGUE), "L'agent va la préciser");
-  assert.equal(cardDagSub(node("o", "ready", 1, [], { questions: [q("o1")] }), DAG, 0, ZONE, FR_TONGUE), "1 question");   // not « 1 questions »
+  assert.equal(cardDagSub(node("o", "ready", 1, [], { questions: [q("o1")] }), DAG, 0, ZONE, FR_TONGUE), "1 question");
   const sent = node("a", "done", 0, [], { questions: [q("a1", true, "2026-11-20T09:12:00"), q("a2", true, "2026-11-20T09:13:00")] });
   assert.equal(cardDagSub(sent, DAG, 0, ZONE, FR_TONGUE), "Envoyée 09:13");
   assert.equal(cardDagSub({ ...sent, progress: "working" }, DAG, 0, ZONE, FR_TONGUE), "L'agent y travaille");
@@ -93,7 +92,7 @@ test("a box becomes ready between two reads: the ones that were not and are now"
   const after = [node("a", "done", 0), node("b", "ready", 1, ["a"]), node("c", "ready", 1, ["a"]), node("n", "ready", 1, ["a"])];
   assert.deepEqual(cardDagBecameReady(before, after).map((n) => n.id), ["b", "c", "n"]);
   assert.deepEqual(cardDagBecameReady(after, after), []);
-  assert.deepEqual(cardDagBecameReady(undefined, after), []);   // a first read has nothing to compare with
+  assert.deepEqual(cardDagBecameReady(undefined, after), []);
 });
 
 test("the status line says the last event: a send, or the version read, with what became ready", () => {
@@ -128,7 +127,7 @@ test("what is drafted takes the print of its question once, and keeps it when an
   assert.deepEqual(first, { drafts: { b1: entry.drafts.b1 }, prints: { b1: "p1" } });
   const stale = { drafts: first.drafts, prints: { b1: "older" } };
   assert.deepEqual(cardDagKeep(stale, entry.drafts, b)!.prints, { b1: "older", b2: "p2" });
-  assert.equal(cardDagKeep(first, {}, b), null);   // nothing left to keep
+  assert.equal(cardDagKeep(first, {}, b), null);
 });
 
 test("the drafts of a box are read back, and a store from before them reads without a fault", () => {
@@ -168,9 +167,9 @@ test("the box next to another along the links: the one it needs, the one it unbl
   assert.equal(cardDagStep(dag, "b", "unblock"), "d");
   assert.equal(cardDagStep(dag, "b", "next"), "c");
   assert.equal(cardDagStep(dag, "c", "prev"), "b");
-  assert.equal(cardDagStep(dag, "a", "need"), "a");   // nothing that way: it stays
+  assert.equal(cardDagStep(dag, "a", "need"), "a");
   assert.equal(cardDagStep(dag, "c", "next"), "c");
-  assert.equal(cardDagStep(dag, "", "unblock"), "a");   // nothing chosen yet: the first box
+  assert.equal(cardDagStep(dag, "", "unblock"), "a");
 });
 
 test("what is new since the version seen: a box that was not there, a dashed one that now has questions; nothing without a version seen", () => {
@@ -190,7 +189,7 @@ test("the level line of a box, for the narrow screen: its level, what it comes a
 
 test("a drawing wider than its zone is scaled to fit it, never up, and never below the floor (below it, the sheet scrolls)", () => {
   assert.equal(cardDagFit(1000, 800), 1);
-  assert.equal(cardDagFit(600, 1200), 0.6);   // the floor
+  assert.equal(cardDagFit(600, 1200), 0.6);
   assert.equal(cardDagFit(900, 1000), 0.9);
-  assert.equal(cardDagFit(0, 1000), 1);   // a zone not measured yet
+  assert.equal(cardDagFit(0, 1000), 1);
 });

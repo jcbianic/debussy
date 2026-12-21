@@ -17,7 +17,7 @@ test("a dag read for the first time marks nothing; one that grew since is marked
   nodes.value = later.map((n) => (n.id === "rythme" ? { ...n, questions: DAG_NODES[1]!.questions } : n));
   await tick(0);
   assert.deepEqual(result.fresh.value, { rythme: "refined", alerte: "new" });
-  result.read("alerte");   // entered: no more mark on it
+  result.read("alerte");
   assert.deepEqual(result.fresh.value, { rythme: "refined" });
   await unmount();
 });

@@ -49,7 +49,7 @@ test("the consequences are folded at first, and what the viewer chose holds from
   id.value = "8";
   await tick(0);
   assert.equal(first.result.consequences.value, true);
-  const second = await mountComposable(() => useCardVerdict(() => "9"));   // another page, as after a reload: the cookie is read
+  const second = await mountComposable(() => useCardVerdict(() => "9"));
   assert.equal(second.result.consequences.value, true);
   await second.unmount();
   await first.unmount();

@@ -118,6 +118,6 @@ test("a row says a line after who signed it, a run of a session, or a Director's
   assert.equal(cardRowText(row({ kind: "wait", text: "Validation" }), FR_TONGUE), "Attente du Directeur : Validation");
   assert.deepEqual(
     [row({ kind: "run" }), row({ kind: "run", friction: true }), row({ kind: "wait" }), row({ kind: "decision" }), row({ kind: "question" })].map(cardRowIcon),
-    ["i-lucide-terminal", "i-lucide-circle-x", "i-lucide-hourglass", "i-lucide-gavel", "i-lucide-dot"],   // a kind its type declares has the journal's dot
+    ["i-lucide-terminal", "i-lucide-circle-x", "i-lucide-hourglass", "i-lucide-gavel", "i-lucide-dot"],
   );
 });

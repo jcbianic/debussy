@@ -49,7 +49,6 @@ test("a queue kept before ranges is read back, and a range that cannot be one is
 });
 
 const drow = (kind: CardDiffRow["kind"], old: number | null, nw: number | null): CardDiffRow => ({ kind, old, new: nw, text: "" });
-// 0 hunk, 1-5 ctx 10..14 (new), 6 ctx 15, 7 add 16 | hole | 8 hunk, 9 ctx 20
 const ROWS = [drow("hunk", null, null), ...[10, 11, 12, 13, 14, 15].map((n) => drow("ctx", n, n)), drow("add", null, 16), drow("hunk", null, null), drow("ctx", 20, 20)];
 
 test("332:C4 a range is lengthened or shortened by its end, and is null when it would not be whole", () => {

@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the Observabilité page's tab Cartes, to explore every card, whatever its board. The table of cards, newest first: those
-// not archived, those that await the Director (« À vous »: the brick's list of them, the same as the Home's and the header's counts, rather than
-// the listing), the archived ones or the frozen ones (a card put aside, found among the current list by its word of activity; in the URL: it can be shared, reloaded); a card is created and seen in its board. It alone speaks
-// to the brick's composables; the card/ components only show and emit.
+// « À vous » is the brick's list of what awaits the Director (the same as the Home's and the header's counts) rather than the listing. A card put aside is found among the current list by its word of activity. It alone speaks to the brick's composables; the card/ components only show and emit.
 import type { CardsShown } from "../../utils/cardLists";
 import type { PlacedActivityWord } from "../../../../../app/utils/tile";
 
@@ -16,7 +13,7 @@ const route = useRoute();
 const router = useRouter();
 const shown = computed(() => cardsShown(route.query));
 const show = (s: CardsShown) => router.replace({ query: cardsShownQuery(s) });
-const { ready, data, cards: listed, error } = useCardList(computed(() => cardsListQuery(shown.value === "mine" || shown.value === "frozen" ? "current" : shown.value)));   // « À vous » reads the other list
+const { ready, data, cards: listed, error } = useCardList(computed(() => cardsListQuery(shown.value === "mine" || shown.value === "frozen" ? "current" : shown.value)));
 const waiting = useCardsAwaiting();
 await Promise.all([ready, waiting.ready]);
 const mine = computed(() => shown.value === "mine");

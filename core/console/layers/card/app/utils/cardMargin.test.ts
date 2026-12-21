@@ -18,7 +18,6 @@ test("no note, nothing", () => {
   assert.deepEqual(cardMarginStack([], [], 8), []);
 });
 
-// The layout on a band: 0..1000, a docked line is 30 px, the gap 8, at most 4 per edge.
 const RULES = { bar: 0, row: 30, gap: 8, max: 4 };
 const BAND = { top: 100, bottom: 1100 };
 const item = (top: number, height = 60, bottom = top + 20) => ({ top, bottom, height });
@@ -86,7 +85,6 @@ test("03 the bar heads the band: the threads start 8px under it", () => {
   assert.equal(b!.top, 140 + 60 + 8);
 });
 test("03 the current thread is never docked: the one passed it keeps, the threads on the band before it go up when it must", () => {
-  // thread 0 wholly above the band, but current: kept whole at the head
   const kept = cardMarginLayout([item(20, 60, 60), item(400)], BAND, { ...RULES, current: 0 });
   assert.equal(kept[0]!.dock, undefined);
   assert.equal(kept[0]!.top, 100);

@@ -1,6 +1,4 @@
-// The cards of the given boards (`GET /cards?board=`, one call each, with their activity), shared under a key made of the boards and read again when the ledger
-// moves. A board that does not answer is `failed` and the others are kept: no card listed for it is then no proof that it has none. The Home reads the instance's own
-// board and its post boards this way, to draw their cards as threads (card 205, T5). `during`: when this caller polls it (the layout: while the Home is shown).
+// One call per board, shared under a key made of the boards and read again when the ledger moves. A board that does not answer is `failed` and the others are kept: no card listed for it is then no proof that it has none.
 export function useCardsOfBoards(boards: () => readonly string[], during?: () => boolean) {
   const api = useCardsApi();
   const key = () => `cards-of:${boards().join(",")}`;

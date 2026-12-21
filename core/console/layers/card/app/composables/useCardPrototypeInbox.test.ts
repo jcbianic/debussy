@@ -16,9 +16,9 @@ test("a message of a registered frame becomes the proposal, and writes nothing; 
   const { result, unmount } = await mountComposable(() => useCardPrototypeInbox(() => "42"));
   const mine = frameOf(), stranger = frameOf();
   result.frame(mine, true);
-  say(stranger.contentWindow, CHOICE);                   // a frame the page did not register
-  say(window, CHOICE);                                   // the page itself, or any window
-  say(mine.contentWindow, CHOICE, "http://localhost");   // a registered frame's window, but an origin a sandboxed frame has not
+  say(stranger.contentWindow, CHOICE);
+  say(window, CHOICE);
+  say(mine.contentWindow, CHOICE, "http://localhost");
   say(null, CHOICE);
   await settle();
   assert.equal(result.proposal.value, null);
@@ -88,7 +88,7 @@ test("a proposal survives a remount, is a card's own, and is not kept once dropp
   await settle();
   id.value = "42";
   await settle();
-  assert.equal(again.result.proposal.value, null);   // what was kept is read as a frame's message is: an unsound one is none
+  assert.equal(again.result.proposal.value, null);
   await again.unmount();
 });
 

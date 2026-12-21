@@ -51,7 +51,6 @@ test("figures without a range yet are said with the fewest values behind one and
   assert.equal(cardFigureSignal(sig(), FR), null);
 });
 
-// ---- the track of a reading (card 263, review 2): geometry only, the state is the brick's
 
 const read = (r: Partial<FigureReading>): FigureReading => ({ key: "k", label: "L", figure: "1", state: "in", stateWord: "", out: false, outWord: "", bounds: "", aria: "", value: 5, low: 0, high: 10, ...r });
 

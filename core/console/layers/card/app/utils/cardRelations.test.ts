@@ -16,7 +16,7 @@ test("around the handler: the Director on top, the delegations on the right in t
   assert.equal(around.top?.key, "director");
   assert.deepEqual(around.right.map((p) => p.key), ["assignment:2", "assignment:3", "assignment:4"]);
   const r = card(3);
-  r.exchanges.reverse();   // the order is the reading's: nothing is sorted here
+  r.exchanges.reverse();
   assert.deepEqual(cardRelationsAround(r, "assignment:1").right.map((p) => p.key), ["assignment:4", "assignment:3", "assignment:2"]);
 });
 
@@ -150,7 +150,6 @@ test("the view of the talk tab is the one the address asks for, else the convers
   assert.equal(cardLecture(["relations"]), "chat");
 });
 
-/** The handler's delegation d1 (assignment:2) has itself asked d2 (assignment:3), which has asked d3 (assignment:4). */
 const nested = () => {
   const r = card(3);
   r.parties[3]!.owner = "assignment:2"; r.parties[3]!.depth = 2;
@@ -228,7 +227,6 @@ test("on a narrow stage the geometry is the compact one: a smaller circle, bigge
   assert.equal(overlap(cardRelationsLayout(card(20), "assignment:1", 390).nodes), false);
 });
 
-// ---------------------------------------------------------------- tools and skills
 
 test("the rings of the centre sit on the same circle as the others, MCP at 9 o'clock, Tools at 10 and Skills at 11", () => {
   const l = cardRelationsLayout(card(2), "assignment:1", 900);
@@ -322,7 +320,6 @@ test("an open ring lays its pills in a column on the left, under the head, the c
   assert.equal(tray.bottom, tray.rows.at(-1)!.y);
 });
 
-// ---------------------------------------------------------------- the replay
 
 const ms = (min: number) => Date.parse(T(min));
 test("at T, a party appears at its first exchange and not before; the Director and the handler are always there", () => {
@@ -371,7 +368,6 @@ test("at T, the tools and skills count only the calls before T, and Bash recount
   assert.equal(cardInstrumentsAt(read, ms(59)).tools[0]!.uses, 5, "after the last call, all of them");
 });
 
-// ---------------------------------------------------------------- MCP
 
 test("the MCP ring says its calls, its servers and how many fail; the three empty states are told apart; a trace without stamps says its total is final", () => {
   assert.equal(cardInstrumentsSummary(servers(), "mcp", FR_TONGUE), "7 appels · 2 serveurs · 1 en échec");
@@ -455,9 +451,7 @@ test("the exchange chosen is held as a pair, whichever way round its two ends ar
 });
 
 
-// ---------------------------------------------------------------- deposits
 
-/** The staircase where d1 (assignment:2) deposits a Spec at 10:08 and the handler a Spec v2 at 10:30 and a Code at 10:31, d1 a Spec again at 10:40. */
 function deposits() {
   const r = staircase();
   r.messages.push(deposit("j1", "assignment:2", "spec", 1, 8), deposit("j2", "assignment:1", "spec", 2, 30), deposit("j3", "assignment:1", "code", 1, 31), deposit("j4", "assignment:2", "spec", 3, 40));
@@ -493,9 +487,7 @@ test("the frieze draws the deposits apart from the messages: a deposit is no tra
   assert.deepEqual(z.deposits.map((d) => d.key), ["assignment:2", "assignment:1", "assignment:1", "assignment:2"]);
 });
 
-// ---- the rings of the delegations (card 179): outside the star, at equal angles, touching nothing, and still when the choice moves
 
-/** A card with long names (as « Clara Schumann · pour Bach »), one agent at work, one bubble stacked (two missions) and a deposit. */
 function crowded(n: number) {
   const r = card(n);
   const names = ["Clara Schumann · pour Bach", "Chopin · pour Bach", "Farrenc · pour Bach", "Vivaldi · pour Bach", "Ravel · pour Bach", "Satie · pour Bach"];
@@ -505,7 +497,6 @@ function crowded(n: number) {
   if (n > 3) (r.parties[5] as unknown as { states: unknown[] }).states = [{ at: T(0), state: "running" }];
   return r;
 }
-/** The same card seen from the delegation `assignment:2`: its owner (the handler) is on top and holds rings, `n` delegations of its own on the right. */
 function deep(n: number) {
   const r = crowded(n + 1);
   for (let i = 3; i < n + 3; i++) r.exchanges.push(exchange("assignment:2", `assignment:${i}`, [`m${i - 1}`]) as never);
@@ -519,7 +510,6 @@ const hitsDisc = (a: Disc, b: Disc) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + 
 const hitsBox = (c: Disc, b: Rect) => Math.hypot(Math.max(b.x - c.x, 0, c.x - (b.x + b.w)), Math.max(b.y - c.y, 0, c.y - (b.y + b.h))) < c.r + GAP;
 const hitsBoxes = (a: Rect, b: Rect) => a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
 
-/** What touches in a state of the star, as sentences: « Outils de d3 ✕ libellé de d2 (n=4, choisi d3, 900) ». */
 function clashes(r: CardRelationsRead, centre: string, width: number, n: number, selected: string | null): string[] {
   const l = cardRelationsLayout(r, centre, width, selected), out: string[] = [], where = `n=${n}, choisi ${selected ? (r.parties.find((p) => p.key === selected)!.name.split(" ")[0]) : "aucun"}, ${width}`;
   const name = (k: string) => r.parties.find((p) => p.key === k)!.name.split(" ")[0]!;
@@ -533,17 +523,14 @@ function clashes(r: CardRelationsRead, centre: string, width: number, n: number,
     for (const x of l.nodes) if (hitsDisc(m, x)) out.push(`${ringName(m)} ✕ bulle de ${name(x.key)} (${where})`);
     for (const g of all) if (g !== m && hitsDisc(m, g)) out.push(`${ringName(m)} ✕ ${ringName(g)}${g.mini ? "" : " (centre)"} (${where})`);
     for (const b of boxes) if (hitsBox(m, b.box)) out.push(`${ringName(m)} ✕ ${b.name} (${where})`);
-    // its label: against bubbles, rings and every other box
     const lab = { ...m.label.box };
     for (const x of l.nodes) if (hitsBox(x, lab)) out.push(`libellé de ${ringName(m)} ✕ bulle de ${name(x.key)} (${where})`);
     for (const g of all) if (hitsBox(g, lab)) out.push(`libellé de ${ringName(m)} ✕ ${ringName(g)} (${where})`);
     for (const b of boxes) if (hitsBoxes(lab, b.box)) out.push(`libellé de ${ringName(m)} ✕ ${b.name} (${where})`);
     for (const g of all) if (g !== m && hitsBoxes(lab, g.label.box)) out.push(`libellé de ${ringName(m)} ✕ libellé de ${ringName(g)} (${where})`);
-    // inside the frame
     const [vx, vy, vw, vh] = l.viewBox;
     for (const b of [{ x: m.x - m.r, y: m.y - m.r, w: 2 * m.r, h: 2 * m.r }, lab]) if (b.x < vx || b.y < vy || b.x + b.w > vx + vw || b.y + b.h > vy + vh) out.push(`${ringName(m)} coupé par le bord (${where})`);
   }
-  // equal distance and equal angles, around each bubble that has its four rings (chosen: with its three instruments)
   if (!l.compact) for (const q of l.nodes) {
     const mine = minis.filter((m) => m.who === q.key);
     if (mine.length < 4) continue;
@@ -552,7 +539,6 @@ function clashes(r: CardRelationsRead, centre: string, width: number, n: number,
     const steps = a.slice(1).map((v, i) => v - a[i]!);
     if (Math.max(...steps) - Math.min(...steps) > 0.5) out.push(`anneaux de ${name(q.key)} pas à angles égaux (${where})`);
   }
-  // an unfolded list: neither its head nor its pills under a mini ring
   const rows = cardInstrumentRows(instruments(), "tools", FR_TONGUE);
   for (const g of all) {
     const tray = cardRelationsTray(l, { who: g.who, kind: g.kind }, rows, "Outils de card-42 et de la suite");
@@ -568,7 +554,6 @@ test("the rings of a delegation are outside the star, equally spaced, and touch 
     const r = crowded(n);
     for (const selected of [null, ...r.parties.slice(2).map((p) => p.key)]) found.push(...clashes(r, "assignment:1", width, n, selected));
   }
-  // seen from a delegation, the one on top (its owner) has rings too
   for (let n = 1; n <= 4; n++) {
     const r = deep(n);
     for (const selected of [null, "assignment:1", ...Array.from({ length: n }, (_, i) => `assignment:${i + 3}`)]) for (const width of [900, 500]) found.push(...clashes(r, "assignment:2", width, n, selected));
@@ -655,9 +640,7 @@ test("the ring says its deposits, and its pills are a label and version per type
 });
 
 
-// ---- a party of several missions: one stacked bubble (card 97)
 
-/** A card whose d1 is one party of two missions (the older `assignment:2`, the newer `assignment:9`), over 5 sessions; the older is over, the newer runs. */
 function stacked() {
   const r = card(2);
   const d1 = r.parties[2]!;
@@ -698,7 +681,6 @@ test("a party of an agent that also works under another parent says under whom",
   assert.equal(cardAlsoNote(r, r.parties[3]!, FR_TONGUE), "");
 });
 
-/** The handler told a steward outside the card (m9, off the handler), and d1 told its brother d2 (m10, off the handler); d1 answered the handler (m11, not). */
 function offHandler() {
   const r = card(2);
   r.parties.push(party("session:steward", { kind: "other", name: "steward-x", depth: 0, cost_usd: 0, states: [] }) as never);
@@ -773,7 +755,6 @@ test("an exchange with a steward is neither off the handler nor on the frieze's 
   assert.equal(cardFrieze(r, ms(59)).marks.some((m) => m.lateral), false);
 });
 
-// ---- card 209 T3: the post tag on a steward's line (variant A)
 
 const edgeOf = (r: CardRelationsRead, key: string, width = 900) => cardRelationsLayout(r, "assignment:1", width, null, FR_TONGUE).edges.find((e) => e.key === key)!;
 

@@ -7,7 +7,6 @@ import type { CardDetail } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
-// « À toi » : what waits for the Director, in the order of priority; the browser adds what it alone knows (an unread message of the handler, a piece not read).
 const forYou = (more: Partial<CardDetail> = {}, news = { talk: false, pieces: [] as string[] }, kept: Parameters<typeof cardForYou>[3] = []) =>
   cardForYou({ course: COURSE, groups: [{ label: "", types: SHELVES }], awaited: [], waiting: [], handler: null, ...more } as never, news, FR_TONGUE, kept);
 
@@ -23,7 +22,7 @@ test("« À toi » lists the answers open, then a decision awaited, then the con
   assert.match(all[1]!.sub, /sur La démo v1 · ta décision/);
   assert.match(all[0]!.sub, /1 question ouverte/);
   const unread = forYou({ handler: { name: "card-42", awaits: false } as never }, { talk: true, pieces: [] });
-  assert.deepEqual(unread.map((i) => [i.kind, i.tab, i.done, i.sub]), [["answer", "questions", false, "1 question ouverte"], ["handler", CARD_TALK_TAB, false, "a écrit"]]);   // the unread message comes after what the brick lists
+  assert.deepEqual(unread.map((i) => [i.kind, i.tab, i.done, i.sub]), [["answer", "questions", false, "1 question ouverte"], ["handler", CARD_TALK_TAB, false, "a écrit"]]);
   assert.equal(forYou({}, { talk: false, pieces: [] }).some((i) => i.kind === "handler" || i.kind === "piece"), false, "the server says nothing new");
 });
 
@@ -85,7 +84,6 @@ test("the next entry of « À toi » is the next one not dealt with after the on
   assert.equal(cardForYouNext([], "a"), null);
 });
 
-// The tab a card opens on: the first entry of « À toi », else the last deposit, else the talk, never the journal. One line per row of the table of the framing.
 const shelfOf = (type: string, id: number, more: Partial<typeof FRAMING> = {}) => ({ ...FRAMING, type, label: type, count: 1, awaited: false, versions: [{ ...FRAMING.versions[1]!, decision: null, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, id, type }] }], ...more });
 const PROTO = shelfOf("prototype", 40, { form: "prototype" });
 const verdict = [{ ...AWAITED, deposits: DEMO.versions[0]!.deposits }];
@@ -132,7 +130,6 @@ test("a validation with no piece deposited is the first entry of « À toi », o
   assert.equal(list[0]!.sub, "au journal · ta décision");
 });
 
-// 532 H6: a card loaded directly keeps the tab the server drew (no news: what only the browser knows goes into « À toi »); one reached from the console takes its news before it is drawn.
 test("532:H6 a card loaded directly opens on the tab the server drew, an unread message or a new piece does not move it; reached from the console it takes them", () => {
   const d = detailOf({ groups: [{ label: "", types: [FRAMING, PR] }] as never, handler: { name: "card-42", awaits: false } as never });
   const seen = { opened: true, arrived: ["framing"] };

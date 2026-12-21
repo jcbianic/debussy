@@ -11,7 +11,6 @@ const TARGET = { artifact: 7, type: "prototype", version: 2, quote: "maquette.ht
 const SENT: CardZoneEntry = { artifact: 7, n: 1, state: "sent", zone: ZONE, text: "déjà envoyée" };
 const KEPT: CardFeedbackItem = { ...TARGET, text: "au tampon", zone: ZONE };
 
-/** The composable as a page holds it: what it emits is recorded, the buffer and the entries are the page's. */
 async function open(entries: CardZoneEntry[] = [SENT], pending: CardFeedbackItem[] = []) {
   const said: { buffer: CardFeedbackItem[]; amend: [number, string][]; added: number } = { buffer: [], amend: [], added: 0 };
   const m = await mountComposable(() => cardZoneDraft({
@@ -25,7 +24,7 @@ test("a trace opens a draft numbered after the zones listed", async () => {
   const { result, unmount } = await open();
   result.trace(TARGET, ZONE);
   assert.deepEqual(result.draftOf(7), { n: 2, zone: ZONE, text: "" });
-  assert.deepEqual(result.zonesOn(7).map((z) => z.n), [1]);   // the draft is not a zone of the list yet
+  assert.deepEqual(result.zonesOn(7).map((z) => z.n), [1]);
   assert.equal(result.listed.value.at(-1)?.state, "draft");
   await unmount();
 });
@@ -36,7 +35,7 @@ test("Enter on an empty note says to write first and emits nothing", async () =>
   result.commit();
   assert.equal(result.emptyHit.value, true);
   assert.equal(said.buffer.length, 0);
-  assert.notEqual(result.draftOf(7), null);   // the draft stays open
+  assert.notEqual(result.draftOf(7), null);
   await unmount();
 });
 
@@ -55,7 +54,7 @@ test("Enter on a note puts the zone in the buffer with its target", async () => 
 test("a reopened zone amends only when its note changed", async () => {
   const { result, said, unmount } = await open([SENT, { artifact: 7, n: 2, state: "pending", zone: ZONE, text: "au tampon", index: 0 }], [KEPT]);
   result.reopen(0);
-  assert.deepEqual(result.draftOf(7), { n: 2, zone: ZONE, text: "au tampon" });   // it keeps its own number
+  assert.deepEqual(result.draftOf(7), { n: 2, zone: ZONE, text: "au tampon" });
   result.commit();
   assert.deepEqual([said.buffer, said.amend], [[], []]);
   result.reopen(0);

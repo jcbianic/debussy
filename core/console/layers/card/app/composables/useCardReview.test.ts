@@ -88,12 +88,12 @@ test("560:C5 carry freezes the queue for an act: what went leaves it, else all i
   result.enqueue(C1);
   const seen: unknown[] = [];
   assert.equal(await result.carry(async (r) => { seen.push(r); result.enqueue(C2); return false; }), false);
-  assert.deepEqual(result.queue.value.map((c) => c.text), ["un", "deux"]);   // refused: all is kept
+  assert.deepEqual(result.queue.value.map((c) => c.text), ["un", "deux"]);
   assert.equal(await result.carry(async (r) => { seen.push(r); return true; }), true);
   assert.deepEqual(seen, [[C1], [C1, C2]]);
   assert.deepEqual(result.queue.value, []);
   assert.equal(reread, 0);
-  assert.equal(await result.carry(async () => true), true);   // nothing waits: the act still runs, with nothing
+  assert.equal(await result.carry(async () => true), true);
   await unmount();
 });
 

@@ -1,10 +1,6 @@
-// The clone's tree as geometry, pure and deterministic (card 254): a vertical git graph, the newest at the top. The trunk stands in the middle
-// with its head first; a branch has a column beside it, its own commits above its fork; the branches at work are left, those at rest right.
-// Nothing is measured in the DOM: a leaf's height follows its lines, the text columns have a fixed width and CSS cuts what overflows.
-// The side, the order and the choice of the branches are the brick's (`CloneBranch.side`, the view's order): this only places them.
+// Pure and deterministic: nothing is measured in the DOM (a leaf's height follows its lines, the text columns have a fixed width and CSS cuts what overflows). The side, the order and the choice of the branches are the brick's: this only places them.
 import type { CloneBranch, CloneTree } from "./cardClone.ts";
 
-/** How many own commits of a branch are drawn; the others are « +k ». */
 export const DOTS = 5;
 
 type Side = "work" | "rest";
@@ -16,11 +12,11 @@ export interface LaneBox {
   branch: CloneBranch;
   side: Side;
   x: number;
-  y: number;        // the head of the branch, where its leaf is
-  fy: number;       // its fork, on the trunk
-  last: number;     // its lowest drawn point
+  y: number;
+  fy: number;
+  last: number;
   dots: { y: number; open: boolean }[];
-  more: number;     // own commits not drawn
+  more: number;
   moreY: number;
   lines: number;
   leafTop: number;
@@ -36,8 +32,8 @@ export interface Layout {
   headY: number;
   tailY: number;
   bottom: number;
-  lRight: number;   // right edge of the leaves at work
-  rLeft: number;    // left edge of those at rest
+  lRight: number;
+  rLeft: number;
   leafWidth: { work: number; rest: number };
   trunk: { lines: number; leafTop: number; leafHeight: number };
   lanes: LaneBox[];
@@ -58,10 +54,8 @@ interface Lane { b: CloneBranch; side: Side; col: number }
 
 const sign = (s: Side) => (s === "work" ? -1 : 1);
 const height = (lines: number) => lines * LINE + (lines - 1) * GAP + PAD_Y;
-/** A leaf's lines: its name with its distances (these take a line of their own when narrow), its worktree, its card with its sessions. */
 const linesOf = (b: CloneBranch, narrow: boolean) => (narrow ? 2 : 1) + (b.worktree ? 1 : 0) + (b.card ? 1 : 0);
 
-/** The branches' own commits, newest first, cut at DOTS; `open` for one that is not pushed. */
 export function commitsOf(b: CloneBranch): { j: number; open: boolean }[] {
   const open = (j: number) => (b.gone ? false : !b.upstream ? true : j > b.ahead - b.unpushed);
   return Array.from({ length: Math.min(b.ahead, DOTS) }, (_, i) => ({ j: b.ahead - i, open: open(b.ahead - i) }));
@@ -93,11 +87,9 @@ function rowsOf(branches: readonly CloneBranch[], elide: number) {
   return { rows, maxCol };
 }
 
-/** The branches in the order they are drawn, top to bottom (by fork, then the view's order): the order the keys walk the tree in. */
 export const cloneOrder = (branches: readonly CloneBranch[]): CloneBranch[] =>
   branches.map((b, i) => ({ b, i })).sort((x, y) => x.b.behind - y.b.behind || x.i - y.i).map((x) => x.b);
 
-/** The tree's geometry for `width` pixels, `narrow` for a phone: the lanes, the trunk's stops, the elisions, the feet of each side. */
 export function cloneLayout(tree: Pick<CloneTree, "branches" | "others">, narrow: boolean, width: number): Layout {
   const G = narrow ? NARROW : WIDE;
   const { rows, maxCol } = rowsOf(tree.branches, G.ELIDE);
@@ -170,7 +162,6 @@ export function cloneLayout(tree: Pick<CloneTree, "branches" | "others">, narrow
   return out;
 }
 
-/** The path of a branch (or a foot) from its head, down its column, then bending into the trunk at its fork. */
 export function lanePath(x: number, y: number, last: number, fy: number, tx: number): string {
   const k = Math.max(10, (fy - last) * 0.55);
   return `M${x} ${y} V${last} C${x} ${last + k} ${tx} ${fy - k} ${tx} ${fy}`;

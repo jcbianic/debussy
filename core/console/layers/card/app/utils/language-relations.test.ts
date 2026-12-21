@@ -1,5 +1,3 @@
-// What the card layer's utils write for the relations view, in the reader's language: French is the reference (cardRelations.test.ts),
-// English is here. Each plural is tried at 0, 1 and 2, in both.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";

@@ -1,6 +1,4 @@
-// The wider contexts of a questionnaire that are unfolded (keys of deposit and question, `cardContextKey`), and the act of `c` on the
-// current deposit: it opens them all when one is shut, else shuts them all. Nothing is kept past the visit: no storage, no request.
-// The act is none when the deposit has no wider context, so that `c` stays « Nouvelle carte » (a command without an act is not bound).
+// The act is none when the deposit has no wider context, so that `c` stays « Nouvelle carte » (a command without an act is not bound). Nothing is kept past the visit: no storage, no request.
 type Deposit = Parameters<typeof cardContextKeys>[0];
 
 export function useCardContexts(deposit: () => Deposit | undefined) {

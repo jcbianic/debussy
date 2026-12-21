@@ -1,10 +1,9 @@
-// The source of a file of text deposited on a card, line by line: the file as the brick numbers it, read once when it has a margin (`active`).
-// The Director's comments on its lines are not kept here: they go to the card's feedback buffer (`useCardFeedback`).
+// Read once when it has a margin (`active`). The Director's comments on its lines go to the card's feedback buffer (`useCardFeedback`), not kept here.
 import type { CardSource } from "../utils/cards";
 export function useCardSource(card: () => string, artifact: () => number, active: () => boolean) {
   const tongue = useTongue();
   const api = useCardsApi();
-  const got = ref<CardSource | null>(null);   // null: not read (yet, or no margin)
+  const got = ref<CardSource | null>(null);
   const lines = computed(() => got.value?.lines ?? null);
   const failure = ref("");
   async function read() {

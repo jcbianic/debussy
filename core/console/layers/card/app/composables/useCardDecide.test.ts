@@ -16,7 +16,7 @@ test("a decision carries the place the Director read, which a refresh does not m
   const data = ref<CardDetail | null>(detail(5, 5));
   const { result, unmount } = await mountComposable(() => useCardDecide(() => "1", () => data.value, async () => {}));
   result.catchUp();
-  data.value = detail(9, 9);   // read again by the polled read: a peer wrote meanwhile
+  data.value = detail(9, 9);
   assert.equal(await result.decide(CHOICE), true);
   assert.deepEqual(gateway.to("POST /api/cards/1/decisions").at(-1)!.body, { ...CHOICE, seen: 5 });
   result.catchUp();

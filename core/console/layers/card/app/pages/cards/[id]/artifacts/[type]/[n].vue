@@ -1,8 +1,6 @@
 <script setup lang="ts">
 const { shortTime } = useFormat();
-// Handler: one version of an artifact type of a card, on a page of its own, under its card's address. Its header is one line (`head="line"`): the meta, who
-// deposited it, when, the commit, then the bar of the artifacts (its tabs, ‹ n / N ›, Formaté / Source, « Revue », « Déplier »; the stylesheet draws the bar in focus only), and the review's act; the title (the type, the version) stays in the h1 for the page's name, out of sight. Under it, the file; in the rail, the way back to the card, on the tab of the type. It alone reads
-// (useCardArtifactPage); ArtifactPage presents.
+// Its header is one line (`head="line"`); the title stays in the h1 for the page's name, out of sight. It alone reads (useCardArtifactPage); ArtifactPage presents.
 definePageMeta({ wide: true, crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_ARTIFACT_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));

@@ -150,7 +150,6 @@ test("a new read of the diff leaves seen only the files that did not change", as
   store().removeItem(cardDiffSeenStore("42"));
 });
 
-// tri.py with a second hunk (rows 0 and 4), notes.md with one.
 const TWO = [{ ...FILES[0]!, rows: [...FILES[0]!.rows, { kind: "hunk", old: null, new: null, text: "@@ -20,1 +20,1 @@" } as never, { kind: "ctx", old: 20, new: 20, text: "x" } as never] }, FILES[1]!];
 const hunks = () => mountComposable(() => useCardDiffReading(() => "42", ref(TWO), ref([SOURCE]), ref([])));
 const here = (hunk: number, more: { past?: boolean; end?: boolean } = {}) => ({ hunk, past: false, end: false, ...more });
@@ -195,7 +194,6 @@ test("a file step or a choice brings the file to its top, and K from the head of
   await unmount();
 });
 
-// Comments: tri.py has a sent one on line 5, notes.md a queued one on line 2, and the lock file (folded, generated) a queued one on line 1.
 const LOCK = { ...FILES[0]!, path: "uv.lock", nature: "generated", rows: [{ kind: "hunk", old: null, new: null, text: "@@" } as never, { kind: "add", old: null, new: 1, text: "x" } as never] } as typeof FILES[number];
 const SENT = { line: 5, end_line: null, side: "new", text: "s", at: "", actor: "d", actor_name: "D", anchor: "", outdated: false } as never;
 const NOTED = [{ ...FILES[0]!, comments: [SENT] }, FILES[1]!, LOCK];

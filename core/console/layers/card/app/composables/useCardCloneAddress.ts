@@ -1,5 +1,3 @@
-// What the board's address says of its clone (`?repository=`, and `?q=`, the board's own search, which filters the branches), and the way to choose
-// another repository: the address changes and keeps the rest of it (the view, the search).
 export function useCardCloneAddress() {
   const route = useRoute();
   const router = useRouter();

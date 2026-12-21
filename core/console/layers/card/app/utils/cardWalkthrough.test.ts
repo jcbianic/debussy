@@ -106,7 +106,6 @@ test("the ids of a step and of its anchor count from 1", () => {
   assert.equal(cardWalkAnchorId(1, 0), "etape-2-ancre-1");
 });
 
-// A file of two hunks: lines 10–24 (an add at 17, context around) then 40–41, so that the jumps have something to count.
 const ctxRows = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "ctx" as const, old: from + i, new: from + i, text: `l${from + i}` }));
 const BIG = { path: "big.py", nature: "source", kind: "edit", added: 1, removed: 0, truncated: false, comments: [], repository: "app", pull: 0, rows: [
   { kind: "hunk", old: null, new: null, text: "@@ a @@" }, ...ctxRows(10, 16), { kind: "add", old: null, new: 17, text: "neuf" }, ...ctxRows(17, 23).map((r) => ({ ...r, old: r.old, new: r.new + 1 })),
@@ -124,20 +123,20 @@ test("458:C6 3 rows stay around the anchor and the rest of its hunk folds into a
 });
 
 test("458:C6 a band of only context rows is unchanged, a mixed one is not", () => {
-  const mixed = parts(anchor("big.py", 10, 10));   // the add (row 7) is beyond the 3 rows kept, in a run of 3 or more
+  const mixed = parts(anchor("big.py", 10, 10));
   assert.equal(mixed.some((x) => "fold" in x && !x.unchanged), true);
 });
 
 test("458:C6 a run of one or two rows beyond the 3 kept stays drawn", () => {
-  const p = parts(anchor("big.py", 14));   // row 4 is the anchor; before it 4 rows: 1 beyond the 3 kept
+  const p = parts(anchor("big.py", 14));
   assert.equal(p.some((x) => "fold" in x && x.fold[0] === 0 && x.fold[1] === 0), false);
   assert.equal(p.some((x) => "row" in x && x.row === 0), true);
 });
 
 test("458:C6 the jump above counts from the line 1 for the first hunk, below up to the next hunk, and nothing under the last", () => {
   const first = parts(anchor("big.py", 17));
-  assert.deepEqual(first[0], { gap: 9 });   // lines 1–9
-  assert.deepEqual(first.at(-1), { gap: 15 });   // lines 25–39 between the hunks
+  assert.deepEqual(first[0], { gap: 9 });
+  assert.deepEqual(first.at(-1), { gap: 15 });
   const last = parts(anchor("big.py", 40, 41));
   assert.deepEqual(last[0], { gap: 15 });
   assert.equal(last.some((x) => "gap" in x && x !== last[0]), false);

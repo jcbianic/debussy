@@ -9,7 +9,6 @@ const folds = (rows: Row[]) => cardRevisionFold(rows, OPTS).filter((x) => "fold"
 
 test("415:C2 a run of 4 unchanged lines folds, a run of 3 stays", () => {
   const change: Row = { kind: "add", text: "new" };
-  // 3 lines of context stay beside the change: a run of 7 hides 4, a run of 6 hides 3
   assert.deepEqual(folds([...ctx(7), change, ...ctx(3)]).map((f) => "count" in f && f.count), [4]);
   assert.deepEqual(folds([...ctx(6), change, ...ctx(3)]), []);
 });
@@ -26,13 +25,13 @@ test("415:C2 a band says the headings it hides, else the section around it", () 
   ];
   const [band] = folds(rows);
   assert.ok(band && "title" in band);
-  assert.equal(band.title, "Titre · Plan");   // the headings among the hidden lines, in order
+  assert.equal(band.title, "Titre · Plan");
   const [inside] = folds([{ kind: "ctx", text: "## Contexte" }, ...ctx(9), { kind: "add", text: "x" }]);
   assert.ok(inside && "title" in inside);
-  assert.equal(inside.title, "Contexte");   // the heading is among the hidden lines
+  assert.equal(inside.title, "Contexte");
   const [around] = folds([{ kind: "ctx", text: "## Contexte" }, { kind: "add", text: "x" }, ...ctx(12), { kind: "add", text: "y" }]);
   assert.ok(around && "title" in around);
-  assert.equal(around.title, "Contexte");   // no heading inside: the section that holds it
+  assert.equal(around.title, "Contexte");
 });
 
 test("415:C2 a text with no change is one band", () => {

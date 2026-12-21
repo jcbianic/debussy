@@ -8,14 +8,12 @@ import { useCardFeedback } from "./useCardFeedback.ts";
 startEach(import.meta.url);
 
 const store = new Map<string, string>();
-/** An empty storage of our own: other files run in the same process and set theirs. */
 const fresh = () => {
   store.clear();
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
 };
 
 const groups = [{ types: [{ type: "framing", label: "Cadrage", versions: [{ n: 1, deposits: [{ id: 5 }, { id: 6, pruned: true }] }] }] }] as unknown as CardDetail["groups"];
-/** The composable reads the card itself, under the key the page reads: the fake gateway answers its read with the groups and the handler. */
 const use = (card = "42", handler: { label: string } | null = { label: "Vivaldi" }, shown: CardDetail["groups"] = groups) => {
   gateway.on(`GET /api/cards/${card}`, { card: { id: Number(card) }, groups: shown, handler });
   return useCardFeedback(() => card);
@@ -250,7 +248,7 @@ test("415:C10 the focus is shared by two mounts of the same card, and goes when 
   assert.deepEqual(a.result.numbers.value, [2, 1]);
   a.result.focus.value = 1;
   assert.equal(b.result.focus.value, 1);
-  a.result.discard(0);   // an index in the buffer moves when an item goes: the focus would point at another item
+  a.result.discard(0);
   assert.equal(b.result.focus.value, null);
   await a.unmount();
   await b.unmount();
@@ -321,7 +319,7 @@ test("543:C4 the stepping act is shared by the mounts of the card, and only the 
   const other = () => {};
   a.result.review.value.steps!(mine);
   assert.equal(b.result.steps.value, mine);
-  b.result.review.value.steps!(null, other);   // not its own: stays
+  b.result.review.value.steps!(null, other);
   assert.equal(a.result.steps.value, mine);
   b.result.review.value.steps!(null, mine);
   assert.equal(a.result.steps.value, undefined);

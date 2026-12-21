@@ -1,6 +1,4 @@
-// The files of a card's Diff the Director has seen (card 201, 332), shared by whoever asks for the card: the tab marks them (`v`), the frieze's line counts them.
-// The state is Nuxt's (`useState`), so two regions of one page read the same one; the browser keeps it (`localStorage`, per card), read at mounting and never while
-// setting up, so that the server and the first draw of the browser agree, and written at each change.
+// The state is Nuxt's (`useState`), so two regions of one page read the same one; the browser keeps it (`localStorage`, per card), read at mounting and never while setting up, so that the server and the first draw of the browser agree.
 import { cardDiffSeenRead, cardDiffSeenStore, cardDiffSeenWith, type CardDiffSeen } from "../utils/cardDiffSeen";
 import type { CardChange } from "../utils/cards";
 
