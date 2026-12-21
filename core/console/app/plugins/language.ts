@@ -1,7 +1,7 @@
-// The language of the page, before anything draws (ADR 0082). The console learns the instance's id and language from the gateway's open route, GET
-// /director: the id, to name the reader's cookie (`debussy-lang-<id>`, one per instance on a machine); the language, for a browser that has no
-// cookie. The answer is kept in `useState`, which the door's middleware reads instead of asking again, and which the browser hydrates from the
-// server's page.
+// The language of the page, before anything draws (ADR 0082). The gateway's open route, GET /director, gives the id, to name the reader's cookie (`debussy-lang-<id>`, one per instance on a machine),
+// and the language, for a browser that has no cookie. The answer is kept in `useState`, so that the door's middleware does not ask again
+// and the browser hydrates from the server's page. The language is decided once, on the server, and kept in `useState("language")`: the browser never reads the cookie while it hydrates,
+// or a cookie written meanwhile (another tab) would make it pick another language than the server drew.
 import type { Schemas } from "~/utils/gateway.gen";
 import { languageCookie, languageOf } from "~/utils/locale";
 

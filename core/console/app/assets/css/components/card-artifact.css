@@ -262,7 +262,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 
 .page:has(.card-dash) .page-head__actions { gap: 8px; }
 .card-questions, .card-dag__main { container: card-stepper / inline-size; }
-.card-artifact > .card-questionnaire { align-self: stretch; }
+.card-artifact > .card-questionnaire { align-self: stretch; }   /* an inline-size container has no content width of its own: the questionnaire fills the page rather than shrink to nothing */
 .card-stepper[data-column] { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: start; }
 .card-stepper[data-column] > .card-stepper__main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 @container card-stepper (max-width: 599px) {

@@ -12,6 +12,7 @@ const who = computed(() => name.value ?? "Debussy");
 const by = computed(() => (props.kept?.version ? t('shell.curtain.poweredBy', { version: props.kept.version.replace(/^v/i, "") }) : null));
 const status = computed(() => (props.starting ? t('shell.curtain.starting', { name: who.value }) : t('shell.curtain.restarting', { name: who.value })));
 const html = computed(() => curtainHtml(scene.value, { status: status.value, slow: t('shell.curtain.slow'), name: name.value, by: by.value, listen: { label: t('shell.curtain.listen'), where: t('shell.curtain.listenWhere') } }));
+// Nuxt may take the cold-start template out before the mount: its animations are read here, at the setup, and handed on at the mount.
 const inherited = import.meta.client ? (document.querySelector("[data-test=curtain]:not(#__nuxt *)")?.getAnimations({ subtree: true }).map((a) => ({ startTime: a.startTime as number | null })) ?? []) : [];
 const drawing = useTemplateRef<HTMLElement>("drawing");
 onMounted(() => { if (inherited.length) carryAnimations(inherited, drawing.value?.getAnimations({ subtree: true }) ?? []); });

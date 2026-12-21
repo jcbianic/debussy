@@ -38,6 +38,7 @@ const reformulate = async () => {
 };
 const cancel = async () => { const s = rewording.value; rewording.value = ""; if (reword && s) await reword.cancel(s).catch(() => {}); };
 const accept = () => { const p = proposal.value; if (!p) return; accepted.value = { original: text.value, text: p.text }; text.value = p.text; drop(); say("reword-accepted"); };
+// A dialog closes on Escape from a listener of the document, in capture: the window's, which comes first, takes the key.
 const onEscape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); drop(); } };
 watch(proposing, (on) => { if (on) window.addEventListener("keydown", onEscape, true); else window.removeEventListener("keydown", onEscape, true); });
 onBeforeUnmount(() => window.removeEventListener("keydown", onEscape, true));

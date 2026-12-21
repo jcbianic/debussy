@@ -1,6 +1,6 @@
 import { railSqueezedIn } from "../utils/rail.ts";
 
-const A_YEAR = 60 * 60 * 24 * 365;
+const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
 
 export const useSidebar = (wide: () => boolean = () => false) => {
   const collapsed = usePref<boolean>("debussy-sidebar-collapsed", false);
@@ -112,7 +112,7 @@ export function useWindowWidth() {
   const width = useCookie<number | null>("debussy-width", { default: () => null, maxAge: A_YEAR });
   let later: ReturnType<typeof setTimeout> | undefined;
   const sync = () => { if (width.value !== window.innerWidth) width.value = window.innerWidth; };
-  const settled = () => { clearTimeout(later); later = setTimeout(sync, 200); };
+  const settled = () => { clearTimeout(later); later = setTimeout(sync, 200); };   // a window being dragged writes once, at rest
   onMounted(() => { sync(); window.addEventListener("resize", settled); });
   onBeforeUnmount(() => { clearTimeout(later); window.removeEventListener("resize", settled); });
 }

@@ -18,6 +18,7 @@ watch(full, (now) => {
   } else if (document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
 }, { flush: "sync" });
 function onScreen() { if (full.value && !document.fullscreenElement) full.value = false; }
+// Full, the frame covers the window: Escape leaves it wherever the focus went. In the browser's full screen, the browser takes Escape itself.
 function onEscape(e: KeyboardEvent) {
   if (e.key !== "Escape" || !full.value || document.fullscreenElement || e.defaultPrevented) return;
   full.value = false;

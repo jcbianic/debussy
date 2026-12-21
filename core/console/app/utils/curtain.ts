@@ -1,7 +1,6 @@
-// The curtain drawn when the console cannot reach its server: a pixel-art moonlit lake, over the whole window. Pure and without auto-imports
-// (nuxt.config.ts reads it, to draw the curtain before any script runs). The scene is the file assets/brand/clair-de-lune.svg.txt, written by
-// scripts/curtain/ (a series of <svg>, whose classes and properties are the vocabulary assets/css/components/curtain.css colours, scales and moves:
-// ADR 0114).
+// The curtain drawn when the console cannot reach its server: a pixel-art moonlit lake. Pure and without auto-imports (nuxt.config.ts reads it, to draw the curtain before any script runs).
+// The scene is assets/brand/clair-de-lune.svg.txt, written by scripts/curtain/ (a series of <svg>, whose classes and properties are the vocabulary
+// assets/css/components/curtain.css colours, scales and moves: ADR 0114).
 
 const ROLES = ["night", "haze", "ink", "shine", "moon", "accent", "star", "sea"];
 

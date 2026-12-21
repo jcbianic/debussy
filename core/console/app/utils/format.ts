@@ -1,7 +1,6 @@
-// Formatting shared by every brick, without Vue or Nuxt. Tested by `pnpm test`. A function that writes text takes the reader's `Tongue`
-// (their language and the `t` of vue-i18n; `useFormat()` binds it for the components) and stays pure. Dates go through `Intl` and the
-// durations and relative times through messages (`shell.time.*`): `Intl.RelativeTimeFormat`'s CLDR tables may differ between Node and the
-// browser, and would break the hydration.
+// Formatting shared by every brick, without Vue or Nuxt. A function that writes text takes the reader's `Tongue` (their language and the `t` of vue-i18n; `useFormat()` binds it for the components) and stays pure.
+// Dates go through `Intl`, durations and relative times through messages (`shell.time.*`):
+// `Intl.RelativeTimeFormat`'s CLDR tables may differ between Node and the browser, and would break the hydration.
 import type { MessageKey } from "./i18n";
 import type { Language } from "./locale";
 

@@ -1,5 +1,5 @@
 // Read again and again, as long as a component that asks for it is mounted (in the browser only) and the page is shown: a hidden tab reads nothing,
-// and reads again as soon as it is shown (utils/polling.ts, whileShown).
+// and reads again as soon as it is shown (utils/polling.ts, whileShown). A read `outside` the ledger (a file, a stream, the machine) keeps its period, since nothing tells the console that it moved.
 const timers = sharedTimers(whileShown(changing(intervals, LEDGER)));
 const outside = sharedTimers();
 let paused = 0;

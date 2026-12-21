@@ -1,7 +1,6 @@
-// The shell's one reader of code: `highlight(lines, of)` cuts lines into coloured tokens. Each language is a private adapter in
-// `highlight/` (a file, its test, a line in LANGUAGES, and its extensions in the card layer's `cardArtifactIsText`, which a test holds);
-// nothing else is exported, since every export of a util is imported by Nuxt into the shell (ADR 0104, D1). `BaseCode` and `BaseTokens`
-// draw what it answers.
+// The shell's one reader of code: `highlight(lines, of)` cuts lines into coloured tokens; `BaseCode` and `BaseTokens` draw what it answers.
+// Each language is a private adapter in `highlight/` (a file, its test, a line in LANGUAGES, and its extensions in the card layer's `cardArtifactIsText`, which a test holds);
+// nothing else is exported, since every export of a util is imported by Nuxt into the shell (ADR 0104, D1).
 import type { Language, Token } from "./highlight/lexer.ts";
 import { html } from "./highlight/html.ts";
 import { python } from "./highlight/python.ts";

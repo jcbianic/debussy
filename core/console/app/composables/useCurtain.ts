@@ -3,6 +3,7 @@ import { sceneOr, KEPT_KEY } from "../utils/curtain";
 export interface Kept { v: 1; scene: string | null; name: string | null; version: string | null; language: string }
 export interface FreshCurtain { scene?: string | null; name?: string | null; version?: string | null; language: string }
 
+// What is kept is checked again by `sceneOr` before it is drawn: a cache must never become a persistent XSS. Nothing is read before the mount: the server draws the lake.
 function read(): Kept | null {
   try {
     const k = JSON.parse(localStorage.getItem(KEPT_KEY) ?? "null");

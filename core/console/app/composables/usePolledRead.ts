@@ -1,5 +1,6 @@
 import type { Ref, WatchSource } from "vue";
 
+// The layout draws before its page and awaits every read it started (`settledReads`): what the server draws must be what its payload says, or the browser hydrates onto other text.
 const begun = new WeakMap<object, Promise<unknown>[]>();   // per request, on the server only
 
 export function settledReads(): Promise<void> {

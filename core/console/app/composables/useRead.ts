@@ -1,6 +1,7 @@
 // A read of the gateway under a key: Nuxt's `useAsyncData`, with the console's one rule of the server, `sameInRequest`. Every read of the console
 // goes through here (usePolledRead too), never through `useAsyncData` itself (ESLint, `debussy/one-read`). What the server draws must be what its
 // payload says, or the browser hydrates onto other text (« Hydration completed but contains mismatches »).
+// Nuxt reads a key again on the server each time a component asks for it once the first read has answered: a page asking the same key as the layout's header would write a second answer into the payload.
 import type { AsyncDataOptions, NuxtApp } from "#app";
 
 type Cause = "initial" | "refresh:hook" | "refresh:manual" | "watch";

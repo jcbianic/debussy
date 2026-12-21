@@ -9,6 +9,8 @@ const rail = useRailSection({ get name() { return props.name; }, get icon() { re
   get alert() { return props.tone && props.count !== undefined ? { count: props.count, label: props.countLabel ?? String(props.count) } : undefined; }, open, el });
 const peeked = computed(() => rail?.peeked.value ?? false);
 const body = useTemplateRef<HTMLElement>("body");
+// The very element is moved with the DOM, not copied (the instance, its draft and its state stay): a Teleport that toggles `disabled` tried to put it back before an anchor it had left.
+// The popover is in the top layer: an overlay of Nuxt UI (UPopover, UTooltip) put in a section would be drawn under it, so a section holds none.
 watch(peeked, (now) => {
   const to = now ? rail?.into.value : el.value;
   if (body.value && to && body.value.parentNode !== to) to.appendChild(body.value);

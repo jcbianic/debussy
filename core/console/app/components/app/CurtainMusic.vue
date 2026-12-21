@@ -3,6 +3,7 @@ const { t } = useI18n();
 const ready = ref(false);
 const drawn = ref(false);
 const player = useTemplateRef<HTMLIFrameElement>("player");
+// The iframe is drawn at the mount, once the listener is set, never by the server: its first message cannot leave before we listen. Until it comes (from Spotify's origin), the listening line is shown.
 const hear = (e: MessageEvent) => {
   const embed = player.value?.contentWindow;
   if (e.origin !== CLAIR_DE_LUNE.origin || !embed || e.source !== embed) return;

@@ -1,3 +1,4 @@
+// Not on `/login`: the gateway refuses the stream until the Director is in. The browser reopens a lost stream by itself; one it refused it gives up, so it is reopened after `AGAIN_MS`.
 const AGAIN_MS = 5000;
 
 export default defineNuxtPlugin(() => {
