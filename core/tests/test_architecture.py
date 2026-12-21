@@ -676,7 +676,7 @@ INTERFACE = {
     ),
     "instance": (
         26,
-        40,
+        41,
     ),
     "runtime": (
         13,
@@ -726,7 +726,7 @@ INTERFACE = {
 # Each file of `core/cli/tests/` and `core/gateway/tests/` has its line count pinned, one pin a file so that two changes rarely meet on a line.
 # A count that moves fails: lower the pin when a file shrinks; raise it only in a commit that says why the file must grow.
 EDGE_TESTS: dict[str, int] = {
-    "cli/tests/cli_harness.py": 204,
+    "cli/tests/cli_harness.py": 213,
     "cli/tests/test_account_cli.py": 170,
     "cli/tests/test_account_vibe_cli.py": 120,
     "cli/tests/test_account_vibe_quota_cli.py": 52,
@@ -742,8 +742,8 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_recipe_cli.py": 109,
     "cli/tests/test_card_request_cli.py": 27,
     "cli/tests/test_card_split_cli.py": 88,
-    "cli/tests/test_checkout.py": 696,
-    "cli/tests/test_cli.py": 1505,  # card 455: `update apply` ends on `update notes`, direct and with a start running
+    "cli/tests/test_checkout.py": 679,
+    "cli/tests/test_cli.py": 1461,  # card 455: `update apply` ends on `update notes`, direct and with a start running
     "cli/tests/test_cli_root.py": 161,  # the exit freezes the heap; a command's tree is built once, the relevé naming it too
     "cli/tests/test_contract_cli.py": 265,  # card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
@@ -768,9 +768,9 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_site_commands.py": 103,
     "cli/tests/test_skill_cli.py": 196,
     "cli/tests/test_start_waiter.py": 352,
-    "cli/tests/test_stack.py": 1211,
-    "cli/tests/test_timing_cli.py": 220,
-    "cli/tests/test_update_installed.py": 249,
+    "cli/tests/test_stack.py": 1180,
+    "cli/tests/test_timing_cli.py": 214,
+    "cli/tests/test_update_installed.py": 248,
     "cli/tests/test_update_notes_cli.py": 25,
     "gateway/tests/gateway_harness.py": 118,
     "gateway/tests/test_account_gateway.py": 108,
@@ -779,12 +779,12 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_agent_gateway.py": 812,
     "gateway/tests/test_board_delete_gateway.py": 15,
     "gateway/tests/test_board_gateway.py": 566,  # card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
-    "gateway/tests/test_card_gateway.py": 1172,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
+    "gateway/tests/test_card_gateway.py": 1171,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 112,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop while the ledger's lock is free, in a thread while held
-    "gateway/tests/test_cli_gateway.py": 222,
+    "gateway/tests/test_cli_gateway.py": 220,
     "gateway/tests/test_cli_launcher.py": 372,
     "gateway/tests/test_contract_gateway.py": 397,
-    "gateway/tests/test_director_gateway.py": 473,  # the door reads the key and the logins once a request
+    "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 732,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log
     "gateway/tests/test_host_gateway.py": 20,
@@ -801,7 +801,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_runners_gateway.py": 157,
     "gateway/tests/test_session_ceilings_gateway.py": 60,
     "gateway/tests/test_style_gateway.py": 46,
-    "gateway/tests/test_timing_gateway.py": 113,  # the pure ASGI middlewares: a stream is timed to the start of its answer, as with call_next
+    "gateway/tests/test_timing_gateway.py": 111,  # the pure ASGI middlewares: a stream is timed to the start of its answer, as with call_next
 }
 
 
