@@ -220,6 +220,7 @@
       "save": "Save the theme"
     },
     "lot": {
+      "page": "Page of lot {name}",
       "title": "Lot",
       "none": "No lot",
       "field": "The card's lot",

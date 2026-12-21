@@ -220,6 +220,7 @@
       "save": "Enregistrer le thème"
     },
     "lot": {
+      "page": "Page du lot {name}",
       "title": "Lot",
       "none": "Sans lot",
       "field": "Lot de la carte",

@@ -63,3 +63,17 @@ test("568:C11 a refusal is said, and the field keeps the lot the card holds", as
   assert.match(find("[data-test=card-lot-failure]")!.textContent!, /lui seul/);
   assert.equal((find("[data-test=card-lot-field]") as HTMLSelectElement).value, "1.9.0");
 });
+
+test("598:C1 the lot a card holds links to the lot's page of the card's board; no lot, no link", async () => {
+  gateway.on("GET /api/cards/1", () => card(held("Lot été 2"), ["Lot été 2"]));
+  const { find } = await mount(LotRegion, { id: "1" });
+  await settle();
+  assert.equal(find("[data-test=card-lot-page]")!.getAttribute("href"), "/boards/self/lots/Lot%20%C3%A9t%C3%A9%202");
+});
+
+test("598:C1 a card with no lot has no link to a page", async () => {
+  gateway.on("GET /api/cards/1", () => card(null, ["1.9.0"]));
+  const { find } = await mount(LotRegion, { id: "1" });
+  await settle();
+  assert.equal(find("[data-test=card-lot-page]"), null);
+});
