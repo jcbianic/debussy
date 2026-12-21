@@ -1,9 +1,6 @@
-// The console video of the site's home page, in one command, from site/tools/video/ after `npm install`:
-//   node tourner.mjs --product <throwaway checkout of jcbianic/debussy at a nightly tag> --name <instance's name> --icon <png> --avatars <folder> --lang fr
+// The console video of the site's home page, from site/tools/video/ after `npm install`: node tourner.mjs --product <throwaway checkout at a nightly tag> --name <name> --icon <png> --avatars <folder> --lang fr|all
 // The demo instance's identity (name, icon, one <face>.png per agent of lib/donnees.mjs) is given at the shoot and kept out of this repository: whose it is, and its rights, are the Director's to state.
-// Options: --lang all (both, one after the other), --only seed|capture|render, --hold (keeps the instance up after the capture, or the seeding with --only seed, to work on it).
-// Writes media/console-<lang>.{mp4,jpg,vtt} in site/media/ and the page's chapters (site/src/script.js, START and TOTAL); then `python3 -I site/src/build.py` checks the page against the files.
-// Needs `uv sync` in core/ and `pnpm install` in core/console/ of the checkout (its Playwright drives the capture), and `npm install` here. Nothing of this folder is installed by the product nor read by the site's build. The first `debussy start` builds the console: a few minutes.
+// Also --only seed|capture|render and --hold. Writes site/media/console-<lang>.{mp4,jpg,vtt} and the page's chapters (site/src/script.js); needs `uv sync` in core/, `pnpm install` in core/console/ and `npm install` here; the first `debussy start` builds the console.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -4950,9 +4950,9 @@ test("the page of an artifact is one line of header (the meta, the title kept fo
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
-// What the same test read on the base before the change (`next` at ef7963548, in a throwaway worktree), on a 1440×900 window, the page not scrolled: the first file of the shown version on the tab, the document on the page of the artifact. The goal: at most 260 px and 180 px, and 200 px less on the tab.
+// What the same test read on the base (`next` at ef7963548, in a throwaway worktree), on a 1440×900 window, the page not scrolled: the first file of the shown version on the tab, the document on the page of the artifact.
 const BEFORE = { tab: 431.75, page: 210.59375 };
-const AFTER_TAB = 260, AFTER_PAGE = 230, AT_LEAST_LESS = 180;   // the head of a text's table sits above its first block, 16 px under the former 180
+const AFTER_TAB = 260, AFTER_PAGE = 230, AT_LEAST_LESS = 180;   // the head of a text's table sits above its first block
 
 async function measuredCard(issue, title) {
   writeFileSync(join(instance, "boards", "mesure.toml"),

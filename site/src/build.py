@@ -367,16 +367,9 @@ def doc_html(slug: str, fr: dict) -> Page:
     return framed(path, doc.title, doc_key(slug), doc.description, main, fr, slug, POLICY[path])
 
 
-# A page loads nothing from anywhere: no remote script, style sheet, font, image, frame, fetch or import. Only these http(s) URLs
-# may appear, each where it is listed, and the list is kept narrow on purpose:
-#   1. LINK: the href of an <a> to REPO, alone or with an #anchor: a link loads nothing until clicked.
-#   2. INSTALL: the install command, as text to copy, as many times as the page's policy says.
-#   3. SHARE: the home page's canonical link and og:/twitter: tags, on BASE_URL only; read by the sites a link is shared on, never by the page.
-#   4. MEDIA: the film's files beside the page (media/) in a src= or poster=, and the one line of script.js that swaps -en for -fr. Not remote: MEDIA_MAX_BYTES counts each file.
-#   5. DEMO and GAME: on "Try the demo", the two public repositories, each whole: the clone command to copy and the links to read them.
-#   (And the SVG namespace inside the favicon's data: URI, never fetched.)
-# Every other http(s) or protocol-relative URL fails the build, as do the loading constructs below, even with a relative address.
-# HTML comments are dropped before checking: they load nothing.
+# A page loads nothing from anywhere: no remote script, style sheet, font, image, frame, fetch or import. Only these http(s) URLs may appear, each where listed, kept narrow on purpose:
+# LINK (an <a> href to REPO: loads nothing until clicked), INSTALL (the command, as text to copy), SHARE (canonical and og:/twitter: tags, on BASE_URL only, read by the sites a link is shared on),
+# MEDIA (the film's files beside the page, and the one line of script.js that swaps -en for -fr; MEDIA_MAX_BYTES counts each file), DEMO and GAME (the two public repositories). Any other URL or loading construct fails the build.
 LINK = re.compile(r"""(<a\s[^>]*?\bhref=\\?["'])""" + re.escape(REPO) + r"""(?:#[\w-]+)?(\\?["'])""")
 SHARE = [f'<link rel="canonical" href="{BASE_URL}">', f'<meta property="og:url" content="{BASE_URL}">',
          f'<meta property="og:image" content="{BASE_URL}og.png">', f'<meta name="twitter:image" content="{BASE_URL}og.png">']
