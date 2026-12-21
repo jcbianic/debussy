@@ -464,6 +464,11 @@ class CardStore:
     def set_lot(self, id: int, lot: str, at: str) -> None:
         self._db.execute("UPDATE cards SET lot=?, updated_at=? WHERE id=?", (lot, at, id))
 
+    def in_lot(self, board: str, lot: str) -> list[int]:
+        """The numbers of the cards not archived of the board that carry the lot, spelled as `cards.lot` keeps it."""
+        sql = "SELECT id FROM cards WHERE board=? AND lot=? AND archived_at IS NULL ORDER BY id DESC"
+        return [r[0] for r in self._db.execute(sql, (board, lot))]
+
     def lotted(self, board: str) -> dict[str, int]:
         """How many cards of the board each lot carries, by the lot's name, archived cards included."""
         sql = "SELECT lot, COUNT(*) FROM cards WHERE board=? AND lot<>'' GROUP BY lot"

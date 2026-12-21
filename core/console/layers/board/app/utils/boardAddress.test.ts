@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardTabs, boardAgent, boardAgentQuery, boardAgentFilter, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardStatePath, boardFilterQuery, boardClonePath, boardRoutinesPath, boardRoutineAsked } from "./boardAddress.ts";
+import { boardTabs, boardAgent, boardAgentQuery, boardAgentFilter, boardLot, boardLotQuery, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardStatePath, boardFilterQuery, boardClonePath, boardRoutinesPath, boardRoutineAsked } from "./boardAddress.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -94,4 +94,16 @@ test("470:C6 boardRoutinesPath names the section and the routine; boardRoutineAs
   assert.equal(boardRoutineAsked({ rail: ["routines", "x"], routine: ["veille"] }), "veille");
   assert.equal(boardRoutineAsked({ rail: "stewards", routine: "veille" }), null);
   assert.equal(boardRoutineAsked({}), null);
+});
+
+test("584:C4 the lot whose cards are shown is read from the URL and written there only when there is one; the state page and the board's page carry it", () => {
+  assert.equal(boardLot({}), "");
+  assert.equal(boardLot({ lot: "1.9.0" }), "1.9.0");
+  assert.equal(boardLot({ lot: ["1.9.0", "b"] }), "1.9.0");
+  assert.deepEqual(boardLotQuery("1.9.0"), { lot: "1.9.0" });
+  assert.deepEqual(boardLotQuery(""), {});
+  assert.equal(boardStatePath("flux", "done", "", "", "1.9.0"), "/boards/flux/cards?state=done&lot=1.9.0");
+  assert.equal(boardStatePath("flux", "done"), "/boards/flux/cards?state=done");
+  assert.equal(boardFilterQuery("", "", "1.9.0"), "?lot=1.9.0");
+  assert.equal(boardFilterQuery(" carte ", "ab12cd", "1.9.0"), "?q=carte&agent=ab12cd&lot=1.9.0");
 });

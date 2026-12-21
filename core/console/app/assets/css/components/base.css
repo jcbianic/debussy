@@ -511,6 +511,8 @@ a.cardtile__deposit[data-asked="required"]:hover { border-color: var(--sk-human)
 /* The pip of a card's lot (card 568), in the tile's `mark` slot; drawn apart once the lot has landed. */
 .lotpip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: 1px solid var(--sk-line2); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: 600 11px/1 var(--sk-font-mono); white-space: nowrap; margin-left: auto; }
 .lotpip + .cardtile__mark { margin-left: 0; }
+button.lotpip { cursor: pointer; font-family: var(--sk-font-mono); }
+button.lotpip:hover { border-color: var(--sk-ink3); }
 .lotpip[data-landed] { color: var(--sk-ink3); border-style: dashed; }
 .cardtile__mark:hover, .cardtile__mark:focus-visible { color: var(--sk-ink); }
 .cardtile__face[data-presence="working"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }

@@ -4,14 +4,14 @@
 // and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its handler does, ADR 0065), speak to its steward from the rail or its panel),
 // its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the steward's
 // conversation, through useBoardSteward. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
-export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: Ref<string> = ref("")) {
+export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: Ref<string> = ref(""), lot: Ref<string> = ref("")) {
   const tongue = useTongue();
   const api = useBoardsApi();
   const boards = useBoardList();   // the sidebar reads the same list: a pause shows there at once
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
   // `search` narrows the cards to those that match it (the brick finds them), `agent` to those that agent serves (the same ones its number counts);
-  // a new text or a new agent reads them again.
-  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value, agent.value), { watch: [id, search, agent] });
+  // a new text, agent or lot reads them again (`lot`: the cards that lot carries, card 584).
+  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value, agent.value, lot.value), { watch: [id, search, agent, lot] });
   // What waits, whatever the reason, is the brick's reading of every card of the board: the search narrows the cards, never this.
   const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
   // What waits for the Director, and its tally, is the brick's too, whatever the search or the agent: the sidebar's figure for this board.
@@ -70,6 +70,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const applyPreset = (name: string) => capacitating.run(async () => { await api.applyPreset(id.value, name); await Promise.all([refresh(), boards.refresh()]); });
   const adding = useAct();
   const relaunching = useAct();
+  const lotting = useAct();
   const newCard = ref(emptyNewBoardCard());
   const open = ref(false);
   const arming = ref(emptyBoardArming());
@@ -91,6 +92,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** The form's card put on the board: the dialog closes and the form empties. */
   const addCard = () => adding.run(async () => { await api.addCard(id.value, newCard.value); open.value = false; newCard.value = emptyNewBoardCard(); await refresh(); });
   /** A card's handler asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
+  /** A card put in a lot of the board, or out of any (`to` empty): its pip and the lot's count move together, as both are read again; a refusal is in `lotting.failure`. */
+  const setLot = (card: number, to: string) => lotting.run(async () => { await api.setLot(card, to); await refresh(); });
   const relaunch = (card: number) => relaunching.run(async () => { await api.relaunch(card); await refresh(); });
   /** The issues of the form's group, from the module Git's minute of memory when the dialog opens or its group changes, read anew on
    * GitHub on « Relire » (`fresh`). A read for a group the form has left since is dropped. */
@@ -120,7 +123,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([awaited(), routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

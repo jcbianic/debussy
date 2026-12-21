@@ -406,6 +406,7 @@
       "notFound": "Board not found: {id}",
       "seeAll": "See all cards",
       "noAgentMatch": "None of {name}'s cards matches « {search} ».",
+      "noLotCard": "No card in {lot}.",
       "noAgentCard": "{name} has no card in progress on this board.",
       "talkSpeech": "Tell the agent, about the board",
       "talkStart": "No conversation on this board yet: the first message starts one. The agent reads the board and its repository; it is asked to write nothing in it.",
@@ -614,6 +615,8 @@
       "notMade": "not cloned yet",
       "state": "{where} — {made}"
     },
+    "lotPick": {"trigger": "Put card {card} “{title}” in a lot", "none": "No lot", "landed": "{name} · landed", "retarget": "Its agent will retarget"},
+    "lotStrip": {"title": "Lots", "add": "New lot", "none": "No open lot: declare one to group cards into a delivery.", "taken": "{name} already exists (open, {cards})", "cards": "{n} card | {n} cards", "takenLanded": "{name} has landed, pick another name", "manage": "Manage lots", "all": "All cards", "see": "See {name}"},
     "lots": {
       "pip": "Lot {name}",
       "pipLanded": "Lot {name} · landed",
