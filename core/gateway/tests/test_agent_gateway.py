@@ -630,6 +630,7 @@ def test_the_face_and_the_persona_served_are_those_of_the_persona_of_the_day(wor
         "has_face": True,
         "title": "Cheffe",
         "description": "",
+        "department": "",
     }
     (repository / "cast.toml").write_text("")  # dissociated: no persona, no face
     assert client.get("/agents/lead/face").status_code == 404
