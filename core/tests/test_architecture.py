@@ -848,9 +848,9 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_account_gateway.py": 108,
     "gateway/tests/test_account_vibe_gateway.py": 59,
     "gateway/tests/test_account_vibe_quota_gateway.py": 56,
-    "gateway/tests/test_agent_gateway.py": 812,
+    "gateway/tests/test_agent_gateway.py": 814,  # card 586 (T1): + the department field of the two persona answers
     "gateway/tests/test_board_delete_gateway.py": 15,
-    "gateway/tests/test_board_gateway.py": 564,  # card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
+    "gateway/tests/test_board_gateway.py": 566,  # card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
     "gateway/tests/test_card_gateway.py": 1172,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 62,
     "gateway/tests/test_cli_gateway.py": 222,
