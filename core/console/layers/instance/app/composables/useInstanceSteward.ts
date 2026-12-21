@@ -1,9 +1,10 @@
+// The steward and its persona are one read, after the subjects, and `ready` waits for it: a persona read apart, on a key known only then, would reach the browser before it hydrates and draw other text than the server's.
 export function useInstanceSteward() {
   const { upkeep, ready: subjectsRead, draft, files, start, starting, startFailure } = useInstanceUpkeep();
   const api = useInstanceApi();
   const sessions = computed(() => upkeep.value?.sessions ?? []);
   const born = computed(() => sessions.value.length > 0);
-  const speaker = computed(() => sessions.value[0]?.owner ?? "");
+  const speaker = computed(() => sessions.value[0]?.owner ?? "");   // the newest subject's agent: the one the Director speaks to, not the steward's
   const read = useRead("instance-steward", async () => {
     await subjectsRead;
     const owner = speaker.value;

@@ -238,10 +238,8 @@ export function instanceTransitionTitle(tr: Transition, update: Updating | null 
   return target ? t("instance.transition.updatingTo", { target }) : t("instance.transition.updating");
 }
 
-/** The transition followed after a read of the upkeep: `prev` the former one, `u` what the gateway says (null: it does not answer).
- * A restart goes by its phase (asked, going); an update by its own field `update`, composed by the gateway, which says `asked` at the click
- * whatever the former cycle was. No answer in between: down. An answer that is no longer under way (the restart done or failed, the update
- * done or failed, or gone): back. What was over before the page followed it is not followed. */
+/** The transition followed after a read of the upkeep: `prev` the former one, `u` what the gateway says (null: it does not answer). A restart goes by its phase; an update by its own field `update`, which says `asked` at the click whatever the former cycle was.
+ * No answer in between: down. An answer no longer under way (done, failed or gone): back. What was over before the page followed it is not followed. */
 export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null): Transition | null {
   if (u === null) return prev && prev.phase !== "back" ? { ...prev, phase: "down" } : prev;
   const p = u.phase, up = u.update;

@@ -73,6 +73,7 @@ function accountFacts(a: Account, { t }: Tongue): Fact[] {
 /** `ok`: the quota answered and the cards restart (ADR 0094) */
 export interface AccountTried { at: string; ok: boolean; n: number }
 
+// Optional: Claude Code's fixtures, and a gateway older than the console, do not say these fields.
 export type AccountQuotaWindow = Omit<Schemas["QuotaWindow"], "beyond"> & { beyond?: Schemas["QuotaWindow"]["beyond"] };
 type AccountReading = Omit<NonNullable<Schemas["Quota"]["reading"]>, "windows" | "blank"> & { windows: AccountQuotaWindow[]; blank?: Schemas["Reading"]["blank"] };
 export type AccountQuota = Omit<Schemas["Quota"], "reading"> & { reading: AccountReading | null };

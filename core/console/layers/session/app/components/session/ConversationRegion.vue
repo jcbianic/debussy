@@ -27,7 +27,7 @@ watch(() => !!chat.value, async () => {
   if (had) body.value?.querySelector("textarea")?.focus({ preventScroll: true });
 }, { flush: "pre" });
 const who = computed(() => chat.value?.persona ?? persona.value);
-// The whole text of a step, read on a click and nowhere else (T3): what the light view says of a step's sizes tells when a step read whole was read too soon (`useChatVerbatim`).
+// The whole text of a step, read on a click and nowhere else: what the light view says of a step's sizes tells when a step read whole was read too soon (`useChatVerbatim`).
 const verbatim = useChatVerbatim(() => props.session, () => chat.value);
 const busy = computed(() => sending.busy.value || annotating.busy.value);
 </script>
