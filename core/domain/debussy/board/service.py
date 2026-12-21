@@ -1182,26 +1182,29 @@ class Boards:
         owned = [a for a in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if not a.archived]
         live = [a for a in owned if not _talk(b.id, a)]
         asking = {a.role for a in owned if _talk(b.id, a) and a.current is not None and a.current.awaits}
-        known = {a.id: a for a in self._agents.agents().agents}
         posts: dict[str, builtins.list[str]] = {}
         for label, post in x.posts():
             posts.setdefault(post.agent, []).append(label)
         for id in x.recruits or ():
             posts.setdefault(id, [])
+        known = self._agents.agent_personas(posts)  # the team's agents alone, never all of the instance's (and their assignments)
         served: Mapping[str, tuple[Sequence[int], bool]] = self._read_cards(lambda c: c.served(b.id), {})
         return [
             Recruit(
                 agent=id,
-                **_read_of(id, a),
+                agent_name=a.name,
+                has_face=a.has_face,
+                title=a.title,
+                description=a.description,
                 posts=held,
-                department=(a.department if a else "") or "",
+                department=a.department,
                 cards=len(served.get(id, ((), False))[0]),
                 reliefs=sum(1 for r in live if r.role == id),
                 working=served.get(id, ((), False))[1] or any(_busy(r) for r in live if r.role == id),
                 awaits=id in asking,
             )
             for id, held in posts.items()
-            for a in [known.get(id)]
+            for a in [known[id]]
         ]
 
     def team(self, key: str, *, whole: bool = False) -> builtins.list[str] | None:

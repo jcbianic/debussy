@@ -1642,14 +1642,7 @@ class Assignments:
             return None
         with self._lock:
             role = self._need(owner).entry.role
-        personas = self._personas()
-        return AgentPersona(
-            id=role,
-            name=self._persona_name(role),
-            has_face=role in personas.faced,
-            title=personas.titles.get(role, ""),
-            description=personas.descriptions.get(role, ""),
-        )
+        return self.agent_personas([role])[role]
 
     def get(self, key: str, *, named: bool = True) -> AssignmentDetail:
         """One assignment and its sessions. `named`: its owner is shown by the name the brick above gives it (one ask of the port); a brick
@@ -1924,6 +1917,27 @@ class Assignments:
         shown = self._personas().names
         return {id: shown[id] if id in shown else self._unfiled(id) for id in asked}
 
+    def agent_personas(self, ids: Iterable[str]) -> dict[str, AgentPersona]:
+        """What a person reads of each of these agents, by id (`agent_names` for the name; its face, role, description and department from
+        the file of today): the same cache, a `stat` each while no file changed, the lock not held and no assignment read. An id with no
+        file stays bare."""
+        asked = set(ids)
+        if not asked:  # nothing to read: no `stat`
+            return {}
+        w = self._personas()
+        names = self.agent_names(asked)
+        return {
+            id: AgentPersona(
+                id=id,
+                name=names[id],
+                has_face=id in w.faced,
+                title=w.titles.get(id, ""),
+                description=w.descriptions.get(id, ""),
+                department=w.departments.get(id, ""),
+            )
+            for id in asked
+        }
+
     @contextlib.contextmanager
     def naming(self) -> Iterator[None]:
         """One read that names agents many times (once for each owner it reads): their files are `stat`ed at its first name and not
@@ -1994,6 +2008,7 @@ class Assignments:
             {id: p.name for id, p in day.items() if p is not None and p.name},
             {id: p.word for id, p in day.items() if p is not None and p.word},
             self._upstream.personas.miscast(agents),
+            {id: a.department for id, a in agents.items() if a.department},
         )
         self._worked = (stamp, cast_stamp, worked)
         return worked
@@ -2390,6 +2405,7 @@ class _Personas:
     persona_names: dict[str, str] = field(default_factory=dict)  # its name, for those whose persona has one
     cast: dict[str, str] = field(default_factory=dict)  # the word `cast.toml` gives each agent it has a line for
     miscast: Miscast = field(default_factory=Miscast)
+    departments: dict[str, str] = field(default_factory=dict)  # where each agent that writes one sits (`department`)
 
 
 def _stat(path: Path) -> tuple[int, int] | None:

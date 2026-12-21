@@ -448,3 +448,20 @@ def test_a_state_recruit_changes_neither_the_team_bound_nor_the_birth_brief_but_
         and "y interviennent (déclarés) : satie (stage steward), Cage (cage)" in world.boards.workflow("b").text
     )
     assert prompts.brief("b", grammar.parse(on_state(bare, "done", ["cage"]))) == brief
+
+
+@pytest.mark.proves("586:C1")
+def test_recruits_reads_only_the_agents_it_names_and_never_all_of_them(world):
+    agents(
+        world,
+        ravel=('title = "Product Owner"\ndescription = "Tient le cap."\n', 'name = "Ravel"\n'),
+        satie=("", 'name = "Satie"\n'),
+        cage=('department = "Tech"\n', 'name = "Cage"\n'),
+    )
+    world.define("b", with_recruits(STAFFED, ["cage"]))
+    before = [(r.agent, r.agent_name, r.has_face, r.title, r.description, r.department) for r in world.boards.recruits("b")]
+    world.assignments.agents = lambda: pytest.fail("Boards.recruits loaded every agent: it costs the history of the instance")
+    after = [(r.agent, r.agent_name, r.has_face, r.title, r.description, r.department) for r in world.boards.recruits("b")]
+    assert after == before
+    assert ("cage", "Cage", False, "", "", "Tech") in after
+    assert ("ravel", "Ravel", False, "Product Owner", "Tient le cap.", "") in after
