@@ -339,7 +339,7 @@ class LotView(View):
 
 
 class Lots(View):
-    """A board's lots, the open ones first, then in the order they were first set, once one was set or removed."""
+    """A board's lots, the open ones first, each group by version then the free names (`lot_rank`), once one was set or removed."""
 
     board: str
     lots: list[LotView]

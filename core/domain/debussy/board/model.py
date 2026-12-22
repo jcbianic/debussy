@@ -221,6 +221,14 @@ class Lot:
     state: str = "open"
 
 
+def lot_rank(lot: Lot) -> tuple[bool, list[int | tuple[bool, str]]]:
+    """Where a lot stands among its board's: open before landed, then by version (`1.8.2` before `1.8.123`, a pre-release before its
+    release), then the free names; equal ranks keep the order they were first set in."""
+    parts = re.split(r"([0-9]+)", re.sub(r"^v(?=[0-9])", "", card.fold(lot.name)))  # `[0-9]`, not `\d`: `int` must read it
+    numbered = not parts[0]
+    return lot.state == "landed", [int(p) if i % 2 else (not (numbered and re.match("-[a-z]", p)), p) for i, p in enumerate(parts)]
+
+
 def checked_lot(name: str, goal: str = "") -> tuple[str, str]:
     """A lot's name and goal as a caller set them, trimmed, or refused: the name one line of 1 to 40 characters, the goal at most `LOT_GOAL_MAX`."""
     name, goal = card.checked_lot(name), goal.strip()  # the rule of a name is Card's, written once

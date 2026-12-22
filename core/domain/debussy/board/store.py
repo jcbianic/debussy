@@ -19,7 +19,7 @@ from contextlib import AbstractContextManager
 from contextvars import ContextVar
 from typing import Any
 
-from debussy.board.model import IssueGroup, Lot
+from debussy.board.model import IssueGroup, Lot, lot_rank
 from debussy.board.records import BoardEntry
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
@@ -505,9 +505,9 @@ class BoardStore:
         return self._db.execute("DELETE FROM board_issue_groups WHERE board=? AND id=?", (board, id)).rowcount > 0
 
     def lots(self, board: str) -> list[Lot]:
-        """The board's lots, the open ones first, each group in the order they were first set."""
-        sql = "SELECT name, goal, state FROM board_lots WHERE board=? ORDER BY state='landed', rowid"
-        return [Lot(r[0], r[1], r[2]) for r in self._db.execute(sql, (board,))]
+        """The board's lots in the order of `lot_rank`: the open ones first, each group by version, then the free names."""
+        sql = "SELECT name, goal, state FROM board_lots WHERE board=? ORDER BY rowid"
+        return sorted((Lot(r[0], r[1], r[2]) for r in self._db.execute(sql, (board,))), key=lot_rank)
 
     def lot(self, board: str, folded: str) -> Lot | None:
         """The board's lot of this folded name, or None."""
@@ -515,7 +515,7 @@ class BoardStore:
         return Lot(r[0], r[1], r[2]) if r else None
 
     def set_lot(self, board: str, folded: str, lot: Lot) -> None:
-        """The board's lot of this folded name set to `lot`: a new one comes last, one set again keeps its place and its first spelling."""
+        """The board's lot of this folded name set to `lot`: one set again keeps its first spelling."""
         self._db.execute(
             "INSERT INTO board_lots (board, folded, name, goal, state) VALUES (?, ?, ?, ?, ?)"
             " ON CONFLICT(board, folded) DO UPDATE SET goal=excluded.goal, state=excluded.state",

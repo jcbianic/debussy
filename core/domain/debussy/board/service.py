@@ -1432,7 +1432,7 @@ class Boards:
 
     def lot(self, key: str, req: SetLot, caller: Caller = DIRECTOR) -> Lots:
         """One of the board's lots set: a new one is born open (the Director's alone when `req.landed` is said), one set again, found by its
-        name folded, keeps its first spelling and its place and takes the goal said. Landing it or reopening it is the Director's: refused
+        name folded, keeps its first spelling and takes the goal said. Landing it or reopening it is the Director's: refused
         to a session (DIRECTOR). Each change leaves a line `lot` in the board's journal. Returns the board's lots."""
         name, goal = d.checked_lot(req.name, req.goal or "")
         self._propose_only(caller)
