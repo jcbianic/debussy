@@ -1487,7 +1487,7 @@ test("the table is paged by the gateway, and the page, the search and the size l
 test("the header says on every page which Debussy runs and that a newer one is published; its popover checks, and leads to the instance's page", EACH, async () => {
   await page.goto(`${BASE}/observability/cards`);   // nobody checked: the gateway did, on its own, at start
   const pill = page.locator("[data-test=update-pill]");
-  await pill.waitFor();
+  await page.locator("[data-test=update-pill][data-tone=warn]").waitFor();   // the browser draws the pill, then reads what is published
   assert.equal(await pill.getAttribute("aria-label"), `Debussy ${RUNNING} : Debussy 99.0.0 disponible`);
   assert.equal(await pill.getAttribute("data-tone"), "warn");
   await pill.click();
@@ -3805,11 +3805,11 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*steward/);
-  // The header's pill, on a page loaded cold with subjects: the server drew the steward, and the browser hydrated onto it.
+  // The header's pill, on a page loaded cold with subjects: the browser reads the steward after its first draw (ADR 0104 D1).
   await page.reload();
   const steward = page.locator("[data-test=steward-name]");
   await steward.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
-  assert.notEqual((await steward.textContent())?.trim(), "Claude");
+  await page.waitForFunction(() => document.querySelector("[data-test=steward-name]").textContent.trim() !== "Claude");
 });
 
 test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", EACH, async () => {
