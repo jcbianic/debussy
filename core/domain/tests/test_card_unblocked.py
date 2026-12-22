@@ -134,3 +134,59 @@ def test_a_board_that_does_not_read_blockers_tells_nothing(world, tmp_path):
     move(world, a, "integrated")
     world.cards.sweep()
     assert woke(world, late) == []
+
+
+def lost(w, card):
+    return [m.body for m in w.sessions.get(f"card-{card}").messages if "n'arrivera" in m.body]
+
+
+def archive(w, card, on=True):
+    w.cards.set(str(card), Change.archived(on=on, reason="abandon"), DIRECTOR)
+
+
+@pytest.mark.proves("641:C6")
+@pytest.mark.parametrize("end", [lambda w, a: move(w, a, "closed"), archive], ids=["closed", "archived"])
+def test_a_blocker_closed_or_archived_is_told_once(cards, end):
+    a, other = new(cards), new(cards)
+    late = new(cards, a, other)
+    end(cards, a)
+    cards.cards.sweep()
+    assert lost(cards, late) == [
+        f"Carte {late} « Une carte » : la carte {a} qui la bloque est fermée ou archivée, elle n'arrivera pas. "
+        f"Relis-la : `debussy card show --id {late}`."
+    ]
+
+
+@pytest.mark.proves("641:C6")
+def test_a_second_blocker_lost_is_told_alone_and_the_first_is_never_told_again(cards):
+    a, b = new(cards), new(cards)
+    late = new(cards, a, b)
+    archive(cards, a)
+    move(cards, b, "closed")
+    assert [f"la carte {n} " in body for n, body in zip((a, b), lost(cards, late), strict=True)] == [True, True]
+    archive(cards, a, on=False)
+    archive(cards, a)
+    cards.cards.set(str(late), Change.blocked(str(b), on=False), DIRECTOR)
+    cards.cards.sweep()
+    assert len(lost(cards, late)) == 2
+
+
+@pytest.mark.proves("641:C6")
+def test_a_blocker_archived_once_arrived_is_not_lost(cards):
+    a = new(cards)
+    late = new(cards, a)
+    move(cards, a, "integrated")
+    archive(cards, a)
+    cards.cards.sweep()
+    assert lost(cards, late) == []
+
+
+@pytest.mark.proves("641:C10")
+def test_a_board_that_does_not_read_blockers_says_nothing_of_a_lost_one(world, tmp_path):
+    world.tmp = tmp_path
+    world.define("attente", BOARD.replace(', { blockers = "integrated" }', ""))
+    a = new(world)
+    late = new(world, a)
+    archive(world, a)
+    world.cards.sweep()
+    assert lost(world, late) == []

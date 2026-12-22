@@ -727,7 +727,10 @@ class Cards:
         self._store.archive(c.id, at if change.on else None, at)
 
         def mother(now: CardEntry) -> None:
-            if now.parent and now.board:  # a sub-card in or out of the count: its mother may leave her bounds
+            with self._lock:
+                blocks = self._store.links(now.id)[1]
+            # a sub-card in or out of the count (its mother may leave her bounds), or a blocker gone or back
+            if (now.parent or blocks) and now.board:
                 self._pass.reunions(now.board, caller)
 
         if not change.on:
@@ -2356,9 +2359,10 @@ class Cards:
         """What `Pass` reads the gaps of live cards with (`Pass.targets`): `Reading.live_gaps`, given to the pass before it is built."""
         return self._reading.live_gaps(cards, cycles)
 
-    def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]:
+    def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]], tuple[int, ...]]]:
         """The live cards of the board (not at an end) with a sub-card not archived or a card that blocks them, each with the gates open now
-        that read those (`CycleRules.reunion`); a gate that reads no sub-card only when the blockers opened it (`_opened`). The links read
+        that read those (`CycleRules.reunion`); a gate that reads no sub-card only when the blockers opened it (`_opened`), and the blockers
+        it has lost (`CycleRules.lost`). The links read
         in one place (`Reading.families`), the journals of these cards in one read."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
@@ -2372,8 +2376,9 @@ class Cards:
         for c in mothers:
             facts = self._reading.facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)
             gates = [(s, label, what) for s, label, what, named in cycles.cards.reunion(facts) if self._opened(c, facts, named, cycles)]
-            if gates:
-                out.append((c, gates))
+            lost = cycles.cards.lost(facts)
+            if gates or lost:
+                out.append((c, gates, lost))
         return out
 
     def _opened(self, c: CardEntry, facts: Facts, named: Sequence[str], cycles: Cycles) -> bool:
@@ -2387,7 +2392,7 @@ class Cards:
             theirs = self._journals.of_each([d.owner(b.number) for b in facts.blockers], ("state",))
 
         def lifts(x: str) -> Callable[[str], bool]:
-            return lambda state: x in cycles.cards.blockers([(0, state)])[0].reached
+            return lambda state: x in cycles.cards.blockers([(0, state, False)])[0].reached
 
         return any(d.arrived_since(own, theirs.values(), lifts(x)) for x in named)
 

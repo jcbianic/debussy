@@ -549,7 +549,7 @@ end = "failure"
 
 def blocked(*links):
     """A card at `framing` of the board `WAITS`, blocked by cards at these states, as its board reads them."""
-    return Facts("framing", type="work", blockers=rules(WAITS).blockers(links))
+    return Facts("framing", type="work", blockers=rules(WAITS).blockers([(n, state, False) for n, state in links]))
 
 
 @pytest.mark.proves("641:C4")
@@ -586,6 +586,6 @@ def test_the_condition_is_said_in_words_and_is_the_hand_of_the_blockers():
 @pytest.mark.proves("641:C10")
 def test_a_board_that_does_not_write_blockers_judges_a_blocked_card_as_any_other():
     facts = Facts("framing", {"framing": 2}, {"framing": ("go", 3)})
-    waiting = replace(facts, blockers=rules().blockers([(609, "framing")]))
+    waiting = replace(facts, blockers=rules().blockers([(609, "framing", False)]))
     assert rules().gates(waiting) == rules().gates(facts)
     assert rules().moves(waiting) == rules().moves(facts)
