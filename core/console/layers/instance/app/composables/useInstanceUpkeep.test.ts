@@ -154,3 +154,71 @@ test("with the stream open, the upkeep is read again when the gateway's mark mov
     await unmount();
   }
 });
+
+const reads = () => gateway.to("GET /api/instance/upkeep").length;
+/** Seconds during which the ledger moves every second. */
+async function busy(seconds: number) {
+  for (let i = 0; i < seconds; i++) { LEDGER.said(`busy:${reads()}:${i}`); await tick(1000); }
+}
+async function on(path: string) {
+  nuxt.route.path = path;
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  return open();
+}
+
+test("638:C4 away from Home, a busy ledger has the upkeep read 31 times at most in 5 min, the first read included", async () => {
+  const { unmount } = await on("/boards/b1");
+  try {
+    await busy(300);
+    assert.ok(reads() <= 31, `${reads()} reads`);
+    assert.ok(reads() >= 30, "and still every 10 s");
+  } finally { LEDGER.lost(); await unmount(); }
+});
+
+test("638:C8 on Home, a busy ledger still has the upkeep read every 2 s", async () => {
+  const { unmount } = await on("/");
+  try {
+    await busy(2);
+    const before = reads();
+    await busy(10);
+    assert.equal(reads() - before, 5);
+  } finally { LEDGER.lost(); await unmount(); }
+});
+
+for (const kind of ["restart", "update"]) {
+  test(`638:C8 away from Home, a ${kind} is followed every 2 s until back, then every 10 s`, async () => {
+    const { result, unmount } = await on("/boards/b1");
+    const step = (s: string) => ({ ...upkeep(s, kind), ...(kind === "update" ? { update: { step: s, target: "0.4.0", running: "0.3.0", asked_at: "a", pr: "", url: "", others: 0, reason: "", why: "", held: false } } : {}) });
+    gateway.on("GET /api/instance/upkeep", step("going"));
+    await tick(10_000);   // seen at the slow pace
+    assert.deepEqual(result.transition.value, { kind, phase: "going" });
+    let before = reads();
+    await tick(2000);
+    await tick(2000);
+    assert.equal(reads() - before, 2);
+    gateway.on("GET /api/instance/upkeep", step("done"));
+    await tick(2000);
+    assert.equal(result.transition.value?.phase, "back");
+    before = reads();
+    await tick(2000);
+    await tick(2000);
+    await tick(2000);
+    await tick(2000);
+    await tick(2000);
+    assert.equal(reads() - before, 1);
+    await unmount();
+  });
+}
+
+test("leaving Home reads nothing at once; coming back to it reads at once", async () => {
+  const { unmount } = await on("/");
+  let before = reads();
+  nuxt.route.path = "/boards/b1";
+  await settle();
+  assert.equal(reads(), before);
+  before = reads();
+  nuxt.route.path = "/";
+  await settle();
+  assert.equal(reads(), before + 1);
+  await unmount();
+});

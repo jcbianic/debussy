@@ -950,3 +950,23 @@ def test_an_agent_says_its_description_and_without_one_none_is_made_up(world):
     declare(world, "scribe", "", persona='name = "Satie"\n')
     lead, scribe = world.assignments.agents().agents
     assert (lead.description, scribe.description) == ("Dessine les écrans.\nPense aux usages.", "")
+
+
+@pytest.mark.proves("638:C6")
+def test_what_an_owner_has_keeps_its_archived_agents_unless_asked_for_those_on_duty(world):
+    gone = tell(world, "gone", "x", Birth(role="lead", owner="ticket:7"))
+    world.sessions.archive(gone.session)
+    first = tell(world, "kept", "x", Birth(role="lead", owner="ticket:7"))
+    world.agent.usage(first.run, used=160_000, window=200_000)
+    world.agent.finish(first.run)
+    world.sessions.sweep()
+    second = tell(world, "kept", "y")  # past its threshold: a new session, the old one behind it
+    assert second.session != first.session
+    world.sessions.archive(first.session)
+
+    def names(owned):
+        return [a.name for a in owned.assignments]
+
+    assert names(world.assignments.owned_by(["ticket:7"])["ticket:7"]) == ["kept", "gone"]
+    live = world.assignments.owned_by(["ticket:7"], archived=False)["ticket:7"]
+    assert names(live) == ["kept"] and sorted(s.id for s in live.sessions) == sorted([first.session, second.session])

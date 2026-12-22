@@ -83,10 +83,8 @@ const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const now = useNow();
 const clock = () => now.value;   // the page's clock for what it draws, a getter that does not change: each presenter draws again only when a time it says does
 const today = computed(() => journalUtcDay(now.value));   // the day the glance says, which moves once a day
-// The drain of the columns that ask for it, read once when the board opens (the stays replay every journal): none when no column asks.
 /** The Gates of its cards (544): which are receivable, which are held and by what; the core judged, the rail counts cards. */
 const gates = computed(() => boardGates(boardGateCards(columns.value, strays.value)));
-const drained = useBoardDrains(id, () => columns.value.some((c) => c.drain));
 const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : "");
 const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: Number(owner.slice(5)) }) : "");
 const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);
@@ -119,6 +117,8 @@ const evolution = computed(() => ({
   target: instanceBoards.value.find((x) => x.is_self)?.name ?? "",
 }));
 const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true, () => data.value?.board.name ?? "");
+// The drain of the columns that ask for it, asked once everything the page reads has answered (the stays replay every journal): none when no column asks.
+const drained = useBoardDrains(id, () => columns.value.some((c) => c.drain), Promise.all([b.whole, readAnswered(recruited.ready), readAnswered(veille.ready)]));
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
 const recruitedFace = computed(() => boardFaceOf(recruited.recruits.value, recruited.agent.value) ?? null);
 const stewardFace = computed(() => (head.value ? boardFaceOf(recruited.recruits.value, head.value) : undefined));

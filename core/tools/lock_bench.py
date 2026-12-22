@@ -207,7 +207,7 @@ def slow_call(debussy: Any, spec: str) -> Callable[[], object]:
     kind, _, ref = spec.partition("=")
     calls: dict[str, Callable[[], object]] = {
         "agent": lambda: debussy.assignments.agent(ref),
-        "stays": lambda: debussy.cards.reads.stays(ref),
+        "stays": lambda: _fresh(debussy).stays(ref),
         "counts": lambda: _fresh(debussy).counts(),
         "awaiting": lambda: _fresh(debussy).awaiting(),
         "lines": lambda: debussy.cards.reads.lines(),
@@ -229,9 +229,10 @@ def _plan(debussy: Any) -> object:
 
 
 def _fresh(debussy: Any) -> Any:
-    """The card reads with `awaiting`'s memory emptied, so that each call reads the boards."""
+    """The card reads with the memories of `awaiting` and `stays` emptied, so that each call reads the boards."""
     reads = debussy.cards.reads
     reads._awaited.clear()
+    reads._stayed.clear()
     return reads
 
 

@@ -112,6 +112,9 @@ class _Doing:
         return _Doing(p.card.id, p.card.title, p.card.director, a.word, a.failure, a.since, a.late, a.paused, a.turn, p if shown else None)
 
 
+_STAYS_KEPT_S = 3600  # how long `stays` says its answer again
+
+
 @dataclass(frozen=True, slots=True)
 class _InProgress:
     """A board's reading in progress as `BoardReads._in_progress` keeps it between reads: only what of it `waiting`, `lines` and
@@ -205,6 +208,8 @@ class BoardReads:
         self._awaited: dict[tuple[str, Caller], tuple[str, str, AwaitingCards]] = {}
         self._in_progress_at: tuple[str, str, dict[str, Future[_InProgress]]] = ("", "", {})  # one mark's readings (`_in_progress`)
         self._keeping = threading.Lock()  # the gateway's threads take and replace them one at a time
+        self._stayed: dict[str, BoardStays] = {}  # each board's last `stays`
+        self._staying = threading.Lock()  # one computation for those who ask at once
 
     def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "", lot: str = "") -> CardsOnBoard:
         """A board's cards not archived (all those in progress, and the first `ENDED_SHOWN` of each end state in its order, which `total` counts; `only` names the cards wanted, those of the board among them, none cut), placed in its columns at their state, each with the states it may be moved to
@@ -216,10 +221,19 @@ class BoardReads:
         return self._reading.board(board, query, only, agent, receipts=True, lot=lot)
 
     def stays(self, board: str) -> BoardStays:
+        """What `_stays` computes, said again for an hour, per board (card 638): `until` is when it was computed."""
+        cycles = self._cycle_for(board)  # a board removed or unreadable still says so
+        with self._staying:
+            now = self._clock()  # read under the lock: read before, it could be older than the answer just kept
+            kept = self._stayed.get(board)
+            if kept is None or not 0 <= seconds(kept.until, now) < _STAYS_KEPT_S:
+                kept = self._stayed[board] = self._stays(board, cycles, now)
+            return kept
+
+    def _stays(self, board: str, cycles: Cycles, now: str) -> BoardStays:
         """The stays of a board's cards in each state that is not an end, over the 30 days before now and, for a comparison, the 30
         before (`stats.stays`, ADR 0078, D11): the cards, archived ones too, that moved within the last 60 days, their journals read
         under one lock and no session read. A read of its own, on demand: it replays each journal, so it is never polled with `stats`."""
-        cycles, now = self._cycle_for(board), self._clock()
         since = shifted(now, -st.MONTH)
         with self._lock:
             every = self._store.listed(board=board, archived=None)

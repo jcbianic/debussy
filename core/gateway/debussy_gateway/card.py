@@ -25,7 +25,7 @@ GET    /cards/home?session=                      where a session belongs: its ca
 GET    /cards/board/{board}/delivered            what a board has delivered, in clusters by theme (?q=): the ledger alone
 GET    /cards/board/{board}/releases             the release of each delivered card: the first tag of the board's repository that holds its pull request's merge commit (outside the ledger: GitHub and git, read on demand)
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
-GET    /cards/board/{board}/stays                the stays of a board in each state over 30 days, net and raw, with the 30 days before: a read of its own, never polled (it replays each journal)
+GET    /cards/board/{board}/stays                the stays of a board in each state over 30 days, net and raw, with the 30 days before: a read of its own, never polled (it replays each journal), said again for an hour
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
 POST   /cards/board/{board}/clone/tidy?repository=   {branches}: retire the worktrees of those spent branches, one at a time, never forced, the branches kept (each worktree, its card and the live sessions are read again just before its removal)
                                                  (card 554; the Director's alone; synchronous, bounded by `TIDY_BUDGET`; 409 `TIDYING` while another tidy runs in that clone)

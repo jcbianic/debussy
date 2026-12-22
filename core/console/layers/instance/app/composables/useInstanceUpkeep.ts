@@ -13,7 +13,13 @@ export function useInstanceUpkeep() {
     if (u) upkeep.value = keepSame(upkeep.value, u);
     if (back) await refreshNuxtData(["instance", "instance-update", "instance-extensions"]);
   }
-  usePolling(poll, { key: "instance-upkeep" });   // the header's steward reads it too: one timer for both; its files are in the gateway's mark
+  // Every 2 s on Home and while a restart or an update is under way, every 10 s elsewhere. Two timers: a turn skipped on a single one would
+  // forget that the ledger moved, and a `during` on the slow one would read as the page left Home opens. The header's steward reads it
+  // too: one timer of each for both; its files are in the gateway's mark.
+  const route = useRoute();
+  const often = () => route.path === "/" || (!!transition.value && transition.value.phase !== "back");
+  usePolling(poll, { key: "instance-upkeep", during: often });
+  usePolling(() => (often() ? Promise.resolve() : poll()), { key: "instance-upkeep-rest", ms: 10_000 });
 
   const draft = ref("");
   const files = ref<File[]>([]);

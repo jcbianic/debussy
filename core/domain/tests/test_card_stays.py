@@ -2,11 +2,15 @@
 where it ends, its net time (work and system, the Director's wait and the pause left out) and its raw time. Through the interface, on
 an in-memory ledger, the clock held still by the test. The days are those of November 2026; the read is made on 1 December."""
 
+import threading
+from collections import Counter
+
 import pytest
 
-from debussy.card import Change, NewCard
+from debussy.card import Change, NewCard, stats
 from debussy.card.timeline import Split
 from debussy.kernel.caller import Caller
+from debussy.kernel.clock import shifted
 from debussy.kernel.errors import DomainError
 
 HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
@@ -59,6 +63,13 @@ def at(day: int, hour: int = 0, minute: int = 0, month: int = 11) -> str:
     return f"2026-{month:02d}-{day:02d}T{hour:02d}:{minute:02d}:00Z"
 
 
+def later(w, now):
+    """`now`, an hour and a second further for each ask already made at it in the test: `stays` says its answer again for an hour."""
+    asks = vars(w).setdefault("asks", Counter())
+    asks[now] += 1
+    return shifted(now, (asks[now] - 1) * 3601)
+
+
 def born(w, when, type="plain") -> int:
     w.at = when
     n: int = w.cards.create(NewCard(title="Une carte", board="stays", type=type)).id
@@ -71,7 +82,7 @@ def move(w, n, to, when):
 
 
 def stays(w, now=NOW):
-    w.at = now
+    w.at = later(w, now)
     return {s.state: s for s in w.cards.reads.stays("stays").states}
 
 
@@ -346,3 +357,49 @@ def test_without_a_target_or_an_entry_p90_over_is_none(world):
     assert _two_windows(world, 3600, 7200).p90_over is None
     world.define("stays", BOARD + "[targets]\nstay = { landing = '30m' }\n")
     assert stays(world)["landing"].p90_over is None
+
+
+@pytest.mark.proves("638:C7")
+def test_the_stays_are_said_again_for_an_hour_then_computed_anew(world):
+    world.define("stays", BOARD)
+    world.define("other", BOARD)
+    n = born(world, at(10, 9))
+    move(world, n, "build", at(10, 10))
+    world.at = NOW
+    first = world.cards.reads.stays("stays")
+    move(world, n, "landing", NOW)  # a card leaves a state between two asks
+    world.at = "2026-12-01T00:59:59Z"
+    assert world.cards.reads.stays("stays") == first
+    assert world.cards.reads.stays("other").until == "2026-12-01T00:59:59Z"  # another board has its own answer
+    world.at = "2026-12-01T01:00:00Z"
+    again = world.cards.reads.stays("stays")
+    assert again.until == "2026-12-01T01:00:00Z"
+    assert next(s for s in again.states if s.state == "build").entries == 1
+
+
+@pytest.mark.slow  # it waits on real time: the second thread is given 0.5 s to compute
+@pytest.mark.proves("638:C7")
+def test_two_asks_for_a_board_at_once_make_one_computation(world, monkeypatch):
+    world.define("stays", BOARD)
+    world.at = NOW
+    computed: list[int] = []
+    computing, go = threading.Event(), threading.Event()
+    rows = stats.stays
+
+    def counted(*args, **kwargs):
+        computed.append(1)
+        computing.set()
+        go.wait(10)
+        return rows(*args, **kwargs)
+
+    monkeypatch.setattr(stats, "stays", counted)
+    said: list[object] = []
+    first, second = (threading.Thread(target=lambda: said.append(world.cards.reads.stays("stays"))) for _ in range(2))
+    first.start()
+    assert computing.wait(10)
+    second.start()
+    second.join(0.5)  # without one computation for both, it computes and answers while the first is held
+    go.set()
+    first.join(10)
+    second.join(10)
+    assert len(computed) == 1 and said[0] == said[1]
