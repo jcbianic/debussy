@@ -455,6 +455,16 @@ class Cycle:
             if not g.holds and (self._reads_children(g.state) or (f.blockers and any(isinstance(c, Blocked) for c in g.state.when)))
         )
 
+    def blocked(self, f: Facts) -> bool:
+        """Whether the gate of the next state of its path is held by its blockers alone, none of them lost: the card waits (card 641)."""
+        t = self.type_of(f)
+        path = [s.id for s in self.states if self.on_path(t, s.id)]
+        if f.state not in path[:-1]:
+            return False
+        after = path[path.index(f.state) + 1]
+        held = next((g.holds for g in self.gates(f) if g.state.id == after), ())
+        return bool(held) and all(h.who == "blockers" for h in held) and not self.lost(f)
+
     def lost(self, f: Facts) -> tuple[int, ...]:
         """The cards that block it which a gate ahead of it asks to reach a state they will not: gone before it (card 641)."""
         asked = {c.state for g in self.gates(f) for c in g.state.when if isinstance(c, Blocked)}

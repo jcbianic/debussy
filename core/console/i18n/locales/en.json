@@ -323,7 +323,8 @@
         "unstarted": "No handler",
         "idle": "Stopped",
         "manual": "By hand",
-        "handed": "In charge"
+        "handed": "In charge",
+        "blocked": "Waiting"
       },
       "say": {
         "pausedWhy": "Frozen: {why}",
