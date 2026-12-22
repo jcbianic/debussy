@@ -6,7 +6,6 @@ import { later } from "./later.ts";
 import { mount } from "../../test/mount.ts";
 
 // What is seen is said by the test. The browser's idle turn is Vue's own stand-in where there is no `requestIdleCallback` (happy-dom, Safari): a timer of 1 ms.
-const kept = globalThis.IntersectionObserver;
 let seen: (() => void)[] = [], app: App | undefined;
 const idle = () => new Promise((r) => setTimeout(r, 10));
 beforeEach(() => {
@@ -15,7 +14,7 @@ beforeEach(() => {
     IntersectionObserver: class { on = true; constructor(cb: (e: { isIntersecting: boolean }[]) => void) { seen.push(() => { if (this.on) cb([{ isIntersecting: true }]); }); } observe() { /* the test says when */ } disconnect() { this.on = false; } },
   });
 });
-afterEach(() => { app?.unmount(); app = undefined; globalThis.IntersectionObserver = kept; document.body.innerHTML = ""; });
+afterEach(() => { app?.unmount(); app = undefined; delete (globalThis as Record<string, unknown>).IntersectionObserver; document.body.innerHTML = ""; });
 
 let setups = 0;
 const Tile = defineComponent({
