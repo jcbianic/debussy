@@ -1,5 +1,3 @@
-// The steps of a session's latest run, unfolded, as a region: given a session id, it reads the conversation (the keys `session-<id>`, `session-trace-<id>`) and draws
-// the work of the last run with the run's own presenter. Nothing is read for a session not given; the trace is read again while the run goes, and no more once it is over.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

@@ -1,5 +1,3 @@
-// The region on the fake gateway: it reads the plan, draws the intakes to sort and the one in front, decides through its composable, and
-// reads again. No card is born: nothing is asked of /api/cards.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -133,7 +131,7 @@ test("the ranking form offers the features and a new one, which asks for its tit
   pick.value = "__new";
   pick.dispatchEvent(new Event("change"));
   await settle();
-  assert.equal((find("[data-test=plan-rank]") as HTMLButtonElement).disabled, true);   // a new feature needs a title
+  assert.equal((find("[data-test=plan-rank]") as HTMLButtonElement).disabled, true);
   const title = find("[data-test=plan-feature-title]") as HTMLInputElement;
   title.value = "Neuve";
   title.dispatchEvent(new Event("input"));
@@ -202,5 +200,5 @@ test("491:C9 a scope the plan refuses is told as a failed read is today, and the
   gateway.on("GET /api/plan/issues", { issues: [], failure: "" });
   const { find } = await region({ capturing: false, cut: { ...LIMITED, boards: ["zz"] } });
   assert.ok(find("[data-test=plan-triage]"));
-  assert.match(find("[data-test=plan-triage]")!.textContent ?? "", /La passerelle ne répond pas/);   // the notice a failed read has today, as for any refusal
+  assert.match(find("[data-test=plan-triage]")!.textContent ?? "", /La passerelle ne répond pas/);
 });

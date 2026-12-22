@@ -17,7 +17,7 @@ from debussy.runners.model import HUB, PROTOCOL, absent, beats, digest, may_canc
 from debussy.runners.store import RunnerStore
 from debussy.runners.views import Joined, Order, Report, RunnerView, Taken
 
-HEARD = "heard"  # under the module's folder: a file per runner, the stamp of its last beat
+HEARD = "heard"
 
 
 class Runners:

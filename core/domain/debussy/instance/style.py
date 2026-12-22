@@ -18,7 +18,7 @@ from pydantic import Field
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import View
 
-BASES = ("orbite",)  # the console's styles (`STYLES` of appearance.ts)
+BASES = ("orbite",)
 FONTS = (
     "Schibsted Grotesk", "JetBrains Mono", "Newsreader", "Space Grotesk", "Unbounded", "Big Shoulders", "Archivo", "Rubik",
 )  # fmt: skip  # the families the console declares (nuxt.config.ts)
@@ -36,7 +36,7 @@ def _one(*words: str) -> tuple[type, Any, str]:
     return str, lambda v: v in words, "l'un de " + ", ".join(words)
 
 
-KEYS: dict[str, tuple[type, Any, str]] = {  # by key: its type, its rule, and the rule said
+KEYS: dict[str, tuple[type, Any, str]] = {
     "font-ui": _one(*FONTS),
     "font-display": _one(*FONTS),
     "radius": _ints(0, 24),

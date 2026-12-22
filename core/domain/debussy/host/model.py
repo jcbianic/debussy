@@ -28,15 +28,15 @@ LEVELS: tuple[Level, ...] = ("ok", "warn", "bad")
 
 # (warn, bad), in % used; None: no such level. The former engine's, to recalibrate once a week of samples is read.
 LIMITS: dict[MeasureKey, tuple[float, float | None]] = {
-    "cpu": (50, 80),  # the higher of the load per core and the CPU pressure (the share of time some task waits for a CPU)
-    "mem": (85, 95),  # RAM not available
+    "cpu": (50, 80),
+    "mem": (85, 95),
     "swap": (80, None),
-    "disk": (90, 95),  # the disk of the instance's state, as `df` counts it: of what a user may fill
+    "disk": (90, 95),
 }
 # (warn, bad), in °C, by kind of sensor. Inherited, not calibrated; an NVMe cannot be bad until it is.
 THERMAL: dict[SensorKind, tuple[float, float | None]] = {"cpu": (85, 95), "nvme": (70, None)}
 PRESSURE = (1, 2)  # (warn, bad) of macOS's thermal pressure, 0 to 4
-STRAIN: dict[MeasureKey, str] = {"cpu": "cpu", "mem": "mémoire"}  # the measures of the machine's strain, as a person reads them
+STRAIN: dict[MeasureKey, str] = {"cpu": "cpu", "mem": "mémoire"}
 
 
 @dataclass(frozen=True)
@@ -54,16 +54,16 @@ class Reading:
 
     at: str
     cores: int
-    load: float | None = None  # the 1-minute load average
+    load: float | None = None
     cpu_wait: float | None = None  # avg60 of the CPU pressure's `some` line (Linux)
     mem_total: int | None = None
     mem_available: int | None = None
-    swap_total: int | None = None  # None: no swap
+    swap_total: int | None = None
     swap_used: int | None = None
     disk_used: int | None = None
-    disk_free: int | None = None  # what a user may still write
-    sensors: tuple[Sensor, ...] = ()  # the temperatures that could be read (Linux)
-    pressure: int | None = None  # the thermal pressure, 0 (nominal) to 4 (macOS, which gives no degrees)
+    disk_free: int | None = None
+    sensors: tuple[Sensor, ...] = ()
+    pressure: int | None = None
 
     @property
     def mem_used(self) -> int | None:
@@ -161,7 +161,7 @@ class Point:
     swap: float | None
     disk: float | None
     gap: bool = False
-    cpu_c: float | None = None  # the mean over the bucket of its samples' hottest CPU, in °C, to the tenth
+    cpu_c: float | None = None
     nvme_c: float | None = None
     pressure: int | None = None  # the worst thermal pressure of the bucket: a level is not averaged
 

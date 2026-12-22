@@ -1,5 +1,3 @@
-// The Director's image, for the Instance page: how they are shown (name, has an image), and the acts: send an image, remove it. `stamp`
-// changes with each act, in the image's address, for it to be read again where it is drawn.
 export function useInstanceAvatar() {
   const api = useInstanceApi();
   const asyncData = useRead("director-persona", () => api.persona());

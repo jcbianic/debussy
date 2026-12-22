@@ -1,4 +1,3 @@
-// The invitation's pure parts (card 449): the link composed from the page's origin, and the typed login that is an invited one already.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { invitationLink, invitedAlready, isLoopback } from "./instanceLogins.ts";

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// What the session changed: the files, their lines added and removed, the run that touched them last; a file unfolds into its diff.
 import type { ChangeView } from "../../utils/sessions";
 
 defineProps<{ changes: ChangeView[] }>();

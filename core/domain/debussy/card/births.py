@@ -62,9 +62,9 @@ class Newborn:
     ask: Ask | None = None
     provisional: bool = False
     files: Sequence[Attachment] = ()
-    branch: tuple[str, str, str] | None = None  # the repository id, head and base a card declares at birth (a pull request's), None: none
-    state: str = ""  # the state chosen to be born at (a pull request's), empty: the type's own
-    warning: str = ""  # a line the core writes in its journal right after its birth (what its tuning's harness does not hold), empty: none
+    branch: tuple[str, str, str] | None = None
+    state: str = ""
+    warning: str = ""
 
 
 def permitted(birth: Born[object], caller: Caller) -> None:

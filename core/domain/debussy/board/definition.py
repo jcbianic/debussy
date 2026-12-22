@@ -57,7 +57,7 @@ class TestStep:
     without one, in `cwd` (relative to the repository's root, empty: the root); `heavy`: it goes through the queue; `report`: the file
     it writes, relative to `cwd`, the report of named numbers the card's measure keeps (ADR 0072, D5), empty: none."""
 
-    __test__ = False  # not a test of pytest's
+    __test__ = False
 
     id: str
     argv: tuple[str, ...]
@@ -78,7 +78,7 @@ class Recipe:
     cwd: str = ""
     repository: str = ""
     ready: int = 0
-    skill: str = ""  # the skill that knows the recipe: the `skill` of the artifact types that cite it
+    skill: str = ""
 
 
 @dataclass(frozen=True)
@@ -112,37 +112,33 @@ class Definition:
     steward: Post | None = STEWARD_POST  # its Board Steward's post (ADR 0042); None: `steward = false`, it has none
     repositories: tuple[Repository, ...] = ()  # none: the default one is the instance's Product, which the file does not name
     icon: str = DEFAULT_ICON
-    color: str = ""  # empty: none
+    color: str = ""
     is_self: bool = False  # the board of the instance itself (`self = true`): one at most in an instance, which the Board service holds
     activity: Activity = field(default_factory=Activity)
     routines: tuple[Routine, ...] = ()
-    presets: tuple[Preset, ...] = ()  # the named sets of settings of its pace the Director applies (ADR 0054)
-    watch: Watch | None = None  # its task stewards' post, its pool and its threshold (ADR 0046); None: no task steward
+    presets: tuple[Preset, ...] = ()
+    watch: Watch | None = None
     model: str = ""  # the core's model its file takes (`model = "poste"`, ADR 0051); empty: it declares its own definition
     tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
-    requests_for: str = (
-        ""  # a post's board: whose requests it holds, `for` ("instance" or "steward:<board>", card 58); empty: it says nothing
-    )
+    requests_for: str = ""  # a post's board: whose requests it holds, `for` ("instance" or "steward:<board>"); empty: it says nothing
     recruits: tuple[str, ...] | None = (
         None  # its team's agents beside its posts' holders (`[board] recruits`, ADR 0079); None: the key is absent
     )
-    targets: Targets = field(default_factory=Targets)  # its indicative figures, by type and by state (`[targets]`, ADR 0078); none: none
-    recipes: tuple[Recipe, ...] = ()  # the commands it names, which its artifact types cite (`[[recipes]]`, ADR 0099), in its file's order
+    targets: Targets = field(default_factory=Targets)
+    recipes: tuple[Recipe, ...] = ()
     placed: Mapping[str, tuple[str, ...]] = field(
         default_factory=dict
     )  # the recruits each state names (`[[states]] recruits`, ADR 0079 amended), by state id: an intention, no right; none: absent
     produced: Mapping[str, tuple[ArtifactType, ...]] = field(
         default_factory=dict
-    )  # the artifact types each state expects (`[[states]] produces`, card 530), by state id, each the first card type's that declares it: an expectation no rule of the cycle reads; none: absent
-    project: str = ""  # its GitHub project, `owner/<number>` (`[board] project`, card 444): data, the core calls no one; empty: none
-    statuses: Mapping[str, str] = field(
-        default_factory=dict
-    )  # the project status each state names (`[[states]] project_status`), by state id, those that name one only
-    guide: str = ""  # the board's guide, a Markdown file of the instance (`[board] guide`, ADR 0121), a relative path; empty: none
+    )  # the artifact types each state expects (`[[states]] produces`), by state id, each the first card type's that declares it: an expectation no rule of the cycle reads; none: absent
+    project: str = ""  # its GitHub project, `owner/<number>` (`[board] project`): data, the core calls no one; empty: none
+    statuses: Mapping[str, str] = field(default_factory=dict)
+    guide: str = ""
     artifacts_first: tuple[
         str, ...
-    ] = ()  # the artifact types its cards read first in each step (`[artifacts] first`, card 556); none: the course's order
-    members: Mapping[str, Member] = field(default_factory=dict)  # what the board tells each agent of its team (`[team.<agent>]`), by agent
+    ] = ()  # the artifact types its cards read first in each step (`[artifacts] first`); none: the course's order
+    members: Mapping[str, Member] = field(default_factory=dict)
     lots: Post | None = (
         None  # its lot steward's post (`[lots] steward`, card 598, ADR 0123 D7): one conversation per lot; None: no steward of lots
     )

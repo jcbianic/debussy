@@ -1,4 +1,3 @@
-// What the setup region says of the seven steps and what the next one asks, in French (the reference) and in English.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";

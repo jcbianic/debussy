@@ -11,9 +11,9 @@ import re
 
 from debussy.kernel.errors import refused
 
-NOT_PINNED = "le pyproject.toml de l'instance n'épingle Debussy sur aucun tag : rien à déplacer"  # why there is no pin to move
+NOT_PINNED = "le pyproject.toml de l'instance n'épingle Debussy sur aucun tag : rien à déplacer"
 CLI = "debussy-cli"
-SOURCE = re.compile(r'(?m)^(\s*(debussy-[a-z-]+)\s*=\s*\{[^}\n]*\btag\s*=\s*")v([^"]+)(")')  # a `debussy-*` source, its tag
+SOURCE = re.compile(r'(?m)^(\s*(debussy-[a-z-]+)\s*=\s*\{[^}\n]*\btag\s*=\s*")v([^"]+)(")')
 GIT = re.compile(r'\bgit\s*=\s*"([^"]+)"')
 
 

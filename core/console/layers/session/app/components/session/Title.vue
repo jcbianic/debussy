@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// A session's title (what it is for, in a few words) and a way to change it in place. The editing state is the form's alone; saving
-// is an event, the page sends it. `max`: the most a title holds, the gateway's (GET /limits); unknown, the gateway alone holds it.
-// `compact`: the title of a conversation's head (SessionTalkHead): a click on the text opens the editing, the pencil is an icon alone, the failure is drawn under it.
 const props = defineProps<{ title: string; busy: boolean; failure: string; max?: number; compact?: boolean }>();
 const emit = defineEmits<{ save: [title: string] }>();
 

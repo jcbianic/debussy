@@ -1,5 +1,4 @@
-// The artifact types the instance's `[artifacts] first` puts first on every board (card 556), under the key "instance-artifacts": a read of
-// debussy.toml, made as the page opens (the file may change between two visits, never polled), and the problem when the list does not read.
+// a read of debussy.toml, made as the page opens (the file may change between two visits), never polled
 export function useInstanceArtifacts() {
   const api = useInstanceApi();
   const asyncData = useRead("instance-artifacts", () => api.artifactsFirst());

@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The ceilings on the runs at once, in the Sessions' rail: the cap, how many sessions may run together on this machine, where it comes
-// from, a minus and a plus that set it one at a time within the bounds the view gives, and, when the Director set it here, a way back to
-// the environment's. Under it, the budget: dollars over a period (24 h, 7 j, 30 j), set or lifted (« Sans budget »). Presenter: it emits
-// what is asked; the page sets it (useSessionCeilings).
 import type { Ceilings, Period } from "../../utils/sessions";
 
 const props = defineProps<{ ceilings: Ceilings; busy: boolean; error: string }>();

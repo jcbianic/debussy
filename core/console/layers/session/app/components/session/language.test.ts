@@ -1,4 +1,3 @@
-// The session layer's presenters, drawn in English: the words are the catalogue's, the plurals agree at 0, 1 and 2, and the figures stay.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

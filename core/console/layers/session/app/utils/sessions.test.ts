@@ -46,9 +46,9 @@ test("the state of the table is read from the URL, tolerantly: anything odd fall
   assert.deepEqual(parseTableState({ q: " alpha ", status: "ongoing", archived: "1", sort: "cost", asc: "1", page: "3", size: "50" }),
     T({ q: "alpha", status: "ongoing", archived: true, sort: "cost", asc: true, page: 3, size: 50 }));
   assert.deepEqual(parseTableState({ status: "sleeping", sort: "size", page: "-2", size: "7", archived: "no" }), T());
-  assert.equal(parseTableState({ status: "failed" }).status, "failed");  // one status, as the rail filters
+  assert.equal(parseTableState({ status: "failed" }).status, "failed");
   assert.equal(parseTableState({ page: "abc" }).page, 1);
-  assert.equal(parseTableState({ q: ["a", "b"] }).q, "a");  // a repeated parameter: the first
+  assert.equal(parseTableState({ q: ["a", "b"] }).q, "a");
 });
 
 test("the URL keeps only what is not the default, so the plain list has a plain address", () => {
@@ -82,7 +82,7 @@ test("a session's sub-sessions are asked by its id, in the table's order, archiv
 });
 
 test("the list is « filtered » only when a search, a status or the archived restrict it", () => {
-  assert.equal(isFiltered(T({ page: 4, size: 10 })), false);  // a page, an order are not filters
+  assert.equal(isFiltered(T({ page: 4, size: 10 })), false);
   assert.equal(isFiltered(T({ q: "  ", sort: "cost" })), false);
   assert.equal(isFiltered(T({ q: "a" })), true);
   assert.equal(isFiltered(T({ status: "ended" })), true);
@@ -100,15 +100,15 @@ test("the tree: each root, then the sub-sessions of the open ones under it, one 
   const rows = (open: string[]) => treeRows(roots, subs, new Set(open)).map((r) => `${"  ".repeat(r.depth)}${r.session.name}${r.open ? " -" : ""}`);
   assert.deepEqual(rows([]), ["a", "b"]);
   assert.deepEqual(rows(["id-a", "id-a1"]), ["a -", "  a1 -", "    a1x", "  a2", "b"]);
-  assert.deepEqual(rows(["id-a1"]), ["a", "b"]);  // a folded session hides its open sub-sessions
+  assert.deepEqual(rows(["id-a1"]), ["a", "b"]);
   assert.deepEqual(rows(["id-b", "id-z"]), ["a", "b -", "  b1"]);
-  assert.deepEqual(treeRows([v("c", { sub_sessions: 3 })], {}, new Set(["id-c"])).map((r) => [r.session.name, r.open]), [["c", true]]);  // sub-sessions not read yet
+  assert.deepEqual(treeRows([v("c", { sub_sessions: 3 })], {}, new Set(["id-c"])).map((r) => [r.session.name, r.open]), [["c", true]]);
 });
 
 test("flat, a sub-session says whose sub-session it is", () => {
   assert.deepEqual(flatRows([v("a"), v("a1", { owner: "id-a", owner_name: "a" })]).map((r) => [r.session.name, r.depth, r.ownerSession]), [["a", 0, ""], ["a1", 0, "a"]]);
-  assert.equal(ownerSession({ owner: "id-alpha", owner_name: "alpha" }), "alpha");  // a session: by its id, shown by its name
-  assert.equal(ownerSession({ owner: "ticket:12", owner_name: "ticket:12" }), "");  // something of another brick
+  assert.equal(ownerSession({ owner: "id-alpha", owner_name: "alpha" }), "alpha");
+  assert.equal(ownerSession({ owner: "ticket:12", owner_name: "ticket:12" }), "");
   assert.equal(ownerSession({ owner: "director", owner_name: "director" }), "");
 });
 
@@ -116,7 +116,7 @@ test("a session's page opens on its conversation; `?view=tree` opens it on its t
   assert.equal(sessionTab({}), "chat");
   assert.equal(sessionTab({ view: "tree" }), "tree");
   assert.equal(sessionTab({ view: ["tree"] }), "tree");
-  assert.equal(sessionTab({ view: "dag" }), "chat");  // an odd value is the conversation
+  assert.equal(sessionTab({ view: "dag" }), "chat");
   assert.deepEqual(sessionTabQuery("chat"), {});
   assert.deepEqual(sessionTabQuery("tree"), { view: "tree" });
 });

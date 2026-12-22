@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The messages no run has read yet, after the last run, under a dashed line (the run to come): outlined, each saying the next run will
-// read it, each by its sender as a run draws it (BasePersona). While no run is live (`waiting`), the agent's dots close the list. Nothing when none waits.
 import type { Persona } from "~/utils/persona";
 import type { Who } from "../../utils/chat";
 import type { MessageView } from "../../utils/sessions";

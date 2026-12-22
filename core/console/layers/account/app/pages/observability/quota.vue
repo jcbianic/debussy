@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: the Observabilité page's tab Quota, the account's quota. Each window's share now (read again every minute; a stale one
-// read again by the probe as the tab opens, or when asked), and how it was consumed over the chosen period (read when the period
-// changes, and every 5 min). It alone speaks to the account's composables; the account/ components show.
 import type { AccountQuotaPeriod } from "../../utils/account";
 
 definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("account.quota") }], observability: { label: tk("account.quota"), order: 20 } });

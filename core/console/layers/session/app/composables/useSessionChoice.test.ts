@@ -44,7 +44,7 @@ test("346:C7 born shows the conversation just born and leaves fresh", async () =
   assert.equal(result.fresh.value, false);
   assert.equal(result.selected.value, "new");
   result.pick("old");
-  result.born();   // nothing begun: left alone
+  result.born();
   assert.equal(result.selected.value, "old");
   await unmount();
 });

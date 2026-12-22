@@ -1,6 +1,4 @@
-// The job the panel is open on, kept in the address (`?job=N`): it survives a reload, and choosing
-// it again or closing takes it out. The job is the list's own when it is there (the list is read every few seconds); a job older than the
-// list (the last 20 that ended) is read once by its number and never polled: it cannot change.
+// kept in the address (`?job=N`) so it survives a reload; a job older than the list is read once by its number and never polled: it cannot change
 import type { QueueJob } from "../utils/queue.ts";
 
 export function useQueueChosen(jobs: Ref<readonly QueueJob[] | undefined>) {
@@ -22,9 +20,7 @@ export function useQueueChosen(jobs: Ref<readonly QueueJob[] | undefined>) {
     { watch: [id] },
   );
   const job = computed(() => listed.value ?? (older.data.value?.job?.id === id.value ? older.data.value.job : undefined));
-  /** The address names a job that does not exist (any more). */
   const missing = computed(() => id.value !== null && !listed.value && older.data.value?.missing === true);
-  /** Chooses the job `n`, or, if it is the one open, closes the panel. */
   const choose = (n: number) => go(id.value === n ? null : n);
   const close = () => go(null);
   return { id, job, missing, choose, close };

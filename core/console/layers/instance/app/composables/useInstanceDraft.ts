@@ -27,7 +27,7 @@ export function useInstanceDraft(instance: () => string) {
   const now = useNow();
   const state = computed(() => draftState(draft.value, now.value, seen.value?.[instance()] ?? ""));
   const force = computed(() => draftForce(state.value, draft.value));
-  const open = useState("instance-draft-open", () => false);   // shared: the Instance page opens the header's window (a conflict says « Voir le brouillon »)
+  const open = useState("instance-draft-open", () => false);
   watch(open, (isOpen, wasOpen) => {
     const o = draft.value?.outcome;
     if (wasOpen && !isOpen && instance() && state.value === "published" && alerts(o)) seen.value = { ...seen.value, [instance()]: o!.at };

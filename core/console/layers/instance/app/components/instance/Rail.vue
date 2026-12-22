@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The Instance page's rail: what one looks up without reading it each time. The instance's repository (its id, its folder), the engine
-// (Debussy's version, where it runs from, what it follows), its state (its Data, the pause). The repository's block says the commit that runs, the branch it follows and
-// where it stands against it; a gap wears its figure on the fold's head, so that it stays seen with the fold closed.
 import type { About, InstanceRepository, UpdateCheck, Upkeep } from "../../utils/instance";
 
 const props = defineProps<{ about: About; upkeep: Upkeep | null; update: UpdateCheck | null; repository: InstanceRepository | null; clock: () => number }>();

@@ -39,7 +39,7 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.worksite import Changes, Worksites
 
-RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's worksite home (ADR 0099)
+RECIPES = "recipes"
 REVISION_LINES_MAX = 5_000  # a text longer than this, either version, is served without its revision: a line diff is quadratic at worst
 
 
@@ -107,7 +107,7 @@ class Deposits:
         a = j.free_type(type, link=bool(url.strip())) or self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
         if (
             a.recipe and FORMS[a.form].recipe == "produces"
-        ):  # a link that cites a recipe is deposited by hand: the recipe merges what it names (card 471)
+        ):  # a link that cites a recipe is deposited by hand: the recipe merges what it names
             raise refused(
                 "RECIPE",
                 f"« {a.label} » est produit par sa recette : Debussy la lance et dépose ce qu'elle écrit, il ne se dépose pas à la main",
@@ -182,7 +182,7 @@ class Deposits:
                     boxes.rewrites(rows, j.box_given(lines, rows), Artifact(0, "", caller, name, what))
             for name, what in ready:
                 e = self._write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state, made))
-                assert e.id is not None  # written: placed
+                assert e.id is not None
                 added.append(self._artifacts.add(f"card:{c.id}", e.id, e.at, e.actor, e.text, what))
         return j.artifacts([], {x.place: x for x in added}, Words(types=(a,)), self._reading.names([caller]))
 
@@ -315,7 +315,7 @@ class Deposits:
         dep = a.deposit
         if dep.url or dep.shot or not FORMS[self._reading.form(c, dep.type)].text:
             raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas un fichier de texte, il n'a pas de ligne à commenter")
-        f = self.artifact(key, str(n))  # a pruned file, a file gone: not found
+        f = self.artifact(key, str(n))
         try:
             lines = j.source_lines(Path(f.path).read_text(encoding="utf-8"))
         except UnicodeDecodeError:
@@ -366,7 +366,7 @@ class Deposits:
             try:
                 files.append(DepositedFile(name=a.name, text=path.read_text(encoding="utf-8")))
             except UnicodeDecodeError:
-                files.append(DepositedFile(name=a.name, path=str(path)))  # not text: where it is kept
+                files.append(DepositedFile(name=a.name, path=str(path)))
             except OSError as e:
                 raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} ne se lit pas ({e.strerror})") from None
         return Deposited(card=c.id, type=type, label=words.artifacts.get(type, type), form=form, version=version or len(found), files=files)

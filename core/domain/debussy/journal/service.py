@@ -20,10 +20,10 @@ from debussy.kernel.caller import OWNED, Caller
 from debussy.kernel.errors import invalid
 from debussy.kernel.sqlite import Ledger
 
-DAY = re.compile(r"\d{4}-\d{2}-\d{2}")  # a day, as the ledger's stamps begin
-KIND = re.compile(r"[a-z][a-z0-9_-]*")  # a kind of line, as its owner words it: one word
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+KIND = re.compile(r"[a-z][a-z0-9_-]*")
 DAY_SECONDS = 24 * 3600
-DIGEST_DAYS = (1, 31)  # the days a digest may span
+DIGEST_DAYS = (1, 31)
 
 
 class Every:

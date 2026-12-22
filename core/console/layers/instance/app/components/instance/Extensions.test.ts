@@ -18,7 +18,7 @@ test("each declared extension is a card: its state in words, and the cause of a 
   assert.equal(find("[data-test=extension-demo-late-state]")!.textContent, "en faute");
   assert.match(find("[data-test=extension-demo-late-why]")!.textContent!, /debussy_demo_late/);
   assert.match(find("[data-test=extension-demo-off-why]")!.textContent!, /enabled = false/);
-  assert.equal(find("[data-test=extension-ask]"), null);   // no composer until one is asked for
+  assert.equal(find("[data-test=extension-ask]"), null);
 });
 
 test("« Discuter » asks for a conversation on that extension; the general entry for none in particular", async () => {
@@ -35,7 +35,7 @@ test("the composer opens under the extension chosen, with suggestions that fill 
   assert.deepEqual(findAll("[data-test=extension-suggestion]").map((b) => b.textContent!.trim()), ["Éteins-la", "Que fait-elle ?"]);
   (find("[data-test=extension-close]") as HTMLElement).click();
   assert.equal(emitted.close!.length, 1);
-  await set({ talking: null });   // in general: the composer is the general entry's
+  await set({ talking: null });
   assert.ok(find("[data-test=extensions-general] [data-test=extension-ask]"));
   assert.equal(find("[data-test=extension-demo-ext] [data-test=extension-ask]"), null);
 });

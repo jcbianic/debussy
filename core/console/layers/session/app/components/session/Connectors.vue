@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The connectors (MCP servers) the session could use, their state, and how many times it called them.
 import type { ConnectorView } from "../../utils/sessions";
 
 defineProps<{ connectors: ConnectorView[] }>();

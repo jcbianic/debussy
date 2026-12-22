@@ -34,5 +34,5 @@ test("born, without a face or a persona read yet: an initial, and it rests when 
   assert.equal(text(find("[data-test=steward-text]")), "au repos");
   await set({ persona: null });
   assert.equal(text(find("[data-test=steward-name]")), "Claude");
-  assert.equal(find("img.persona__logo")!.getAttribute("src"), "/providers/claude.svg");   // never an empty disc
+  assert.equal(find("img.persona__logo")!.getAttribute("src"), "/providers/claude.svg");
 });

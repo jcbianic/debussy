@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A sub-session inspected from the tree: its conversation read-only (the runs, what was said to them, their tools), beside the tree. The page reads
-// it and hands it over; × closes it, and its own page opens in full.
 import type { Chat } from "../../utils/chat";
 
 defineProps<{ id: string; name: string; chat: Chat; now: number }>();

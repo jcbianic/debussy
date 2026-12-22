@@ -76,11 +76,11 @@ Act = Literal["", "restart", "update", "start", "open", "library", "agents", "co
 
 class Change(View):
     field: str
-    running: str | None  # the value Debussy runs with; None: not set
-    defined: str | None  # the value the file says now
-    running_off: list[str] = Field(default_factory=list)  # `extensions`: those the running definition turns off, among its names
-    defined_off: list[str] = Field(default_factory=list)  # `extensions`: those the file turns off, among its names
-    reconfigured: bool = False  # `extensions`: the same names, but a configuration moved (never shown: it may hold a secret)
+    running: str | None
+    defined: str | None
+    running_off: list[str] = Field(default_factory=list)
+    defined_off: list[str] = Field(default_factory=list)
+    reconfigured: bool = False
 
 
 class ConnectorToFix(ConnectorTrouble):
@@ -123,31 +123,29 @@ class Attention(View):
     ]
     tone: Literal["bad", "warn", "info"]
     act: Act = ""
-    session: str = ""  # the session an act `open` opens: its id, and its name for a person (a party, as every view shows one)
+    session: str = ""
     session_name: str = ""
-    session_title: str = ""  # session_failed: what the session was about
-    status: Literal["", "failed", "lost"] = ""  # session_failed: how it ended
+    session_title: str = ""
+    status: Literal["", "failed", "lost"] = ""
     why: str = ""  # a text another module wrote, shown as it comes: unreadable (the reading error), not_restarted (the cycle's), queue_held
-    cycle: Literal["", "update", "restart"] = ""  # not_restarted: which cycle failed
+    cycle: Literal["", "update", "restart"] = ""
     count: int = 0  # quota: how many cards wait in line for it; behind: how many commits or versions; no_taker: the gestures a publication asked holds; unfilled: how many agents; template_changed: how many avatars and personas
-    by: Literal["", "commit", "tag"] = ""  # behind: counted in commits (a dev instance) or in tags
-    latest: str = ""  # behind: the newest
-    running: str = ""  # behind: the version that runs
-    source: str = ""  # behind: where a dev instance's commits come from
-    command: str = ""  # repo_behind: the command that pulls, composed by the module Git; no_taker: the one that starts again
-    updatable: bool = False  # behind: the console may update it
-    changes: list[Change] = Field(default_factory=list)  # changed: the fields that differ
-    unfilled: list[Unfilled] = Field(default_factory=list)  # unfilled: the agents, with their posts
+    by: Literal["", "commit", "tag"] = ""
+    latest: str = ""
+    running: str = ""
+    source: str = ""
+    command: str = ""
+    updatable: bool = False
+    changes: list[Change] = Field(default_factory=list)
+    unfilled: list[Unfilled] = Field(default_factory=list)
     names: list[str] = Field(
         default_factory=list
     )  # template_changed: the avatars' file names and the personas' words; miscast: the personas in cause (words, never an id); miscast: the personas in cause
-    window: str = ""  # quota: the window that reopens last (five_hour, seven_day…)
+    window: str = ""
     until: str = ""  # quota: when it does; "" no end is known
-    connectors: list[ConnectorToFix] = Field(
-        default_factory=list
-    )  # mcp_failed, mcp_undeclared, mcp_undefined: the servers, each with its agents
-    agents: list[AgentLink] = Field(default_factory=list)  # mcp_unrestricted: the agents that name no connector (`count` of them)
-    ledger: int = 0  # ledger_mismatch: the ledger's version, and the version this code reads
+    connectors: list[ConnectorToFix] = Field(default_factory=list)
+    agents: list[AgentLink] = Field(default_factory=list)
+    ledger: int = 0
     reads: int = 0
 
 

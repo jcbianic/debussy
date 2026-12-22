@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Log Claude Code out, in two steps: every session of this machine runs under this account (Debussy refuses while one runs).
 const { t } = useI18n();
 const props = defineProps<{ busy: boolean; label?: string }>();
 const emit = defineEmits<{ logout: [] }>();

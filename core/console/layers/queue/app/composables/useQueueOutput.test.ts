@@ -20,9 +20,9 @@ test("the output of the chosen job is read, then only what is new, from where it
   await tick(0);
   assert.equal(result.text.value, "one\n");
   said = "one\ntwo\n";
-  await tick(2_000);  // it runs: read again, every 2 s
+  await tick(2_000);
   assert.equal(result.text.value, "one\ntwo\n");
-  assert.deepEqual(gateway.to("GET /api/queue/jobs/1/output").map((c) => c.query?.offset), [undefined, 4]);  // the first read takes the end: no offset
+  assert.deepEqual(gateway.to("GET /api/queue/jobs/1/output").map((c) => c.query?.offset), [undefined, 4]);
   await unmount();
 });
 
@@ -33,12 +33,12 @@ test("a job that does not run is not read again on a tick, but its end brings th
   const { result, unmount } = await mountComposable(() => useQueueOutput(chosen));
   await tick(0);
   said = "one\nbye\n";
-  chosen.value = job({ state: "done", returncode: 0 });  // the state changed: read once, for the end
+  chosen.value = job({ state: "done", returncode: 0 });
   await tick(0);
   assert.equal(result.text.value, "one\nbye\n");
   const reads = gateway.to("GET /api/queue/jobs/1/output").length;
   await tick(30_000);
-  assert.equal(gateway.to("GET /api/queue/jobs/1/output").length, reads);  // at rest
+  assert.equal(gateway.to("GET /api/queue/jobs/1/output").length, reads);
   await unmount();
 });
 
@@ -70,12 +70,12 @@ test("another job chosen whose state is not the last one's reads its output once
   const said = "hi\n";
   gateway.on("GET /api/queue/jobs/1/output", () => ({ text: "A", offset: 1, start: 0, size: 1 }));
   gateway.on("GET /api/queue/jobs/6/output", (c: { query?: Record<string, unknown> }) => ({ text: said.slice(Number(c.query?.offset ?? 0)), offset: said.length, start: Number(c.query?.offset ?? 0), size: said.length }));
-  const chosen = ref<QueueJob | undefined>(job());  // job 1 runs
+  const chosen = ref<QueueJob | undefined>(job());
   const { result, unmount } = await mountComposable(() => useQueueOutput(chosen));
   await tick(0);
   chosen.value = job({ id: 6, state: "done", returncode: 0 });  // the id and the state both change: two watchers fire together
   await tick(0);
-  assert.equal(result.text.value, "hi\n");  // not "hi\nhi\n"
+  assert.equal(result.text.value, "hi\n");
   await unmount();
 });
 
@@ -87,9 +87,9 @@ test("a big output is read by its end and says so while its beginning is not sho
   const { result, unmount } = await mountComposable(() => useQueueOutput(chosen));
   await tick(0);
   assert.equal(result.text.value, "tail\n");
-  assert.equal(result.start.value, 3_000_000);  // more than 0: the beginning is cut
+  assert.equal(result.start.value, 3_000_000);
   await tick(2_000);
-  assert.equal(result.start.value, 3_000_000);  // the window's start does not move when the next read brings nothing
+  assert.equal(result.start.value, 3_000_000);
   assert.deepEqual(gateway.to("GET /api/queue/jobs/1/output").map((c) => c.query?.offset), [undefined, 3_000_005]);
   await unmount();
 });
@@ -107,7 +107,7 @@ test("the window keeps the end: what is added past its bound pushes the head out
   assert.equal(result.truncated.value, true);
   said += "d\n";
   await tick(2_000);
-  assert.equal(result.truncated.value, true);  // once cut, cut
+  assert.equal(result.truncated.value, true);
   await unmount();
 });
 
@@ -116,14 +116,14 @@ test("a read that shows the reader far behind reads the end again rather than ca
   gateway.on("GET /api/queue/jobs/1/output", (c: { query?: Record<string, unknown> }) => {
     calls += 1;
     if (calls === 1) return { text: "one\n", offset: 4, start: 0, size: 4 };
-    if (c.query?.offset !== undefined) return { text: "chunk\n", offset: 10, start: 4, size: 5_000_000 };  // 5 MB were written: more than a window behind
+    if (c.query?.offset !== undefined) return { text: "chunk\n", offset: 10, start: 4, size: 5_000_000 };
     return { text: "the end\n", offset: 5_000_000, start: 4_999_992, size: 5_000_000 };
   });
   const chosen = ref<QueueJob | undefined>(job());
   const { result, unmount } = await mountComposable(() => useQueueOutput(chosen));
   await tick(0);
   await tick(2_000);
-  assert.equal(result.text.value, "the end\n");  // the chunk was dropped for the end
+  assert.equal(result.text.value, "the end\n");
   assert.equal(result.start.value, 4_999_992);
   assert.equal(result.truncated.value, true);
   assert.deepEqual(gateway.to("GET /api/queue/jobs/1/output").map((c) => c.query?.offset), [undefined, 4, undefined]);

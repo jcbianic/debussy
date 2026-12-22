@@ -90,7 +90,7 @@ def screen(word: str, source: str, version: str, text: str, x: Definition, told:
 
 
 def tree(x: Definition, told: Answers, commit: Commit) -> list[Dependency]:
-    cited: dict[tuple[str, str], list[str]] = {}  # (kind, word): where it is cited, in order
+    cited: dict[tuple[str, str], list[str]] = {}
     nodes: dict[tuple[str, str], Dependency] = {}
     skills = {n.name: n for n in told.skills}
     faces = {f.name: f for f in told.faces}

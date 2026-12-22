@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The list's rail when no session is chosen: the state of the sessions. How many (not archived) in each status, from the most pressing to the
-// calmest — clicking a status filters the table, clicking it again makes it whole —, the gateway's capacity, what the runs cost.
 import type { Capacity, StatusFilter, Summary } from "../../utils/sessions";
 
 const props = defineProps<{ summary: Summary; capacity: Capacity; status: StatusFilter }>();

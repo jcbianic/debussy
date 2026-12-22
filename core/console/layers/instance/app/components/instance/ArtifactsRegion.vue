@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The « Artefacts en tête » panel of the Instance page (card 556): the instance's `[artifacts] first` as written, one of three states: the
-// numbered list, none (each card keeps its course's order, and where to declare), or why the list does not read (it is then ignored whole).
 const { artifacts } = useInstanceArtifacts();
 const { t } = useI18n();
 </script>

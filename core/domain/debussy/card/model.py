@@ -36,9 +36,8 @@ from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
 from debussy.session import with_files
 
-PROVISIONAL_MAX = 60  # a title derived from the brief is cut here, not at `TITLE_MAX`
+PROVISIONAL_MAX = 60
 
-# what the core writes, by its verbs
 type EntryKind = Literal[
     "created",
     "type",
@@ -72,7 +71,7 @@ type EntryKind = Literal[
     "told",
 ]
 
-ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
+ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)
 LIFE: tuple[EntryKind, ...] = (
     "created",
     "renamed",
@@ -95,7 +94,7 @@ class Known(NamedTuple):
     title: str
     board: str
     state: str
-    aside: bool  # the Director put it aside (ADR 0059)
+    aside: bool
 
 
 @dataclass(frozen=True)
@@ -129,7 +128,7 @@ class CardEntry:
     director: str = ""  # the login of the Director of the card (ADR 0102), fixed at birth; empty: a shared card
     theme: str = ""  # the subject of the product it moved forward (ADR 0111), one short line; empty: none
     tuning: str = ""  # what it asked of its handler's agent at its creation (ADR 0115), the JSON of the values chosen alone, fixed at birth; empty: none
-    lot: str = ""  # the lot of its board that carries it (card 568), a name; empty: none
+    lot: str = ""  # the lot of its board that carries it, a name; empty: none
 
 
 @dataclass(frozen=True)
@@ -153,16 +152,14 @@ class Choice:
     green: bool = False
 
 
-# ---------------------------------------------------------------------------------------------------------------- the rules
-
-TEXT_MAX = 1000  # a comment's text, and the anchor of an artifact's line (card 545: a review is published whole on GitHub)
-LINE_MAX = 4000  # a line written to a journal, or the reason one keeps: a few paragraphs at most
-ANCHOR_MAX = 2000  # the text of the line a comment is made on, kept to find it again
+TEXT_MAX = 1000  # a comment's text, and the anchor of an artifact's line: a review is published whole on GitHub
+LINE_MAX = 4000
+ANCHOR_MAX = 2000
 DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, D6): a decision is the Director's, an agent asks for it.
 # A permission handed to Claude Code at an assignment's birth, never a word to the agent: the whole verb, its options in any order.
-REVIEW_MAX = 100  # comments of one review
+REVIEW_MAX = 100
 MAX_SUB_CARDS = 20  # a card is cut into 2 to this many sub-cards, one level (ADR 0069, amended 2026-11-23)
-COMMENT_MAX = 100  # comments of one batch of feedback on artifacts
+COMMENT_MAX = 100
 
 
 def fold(text: str) -> str:
@@ -185,7 +182,7 @@ def director_only(caller: Caller, act: str) -> None:
         raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
 
 
-ORIGINS = ("board", "agent", "card")  # the places a request is asked from, besides the instance itself (ADR 0101)
+ORIGINS = ("board", "agent", "card")
 _ORIGIN = re.compile(r"(?P<kind>board|agent|card):(?P<ref>[^\s:]{1,64})")
 
 
@@ -307,7 +304,7 @@ def handler(card: int) -> str:
     return f"card-{card}"
 
 
-REF_MAX = 200  # a branch name a card declares
+REF_MAX = 200
 
 
 def checked_ref(name: str) -> str:
@@ -385,11 +382,11 @@ class Job:
     requested: str
     started: str = ""
     place: int = 0
-    ended: str = ""  # a job that ended (the history port gives them): when, how in one word (`queue.model.ending`), its return code
+    ended: str = ""
     ending: str = ""
     code: int | None = None
     detached: bool = False  # asked with `--detach`: it blocks no session
-    cwd: str = ""  # the folder it ran in
+    cwd: str = ""
 
 
 def running(job: Job) -> bool:
@@ -402,7 +399,7 @@ def job_since(job: Job) -> str:
     return job.started if running(job) else job.requested
 
 
-JOB_WORDS = 60  # a job's command, cut here
+JOB_WORDS = 60
 
 
 def clipped(command: str) -> str:
@@ -1041,14 +1038,14 @@ def work_lines(found: Iterable[tuple[str, Sequence[Held]]], agent: str, busy: Ca
                         ),
                     )
                 )
-    lines.sort(key=lambda x: (x[1].card, x[1].session))  # a stable base: the card's number
+    lines.sort(key=lambda x: (x[1].card, x[1].session))
     lines.sort(key=lambda x: x[1].since, reverse=True)
     lines.sort(key=lambda x: (x[0], not x[1].working))
     return [w for _, w in lines]
 
 
 TargetKind = Literal["target-cost", "target-lead", "target-stay"]
-TARGET_PROOF: dict[str, TargetKind] = {"cost": "target-cost", "lead": "target-lead", "stay": "target-stay"}  # a measure's proof (ADR 0078)
+TARGET_PROOF: dict[str, TargetKind] = {"cost": "target-cost", "lead": "target-lead", "stay": "target-stay"}
 
 
 @dataclass(frozen=True)

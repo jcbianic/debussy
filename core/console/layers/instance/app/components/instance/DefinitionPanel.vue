@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The instance's definition, its `debussy.toml` as the file says it now (else what runs, when it does not read): the fields a restart
-// would change are marked. Its icon, changed from here (an image picked, emitted as `icon`; `sending` while it goes); and the restart,
-// which makes Debussy read the file again, in two steps.
 import type { Change, Instance } from "../../utils/instance";
 
 const props = defineProps<{
@@ -12,7 +9,7 @@ const picker = useTemplateRef<HTMLInputElement>("picker");
 function picked() {
   const image = picker.value?.files?.[0];
   if (image) emit("icon", image);
-  if (picker.value) picker.value.value = "";   // the same image may be picked again
+  if (picker.value) picker.value.value = "";
 }
 const { t } = useI18n();
 const tongue = useTongue();

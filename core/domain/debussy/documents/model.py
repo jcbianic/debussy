@@ -31,8 +31,8 @@ class Kept:
 class OwnedPath(View):
     """A path the agent keeps, as its file says it, and whether it is there."""
 
-    path: str  # `repo:docs/architecture`
-    mode: str  # shared | strict
+    path: str
+    mode: str
     present: bool
     where: str = ""  # why it is not readable now (no clone of the Product, no such folder); empty when it is
 
@@ -40,11 +40,11 @@ class OwnedPath(View):
 class DocumentEntry(View):
     """A Markdown file under a path the agent keeps."""
 
-    path: str  # `repo:docs/architecture/overview.md`
-    name: str  # its file's name
+    path: str
+    name: str
     mode: str
     size: int
-    modified: str  # a UTC stamp
+    modified: str
 
 
 class DocumentEdit(View):
@@ -66,4 +66,4 @@ class DocumentRead(View):
     mode: str
     text: str
     modified: str
-    edits: list[DocumentEdit]  # the Director's last edits, newest first
+    edits: list[DocumentEdit]

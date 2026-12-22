@@ -27,11 +27,11 @@ class NewBoard(BaseModel):
     path of its clone on this machine. Its id is not asked: the system emits it (ADR 0076). A session writes its file in the instance's
     repository from that."""
 
-    name: str = Field(min_length=1)  # what the console shows; two boards may bear the same
-    brief: str = ""  # what the board is for: its states, what it takes to enter them… in the Director's words
+    name: str = Field(min_length=1)
+    brief: str = ""
     repository: str = ""  # owner/name; default: the instance's Product
     clone: str = ""  # an absolute path; default: in the instance's runtime (<runtime>/clones/<id>)
-    files: list[Attachment] = []  # attached to the brief, told to the Board Steward with it (ADR 0043)
+    files: list[Attachment] = []
 
 
 class BoardCreated(Told):
@@ -51,8 +51,8 @@ class GroupIssues(BaseModel):
     assignee: str | None = None  # empty: anyone; none said: `@me` for an issue group, anyone for a pull request group
     milestone: str = ""
     status: str = ""
-    repository: str = ""  # the id of one of the board's repositories; empty: its default one
-    kind: str = "issues"  # `issues`, or `pulls`: the open pull requests that carry all its `labels`, none: every open one (cards 442, 473)
+    repository: str = ""
+    kind: str = "issues"  # `issues`, or `pulls`: the open pull requests that carry all its `labels`, none: every open one
     labels: list[str] = []
 
 
@@ -122,9 +122,7 @@ class Holding(View):
 
     off: dict[str, str] = {}
     staged: dict[int, tuple[str, ...]] = {}
-    handed: dict[
-        int, tuple[str, ...]
-    ] = {}  # the stage steward that has each card in hand, its post on: its name, the state and the entry it was told
+    handed: dict[int, tuple[str, ...]] = {}
     kept: dict[int, str] = {}
     stopped: dict[int, tuple[str, ...]] = {}
     judged: dict[str, dict[int, tuple[str, ...]]] = {}
@@ -146,7 +144,7 @@ class NewType(BaseModel):
     id: str = Field(min_length=1)
     label: str = ""  # default: the id
     brief: str = ""
-    files: list[Attachment] = []  # attached to the brief, told to the steward with it (ADR 0043)
+    files: list[Attachment] = []
 
 
 class NewIncident(BaseModel):
@@ -195,7 +193,7 @@ class TestStepView(View):
     repository's root, empty: the root), through the queue when `heavy`; `report`, the file of named numbers it writes for the measure
     (relative to `cwd`; empty: none), whose failure fails nothing (ADR 0072, D5)."""
 
-    __test__ = False  # not a test of pytest's
+    __test__ = False
 
     id: str
     argv: list[str]
@@ -383,7 +381,7 @@ class RepositoryView(View):
     repository: str
     role: str = ""
     default: bool = False
-    product: bool = False  # the instance's Product, which a file that names no repository gets as its default one
+    product: bool = False
 
 
 class ArtifactRank(View):
@@ -408,49 +406,43 @@ class BoardView(View):
     start: str
     states: list[StateView]
     columns: list[ColumnView]
-    artifacts_first: list[
-        ArtifactRank
-    ] = []  # the artifact types read first on its cards, in order, each with its origin (`[artifacts] first`, card 556)
+    artifacts_first: list[ArtifactRank] = []
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     issues: list[
         IssueGroupView
     ] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from, each on its repository
-    pulls: list[
-        IssueGroupView
-    ] = []  # its pull request groups (card 442), kept by the ledger like `issues`, which holds only the issue groups
-    lots: list[LotView] = []  # its lots, the open ones first, then by creation; kept by the ledger (card 568)
+    pulls: list[IssueGroupView] = []
+    lots: list[LotView] = []
     steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
-    routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
-    recipes: list[RecipeView] = []  # the commands it names, each with the types that cite it, in its file's order (ADR 0099)
-    watch: WatchView | None = None  # its task stewards (ADR 0046); None: it has none
-    tests: list[TestStepView] = []  # the steps `debussy test` runs for its cards, in its file's order (`[[test]]`, ADR 0052)
-    targets: list[TargetView] = []  # its indicative figures: cost and lead by type, stay by state, in that order (`[targets]`, ADR 0078)
+    routines: list[RoutineView] = []
+    recipes: list[RecipeView] = []
+    watch: WatchView | None = None
+    tests: list[TestStepView] = []
+    targets: list[TargetView] = []
     split_parent: str = ""  # the type a split gives its card (`[split] parent`, ADR 0069); empty: it keeps its own
     repositories: list[
         RepositoryView
     ] = []  # its file's, the default one marked; the instance's Product alone (id `product`) when its file names none
-    icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
+    icon: str = d.DEFAULT_ICON
     color: str = ""  # one of `model.COLORS`; empty: none
-    is_self: bool = False  # the board of the instance itself (its file says `self = true`)
+    is_self: bool = False
     group: str = ""  # the name of the group of boards it is in, from the instance's `[[groups]]`; empty: a group without a name
     group_rank: int = 0  # where its group stands, from 0: boards listed one after the other with the same rank are one group
-    model: str = ""  # the core's model its file takes (`poste`: a post's board, ADR 0051); empty: it declares its own definition
+    model: str = ""
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
-    state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
-    state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
+    state_capacity: dict[str, int] = {}
+    state_pause: dict[str, str] = {}
     paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
-    presets: list[PresetView] = []  # the sets of settings its file declares, in its order (ADR 0054)
+    presets: list[PresetView] = []
     preset: str = ""  # the last preset applied, still declared by its file; kept by the ledger; empty: none
     modified: bool = False  # a setting that `preset` names has moved since it was applied (computed here, from the ledger's settings)
     post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
-    problem: str = ""  # why its active definition no longer reads; empty: it reads
-    project: str = ""  # its GitHub project, `owner/<number>`, from its file; empty: none (card 444)
-    statuses: dict[str, str] = {}  # the project status each state names, by state, those that name one only
+    problem: str = ""
+    project: str = ""
+    statuses: dict[str, str] = {}
     bounded: bool = False  # its file says `[board] recruits`: the team is those it lists and its holders, no others (ADR 0079)
-    file: str = (
-        ""  # where its file is in the instance's repository (`boards/<id>.toml`), for a message that says where something was written
-    )
+    file: str = ""
 
     def posts(self) -> list[PostView]:
         """Every post the board's file names: its Board Steward's, its watch's, its stage stewards' and its handlers'."""
@@ -577,7 +569,7 @@ class CloneView(View):
     path: str
     designated: bool = False
     present: bool = False
-    repository: str = ""  # the id, in the board, of the repository it is the clone of; empty: the board has none
+    repository: str = ""
 
 
 class RepositoryClone(View):
@@ -600,7 +592,7 @@ class FileView(View):
     path: str
     status: FileStatus
     problem: str = ""
-    text: str = ""  # what the file holds ("" when missing)
+    text: str = ""
 
 
 class WorkflowText(View):
@@ -658,14 +650,14 @@ class Recruit(View):
     agent: str
     agent_name: str
     posts: list[str]
-    department: str = ""  # its file's; empty when it says none
-    title: str = ""  # its role (`persona.title`) and the description of it, empty when its file writes none
+    department: str = ""
+    title: str = ""
     description: str = ""
     cards: int
     reliefs: int
     working: bool
-    awaits: bool = False  # a conversation of the Director with it, at this board, has its last word: it waits for his answer (card 42)
-    has_face: bool  # its file gives it an image to fetch
+    awaits: bool = False  # a conversation of the Director with it, at this board, has its last word: it waits for his answer
+    has_face: bool
 
 
 class LotTalk(View):
@@ -685,7 +677,7 @@ class Talks(View):
     Agent, and its brief asks it to write nothing, but Bash stays whole: measured 2026-11-19), or `real` once a launch can bound Bash."""
 
     conversations: list[AssignmentView] = []
-    read_only: Literal["declared", "real"] = d.READ_ONLY  # said once, here: the plan's recruits are held as a board's are (card 346)
+    read_only: Literal["declared", "real"] = d.READ_ONLY  # said once, here: the plan's recruits are held as a board's are
 
 
 class Recruitable(View):
@@ -693,8 +685,8 @@ class Recruitable(View):
 
     agent: str
     agent_name: str
-    has_face: bool  # its file gives it an image to fetch
-    title: str = ""  # its file's, "" when it writes none: nothing is made up
+    has_face: bool
+    title: str = ""
     description: str = ""
 
 
@@ -718,8 +710,8 @@ class BoardDetail(View):
 
     board: BoardView
     definition: str
-    clones: list[CloneView]  # one per repository, the default one first
-    steward: SessionView | None = None  # the current session of its newest conversation not archived
+    clones: list[CloneView]
+    steward: SessionView | None = None
     tally: StewardTally = StewardTally()
 
 
@@ -755,8 +747,8 @@ class Pending(View):
     """A board being created: its Board Steward writing its file, until the pass registers it."""
 
     id: str
-    session: str  # its steward's current session's id, what its page's link follows ("" while it has none)
-    session_name: str  # its name, for a person (its conversation's while it has none)
+    session: str
+    session_name: str
     status: str
 
 
@@ -768,8 +760,8 @@ class ListedBoard(BoardView):
 
 
 class BoardListing(View):
-    boards: list[ListedBoard]  # the page asked for, by id
-    total: int = 0  # how many boards match, whatever the page
+    boards: list[ListedBoard]
+    total: int = 0
     unloaded: list[Unloaded] = []
     pending: list[Pending] = []
 
@@ -789,12 +781,12 @@ class WorkflowNeed(View):
     label: str
     hand: Literal["director", "handler", "children"]
     demandable: list[str] = []
-    form: str = ""  # the form of the artifact an `artifact` takes (its icon on the drawing)
-    forms: list[str] = []  # the form of each of `demandable`, in order
-    id: str = ""  # the id the file writes: of the artifact, or of the decision (`ids`: of each `demandable`)
+    form: str = ""
+    forms: list[str] = []
+    id: str = ""
     ids: list[str] = []
-    judges: list[str] = []  # a decision: the labels of the artifacts it is taken on
-    options: list[WorkflowOption] = []  # a decision: what it offers
+    judges: list[str] = []
+    options: list[WorkflowOption] = []
 
 
 class WorkflowAgent(View):
@@ -804,7 +796,7 @@ class WorkflowAgent(View):
     agent: str
     agent_name: str
     has_face: bool
-    title: str = ""  # what its file writes, empty when it writes none
+    title: str = ""
     description: str = ""
 
 
@@ -837,7 +829,7 @@ class WorkflowState(View):
     anywhere: bool
     entry: list[WorkflowNeed]
     types: list[str]
-    steward: str = ""  # the agent id of its Stage Steward; empty: none
+    steward: str = ""
     recruits: list[str] = []  # the agent ids the file names there (`[[states]] recruits`): an intention that gives no right
     produces: list[WorkflowPiece] = []  # what the file says is produced there (`[[states]] produces`): an expectation, nothing is refused
 
@@ -876,7 +868,7 @@ class WorkflowType(View):
     label: str
     states: list[str]
     verdicts: list[WorkflowVerdict]
-    handler: str = ""  # the agent id of its handler
+    handler: str = ""
 
 
 class Workflow(View):
@@ -890,10 +882,10 @@ class Workflow(View):
     stage_edges: list[WorkflowEdge]
     flat: bool  # every stage holds one state or none: there is nothing to group, the console draws no zone
     types: list[WorkflowType]
-    steward: str = ""  # the agent id of the Board Steward; empty: none (`steward = false`)
+    steward: str = ""
     watch: WorkflowWatch | None = None
     unplaced: list[str] = []  # the agent ids `[board] recruits` lists that hold no post and are named on no state (computed here, once)
-    agents: list[WorkflowAgent] = []  # every agent cited above, once, in the order they are met
+    agents: list[WorkflowAgent] = []
 
     @classmethod
     def of(cls, board: definition.Definition, places: Mapping[str, int], known: Mapping[str, WorkflowAgent] | None = None) -> Workflow:
@@ -1044,8 +1036,8 @@ class BoardLimits(View):
     console never copies them."""
 
     id: int = BOARD_ID_MAX
-    icons: list[str] = list(d.ICONS)  # those a board may take for its icon (Lucide's names)
-    colors: list[str] = list(d.COLORS)  # those a board may take for its colour
+    icons: list[str] = list(d.ICONS)
+    colors: list[str] = list(d.COLORS)
 
 
 Answer = Literal["instance", "générique", "à tirer", "inconnu"]
@@ -1140,8 +1132,8 @@ class Keeper(View):
     name: str
     session: str = ""
     status: str = ""
-    cost_usd: float = 0.0  # what the assignments of this name cost, its reliefs' included
-    last_said: str = ""  # the end of its current session's last run ("" before one)
+    cost_usd: float = 0.0
+    last_said: str = ""
     last_card: int = 0  # the card it was told of last (0: none it keeps now)
     cards: list[WatchedCard] = []
 
@@ -1153,8 +1145,8 @@ class StewardCard(View):
     title: str
     since: str  # the watch's: stalled since; a state's: in the state since (`state_at`)
     at: str  # the instant the pass tells it (or told it): `since` + `stalled`, or `state_at` + `after`
-    told: bool  # told for this stop, or this entry
-    kept_by: str = ""  # the watch's: the task steward that keeps it (`card_watch`); empty: none
+    told: bool
+    kept_by: str = ""
 
 
 class Handled(View):
@@ -1203,17 +1195,17 @@ class StewardState(View):
     archiving: bool = False
     stalled: int = 0
     pool: int = 0
-    agents: list[AssignmentView] = []  # its assignments, the newest first, each with its current session
+    agents: list[AssignmentView] = []
     status: Literal["unborn", "idle", "running", "failed", "off"]  # `off`, switched off on this machine, comes first
     off_since: str = ""
     awaits: bool = (
         False  # its current session spoke last in an exchange the Director opened: he is awaited, whatever the cards say (no `asks`)
     )
-    in_charge: int = 0  # the cards told to it
-    cost_usd: float = 0.0  # what all its assignments cost, its reliefs' included
+    in_charge: int = 0
+    cost_usd: float = 0.0
     held: int = 0  # the notices a suspended post holds back: the cards due, told when it is on again (0 when it is on)
-    keepers: list[Keeper] = []  # a line per steward of the post (an assignment's name: its reliefs share it), by name
-    cards: list[StewardCard] = []  # those told first (by `since`), then those to tell (by `at`)
+    keepers: list[Keeper] = []
+    cards: list[StewardCard] = []
     unsaid: list[int] = []  # the watch's: the cards stopped whose stop is due (`at` passed) and not told yet, by number; a stage's: none
     stopped: int = 0  # the watch's: the cards it has to do with, each once: those kept whose Director is not asked, and `unsaid`
     next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)

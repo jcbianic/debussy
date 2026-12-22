@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The instance's icon (served by the gateway from its folder), or its initial when it has none or the icon does not load.
 const props = defineProps<{ src: string | null; initial: string }>();
 const broken = ref(false);
 watch(() => props.src, () => { broken.value = false; });

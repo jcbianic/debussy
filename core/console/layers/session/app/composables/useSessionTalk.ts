@@ -1,8 +1,5 @@
-// What the conversation's region does with a session (ADR 0104 D3): the conversation read (`useSessionConversation`), the draft kept for each session (and one for a session not yet
-// born, `""`), for the life of the tab, what is written said and the session read again, and the session retitled. `send(text, files)` is the owner's route; without it the message goes to the session's own.
-// `files` says whether the field offers files (without, the draft has none). `retitled` tells the owner to read its own list again.
-let regions = 0;   // the regions made so far: names the draft of one with no owner
-/** `session`: the id shown (`""`: none yet); `o.send`, `o.files`, `o.retitled`: read when the act goes, so they follow the region's props. */
+// without it the message goes to the session's own
+let regions = 0;
 export function useSessionTalk(session: () => string, o: { send: () => ((text: string, files: File[]) => Promise<unknown>) | undefined; files: () => boolean; retitled: () => void; owner: () => string | undefined }) {
   const api = useSessionsApi();
   const conversation = useSessionConversation(session);

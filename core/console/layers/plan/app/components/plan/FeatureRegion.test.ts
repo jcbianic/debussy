@@ -1,5 +1,3 @@
-// A feature's view on the fake gateway: it reads the plan scoped to the feature (`feature:3`), says its destination and its progress in
-// intakes, lists its intakes with the state of their cards, and says so when the feature is not there.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -54,8 +52,8 @@ test("the frontier shows what can be armed now, and only those open an arming", 
   assert.deepEqual(items.map((i) => i.textContent?.includes("À armer")), [true]);
   assert.ok(find("[data-test=plan-frontier-arm]"));
   const tile = findAll("[data-test=plan-tile]").find((t) => t.getAttribute("data-tile") === "intake:4")!;
-  assert.equal(tile.querySelector("[data-test=plan-tile-arm]"), null);   // the blocked one has no « Armer »…
-  assert.match(tile.textContent ?? "", /bloquée par À armer/);          // …and says why
+  assert.equal(tile.querySelector("[data-test=plan-tile-arm]"), null);
+  assert.match(tile.textContent ?? "", /bloquée par À armer/);
 });
 
 test("a feature with nothing to arm says the frontier is empty", async () => {

@@ -1,4 +1,3 @@
-// The « Artefacts en tête » region on the fake gateway (card 556): the list as written, none, or why it does not read.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

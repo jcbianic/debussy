@@ -1,4 +1,3 @@
-// The setup region on the fake gateway, on the Home and on the Instance page: the way into the conversation with the steward (card 421, § 3).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

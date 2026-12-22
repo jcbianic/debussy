@@ -30,12 +30,12 @@ from debussy.kernel.errors import DomainError, invalid, refused
 from debussy.kernel.instance import FILE
 from debussy.kernel.views import View
 
-COMMAND = re.compile(r"[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)*")  # a dotted id: go.sessions, palette
-MODIFIERS = ("ctrl", "alt", "shift", "meta")  # in this order in a shortcut
+COMMAND = re.compile(r"[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)*")
+MODIFIERS = ("ctrl", "alt", "shift", "meta")
 ARROWS = ("arrowup", "arrowdown", "arrowleft", "arrowright")
-BY_POSITION = {"escape", "enter", "tab", "backspace", "delete", *ARROWS, *(f"f{n}" for n in range(1, 13))}  # alt + these: by position
+BY_POSITION = {"escape", "enter", "tab", "backspace", "delete", *ARROWS, *(f"f{n}" for n in range(1, 13))}
 NAMED = BY_POSITION | {"home", "end", "pageup", "pagedown"}
-TABLE = re.compile(r"\s*\[\s*shortcuts\s*(\.[^\]]*)?\]\s*(#.*)?")  # a table of the shortcuts: [shortcuts], [shortcuts.go]
+TABLE = re.compile(r"\s*\[\s*shortcuts\s*(\.[^\]]*)?\]\s*(#.*)?")
 HEADER = re.compile(r"\s*\[")
 
 

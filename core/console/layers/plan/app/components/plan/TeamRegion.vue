@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The region of the page Planification that shows the plan's team (`recruits` of `plans/plan.toml`, card 346): who the Director may ask for help, who waits for an answer, and a click that
-// opens a conversation with one (`v-model:recruit`, the id: the page carries it in `?recrue=`, a region does not navigate). With a conversation open the list shrinks to faces, so the
-// conversation has the room; with no team, it names the file and the line that declares one. It reads the team through usePlanTeam (read again after a message, never polled), binds no key.
 const recruit = defineModel<string>("recruit", { default: "" });
 const { t } = useI18n();
 const tongue = useTongue();

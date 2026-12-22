@@ -11,7 +11,7 @@ test("the instance's shortcuts are read, and read again on each navigation when 
   gateway.on("GET /api/instance/shortcuts", chosen({}));
   const { result, unmount } = await mountComposable(() => useInstanceShortcuts({ follow: true }));
   assert.deepEqual(result.shortcuts.value, chosen({}));
-  gateway.on("GET /api/instance/shortcuts", chosen({ "go.instance": ["g d"] }));   // a session of the instance edited the file
+  gateway.on("GET /api/instance/shortcuts", chosen({ "go.instance": ["g d"] }));
   nuxt.route.path = "/sessions";
   await settle();
   assert.deepEqual(result.shortcuts.value, chosen({ "go.instance": ["g d"] }));

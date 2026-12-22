@@ -116,8 +116,6 @@ class ClaudeLocal:
         """The file a run's stream is written to: what a runner pushes to its Hub."""
         return self._runs.file(run, "jsonl")
 
-    # --------------------------------------------------------------- internal
-
     def _run(self, launch: Launch, which: list[str]) -> Ref:
         try:
             words = self._words(launch)
@@ -300,4 +298,4 @@ def read_whole(path: Path) -> RunTrace | None:
     return parse_stream(lines, whole=True)[2]
 
 
-READER = StreamReader(read_stream, read_whole)  # what the Hub reads a Claude Code run pushed to it with (`remote.Remote`)
+READER = StreamReader(read_stream, read_whole)

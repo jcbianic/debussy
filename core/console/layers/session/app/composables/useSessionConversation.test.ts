@@ -16,7 +16,7 @@ test("an empty id reads nothing: a session not yet born has no conversation", as
   await tick(6000);
   assert.deepEqual(gateway.calls.filter((c) => c.path.startsWith("/api/sessions")), []);
   assert.equal(result.chat.value, null);
-  await result.ready;   // nothing to wait for
+  await result.ready;
   await unmount();
 });
 

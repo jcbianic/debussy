@@ -1,5 +1,3 @@
-// The login of an MCP server on the fake gateway (card 352, T5): « Se connecter » starts it, the address is shown and can be copied, the code is
-// sent, then « connexion faite »; a refusal is a notice that leads to « Recommencer »; « Annuler » closes the region.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

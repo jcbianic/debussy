@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The screen of trust of a style (ADR 0093, D12): what pulling it would write, read and written nowhere. A style is data, a base of the console and
-// typed values (each already checked by the brick, then again by the console before it dresses <html>); no CSS is pulled. Presenter: the page pulls
-// (it holds the word, the source and the version).
 import type { StyleOffer } from "../../utils/styles";
 
 defineProps<{ screen: StyleOffer | null; busy?: boolean; error?: string }>();

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// What the reading of a whole text says while it is not whole: nothing while it is quick; « Lecture du texte entier… » once it is slow (150 ms, the region's clock);
-// the Hub that does not answer, with Réessayer; the stream that is no longer there, where only the extract remains.
 import type { ReadState } from "../../composables/useSessionVerbatim";
 
 defineProps<{ state: ReadState | undefined }>();

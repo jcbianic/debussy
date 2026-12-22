@@ -15,8 +15,8 @@ from dataclasses import dataclass
 from debussy.artifact import AnswerView, Artifact, CommentView, NodeState, applicable, dag_states, versions
 from debussy.kernel.errors import invalid, refused
 
-Given = Sequence[tuple[int, str, AnswerView]]  # what was answered: the place of the deposit, the question, the answer (journal order)
-BOX_STATES = ("ready", "reopened")  # a box the Director may send now
+Given = Sequence[tuple[int, str, AnswerView]]
+BOX_STATES = ("ready", "reopened")
 
 
 def places(held: Mapping[int, Artifact]) -> dict[str, list[int]]:

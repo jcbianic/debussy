@@ -362,7 +362,7 @@ class Plan:
         if cut.scope != "all" and (scope := by_id.get(m.feature_number(cut.scope))) is None:
             raise not_found("NOT_FOUND", f"pas de feature {cut.scope!r}")
         alive = [i for i in intakes if i.triage not in ("dropped", "merged")]
-        seen = self._progress(alive)  # one batch of Card's, the ledger alone
+        seen = self._progress(alive)
         views = {i.id: IntakeView.of(i, seen.get(i.id), _own(i, by_id)) for i in alive}
         armed = {n for n, v in views.items() if v.progress is not None or v.card is not None}
         for n, blockers in self._blocking(blocks, intakes, alive, seen).items():
@@ -404,15 +404,15 @@ class Plan:
         sortable = alive  # the sorting keeps every raw intake with no board, whatever its feature
         shown_releases = [r for r in made if r.state != "delivered"]
         if want:
-            on = {i.feature for i in alive if i.board in want}  # a feature with an intake on the boards is kept, and shown whole
+            on = {i.feature for i in alive if i.board in want}
             features = [f for f in features if f.id in on]
             sortable = [i for i in alive if i.board in want or not i.board]
             alive = [i for i in sortable if i.feature is None or i.feature in on]
             filed = {m.release_key(f.release) for f in features if f.release is not None}
             shown_releases = [r for r in shown_releases if r.key in filed]
-        boards = [(b, n) for b, n in self._lines() if not want or b in want] if cut.rows == "board" else []  # the ledger alone
+        boards = [(b, n) for b, n in self._lines() if not want or b in want] if cut.rows == "board" else []
         row = _row_of(cut.rows, boards)
-        whole = cut.rows == "none" and scope is None  # the features are tiles themselves
+        whole = cut.rows == "none" and scope is None
         visible = [i for i in alive if scope is None or i.feature == scope.id]
         sorting = [i for i in sortable if scope is None or i.feature == scope.id]
         axis = [r.key for r in shown_releases] if cut.columns == "release" else list(horizons)

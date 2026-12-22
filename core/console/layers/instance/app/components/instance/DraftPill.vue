@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// The header's « Publier (N) », on every page: what waits in the instance's draft (the writes of a session or of the engine; the
-// Director's own gestures are published at once), and how the last publication went. One state at a time (utils/draft.ts): to publish,
-// asked, in progress, published (for a moment), conflict, failed, or merged and not aligned. Its popover lists the subjects, gives the
-// one act (publish: asked of the engine, which takes it), the pull request, and what the alignment says (invalid files, a restart).
-// Nothing is drawn when the instance keeps no draft or nothing is to be said.
 import type { Change, Waiting } from "../../utils/instance";
 
 const props = defineProps<{ draft: Waiting | null; state: DraftState | null; force: DraftForce | null; publishing: boolean; failure: string }>();
@@ -15,7 +10,6 @@ const state = computed(() => props.state);
 const o = computed(() => props.draft?.outcome ?? null);
 const n = computed(() => props.draft?.count ?? 0);
 const pr = computed(() => o.value?.url.match(/\/pull\/(\d+)/)?.[1] ?? "");
-// The four states that ask something of the Director carry a word; the others, the engine at work or a thing done, do not.
 const word = computed(() => {
   switch (state.value) {
     case "pending": return t("instance.draft.pending");

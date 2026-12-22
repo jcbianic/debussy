@@ -50,7 +50,7 @@ class Remote:
         order = self._order(ref.run)
         if order is None or not order.taken_at:
             return self._waiting(ref, order)
-        if order.report is not None and order.report.why:  # the runner ended its order saying why it would not run: a refusal
+        if order.report is not None and order.report.why:
             return Events(alive=False, withdrawn=order.report.why)
         summary, steps_, trace = (
             self._readers[ref.harness].light(self._runners.stream(order.id))
@@ -85,7 +85,7 @@ class Remote:
         if not order.taken_at:
             self._runners.cancel(order.id)
             return
-        with contextlib.suppress(DomainError):  # a runner now absent cannot be told: its run is read as it ends, or is lost (T7)
+        with contextlib.suppress(DomainError):  # a runner now absent cannot be told: its run is read as it ends, or is lost
             self._runners.order(ref.runner, KILL, json.dumps({"order": order.id}), ref.run)
 
     def _write(self, kind: str, launch: Launch, body: Launch) -> Ref:

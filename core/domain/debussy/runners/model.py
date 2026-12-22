@@ -11,11 +11,11 @@ import re
 
 from debussy.kernel.clock import seconds
 
-HUB = ""  # the id of the Hub's runner, and the director it has: the shared work
+HUB = ""
 PROTOCOL = 1  # the number a runner and its Hub must share
 BEAT_S = 25  # a runner asks for its orders about every this many seconds: `seen_at` is written once per beat at most
-HEARD_S = 90  # a runner unheard for this long (three beats) is absent
-KIND = re.compile(r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*")  # `<family>.<verb>`
+HEARD_S = 90
+KIND = re.compile(r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*")
 
 
 def digest(token: str) -> str:

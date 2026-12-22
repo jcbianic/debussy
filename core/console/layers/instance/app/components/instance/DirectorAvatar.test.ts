@@ -31,7 +31,7 @@ test("an image picked is emitted, and the picker emptied for the next one", asyn
   input.dispatchEvent(new Event("change"));
   assert.deepEqual(emitted.send, [[image]]);
   Object.defineProperty(input, "files", { value: [], configurable: true });
-  input.dispatchEvent(new Event("change"));   // nothing picked: nothing sent
+  input.dispatchEvent(new Event("change"));
   assert.equal(emitted.send!.length, 1);
 });
 

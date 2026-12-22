@@ -1,6 +1,4 @@
-// The sorting of the intakes still raw: the one in front (j, k), the form that ranks it (board, type, brief), the decisions (rank, make
-// precise, merge, drop, each read again at once) and the undo of the last (z, or the toast's button). Its state is kept by name, so that
-// the page (which binds the keys) and the region (which draws) share it. No card is born here: a decision changes the plan alone.
+// state kept by name, so that the page (which binds the keys) and the region (which draws) share it
 import type { PlanAddressee, PlanBoard, PlanChange, PlanFeatureChoice, PlanForm, PlanIntake, PlanIssue, PlanIssues, PlanMotive } from "../utils/plan";
 
 export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
@@ -25,7 +23,6 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
 
   const intakes = computed<PlanIntake[]>(() => plan.value?.triage ?? []);
   const boards = computed<PlanBoard[]>(() => planBoards(boardsRead.data.value));
-  /** What the page can be limited to: every board, the instance's groups, each board. */
   const scopes = computed(() => planScopes(boardsRead.data.value));
   const front = useState<string>("plan:front", () => "");
   const form = useState<PlanForm>("plan:form", () => ({ board: "", type: "", brief: "" }));
@@ -33,17 +30,14 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const merging = useState("plan:merging", () => false);
   const motive = useState<PlanMotive | null>("plan:motive", () => null);
   const feature = useState<PlanFeatureChoice>("plan:feature", () => ({ feature: "", title: "", destination: "" }));
-  const addressee = useState<string>("plan:addressee", () => "");   // the login the intake in front is addressed to, empty: whoever arms it
-  const undoing = useState<{ key: string; before: PlanChange; then: PlanChange[] }[]>("plan:undo", () => []);   // `then`: what undoes what was done after the sorting (the attachment, the addressee), sent first, the last done first
+  const addressee = useState<string>("plan:addressee", () => "");
+  const undoing = useState<{ key: string; before: PlanChange; then: PlanChange[] }[]>("plan:undo", () => []);
 
   const index = computed(() => Math.max(0, intakes.value.findIndex((i) => i.key === front.value)));
   const current = computed<PlanIntake | null>(() => intakes.value[index.value] ?? null);
-  /** The other intakes the plan holds that are not armed, where the one in front may be merged. */
   const targets = computed(() => (plan.value?.columns ?? []).flatMap((c) => c.tiles).flatMap((t) => (t.intake ? [t.intake] : [])).filter((i) => i.key !== current.value?.key && i.card === null && !i.progress));
-  /** The features the plan has, where the one in front may be ranked. */
   const features = computed(() => planFeatures(plan.value));
 
-  /** Nothing in the plan and nothing decided here: the page is not yet used (the empty list is then a welcome, not « all sorted »). */
   const first = computed(() => intakes.value.length === 0 && !(plan.value?.columns ?? []).some((c) => c.tiles.length) && undoing.value.length === 0);
 
   const settle = () => { dropping.value = false; merging.value = false; motive.value = null; };
@@ -53,7 +47,6 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const move = (by: number) => { const to = intakes.value[Math.min(Math.max(index.value + by, 0), intakes.value.length - 1)]; if (to) front.value = to.key; };
   const open = (key: string) => { front.value = key; };
 
-  /** `change` sent for the intake in front: the toast tells it and offers to undo it; the one after it comes in front. */
   async function decide(change: PlanChange, said: string, also?: (key: string) => Promise<PlanChange[]>) {
     const at = current.value;
     if (!at || busy.value) return false;
@@ -70,7 +63,6 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
     return true;
   }
 
-  /** The feature the form picked, made first when it is new, the intake attached to it: the change that undoes the attachment, if there was one. */
   async function attach(key: string): Promise<PlanChange[]> {
     const pick = feature.value;
     if (!pick.feature || pick.feature === (current.value?.feature ?? "")) return [];
@@ -97,13 +89,12 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
     return decide({ kind: "dropped", reason }, label(tk("plan.done.dropped"), { reason }));
   }
 
-  /** The last decision given back: what changed the plan is sent again as it was, and that intake is in front again. */
   async function undo() {
     const last = undoing.value.at(-1);
     if (!last || busy.value) return false;
     const done = await run(async () => {
-      for (const back of [...last.then].reverse()) await api.change(last.key, { ...back });   // the addressee, the attachment: the intake leaves them before its sorting is given back
-      await api.change(last.key, { ...last.before });   // a copy: what the state holds is reactive
+      for (const back of [...last.then].reverse()) await api.change(last.key, { ...back });
+      await api.change(last.key, { ...last.before });
       undoing.value = undoing.value.slice(0, -1);
       await refresh();
     });
@@ -116,7 +107,6 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
     return run(async () => { const made = await api.take(issue); await Promise.all([refresh(), issuesRead.refresh()]); front.value = made.key; });
   }
 
-  /** An idea noted: a raw intake, put in front, born on the board of the scope when it has just one. True when the plan took it. */
   async function capture(idea: { title: string; brief: string }) {
     return run(async () => { const made = await api.idea({ ...idea, ...(planCaptureBoard(toValue(cut)) && { board: planCaptureBoard(toValue(cut)) }) }); await refresh(); front.value = made.key; });
   }

@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The list's rail when a session is chosen: its preview. Its name and its status, who owns it and who asked for it, what describes it,
-// what it cost; its sub-sessions (listed when its row is unfolded, otherwise a button that unfolds it); a way to open it. The cross
-// goes back to the state of the sessions. Its id is copied (`copy`), never read.
+// its id is copied (`copy`), never read
 import type { SessionView } from "../../utils/sessions";
 const { shortTime } = useFormat();
 

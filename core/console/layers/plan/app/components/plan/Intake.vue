@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A row of the list to sort: the idea's title, how long ago it was noted and its sorting (a raw one is drawn dashed). The one in front is
-// marked current. Presenter: choosing it emits its key.
 import type { PlanIntake } from "../../utils/plan";
 
 const props = defineProps<{ intake: PlanIntake; current: boolean; now: number }>();

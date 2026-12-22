@@ -26,12 +26,12 @@ from debussy.git.github import Gh, merge_pull, open_pull
 from debussy.kernel.errors import refused
 from debussy.kernel.stamp import stat_stamp
 
-PUSH = 60.0  # a push is the network
+PUSH = 60.0
 
 
 @dataclass(frozen=True)
 class Published:
-    url: str  # the pull request's address
+    url: str
     title: str
 
 
@@ -39,7 +39,7 @@ def _default(root: Path) -> str:
     r = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD", folder=root)
     if not r.ok:
         raise refused("DRAFT_UNREAD", f"git ne répond pas sur la racine de l'instance : {r.said or 'sans un mot'}")
-    return r.out.strip()  # `origin/<default>`
+    return r.out.strip()
 
 
 def _must(folder: Path, *args: str, timeout: float = 30.0) -> str:

@@ -117,7 +117,7 @@ test("a message is said by its sender's key: the Director to the right, the engi
   assert.deepEqual(senderSpeaker(msg("a")).voice, { name: "Directeur", face: null });
   assert.deepEqual(senderSpeaker(msg("a", { sender: "engine:sweep", sender_name: "engine:sweep" }), who), { voice: { name: "Moteur", face: null }, side: "left", bubble: "other" });
   assert.deepEqual(senderSpeaker(msg("a", { sender: "s9", sender_name: "alpha" }), who), { voice: { name: "Ravel", face: "/api/agents/lead/face" }, side: "left", bubble: "other" });
-  assert.equal(senderSpeaker(msg("a", { sender: "s8", sender_name: "beta" }), who).voice.name, "beta");   // an owner that is no agent: the session's name
+  assert.equal(senderSpeaker(msg("a", { sender: "s8", sender_name: "beta" }), who).voice.name, "beta");
   assert.equal(senderSpeaker(msg("a", { sender: "s7", sender_name: "gamma" })).voice.name, "gamma");
 });
 

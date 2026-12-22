@@ -17,9 +17,9 @@ from debussy.session.model import ModelUsage, RateWindow
 from debussy.session.trace import Call, Edit, Init, RunTrace, Said, Usage
 
 STEP_TEXT_MAX = 2000
-OUTPUT_MAX = 2000  # what one tool answered, kept in the light view
+OUTPUT_MAX = 2000
 ARG_MAX = 300
-IMAGE = "[image]"  # what an image in a tool's answer is written as
+IMAGE = "[image]"
 
 
 @dataclass(frozen=True)
@@ -28,8 +28,8 @@ class Step:
 
     kind: str
     text: str
-    at: str = ""  # when the event was written, empty when the stream gives no time
-    line: str = ""  # how one would write it: a tool's name and short argument, a say's text
+    at: str = ""
+    line: str = ""
 
 
 @dataclass(frozen=True)
@@ -38,8 +38,8 @@ class Summary:
     turns: int | None = None
     error: bool = False
     result: str = ""
-    rate_limits: tuple[RateWindow, ...] = ()  # the last ones the run reported; () none yet
-    models: tuple[ModelUsage, ...] = ()  # what each model served, from the `result`'s `modelUsage`; () it did not say
+    rate_limits: tuple[RateWindow, ...] = ()
+    models: tuple[ModelUsage, ...] = ()
     per_run: bool = False  # `cost` and `models` are the run's own (Vibe), not cumulative over the session (Claude Code); ADR 0090, D7
 
 
@@ -48,9 +48,9 @@ def parse_stream(lines: Sequence[str], *, whole: bool = False) -> tuple[Summary,
     summary, steps = Summary(), list[Step]()
     says: list[Said] = []
     calls: list[Call] = []
-    order: list[str] = []  # `s` a say, `t` a call, as the stream gives them
+    order: list[str] = []
     edits: list[Edit] = []
-    where: dict[str, int] = {}  # tool_use id -> index in calls, to attach the tool's result
+    where: dict[str, int] = {}
     init, used, window = Init(), 0, 0
     limits: tuple[RateWindow, ...] = ()
     for line in lines:

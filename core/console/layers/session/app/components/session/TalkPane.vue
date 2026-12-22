@@ -1,15 +1,4 @@
 <script setup lang="ts">
-// The content of the Director's conversation panel with an agent (ADR 0049, 0050), with no drawer: `SessionTalk` puts it in a slideover, another panel may put it
-// in a tab of its own (`dismiss` is the head's cross). What it draws, for any page that holds a conversation: the conversations
-// side by side (a new one to begin), and the conversation itself, which the region of this layer reads, draws and says to (`SessionConversationRegion`: what was said
-// and done in it, run by run, the field below, the draft, the renaming); the first message makes it born, in the instance's repository, through the `send` the owner gives (the
-// agent's route; without it, the session's messages). Its session page is one click away. It names no brick: who speaks is its `title`, the conversations and the session are
-// read as names and ids. Presenter: the owner chooses the thread, and reads its own list again when told `retitled`.
-// Its words are the conversation with an agent's by default; a panel that speaks to someone else says so (`speech`, `placeholder`,
-// `start`, `fresh`, `bar`: the discussion about an agent, with the instance's steward); it may say a line of context (`context`: the rights of
-// the one spoken to), under the head. The head (SessionTalkHead) is the same as the Steward's: who is spoken to (`persona`, led to `agentTo`,
-// the address of the agent's page), its state, the conversation's title renamed in place (the region's `retitle`), its cost and its
-// session. `title` is the panel's accessible name, which its drawer gives.
 import type { Persona } from "~/utils/persona";
 import type { TalkHeadRow } from "../../utils/talkHead";
 
@@ -18,14 +7,13 @@ const props = withDefaults(defineProps<{
   persona: Persona | null; agentTo: string; send?: (text: string, files: File[]) => Promise<unknown>; files?: boolean;
   context?: string; speech?: string; placeholder?: string; start?: string; freshLabel?: string; bar?: string;
 }>(), { context: "", send: undefined, files: true, speech: undefined, placeholder: undefined, start: undefined, freshLabel: undefined, bar: undefined });
-const { t } = useI18n();   // what a page does not say, the panel says in the reader's language
+const { t } = useI18n();
 const speechText = computed(() => props.speech ?? t("session.talk.speech"));
 const placeholderText = computed(() => props.placeholder ?? t("session.talk.placeholder"));
 const startText = computed(() => props.start ?? t("session.talk.start"));
 const barText = computed(() => props.bar ?? t("session.talk.bar"));
 const emit = defineEmits<{ pick: [name: string]; begin: []; retitled: []; dismiss: [] }>();
 const head = computed(() => sessionTalkHead(props.conversations.find((c) => c.name === props.selected), props.session ? { title: props.session.name } : null, props.fresh));
-// The conversations drawn; « Nouvelle » is the choice of "".
 const options = computed(() => [
   ...props.conversations.map((c) => ({ id: c.name, label: c.archived ? t("session.talk.archived", { name: c.name }) : c.name })),
   { id: "", label: props.freshLabel ?? t("session.talk.fresh") },

@@ -10,7 +10,7 @@ const at = (behind: number) => ({ state: "tracked", behind, ahead: 0, gap: behin
 test("343:C2 it is read every minute under one shared key, and a check now asks fresh", async () => {
   gateway.on("GET /api/instance/repository", at(1));
   const a = await mountComposable(() => useInstanceRepository());
-  const b = await mountComposable(() => useInstanceRepository());   // the pill and the rail: one timer
+  const b = await mountComposable(() => useInstanceRepository());
   assert.equal((a.result.repository.value as { behind: number }).behind, 1);
   const first = gateway.to("GET /api/instance/repository").length;
 

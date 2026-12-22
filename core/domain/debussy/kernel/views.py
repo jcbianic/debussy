@@ -24,4 +24,4 @@ class UsualRangeView(View):
     low: float | None = None
     high: float | None = None
     n: int = 0
-    need: int = USUAL_MIN  # the values a figure needs for a range: the readers do not copy the rule
+    need: int = USUAL_MIN

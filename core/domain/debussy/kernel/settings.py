@@ -72,7 +72,7 @@ class Settings:
             )
         inst = _instance.read(folder) if folder else None
         if folder:
-            env = {**_instance.read_local(folder), **env}  # the shell comes first
+            env = {**_instance.read_local(folder), **env}
         named_runtime = env.get("DEBUSSY_RUNTIME")
         runtime = Path(named_runtime) if named_runtime else default_runtime(home, inst, env, here)
         return cls(home=home, runtime=runtime, env=env, instance=inst)

@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: the Raccourcis page (ADR 0031). Every command of the console, section by section, with the keys that act and a field
-// for the instance's choice; « Enregistrer » (⌘S) writes it in debussy.toml, where it applies at once, without a restart. In its rail,
-// a session of the instance asked to edit them (told the console's commands, which the layout gathers: useKeyboard), and how a shortcut
-// is written. It alone reads and acts; the components present.
 import { SHORTCUTS_COMMANDS } from "../../utils/instance";
 
 definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("instance.shortcuts") }], commands: SHORTCUTS_COMMANDS });
@@ -13,7 +9,7 @@ const { catalogue } = useKeyboard();
 const s = useInstanceShortcuts();
 const { shortcuts, saving, saveFailure, draft: ask, asking, askFailure } = s;
 await s.ready;
-onMounted(() => { void s.refresh(); });   // as it opens: a session of the instance may have edited the file
+onMounted(() => { void s.refresh(); });
 
 const chosen = computed(() => shortcuts.value?.chosen ?? {});
 const draft = ref(instanceShortcutDraft(chosen.value));

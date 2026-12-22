@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The form of a new session: a first message, a model and an effort (closed choices). The name, the working folder, the role and the
-// thread are optional and folded: most often the Director gives none, and the name is then generated. They are the owner. Presenter:
-// the page holds the form (v-model:form) and sends it (useSessionCreation).
 import type { Choice } from "../../../../../app/utils/models.ts";
 import type { NewSession } from "../../utils/sessions";
 

@@ -1,7 +1,3 @@
-// A session's tree in the console, without Vue or Nuxt: its shapes (generated from the gateway's OpenAPI), the pairs to show and the sequence's
-// geometry (a column per session, a row per event, the runs as activation bars). The links (what a sub-session and its owner said to each other,
-// and the results of its runs) are made by the brick (`tree.links`): the console only shows them, and itself groups only what was said outside
-// any link (the Director, a sister, someone from elsewhere). Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import { hour, minutes, usd, type Tongue } from "../../../../app/utils/format.ts";
 import { DIRECTOR, isDirectorKey, roleHue, roleHues } from "../../../../app/utils/role.ts";
@@ -12,10 +8,8 @@ export type TreeMessage = Schemas["TreeMessage"];
 export type TreeLink = Schemas["TreeLink"];
 export type Tree = Schemas["Tree"];
 
-/** What a session cost alone, and what its tree cost when that is more (a session with nothing below it says one figure). */
 const nodeCost = (s: TreeNode, { t }: Tongue): string => (s.tree_cost_usd > s.cost_usd ? t("session.tree.subTree", { cost: usd(s.cost_usd), tree: usd(s.tree_cost_usd) }) : usd(s.cost_usd));
 
-/** The colour slot of a party: the Director keeps its own, a session or an outsider takes its role's, as the view's `hues` gave it. */
 const partyHue = (p: Party | undefined, hues: Map<string, string>): string => (p?.id === DIRECTOR ? "director" : hues.get(p?.role ?? "") ?? roleHue(p?.role ?? ""));
 
 /** The party a message comes from: every Director, anonymous or named (`director:alice`), is the one Director of the tree (ADR 0102); the
@@ -33,8 +27,6 @@ export function partiesOf(tree: Tree, tongue: Tongue): Map<string, Party> {
   return out;
 }
 
-/** The colour of each role of a tree, in the order the roles arrive in its columns (the sessions depth first, then those from outside): the
- * same family, read as relations, gives the same colours (`roleHues`). */
 export const treeHues = (tree: Tree, tongue: Tongue): Map<string, string> => roleHues([...partiesOf(tree, tongue).values()].map((p) => p.role));
 
 export type PairKind = "link" | "director" | "side";
@@ -45,8 +37,6 @@ export interface Pair { a: string; b: string; kind: PairKind; link?: number }
 const keyOf = (a: string, b: string) => [a, b].sort().join("|");
 const sameParties = (p: Pair, a: string, b: string) => keyOf(p.a, p.b) === keyOf(a, b);
 
-/** The pairs to show: first the links, as the brick made them (in the tree's order: pair i is link i), then what was said outside any
- * link, by parties, in the order of the messages. */
 export function buildPairs(tree: Tree): Pair[] {
   const pairs: Pair[] = tree.links.map((l, i) => ({ a: l.owner, b: l.session, kind: "link", link: i }));
   for (const m of tree.messages) {
@@ -56,10 +46,8 @@ export function buildPairs(tree: Tree): Pair[] {
   return pairs;
 }
 
-/** The index of the pair where a message is shown: its link, or the grouping of its parties. */
 const pairOf = (pairs: Pair[], m: TreeMessage) => (m.link !== null ? m.link : pairs.findIndex((p) => p.kind !== "link" && sameParties(p, speaker(m), m.session)));
 
-/** The index of the pair of two parties (either way round), -1 if they said nothing to each other. */
 export const pairIndex = (pairs: Pair[], a: string, b: string) => pairs.findIndex((p) => sameParties(p, a, b));
 
 export type Item =
@@ -73,7 +61,6 @@ const ms = (iso: string) => Date.parse(iso);
 const byTime = (x: { at: string; kind: string }, y: { at: string; kind: string }) =>
   ms(x.at) - ms(y.at) || (x.kind === y.kind ? 0 : x.kind === "msg" ? -1 : 1);
 
-/** A link's items, in the order the brick put them: its messages and the results of the sub-session's runs. */
 function linkItems(tree: Tree, link: TreeLink): Item[] {
   const said = new Map(tree.messages.map((m) => [m.id, m]));
   const child = tree.sessions.find((s) => s.id === link.session)!;
@@ -91,7 +78,6 @@ export function pairItems(tree: Tree, p: Pair): Item[] {
   return tree.messages.filter((m) => m.link === null && sameParties(p, speaker(m), m.session)).map((m): Item => ({ kind: "msg", id: messageId(m), at: m.at, message: m }));
 }
 
-/** ↓ messages from a to b (from the owner to the sub-session, for a link: the brick's counts), ↑ from b to a, and the results. */
 export function pairCounts(tree: Tree, p: Pair): { down: number; up: number; res: number } {
   if (p.link !== undefined) {
     const l = tree.links[p.link]!;
@@ -111,8 +97,6 @@ export function waitText(m: { at: string; delivered_at: string | null; run: numb
   return waited >= 2 ? t("session.tree.readLate", { at: hour(m.delivered_at, zone), by, n: waited }) : t("session.tree.read", { by });
 }
 
-/** An item of the exchange as the panel says it: time, who → whom, wait, exact text. */
-/** `brief`: what a message's start put first (a delegation's brief of birth), drawn apart from what was written. */
 export interface ItemView { id: string; kind: "msg" | "result" | "journal"; dir: string; time: string; route: string; wait: string; pending: boolean; hue: string; body: string; brief?: { label: string; text: string } }
 export interface PairView { index: number; total: number; kind: PairKind; title: string; what: string; summary: string; items: ItemView[] }
 
@@ -137,19 +121,13 @@ export function pairView(tree: Tree, pairs: Pair[], index: number, zone: string,
   return { index, total: pairs.length, kind: p.kind, title: `${name(p.a)} ⇄ ${name(p.b)}`, what, summary: `${what} · ${countsText(pairCounts(tree, p), tongue)}`, items };
 }
 
-// ---------------------------------------------------------------- the sequence's geometry
-
-/** `colWidth` is a column's width when space does not run out; with a given width, the columns narrow down to `minColWidth` to fit,
- * and beyond that the diagram scrolls. */
 export const GEOMETRY = { colWidth: 168, minColWidth: 124, top: 74, row: 60, left: 52 } as const;
 /** Under this width of the tree, the link's panel is no longer beside the diagram: it is a bottom sheet. */
 export const BESIDE_MIN = 1000;
-const PANEL = 380 + 16;   // the panel and the space between it and the diagram (.tree in session.css)
-/** The diagram's room in a tree of this width (0: unknown, before the first measure). */
+const PANEL = 380 + 16;
 export const sequenceWidth = (treeWidth: number) => (treeWidth >= BESIDE_MIN ? treeWidth - PANEL : treeWidth);
 
 export interface Column { id: string; name: string; full: string; role: string; hue: string; title: string; head: string; cost: string; x: number }
-/** `labelX`: a run's label is on the left of its bar, since the arrows' labels start from its right. */
 export interface Bar { session: string; n: number; x: number; y1: number; y2: number; open: boolean; label: string; labelX: number }
 export interface Arrow {
   id: string; pair: number; kind: "msg" | "result"; from: string; to: string; x1: number; x2: number; y: number;
@@ -160,10 +138,6 @@ export interface Layout { width: number; height: number; colWidth: number; colum
 const truncate = (s: string, room: number) => (s.length > room ? `${s.slice(0, Math.max(8, room - 1))}…` : s);
 const firstLine = (s: string) => s.split("\n", 1)[0] ?? "";
 
-/** The sequence: a column per party (the Director, the sessions of the tree depth first, then those who speak from outside), a row per event
- * (a message said, or the result of a sub-session's run) in time order; the runs are activation bars placed by interpolation between the
- * rows, the bar of a run that goes is open. `now` (ms) dates the waits; `width` (px), the diagram's room: the columns narrow to fit in it
- * (see GEOMETRY). */
 export function sequence(tree: Tree, pairs: Pair[], zone: string, now: number | undefined, width: number | undefined, tongue: Tongue): Layout {
   const { top, row, left } = GEOMETRY;
   const { t } = tongue;
@@ -202,10 +176,10 @@ export function sequence(tree: Tree, pairs: Pair[], zone: string, now: number | 
   );
   const arrows = events.map((e, i): Arrow => {
     const from = e.kind === "msg" ? speaker(e.m) : e.s.id;
-    const to = e.kind === "msg" ? e.m.session : tree.links[e.link]!.owner;   // the link's owner: the session that carries it, whoever owns it
+    const to = e.kind === "msg" ? e.m.session : tree.links[e.link]!.owner;
     const dir = cx(to) > cx(from) ? 1 : -1;
     const x1 = cx(from) + dir * 7, x2 = cx(to) - dir * 8;
-    const room = Math.floor((Math.abs(x2 - x1) - 24) / 6.1);   // 24 px left at the arrival, for the label of the run that is there (labelX)
+    const room = Math.floor((Math.abs(x2 - x1) - 24) / 6.1);
     const text = e.kind === "msg" ? firstLine(e.m.body) : t("session.tree.resultLine", { n: e.r.n, text: firstLine(e.r.result) });
     const sub = e.kind === "msg" ? `${e.m.sender_run ? `r${e.m.sender_run} → ` : ""}${waitText(e.m, zone, now, tongue)}` : "";
     const index = e.kind === "msg" ? pairOf(pairs, e.m) : e.link;

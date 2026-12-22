@@ -1,10 +1,7 @@
 <script setup lang="ts">
-// An intake on the road: its title, where it comes from (an issue's number, else its board) and its sorting, draggable to another horizon
-// and, for the keyboard and the touch screen, a choice of horizon; a ready one offers « Armer ». An armed one is read-only: it says where its
-// card is (its phase, its state, its sub-cards) and moves nowhere. Presenter: it emits where the Director wants it, or the arming.
 import type { PlanIntake } from "../../utils/plan";
 
-const props = defineProps<{ intake: PlanIntake; horizons: { key: string; label: string }[]; horizon: string; candidates?: { key: string; title: string }[] }>();   // `candidates`: the intakes it may be made to wait for
+const props = defineProps<{ intake: PlanIntake; horizons: { key: string; label: string }[]; horizon: string; candidates?: { key: string; title: string }[] }>();
 const emit = defineEmits<{ place: [key: string, horizon: string]; arm: [key: string]; block: [key: string, by: string[]] }>();
 const tongue = useTongue();
 const { t } = useI18n();

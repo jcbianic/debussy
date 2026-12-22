@@ -1,10 +1,4 @@
 <script setup lang="ts">
-// The logins, as the terminal's `debussy director list` gives them (card 449): each login, its name and its state (active, invited,
-// revoked), « vous » on the badge's, an initial in place of an image (the gateway serves only one's own). Away from the hub's machine
-// it says where logins are managed. It holds no rule: the gateway says `manages`. An invited login's row has « Nouveau lien »
-// (which the region answers), at the hub's machine alone; so has « Révoquer » on a login not revoked, which asks first, says what falls
-// (and, on one's own login, the return to the door), and is refused on the only active login with « Inviter un Directeur ». The refusal
-// is shown from `last`, which the domain says on a login of the list; the gateway says it again if the list was stale (`refused`).
 import type { InstanceLogins } from "../../utils/instance";
 
 defineProps<{ logins: InstanceLogins; refused?: string; refusedFor?: string; busy?: boolean }>();

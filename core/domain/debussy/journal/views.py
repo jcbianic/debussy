@@ -15,7 +15,7 @@ type Role = Literal[
 type Tone = Literal["green", "not_green", ""]
 type End = Literal["success", "failure", ""]
 
-JOURNAL_MAX = 500  # the most lines a page holds
+JOURNAL_MAX = 500
 
 
 class FileRef(View):
@@ -55,7 +55,7 @@ class Line(View):
     state_ranks: int = 0
     state_end: End = ""
     file: FileRef | None = None
-    files: list[FileRef] = []  # the files its text was written with, kept where the owner keeps them
+    files: list[FileRef] = []
 
 
 class Page(View):

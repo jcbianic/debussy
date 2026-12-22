@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The Director's image, as a panel of the Instance page: how they are shown (their image, else their initial, and their name), a
-// picked image emitted as `send`, `remove` to take it away. `sending` and `removing` while an act goes; `failure` says why one failed.
 import type { DirectorPersona } from "../../utils/instance";
 
 const props = defineProps<{ persona: DirectorPersona; stamp: number; sending: boolean; removing: boolean; failure: string }>();
@@ -9,7 +7,7 @@ const picker = useTemplateRef<HTMLInputElement>("picker");
 function picked() {
   const image = picker.value?.files?.[0];
   if (image) emit("send", image);
-  if (picker.value) picker.value.value = "";   // the same image may be picked again
+  if (picker.value) picker.value.value = "";
 }
 const { t } = useI18n();
 const src = computed(() => (props.persona.has_avatar ? `/api/director/avatar?v=${props.stamp}` : null));

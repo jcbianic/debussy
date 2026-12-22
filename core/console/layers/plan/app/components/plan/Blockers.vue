@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// What an intake waits for: each blocker by its title, finished ones struck (they hold nothing), a failed one saying so (it holds still).
-// With `candidates` the Director may add or remove one: the component emits the whole set that results, never a key it shows. Presenter.
 import type { PlanBlocker } from "../../utils/plan";
 
 const props = defineProps<{ blockers: readonly PlanBlocker[]; candidates?: readonly { key: string; title: string }[] }>();

@@ -61,8 +61,8 @@ def engine(entry: str) -> Caller:
     return Caller("engine", entry)
 
 
-KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a kind's word: an owner's, and the words the bricks shape alike (a role, a template)
-OWNED = re.compile(r"[a-z][a-z0-9_-]*:\S+")  # an owner that always has both halves: `<kind>:<ref>`
+KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
+OWNED = re.compile(r"[a-z][a-z0-9_-]*:\S+")
 
 
 @dataclass(frozen=True)

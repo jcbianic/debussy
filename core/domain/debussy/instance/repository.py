@@ -45,10 +45,10 @@ class InstanceRepository(View):
     ahead: int = 0
     modified: int = 0
     incoming: list[Incoming] = Field(default_factory=list)
-    command: str = ""  # the command that pulls, composed by the module Git; the console copies it
-    fetched_at: str = ""  # the last fetch that worked (git's FETCH_HEAD)
-    checked_at: str = ""  # the last try, worked or not
-    failed: bool = False  # the last try did not work; the console says it in its own words
+    command: str = ""
+    fetched_at: str = ""
+    checked_at: str = ""
+    failed: bool = False
     read_at: str = ""
 
     @computed_field  # type: ignore[prop-decorator]

@@ -30,9 +30,9 @@ from debussy.git import Tree
 from debussy.kernel.usual import UsualRange
 
 KINDS = ("source", "test")
-type Suite = Literal["fast", "full"]  # the suite a measure was taken by: the fast track of `debussy test --fast`, or the rest
+type Suite = Literal["fast", "full"]
 type Metric = Literal["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"]
-METRICS: tuple[Metric, ...] = get_args(Metric.__value__)  # the eight, in the order a card shows them
+METRICS: tuple[Metric, ...] = get_args(Metric.__value__)
 type Tracked = Literal["cost", "lead", "stay"] | Metric
 TRACKABLE: tuple[Tracked, ...] = ("cost", "lead", "stay", *METRICS)
 """The closed vocabulary of the figures a board may track (ADR 0078, amendment of card 260), in the order a card shows them. Each name
@@ -65,16 +65,14 @@ REPORTED: dict[Metric, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "coverage": (("patch_covered", "patch_total"), ("total", "lines", "branches")),
     "complexity": ((), ("total", "python", "console")),  # `total`: a repository that counts it once; the others are Debussy's own
     "debts": ((), ("lists", "escapes")),
-    "tests": ((), ("total", "pytest", "console", "e2e", "slow")),  # the counts (all, or by suite), and the tests above a second
+    "tests": ((), ("total", "pytest", "console", "e2e", "slow")),
 }
-WINDOW = 50  # the cards that ended in success whose files the hot spots weigh
-STRUCTURE = (
-    "structure."  # the prefix of what the branch moved of the structure (HEAD minus the merge-base): `deps`, `edges`, `interface.<module>`
-)
+WINDOW = 50
+STRUCTURE = "structure."
 TIME = "time."  # the prefix of a duration the CLI took (seconds): `time.<step>` and `time.total`, the one figure that is not deterministic
 
 
-type Pair = tuple[str, str]  # an edge (a, b): a imports b; or an interface name (brick, Name)
+type Pair = tuple[str, str]
 type Unmeasured = Literal["console", "tool"]
 FAMILIES = ("bricks", "edges", "names")
 
@@ -90,8 +88,8 @@ class Structure:
     """What the branch moved of the structure, by brick (ADR 0072 D4, amended by card 310). The core keeps it without knowing what a brick
     of the repository is. A family is given, or `None` and said `tool` in `unmeasured`; an empty list never means « not measured »."""
 
-    unmeasured: Mapping[str, Unmeasured]  # what is not measured, and why
-    bricks: Mapping[str, tuple[str, ...]] | None = None  # the files touched, by brick
+    unmeasured: Mapping[str, Unmeasured]
+    bricks: Mapping[str, tuple[str, ...]] | None = None
     edges: Moved | None = None
     names: Moved | None = None
 
@@ -111,28 +109,24 @@ class Touched:
 class Measure:
     commit: str
     dirty: bool  # the tree holds more than its commit: what is not committed is measured too, a file not tracked is not
-    base: str  # what the card is compared with (the merge-base with `origin/HEAD`); empty when there is none
-    files: tuple[Touched, ...]  # the files of a measured kind that the card changed, by path
-    lines: dict[str, int]  # the lines of the tree, by kind
+    base: str
+    files: tuple[Touched, ...]
+    lines: dict[str, int]
     added: dict[str, int]
     removed: dict[str, int]
-    p95: dict[str, int] = field(default_factory=dict)  # the nearest-rank 95 % file size, by kind (none: no file)
-    top5: dict[str, float] = field(default_factory=dict)  # the lines share of the largest 5 % of files (rounded up), by kind
-    report: dict[str, Number] = field(default_factory=dict)  # the named numbers of the repository's report, as it gave them
+    p95: dict[str, int] = field(default_factory=dict)
+    top5: dict[str, float] = field(default_factory=dict)
+    report: dict[str, Number] = field(default_factory=dict)
     unreadable: bool = False  # a report was given and could not be read: the metrics it feeds are absent
-    deltas: dict[str, Number] = field(
-        default_factory=dict
-    )  # each named number against the reference's, those both have (none: no reference)
-    hot: tuple[
-        tuple[str, int, int], ...
-    ] = ()  # the five files of the window weighing most: (path, cards that touched it, lines in this tree)
-    hot_share: float = 0.0  # their share of the weight of every file the window touched
-    suite: Suite | Literal[""] = ""  # the suite it was taken by (card 259); "": a line written before it was kept, not recorded
+    deltas: dict[str, Number] = field(default_factory=dict)
+    hot: tuple[tuple[str, int, int], ...] = ()
+    hot_share: float = 0.0
+    suite: Suite | Literal[""] = ""  # the suite it was taken by; "": a line written before it was kept, not recorded
     reference: int | None = None  # the card it was compared with (the first of the window); None: none, or not recorded
     usual: Mapping[str, UsualRange] = field(
         default_factory=dict
-    )  # the usual range of each tracked figure when it was taken (card 261); none: no range
-    structure: Structure | None = None  # the branch's structure by brick (card 310); None: the report gave none, or a line written before
+    )  # the usual range of each tracked figure when it was taken; none: no range
+    structure: Structure | None = None  # the branch's structure by brick; None: the report gave none, or a line written before
 
 
 def _is_test(path: str) -> bool:

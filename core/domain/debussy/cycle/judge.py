@@ -60,9 +60,9 @@ class Owed(NamedTuple):
     label: str
     stale: bool
     verdict: str = ""
-    awaits: str = ""  # what waits for it: the label of the decision, else of the state whose entry asks it
-    after: int = 0  # the place of the line it must be deposited after (0: absent)
-    type: str = ""  # the type of artifact it is
+    awaits: str = ""
+    after: int = 0
+    type: str = ""
     feedback: int = 0  # the Director's comments on its last deposit (0: it predates the answers, or is absent)
 
     @property
@@ -81,7 +81,7 @@ def _asks_answers(t: CardType, type: str) -> bool:
     return a is not None and a.answered
 
 
-HANDS = {"handler": "le handler", "director": "le Directeur"}  # whose hand a reason is, in the words of a refusal
+HANDS = {"handler": "le handler", "director": "le Directeur"}
 
 
 @dataclass(frozen=True)
@@ -123,10 +123,10 @@ class Need:
     demandable: tuple[str, ...] = ()
     form: str = ""
     forms: tuple[str, ...] = ()
-    id: str = ""  # the id the file writes: of the artifact, or of the decision (`ids`: of each `demandable`)
+    id: str = ""
     ids: tuple[str, ...] = ()
-    judges: tuple[str, ...] = ()  # a decision: the labels of the artifacts it is taken on
-    options: tuple[tuple[str, bool], ...] = ()  # a decision: its options' labels, and whether each opens the condition (green)
+    judges: tuple[str, ...] = ()
+    options: tuple[tuple[str, bool], ...] = ()
 
 
 class Verdict(NamedTuple):
@@ -185,11 +185,11 @@ class Cycle:
     (`awaited`, `allow`), the kinds of line its journal takes (`writable`, `allow_write`) and the lines of it that wait for an answer
     (`waiting`)."""
 
-    name: str  # the board's name, which its refusals name
+    name: str
     states: tuple[State, ...]
     start: str
     types: tuple[CardType, ...] = ()
-    parent: str = ""  # the type a split gives its card (`[split] parent`, ADR 0069); empty: none
+    parent: str = ""
     # `_candidates` per (type, state): a pure function of the definition, worked out once and not per card.
     _candidate_cache: dict[tuple[str, str], tuple[Decision, ...]] = field(default_factory=dict, init=False, repr=False, compare=False)
 
@@ -548,13 +548,13 @@ class Cycle:
                 if self._taken(t, name, f):
                     last = f.decisions[name][0]
                     o = x.option(last)
-                    return Hold("handler", f"verdict « {x.label} » : {o.label if o else last}")  # sent back: the handler's turn
+                    return Hold("handler", f"verdict « {x.label} » : {o.label if o else last}")
                 if x in self.awaited(f):
                     return Hold(self._hand(c), f"verdict « {x.label} »")
                 why = self._reasons(t, x, f)
                 if any(r.who == DIRECTOR_ONLY for r in why):
                     return Hold(self._hand(c), ", ".join(r.what for r in why if r.who == DIRECTOR_ONLY))
-                return Hold("handler", ", ".join(r.what for r in why), briefs)  # pieces still to deposit: not yet asked, the handler's turn
+                return Hold("handler", ", ".join(r.what for r in why), briefs)
             case Tested():
                 return Hold(self._hand(c), self.describe(c))
             case _:

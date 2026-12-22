@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A link's panel: everything the pair said to each other, word for word. ◀ ▶ go from one pair to the next; the chosen message is
-// highlighted and brought into view; an item's brief (what a start put first) is drawn apart; the page's own buttons go under the header (`actions`). On a narrow screen the panel is a bottom sheet: × closes it (the page opens it and listens to it).
 import type { PairView } from "../../utils/sessionTree";
 
 const props = defineProps<{ view: PairView; item: string | null }>();

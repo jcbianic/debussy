@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The quota's history: a line per window, in % used from 0 to 100, over the whole period (BaseLineChart). A line stops where its
-// window started again (utils/account.ts, `quotaSeries`). The period is chosen above it (v-model).
 import type { AccountQuotaHistory, AccountQuotaPeriod } from "../../utils/account";
 
 const props = defineProps<{ history: AccountQuotaHistory }>();

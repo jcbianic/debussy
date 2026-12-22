@@ -22,7 +22,7 @@ from debussy.instance.draft import Outcome
 from debussy.kernel.views import View
 from debussy.runtime import Phase
 
-UPDATING = "UPDATING"  # in the runtime's folder: the update the Director asked, and what was seen at the click
+UPDATING = "UPDATING"
 
 Step = Literal["asked", "publishing", "aligning", "preparing", "ready", "switching", "done"]
 Reason = Literal["", "conflict", "failed", "align_refused", "cycle"]
@@ -31,10 +31,10 @@ Reason = Literal["", "conflict", "failed", "align_refused", "cycle"]
 class Request(BaseModel):
     target: str
     asked_at: str
-    others: int = 0  # the other gestures the publication carries
+    others: int = 0
     outcome: Outcome | None = None  # how the last publication stood at the click: only a different one is news
-    cycle: str = ""  # `asked_at` of the cycle the alignment asked for this version; empty until then
-    failed: str = ""  # why the follow-up stopped (it raised where nothing else is kept); empty until then
+    cycle: str = ""
+    failed: str = ""
 
 
 class Updating(View):
@@ -45,7 +45,7 @@ class Updating(View):
     target: str = ""
     running: str = ""
     asked_at: str = ""
-    pr: str = ""  # the pull request's number (the last segment of `url`)
+    pr: str = ""
     url: str = ""
     others: int = 0
     reason: Reason = ""
@@ -123,7 +123,7 @@ def progress(asked: Request | None, outcome: Outcome | None, phase: Phase, runni
             reason="cycle",
             why=asked.failed,
         )
-    if asked.cycle:  # the alignment asked our cycle
+    if asked.cycle:
         if phase.kind == "update" and phase.asked_at == asked.cycle:
             return _cycle(phase, running, taker, asked)
         # a newer cycle overwrote it before the target

@@ -1,6 +1,4 @@
-// Who the sessions that wrote in a conversation are: for each, the persona of the agent that owns it (the sender is read through its
-// session for its owner, then GET /api/assignments/<owner>/persona). Read again only when another session writes; a sender no agent
-// owns, or a failed read, answers null: it is drawn by its name.
+// read again only when another session writes
 import type { Persona } from "~/utils/persona";
 
 export function useSessionSenders(senders: MaybeRefOrGetter<string[]>) {

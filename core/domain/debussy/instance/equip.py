@@ -25,9 +25,9 @@ STEPS = ("source", "agent", "persona", "cast")
 
 
 class Equipped(View):
-    done: list[str]  # the steps done, in order
-    left: str  # the first step not done, "" when all are
-    why: str = ""  # why it stopped there
+    done: list[str]
+    left: str
+    why: str = ""
 
 
 def equip(library: Upstream, agents: Assignments, caller: Caller, source: str, word: str) -> Equipped:

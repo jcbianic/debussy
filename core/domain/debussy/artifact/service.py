@@ -364,9 +364,7 @@ def _captures(t: ArtifactType, files: Sequence[Path], given: str = "") -> tuple[
     commit, found = manifest(read_text(toml[0]), [n for n in names if n != toml[0].name])
     if given:
         commit = commit_read(given, commit)
-    found = tuple(
-        (n, replace(s, config=s.config or t.reference)) for n, s in found
-    )  # a capture that names no config is taken in the reference
+    found = tuple((n, replace(s, config=s.config or t.reference)) for n, s in found)
     configured(found, dict(t.axes))
     by = {f.name: f for f in files}
     for n, _ in found:

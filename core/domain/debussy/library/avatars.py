@@ -42,7 +42,7 @@ from debussy.library.model import SHORT, Line
 if TYPE_CHECKING:
     from debussy.library.service import Declared, Offer, Upstream
 
-FOLDER = "avatars"  # in a source, and in the instance
+FOLDER = "avatars"
 SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")  # raster images: no `.svg` comes from outside
 LIMIT = 2 * 1024 * 1024  # 2 MiB: the portraits in use weigh about 500 KB
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -99,13 +99,13 @@ def declared(up: Upstream) -> Declared:
 
 
 class Avatars:
-    FOLDER = FOLDER  # where the instance keeps them, and a source
-    SUFFIXES = SUFFIXES  # the raster images an avatar may be
+    FOLDER = FOLDER
+    SUFFIXES = SUFFIXES
 
     def __init__(self, upstream: Upstream):
         instance = upstream.file.parent if upstream.file is not None else None
         self._folder = instance / FOLDER if instance is not None else None
-        self._w = upstream.gestures  # where the verbs write (ADR 0063, D3): the upstream's, over the instance's repository
+        self._w = upstream.gestures
         self._up = self.kind = declared(upstream)  # `kind`: the handle a persona pulled with its avatar writes the line by
 
     def list(self, collection: str | None = None) -> builtins.list[AvatarView]:

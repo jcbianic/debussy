@@ -22,11 +22,11 @@ from debussy.host.model import Reading, Sensor, SensorKind
 PROC = Path("/proc")
 SYS = Path("/sys")
 HOT = 150.0  # °C: a sensor at or above it, or at or below 0, is not read right
-TIMEOUT = 2  # seconds a command of the probe may take
+TIMEOUT = 2
 MIB = 2**20
 
-type Run = Callable[[Sequence[str]], str]  # what a command printed, "" when it failed
-type Memory = tuple[int | None, int | None, int | None, int | None]  # mem_total, mem_available, swap_total, swap_used
+type Run = Callable[[Sequence[str]], str]
+type Memory = tuple[int | None, int | None, int | None, int | None]
 
 
 def command(argv: Sequence[str]) -> str:

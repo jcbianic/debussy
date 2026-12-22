@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The rail's settings of the line: the cap on the jobs running at once (a minus and a plus, within the bounds the gateway gives), the
-// timeout a job gets when it asks for none (in minutes), the memory a job may weigh (in Gio), and the level of the machine from which the line holds; each says where it
-// comes from, and one set here can be handed back to the environment's. Anyone reads, the Director sets (the console is theirs).
-// Presenter: the page reads the ceilings and sends what it emits (useQueueCeilings).
 import type { QueueCeilings, SetQueueCeilings } from "../../utils/queue";
 
 const { t } = useI18n();

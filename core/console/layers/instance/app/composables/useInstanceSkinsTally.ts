@@ -1,5 +1,3 @@
-// What the layout reads for the view Skins of the Library (ADR 0093, D3 and D12): the palettes and the styles the sources offer, once on each arrival on a
-// view of the Library (`onLibrary`). The tab wears their total, of what answers the `term`, by the message key of its label; `refresh` reads both again.
 import { copiedKey, palettesTally, type PaletteOffer } from "../utils/palettes";
 import { stylesTally, type StyleOffer } from "../utils/styles";
 import { tallyAdd } from "../../../../app/utils/libraryFilter";

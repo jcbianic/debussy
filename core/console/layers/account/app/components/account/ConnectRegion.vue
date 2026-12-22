@@ -1,12 +1,10 @@
 <script setup lang="ts">
-// The region of an MCP server's login (ADR 0104 D3, card 352 T5), unfolded under its row on the page of the connectors: it starts the login
-// through useAccountConnect, shows the address of the page in clear (copiable), takes the redirect URL it led to and says it is done. Same words, same order as Login.vue. It reads nothing and binds no key; `close` when cancelled.
 const props = defineProps<{ server: string }>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 const connect = useAccountConnect(() => props.server);
 const code = ref("");
-onMounted(() => void connect.start());   // the row already said « Se connecter »: the address comes at once, the first step of Login.vue
+onMounted(() => void connect.start());
 async function cancel() { await connect.cancel(); emit("close"); }
 function send() { void connect.send(code.value.trim()); code.value = ""; }
 </script>

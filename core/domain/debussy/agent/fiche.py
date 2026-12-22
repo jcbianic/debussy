@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from debussy.agent.identity import AGENTS
 from debussy.agent.views import AgentAssignment, AgentDetail
 
-SHOWN = 10  # the assignments a fiche lists at most, newest first
+SHOWN = 10
 
 
 def brief(detail: AgentDetail, latest: Sequence[AgentAssignment] = ()) -> str:

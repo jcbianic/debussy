@@ -2,19 +2,16 @@
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
-/** The views of the page: the intakes to sort, or the road by horizons. */
 export type PlanTab = "tri" | "route";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
 export const planPath = (): string => "/plan";
 
-/** The recruit whose conversation the URL opens (`?recrue=<id>`); none is "". Whether the id is of the team is the region's to say. */
 export function planRecruit(query: RouteQuery): string {
   const v = Array.isArray(query.recrue) ? query.recrue[0] : query.recrue;
   return v ?? "";
 }
 
-/** What goes into the URL for the open conversation: nothing when none is open. */
 export const planRecruitQuery = (recruit: string): Record<string, string> => (recruit ? { recrue: recruit } : {});
 
 const TABS: readonly { id: PlanTab; label: MessageKey }[] = [
@@ -22,7 +19,6 @@ const TABS: readonly { id: PlanTab; label: MessageKey }[] = [
   { id: "route", label: tk("plan.tabs.road") },
 ];
 
-/** What the URL asks the page to show; an odd value is the triage. */
 export function planTab(query: RouteQuery): PlanTab {
   const v = Array.isArray(query.vue) ? query.vue[0] : query.vue;
   return v === "route" ? "route" : "tri";
@@ -35,16 +31,13 @@ export const planTabQuery = (tab: PlanTab): Record<string, string> => (tab === "
 export interface PlanCut { columns: string; rows: string; scope: string; boards: string[] }
 export const PLAN_PLAIN_CUT: PlanCut = { columns: "horizon", rows: "none", scope: "all", boards: [] };
 
-/** The boards the URL limits the page to (`?board=a,b`): the ids, once each; an odd id is not one, none is every board. */
 function planBoardIds(query: RouteQuery): string[] {
   const v = Array.isArray(query.board) ? query.board[0] : query.board;
   return [...new Set((v ?? "").split(",").filter((id) => /^[\w-]+$/.test(id)))];
 }
 
-/** The address of the page limited to `board`: how a board's page opens the plan. */
 export const planBoardPath = (board: string): string => `${planPath()}?${new URLSearchParams({ board })}`;
 
-/** The cut of the triage: the plain one, limited to the boards of `cut` (the road's axes mean nothing to it). */
 export const planTriageCut = (cut: PlanCut): PlanCut => ({ ...PLAN_PLAIN_CUT, boards: cut.boards });
 
 /** The cut the URL asks (`?coupe=colonnes:lignes[:périmètre]`); anything odd is the plain cut, by horizons and without rows. */
@@ -62,13 +55,11 @@ export const planReadKey = (cut: PlanCut): string => {
   return q ? `plan:${q}` : "plan";
 };
 
-/** What goes into the URL for a cut: nothing for the plain one, `coupe` for its axes and `board` for the boards it is limited to. */
 export const planCutQuery = (cut: PlanCut): Record<string, string> => ({
   ...(cut.columns === PLAN_PLAIN_CUT.columns && cut.rows === PLAN_PLAIN_CUT.rows && cut.scope === PLAN_PLAIN_CUT.scope ? {} : { coupe: [cut.columns, cut.rows, cut.scope].join(":") }),
   ...(cut.boards.length ? { board: cut.boards.join(",") } : {}),
 });
 
-/** The views as the tabs draw them: a link each, in the reader's language; the road keeps the cut it is shown at, and each keeps the conversation open. */
 export const planTabs = ({ label }: Tongue, cut: PlanCut = PLAN_PLAIN_CUT, recruit = ""): { id: PlanTab; to: string; label: string }[] =>
   TABS.map((t) => {
     const q = new URLSearchParams({ ...planTabQuery(t.id), ...(t.id === "route" ? planCutQuery(cut) : planCutQuery(planTriageCut(cut))), ...planRecruitQuery(recruit) }).toString();
@@ -81,7 +72,6 @@ const ROWS: readonly { rows: string; label: MessageKey }[] = [
   { rows: "board", label: tk("plan.road.rows.board") },
 ];
 
-/** How the road can be grouped, as links that keep its view and its columns: the one in force is marked. Grouping drops a feature's scope. */
 export const planRows = ({ label }: Tongue, cut: PlanCut): { id: string; to: string; label: string; active: boolean }[] =>
   ROWS.map((r) => {
     const q = new URLSearchParams({ vue: "route", ...planCutQuery({ ...cut, rows: r.rows, scope: "all" }) }).toString();
@@ -93,7 +83,6 @@ const COLUMNS: readonly { columns: string; label: MessageKey }[] = [
   { columns: "release", label: tk("plan.road.columns.release") },
 ];
 
-/** The axes the road's columns can follow, as links that keep its view and its rows: the one in force is marked. Changing it drops a feature's scope. */
 export const planColumns = ({ label }: Tongue, cut: PlanCut): { id: string; to: string; label: string; active: boolean }[] =>
   COLUMNS.map((c) => {
     const q = new URLSearchParams({ vue: "route", ...planCutQuery({ ...cut, columns: c.columns, scope: "all" }) }).toString();

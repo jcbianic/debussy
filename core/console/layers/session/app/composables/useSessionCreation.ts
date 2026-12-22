@@ -1,5 +1,3 @@
-// Create a session from the console: the form, the dialog open or not, the sending. The owner is the Director (the gateway derives
-// it). Returns the id of the session created (its page's key), or null if the gateway refused (the error is in `failure`).
 export function useSessionCreation() {
   const api = useSessionsApi();
   const form = ref(emptyNewSession());

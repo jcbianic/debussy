@@ -60,7 +60,7 @@ class Run:
     status: str
     started_at: str
     ended_at: str | None = None
-    cost_usd: float | None = None  # none when the run does not say
+    cost_usd: float | None = None
 
 
 @dataclass(frozen=True)
@@ -88,7 +88,7 @@ class Sent:
     to_name: str
     text: str
     preamble: str = ""
-    session: str = ""  # the session that sent it
+    session: str = ""
 
 
 @dataclass(frozen=True)
@@ -130,7 +130,7 @@ class Line:
     kind: str
     text: str
     label: str = ""
-    artifact: str = ""  # the type, on a line that deposits one
+    artifact: str = ""
     version: int = 0  # the version of that type it joins or opens (`artifact.versions`, the rule)
 
 
@@ -144,7 +144,7 @@ class _Said:
     preamble: str
     text: str
     label: str
-    run: str  # the run of `to` that read it, as `Run.id`
+    run: str
     order: tuple[int, int]
     artifact: str = ""
     version: int = 0
@@ -177,7 +177,7 @@ def relations(
     of |= {s: m for m in board for s in m.sessions}
     owner = {m.key: m.owner for m in members}
     names = {DIRECTOR_KEY: DIRECTOR_NAME, **{m.key: m.name for m in (*members, *board)}}
-    other: dict[str, tuple[str, str]] = {}  # the parties that are none of the above, by key: their name
+    other: dict[str, tuple[str, str]] = {}
 
     def party(sender: str, name: str) -> str | None:
         """The key of the party that sent a message, none when it belongs to no party."""
@@ -401,7 +401,7 @@ def _steward_party(
 ) -> RelationParty:
     """A steward as a party: a delegation's detail (`_party`), its post and the card runs counted apart."""
     done = {r.session for r in m.runs}
-    one = replace(m, sessions=[s for s in m.sessions if s in done])  # the sessions that worked on the card
+    one = replace(m, sessions=[s for s in m.sessions if s in done])
     return _party(one, 0, first_at, by, names, states, [], [], [], "steward").model_copy(
         update={"post": m.post, "post_name": m.post_name, "board_runs": apart}
     )
@@ -470,7 +470,7 @@ def party_of(assignments: Sequence[Member]) -> dict[str, str]:
     """The key of the party of each assignment, by its key: the oldest's of those of one agent under one parent party, top down (the
     order given is the age within a depth). An assignment with no agent is a party of its own."""
     party: dict[str, str] = {}
-    found: dict[tuple[str, str, str], str] = {}  # (kind, agent, parent party) -> the key of its party
+    found: dict[tuple[str, str, str], str] = {}
     for m in sorted(assignments, key=lambda m: m.depth):
         parent = party.get(m.owner, m.owner)
         group = ("agent", m.agent, parent) if m.agent else None
@@ -544,8 +544,6 @@ def _states(m: Member, below: Sequence[Member]) -> list[RelationState]:
     return out
 
 
-# ---- instruments: what a party used, added up over its sessions
-
 _CD = re.compile(r"""cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;)""")
 _ASSIGN = re.compile(r"""[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s;&|]*)""")
 _WORD = re.compile(r"[^\s;&|()]+")
@@ -587,7 +585,7 @@ class Call:
     timed: bool = True  # `at` is the call's own stamp, not the start of its run
 
 
-FAILING = ("failed", "needs-auth")  # the statuses of an MCP server that does not serve
+FAILING = ("failed", "needs-auth")
 
 
 @dataclass(frozen=True)
@@ -613,8 +611,8 @@ def instruments(
     board (the status comes from the last `init` read among the runs kept)."""
     used = list(used)
     calls: dict[str, list[CardToolCall]] = {}
-    served_calls: dict[str, dict[str, list[CardToolCall]]] = {}  # server -> its tool -> calls
-    every = sorted((c for u in used for c in u.calls), key=lambda c: c.at)  # in time, a run's calls keeping their order
+    served_calls: dict[str, dict[str, list[CardToolCall]]] = {}
+    every = sorted((c for u in used for c in u.calls), key=lambda c: c.at)
     for c in every:
         made = CardToolCall(at=c.at, session=c.session, run=c.run, arg=c.arg, ok=c.ok, command=command(c.arg) if c.name == "Bash" else "")
         if c.server:

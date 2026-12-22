@@ -42,7 +42,7 @@ class Ref:
 @dataclass(frozen=True)
 class Found:
     name: str  # the ref found, as a short name (`card-7-work`, `origin/fix/4575`, `origin/HEAD`); empty: not found
-    looked: tuple[str, ...]  # where it was looked for, in order (`refs/heads/card-7`, `refs/heads/card-7-*`)
+    looked: tuple[str, ...]
     remote: bool = False  # found on `refs/remotes/origin/…` only: as fresh as the clone's last fetch
 
 
@@ -50,10 +50,10 @@ class Found:
 class BranchChanges:
     head: Found
     base: Found
-    files: tuple[FilePatch, ...]  # what the head changed against the base, three lines of context; empty if either ref is missing
-    commit: str  # the head's last commit, the short id; empty if git cannot say
+    files: tuple[FilePatch, ...]
+    commit: str
     answered: bool = True  # False: git does not answer in this folder (absent, not a repository): the clone is not reached
-    fetched_at: str = ""  # the clone's last fetch (the stamp of its FETCH_HEAD); empty: unknown
+    fetched_at: str = ""
 
     @property
     def branch(self) -> str:
@@ -77,7 +77,7 @@ def _find(ref: Ref, listed: list[str], first: str = _HEADS) -> tuple[str, tuple[
         places = tuple(f"{_ORIGIN}{name}" for name in DEFAULT_BRANCHES)
     elif ref.prefix:
         places = (f"{_HEADS}{ref.name}", f"{_HEADS}{ref.name}-*", f"{_ORIGIN}{ref.name}", f"{_ORIGIN}{ref.name}-*")
-        for where in (_HEADS, _ORIGIN):  # the local branch first, then what was pushed; the newest of each (the list is newest first)
+        for where in (_HEADS, _ORIGIN):
             found = next((r for r in listed if _named(ref, r, where)), "")
             if found:
                 return found, places

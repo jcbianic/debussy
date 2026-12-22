@@ -61,9 +61,9 @@ class Launch:
     cwd: PlaceKey  # a key of place (`runtime:work/224`, `local:srv/x`, `""`), never a path: the adapter resolves it with its roots
     model: str
     effort: str = ""
-    harness: str = ""  # the harness the session runs on, fixed at its birth: which adapter takes the run (`Harnesses`)
-    kit: Kit | None = None  # what the session is given to run on, in no harness's words (ADR 0090): the adapter translates it
-    runner: str = ""  # the runner the session works at (ADR 0106), fixed at its birth: `''` this machine, the Hub's
+    harness: str = ""
+    kit: Kit | None = None
+    runner: str = ""
     token: str = ""  # the run's own token, born at the launch and given to the work (`DEBUSSY_TOKEN`); the ledger keeps its hash only
     args: tuple[str, ...] = ()  # of a row before the kit: what its starter added to each run's command line, passed as it gave it
 
@@ -95,23 +95,23 @@ class Ref:
     pid: int | None = None
     session: str = ""
     transcript: PlaceKey | None = None  # a key of place: the adapter that finds it keys it, the one that reads it locates it
-    harness: str = ""  # the harness of its session: which adapter reads and stops it (`Harnesses`)
+    harness: str = ""
     native: str = ""  # the id the harness gave the session, when the ledger knows it: where a harness that chooses its own id keeps it
-    runner: str = ""  # the runner the session works at (ADR 0106): `''` this machine, the Hub's
+    runner: str = ""
 
 
 @dataclass(frozen=True)
 class Events:
     alive: bool
-    exit_code: int | None = None  # None: the run has not ended, or left no exit code
+    exit_code: int | None = None
     summary: Summary = field(default_factory=Summary)
     steps: tuple[Step, ...] = ()
     transcript: PlaceKey | None = None
     trace: RunTrace = field(default_factory=RunTrace)
     native: str = ""  # the id the harness gave the session, as soon as the run says it ("": not yet, or a harness that takes ours)
     waiting: bool = False  # a run at a runner whose order is not taken yet (ADR 0106): it is `starting`, and nothing says more
-    slept_s: float | None = None  # seconds the machine slept during the run, where the adapter measures it (None: unknown)
-    withdrawn: str = ""  # why a run at a runner will not run (its order cancelled, or refused): it fails as a launch that failed
+    slept_s: float | None = None
+    withdrawn: str = ""
 
 
 class LaunchError(Exception):

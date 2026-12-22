@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// A session's rail, at the very top of the page: the acts (stop the run, archive), then sections that fold (and « Tout replier » folds them at
-// once): the environment (its folder, model: the one Claude Code served as soon as it announced it, otherwise the alias asked
-// for), the context (how full it is: the trace's once read, before it the one the session kept at its last run's end), the metrics, the permissions, the skills, the result, the changes (as a diff), the connectors. A section
-// the gateway has nothing to say about is not there; what the runs did comes from the trace (`trace`, null until it is read).
 import type { Chat } from "../../utils/chat";
 import type { Detail, Trace } from "../../utils/sessions";
 const { shortTime } = useFormat();

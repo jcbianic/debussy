@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The switch of the line, in the page's actions: « Mettre la file en pause », which becomes « Relancer la file » once the Director's pause is
-// set (`pausedAt`). No confirmation: the gesture is reversible, and what runs goes on. Presenter: it emits what was asked.
+// no confirmation: pausing is reversible and what runs goes on
 const props = defineProps<{ pausedAt: string | null; busy: boolean }>();
 const emit = defineEmits<{ pause: []; resume: [] }>();
 const tongue = useTongue();

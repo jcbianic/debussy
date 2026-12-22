@@ -127,7 +127,7 @@ def init(
         raise invalid("BAD_INSTANCE", f"langue invalide {language!r} : fr ou en")
     if not PRODUCT.fullmatch(product):
         raise invalid("BAD_INSTANCE", f"Product invalide {product!r} : un dépôt, owner/name")
-    q = json.dumps  # a TOML basic string
+    q = json.dumps
     folder.mkdir(parents=True, exist_ok=True)
     (folder / FILE).write_text(
         f"# What Debussy runs for (ADR 0015). Debussy itself is pinned in pyproject.toml.\n[instance]\nid = {q(id_)}\nname = {q(name)}\n"

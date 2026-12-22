@@ -1,5 +1,3 @@
-// The drawer of an agent's conversation, on the fake gateway: the conversation inside is the region's (read, said to, renamed); the drawer's own work is the head, the bar
-// of the conversations and the words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount as mountTalk } from "../../../../../test/mount.ts";

@@ -27,7 +27,7 @@ test("once a subject made it born: its persona on duty is read, and only once", 
   assert.equal(result.born.value, true);
   assert.equal(result.persona.value?.name, "Claire");
   await tick(4000);
-  assert.equal(gateway.to("GET /api/assignments/assignment%3A4/persona").length, 1);   // the subject's agent, not the steward's
+  assert.equal(gateway.to("GET /api/assignments/assignment%3A4/persona").length, 1);
   await unmount();
 });
 
@@ -44,6 +44,6 @@ test("ready waits for the steward and its persona of an instance already born: w
   gateway.on("GET /api/assignments/assignment%3A4/persona", persona);
   const { result, unmount } = await mountComposable(() => useInstanceSteward());
   await result.ready;
-  assert.equal(result.persona.value?.name, "Claire");   // at once: the persona is part of what ready waits for
+  assert.equal(result.persona.value?.name, "Claire");
   await unmount();
 });

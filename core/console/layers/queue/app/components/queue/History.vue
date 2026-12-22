@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The jobs that ended, the latest first (the gateway bounds them): how each ended, who asked, when, how long it waited and ran, the most it weighed. A row chosen shows its
-// output. Presenter.
 import type { QueueJob } from "../../utils/queue";
 const { t } = useI18n();
 const tongue = useTongue();

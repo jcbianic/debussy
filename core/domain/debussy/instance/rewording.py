@@ -20,7 +20,7 @@ from debussy.kernel.views import View
 
 REWORD = "reword"
 THREAD = "reword"  # what an assignment of a rewording is born with (`Birth.thread`): the pass reads it, never a name
-KIND = "reword"  # the kind of a rewording's owner: the surface, by its word
+KIND = "reword"
 SURFACE = r"[a-z][a-z0-9-]{0,39}"
 type State = Literal["working", "held", "done", "failed"]
 
