@@ -85,7 +85,7 @@ const open = computed(() => props.lot?.state === "open");
     <BaseNotice v-if="asking" tone="info" :icon="asking === 'land' ? 'i-lucide-flag' : 'i-lucide-flag-off'" :data-test="`lot-${asking}-ask`">
       <span class="board-lothead__asked">{{ asking === 'land' ? t('board.lotPage.landAsk', { name: lot.name }) : t('board.lotPage.abandonAsk', { name: lot.name }) }}</span>
       <span class="board-lothead__acts">
-        <UButton size="sm" :label="asking === 'land' ? t('board.lotPage.landConfirm') : t('board.lotPage.abandon')" :data-test="`lot-${asking}-confirm`" @click="confirm" />
+        <UButton size="sm" :label="asking === 'land' ? t('board.lotPage.landConfirm') : t('board.lotPage.abandon')" :disabled="busy" :data-test="`lot-${asking}-confirm`" @click="confirm" />
         <UButton size="sm" color="neutral" variant="ghost" :label="t('board.lotPage.cancel')" :data-test="`lot-${asking}-cancel`" @click="cancel" />
       </span>
     </BaseNotice>

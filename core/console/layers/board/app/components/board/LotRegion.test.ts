@@ -216,3 +216,14 @@ test("635:C8 a lot that had no goal says so under « Avant »", async () => {
   await click(find, "lot-goal-unfold");
   assert.match(text(find("[data-test=lot-goal-before]")), /Pas d'objectif/);
 });
+
+test("647:C5 while a goal is being saved, the confirmation cannot be sent", async () => {
+  serve([lot("1.9.0")]);
+  const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
+  await settle();
+  gateway.on("PUT /api/boards/flux/lots", () => new Promise(() => {}));
+  await click(find, "lot-goal-edit");
+  await click(find, "lot-abandon");
+  await click(find, "lot-goal-save");
+  assert.equal((find("[data-test=lot-abandon-confirm]") as HTMLButtonElement).disabled, true);
+});
