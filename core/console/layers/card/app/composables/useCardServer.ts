@@ -2,8 +2,7 @@
 import type { CardLiveServer, CardServerState } from "../utils/cards";
 
 export function useCardServer(id: () => string, type: () => string) {
-  const { t } = useI18n();
-  const toast = useToast();
+  const { copy } = useNotify();
   const host = useRequestURL().hostname;
   const api = useCardsApi();
   const { busy, failure: refusal, run } = useAct();
@@ -32,6 +31,5 @@ export function useCardServer(id: () => string, type: () => string) {
   const stop = () => run(async () => { data.value = await api.stopServer(id(), type()); });
   const stopOther = (card: number, kind: string) => run(async () => { await api.stopServer(String(card), kind); full.value = (await api.servers()).servers; });
   const url = computed(() => (data.value?.port ? cardServerUrl(host, data.value.port, data.value.path) : ""));
-  const copy = async (text: string) => { toast.add((await copyText(text)) ? { title: t("card.server.copied") } : { title: t("card.server.copyFailed"), color: "error" }); };
   return { server: computed(() => data.value ?? null), url, copy, busy, failure, full, start, stop, stopOther, refresh };
 }

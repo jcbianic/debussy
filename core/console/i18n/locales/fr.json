@@ -376,7 +376,8 @@
         "again": "Redite à {name}",
         "notTold": "Réponse écrite, pas remise",
         "refused": "Réponse refusée",
-        "see": "voir #{id}"
+        "see": "voir #{id}",
+        "relaunched": "Conversation relancée"
       },
       "awaiting": "À traiter",
       "cardsFailed": "Les cartes qui attendent n'ont pas pu être lues : ce qui est listé ici peut être périmé, et l'absence d'une carte ne dit rien.",
@@ -883,6 +884,10 @@
     "persona": {
       "tip": "{name}, {title}",
       "option": "{name} — {title}"
+    },
+    "notify": {
+      "copied": "Copié",
+      "copyFailed": "Copie impossible"
     }
   }
 }

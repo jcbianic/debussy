@@ -725,6 +725,7 @@
         "attached": "{server} attaché à {agent} · prochaine mission",
         "detached": "{server} détaché de {agent} · prochaine mission",
         "undo": "Annuler",
+        "undone": "Changement annulé.",
         "backTitle": "Revenir aux connecteurs du compte",
         "backNamed": "Sa clé mcp est retirée : ses sessions recevront les connecteurs du compte, et {names} n'est plus nommé. Effectif à la prochaine mission. | Sa clé mcp est retirée : ses sessions recevront les connecteurs du compte, et {names} ne sont plus nommés. Effectif à la prochaine mission.",
         "backNothing": "Sa clé mcp est retirée : ses sessions recevront les connecteurs du compte, et plus rien n'est nommé. Effectif à la prochaine mission.",

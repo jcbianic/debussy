@@ -19,11 +19,12 @@ test("an answer is written to the card's journal, the board is read again, and a
   await unmount();
 });
 
-test("an answer the engine could not tell says why in its toast", async () => {
+test("633:C4 an answer the engine could not tell is a warning that says why", async () => {
   gateway.on("POST /api/cards/12/journal", written({ told: "held", why: "le poste est suspendu" }));
   const { result, unmount } = await mountComposable(() => useBoardAnswer(async () => {}));
   await result.answer(12, { kind: "answer", to: 4, text: "Oui." });
   assert.match(nuxt.toasts[0]!.description!, /le poste est suspendu/);
+  assert.equal(nuxt.toasts[0]!.color, "warning");
   await unmount();
 });
 

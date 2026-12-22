@@ -653,6 +653,7 @@
       "cancel": "Cancel",
       "keys": "Enter · Esc",
       "failed": "Publication failed (code {code})",
+      "refused": "Publication refused",
       "timeout": "Publication timed out",
       "published": "Published on #{number}: {lines} on their lines, {body} in the body"
     },
@@ -1373,9 +1374,7 @@
         "modified": "± {n}",
         "elsewhere": "≠ other history",
         "title": "deposited {deposited} → folder {head}"
-      },
-      "copied": "Copied",
-      "copyFailed": "Copy failed"
+      }
     },
     "recipe": {
       "by": "by recipe {recipe} · job #{job} · {commit}"
@@ -1386,8 +1385,6 @@
       "local": "local clone on this host",
       "repository": "Repository",
       "copyPath": "Copy the path",
-      "copyFailed": "Copy failed",
-      "pathCopied": "Path copied",
       "fetch": "Last fetch",
       "neverFetched": "never",
       "readAt": "Read at",

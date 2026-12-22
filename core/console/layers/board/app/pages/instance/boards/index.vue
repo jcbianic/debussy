@@ -16,7 +16,7 @@ const own = computed(() => boardsOwn(boards.value));
 const ofPosts = computed(() => boardsOfPosts(boards.value));
 const removal = useBoardRemoval(ref(""));
 const doomed = computed(() => boards.value.find((b) => b.id === removal.id.value));
-const copy = useCopyId();
+const { copy } = useNotify();
 const hiding = useBoardHiding(query);   // « Dans ma barre »: this Director's own bar, nobody else's
 const configure = (id: string) => navigateTo(boardConfigPath(id));
 </script>

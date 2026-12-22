@@ -376,7 +376,8 @@
         "again": "Told again to {name}",
         "notTold": "Reply written, not delivered",
         "refused": "Reply refused",
-        "see": "see #{id}"
+        "see": "see #{id}",
+        "relaunched": "Conversation relaunched"
       },
       "awaiting": "To deal with",
       "cardsFailed": "The cards that wait could not be read: what is listed here may be stale, and the absence of a card says nothing.",
@@ -883,6 +884,10 @@
     "persona": {
       "tip": "{name}, {title}",
       "option": "{name} — {title}"
+    },
+    "notify": {
+      "copied": "Copied",
+      "copyFailed": "Copy failed"
     }
   }
 }

@@ -3,7 +3,7 @@
 import { publicationOf, type Draft } from "../../utils/agentSettings";
 import { AGENT_COMMANDS, agentVersion, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
-const copy = useCopyId();
+const { copy } = useNotify();
 const owners = useOwners();
 definePageMeta({ crumbs: [{ label: tk("agent.agents"), to: organisationPath() }, { param: "id" }], commands: AGENT_COMMANDS });
 const tongue = useTongue();

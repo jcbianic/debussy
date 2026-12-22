@@ -1,7 +1,7 @@
 // The Home holds from 375 to 2560 px: one page, resized; what is checked are relations between boxes, never pixels of text. The case is `home-case.mjs`, shared with the demo.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { homeCase, threadsCase } from "./home-case.mjs";
@@ -209,3 +209,77 @@ test("423:C4 423:C8 closing from the panel shows the next thread, « 2 / 2 »; c
     await panel.waitFor({ state: "detached" });
   } finally { await mine.close(); }
 });
+
+// Toasts leave on their own (card 633): the pause a toast takes under the mouse or the focus must be lifted, in Chromium and in WebKit, Safari's engine.
+const TOASTS = "ol[data-slot=viewport] > li";
+
+async function onToasts(engine, path, run) {
+  const other = engine === webkit ? await webkit.launch() : null;
+  const mine = await (other ?? browser).newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await instance.signIn(mine);
+    const made = await threadsCase(mine);
+    const tab = await mine.newPage();
+    await tab.goto(`${instance.url}${path}`);
+    await tab.waitForFunction(() => document.querySelector("#__nuxt")?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false);   // a click before would be lost
+    const toasts = tab.locator(TOASTS);
+    const away = () => tab.mouse.move(20, 600);
+    const gone = () => toasts.first().waitFor({ state: "detached", timeout: 12_000 });   // a toast lives 5 s
+    const copy = () => tab.locator("[data-test=copy-id]").first().click();
+    await run({ tab, toasts, away, gone, copy, ...made });
+  } finally { await mine.close(); await other?.close(); }
+}
+const AGENT = "/agents/instance-steward";   // a page with an id to copy, drawn from the instance's own data
+
+test("633:C1 Escape with the mouse on a toast: the next one still leaves on its own (Chromium)", { timeout: 180_000 }, () => onToasts(chromium, AGENT, async ({ tab, toasts, away, gone, copy }) => {
+  await copy();
+  await toasts.first().hover();
+  await tab.keyboard.press("Escape");
+  await tab.waitForTimeout(600);   // the time to leave, if it leaves: since Reka UI 2.12 Escape closes the focused toast alone
+  await copy();
+  await away();
+  await toasts.last().locator("[data-slot=progress]").waitFor();
+  await toasts.nth(1).waitFor({ state: "detached" });   // 633:C6 the second copy took the first one's place
+  await gone();
+}));
+
+test("633:C1 a toast closed by its ×: the next one still leaves on its own (WebKit)", { timeout: 180_000 }, () => onToasts(webkit, AGENT, async ({ toasts, away, gone, copy }) => {
+  await copy();
+  await toasts.first().locator("[data-slot=close]").click();
+  await gone();
+  await copy();
+  await away();
+  await toasts.first().locator("[data-slot=progress]").waitFor();
+  await gone();
+}));
+
+for (const [name, engine] of [["WebKit", webkit], ["Chromium", chromium]]) {
+  test(`633:C2 two replies, one toast closed by its ×, the mouse out at once: the other leaves on its own (${name})`, { timeout: 180_000 }, () => onToasts(engine, "/", async ({ tab, toasts, away, gone, titles, replied }) => {
+    for (const [at, title] of [titles[1], titles[2]].entries()) {   // in the rows of the list, not the panel: its modal takes the focus back
+      const field = tab.locator("[data-test=thread]", { hasText: title }).locator("[data-test=thread-reply]");
+      await field.fill("Bien reçu");
+      await field.press("Control+Enter");
+      await toasts.nth(at).waitFor();   // one reply at a time: the field is busy until it is said
+    }
+    assert.deepEqual(replied, ["b", "c"]);
+    await toasts.first().locator("[data-slot=close]").click();
+    await away();
+    await gone();
+  }));
+}
+
+test("633:C3 a toast under the mouse stays past its time, and leaves once the mouse is out", { timeout: 180_000 }, () => onToasts(chromium, AGENT, async ({ tab, toasts, away, gone, copy }) => {
+  await copy();
+  await toasts.first().hover();
+  await tab.waitForTimeout(6500);
+  assert.equal(await toasts.count(), 1, "the hover holds it");
+  await away();
+  await gone();
+}));
+
+test("633:C3 a click on a toast's text does not hold it: it leaves once the mouse is out", { timeout: 180_000 }, () => onToasts(chromium, AGENT, async ({ toasts, away, gone, copy }) => {
+  await copy();
+  await toasts.first().locator("[data-slot=title]").click();
+  await away();
+  await gone();
+}));

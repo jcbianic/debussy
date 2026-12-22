@@ -4,7 +4,7 @@ import type { PlanChange } from "../utils/plan";
 export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
   const api = usePlanApi();
   const label = useLabel();
-  const toast = useToast();
+  const { said } = useNotify();
   const tongue = useTongue();
   const { busy, failure, run } = useAct();
   const { ready, plan: data, error, refresh } = usePlanRead(cut);
@@ -23,6 +23,13 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
     });
   }
 
+  /** A move or a filing, with its « Annuler »: one toast a feature, which the confirmed undo takes over. */
+  function offer(key: string, title: string, undo: PlanChange) {
+    const slot = `plan:${key}`;
+    const back = async () => { if (await send(key, { ...undo })) said(label(tk("plan.done.undone")), { slot }); };
+    said(title, { action: { label: label(tk("plan.done.undo")), onClick: () => void back() }, slot });
+  }
+
   async function place(key: string, horizon: string, after: string) {
     if (busy.value) return false;
     const back: { change?: PlanChange } = {};
@@ -30,10 +37,7 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
       back.change = (await api.change(key, { kind: "placed", horizon, after })).before;
       await refresh();
     });
-    if (done && back.change) {
-      const undo = back.change;
-      toast.add({ title: label(tk("plan.road.moved"), { horizon: planHorizonWord(tongue.value, horizon) }), actions: [{ label: label(tk("plan.done.undo")), onClick: () => void send(key, { ...undo }) }] });
-    }
+    if (done && back.change) offer(key, label(tk("plan.road.moved"), { horizon: planHorizonWord(tongue.value, horizon) }), back.change);
     return done;
   }
 
@@ -46,9 +50,8 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
       await refresh();
     });
     if (done && back.change) {
-      const undo = back.change;
       const name = releases.value.find((r) => r.key === release)?.name ?? "";
-      toast.add({ title: release ? label(tk("plan.road.filed"), { release: name }) : label(tk("plan.road.unfiled")), actions: [{ label: label(tk("plan.done.undo")), onClick: () => void send(key, { ...undo }) }] });
+      offer(key, release ? label(tk("plan.road.filed"), { release: name }) : label(tk("plan.road.unfiled")), back.change);
     }
     return done;
   }

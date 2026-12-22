@@ -4,7 +4,7 @@ import type { PlanAddressee, PlanBoard, PlanChange, PlanFeatureChoice, PlanForm,
 export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const api = usePlanApi();
   const label = useLabel();
-  const toast = useToast();
+  const { said: say } = useNotify();
   const { busy, failure, run } = useAct();
   const scope = computed(() => toValue(cut).boards);   // the boards the page is limited to (none: all): the plan keeps their intakes and those without a board
   const { ready: planReady, plan, error, refresh } = usePlanRead(() => planTriageCut(toValue(cut)));
@@ -59,7 +59,7 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
     });
     if (!done) return false;
     front.value = next;
-    toast.add({ title: said, actions: [{ label: label(tk("plan.done.undo")), onClick: () => void undo() }] });
+    say(said, { action: { label: label(tk("plan.done.undo")), onClick: () => void undo() }, slot: "plan:triage" });
     return true;
   }
 
@@ -98,7 +98,7 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
       undoing.value = undoing.value.slice(0, -1);
       await refresh();
     });
-    if (done) { front.value = last.key; toast.add({ title: label(tk("plan.done.undone")) }); }
+    if (done) { front.value = last.key; say(label(tk("plan.done.undone")), { slot: "plan:triage" }); }
     return done;
   }
 

@@ -183,6 +183,8 @@ says why for each entry, and only shrinks.
 - **The browser hydrates onto what the server drew.** The console reads through `useRead` (`usePolledRead` builds on it), never
   `useAsyncData` or `useFetch`: on the server, a key read once in a request is not read again in it, so the layout's header and a page
   that read the same key draw one answer, and the payload says it. `debussy/one-read`, `useRead.test.ts`.
+- **One voice for a toast.** A toast goes through `useNotify` (`said`, `held`, `failed`, `copy`), which alone calls `useToast` and
+  decides how long it stays and how it looks. `debussy/one-toast`, `useNotify.test.ts`.
 - **The console rests when nothing changes.** A state that lasts is drawn still and an animation plays a bounded number of times (the
   curtain's scene alone loops); a hidden tab reads and ticks nothing, and a read that answers the same draws nothing again (`whileShown`,
   `keepSame` in `app/utils/polling.ts`). The long lists (`BaseColumns` and its tiles, `BaseJournal`, `BaseJournalToday`, `BaseJournalRhythm`),
@@ -277,7 +279,7 @@ e2e. From a checkout it runs on a temporary runtime of its own and measures noth
 
 - A test that waits on real time (a timeout, a kill, a whole pytest run) or times what it asserts (a cost in µs) is marked `@pytest.mark.slow`.
 - On a fresh clone or after a `nuxt prepare`, run `pnpm typecheck` before `pnpm lint`: `.nuxt/` is stale until then.
-- `pnpm e2e` needs `uv sync` and `pnpm install`, and runs `debussy start` of the checkout `DEBUSSY_HOME` names: in a session of an
+- `pnpm e2e` needs `uv sync`, `pnpm install` and Playwright's Chromium and WebKit (`pnpm exec playwright install chromium webkit`), and runs `debussy start` of the checkout `DEBUSSY_HOME` names: in a session of an
   instance, set it to the worktree under test.
 - To run Debussy by hand, start a dev instance outside the checkout: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project
   ../debussy/core debussy instance init --dev`, then `uv sync && uv run debussy start`, and `uv run debussy stop` from the same folder.

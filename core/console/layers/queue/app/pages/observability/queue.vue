@@ -15,11 +15,7 @@ const { text, truncated, failed } = useQueueOutput(chosen);
 const closeOnEscape = (e: KeyboardEvent) => { if (e.key === "Escape" && chosenId.value !== null) void close(); };
 onMounted(() => window.addEventListener("keydown", closeOnEscape));
 onBeforeUnmount(() => window.removeEventListener("keydown", closeOnEscape));
-const toast = useToast();
-const copy = async (out: string) => {
-  const done = await copyText(out);
-  toast.add(done ? { title: t("queue.copied") } : { title: t("queue.copyFailed"), color: "error" });
-};
+const { copy } = useNotify();
 const ceilings = useQueueCeilings();
 await ceilings.ready;
 const pausedAt = computed(() => ceilings.ceilings.value?.paused_at ?? null);

@@ -298,3 +298,34 @@ test("491:C6 an address that changes without changing the scope leaves the form 
   assert.equal(result.form.value.brief, "en cours de saisie");
   await unmount();
 });
+
+const offered = () => nuxt.toasts.filter((t) => t.open !== false);
+
+test("633:C8 after two decisions a single « Annuler » is open, and it undoes the second; `z` takes it off", async () => {
+  serve([idea(1, "A"), idea(2, "B")]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await result.clarify();
+  await result.clarify();
+  assert.deepEqual(offered().map((t) => t.actions?.[0]?.label), ["Annuler"]);
+  offered()[0]!.actions![0]!.onClick!();
+  await settle();
+  assert.equal((gateway.to("POST /api/plan/changes")[2]!.body as { key: string }).key, "intake:2");
+  await result.undo();
+  assert.deepEqual(offered().map((t) => t.actions), [undefined]);
+  await unmount();
+});
+
+test("633:C7 an undo is confirmed, one that failed is not", async () => {
+  serve([idea(1, "A")]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  await result.clarify();
+  gateway.on("POST /api/plan/changes", () => { throw gateway.failure(409, "trop tard"); });
+  await result.undo();
+  assert.deepEqual(offered().map((t) => t.actions?.length), [1]);
+  gateway.on("POST /api/plan/changes", { key: "intake:1", before: {}, after: {} });
+  await result.undo();
+  assert.deepEqual(offered().map((t) => t.title), ["Décision annulée."]);
+  await unmount();
+});

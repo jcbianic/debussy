@@ -5,16 +5,11 @@ const props = defineProps<{
   about: About | null; update: UpdateCheck | null; upkeep: Pick<Upkeep, "ledger" | "reads" | "attention"> | null; clock: () => number;
   checking: boolean; checkError: string; applying: boolean; applyError: string;
 }>();
-const emit = defineEmits<{ check: []; apply: [version?: string] }>();
+const emit = defineEmits<{ check: []; apply: [version?: string]; copy: [command: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { ago, zone } = useFormat();
 const open = ref(false);
-const toast = useToast();
-async function copy(command: string) {
-  const done = await copyText(command);
-  toast.add(done ? { title: t("instance.repository.copied"), description: command } : { title: t("instance.repository.copyFailed"), description: command, color: "error" });
-}
 const verdict = computed(() => (props.update ? updateVerdict(props.update, tongue.value) : null));
 const lag = computed(() => updatePill(props.update, tongue.value));
 const mismatch = computed(() => ledgerMismatch(props.upkeep));
@@ -56,7 +51,7 @@ watch(() => props.applyError, (e) => { if (e) open.value = true; });   // a refu
           <span class="instance-pop__notice-text">{{ attentionWords(alert, tongue, zone, clock()).title }} {{ attentionWords(alert, tongue, zone, clock()).detail }}</span>
           <span class="instance-attention__login" data-test="update-taker-command">
             <code class="mono">{{ alert.command }}</code>
-            <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-copy" :aria-label="t('instance.repository.copy')" @click="copy(alert.command)" />
+            <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-copy" :aria-label="t('instance.repository.copy')" @click="$emit('copy', alert.command)" />
           </span>
         </BaseNotice>
         <BaseNotice v-if="checkError" tone="bad" icon="i-lucide-unplug">{{ checkError }}</BaseNotice>

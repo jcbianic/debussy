@@ -74,23 +74,25 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const relaunch = () => reads.relaunch?.();
   const relaunching = computed(() => reads.relaunching?.value ?? false);
   const refusedAt = computed(() => reads.refusedAt?.value ?? "");
-  const toast = useToast();
+  const notify = useNotify();
   const { t } = useI18n();
   const label = useLabel();
   const acting = useAct();
   const gateway = useGateway();
   const answered = computed(() => reads.answered?.value ?? []);
-  const refused = (title = t("shell.home.answers.refused")) => toast.add({ title, description: acting.failure.value, color: "error" });
+  const refused = (title = t("shell.home.answers.refused")) => notify.failed(title, acting.failure.value);
   const answer = async (card: number, reply: AskReply) => {
     let said = { told: "", why: "" };
     if (!(await acting.run(async () => { said = await gateway<Schemas["Written"]>(`/api/cards/${card}/journal`, { method: "POST", body: reply }); }))) return refused();
-    toast.add(said.told === "held" || (!said.told && said.why) ? { title: t("shell.home.answers.notTold"), description: said.why } : { title: t("shell.home.answers.sent") });
+    if (said.told === "held" || (!said.told && said.why)) notify.held(t("shell.home.answers.notTold"), said.why);
+    else notify.said(t("shell.home.answers.sent"));
     await reads.refresh?.();
   };
   const retell = async (card: number, line: number) => {
     let said = { name: "", outcome: "", why: "" };
     if (!(await acting.run(async () => { said = await gateway<Schemas["Told"]>(`/api/cards/${card}/journal/${line}/retell`, { method: "POST", body: {} }); }))) return refused();
-    toast.add(said.outcome === "held" ? { title: t("shell.home.answers.notTold"), description: said.why } : { title: t("shell.home.answers.again", { name: said.name }) });
+    if (said.outcome === "held") notify.held(t("shell.home.answers.notTold"), said.why);
+    else notify.said(t("shell.home.answers.again", { name: said.name }));
     await reads.refresh?.();
   };
   const DOORS: Record<NonNullable<HomeThread["door"]>["kind"], (d: NonNullable<HomeThread["door"]>, session: string) => string> = {
@@ -106,7 +108,8 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     let said = { outcome: "", why: "" };
     const body = door.kind === "instance" ? { text } : { text, conversation: door.name };
     if (!(await acting.run(async () => { said = await gateway<{ outcome: string; why: string }>(DOORS[door.kind](door, th.session), { method: "POST", body }); }))) { refused(); return false; }
-    toast.add(said.outcome === "held" ? { title: t("shell.home.answers.notTold"), description: said.why } : { title: t("shell.home.answers.sent") });
+    if (said.outcome === "held") notify.held(t("shell.home.answers.notTold"), said.why);
+    else notify.said(t("shell.home.answers.sent"));
     if (composing.value === th.key) composing.value = "";
     await reads.refreshThreads?.();
     return true;
@@ -114,7 +117,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const canClose = homeCanClose;
   const close = async (th: HomeThread, outcome: "done" | "dropped"): Promise<boolean> => {
     if (!(await acting.run(() => gateway(`/api/assignments/${encodeURIComponent(th.key)}/close`, { method: "POST", body: { outcome } })))) { refused(t("shell.home.threads.closing.refused")); return false; }
-    toast.add({ title: t("shell.home.threads.closing.said", { outcome: label(THREAD_OUTCOME_WORDS[outcome]) }) });
+    notify.said(t("shell.home.threads.closing.said", { outcome: label(THREAD_OUTCOME_WORDS[outcome]) }));
     await reads.refreshThreads?.();
     return true;
   };
@@ -122,7 +125,8 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (!th.card) return compose(th);
     let said = { outcome: "", why: "" };
     if (!(await acting.run(async () => { said = await gateway<{ outcome: string; why: string }>(`/api/cards/${th.card}/relaunch`, { method: "POST" }); }))) return refused();
-    if (said.outcome === "held") toast.add({ title: t("shell.home.answers.notTold"), description: said.why });
+    if (said.outcome === "held") notify.held(t("shell.home.answers.notTold"), said.why);
+    else notify.said(t("shell.home.answers.relaunched"));
     await reads.refreshThreads?.();
   };
   // A card's pull request: its links are read when its menu opens, once (the card's page reads them again; the Home never polls them), the address from the card's deposits.

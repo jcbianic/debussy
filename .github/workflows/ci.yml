@@ -97,11 +97,11 @@ jobs:
           node-version: 26
           cache: pnpm
           cache-dependency-path: core/console/pnpm-lock.yaml
-      - name: Console dependencies and Chromium
+      - name: Console dependencies, Chromium and WebKit
         working-directory: core/console
         run: |
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright install --with-deps chromium webkit
       - name: Full suite
         working-directory: core
         run: uv run debussy test

@@ -124,6 +124,7 @@
     },
     "arm": {
       "action": "Arm",
+      "refused": "Arming refused",
       "title": "Arm « {title} »",
       "loadLimited": "{running}/{capacity} at work · {queued} in line",
       "loadFree": "{running} at work, no limit · {queued} in line",
@@ -161,6 +162,7 @@
     },
     "feature": {
       "progress": "{done}/{total} finished",
+      "blockRefused": "Blocking refused",
       "working": "{n} in progress",
       "failed": "{n} failed",
       "empty": "No intake",

@@ -1325,6 +1325,7 @@ test("the palette, the style and the mode are chosen at the foot of the sidebar,
   };
   const offered = (group) => page.locator(`[data-test=appearance-${group}]`).getByRole("button").allInnerTexts();
   if (!(await page.locator("[data-test=appearance-palette]").isVisible())) await page.locator("#rail [data-test=appearance]").click();
+  await page.locator("[data-test=appearance-palette]").waitFor();   // allInnerTexts waits for nothing: the menu may not be drawn yet
   assert.deepEqual((await offered("palette")).sort(), ["Contraste", "Orbite"]);   // the core ships Orbite, and Contraste for the accessibility
   assert.deepEqual(await offered("style"), ["Orbite"]);
   await choose("palette", "Contraste");   // the two are chosen apart: the style stays

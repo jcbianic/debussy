@@ -41,5 +41,8 @@ body { font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antial
 /* Under the header stuck at the top (52 px) rather than at 16 px. !important: Nuxt UI's top-4 class otherwise comes after any variant offset. */
 [role="region"][aria-label^="Notifications"] > ol { top: 64px !important; }
 
+/* A path without a space wraps in a toast instead of being cut. */
+ol[data-slot="viewport"] [data-slot="description"] { overflow-wrap: anywhere; }
+
 /* JetBrains Mono ligates `==` and `>=`: code shows the characters as they are written. */
 :is(code, pre, .mono) { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }

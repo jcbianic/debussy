@@ -2,7 +2,7 @@
 const { t } = useI18n();
 const { runners, ready } = useSessionRunners();
 await ready;   // the server draws what it read (ADR 0104 D3)
-const copy = useCopyId();
+const { copy } = useNotify();
 const open = ref(true);
 </script>
 

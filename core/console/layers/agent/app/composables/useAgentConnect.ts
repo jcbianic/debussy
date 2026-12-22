@@ -7,14 +7,17 @@ export type StrictAsk = { asked: string[]; picked: string[]; plan: StrictPlan };
 export function useAgentConnect(id: Ref<string>, name: Ref<string>, connectors: Ref<AgentConnectors | null | undefined>, done: () => Promise<unknown> = async () => {}) {
   const api = useAssignmentsApi();
   const { busy, failure, run } = useAct();
-  const toast = useToast();
+  const { said: say } = useNotify();
   const { t } = useI18n();
   const tongue = useTongue();
   const strict = ref<StrictAsk | null>(null);
 
   async function write(body: AgentEdit, title: string, undo?: AgentEdit): Promise<boolean> {
-    if (!(await run(() => api.edit(id.value, body)))) return false;
-    toast.add({ title, ...(undo ? { actions: [{ label: t("agent.connector.act.undo"), onClick: async () => { if (await run(() => api.edit(id.value, undo))) await done(); } }] } : {}) });
+    const target = id.value; // the Annuler may be clicked once another agent is looked at
+    if (!(await run(() => api.edit(target, body)))) return false;
+    const slot = `agent:${target}`;
+    const back = undo && (async () => { if (await run(() => api.edit(target, undo))) { say(t("agent.connector.act.undone"), { slot }); await done(); } });
+    say(title, { slot, action: back && { label: t("agent.connector.act.undo"), onClick: back } });
     await done();
     return true;
   }

@@ -67,12 +67,13 @@ test("545:C11 on a pull request chosen in the Diff tab it follows that read, and
   void reader.unmount();
 });
 
-test("545:C11 a refusal of the domain shows its why in a toast", async () => {
+test("545:C11 633:C5 a refusal of the domain says the publication was refused, then why", async () => {
   serve();
   gateway.on("POST /api/cards/7/pulls/40/publish", () => { throw gateway.failure(409, "Une publication sur #128 a commencé sans finir.", "PUBLISHING"); });
   const { find, unmount } = await mounted();
   await confirm(find);
-  assert.match(nuxt.toasts.at(-1)?.title ?? "", /commencé sans finir/);
+  assert.equal(nuxt.toasts.at(-1)?.title, "Publication refusée");
+  assert.match(nuxt.toasts.at(-1)?.description ?? "", /commencé sans finir/);
   unmount();
 });
 

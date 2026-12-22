@@ -332,6 +332,21 @@ const oneRead = {
   },
 };
 
+export const TOAST_HOME = "app/composables/useNotify.ts";
+
+// One voice for a toast (card 633): its duration, colour and icon are decided in useNotify, so no two places disagree.
+const oneToast = {
+  meta: { type: "problem", docs: { description: "a toast goes through useNotify" }, schema: [],
+    messages: { bare: "say it through `useNotify` (app/composables/useNotify.ts), never `useToast`: it alone decides how long a toast stays and how it looks" } },
+  create(context) {
+    return {
+      CallExpression(node) {
+        if (node.callee.type === "Identifier" && node.callee.name === "useToast") context.report({ node, messageId: "bare" });
+      },
+    };
+  },
+};
+
 export const COMPOSER_HOME = "app/components/base/Composer.vue";
 
 // Text the Director writes goes through `<BaseComposer>`. `data-editor` marks the exception, a file edited as such (a TOML definition, a SKILL.md, an
@@ -373,4 +388,4 @@ const uNamedWhole = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole } };
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole } };

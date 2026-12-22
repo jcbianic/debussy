@@ -68,8 +68,6 @@
     "meta": "La file des commandes longues : ce qui tourne, ce qui attend et ce qui s'est terminé.",
     "gatewayDown": "La passerelle ne répond pas.",
     "sizeMio": "{n} Mio",
-    "copied": "Sortie copiée",
-    "copyFailed": "Copie impossible",
     "jobMissing": "Le job {id} n'existe pas.",
     "pausing": {
       "pause": "Mettre la file en pause",

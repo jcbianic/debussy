@@ -81,3 +81,36 @@ test("a refusal is the failure, the dialog stays open and nothing is read again"
   assert.equal(nuxt.toasts.length, 0);
   await unmount();
 });
+
+test("633:C7 the toast's Annuler is confirmed, in its place; one that failed is not", async () => {
+  const { result, unmount } = await setup(held(["github"]));
+  await result.toNone();
+  gateway.on("PATCH /api/agents/lead", () => { throw gateway.failure(422, "serveur non défini"); });
+  await nuxt.toasts[0]!.actions![0]!.onClick!();
+  assert.equal(nuxt.toasts.length, 1);
+  gateway.on("PATCH /api/agents/lead", { agent: "lead" });
+  await nuxt.toasts[0]!.actions![0]!.onClick!();
+  assert.deepEqual(nuxt.toasts.filter((t) => t.open !== false).map((t) => t.title), ["Changement annulé."]);
+  await unmount();
+});
+
+test("633:C8 a later write, even without a button, takes the earlier « Annuler » off", async () => {
+  const { result, unmount } = await setup(held(["github"]));
+  await result.toNone();
+  await result.attach(["linear"]);
+  assert.deepEqual(nuxt.toasts.filter((t) => t.open !== false).map((t) => t.actions), [undefined]);
+  await unmount();
+});
+
+test("633:C7 the toast's Annuler undoes the agent it wrote on, not the one looked at when it is clicked", async () => {
+  gateway.on("PATCH /api/agents/lead", () => ({ agent: "lead" }));
+  gateway.on("PATCH /api/agents/other", () => ({ agent: "other" }));
+  const id = ref("lead");
+  const { result, unmount } = await mountComposable(() => useAgentConnect(id, ref("Ravel"), ref(held(["github"]))));
+  await result.toNone();
+  id.value = "other";
+  await nuxt.toasts[0]!.actions![0]!.onClick!();
+  assert.deepEqual(patches(), [{ disconnect: ["github"] }, { connect: ["github"] }]);
+  assert.deepEqual(gateway.to("PATCH /api/agents/other"), []);
+  await unmount();
+});

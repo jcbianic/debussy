@@ -18,10 +18,10 @@ export function useCardDiff(card: () => string) {
   const failure = computed(() => (read.error.value ? errorText(read.error.value, tongue.value) : ""));
   const review = useCardReview(card, () => read.refresh());
   const { queue } = review;
-  const toast = useToast();
+  const { said: tell } = useNotify();
   const reader = useCardDiffReading(card, files as Ref<CardChange[] | null>, sources as Ref<CardDiffSource[]>, queue);
   const { contents, selected, select, step, by, filter } = reader;
-  const said = (s: CardDiffSaid | null) => { if (s && s !== "first" && s !== "last") toast.add({ title: cardDiffSaidText(s, tongue.value) }); };
+  const said = (s: CardDiffSaid | null) => { if (s && s !== "first" && s !== "last") tell(cardDiffSaidText(s, tongue.value)); };
   const seenNext = () => said(reader.seenNext());
   const act = (a: CardDiffAct) => said(reader.act(a));
   const hunk = (move: 1 | -1) => said(reader.act({ move: { hunk: move } }));

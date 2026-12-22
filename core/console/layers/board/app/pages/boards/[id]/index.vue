@@ -9,7 +9,7 @@ const route = useRoute();
 const router = useRouter();
 const tongue = useTongue();
 const id = computed(() => String(route.params.id));
-const copy = useCopyId();
+const { copy } = useNotify();
 const search = ref(boardSearch(route.query));
 const agent = ref(boardAgent(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value), ...boardAgentQuery(agent.value), ...boardLotQuery(lot.value) } });

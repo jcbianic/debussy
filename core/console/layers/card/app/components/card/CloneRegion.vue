@@ -4,7 +4,7 @@
 
 const NARROW_BELOW = 640;
 const { t } = useI18n();
-const toast = useToast();
+const { copy } = useNotify();
 const tongue = useTongue();
 const { shortTime } = useFormat();
 const now = useNow();
@@ -53,10 +53,6 @@ onMounted(() => {
   if (box.value) watch.observe(box.value);
   onBeforeUnmount(() => watch.disconnect());
 });
-const copy = async (path: string) => {
-  const done = await copyText(path);
-  toast.add(done ? { title: t("card.clone.pathCopied"), description: path } : { title: t("card.clone.copyFailed"), description: path, color: "error" });
-};
 </script>
 
 <template>
