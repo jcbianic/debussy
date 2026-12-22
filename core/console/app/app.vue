@@ -8,6 +8,8 @@ const ui = { fr, en };   // never `import *`: Nuxt UI has sixty languages, and t
 const { locale } = useI18n();
 const messages = computed(() => ui[locale.value as Language]);
 useHead({ htmlAttrs: { lang: locale } });   // not useLocaleHead(): it warns that `baseUrl` is missing at each navigation, for SEO tags we do not draw
+// WebKit fires no focusout when the focused toast goes: the others stayed paused. The mouse gives a toast no focus.
+onMounted(() => document.addEventListener("mousedown", (e) => { if ((e.target as Element).closest("ol[data-slot=viewport]")) e.preventDefault(); }));
 </script>
 
 <template>
