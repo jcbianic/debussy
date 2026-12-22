@@ -594,7 +594,8 @@ class Cards:
         finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
         follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
         ch.permitted(change, caller)
-        self._own(key, caller, own=change.field == "lot")
+        aimed = change.to if change.field == "parent" else None
+        self._own(key, caller, own=change.field == "lot", aimed=aimed)
         change = ch.checked(change)
         rule = {
             "state": self._to_state,
@@ -815,17 +816,54 @@ class Cards:
 
     def _parented(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """The card becomes a sub-card of another, changes parent card or is detached (card 642), at any state: the journal's `parent`
-        line says from which to which."""
+        line says from which to which. A link the Director posed is his alone to change, and an agent's becomes his when he poses it
+        again. Idempotent: a link posed, or absent, writes no line."""
         self._unarchived(c)
         to = int(change.to or 0)
+        if to:
+            self._parent_of(c, to)
         if c.parent == to:
-            return None
-        said = f"sous-carte de la carte {to}" if to else f"n'est plus sous-carte de la carte {c.parent}"
-        if to and c.parent:
-            said += f", et non plus de la carte {c.parent}"
+            if not to or not is_director(caller) or self._directors_parent(c):
+                return None
+            said = f"sous-carte de la carte {to} : le lien est désormais au Directeur"
+        else:
+            if to:
+                self._linkable(c, to)
+            if c.parent and not is_director(caller) and self._directors_parent(c):
+                raise refused("DIRECTOR_LINK", f"carte {c.id} : le Directeur a posé le lien vers la carte {c.parent}, lui seul le change")
+            said = f"sous-carte de la carte {to}" if to else f"n'est plus sous-carte de la carte {c.parent}"
+            if to and c.parent:
+                said += f", et non plus de la carte {c.parent}"
         at = self._clock()
         self._store.set_parent(c.id, to, at)
         return _Made(at, "parent", said, {"card": str(to or ""), "from": str(c.parent or "")})
+
+    def _parent_of(self, c: CardEntry, to: int) -> None:
+        """The card `to` can be named as the parent of `c`: another card, known, of its board, not archived."""
+        if to == c.id:
+            raise invalid("SELF_PARENT", f"carte {c.id} : une carte n'est pas sa propre mère")
+        if (target := self._store.card(to)) is None:
+            raise not_found("UNKNOWN", f"pas de carte {to}")
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'a pas de carte mère")
+        if target.board != c.board:
+            raise invalid("OTHER_BOARD", f"carte {c.id} : la carte {to} n'est pas sur son board ({c.board})")
+        self._unarchived(target)
+
+    def _linkable(self, c: CardEntry, to: int) -> None:
+        """A new link from `c` to its parent card `to` keeps one level of sub-cards and closes no loop."""
+        above = self._need(str(to)).parent
+        if above:
+            raise refused("ONE_LEVEL", f"carte {c.id} : la carte {to} est déjà une sous-carte de la carte {above} ; un seul niveau")
+        if self._store.sub_cards(c.id):
+            raise refused("ONE_LEVEL", f"carte {c.id} : elle a ses propres sous-cartes ; un seul niveau")
+        if self._store.waits_on(c.id, to):
+            raise refused("PARENT_LOOP", f"carte {c.id} : elle attend déjà la carte {to}, le lien fermerait une boucle")
+
+    def _directors_parent(self, c: CardEntry) -> bool:
+        """Whether the card's link to its parent card is the Director's: its last `parent` line is. A link born of a split has none."""
+        owner = d.owner(c.id)
+        return j.directors(self._journals.last([owner], ("parent",)).get(owner))
 
     def _blocker(self, c: CardEntry, other: int) -> CardEntry:
         """The card `other`, another than `c` and known: what a link, posed or taken off, names."""
@@ -3121,9 +3159,10 @@ class Cards:
         if c.id in turns.starts:
             self._pass.start(c, rules, caller)
 
-    def _own(self, key: str, caller: Caller, told: bool = False, *, own: bool = False) -> None:
+    def _own(self, key: str, caller: Caller, told: bool = False, *, own: bool = False, aimed: str | None = None) -> None:
         """A session whose home is a card writes on that card alone (`model.own_card`): read before the lock, the home reads the sessions.
-        A conversation of a confined thread (`_confined`) writes a card's lot (`own`) or a message (`told`) and nothing else. A message (`told`) also passes between a parent card and its sub-cards, or two linked cards, read for it."""
+        A conversation of a confined thread (`_confined`) writes a card's lot (`own`) or a message (`told`) and nothing else. The link to a parent card (`aimed`: the card aimed at, empty to
+        detach) is also posed by the handler of the parent card it has and of the one aimed at (card 642). A message (`told`) also passes between a parent card and its sub-cards, or two linked cards, read for it."""
         if caller.kind != "session":
             return
         try:
@@ -3140,6 +3179,11 @@ class Cards:
         if self._confined(thread) and not (own or told):
             raise refused("NOT_YOURS", "cette session est une conversation du board : elle n'écrit sur une carte que son lot et un message")
         card = d.key(key)
+        if aimed is not None and home.card and home.card != card:
+            with self._lock:
+                c = self._store.card(card)
+            if aimed.strip() == str(home.card) or (c and c.parent == home.card):
+                return
         kin, linked = None, False
         if told and home.card and home.card != card:
             with self._lock:
