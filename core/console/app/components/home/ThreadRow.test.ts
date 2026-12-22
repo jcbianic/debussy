@@ -226,3 +226,14 @@ test("563:C5 a conversation in a group says « Reprendre »: the gesture's icon 
   assert.equal(card.find("[data-test=thread-state]")!.getAttribute("title"), "Trancher");
   assert.equal((await mount(ThreadRow, { thread: thread({ state: "director" }) })).find("[data-test=thread-state]")!.getAttribute("title"), "À toi", "out of a group, the state");
 });
+
+test("641:C9 a verdict's row says the cards it frees, each a link, one that waits for another too marked", async () => {
+  const unblocks = [{ id: 610, still: [] }, { id: 621, still: [610] }];
+  const { find, findAll } = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 609, unblocks }), grouped: true });
+  const line = find("[data-test=thread-frees]")!;
+  assert.match(line.textContent!, /Débloque/);
+  assert.deepEqual(findAll("[data-test=thread-frees] a").map((a) => [a.getAttribute("href"), a.textContent!.trim(), a.hasAttribute("data-partial")]), [["/cards/610", "610", false], ["/cards/621", "621", true]]);
+  assert.match(line.getAttribute("title")!, /610/);
+  const none = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 1, unblocks: [] }) });
+  assert.equal(none.find("[data-test=thread-frees]"), null);
+});
