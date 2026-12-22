@@ -673,7 +673,7 @@ test("a contact beyond the handler of a delegation under the centre, clicked in 
 test("523:C5 « À toi » (the page's slot) heads the rail; none given, no block", async () => {
   const { find } = await mount(Dashboard, props(), { "for-you": () => h("i", { "data-test": "card-foryou" }) } as never);
   const column = find("[data-test=card-course]")!;
-  assert.equal(column.firstElementChild!.querySelector("[data-test=card-foryou]") !== null, true, "first in the rail");
+  assert.equal(column.children[1]!.querySelector("[data-test=card-foryou]") !== null, true, "in the rail, after « Échange »");
   const none = await mount(Dashboard, props());
   assert.equal(none.find("[data-test=card-foryou]"), null, "no entry, no block");
   assert.equal(none.find(".card-course__head"), null);
@@ -988,4 +988,10 @@ test("536 the rail's ask, require and dismiss go up to the page as one gesture, 
   assert.deepEqual(emitted.rail, [[{ require: "plan", step: "validation" }], [{ ask: "architecture" }], [{ dismiss: true }]]);
   assert.match(find("[data-row='refusal:plan']")!.textContent!, /Refusé/);
   assert.equal(find("[data-test=card-bar-offered]"), null, "the bar draws no tray");
+});
+
+test("630 the rail's « Échange » opens the talk tab", async () => {
+  const { find, emitted } = await mount(Dashboard, props());
+  (find("[data-test=card-course] [data-test=card-rail-talk]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab, [["echange"]]);
 });

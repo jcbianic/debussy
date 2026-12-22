@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// The rail is drawn from the shape its type gives (`cycle.course`), which `cardCourseRail` and `cardRailPieces` only order. The page acts: this emits `ask`, `require` and `dismiss`.
+// The rail opens on « Échange » (the talk tab and the handler's session), pinned while it scrolls.
+// The rail is drawn from the shape its type gives (`cycle.course`), which `cardCourseRail` and `cardRailPieces` only order. The page acts: this emits `tab`, `ask`, `require` and `dismiss`.
 // A stage is a pressed button: ↑ ↓ move the focus over stages and lines, ← → along the tray.
-import type { CardDetail } from "../../utils/cards";
+import { type CardDetail, CARD_TALK_TAB } from "../../utils/cards.ts";
 
-const props = defineProps<{ detail: Pick<CardDetail, "course" | "outcome" | "groups" | "demands" | "ask_steps" | "type" | "card">; stage?: string; tab?: string; asking?: { type: string; busy: boolean; failure: string } }>();
+const props = defineProps<{ detail: Pick<CardDetail, "course" | "outcome" | "groups" | "demands" | "ask_steps" | "type" | "card"> & Partial<Pick<CardDetail, "handler">>; stage?: string; tab?: string; asking?: { type: string; busy: boolean; failure: string } }>();
 const emit = defineEmits<{ stage: [stage: string]; tab: [tab: string]; ask: [type: string]; require: [type: string, step: string]; dismiss: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -31,6 +32,14 @@ watch(() => props.asking?.busy, (now, was) => {
 
 <template>
   <nav ref="root" class="card-course" :aria-label="t('card.course.label')" data-test="card-course">
+    <div class="card-course__talk">
+      <button type="button" class="card-line" :title="t('card.tabs.talkTitle')" :aria-current="tab === CARD_TALK_TAB || undefined" :data-tab="CARD_TALK_TAB" data-test="card-rail-talk" @click="emit('tab', CARD_TALK_TAB)">
+        <UIcon name="i-lucide-messages-square" class="card-course__talk-icon" aria-hidden="true" />
+        <span class="card-line__name">{{ t("card.tabs.talk") }}</span>
+      </button>
+      <SessionLink v-if="detail.handler" :session="detail.handler" class="card-course__session" data-test="card-rail-session" />
+      <small v-else class="card-course__session" data-test="card-rail-no-session">{{ t("card.course.noSession") }}</small>
+    </div>
     <div v-if="$slots.head" class="card-course__head"><slot name="head" /></div>
     <ul @keydown="onKey">
       <template v-for="r in rows" :key="r.key">

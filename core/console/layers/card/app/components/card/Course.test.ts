@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { mount } from "../../../../../test/mount.ts";
 import { detail, DEMO, FRAMING, PR, QUESTIONS } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
@@ -83,7 +85,7 @@ const asked = (type: string, required = false) => ({ type, type_label: type, sta
 test("536:T3 the rail draws under each stage its pieces, then its tray; the stages are pressed buttons, not tabs", async () => {
   const { find, findAll } = await mount(Course, WISHES(), { head: () => "HEAD" });
   const nav = find("[data-test=card-course]")!;
-  assert.equal(nav.firstElementChild!.textContent, "HEAD", "« À toi » is first");
+  assert.equal(nav.children[1]!.textContent, "HEAD", "« À toi » follows « Échange »");
   assert.deepEqual(findAll("[data-test=card-course] [data-row]").map((li) => li.getAttribute("data-row")), ["stage:framing", "line:questions", "line:framing", "line:plan", "tray:framing", "decision:framing", "stage:build", "stage:validation", "line:demo", "line:pr", "decision:validation"]);
   assert.equal(nav.querySelectorAll("[role=tab], [role=tablist]").length, 0, "nothing is a tab: a line holds buttons");
   assert.deepEqual(findAll("[data-stage]").map((b) => [b.tagName, b.getAttribute("aria-pressed")]), [["BUTTON", "true"], ["BUTTON", "false"], ["BUTTON", "false"]], "the stage chosen is pressed");
@@ -210,4 +212,31 @@ test("544:C1 the tag of a piece the Gate waits on says why, in the words of the 
     const { find } = await mount(Course, PROPS({ held: held("framing", kind, count) }));
     assert.equal(find("[data-test=card-line-framing] .card-line__tag")!.textContent!.trim(), say);
   }
+});
+
+test("630 « Échange » leads the rail, above « À toi », with the handler's session; it says the talk tab and lights up on it", async () => {
+  const handler = { id: "s1", name: "card-42", status: "idle" };
+  const { find, emitted, set } = await mount(Course, { ...PROPS({ handler }), tab: "demo" }, { head: () => "À toi" });
+  const talk = find("[data-test=card-rail-talk]") as HTMLButtonElement;
+  assert.ok(find("[data-test=card-course]")!.firstElementChild!.contains(talk), "first line of the rail");
+  assert.equal(text(talk), "Échange");
+  assert.ok(talk.title);
+  assert.equal(talk.getAttribute("data-tab"), "echange", "the dashboard keeps it under the pointer");
+  assert.equal(talk.hasAttribute("aria-current"), false);
+  assert.equal(find("[data-test=card-rail-session] a")!.getAttribute("href"), "/observability/sessions/s1");
+  talk.click();
+  assert.deepEqual(emitted.tab, [["echange"]]);
+  await set({ tab: "echange" });
+  assert.equal(talk.getAttribute("aria-current"), "true");
+});
+
+test("630 with no handler the rail's « Échange » says there is no session", async () => {
+  const { find } = await mount(Course, PROPS({ handler: null }));
+  assert.equal(text(find("[data-test=card-rail-no-session]")), "Pas de handler");
+});
+
+test("630 the rail's « Échange » is pinned, opaque and over the course's line", () => {
+  const css = readFileSync(fileURLToPath(new URL("../../../../../app/assets/css/components/card.css", import.meta.url)), "utf8");
+  const rule = /\.card-course__talk \{([^}]*)\}/.exec(css)![1]!;
+  for (const held of [/position: sticky/, /top: 0/, /z-index: [2-9]/, /background: var\(--sk-docked\)/]) assert.match(rule, held);
 });
