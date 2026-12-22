@@ -66,6 +66,7 @@ type EntryKind = Literal[
     "staged",
     "branch",
     "follow",
+    "block",
     "walk",
     "publish",
     "told",
@@ -84,6 +85,7 @@ LIFE: tuple[EntryKind, ...] = (
     "recap",
     "pruned",
     "follow",
+    "block",
     "walk",  # the Director's reading of a walkthrough's step, not an intervention
 )  # lines of its life, not of its work: no intervention
 

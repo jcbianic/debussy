@@ -36,6 +36,7 @@ CARD = [
     ("card archive --id {card} --reason r", 0, "archived 1"),
     ("card pause --id {card} --reason r", 0, "paused 1"),
     ("card follow --id {card} --on {card}", 2, "SELF_FOLLOW"),
+    ("card block --id {card} --by {card}", 2, "SELF_BLOCK"),
     ("card relieve --id {card} --reason r", 3, "WORKING"),
     ("card merge --id {card} --pull 99", 3, "PR"),
     ("card publish --id {card} --pull 99", 3, "PR"),

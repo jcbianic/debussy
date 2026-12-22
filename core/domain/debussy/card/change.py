@@ -8,6 +8,7 @@
     Change.archived(reason="en double") out of the lists and off its board; `on=False`: back
     Change.aside(reason="plus tard")    put aside, the Director's alone (ADR 0059); `on=False`: back at work
     Change.following("7")               follows card 7, told each of its passages (card 531); `on=False`: no more
+    Change.blocked("7")                 waits for card 7, which blocks it (card 641); `on=False`: no more
 
 What a change says of itself is held here, before the ledger is read: `permitted(change, caller)`, who may ask it (aside is the
 Director's alone, `model.director_only`), and `checked(change)`, its value as it is kept (a well-formed word, a title of one line, a
@@ -27,7 +28,7 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 
-Field = Literal["state", "type", "title", "theme", "lot", "archived", "aside", "following"]
+Field = Literal["state", "type", "title", "theme", "lot", "archived", "aside", "following", "blocked"]
 THEME_MAX = 40
 LOT_MAX = 40  # a lot's name, on its board and on a card: written here once (Board's `checked_lot` reads it)
 
@@ -35,7 +36,7 @@ LOT_MAX = 40  # a lot's name, on its board and on a card: written here once (Boa
 @dataclass(frozen=True)
 class Change:
     """One field of a card's record and what it becomes: `to` for a word or a title, `on` for a flag, `reason` for the journal. Built
-    by its seven constructors, one per field, never by hand."""
+    by its eight constructors, one per field, never by hand."""
 
     field: Field
     to: str = ""
@@ -73,6 +74,10 @@ class Change:
     @classmethod
     def following(cls, card: str, *, on: bool = True) -> Change:
         return cls("following", card, on=on)
+
+    @classmethod
+    def blocked(cls, by: str, *, on: bool = True) -> Change:
+        return cls("blocked", by, on=on)
 
 
 def permitted(change: Change, caller: Caller) -> None:
@@ -121,7 +126,7 @@ def checked(change: Change) -> Change:
         return replace(change, to=checked_theme(change.to))
     if change.field == "lot":
         return replace(change, to=checked_lot(change.to))
-    if change.field == "following":
+    if change.field in ("following", "blocked"):
         return replace(change, to=str(key(change.to)))
     if change.field == "archived":
         return replace(change, reason=change.reason.strip())

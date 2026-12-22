@@ -590,7 +590,7 @@ class Cards:
     def set(self, key: str, change: Change, caller: Caller = DIRECTOR) -> CardView:
         """One field of the card's record changed (`change.py`: its state, its type, its title, archived, put aside), every change
         the same way: who may ask it (`change.permitted`), the caller's own card (`_own`), its value (`change.checked`); in ONE
-        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_lotted`, `_archived`, `_aside`, `_following`: it refuses, or
+        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_lotted`, `_archived`, `_aside`, `_following`, `_blocked`: it refuses, or
         finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
         follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
         ch.permitted(change, caller)
@@ -605,6 +605,7 @@ class Cards:
             "archived": self._archived,
             "aside": self._aside,
             "following": self._following,
+            "blocked": self._blocked,
         }
         with self._lock, self._store.transaction():
             made = rule[change.field](self._need(key), change, caller)
@@ -776,6 +777,38 @@ class Cards:
             return None
         text = f"suit la carte {other}" if change.on else f"ne suit plus la carte {other}"
         return _Made(self._clock(), "follow", text, {"card": str(other), "on": "yes" if change.on else "no"})
+
+    def _blocked(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """A card waits for another that blocks it, or no more (card 641). Both on one board (`NO_BOARD`, `OTHER_BOARD`), never itself
+        nor a card that waits on it (`BLOCK_LOOP`, a parent card waits on its sub-cards); a link the Director posed is his alone to
+        take off. Idempotent: a link posed, or absent, writes no line. Told to the card's handler, unless it did it."""
+        self._unarchived(c)
+        other = int(change.to)
+        if other == c.id:
+            raise invalid("SELF_BLOCK", f"carte {c.id} : une carte ne s'attend pas elle-même")
+        target = self._store.card(other)
+        if target is None:
+            raise not_found("UNKNOWN", f"pas de carte {other!r}")
+        at = self._clock()
+        if change.on:
+            if not c.board:
+                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'en attend aucune")
+            if target.board != c.board:
+                raise invalid("OTHER_BOARD", f"carte {c.id} : la carte {other} n'est pas sur son board ({c.board})")
+            if self._store.waits_on(other, c.id):
+                raise refused("BLOCK_LOOP", f"carte {c.id} : la carte {other} l'attend déjà, le lien fermerait une boucle")
+            if not self._store.block(c.id, other, is_director(caller), at):
+                return None
+        else:
+            if not is_director(caller) and self._store.directors_block(c.id, other):
+                raise refused("DIRECTOR_LINK", f"carte {c.id} : le Directeur a posé le lien vers la carte {other}, lui seul le retire")
+            if not self._store.unblock(c.id, other):
+                return None
+        said = "attend désormais" if change.on else "n'attend plus"
+        told = f"Ta carte {c.id} « {c.title} » {said} la carte {other} : `debussy card show --id {c.id}`."
+        text = f"attend la carte {other}" if change.on else f"n'attend plus la carte {other}"
+        data = {"card": str(other), "on": "yes" if change.on else "no"}
+        return _Made(at, "block", text, data, then=lambda now: self._tells(now, told, caller))
 
     def _tells(self, c: CardEntry, text: str, caller: Caller) -> None:
         """What follows a change, told to the card's handler; nothing to say, nothing told."""
