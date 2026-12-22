@@ -700,7 +700,7 @@ INTERFACE = {
     ),
     "cycle": (
         60,  # card 641: `Blocked` and `Blocker`, the `blockers` condition a board's grammar builds and a card's facts carry
-        109,  # card 642: `CycleRules.clamp` gone, a mother no longer follows her sub-cards; card 641: `blockers`, what a card's linked cards are to its board, `lost`, those that will not arrive, `blocked`, whether a
+        110,  # card 642: `CycleRules.sub_card_gates`, what a new sub-card makes news again; `CycleRules.clamp` gone, a mother no longer follows her sub-cards; card 641: `blockers`, what a card's linked cards are to its board, `lost`, those that will not arrive, `blocked`, whether a
         # card waits for them alone, then `waits` and `unblocks`, what the screens say of linked cards (`Cycle`, `CycleRules`), then `arrived`, the cards a page says arrived, which `waits` cannot
         # tell once the gate is passed
     ),

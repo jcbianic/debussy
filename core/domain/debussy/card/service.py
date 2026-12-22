@@ -818,7 +818,8 @@ class Cards:
         """The card becomes a sub-card of another, changes parent card or is detached (card 642), at any state: the journal's `parent`
         line says from which to which. A link the Director posed is his alone to change, and an agent's becomes his when he poses it
         again. Idempotent: a link posed, or absent, writes no line. A link that changes is told to the handlers of the card, of the parent
-        card it had and of the one it has (`linked_told`), never to the caller."""
+        card it had and of the one it has (`linked_told`), never to the caller; then the board's reunions are asked, the gates of the new
+        parent card that read its sub-cards no more told (`_untold`)."""
         self._unarchived(c)
         to = int(change.to or 0)
         told: builtins.list[tuple[CardEntry, str]] = []  # a link the Director takes as his tells nobody
@@ -839,12 +840,23 @@ class Cards:
             told = d.linked_told(c, self._store.card(c.parent), self._store.card(to))
         at = self._clock()
         self._store.set_parent(c.id, to, at)
+        if to and to != c.parent:
+            self._untold(self._need(str(to)))
 
         def linked(now: CardEntry) -> None:
             for card, text in told:
                 self._tells(card, text, caller)
+            if now.board:
+                self._pass.reunions(now.board, caller)
 
         return _Made(at, "parent", said, {"card": str(to or ""), "from": str(c.parent or "")}, then=linked)
+
+    def _untold(self, mother: CardEntry) -> None:
+        """The gates of `mother` that read its sub-cards are no more said told: with a new one, each is news when it opens again. Those
+        the cards that block it open alone stay said (card 641)."""
+        if told := self._store.told("children", [mother.id]).get(mother.id):
+            gates = self._cycle_for(mother.board).cards.sub_card_gates
+            self._store.set_told(mother.id, "children", (told[0], *(s for s in told[1:] if s not in gates)))
 
     def _parent_of(self, c: CardEntry, to: int) -> None:
         """The card `to` can be named as the parent of `c`: another card, known, of its board, not archived."""

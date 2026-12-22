@@ -108,6 +108,11 @@ class CycleRules:
             for g in self._cycle.gates(facts)
         ]
 
+    @property
+    def sub_card_gates(self) -> frozenset[str]:
+        """The states whose gate reads the sub-cards (`judge.Cycle._reads_children`): what a card given a new sub-card is told again."""
+        return frozenset(s.id for s in self._cycle.states if self._cycle._reads_children(s))
+
     def reunion(self, facts: d.Facts) -> list[tuple[str, str, str, tuple[str, ...]]]:
         """The gates open now that read the linked cards (`judge.Cycle.reunion`), each as its state, its label, what it asks of them and,
         for a gate that reads no sub-card, the states it asks of the cards that block the card."""

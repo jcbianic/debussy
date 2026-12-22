@@ -224,3 +224,47 @@ def test_the_author_is_told_nothing_and_a_link_the_director_takes_as_his_tells_n
     assert not heard(cards, child) and len(heard(cards, mother)) == 1
     attach(cards, child, mother)
     assert not heard(cards, child) and len(heard(cards, mother)) == 1
+
+
+def woken(w, card):
+    """The gates the card's handler was told had opened."""
+    return [m.body for m in w.sessions.get(f"card-{card}").messages if m.body.startswith(("La gate ", "Les gates "))]
+
+
+def end(w, card):
+    w.cards.set(str(card), Change.to_state("done"))
+
+
+@pytest.mark.proves("642:C6")
+def test_a_sub_card_attached_after_the_first_ended_wakes_the_parent_card_when_it_ends_in_turn(cards):
+    mother, first, second = new(cards), new(cards), new(cards)
+    attach(cards, first, mother)
+    end(cards, first)
+    assert len(woken(cards, mother)) == 1
+    attach(cards, second, mother)
+    assert len(woken(cards, mother)) == 1
+    end(cards, second)
+    assert len(woken(cards, mother)) == 2
+
+
+def test_detaching_the_last_sub_card_at_work_wakes_the_parent_card(cards):
+    mother, first, second = new(cards), new(cards), new(cards)
+    attach(cards, first, mother)
+    attach(cards, second, mother)
+    end(cards, first)
+    assert not woken(cards, mother)
+    detach(cards, second)
+    assert len(woken(cards, mother)) == 1
+
+
+@pytest.mark.proves("642:C6")
+def test_a_new_sub_card_does_not_make_the_gate_of_the_blockers_news_again(cards):
+    cards.define("amont", BOARD.replace('id = "build"', 'id = "build"\nwhen = { blockers = "validation" }'))
+    mother, blocker, child = new(cards, "amont"), new(cards, "amont"), new(cards, "amont")
+    cards.cards.set(str(mother), Change.blocked(str(blocker)))
+    cards.cards.set(str(blocker), Change.to_state("validation"))
+    assert len(woken(cards, mother)) == 1
+    attach(cards, child, mother)
+    assert len(woken(cards, mother)) == 1
+    end(cards, child)
+    assert [("« done »" in m, "« build »" in m) for m in woken(cards, mother)] == [(True, True), (True, False)]
