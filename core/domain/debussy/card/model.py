@@ -1246,7 +1246,7 @@ def reunited(
         before = told.get(mother.id, ())
         said = before[1:] if before[:1] == (mother.state_at,) else ()
         # each gate once per entry, whatever else opens or stops being news: so a blocker reopened, then back, wakes nobody again
-        # (accepted limit, card 641)
+        # (accepted limit, card 641); a link posed since marks the gate anew (`Cards._opened`)
         ordered = sorted(g for g in gates if g[0] not in said)
         if not ordered:
             continue

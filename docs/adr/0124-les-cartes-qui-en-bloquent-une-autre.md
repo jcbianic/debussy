@@ -23,7 +23,7 @@ ce n'est pas lui qui l'a fait.
 comme celle des sous-cartes (ADR 0069). La carte attend avant son **plan**, pas avant son build. Un amont est levé à une fin de succès, à
 l'état nommé ou plus loin dans l'ordre du board. Un board qui n'écrit pas `blockers` ne change pas.
 
-**D4. Un seul réveil** (T2). Quand la gate s'ouvre à cause des amonts, l'agent de la carte reçoit un message, au dernier. Un amont fermé ou
+**D4. Un seul réveil** (T2). Quand la gate s'ouvre à cause des amonts, l'agent de la carte reçoit un message, au dernier ; un lien posé après coup, qui la referme, en vaut un nouveau à sa réouverture. Un amont rouvert puis revenu, sans nouveau lien, ne dit rien (limite acceptée). Un amont fermé ou
 archivé sans être levé lui en vaut un aussi, une seule fois par amont, tant que la gate qui l'attend est devant la carte ; la question au Directeur relève de la consigne du board (ADR 0017, A12). Une carte qui n'attend
 que ses amonts n'est pas « à l'arrêt ».
 

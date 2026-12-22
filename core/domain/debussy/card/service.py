@@ -2375,17 +2375,22 @@ class Cards:
         out = []
         for c in mothers:
             facts = self._reading.facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)
-            gates = [(s, label, what) for s, label, what, named in cycles.cards.reunion(facts) if self._opened(c, facts, named, cycles)]
+            gates = [
+                (s + link, label, what)
+                for s, label, what, named in cycles.cards.reunion(facts)
+                if (link := self._opened(c, facts, named, cycles)) is not None
+            ]
             lost = cycles.cards.lost(facts)
             if gates or lost:
                 out.append((c, gates, lost))
         return out
 
-    def _opened(self, c: CardEntry, facts: Facts, named: Sequence[str], cycles: Cycles) -> bool:
-        """Whether an open gate of `c` is to be told: always for one that reads its sub-cards (`named` empty), else only when the cards
-        that block it arrived after its last own line (`arrived_since`)."""
+    def _opened(self, c: CardEntry, facts: Facts, named: Sequence[str], cycles: Cycles) -> str | None:
+        """Whether an open gate of `c` is to be told (None: not): always for one that reads its sub-cards (`named` empty), else only when
+        the cards that block it arrived after its last own line (`arrived_since`). What it answers marks the gate told: after a link posed
+        on a card already made, that link's line, so a gate it closed again is told again."""
         if not named:
-            return True
+            return ""
         owner = d.owner(c.id)
         with self._lock:
             own = self._journals.of_each([owner], ("state", "decision", "reply", "artifact", "block"))[owner]
@@ -2394,7 +2399,10 @@ class Cards:
         def lifts(x: str) -> Callable[[str], bool]:
             return lambda state: x in cycles.cards.blockers([(0, state, False)])[0].reached
 
-        return any(d.arrived_since(own, theirs.values(), lifts(x)) for x in named)
+        if not any(d.arrived_since(own, theirs.values(), lifts(x)) for x in named):
+            return None
+        link = max((e.id or 0 for e in own if e.kind == "block" and e.data.get("on") == "yes"), default=0)
+        return f"+{link}" if link else ""
 
     def _owing(
         self, board: str, cycles: Cycles, cards: Sequence[CardEntry]
