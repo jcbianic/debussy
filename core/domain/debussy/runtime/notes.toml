@@ -166,5 +166,7 @@ title = "`card split` et `[split]` disparaissent : une carte se rattache par `ca
 text = '''
 Un board qui déclare encore `[split]` est refusé : ses cartes attendent qu'il soit réparé. Les cartes déjà découpées gardent leur lien. Avec `card split` disparaît aussi le type donné d'office à la mère : `debussy card type --id <carte> --to <type>`.
 
-Geste : **avant** d'installer cette version, retire `[split]` de `boards/<id>.toml`, et remplace `debussy card split` par `debussy card create --parent` dans les briefs. Vérifie avec `debussy board list` : le board se lit sans refus.
+Un lien que le Directeur a créé par l'ancien `card split` n'est pas protégé : un agent peut le retirer. Le Directeur le reprend en le reposant (`debussy card parent --id <fille> --to <mère>`).
+
+Geste : **avant** d'installer cette version, retire `[split]` de `boards/<id>.toml`, et remplace `debussy card split` par `debussy card create --board <board> --parent <carte> --title "…"` dans les briefs. Vérifie avec `debussy board list` : le board se lit sans refus.
 '''

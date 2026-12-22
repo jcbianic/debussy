@@ -187,7 +187,7 @@ label = "L"
 states = ["framing", "go", "ongoing", "build", "validation", "landing", "delivered", "closed"]
 from = { ongoing = ["framing", "go"], build = ["ongoing"], validation = ["ongoing", "build"], delivered = ["validation", "landing"] }
 handler = { agents = "card-handler", brief = """
-Tu mènes cette carte de L : tu crées ses sous-cartes, de taille S ou M (`debussy card create --parent <carte>`), puis tu passes la mère en `ongoing` quand elles sont toutes cadrées et au travail (le core ne la déplace pas avec elles). Tu attends qu'elles aient
+Tu mènes cette carte de L : tu crées ses sous-cartes, de taille S ou M (`debussy card create --board tailles --parent <carte> --title "…" --type s` ou `m`), puis tu passes la mère en `ongoing` quand elles sont toutes cadrées et au travail (le core ne la déplace pas avec elles). Tu attends qu'elles aient
 toutes fini. Alors tu passes la mère en `validation` et tu la livres ou la fermes selon leurs issues.
 """ }
 

@@ -14,8 +14,7 @@ in one transaction before it starts its handler. `permitted(birth, caller)` says
 alone); then each birth's rule makes its entry from what the service read first, the lock released: `plain` (nothing read),
 `armed` (its group's issues on GitHub now), `learning` (the instance's own board, the brief Agent composes, the agent's name),
 `origin` then `requested` (the place a request is asked from, its form; the own board), `of_routine` (the routine its board
-declares). The reads and the write are the service's. A split is no birth of this kind: it acts on a card that exists, is its
-own handler's or the Director's, and writes on the parent card and each sub-card in one transaction (`Cards.split`)."""
+declares). The reads and the write are the service's. A sub-card is no birth of its own: it is a `plain` one whose `NewCard` names its `parent`."""
 
 from __future__ import annotations
 

@@ -177,7 +177,7 @@ class CardHead(View):
     pull_url: str = ""
     routine: str = ""
     picked_by: int = 0  # the routine's card that armed it (card 670); 0: none
-    parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
+    parent: int = 0  # its parent card, when it is a sub-card (ADR 0069, 0125); 0: none
     learns: str = ""
     learns_name: str = ""
     asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key; empty: not a request
