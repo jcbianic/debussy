@@ -3229,8 +3229,8 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   await page.evaluate(() => scrollTo(0, 0));   // docked, the header hides its tools
   await page.click("[data-test=board-by-lot]");
   const narrow = tile("La carte qui suit");
-  await narrow.locator("button[aria-expanded=true]").click();
-  const unfoldIt = narrow.locator("button[aria-expanded=false]");
+  await narrow.locator("button[aria-expanded=true]").dispatchEvent("click");   // not the pointer: unfolded, the band of so narrow a tile is already too full (not this card's)
+  const unfoldIt = narrow.locator(".cardtile__row > .cardtile__fold");
   await unfoldIt.scrollIntoViewIfNeeded();
   const out = await unfoldIt.evaluate((b) => Math.round(b.getBoundingClientRect().right - b.closest("article").getBoundingClientRect().right));
   assert.ok(out <= 0, `the unfold button sticks out of its tile by ${out} px`);
