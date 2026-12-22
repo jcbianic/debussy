@@ -1,7 +1,8 @@
 """card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
 
-    debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--harness H] [--model M] [--effort E] [--ask TYPE[:optional] … [--for S]] [--json]
-        a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --harness, --model, --effort: the tuning of its handler for this card alone, fixed at creation (ADR 0115); exit 2 on a type that does not offer it or a value that does not hold, 3 for a harness that cannot launch (its reason is printed), and says in the journal what the harness does not hold. --ask:
+    debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--harness H] [--model M] [--effort E] [--blocked-by N …] [--ask TYPE[:optional] … [--for S]] [--json]
+        a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --harness, --model, --effort: the tuning of its handler for this card alone, fixed at creation (ADR 0115); exit 2 on a type that does not offer it or a value that does not hold, 3 for a harness that cannot launch (its reason is printed), and says in the journal what the harness does not hold. --blocked-by (repeatable): a card of its board that blocks it (see `card block`);
+        a link refused, no card is born. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card request TEXT [--from ORIGIN] [--json]
         a request for an evolution (ADR 0101): a card of the instance's own board, TEXT its brief, its handler started. ORIGIN says where it is
@@ -65,6 +66,11 @@
         Director's theme is his alone to change (exit 3 from a session); an archived card takes one
     debussy card archive --id N [--reason R] [--json]
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
+    debussy card block --id N --by M [--off] [--json]
+        card N waits for card M of its board (card 641), which blocks it; its own handler or the board's steward declares it, the
+        Director any card, and a link the Director posed is his alone to take off; exit 3 for a link that would close a loop, exit 2
+        for a card blocked by itself or by a card of another board. A link an agent posed becomes the Director's when he poses it again. `card show` says `blocked by M …`
+        and `blocks N …`, and whose link is the Director's
     debussy card follow --id N --on M [--off] [--json]
         card N follows card M (card 531): its handler is told, once, each passage of M (`La carte M « … » est passée de X à Y`), and its
         archiving; a message, never a barrier. Its own handler may subscribe it, the Director any card; exit 2 for a card that follows itself
@@ -364,7 +370,7 @@ def type_lines(s: BoardStats) -> list[str]:
 def gate_lines(gates: list[GateView]) -> list[str]:
     """A line per gate ahead of the card: open, or held by whom and what is missing (a hand each, `; `); the briefs of what is to
     be deposited, indented under it."""
-    who = {"handler": "the handler", "children": "its sub-cards", "director": "the Director"}
+    who = {"handler": "the handler", "children": "its sub-cards", "blockers": "other cards", "director": "the Director"}
     lines: list[str] = []
     for g in gates:
         held = "; ".join(f"held by {who[h.who]}: {h.what}" for h in g.holds)
@@ -424,6 +430,9 @@ def create(
     ] = "",
     model: Annotated[str, typer.Option(help="The model its handler works with (default: its agent's); a type that offers it.")] = "",
     effort: Annotated[str, typer.Option(help="The effort its handler works with (default: its agent's); a type that offers it.")] = "",
+    blocked_by: Annotated[
+        list[int] | None, typer.Option("--blocked-by", help="A card of its board that blocks it, by its number (repeatable).")
+    ] = None,
     ask: AskTypes = None,
     to: AskFor = "",
     as_json: Json = False,
@@ -433,7 +442,16 @@ def create(
         brief = read_text(brief_file)
     tuning = {"harness": harness, "model": model, "effort": effort} if harness or model or effort else None
     req = NewCard.model_validate(
-        {"title": title, "brief": brief, "board": board, "state": state, "type": type, "ask": asked(ask, to), "tuning": tuning}
+        {
+            "title": title,
+            "brief": brief,
+            "board": board,
+            "state": state,
+            "type": type,
+            "ask": asked(ask, to),
+            "tuning": tuning,
+            "blocked_by": blocked_by or [],
+        }
     )
     debussy = wiring.debussy()
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"created {c.id} « {c.title} »")
@@ -581,6 +599,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
                     if x
                 )
             )
+        for said, linked in (("blocked by", d.blocked_by), ("blocks", d.blocks)):
+            lines += [f"{said} {x.id} « {x.title} » ({x.state or '-'}){', posed by the Director' if x.by_director else ''}" for x in linked]
         if d.targets:
             lines.append(target_line(d))
         if d.split:
@@ -832,7 +852,7 @@ def list_(
 @app.command()
 @guarded
 def awaiting(as_json: Json = False) -> None:
-    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each, then those whose handler was stopped for a missing tool."""
+    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, in each the one that frees the most cards, then the longest wait, then those whose handler was stopped for a missing tool."""
 
     def text(waits: AwaitingCards) -> str:
         rows = [
@@ -1005,7 +1025,7 @@ def trend(board: Board = "", as_json: Json = False) -> None:
 @app.command()
 @guarded
 def waiting(board: Board = "", as_json: Json = False) -> None:
-    """The cards of a board that wait, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first,
+    """The cards of a board that wait, whatever the reason: what waits for the Director first (`asks`, then `awaits`, what frees the most first, then the longest wait,
     `late` when it has waited as long as the board's threshold; none on a paused board), then what the machine holds (`capacity`, `start`,
     `state`, `paused`, `barrier`): those in the board's queue first, by rank, then the oldest."""
     if not board:
@@ -1134,6 +1154,24 @@ def follow_card(
         debussy.cards.set(_needed(id), Change.following(str(other), on=not off), caller_of(debussy)),
         as_json,
         lambda c: f"{c.id} no longer follows {other}" if off else f"{c.id} follows {other}",
+    )
+
+
+@app.command("block")
+@guarded
+def block_card(
+    id: Id = "",
+    by: Annotated[int, typer.Option("--by", help="The card that blocks it, by its number.")] = 0,
+    off: Annotated[bool, typer.Option("--off", help="Take the link off.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Declare that a card waits for another of its board; `--off` takes the link off."""
+    debussy = wiring.debussy()
+    other = _wanted(by, "--by")
+    output(
+        debussy.cards.set(_needed(id), Change.blocked(str(other), on=not off), caller_of(debussy)),
+        as_json,
+        lambda c: f"{c.id} no longer waits for {other}" if off else f"{c.id} waits for {other}",
     )
 
 

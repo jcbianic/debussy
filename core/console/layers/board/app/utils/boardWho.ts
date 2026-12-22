@@ -6,7 +6,7 @@ export const DIRECTOR = "dir";
 
 export type FlowOption = { label: string; green: boolean };
 export type FlowVerdict = { label: string; same: string; options: FlowOption[] };
-export type FlowPiece = { kind: "artifact" | "demand" | "children" | "tested"; label: string; form: string };
+export type FlowPiece = { kind: "artifact" | "demand" | "children" | "blockers" | "tested"; label: string; form: string };
 export type FlowPerson = { agent: string; kind: "post" | "recruit" };
 export type FlowFace = { agent: string; kind: "director" | "post" | "recruit"; n: number };
 export type FlowBand = { board: { agent: string; posts: ("steward" | "watch")[] }[]; states: FlowFace[]; unplaced: string[] };
@@ -82,7 +82,7 @@ export function flowNamed(flow: BoardFlow, agent: string, director: Voice, tongu
 }
 
 const need = (p: FlowPiece, { t }: Pick<Tongue, "t">) =>
-  p.kind === "demand" ? t("board.flow.piece.demand", { label: p.label }) : p.kind === "children" ? t("board.flow.piece.children") : p.kind === "tested" ? t("board.flow.piece.tested") : p.label;
+  p.kind === "demand" ? t("board.flow.piece.demand", { label: p.label }) : p.kind === "children" ? t("board.flow.piece.children") : p.kind === "blockers" ? t("board.flow.piece.blockers", { label: p.label }) : p.kind === "tested" ? t("board.flow.piece.tested") : p.label;
 
 /** What the Director hears of the gate of a state, without a click: its words for the verdict, for each piece and for each person. */
 export function flowAria(flow: BoardFlow, s: WorkflowState, type: string, director: Voice, { t }: Pick<Tongue, "t">): string {
@@ -109,10 +109,10 @@ export function flowPresence(flow: BoardFlow, s: WorkflowState, type: string): F
   ];
 }
 
-export type FlowGateRow = { kind: "decision" | "artifact" | "demand" | "children" | "tested"; label: string; form: string; same: string; option: string; judges: string[]; code: string };
-export type FlowGateGroup = { hand: "director" | "handler" | "children"; rows: FlowGateRow[] };
+export type FlowGateRow = { kind: "decision" | "artifact" | "demand" | "children" | "blockers" | "tested"; label: string; form: string; same: string; option: string; judges: string[]; code: string };
+export type FlowGateGroup = { hand: "director" | "handler" | "children" | "blockers"; rows: FlowGateRow[] };
 
-/** What it takes to enter a state, by whose hand it is (the Director's, the handler's, the sub-cards'), a row per condition: the verdict (with the green option that opens it, what it judges and, on a type's path, the gate it
+/** What it takes to enter a state, by whose hand it is (the Director's, the handler's, the sub-cards', the blockers'), a row per condition: the verdict (with the green option that opens it, what it judges and, on a type's path, the gate it
  *  only asks again), what the Director may demand, the pieces, the sub-cards, the tests; each with the line of the file that asks it. */
 export function flowGate(flow: BoardFlow, s: WorkflowState, type: string): FlowGateGroup[] {
   const verdicts = flowVerdicts(flow, s.id, type);
@@ -122,9 +122,10 @@ export function flowGate(flow: BoardFlow, s: WorkflowState, type: string): FlowG
     if (n.kind === "artifact") return [["handler", { ...row, kind: "artifact", label: n.label, form: n.form, code: `when : artifact = "${n.id}"` }]];
     if (n.kind === "demanded") return [["director", { ...row, kind: "demand", label: n.demandable.join(", "), form: n.forms[0] ?? "", code: `demandable = [${n.ids.map((i) => `"${i}"`).join(", ")}]` }]];
     if (n.kind === "children") return [["children", { ...row, kind: "children", label: "", code: 'when : children = "ended"' }]];
+    if (n.kind === "blockers") return [["blockers", { ...row, kind: "blockers", label: n.label, code: `when : blockers = "${n.id}"` }]];
     return [["handler", { ...row, kind: "tested", label: "", code: "when : tested = true" }]];
   });
-  return (["director", "handler", "children"] as const).flatMap((hand) => { const own = rows.filter(([h]) => h === hand).map(([, r]) => r); return own.length ? [{ hand, rows: own }] : []; });
+  return (["director", "handler", "children", "blockers"] as const).flatMap((hand) => { const own = rows.filter(([h]) => h === hand).map(([, r]) => r); return own.length ? [{ hand, rows: own }] : []; });
 }
 
 export function flowPersona(flow: BoardFlow | null, agent: string): { id: string; name: string; has_face: boolean } | null {

@@ -655,8 +655,8 @@ INTERFACE = {
         77,
     ),
     "card": (
-        121,
-        75,
+        122,  # card 641: SCHEMA_V33, the links' table
+        76,  # card 641: `Change.blocked`
     ),
     "host": (
         9,
@@ -699,8 +699,10 @@ INTERFACE = {
         5,
     ),
     "cycle": (
-        58,
-        99,
+        60,  # card 641: `Blocked` and `Blocker`, the `blockers` condition a board's grammar builds and a card's facts carry
+        110,  # card 641: `blockers`, what a card's linked cards are to its board, `lost`, those that will not arrive, `blocked`, whether a
+        # card waits for them alone, then `waits` and `unblocks`, what the screens say of linked cards (`Cycle`, `CycleRules`), then `arrived`, the cards a page says arrived, which `waits` cannot
+        # tell once the gate is passed
     ),
     "timing": (6, 0),
     "library": (
@@ -736,7 +738,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 105,
-    "cli/tests/test_card_cli.py": 2214,
+    "cli/tests/test_card_cli.py": 2252,  # card 641: `card block`, its refusals by exit code; `create --blocked-by`, both ends and the gate on `show`
     "cli/tests/test_card_clone_cli.py": 166,
     "cli/tests/test_card_recap_cli.py": 49,
     "cli/tests/test_card_recipe_cli.py": 109,
@@ -745,7 +747,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_checkout.py": 679,
     "cli/tests/test_cli.py": 1461,  # card 455: `update apply` ends on `update notes`, direct and with a start running
     "cli/tests/test_cli_root.py": 161,  # the exit freezes the heap; a command's tree is built once, the relevé naming it too
-    "cli/tests/test_contract_cli.py": 265,  # card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
+    "cli/tests/test_contract_cli.py": 266,  # card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 387,
     "cli/tests/test_host_cli.py": 67,
@@ -783,7 +785,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_changes_gateway.py": 112,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop while the ledger's lock is free, in a thread while held
     "gateway/tests/test_cli_gateway.py": 220,
     "gateway/tests/test_cli_launcher.py": 372,
-    "gateway/tests/test_contract_gateway.py": 399,
+    "gateway/tests/test_contract_gateway.py": 400,  # card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes
     "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 732,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log

@@ -290,3 +290,43 @@ def test_another_card_s_job_explains_nothing(watched):
     end_run(watched, name="card-1")
     tick(watched, 1)
     assert stalled(watched, c) and stalled(watched, other) is False
+
+
+BLOCKING = WATCHED.replace(
+    '[[states]]\nid = "build"\n',
+    '[[states]]\nid = "build"\n\n[[states]]\nid = "plan"\nwhen = [{ blockers = "integrated" }]\n\n[[states]]\nid = "integrated"\n',
+).replace('end = "success"\n', 'end = "success"\n\n[[states]]\nid = "closed"\nend = "failure"\n')
+
+
+def blocked(w):
+    """A card whose handler rests, its blocker not yet arrived, longer than its board's watch: the card and its blocker."""
+    w.define("veille", BLOCKING)
+    blocker = w.cards.create(NewCard(title="Un amont", board="veille")).id
+    c = str(w.cards.create(NewCard(title="Une carte", board="veille", blocked_by=[blocker])).id)
+    end_run(w, f"card-{c}")
+    tick(w, 1)
+    return c, str(blocker)
+
+
+@pytest.mark.proves("641:C7")
+def test_a_card_that_waits_for_its_blocker_is_blocked_never_stalled(world):
+    c, _ = blocked(world)
+    assert world.cards.get(c).activity.word == "blocked" and not stalled(world, c)
+
+
+@pytest.mark.proves("641:C7")
+def test_once_its_blocker_arrives_a_card_at_rest_is_stalled_again(world):
+    c, blocker = blocked(world)
+    world.cards.set(blocker, Change.to_state("integrated"), DIRECTOR)
+    end_run(world, f"card-{c}")
+    tick(world, 1)
+    assert world.cards.get(c).activity.word == "idle" and stalled(world, c)
+
+
+@pytest.mark.proves("641:C7")
+def test_a_card_whose_blocker_was_closed_waits_for_nothing_and_is_stalled(world):
+    c, blocker = blocked(world)
+    world.cards.set(blocker, Change.to_state("closed"), DIRECTOR)
+    end_run(world, f"card-{c}")
+    tick(world, 1)
+    assert world.cards.get(c).activity.word == "idle" and stalled(world, c)

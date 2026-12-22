@@ -7,6 +7,12 @@
 .page-head__main:has(.card-title__editor) > .meta { display: none; }
 .page-head__main:has(.card-title__editor) .page-title, .page-head__main:has(.card-title__editor) .card-title { flex: 1 1 auto; }
 .page-head .card-title__why { flex-basis: auto; }
+/* The heading holds the title's floor, or the title and its pencil spill over the meta; the meta gives way instead, item by item, the number never. */
+@media (min-width: 641px) {
+  .page-head .page-title:has(> .card-title) { display: flex; align-items: center; min-width: calc(16ch + 28px); }   /* the title's floor, and the board's icon before it */
+  .page-head .page-title:has(> .card-title) > .page-head__lead { flex: none; }
+  .page[data-head="line"] .page-head__main > .meta:has(.card-head__n) { flex: 0 1 auto; flex-wrap: wrap; height: 1lh; min-width: 0; overflow: hidden; }
+}
 @media (max-width: 640px) {
   .page-head .card-title, .page-head .card-title__text { min-width: 0; }   /* the floors above would push the title under what is beside it */
   .page-head .page-title:has(> .card-title) { display: flex; align-items: center; }   /* the title itself shortens (an ellipsis on the heading would swallow the whole of it) */

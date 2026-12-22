@@ -129,7 +129,7 @@ from debussy.card.journal import Words
 from debussy.card.merges import Merges
 from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, GitHub, Job, Known, Lent, Reply
 from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
-from debussy.card.reading import _busy, _every_placed, _Reach
+from debussy.card.reading import UNLINKED, _busy, _every_placed, _Reach
 from debussy.card.reads import BoardReads
 from debussy.card.servers import Servers
 from debussy.card.store import CardStore
@@ -590,7 +590,7 @@ class Cards:
     def set(self, key: str, change: Change, caller: Caller = DIRECTOR) -> CardView:
         """One field of the card's record changed (`change.py`: its state, its type, its title, archived, put aside), every change
         the same way: who may ask it (`change.permitted`), the caller's own card (`_own`), its value (`change.checked`); in ONE
-        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_lotted`, `_archived`, `_aside`, `_following`: it refuses, or
+        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_lotted`, `_archived`, `_aside`, `_following`, `_blocked`: it refuses, or
         finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
         follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
         ch.permitted(change, caller)
@@ -605,6 +605,7 @@ class Cards:
             "archived": self._archived,
             "aside": self._aside,
             "following": self._following,
+            "blocked": self._blocked,
         }
         with self._lock, self._store.transaction():
             made = rule[change.field](self._need(key), change, caller)
@@ -631,8 +632,10 @@ class Cards:
             if now.board:
                 self._pass.announce(now.board, caller)
                 self._pass.wakes(now.board, caller)
-                if now.parent:
-                    # any open gate that reads the sub-cards (`children`, ADR 0069 D7 bis) is told, not only the last to end
+                with self._lock:
+                    blocks = self._store.links(now.id)[1]
+                if now.parent or blocks:
+                    # any open gate that reads the linked cards (`children`, ADR 0069 D7 bis; `blockers`, card 641) is told, not only the last
                     self._pass.reunions(now.board, caller)
                 self._boards.entered_state(now.board, caller)  # then Board's: the stage steward of the state, or the archivist
             self._pass.follows(now.id, caller)  # then whoever follows the card, on a board or not
@@ -723,7 +726,10 @@ class Cards:
         self._store.archive(c.id, at if change.on else None, at)
 
         def mother(now: CardEntry) -> None:
-            if now.parent and now.board:  # a sub-card in or out of the count: its mother may leave her bounds
+            with self._lock:
+                blocks = self._store.links(now.id)[1]
+            # a sub-card in or out of the count (its mother may leave her bounds), or a blocker gone or back
+            if (now.parent or blocks) and now.board:
                 self._pass.reunions(now.board, caller)
 
         if not change.on:
@@ -776,6 +782,55 @@ class Cards:
             return None
         text = f"suit la carte {other}" if change.on else f"ne suit plus la carte {other}"
         return _Made(self._clock(), "follow", text, {"card": str(other), "on": "yes" if change.on else "no"})
+
+    def _blocked(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """A card waits for another that blocks it, or no more (card 641). Both on one board (`NO_BOARD`, `OTHER_BOARD`), never itself
+        nor a card that waits on it (`BLOCK_LOOP`, a parent card waits on its sub-cards); a link the Director posed is his alone to
+        take off, and an agent's
+        becomes his when he poses it again. Idempotent: a link posed, or absent, writes no line. Told to the card's handler, unless it did it."""
+        self._unarchived(c)
+        other = int(change.to)
+        self._blocker(c, other)
+        at = self._clock()
+        said, data = f"n'attend plus la carte {other}", {"card": str(other), "on": "no"}
+        told = f"Ta carte {c.id} « {c.title} » n'attend plus la carte {other}"
+        if change.on:
+            done = self._link(c, other, caller, at)
+            if not done:
+                return None
+            data["on"] = "yes"
+            said = f"attend la carte {other}"
+            told = f"Ta carte {c.id} « {c.title} » attend désormais la carte {other}"
+            if done == "taken":
+                said += " : le lien est désormais au Directeur"
+                told = f"Le lien de ta carte {c.id} « {c.title} » vers la carte {other} est désormais au Directeur"
+        else:
+            if not is_director(caller) and self._store.directors_block(c.id, other):
+                raise refused("DIRECTOR_LINK", f"carte {c.id} : le Directeur a posé le lien vers la carte {other}, lui seul le retire")
+            if not self._store.unblock(c.id, other):
+                return None
+        told += f" : `debussy card show --id {c.id}`."
+        return _Made(at, "block", said, data, then=lambda now: self._tells(now, told, caller))
+
+    def _blocker(self, c: CardEntry, other: int) -> CardEntry:
+        """The card `other`, another than `c` and known: what a link, posed or taken off, names."""
+        if other == c.id:
+            raise invalid("SELF_BLOCK", f"carte {c.id} : une carte ne s'attend pas elle-même")
+        if (target := self._store.card(other)) is None:
+            raise not_found("UNKNOWN", f"pas de carte {other!r}")
+        return target
+
+    def _link(self, c: CardEntry, other: int, caller: Caller, at: str) -> str:
+        """The link from `c` to the card `other` that blocks it, posed inside the caller's transaction (`CardStore.block`), once its
+        rules hold: both on one board, never itself, no loop."""
+        target = self._blocker(c, other)
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'en attend aucune")
+        if target.board != c.board:
+            raise invalid("OTHER_BOARD", f"carte {c.id} : la carte {other} n'est pas sur son board ({c.board})")
+        if self._store.waits_on(other, c.id):
+            raise refused("BLOCK_LOOP", f"carte {c.id} : la carte {other} l'attend déjà, le lien fermerait une boucle")
+        return self._store.block(c.id, other, is_director(caller), at)
 
     def _tells(self, c: CardEntry, text: str, caller: Caller) -> None:
         """What follows a change, told to the card's handler; nothing to say, nothing told."""
@@ -1748,8 +1803,10 @@ class Cards:
         cycles = self._cycle_for(c.board) if c.board else None
         with self._lock:
             follows, followed_by = self._store.follows(c.id)
+            ends = self._store.links(c.id)
         split = self._split_members(c)
-        read = self._reading.activity(c.board, cycles, [c, *(split[1] if split else [])])
+        read = self._reading.activity(c.board, cycles, [c, *(split[1] if split else []), *(o for end in ends for o, _ in end)])
+        blocked_by, blocks = self._reading.linked(c, cycles, facts, read, ends)
         doing = read.activity[c.id]
         t = cycles.cards.type_of(facts) if cycles else None
         cycle_rules = cycles.cards if cycles and c.archived_at is None else None
@@ -1773,6 +1830,8 @@ class Cards:
         return CardDetail(
             follows=follows,
             followed_by=followed_by,
+            blocked_by=blocked_by,
+            blocks=blocks,
             contract=ct.grid(
                 c.id,
                 held,
@@ -2298,9 +2357,11 @@ class Cards:
         """What `Pass` reads the gaps of live cards with (`Pass.targets`): `Reading.live_gaps`, given to the pass before it is built."""
         return self._reading.live_gaps(cards, cycles)
 
-    def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]:
-        """The live parent cards of the board (not at an end, with a sub-card not archived), each with the gates open now that read its
-        sub-cards (`CycleRules.reunion`): the families read in one place (`Reading.families`), the mothers' journals in one read."""
+    def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]], tuple[int, ...]]]:
+        """The live cards of the board (not at an end) with a sub-card not archived or a card that blocks them, each with the gates open now
+        that read those (`CycleRules.reunion`); a gate that reads no sub-card only when the blockers opened it (`_opened`), and the blockers
+        it has lost (`CycleRules.lost`). The links read
+        in one place (`Reading.families`), the journals of these cards in one read."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
@@ -2309,8 +2370,37 @@ class Cards:
             owners = [d.owner(c.id) for c in mothers]
             weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed)) if owners else {}
             held = self._artifacts.of_each(owners) if owners else {}
-        found = [(c, self._reading.facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)) for c in mothers]
-        return [(c, gates) for c, f in found if (gates := cycles.cards.reunion(f))]
+        out = []
+        for c in mothers:
+            facts = self._reading.facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)
+            gates = [
+                (s + link, label, what)
+                for s, label, what, named in cycles.cards.reunion(facts)
+                if (link := self._opened(c, facts, named, cycles)) is not None
+            ]
+            lost = cycles.cards.lost(facts)
+            if gates or lost:
+                out.append((c, gates, lost))
+        return out
+
+    def _opened(self, c: CardEntry, facts: Facts, named: Sequence[str], cycles: Cycles) -> str | None:
+        """Whether an open gate of `c` is to be told (None: not): always for one that reads its sub-cards (`named` empty), else only when
+        the cards that block it arrived after its last own line (`arrived_since`). What it answers marks the gate told: the line of the last
+        link posed on the card, at its birth or later (`""` without one), so a gate a later link closed again is told again."""
+        if not named:
+            return ""
+        owner = d.owner(c.id)
+        with self._lock:
+            own = self._journals.of_each([owner], ("state", "decision", "reply", "artifact", "block"))[owner]
+            theirs = self._journals.of_each([d.owner(b.number) for b in facts.blockers], ("state",))
+
+        def lifts(x: str) -> Callable[[str], bool]:
+            return lambda state: x in cycles.cards.blockers([(0, state, False)])[0].reached
+
+        if not any(d.arrived_since(own, theirs.values(), lifts(x)) for x in named):
+            return None
+        link = max((e.id or 0 for e in own if e.kind == "block" and e.data.get("on") == "yes"), default=0)
+        return f"+{link}" if link else ""
 
     def _owing(
         self, board: str, cycles: Cycles, cards: Sequence[CardEntry]
@@ -2327,7 +2417,7 @@ class Cards:
             family = self._reading.families(cards, cycles, weighed)
         owes: dict[int, builtins.list[tuple[str, str, int]]] = {}
         for c in cards:
-            facts = self._reading.facts(c, weighed[owners[c.id]], held[owners[c.id]], family.get(c.id, ()), cycles)
+            facts = self._reading.facts(c, weighed[owners[c.id]], held[owners[c.id]], family.get(c.id, UNLINKED), cycles)
             if owed := [o for o in cycles.cards.owed(facts) if o[2]]:
                 owes[c.id] = owed
         if not owes:
@@ -2574,8 +2664,11 @@ class Cards:
         return CardDelegations(card=c.id, delegations=lines)
 
     def _kin(self, c: CardEntry, sessions: Iterable[str]) -> builtins.set[str]:
-        """Those of `sessions` that belong to the parent card of `c` or to one of its sub-cards: what a message to them is no signal of (ADR 0109)."""
+        """Those of `sessions` that belong to the parent card of `c`, one of its sub-cards or a card linked to it: what a message to them is no
+        signal of (ADR 0109, card 641)."""
         kin = set()
+        with self._lock:
+            linked = self._linked(c.id)
         for s in sessions:
             try:
                 other, _, _ = self._home(s, named=False)
@@ -2583,9 +2676,13 @@ class Cards:
                 continue
             with self._lock:
                 o = self._store.card(other.card) if other.card else None
-            if o and other.card != c.id and (o.id == c.parent or o.parent == c.id):
+            if o and other.card != c.id and (o.id == c.parent or o.parent == c.id or o.id in linked):
                 kin.add(s)
         return kin
+
+    def _linked(self, card: int) -> builtins.set[int]:
+        """The cards that block `card` and those it blocks, not their own links."""
+        return {o.id for end in self._store.links(card) for o, _ in end}
 
     def _parties(
         self, c: CardEntry, reach: _Reach
@@ -2918,6 +3015,7 @@ class Cards:
                 warning=new.warning,
                 branch=new.branch,
                 enter=new.state,
+                blocked_by=new.blocked_by,
             )
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
@@ -2935,9 +3033,10 @@ class Cards:
         warning: str = "",
         branch: tuple[str, str, str] | None = None,
         enter: str = "",
+        blocked_by: Sequence[int] = (),
     ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
-        born at the state its type is born in (another is refused); armed from an issue or a pull request, refused if it armed a card not archived. `branch`: the repository, head and base it declares at birth.
+        born at the state its type is born in (another is refused); armed from an issue or a pull request, refused if it armed a card not archived. `branch`: the repository, head and base it declares at birth; `blocked_by`: the cards that block it, each link held to `_link`.
         The journal says who created it (`text`, else its title or its routine) and its first state, then what is asked for its next
         step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. `files`: kept in its media, as Session keeps those of a message, and named on the card (ADR 0080). Its board's cycles, for the handler the caller starts once the transaction is kept."""
         cycles = None
@@ -2965,6 +3064,7 @@ class Cards:
             c = replace(c, state=enter or t.birth, type=t.id)
         at = self._clock()
         c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
+        linked = [b for b in blocked_by if self._link(c, b, caller, at)]
         if files:
             kept = [self._media.write(c.id, f.name, f.data) for f in files]
             self._store.keep_files(c.id, kept)
@@ -2977,6 +3077,9 @@ class Cards:
         if c.state:
             chosen = {"chosen": next(b.label for b in t.births if b.state == c.state)} if enter and enter != t.birth else {}
             self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state, data=chosen))
+        for other in linked:
+            data = {"card": str(other), "on": "yes"}
+            self._journals.write(Entry(d.owner(c.id), at, caller, "block", f"attend la carte {other}", state=c.state, data=data))
         if branch is not None:  # a card that takes up a pull request declares its head and base: its diff shows the pull request at birth
             self._journals.write(j.branch_declared(c.id, at, caller, *branch, c.state))
         if warning:  # what the harness of its tuning does not hold: the core says it, not the Director
@@ -3005,7 +3108,7 @@ class Cards:
 
     def _own(self, key: str, caller: Caller, told: bool = False, *, own: bool = False) -> None:
         """A session whose home is a card writes on that card alone (`model.own_card`): read before the lock, the home reads the sessions.
-        A conversation of a confined thread (`_confined`) writes a card's lot (`own`) or a message (`told`) and nothing else. A message (`told`) also passes between a parent card and its sub-cards, whose parents are read for it."""
+        A conversation of a confined thread (`_confined`) writes a card's lot (`own`) or a message (`told`) and nothing else. A message (`told`) also passes between a parent card and its sub-cards, or two linked cards, read for it."""
         if caller.kind != "session":
             return
         try:
@@ -3022,12 +3125,13 @@ class Cards:
         if self._confined(thread) and not (own or told):
             raise refused("NOT_YOURS", "cette session est une conversation du board : elle n'écrit sur une carte que son lot et un message")
         card = d.key(key)
-        kin = None
+        kin, linked = None, False
         if told and home.card and home.card != card:
             with self._lock:
                 a, b = self._store.card(home.card), self._store.card(card)
+                linked = card in self._linked(home.card)
             kin = (a.parent if a else 0, b.parent if b else 0)
-        d.own_card(home.card, card, kin)
+        d.own_card(home.card, card, kin, linked)
 
     def _home_director(self, caller: Caller) -> str:
         """The Director of the card a session works for (empty: a shared card, a caller that is no session, or a session of no card, as a

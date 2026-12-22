@@ -776,9 +776,9 @@ class WorkflowNeed(View):
     """One condition of a state's entry, read without a card (`cycle.Need`): its `kind`, its `label` as the file writes it, whose `hand`
     it is and, for a `demanded`, the labels of the types the Director may demand."""
 
-    kind: Literal["artifact", "decision", "demanded", "children", "tested"]
+    kind: Literal["artifact", "decision", "demanded", "children", "blockers", "tested"]
     label: str
-    hand: Literal["director", "handler", "children"]
+    hand: Literal["director", "handler", "children", "blockers"]
     demandable: list[str] = []
     form: str = ""
     forms: list[str] = []

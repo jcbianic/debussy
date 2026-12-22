@@ -2163,6 +2163,32 @@ def test_follow_off_and_show_say_both_ends(world, cli):
     assert "follows" not in cli("card", "show", "--id", "2").output
 
 
+def test_block_and_off_say_who_waits_for_whom(world, cli):
+    world.add_board("self", "draft")
+    for title in ("Sept", "Douze"):
+        cli("card", "create", "--title", title, "--board", "self", "--state", "draft")
+    r = cli("card", "block", "--id", "2", "--by", "1")
+    assert r.exit_code == 0 and r.output.strip() == "2 waits for 1"
+    assert json.loads(cli("card", "block", "--id", "2", "--by", "1", "--json").output)["id"] == 2
+    assert cli("card", "block", "--id", "1", "--by", "2").exit_code == 3
+    r = cli("card", "block", "--id", "2", "--by", "1", "--off")
+    assert r.exit_code == 0 and r.output.strip() == "2 no longer waits for 1"
+    assert cli("card", "block", "--id", "2").exit_code == 2
+
+
+@pytest.mark.proves("641:C1")
+def test_create_blocked_by_and_show_list_both_ends_of_the_links(world, cli):
+    world.add_board("self", "draft")
+    for title in ("Sept", "Douze"):
+        cli("card", "create", "--title", title, "--board", "self")
+    r = cli("card", "create", "--title", "Aval", "--board", "self", "--blocked-by", "1", "--blocked-by", "2")
+    assert r.exit_code == 0, r.output
+    shown = cli("card", "show", "--id", "3").output.splitlines()
+    assert "blocked by 1 « Sept » (draft), posed by the Director" in shown
+    assert "blocked by 2 « Douze » (draft), posed by the Director" in shown
+    assert "blocks 3 « Aval » (draft), posed by the Director" in cli("card", "show", "--id", "1").output.splitlines()
+
+
 def test_536_card_demand_anytime_reads_each_ask_optional_and_writes_the_note(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "Un souhait", "--board", "auto")
@@ -2212,3 +2238,15 @@ def test_lot_unknown_is_exit_2_and_landed_is_exit_3(world, cli):
     cli("board", "lot", "--id", "self", "--name", "1.8.0", "--landed")
     assert cli("card", "lot", "--id", "1", "--to", "9.9.9").exit_code == 2
     assert cli("card", "lot", "--id", "1", "--to", "1.8.0").exit_code == 3
+
+
+@pytest.mark.proves("641:C4")
+def test_show_names_the_card_that_holds_a_gate(world, cli):
+    world.define(
+        "attente",
+        '[board]\nname = "A"\n[[types]]\nid = "c"\n[[states]]\nid = "todo"\n'
+        '[[states]]\nid = "plan"\nwhen = { blockers = "done" }\n[[states]]\nid = "done"\nend = "success"\n',
+    )
+    cli("card", "create", "--title", "Amont", "--board", "attente")
+    cli("card", "create", "--title", "Aval", "--board", "attente", "--blocked-by", "1")
+    assert "gate plan « plan »: held by other cards: attend 1 (todo)" in cli("card", "show", "--id", "2").output

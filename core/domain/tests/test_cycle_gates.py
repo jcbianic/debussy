@@ -512,3 +512,80 @@ def test_an_artifact_carries_its_rank_in_the_file_whatever_the_order_it_is_serve
 @pytest.mark.proves("533:C9")
 def test_the_artifact_of_a_card_says_the_same_gates():
     assert rules(ASKED).artifact(Facts("framing", type="work"), "framing").gates != []
+
+
+WAITS = """
+[board]
+name = "Attend"
+
+[[types]]
+id = "work"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "plan"
+from = ["framing"]
+when = { blockers = "integrated" }
+
+[[states]]
+id = "validation"
+label = "À valider"
+
+[[states]]
+id = "integrated"
+label = "Intégrée"
+
+[[states]]
+id = "delivered"
+end = "success"
+
+[[states]]
+id = "closed"
+end = "failure"
+"""
+
+
+def blocked(*links):
+    """A card at `framing` of the board `WAITS`, blocked by cards at these states, as its board reads them."""
+    return Facts("framing", type="work", blockers=rules(WAITS).blockers([(n, state, False) for n, state in links]))
+
+
+@pytest.mark.proves("641:C4")
+def test_blockers_short_of_the_named_state_hold_the_gate_and_each_is_named_with_its_state():
+    facts = blocked((609, "validation"), (610, "framing"), (611, "integrated"))
+    (hold,) = held(facts, WAITS)["plan"].holds
+    assert (hold.who, hold.what) == ("blockers", "attend 609 (À valider), 610 (framing)")
+    with pytest.raises(DomainError) as e:
+        rules(WAITS).admit(facts, "plan")
+    assert e.value.why == (
+        "pour entrer dans plan, il faut que les cartes qui la bloquent soient à « Intégrée » : 609 (À valider), 610 (framing)"
+    )
+
+
+@pytest.mark.proves("641:C4")
+@pytest.mark.parametrize("state", ["integrated", "delivered"])
+def test_a_blocker_at_the_named_state_further_or_ended_in_success_lifts_the_gate(state):
+    assert held(blocked((609, state)), WAITS)["plan"].open
+
+
+def test_a_blocker_ended_in_failure_lifts_nothing_though_it_is_declared_after_the_named_state():
+    (hold,) = held(blocked((609, "closed")), WAITS)["plan"].holds
+    assert hold.what == "attend 609 (closed)"
+
+
+def test_the_condition_is_said_in_words_and_is_the_hand_of_the_blockers():
+    assert {s.id: s.when for s in Cycles.of(grammar.parse(WAITS).cards).cards.states}["plan"] == (
+        "les cartes qui la bloquent à « Intégrée »"
+    )
+    (need,) = grammar.parse(WAITS).cards.entry("plan")
+    assert (need.kind, need.label, need.hand, need.id) == ("blockers", "Intégrée", "blockers", "integrated")
+
+
+@pytest.mark.proves("641:C10")
+def test_a_board_that_does_not_write_blockers_judges_a_blocked_card_as_any_other():
+    facts = Facts("framing", {"framing": 2}, {"framing": ("go", 3)})
+    waiting = replace(facts, blockers=rules().blockers([(609, "framing", False)]))
+    assert rules().gates(waiting) == rules().gates(facts)
+    assert rules().moves(waiting) == rules().moves(facts)

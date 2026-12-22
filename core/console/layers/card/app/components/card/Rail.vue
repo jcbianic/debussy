@@ -50,6 +50,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
 
 <template>
   <BaseFold name="card-rail-summary" :title="t('card.rail.summary')" icon="i-lucide-gauge" :flag="summaryFlag"><CardRailSummary :detail="detail" :links="links" :clock="clock" @open="(tab) => emit('open', tab)" @decide="emit('decide')" /></BaseFold>
+  <slot name="dependencies" />
   <BaseFold v-if="detail.split" name="card-rail-split" :title="t('card.split.title')" icon="i-lucide-split" :count="detail.split.total"><CardRailSplit :split="detail.split" :card="card.id" /></BaseFold>
   <BaseFold v-if="card.brief || card.brief_files.length" name="card-rail-brief" :title="t('card.dash.description')" icon="i-lucide-align-left">
     <BaseClamp class="card-brief" data-test="card-brief">

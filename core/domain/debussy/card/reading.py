@@ -19,7 +19,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from debussy.agent import AgentPersona, Assignments, AssignmentView
 from debussy.artifact import Artifact, Artifacts
@@ -40,13 +40,17 @@ from debussy.card.views import (
     CardSplit,
     CardView,
     FollowedCard,
+    LinkedCard,
     PlacedCard,
     SplitGroup,
     StateLineView,
     SubCardView,
     TurnsView,
+    UnblockedCard,
+    WaitedCard,
 )
 from debussy.cycle import (
+    Blocker,
     Child,
     Cycles,
     DecisionView,
@@ -61,6 +65,18 @@ from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError
 from debussy.kernel.text import clipped_title
 from debussy.session import Sessions, SessionView, TreeNode
+
+
+@dataclass(frozen=True)
+class Linked:
+    """The cards linked to a card (card 641): its sub-cards not archived as its board reads them, and the cards that block it, as
+    their board reads them (`Cycle.blockers`)."""
+
+    children: tuple[Child, ...] = ()
+    blockers: tuple[Blocker, ...] = ()
+
+
+UNLINKED = Linked()
 
 
 @dataclass(frozen=True)
@@ -163,6 +179,50 @@ def _every_placed(on: CardsOnBoard) -> builtins.list[PlacedCard]:
         *(p for col in on.columns for g in col.groups for p in g.cards),
         *on.strays,
     ]
+
+
+def _tone(a: CardActivity) -> Literal["director", "working", "blocked", "idle"]:
+    """The tone of a linked card still to arrive, from what it is doing: `working` only while it runs."""
+    if d.waits_for_the_director(a.word, a.failure):
+        return "director"
+    if a.word == "blocked":
+        return "blocked"
+    return "working" if a.word == "running" else "idle"
+
+
+def _waited(part: _Part, facts: Facts) -> list[WaitedCard]:
+    """The cards one of `part`'s waits for, each with its tone, from what was read of the board."""
+    found = []
+    for b in part.cycles.cards.waits(facts):
+        a = part.read.activity.get(b.number)
+        tone: Literal["director", "working", "blocked", "failed", "idle"] = "failed" if b.gone else _tone(a) if a else "idle"
+        found.append(WaitedCard(id=b.number, state=b.at, tone=tone))
+    return found
+
+
+def _linked(
+    cycles: Cycles, read: _ActivityRead, o: CardEntry, by_director: bool, *, arrived: bool, still: Sequence[int] = (), waited: bool = False
+) -> LinkedCard:
+    """The card `o` at the other end of a link, as a card's page says it."""
+    tone: Literal["director", "working", "blocked", "failed", "idle", "arrived"]
+    if arrived:  # delivered, then archived, is delivered still: red says it will not arrive
+        tone = "arrived"
+    elif o.archived_at or cycles.cards.outcome(o.state) == "failure":
+        tone = "failed"
+    else:
+        tone = _tone(read.activity[o.id])
+    label = next((x.label for x in cycles.cards.states if x.id == o.state), o.state)
+    return LinkedCard(
+        id=o.id,
+        title=o.title,
+        state=o.state,
+        label=label,
+        archived=o.archived_at is not None,
+        tone=tone,
+        still=list(still),
+        waited=waited,
+        by_director=by_director,
+    )
 
 
 def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:
@@ -295,7 +355,7 @@ class Reading:
                     c,
                     weighed[d.owner(c.id)],
                     held[d.owner(c.id)],
-                    families.get(c.id, ()),
+                    families.get(c.id, UNLINKED),
                     rules,
                     j.talking(weighed[d.owner(c.id)], reach[d.owner(c.id)].current(), reach[d.owner(c.id)].below()),
                 )
@@ -563,7 +623,8 @@ class Reading:
                 total_of[alone] = self._store.counted(board=alone, query=query, ids=only)
         drawn = self._splits_to_draw(boards, cycles, found, ended if not live else {}, query, only)
         every = {b: None if query or only is not None else [c for c in found[b] if c.state not in ended[b]] for b in boards}
-        reads = self.activities([_Slice(b, cycles[b], [*found[b], *drawn[b].beyond], every[b]) for b in boards], whole=True)
+        read_too = self._blockers_beyond(found, drawn)
+        reads = self.activities([_Slice(b, cycles[b], [*found[b], *drawn[b].beyond, *read_too[b]], every[b]) for b in boards], whole=True)
         parts = [_Part(b, cycles[b], found[b], r) for b, r in zip(boards, reads, strict=True)]
         placed = self._placed(parts, receipts, {} if live else self._follows(parts))
         shown: dict[str, CardsOnBoard] = {}
@@ -581,6 +642,18 @@ class Reading:
                 tally.get(b, (0, 0))[1],
             )
         return shown, failed
+
+    def _blockers_beyond(
+        self, found: Mapping[str, Sequence[CardEntry]], drawn: Mapping[str, _Drawn]
+    ) -> dict[str, builtins.list[CardEntry]]:
+        """By board, the cards that block those `found` and are not read with them (a search, a filter or the page's cut leaves them
+        out), not archived: their tone needs what they are doing."""
+        held = {b: {c.id for c in (*found[b], *drawn[b].beyond)} for b in found}
+        with self._lock:
+            links = self._store.blockers_of(c.id for cs in found.values() for c in cs)
+            missing = {n for ns in links.values() for n, _, archived in ns if not archived} - set().union(*held.values())
+            cards = self._store.cards(sorted(missing)) if missing else {}
+        return {b: [c for c in cards.values() if c.board == b] for b in found}
 
     def _on_board(
         self,
@@ -792,6 +865,7 @@ class Reading:
         )
         personas = self.personas(e.actor for c, p in everyone for e in p.read.weighed[d.owner(c.id)] if e.id in asking)
         answered = self._receipts(parts, now) if receipts else {}
+        freed = self._freed(parts)
         found = [c for c, _ in everyone]
         boards, learned, where = self.board_names(p.board for p in parts), self.learned(found), self.asked(found)
         return {
@@ -806,9 +880,32 @@ class Reading:
                 outcome=p.cycles.cards.outcome(c.state),
                 out=self._out(c, p.cycles, measured.get(d.owner(c.id)), p.read.activity[c.id].cost_usd, now, ends),
                 follows=(follows or {}).get(c.id, []),
+                blockers=(waited := _waited(p, p.read.facts[c.id])),
+                arrived=len(p.read.facts[c.id].blockers) - len(waited),
+                unblocks=freed.get(c.id, []),
             )
             for c, p in everyone
         }
+
+    def _freed(self, parts: Sequence[_Part]) -> dict[int, builtins.list[UnblockedCard]]:
+        """Of each card found that awaits a verdict, the cards it blocks that the verdict frees: the links of all of them in one read,
+        and the blockers of the cards they block in another."""
+        judged = {c.id: p for p in parts for c in p.found if p.read.awaited[c.id]}
+        with self._lock:
+            downstream = self._store.blocked_by(judged)
+            if not downstream:
+                return {}
+            theirs = self._store.blockers_of(n for ds in downstream.values() for n, _, _ in ds)
+        found: dict[int, builtins.list[UnblockedCard]] = {}
+        for card, ds in downstream.items():
+            p = judged[card]
+            rules = p.cycles.cards
+            for n, state, type in ds:
+                other = Facts(state=state, type=type, blockers=rules.blockers(theirs[n]))
+                still = None if rules.outcome(state) else rules.unblocks(p.read.facts[card], other, card)
+                if still is not None:
+                    found.setdefault(card, []).append(UnblockedCard(id=n, still=[*still]))
+        return found
 
     def _out(self, c: CardEntry, cycles: Cycles, measured: Entry | None, cost: float, now: str, ends: Mapping[int, str | None]) -> int:
         """How many figures of `c` are out of their range: the page's count (`CardDetail.signal`), the tile's and the list's, one rule.
@@ -924,42 +1021,72 @@ class Reading:
         c: CardEntry,
         journal: Iterable[Entry],
         held: Mapping[int, Artifact],
-        family: Sequence[Child] | None = None,
+        linked: Linked | None = None,
         cycles: Cycles | None = None,
         talking: bool = False,
     ) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal (what its deposits
-        hold: `held`), and its sub-cards not archived as the board reads them (`family`: read by the caller who holds them already; else
+        hold: `held`), and its sub-cards not archived as the board reads them (`linked`: read by the caller who holds them already; else
         read here, `families`, the one place that reads them)."""
-        if family is None:
-            family = self.families([c], cycles).get(c.id, ())
-        return j.facts(c.state, journal, held, c.type, tuple(family), talking)
+        if linked is None:
+            linked = self.families([c], cycles).get(c.id, UNLINKED)
+        return j.facts(c.state, journal, held, c.type, linked.children, talking, linked.blockers)
+
+    def linked(
+        self,
+        c: CardEntry,
+        cycles: Cycles | None,
+        facts: Facts,
+        read: _ActivityRead,
+        ends: tuple[Sequence[tuple[CardEntry, bool]], Sequence[tuple[CardEntry, bool]]],
+    ) -> tuple[builtins.list[LinkedCard], builtins.list[LinkedCard]]:
+        """The two `ends` of `c`'s links as its page says them (card 641): the cards that block it, those still waited for first, then
+        those it blocks, each with what it still waits for but `c`. `read` holds what each is doing."""
+        if cycles is None:
+            return [], []
+        here = set(cycles.cards.arrived(facts))
+        held = set() if cycles.cards.outcome(c.state) else {b.number for b in cycles.cards.waits(facts)}
+        upstream = [_linked(cycles, read, o, by, arrived=o.id in here, waited=o.id in held) for o, by in ends[0]]
+        with self._lock:
+            theirs = self._store.blockers_of(o.id for o, _ in ends[1]) if ends[1] else {}
+        downstream = []
+        for o, by in ends[1]:
+            other = Facts(state=o.state, type=o.type, blockers=cycles.cards.blockers(theirs.get(o.id, ())))
+            done = cycles.cards.outcome(o.state)
+            still = () if done else [b.number for b in cycles.cards.waits(other) if b.number != c.id]
+            downstream.append(_linked(cycles, read, o, by, arrived=done == "success", still=still))
+        return sorted(upstream, key=lambda x: (x.tone == "arrived", x.id)), downstream
 
     def families(
         self,
         cards: Iterable[CardEntry],
         cycles: Cycles | Mapping[str, Cycles] | None = None,
         known: Mapping[str, Sequence[Entry]] | None = None,
-    ) -> dict[int, tuple[Child, ...]]:
-        """The sub-cards not archived of each of `cards` as its board reads them (`Cycle.children`), in one place: a read of the
-        sub-cards' states, then one read of the journals (artifacts and decisions) of those still at work, an end state needing only
-        its state. `cycles`: the one cycle of the board, when the caller holds it; `known`: journals already read, by owner. A card with
-        none is left out. `cycles` may be each board's own, by board."""
+    ) -> dict[int, Linked]:
+        """The cards linked to each of `cards`, in one place: its sub-cards not archived as its board reads them (`Cycle.children`) and
+        the cards that block it. A read of the links, a read of the sub-cards' states, then one read of the journals (artifacts and
+        decisions) of those still at work, an end state needing only its state. `cycles`: the one cycle of the board, when the caller
+        holds it; `known`: journals already read, by owner. A card with neither is left out. `cycles` may be each board's own, by board."""
         mine = [c for c in cards if c.board]
         sub = self._store.sub_states(c.id for c in mine) if mine else {}
+        blockers = self._store.blockers_of(c.id for c in mine) if mine else {}
         read = {
-            c.id: (cycles.get(c.board) if isinstance(cycles, Mapping) else cycles) or self._cycle_for(c.board) for c in mine if c.id in sub
+            c.id: (cycles.get(c.board) if isinstance(cycles, Mapping) else cycles) or self._cycle_for(c.board)
+            for c in mine
+            if c.id in sub or c.id in blockers
         }
         work = {d.owner(n): n for c in mine if c.id in sub for n, state, _ in sub[c.id] if not read[c.id].cards.outcome(state)}
         lines = {o: v for o, v in (known or {}).items() if o in work}
         if unread := [o for o in work if o not in lines]:
             lines |= self._journals.of_each(unread, ("artifact", "decision"))
-        found: dict[int, tuple[Child, ...]] = {}
+        found: dict[int, Linked] = {}
         for c in mine:
+            kids: tuple[Child, ...] = ()
             if c.id in sub:
-                found[c.id] = read[c.id].cards.children(
-                    [(n, j.facts(state, lines.get(d.owner(n), ()), {}, type)) for n, state, type in sub[c.id]]
-                )
+                kids = read[c.id].cards.children([(n, j.facts(state, lines.get(d.owner(n), ()), {}, type)) for n, state, type in sub[c.id]])
+            by = read[c.id].cards.blockers(blockers[c.id]) if c.id in blockers else ()
+            if kids or by:
+                found[c.id] = Linked(kids, by)
         return found
 
     def figures(

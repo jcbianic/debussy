@@ -313,6 +313,18 @@
       "progress": "avancement · {ago}",
       "awaited": "attend : {labels}",
       "awaitedQuestionnaire": "attend : les réponses à un questionnaire",
+      "waits": {
+        "go": "Go",
+        "goTitle": "Son verdict est donné : rien à faire ici.",
+        "for": "attend",
+        "title": "Attend {cards}",
+        "arrived": "{n} amont sur {total} arrivé | {n} amonts sur {total} arrivés"
+      },
+      "frees": {
+        "label": "Débloque",
+        "all": "débloque {cards}",
+        "still": "{card} attend aussi {others}"
+      },
       "activities": {
         "paused": "Gelée",
         "asks": "Réponse attendue",
@@ -323,7 +335,8 @@
         "unstarted": "Sans handler",
         "idle": "À l'arrêt",
         "manual": "À la main",
-        "handed": "En charge"
+        "handed": "En charge",
+        "blocked": "En attente"
       },
       "say": {
         "pausedWhy": "Gelée : {why}",

@@ -313,6 +313,18 @@
       "progress": "progress · {ago}",
       "awaited": "waiting for: {labels}",
       "awaitedQuestionnaire": "waiting for: the answers to a questionnaire",
+      "waits": {
+        "go": "Go",
+        "goTitle": "Its verdict is given: nothing to do here.",
+        "for": "waits for",
+        "title": "Waits for {cards}",
+        "arrived": "{n} of {total} blockers arrived | {n} of {total} blockers arrived"
+      },
+      "frees": {
+        "label": "Frees",
+        "all": "frees {cards}",
+        "still": "{card} also waits for {others}"
+      },
       "activities": {
         "paused": "Frozen",
         "asks": "Answer expected",
@@ -323,7 +335,8 @@
         "unstarted": "No handler",
         "idle": "Stopped",
         "manual": "By hand",
-        "handed": "In charge"
+        "handed": "In charge",
+        "blocked": "Waiting"
       },
       "say": {
         "pausedWhy": "Frozen: {why}",

@@ -145,3 +145,9 @@ Une question de l'orchestrateur au Directeur, genre qu'un type peut déclarer (A
 son premier besoin, le type dira quels genres attendent une réponse (livré : `answers`). Puis l'artefact-lien
 (la PR), un retard pour d'autres activités ou par décision, à leur premier besoin ; dans la console, la tuile `BoardCard` qui dessine
 tout cela, et les états de fin repliés aux plus récentes.
+
+## Amendement (carte 641) : « en attente » n'est pas « à l'arrêt »
+
+Un mot de plus, `blocked` : la carte serait `idle`, et la gate de l'état suivant de son parcours n'est tenue que par les cartes qui la
+bloquent. Elle attend, personne n'a rien à faire. Un amont fermé ou archivé avant l'état nommé n'est plus attendu : la carte reste
+`idle`. `failed` et `unstarted` l'emportent. La console ne propose pas « Relancer ».

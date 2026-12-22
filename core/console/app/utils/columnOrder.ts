@@ -1,6 +1,7 @@
 // How a column of the board is drawn, without Vue: the cards owed to the Director pinned at its head, its halos in the rows of the bands, then its
 // states. BaseColumns draws from it and the card page walks it, so the order the Director sees is one.
 import type { CardColumn, PlacedCard } from "./tile";
+import { tileFar } from "./tile.ts";
 import type { Schemas } from "./gateway.gen";
 import type { CardSplit, SplitGroup } from "./split";
 import { splitRows } from "./split.ts";
@@ -24,19 +25,22 @@ export function columnDrawing(board: Drawn, column: string, owed: readonly numbe
     const cards = g.cards.filter(mine);
     return cards.length ? [{ ...g, cards, here: cards.filter((p) => p.card.id !== g.parent).length }] : [];
   });
-  const states = lot === undefined ? col.states : col.states.map((s) => {
+  // In a state, the cards whose blockers all wait too come after the others (card 641).
+  const near = col.states.map((s) => ({ ...s, cards: [...s.cards].sort((a, b) => Number(tileFar(a)) - Number(tileFar(b))) }));
+  const states = lot === undefined ? near : near.map((s) => {
     const cards = s.cards.filter(mine);
     const grouped = halos.reduce((n, g) => n + g.cards.filter((p) => p.card.state === s.state && p.card.id !== g.parent).length, 0);
     return { ...s, cards, grouped: s.grouped ? grouped : 0, total: s.end ? s.lots[lot] ?? 0 : s.total };
   });
   const isOwed = (p: PlacedCard) => owed.includes(p.card.id);
-  return { pinned: [...halos.flatMap((g) => g.cards), ...states.flatMap((s) => s.cards)].filter(isOwed), halos, states };
+  const pinned = [...halos.flatMap((g) => g.cards), ...states.flatMap((s) => s.cards)].filter(isOwed);
+  // A verdict that frees cards is read first: `owed` comes in the brick's order (card 641). Without links, the column's order stays.
+  if (pinned.some((p) => p.unblocks.length)) pinned.sort((a, b) => owed.indexOf(a.card.id) - owed.indexOf(b.card.id));
+  return { pinned, halos, states };
 }
 
 export function columnOrder(board: Drawn, column: string, owed: readonly number[]): PlacedCard[] {
-  const col = board.columns.find((c) => c.id === column);
-  if (!col) return [];
-  const { pinned, halos } = columnDrawing(board, column, owed);
+  const { pinned, halos, states } = columnDrawing(board, column, owed);
   const rest = (cards: PlacedCard[]) => cards.filter((p) => !owed.includes(p.card.id));
-  return [...pinned, ...halos.flatMap((g) => rest(g.cards)), ...col.states.flatMap((s) => rest(s.cards))];
+  return [...pinned, ...halos.flatMap((g) => rest(g.cards)), ...states.flatMap((s) => rest(s.cards))];
 }

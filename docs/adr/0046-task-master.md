@@ -105,3 +105,8 @@ fichier du board ; le Directeur le tourne par `PUT /boards/{id}/masters/{post}` 
 Ce qui est dû reste dû : la preuve (`card_told`) ne s'écrit qu'à la livraison, donc ce que la suspension a retenu part **une fois** à la reprise,
 d'un coup. Une session déjà au travail continue : on n'arrête rien. La vue dit `off` (qui prime sur le statut) et `off_since` ; la console
 barre la puce ou la pastille, montre le bandeau et le bouton Suspendre / Reprendre, et ne calcule aucun nombre.
+
+## Amendement (carte 641) : une carte qui attend n'est pas arrêtée
+
+`blocked` (ADR 0023) n'est pas un mot d'arrêt : la garde ne voit pas la carte. Les amonts arrivés, ou l'un d'eux perdu, elle redevient
+`idle` et le délai court de nouveau depuis le dernier repos de son handler.

@@ -251,6 +251,17 @@ SCHEMA_V32 = """
     ALTER TABLE cards ADD COLUMN lot TEXT NOT NULL DEFAULT '';
 """
 
+# The cards that block a card (card 641): `blocker` is waited for by `card`; `by_director`: the Director posed the link, his alone to take off.
+SCHEMA_V33 = """
+    CREATE TABLE card_block (
+      card INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+      blocker INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+      by_director INTEGER NOT NULL,
+      at TEXT NOT NULL,
+      PRIMARY KEY (card, blocker));
+    CREATE INDEX card_block_blocker ON card_block(blocker);
+"""
+
 _SEARCHED = ("title", "brief")
 
 
@@ -400,6 +411,30 @@ class CardStore:
         sql = "SELECT parent, id, state, type FROM cards WHERE archived_at IS NULL AND parent != 0 AND parent IN (SELECT value FROM json_each(?)) ORDER BY id"
         found: dict[int, list[tuple[int, str, str]]] = {}
         for r in self._db.execute(sql, (json.dumps(list(parents)),)):
+            found.setdefault(int(r[0]), []).append((int(r[1]), str(r[2]), str(r[3])))
+        return found
+
+    def blockers_of(self, cards: Iterable[int]) -> dict[int, list[tuple[int, str, bool]]]:
+        """Of each of `cards`, the cards that block it, archived ones too, in order, each with its state and whether it is archived (a
+        card nothing blocks is left out)."""
+        sql = (
+            "SELECT b.card, c.id, c.state, c.archived_at IS NOT NULL FROM card_block b JOIN cards c ON c.id = b.blocker"
+            " WHERE b.card IN (SELECT value FROM json_each(?)) ORDER BY c.id"
+        )
+        found: dict[int, list[tuple[int, str, bool]]] = {}
+        for r in self._db.execute(sql, (json.dumps(list(cards)),)):
+            found.setdefault(int(r[0]), []).append((int(r[1]), str(r[2]), bool(r[3])))
+        return found
+
+    def blocked_by(self, blockers: Iterable[int]) -> dict[int, list[tuple[int, str, str]]]:
+        """Of each of `blockers`, the cards not archived it blocks, in order, each with its state and its type (a card that blocks none
+        is left out)."""
+        sql = (
+            "SELECT b.blocker, c.id, c.state, c.type FROM card_block b JOIN cards c ON c.id = b.card AND c.archived_at IS NULL"
+            " WHERE b.blocker IN (SELECT value FROM json_each(?)) ORDER BY c.id"
+        )
+        found: dict[int, list[tuple[int, str, str]]] = {}
+        for r in self._db.execute(sql, (json.dumps(list(blockers)),)):
             found.setdefault(int(r[0]), []).append((int(r[1]), str(r[2]), str(r[3])))
         return found
 
@@ -639,6 +674,41 @@ class CardStore:
         followed = self.cards(r["b_id"] for r in rows)
         return [(_card(r), followed[r["b_id"]], _position(r["told"])) for r in rows]
 
+    def block(self, card: int, blocker: int, by_director: bool, at: str) -> str:
+        """The link posed (`posed`), or an agent's made the Director's (`taken`); empty: nothing to change."""
+        sql = "INSERT INTO card_block (card, blocker, by_director, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING"
+        if self._db.execute(sql, (card, blocker, by_director, at)).rowcount > 0:
+            return "posed"
+        sql = "UPDATE card_block SET by_director=1 WHERE card=? AND blocker=? AND ? AND NOT by_director"
+        return "taken" if self._db.execute(sql, (card, blocker, by_director)).rowcount > 0 else ""
+
+    def unblock(self, card: int, blocker: int) -> bool:
+        """The link taken off; False: there was none."""
+        return self._db.execute("DELETE FROM card_block WHERE card=? AND blocker=?", (card, blocker)).rowcount > 0
+
+    def directors_block(self, card: int, blocker: int) -> bool:
+        """Whether the link is there and the Director posed it."""
+        sql = "SELECT 1 FROM card_block WHERE card=? AND blocker=? AND by_director"
+        return self._db.execute(sql, (card, blocker)).fetchone() is not None
+
+    def links(self, card: int) -> tuple[list[tuple[CardEntry, bool]], list[tuple[CardEntry, bool]]]:
+        """The cards that block `card`, and those it blocks, by number, each with whether the Director posed the link."""
+        ends = []
+        for near, far in (("card", "blocker"), ("blocker", "card")):
+            sql = f"SELECT c.*, b.by_director FROM card_block b JOIN cards c ON c.id = b.{far} WHERE b.{near}=? ORDER BY c.id"
+            ends.append([(_card(r), bool(r["by_director"])) for r in self._db.execute(sql, (card,))])
+        return ends[0], ends[1]
+
+    def waits_on(self, card: int, other: int) -> bool:
+        """Whether `card` waits on `other`, directly or through others: a card waits on those that block it, a parent card on its
+        sub-cards. `card` waits on itself."""
+        sql = (
+            "WITH RECURSIVE waited(id) AS (SELECT ?1 UNION SELECT e.blocker FROM waited w JOIN"
+            " (SELECT card, blocker FROM card_block UNION ALL SELECT parent, id FROM cards WHERE parent != 0) e ON e.card = w.id)"
+            " SELECT 1 FROM waited WHERE id = ?2"
+        )
+        return self._db.execute(sql, (card, other)).fetchone() is not None
+
     def paused(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
         """Of `cards`, those put aside by the Director: since when, and why."""
         sql = "SELECT card_id, since, reason FROM card_pause WHERE card_id IN (SELECT value FROM json_each(?))"
@@ -671,6 +741,10 @@ class CardStore:
             self._db.execute(f"DELETE FROM {table} WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
         self._db.execute(
             "DELETE FROM card_follow WHERE follower IN (SELECT value FROM json_each(?)) OR followed IN (SELECT value FROM json_each(?))",
+            (ids, ids),
+        )
+        self._db.execute(
+            "DELETE FROM card_block WHERE card IN (SELECT value FROM json_each(?)) OR blocker IN (SELECT value FROM json_each(?))",
             (ids, ids),
         )
         self._db.execute("DELETE FROM cards WHERE board=?", (board,))

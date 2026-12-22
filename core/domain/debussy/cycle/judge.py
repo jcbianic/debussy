@@ -15,6 +15,8 @@ from debussy.cycle.model import (
     OFF,
     OTHERS,
     SESSION_ONLY,
+    Blocked,
+    Blocker,
     CardType,
     Child,
     ChildrenDecided,
@@ -101,7 +103,7 @@ class Reason:
 
 @dataclass(frozen=True)
 class Hold:
-    """What keeps a gate shut in one hand: `who` holds it (`handler`, `children` or `director`), `what` it takes in words, and for a
+    """What keeps a gate shut in one hand: `who` holds it (`handler`, `children`, `blockers` or `director`), `what` it takes in words, and for a
     deposit the `briefs` of what the artifacts must hold."""
 
     who: str
@@ -112,8 +114,8 @@ class Hold:
 @dataclass(frozen=True)
 class Need:
     """One condition of a state's entry, read without a card (`Cycle.entry`): its `kind` (`artifact`, `decision`, `demanded`, `children`,
-    `tested`), its `label` as the file writes it (an artifact's or a decision's; empty for the other kinds), whose `hand` it is
-    (`director`, `handler`, `children`) and, for `demanded`, the labels of the types the Director may demand (`demandable`). `form`: the
+    `blockers`, `tested`), its `label` as the file writes it (an artifact's or a decision's; empty for the other kinds), whose `hand` it is
+    (`director`, `handler`, `children`, `blockers`) and, for `demanded`, the labels of the types the Director may demand (`demandable`). `form`: the
     form of the artifact an `artifact` takes (`forms`: of each `demandable`, in order), what the console draws as the icon of a piece; `id`, `ids`, `judges` and
     `options` say the file's ids and, for a decision, what it judges and what it offers, which the console writes beside the line of the file that asks them."""
 
@@ -276,6 +278,8 @@ class Cycle:
                 return "toutes ses sous-cartes terminées"
             case ChildrenDecided(decision=x):
                 return f"toutes ses sous-cartes avec une décision verte « {self._label(x)} »"
+            case Blocked(state=x):
+                return f"les cartes qui la bloquent à « {self._state_label(x)} »"
             case Tested():
                 return "des tests verts, mesurés depuis son entrée dans l'état"
 
@@ -290,7 +294,25 @@ class Cycle:
         if isinstance(c, ChildrenDecided):
             lacks = ", ".join(str(n) for n in f._children_undecided(c.decision))
             return f"que toutes ses sous-cartes aient une décision verte « {self._label(c.decision)} » : {lacks} {'ne l' + chr(39) + 'ont pas' if ',' in lacks else 'ne l' + chr(39) + 'a pas'}"
+        if isinstance(c, Blocked):
+            named = self._state_label(c.state)
+            return f"que les cartes qui la bloquent soient à « {named} » : {f._blockers_short_of(c.state)}"
         return self.describe(c)
+
+    def _state_label(self, id: str) -> str:
+        s = self.state(id)
+        return s.label if s else id
+
+    def blockers(self, cards: Sequence[tuple[int, str, bool]]) -> tuple[Blocker, ...]:
+        """The cards that block a card as their board reads them, from each one's number, state and whether it is archived."""
+        ids = [s.id for s in self.states]
+        out = []
+        for n, state, archived in cards:
+            end = self.outcome(state)
+            upto = ids.index(state) + 1 if state in ids else 0
+            reached = ids if end == "success" else [] if end == "failure" else ids[:upto]
+            out.append(Blocker(n, self._state_label(state), tuple(reached), archived or end == "failure"))
+        return tuple(out)
 
     def _label(self, decision: str) -> str:
         """The label of a decision, by its id, in the first type that declares it."""
@@ -424,9 +446,78 @@ class Cycle:
         return any(self._reads_children(s) for s in self._ahead(t, state))
 
     def reunion(self, f: Facts) -> tuple[State, ...]:
-        """The states ahead of the card whose gate is open and whose `when` reads the sub-cards (`ChildrenEnded`, `ChildrenDecided`): what
-        a mother is told when her sub-cards open one (ADR 0069, D7 bis). Read on `gates`, the one reading (ADR 0108, D4)."""
-        return tuple(g.state for g in self.gates(f) if not g.holds and self._reads_children(g.state))
+        """The states ahead of the card whose gate is open and whose `when` reads the cards linked to it: its sub-cards (`ChildrenEnded`,
+        `ChildrenDecided`; ADR 0069, D7 bis), or the cards that block it, when some do (`Blocked`, card 641). Read on `gates`, the one
+        reading (ADR 0108, D4)."""
+        return tuple(
+            g.state
+            for g in self.gates(f)
+            if not g.holds and (self._reads_children(g.state) or (f.blockers and any(isinstance(c, Blocked) for c in g.state.when)))
+        )
+
+    def blocked(self, f: Facts) -> bool:
+        """Whether the gate of the next state of its path is held by its blockers alone, none of them lost: the card waits (card 641)."""
+        t = self.type_of(f)
+        path = [s.id for s in self.states if self.on_path(t, s.id)]
+        if f.state not in path[:-1]:
+            return False
+        after = path[path.index(f.state) + 1]
+        held = next((g.holds for g in self.gates(f) if g.state.id == after), ())
+        return bool(held) and all(h.who == "blockers" for h in held) and not self.lost(f)
+
+    def lost(self, f: Facts) -> tuple[int, ...]:
+        """The cards that block it which a gate ahead of it asks to reach a state they will not: gone before it (card 641)."""
+        asked = {c.state for g in self.gates(f) for c in g.state.when if isinstance(c, Blocked)}
+        return tuple(b.number for b in f.blockers if b.gone and asked.difference(b.reached))
+
+    def waits(self, f: Facts) -> tuple[Blocker, ...]:
+        """The cards that block it and are short of what a state ahead on its path asks of them: what a screen says it waits for (card
+        641). Every later state counts, not only those one step away."""
+        asked = self._blocking(f)
+        return tuple(b for b in f.blockers if asked.difference(b.reached))
+
+    def arrived(self, f: Facts) -> tuple[int, ...]:
+        """The cards blocking it that are where its path asks them to be, at any state of it; on a path that asks nothing of them,
+        those at a success end (card 641)."""
+        asked = self._blocking(f, ahead=False)
+        every = {s.id for s in self.states}
+        return tuple(b.number for b in f.blockers if (asked or every) <= set(b.reached))
+
+    def _frees(self, f: Facts) -> frozenset[str]:
+        """The states the card reaches on the verdicts it awaits alone, in the board's order: from the gate that asks one, up to the
+        next gate of its path that asks another verdict (card 641). So a framing's Go frees nothing a validation still keeps."""
+        t = self.type_of(f)
+        ids = [s.id for s in self.states]
+        verdicts = self.verdicts(t)
+        found: set[str] = set()
+        for x in self.awaited(f):
+            gates = [
+                ids.index(v.state) for v in verdicts if v.decision == x.id and f.state in ids and ids.index(v.state) > ids.index(f.state)
+            ]
+            if not gates:
+                continue
+            gate = min(gates)
+            later = [ids.index(v.state) for v in verdicts if v.decision != x.id and not v.same_as and ids.index(v.state) > gate]
+            found.update(ids[gate : min(later, default=len(ids))])
+        return frozenset(found)
+
+    def unblocks(self, f: Facts, other: Facts, card: int) -> tuple[int, ...] | None:
+        """What the verdict awaited by the card `card` (facts `f`) does to `other`, a card it blocks: None when it frees nothing of it,
+        else the other cards `other` still waits for."""
+        asked = self._blocking(other)
+        mine = next((b for b in other.blockers if b.number == card), None)
+        if mine is None or mine.gone or not (short := asked.difference(mine.reached)) or not short <= self._frees(f):
+            return None
+        return tuple(b.number for b in self.waits(other) if b.number != card)
+
+    def _blocking(self, f: Facts, *, ahead: bool = True) -> set[str]:
+        """The states the `blockers` conditions of the card's path, those `ahead` of it or all, ask of the cards that block it."""
+        t = self.type_of(f)
+        ids = [s.id for s in self.states]
+        after = self.states[ids.index(f.state) + 1 :] if f.state in ids else ()
+        if not ahead:
+            after = self.states
+        return {c.state for s in after if self.on_path(t, s.id) for c in s.when if isinstance(c, Blocked)}
 
     def entry(self, state: str) -> tuple[Need, ...]:
         """What it takes to enter `state`, one `Need` per condition, in the file's words and without a card (none for an unknown
@@ -467,6 +558,8 @@ class Cycle:
                     )
                 case ChildrenEnded() | ChildrenDecided():
                     return Need("children", "", self._hand(c))
+                case Blocked(state=x):
+                    return Need("blockers", self._state_label(x), self._hand(c), id=x)
                 case Tested():
                     return Need("tested", "", self._hand(c))
 
@@ -529,6 +622,8 @@ class Cycle:
                 return "director"
             case ChildrenEnded() | ChildrenDecided():
                 return "children"
+            case Blocked():
+                return "blockers"
             case _:
                 return "handler"
 
@@ -555,6 +650,8 @@ class Cycle:
                 if any(r.who == DIRECTOR_ONLY for r in why):
                     return Hold(self._hand(c), ", ".join(r.what for r in why if r.who == DIRECTOR_ONLY))
                 return Hold("handler", ", ".join(r.what for r in why), briefs)
+            case Blocked(state=named):
+                return Hold(self._hand(c), f"attend {f._blockers_short_of(named)}")
             case Tested():
                 return Hold(self._hand(c), self.describe(c))
             case _:

@@ -25,6 +25,9 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   outcome: "",
   out: 0,
   follows: [],
+  blockers: [],
+  unblocks: [],
+  arrived: 0,
   title_provisional: false,
   ...more,
 });
@@ -721,4 +724,46 @@ test("640:C9 once the scroll is over, a tile it left off screen is brought back 
   assert.equal(scrolled.length, times);
   lit.value = 0;
   await nextTick();
+});
+
+const waited = (id: number, state: string, tone: PlacedCard["blockers"][number]["tone"]) => ({ id, state, tone });
+const pills = (el: Element | null) => [...(el?.querySelectorAll(".dep") ?? [])].map((d) => [text(d), d.getAttribute("data-tone"), d.getAttribute("href")]);
+
+test("641:C9 a card that waits for others says so: its Go, each card it waits for with its state and tone, linked to it, and how many arrived", async () => {
+  const p = placed({ word: "blocked", handler: "id-12" }, { blockers: [waited(9, "À valider", "director"), waited(10, "Cadrage", "blocked")], arrived: 1 });
+  const { find } = await mount(CardTile, props(p));
+  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["En attente", "depuis 12 min"]);
+  const line = find("[data-test=board-card-waits]")!;
+  assert.equal(text(line.querySelector(".cardtile__go")), "Go");
+  assert.deepEqual(pills(line), [["9À valider", "director", "/boards/self/cards/9"], ["10Cadrage", "blocked", "/boards/self/cards/10"]]);
+  assert.equal(text(line.querySelector("[data-test=board-card-arrived]")), "1/3");
+  assert.equal(find("[data-test=board-relaunch]"), null);
+});
+
+test("641:C9 a card at work does not say it waits, unless a card it waits for will not arrive", async () => {
+  const running = await mount(CardTile, props(placed({ word: "running" }, { blockers: [waited(9, "Cadrage", "working")] })));
+  assert.equal(running.find("[data-test=board-card-waits]"), null);
+  const lost = await mount(CardTile, props(placed({ word: "asks" }, { blockers: [waited(9, "Fermée", "failed")] })));
+  assert.deepEqual(pills(lost.find("[data-test=board-card-waits]")), [["9Fermée", "failed", "/boards/self/cards/9"]]);
+  assert.equal(lost.find("[data-test=board-card-waits] .cardtile__go"), null);
+});
+
+test("641:C9 a folded card that waits says by a lock the first card it waits for, and how many more", async () => {
+  const p = placed({ word: "blocked" }, { blockers: [waited(9, "Cadrage", "blocked"), waited(10, "Plan", "blocked")] });
+  const { find } = await mount(CardTile, props(p, { folded: true }));
+  const sign = find("[data-test=board-card-signals] [data-test=board-card-waits]")!;
+  assert.equal(text(sign), "9 +1");
+  assert.equal(sign.getAttribute("title"), "Attend 9 (Cadrage), 10 (Plan)");
+  const lost = await mount(CardTile, props(placed({ word: "idle" }, { blockers: [waited(9, "Fermée", "failed")] }), { folded: true }));
+  assert.ok(lost.find('[data-test=board-card-signals] [aria-label="À l\'arrêt"]'), "it keeps its own state beside the lock");
+});
+
+test("641:C9 a card that awaits its verdict says what it frees, dashed with a lock for a card that waits for another too", async () => {
+  const p = placed({ word: "awaits" }, { awaited: [FRAMING], unblocks: [{ id: 10, still: [] }, { id: 21, still: [10] }] });
+  const { find } = await mount(CardTile, props(p));
+  const line = find("[data-test=board-card-frees]")!;
+  assert.match(text(line)!, /^Débloque/);
+  assert.equal(line.getAttribute("title"), "débloque 10 ; 21 attend aussi 10");
+  assert.deepEqual(pills(line), [["10", null, "/boards/self/cards/10"], ["21", null, "/boards/self/cards/21"]]);
+  assert.deepEqual([...line.querySelectorAll(".dep")].map((d) => [d.hasAttribute("data-partial"), d.childElementCount > 1]), [[false, false], [true, true]]);
 });

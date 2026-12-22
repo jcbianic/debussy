@@ -5,7 +5,7 @@ import type { BoardFlow, WorkflowState } from "../../utils/boards";
 const props = defineProps<{ flow: BoardFlow; state: WorkflowState; type: string; lit: string; compact: boolean; director: Voice }>();
 const { t } = useI18n();
 const HOLD = { w: FLOW_BOX.w, h: FLOW_BOX.h, step: 21, disc: 9.5, face: 17 };
-const pieceTip = (p: ReturnType<typeof flowPieces>[number]) => (p.kind === "demand" ? t("board.flow.piece.demand", { label: p.label }) : p.kind === "children" ? t("board.flow.piece.by.children", { label: t("board.flow.piece.children") }) : p.kind === "tested" ? t("board.flow.piece.tested") : t("board.flow.piece.by.handler", { label: p.label }));
+const pieceTip = (p: ReturnType<typeof flowPieces>[number]) => (p.kind === "demand" ? t("board.flow.piece.demand", { label: p.label }) : p.kind === "children" ? t("board.flow.piece.by.children", { label: t("board.flow.piece.children") }) : p.kind === "blockers" ? t("board.flow.piece.blockers", { label: p.label }) : p.kind === "tested" ? t("board.flow.piece.tested") : t("board.flow.piece.by.handler", { label: p.label }));
 const people = computed(() => flowWho(props.state));
 const shown = computed(() => {
   const max = props.compact ? 1 : 3;
@@ -29,7 +29,7 @@ const exit = computed(() => {
         x += w + 4;
       }
       for (const p of given) {
-        pieces.push({ ...p, i: i++, x: x + HOLD.disc, opens: to.id, tip: pieceTip(p), icon: p.kind === "children" ? "layers" : p.kind === "tested" ? "checks" : formIcon(p.form) });
+        pieces.push({ ...p, i: i++, x: x + HOLD.disc, opens: to.id, tip: pieceTip(p), icon: p.kind === "children" ? "layers" : p.kind === "blockers" ? "lock" : p.kind === "tested" ? "checks" : formIcon(p.form) });
         x += step;
       }
     }

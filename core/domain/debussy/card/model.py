@@ -66,6 +66,7 @@ type EntryKind = Literal[
     "staged",
     "branch",
     "follow",
+    "block",
     "walk",
     "publish",
     "told",
@@ -84,6 +85,7 @@ LIFE: tuple[EntryKind, ...] = (
     "recap",
     "pruned",
     "follow",
+    "block",
     "walk",  # the Director's reading of a walkthrough's step, not an intervention
 )  # lines of its life, not of its work: no intervention
 
@@ -221,12 +223,12 @@ def counts_for(director: str, caller: Caller) -> bool:
     return not (is_director(caller) and caller.ref) or director in (caller.ref, "")
 
 
-def own_card(home: int, card: int, kin: tuple[int, int] | None = None) -> None:
+def own_card(home: int, card: int, kin: tuple[int, int] | None = None, linked: bool = False) -> None:
     """A session whose home is the card `home` writes on that card alone (`home` 0: it belongs to no card, so nothing holds it); any other
     is refused. A message alone (`kin` given: the parent cards of `home` and of `card`, 0 for none) also passes between a parent card and
-    its sub-cards, either way, never between sisters: those go through their parent card (ADR 0109). Declared, never proven (ADR 0018):
-    it guards against a mistake, not against a session that means to leave its card."""
-    if not home or home == card:
+    its sub-cards, either way, never between sisters: those go through their parent card (ADR 0109); and between two cards directly linked
+    (`linked`: one blocks the other, sisters or not; card 641). Declared, never proven (ADR 0018): it guards against a mistake, not against a session that means to leave its card."""
+    if not home or home == card or linked:
         return
     if kin is not None:
         mine, theirs = kin
@@ -1052,9 +1054,9 @@ TARGET_PROOF: dict[str, TargetKind] = {"cost": "target-cost", "lead": "target-le
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`; None: a card told it waits is told its turn, no
     more told it waits) under its `kind`: `line`, `wake`, `children` (the mother's `state_at` and the states of the gates open that read her
-    sub-cards). The task stewards' proofs (`watch`, `target-*`) are Board's (card 410, T3)."""
+    sub-cards), `lost` (the numbers of the blockers said lost). The task stewards' proofs (`watch`, `target-*`) are Board's (card 410, T3)."""
 
-    kind: Literal["line", "wake", "children", "owed", "follow"]
+    kind: Literal["line", "wake", "children", "lost", "owed", "follow"]
     key: tuple[str, ...] | None
 
 
@@ -1231,20 +1233,24 @@ def reunited(
     told: Mapping[int, tuple[str, ...]],
     aside: Iterable[int],
 ) -> list[Summons]:
-    """What each parent card alive is told, once, when a gate that reads its sub-cards opens (ADR 0069, D7 bis): to its handler, the data
-    and where to read it, no verdict. `mothers`: each with the gates open now that read them (`CycleRules.reunion`: state, label, what
-    it asks); one message per mother names them all, keyed by (`state_at`, the states sorted), so a gate that shuts and opens again in the
-    same entry tells nothing again; `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
+    """What each parent or blocked card alive is told, once, when a gate that reads its linked cards opens (ADR 0069, D7 bis; card 641): to
+    its handler, the data and where to read it, no verdict. `mothers`: each with the gates open now that read them (`CycleRules.reunion`:
+    state, label, what it asks); one message per card names those not told yet, the proof (`state_at`, each state told with its `_opened` mark, sorted) keeping every
+    one, so a gate is told once in an entry; `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
     once it resumes)."""
     away = set(aside)
     out: list[Summons] = []
     for mother, gates in sorted(mothers, key=lambda m: m[0].id):
         if not gates or mother.id in away:
             continue
-        ordered = sorted(gates)
-        key = (mother.state_at, *(g[0] for g in ordered))
-        if told.get(mother.id) == key:
+        before = told.get(mother.id, ())
+        said = before[1:] if before[:1] == (mother.state_at,) else ()
+        # each gate once per entry, whatever else opens or stops being news: so a blocker reopened, then back, wakes nobody again
+        # (accepted limit, card 641); a link posed since marks the gate anew (`Cards._opened`)
+        ordered = sorted(g for g in gates if g[0] not in said)
+        if not ordered:
             continue
+        key = (mother.state_at, *sorted({*said, *(g[0] for g in ordered)}))
         names = " et ".join(f"« {label} »" for _, label, _ in ordered)
         one = len(ordered) == 1
         what = ordered[0][2] if one else " ; ".join(f"« {label} » : {what}" for _, label, what in ordered)
@@ -1254,6 +1260,40 @@ def reunited(
         )
         out.append(Summons(mother, text, Proof("children", key)))
     return out
+
+
+def orphaned(cards: Sequence[tuple[CardEntry, Sequence[int]]], said: Mapping[int, tuple[str, ...]], aside: Iterable[int]) -> list[Summons]:
+    """What each blocked card alive is told when a card that blocks it will not arrive (card 641), once per blocker: the proof keeps every
+    one ever said. `cards`: each with those lost now (`CycleRules.lost`); `aside`: told nothing, as in `reunited`."""
+    away = set(aside)
+    out: list[Summons] = []
+    for card, lost in sorted(cards, key=lambda m: m[0].id):
+        known = said.get(card.id, ())
+        new = [str(n) for n in lost if str(n) not in known]
+        if not new or card.id in away:
+            continue
+        who = f"la carte {new[0]} qui la bloque est fermée ou archivée, elle n'arrivera pas"
+        if len(new) > 1:
+            who = f"les cartes {', '.join(new)} qui la bloquent sont fermées ou archivées, elles n'arriveront pas"
+        text = f"Carte {card.id} « {card.title} » : {who}. Relis-la : `debussy card show --id {card.id}`."
+        out.append(Summons(card, text, Proof("lost", (*known, *new))))
+    return out
+
+
+def arrived_since(own: Iterable[Entry], theirs: Iterable[Sequence[Entry]], lifts: Callable[[str], bool]) -> bool:
+    """Whether the cards that block a card opened its gate (card 641): one of them arrived after the card's last own line, `own`. `theirs`:
+    the `state` lines of each, in order; it arrived at the first of the last run of states that `lifts`. So a Go given, or a link taken off,
+    once they had arrived tells nothing."""
+    last = max((e.id or 0 for e in own), default=0)
+    for lines in theirs:
+        arrived = 0
+        for e in reversed(lines):
+            if not lifts(e.text):
+                break
+            arrived = e.id or 0
+        if arrived > last:
+            return True
+    return False
 
 
 def owed_key(c: CardEntry, pieces: Sequence[tuple[str, str, int]]) -> tuple[str, ...]:

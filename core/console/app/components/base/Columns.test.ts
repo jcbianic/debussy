@@ -13,7 +13,7 @@ const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled:
 const placed = (id: number, at: string, awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   held: [],
   card: { tuning: null, pull: "", pull_url: "", id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", board_name: "Flux", brief: "", brief_files: [], learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", requester: "director", director: "", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
-  activity: { ...quiet, ...activity }, awaited, waiting: [], answered: [], outcome: "", out: 0, follows: [], title_provisional: false,
+  activity: { ...quiet, ...activity }, awaited, waiting: [], answered: [], outcome: "", out: 0, follows: [], blockers: [], unblocks: [], arrived: 0, title_provisional: false,
 });
 const COLUMNS: CardColumn[] = [
   { id: "todo", label: "À faire", count: 1, groups: [], drain: true, states: [
@@ -600,4 +600,23 @@ test("heads born while the cells are already scrolled start at their offset", as
   Object.defineProperty(find(".columns")!, "scrollLeft", { value: 40, configurable: true });
   await set({ lanes: LANES });
   assert.equal((find(".columns__track") as HTMLElement).style.transform, "translateX(-40px)");
+});
+
+const one = (cards: PlacedCard[]): CardColumn[] => [{ id: "todo", label: "À faire", count: cards.length, groups: [], drain: false, states: [
+  { state: "todo", label: "À faire", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards },
+] }];
+const titles = (els: Element[]) => els.map((e) => text(e.querySelector(".cardtile__title")));
+
+test("641:C9 a card whose blockers all wait too is folded on one line, after those that move", async () => {
+  const far = { ...placed(1, "todo", [], { word: "blocked" }), blockers: [{ id: 2, state: "À faire", tone: "blocked" as const }] };
+  const near = { ...placed(2, "todo", [], { word: "blocked" }), blockers: [{ id: 3, state: "Travail", tone: "working" as const }] };
+  const { findAll } = await mount(Columns, props({ columns: one([far, near]) }));
+  assert.deepEqual(titles(findAll("[data-test=board-card]")), ["Carte 2", "Carte 1"]);
+  assert.deepEqual(findAll("[data-test=board-card]").map((c) => c.hasAttribute("data-folded")), [false, true]);
+});
+
+test("641:C9 among the pinned cards, when a verdict frees others, they stand in the order the brick lists what is owed", async () => {
+  const frees = { ...placed(2, "todo", [], { word: "awaits" }), unblocks: [{ id: 9, still: [] }] };
+  const { findAll } = await mount(Columns, props({ columns: one([placed(1, "todo", [], { word: "awaits" }), frees]), owed: [2, 1] }));
+  assert.deepEqual(titles(findAll("[data-test=board-pinned] [data-test=board-card]")), ["Carte 2", "Carte 1"]);
 });

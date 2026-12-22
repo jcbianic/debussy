@@ -108,12 +108,16 @@ class CycleRules:
             for g in self._cycle.gates(facts)
         ]
 
-    def reunion(self, facts: d.Facts) -> list[tuple[str, str, str]]:
-        """The gates open now that read the sub-cards (`judge.Cycle.reunion`), each as its state, its label and what it asks of them."""
-        return [
-            (s.id, s.label, " et ".join(self._cycle.describe(c) for c in s.when if isinstance(c, d.ChildrenEnded | d.ChildrenDecided)))
-            for s in self._cycle.reunion(facts)
-        ]
+    def reunion(self, facts: d.Facts) -> list[tuple[str, str, str, tuple[str, ...]]]:
+        """The gates open now that read the linked cards (`judge.Cycle.reunion`), each as its state, its label, what it asks of them and,
+        for a gate that reads no sub-card, the states it asks of the cards that block the card."""
+        found = []
+        for s in self._cycle.reunion(facts):
+            kids = [c for c in s.when if isinstance(c, d.ChildrenEnded | d.ChildrenDecided)]
+            blocked = [c for c in s.when if isinstance(c, d.Blocked) and facts.blockers]
+            what = " et ".join(self._cycle.describe(c) for c in s.when if c in kids or c in blocked)
+            found.append((s.id, s.label, what, () if kids else tuple(c.state for c in blocked)))
+        return found
 
     def clamp(self, facts: d.Facts) -> str:
         """The state a mother is brought back to when she stands outside the bounds of her sub-cards at work (`judge.Cycle._clamp`, card
@@ -202,6 +206,8 @@ class CycleRules:
             now=now,
             told=told,
         )
+        if doing.word == "idle" and self._cycle.blocked(facts):
+            doing = replace(doing, word="blocked")
         who, what, since = self._waits(doing.word, facts, awaited, asked, opened, session, works)
         doing = replace(doing, waits_for=who, waits_on=what, waits_at=since)
         watch = self._watch
@@ -370,6 +376,26 @@ class CycleRules:
     def children(self, kids: Sequence[tuple[int, d.Facts]]) -> tuple[d.Child, ...]:
         """The sub-cards as their parent's board reads them, from each one's number and facts (`judge.Cycle.children`)."""
         return self._cycle.children(kids)
+
+    def lost(self, facts: d.Facts) -> tuple[int, ...]:
+        """The cards that block it and will not arrive (`judge.Cycle.lost`)."""
+        return self._cycle.lost(facts)
+
+    def waits(self, facts: d.Facts) -> tuple[d.Blocker, ...]:
+        """The cards it waits for (`judge.Cycle.waits`)."""
+        return self._cycle.waits(facts)
+
+    def arrived(self, facts: d.Facts) -> tuple[int, ...]:
+        """The cards blocking it that are where it asks them to be (`judge.Cycle.arrived`)."""
+        return self._cycle.arrived(facts)
+
+    def unblocks(self, facts: d.Facts, other: d.Facts, card: int) -> tuple[int, ...] | None:
+        """What the verdict `card` awaits frees of a card it blocks (`judge.Cycle.unblocks`)."""
+        return self._cycle.unblocks(facts, other, card)
+
+    def blockers(self, cards: Sequence[tuple[int, str, bool]]) -> tuple[d.Blocker, ...]:
+        """The cards that block a card as their board reads them, from each one's number, state and whether it is archived."""
+        return self._cycle.blockers(cards)
 
     def post(self, type: str = "") -> str:
         """What a person reads of the post of the handler of a type of the board ("" its first) (`judge.Cycle.post`)."""

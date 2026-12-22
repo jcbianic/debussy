@@ -528,7 +528,7 @@ _Avoid_: Guard, rule, gate (the whole entry)
 
 **Gate**:
 The entry of a board's state: its conditions, read on a card's facts. It is **open** when all hold, else **held** by the handler (an
-artifact to deposit), the sub-cards (still at work) or the Director (a verdict, answers). French: *gate*.
+artifact to deposit), the sub-cards (still at work), other cards (those that block it, not yet where the board asks) or the Director (a verdict, answers). French: *gate*.
 _Avoid_: Barrier (a session's), guard, transition
 
 **Verdict**:
@@ -634,7 +634,7 @@ _Avoid_: Delay, blocked
 
 **Activity**:
 What a card is doing now, in one word the core computes and never keeps (*running*, *queued*, *asks*, *awaits*, *handed*, *failed*,
-*idle*, *paused*, *done*…); it is not a state. The cards that ask or await make the « À vous ». French: *activité*.
+*idle*, *blocked*, *paused*, *done*…); it is not a state. The cards that ask or await make the « À vous ». French: *activité*.
 _Avoid_: Status, state, health
 
 **Progress**:
@@ -675,7 +675,7 @@ Who worked on a card, with whom, and what they said to each other: its parties (
 _Avoid_: Graph, network
 
 **Own card**:
-The card a session belongs to, through its chain of owners: a session writes on its own card alone (ADR 0047), but for `tell` between a parent card and its sub-cards (ADR 0109). French: *carte propre*.
+The card a session belongs to, through its chain of owners: a session writes on its own card alone (ADR 0047), but for `tell` between a parent card and its sub-cards (ADR 0109) or two linked cards (card 641). French: *carte propre*.
 _Avoid_: Permission, scope, sandbox
 
 **Parent card**:
@@ -885,8 +885,7 @@ progress is counted in intakes. It is not a parent card. French: *feature*, *des
 _Avoid_: Epic, theme, parent card, project
 
 **Dependency**:
-An intake **blocked by** another, which may not be armed until its blocker ended in success: it holds the arming only, never a born
-card, and closes no cycle. French: *dépendance*, *bloquée par*.
+An intake, or a card, **blocked by** another, never in a loop. An intake is not armed until its blocker ended in success, which touches no born card; a card declares its blockers, all of its board (ADR 0124). French: *dépendance*, *bloquée par*.
 _Avoid_: Link, prerequisite, relation (a card's)
 
 **Frontier**:
