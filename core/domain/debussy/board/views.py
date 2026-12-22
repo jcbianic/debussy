@@ -321,20 +321,20 @@ class IssueGroups(View):
 
 
 class SetLot(BaseModel):
-    """A lot of a board, set (card 568): its `name`, and what changes: its `goal` (none said: kept), its state (`landed` true lands it, false
-    reopens it; none said: kept). A new lot is born open. Landing or reopening is the Director's alone."""
+    """A lot of a board, set (card 568): its `name`, and what changes: its `goal` (none said: kept), its `state` (`landed` or `abandoned`
+    closes it, `open` reopens it; none said: kept). A new lot is born open. Saying a state is the Director's alone."""
 
     name: str = Field(min_length=1)
     goal: str | None = None
-    landed: bool | None = None
+    state: d.LotState | None = None
 
 
 class LotView(View):
-    """A lot of a board: its name, its goal, its state (`open` or `landed`) and how many cards it carries."""
+    """A lot of a board: its name, its goal, its state (`open`, `landed` or `abandoned`) and how many cards it carries."""
 
     name: str
     goal: str
-    state: str
+    state: d.LotState
     cards: int = 0  # counted by `get` and by the verbs that answer `Lots`: 0 is « empty » there; in the list of boards and in `Boards.lots` it is « not counted »: never read 0 as empty from those
 
 
@@ -661,13 +661,12 @@ class Recruit(View):
 
 
 class LotTalk(View):
-    """The conversations the Director holds with the steward of one lot (card 598, ADR 0123 D7): the lot's, archived ones too (the newest first), the agent of the board's post and its name (empty: the board has none), and whether the
-    lot landed (its conversations are read, no longer written to, until the lot is reopened): said by the brick, the console only shows it."""
+    """The conversations the Director holds with the steward of one lot (card 598, ADR 0123 D7): the lot's, archived ones too (the newest first), the agent of the board's post and its name (empty: the board has none). Those of a lot that is not
+    open are read, no longer written to, until it is reopened: the lot's state says it."""
 
     conversations: list[AssignmentView] = []
     steward: str = ""
     steward_name: str = ""
-    landed: bool = False
 
 
 class Talks(View):

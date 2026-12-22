@@ -16,8 +16,8 @@ let lots: L[] = [];
 const serve = (initial: L[]) => {
   lots = initial;
   gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots }, clones: [] }));
-  gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { name: string; goal?: string; landed?: boolean } }) => {
-    lots = lots.map((l) => (l.name === body.name ? { ...l, ...(body.goal !== undefined ? { goal: body.goal } : {}), ...(body.landed !== undefined ? { state: body.landed ? "landed" : "open" } : {}) } : l));
+  gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { name: string; goal?: string; state?: "open" | "landed" } }) => {
+    lots = lots.map((l) => (l.name === body.name ? { ...l, ...(body.goal !== undefined ? { goal: body.goal } : {}), ...(body.state !== undefined ? { state: body.state } : {}) } : l));
     return { board: "flux", lots };
   });
 };
@@ -33,7 +33,7 @@ test("598:C3 it shows the name, the goal, the state and the number of cards of t
   assert.match(text(find("[data-test=lot-state]")), /ouvert/i);
 });
 
-test("598:C3 landing asks first; confirmed it sends PUT {name, landed: true} and the head reads landed", async () => {
+test("598:C3 landing asks first; confirmed it sends PUT {name, state: 'landed'} and the head reads landed", async () => {
   serve([lot("1.9.0")]);
   const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
   await settle();
@@ -42,19 +42,19 @@ test("598:C3 landing asks first; confirmed it sends PUT {name, landed: true} and
   assert.ok(find("[data-test=lot-land-confirm]"));
   await click(find, "lot-land-confirm");
   await settle();
-  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", landed: true }]);
+  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", state: "landed" }]);
   assert.match(text(find("[data-test=lot-state]")), /atterri/i);
   assert.equal(find("[data-test=lot-land-confirm]"), null);
 });
 
-test("598:C3 a landed lot is reopened by one click: PUT {name, landed: false}", async () => {
+test("598:C3 a landed lot is reopened by one click: PUT {name, state: 'open'}", async () => {
   serve([lot("1.8.0", "landed")]);
   const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.8.0" });
   await settle();
   assert.equal(find("[data-test=lot-land]"), null);
   await click(find, "lot-reopen");
   await settle();
-  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.8.0", landed: false }]);
+  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.8.0", state: "open" }]);
   assert.match(text(find("[data-test=lot-state]")), /ouvert/i);
 });
 
@@ -123,8 +123,8 @@ test("598:R6 a goal refused keeps the field open with the typed text", async () 
 test("635:C1 the head counts the lot's open conversations, and those that wait, in a link to the panel; with none there is no link", async () => {
   const conv = (archived: boolean, awaits: boolean) => ({ key: `${archived}${awaits}`, name: "a", archived, current: { awaits } });
   serve([lot("1.9.0"), lot("2.0.0")]);
-  gateway.on("GET /api/boards/flux/lots/1.9.0/conversations", { conversations: [conv(false, true), conv(false, false), conv(true, true)], steward: "satie", steward_name: "Satie", landed: false });
-  gateway.on("GET /api/boards/flux/lots/2.0.0/conversations", { conversations: [], steward: "satie", steward_name: "Satie", landed: false });
+  gateway.on("GET /api/boards/flux/lots/1.9.0/conversations", { conversations: [conv(false, true), conv(false, false), conv(true, true)], steward: "satie", steward_name: "Satie" });
+  gateway.on("GET /api/boards/flux/lots/2.0.0/conversations", { conversations: [], steward: "satie", steward_name: "Satie" });
   const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
   await settle();
   const link = find("[data-test=lot-talks]")!;

@@ -40,7 +40,7 @@ test("568:C5 « Atterrir » sends the name with landed, then reads again", async
   await settle();
   (find("[data-test=board-lot-land]") as HTMLButtonElement).click();
   await settle();
-  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", landed: true }]);
+  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", state: "landed" }]);
   assert.equal(find("[data-test=board-lot-land]"), null);
 });
 

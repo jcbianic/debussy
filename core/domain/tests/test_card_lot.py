@@ -8,7 +8,7 @@ import pytest
 from debussy.board import SetLot
 from debussy.card import Change, NewCard
 from debussy.card import model as d
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
 
@@ -38,7 +38,7 @@ def lots(world):
     world.cards.create(NewCard(title="Trois", board="other"))
     world.boards.lot("lots", SetLot(name="1.9.0", goal="Met en avant les exercices"))
     world.boards.lot("lots", SetLot(name="1.8.0"))
-    world.boards.lot("lots", SetLot(name="1.8.0", landed=True))
+    world.boards.lot("lots", SetLot(name="1.8.0", state="landed"))
     world.boards.lot("other", SetLot(name="2.0.0"))
     return world
 
@@ -55,6 +55,26 @@ def test_a_card_takes_an_open_lot_of_its_board(lots):
     assert lots.boards.get("lots").board.lots[0].cards == 1
 
 
+@pytest.mark.proves("647:C6", "647:C8")
+def test_an_abandoned_lot_keeps_its_cards_takes_no_other_and_gives_them_back(lots):
+    for title in ("Livrée", "Archivée"):
+        lots.cards.create(NewCard(title=title, board="lots"))
+    for id in ("1", "4", "5"):
+        lots.cards.set(id, Change.lotted("1.9.0"))
+    lots.cards.set("4", Change.to_state("done"), DIRECTOR)
+    lots.cards.set("5", Change.archived(), DIRECTOR)
+
+    def carried():
+        return {id: lots.cards.get(id).card.lot for id in ("1", "4", "5")}
+
+    was = carried()
+    lots.boards.lot("lots", SetLot(name="1.9.0", state="abandoned"))
+    assert carried() == was == {"1": "1.9.0", "4": "1.9.0", "5": "1.9.0"}
+    assert refusal(lambda: lots.cards.set("2", Change.lotted("1.9.0"))) == (Kind.REFUSED, "LOT_NOT_OPEN")
+    lots.boards.lot("lots", SetLot(name="1.9.0", state="open"))
+    assert carried() == was
+
+
 @pytest.mark.proves("636:C2", "636:C6")
 def test_the_lots_a_card_is_offered_read_by_version_and_the_others_keep_their_goal_and_cards(lots):
     lots.cards.set("1", Change.lotted("1.9.0"))
@@ -68,7 +88,7 @@ def test_the_lots_a_card_is_offered_read_by_version_and_the_others_keep_their_go
 def test_an_unknown_lot_another_board_s_or_a_landed_one_is_refused(lots):
     assert refusal(lambda: lots.cards.set("1", Change.lotted("1.7.0"))) == (Kind.INVALID, "LOT")
     assert refusal(lambda: lots.cards.set("1", Change.lotted("2.0.0"))) == (Kind.INVALID, "LOT")
-    assert refusal(lambda: lots.cards.set("1", Change.lotted("1.8.0"))) == (Kind.REFUSED, "LANDED")
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("1.8.0"))) == (Kind.REFUSED, "LOT_NOT_OPEN")
     assert refusal(lambda: lots.cards.set("1", Change.lotted("x" * 41)))[1] == "TEXT"
     assert lots.cards.get("1").card.lot == ""
 
@@ -148,7 +168,7 @@ def test_a_card_cannot_take_a_lot_while_it_is_being_counted_for_removal(lots, mo
 
     monkeypatch.setattr(reads, "lotted", counting)
     assert lots.boards.unlot("lots", "1.9.0").lots[0].name == "1.8.0"
-    assert seen == [(Kind.REFUSED, "LANDED")]
+    assert seen == [(Kind.REFUSED, "LOT_NOT_OPEN")]
     assert lots.cards.get("1").card.lot == ""
     lots.boards.lot("lots", SetLot(name="2.1.0"))
     lots.cards.set("2", Change.lotted("2.1.0"))

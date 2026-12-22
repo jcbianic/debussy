@@ -2235,7 +2235,7 @@ def test_lot_carries_a_card_and_show_list_and_the_board_say_it(world, cli):
 def test_lot_unknown_is_exit_2_and_landed_is_exit_3(world, cli):
     world.board("build", "self")
     world.cards.create(NewCard(title="Une", board="self"))
-    cli("board", "lot", "--id", "self", "--name", "1.8.0", "--landed")
+    cli("board", "lot", "--id", "self", "--name", "1.8.0", "--abandoned")
     assert cli("card", "lot", "--id", "1", "--to", "9.9.9").exit_code == 2
     assert cli("card", "lot", "--id", "1", "--to", "1.8.0").exit_code == 3
 

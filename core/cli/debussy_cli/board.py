@@ -34,7 +34,7 @@
     debussy board tell --id ID [--lot L] [--conversation N | --new] (--prompt-file F | TEXT…)
         say TEXT to the board's steward, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born;
         with --lot, to the steward of that lot (card 598): the agent of `[lots] steward`, in one of the lot's conversations (--new,
-        --conversation: card 635); exit 1 for a lot the board has not or a conversation the lot has not, exit 3 for a board with no such post (NO_LOT_STEWARD) or a lot that landed
+        --conversation: card 635); exit 1 for a lot the board has not or a conversation the lot has not, exit 3 for a board with no such post (NO_LOT_STEWARD) or a lot that is not open (LOT_NOT_OPEN)
     debussy board designate --id ID [--path PATH] [--repository RID] [--json]
         the path of the clone of the board's repository (--repository: its id in the board; default: the default one) on this machine,
         absolute; without --path, none: Debussy's, in the instance's runtime
@@ -77,10 +77,10 @@
         filters (assignee: @me by default, "" for anyone); this machine's, kept by the ledger, never in the board's file
     debussy board ungroup --id ID --group G [--json]
         one of the board's issue groups removed
-    debussy board lot --id ID --name N [--goal TEXT] [--landed | --open] [--json]
+    debussy board lot --id ID --name N [--goal TEXT] [--landed | --abandoned | --open] [--json]
         one of the board's lots set (card 568): a release target the board declares, by its name (40 characters at most, unique once
-        folded: case and accents ignored) and its goal (600 at most; left out, kept). A new lot is born open. --landed lands it, --open
-        reopens it: the Director's alone (exit 3 for a session). Kept by the ledger, never in the board's file
+        folded: case and accents ignored) and its goal (600 at most; left out, kept). A new lot is born open. --landed lands it, --abandoned
+        gives it up, --open reopens it, its cards staying on it: the Director's alone (exit 3 for a session; exit 2 for two of them). Kept by the ledger, never in the board's file
     debussy board unlot --id ID --name N [--json]
         one of the board's lots removed (exit 1 when it has none, exit 3 when it carries a card, an archived one too)
     debussy board sync
@@ -886,13 +886,15 @@ def lot(
     name: Annotated[str, typer.Option(help="The lot's name, 40 characters at most (e.g. 1.9.0).")] = "",
     goal: Annotated[str | None, typer.Option(help="What the lot is for, 600 characters at most (default: kept).")] = None,
     landed: Annotated[bool, typer.Option("--landed", help="Land the lot: the Director's alone.")] = False,
-    reopen: Annotated[bool, typer.Option("--open", help="Reopen a landed lot: the Director's alone.")] = False,
+    abandoned: Annotated[bool, typer.Option("--abandoned", help="Abandon the lot, its cards kept: the Director's alone.")] = False,
+    reopen: Annotated[bool, typer.Option("--open", help="Reopen a landed or abandoned lot: the Director's alone.")] = False,
     as_json: Json = False,
 ) -> None:
-    """Set one of a board's lots: a new one, its goal, or its landing."""
-    if landed and reopen:
-        raise invalid("STATE", "--landed or --open, not both")
-    req = SetLot.model_validate({"name": name, "goal": goal, "landed": True if landed else False if reopen else None})
+    """Set one of a board's lots: a new one, its goal, or its state."""
+    states = [s for s, said in (("landed", landed), ("abandoned", abandoned), ("open", reopen)) if said]
+    if len(states) > 1:
+        raise invalid("STATE", "one of --landed, --abandoned or --open")
+    req = SetLot.model_validate({"name": name, "goal": goal, "state": next(iter(states), None)})
     debussy = wiring.debussy()
     output(debussy.boards.lot(_needed(id), req, caller_of(debussy)), as_json, lots_text)
 

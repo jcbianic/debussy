@@ -477,7 +477,7 @@ def test_a_card_takes_a_lot_of_its_board_through_its_route_and_the_refusals_have
     client.post("/cards", json={"title": "Idée", "board": "self"})
     client.put("/boards/self/lots", json={"name": "1.9.0", "goal": "Mise en avant"})
     client.put("/boards/self/lots", json={"name": "1.7.1", "goal": "Passé"})
-    client.put("/boards/self/lots", json={"name": "1.7.1", "landed": True})
+    client.put("/boards/self/lots", json={"name": "1.7.1", "state": "abandoned"})
     got = client.post("/cards/1/lot", json={"to": "1.9.0"})
     assert got.status_code == 200 and got.json()["lot"] == "1.9.0"
     assert client.get("/cards/1").json()["lot"] == {"name": "1.9.0", "goal": "Mise en avant", "state": "open"}

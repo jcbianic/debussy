@@ -60,7 +60,7 @@
     debussy card type --id N --to T [--json]
         the card's type becomes T, one its board declares whose path holds the card's state (exit 3 otherwise); the journal says so
     debussy card lot --id N --to "<lot>" [--json]
-        the lot of its board that carries the card (card 568): one of its open lots (exit 2 for another; exit 3 for a landed one, or when
+        the lot of its board that carries the card (card 568): one of its open lots (exit 2 for another; exit 3 for a landed or abandoned one, or when
         the Director gave it and a session changes it); --to "" detaches it. Its handler is told, unless it changed it itself
     debussy card theme --id N --to "<theme>" [--json]
         the card's theme, the subject of the product it moved forward (one line, 40 characters at most; --to "" takes it away). The

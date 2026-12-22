@@ -10,9 +10,9 @@ startEach(import.meta.url);
 
 const serve = (steward = "satie", lots = ["a", "b"].map((name) => ({ name, goal: "", state: "open", cards: 0 }))) => {
   let all = lots;
-  for (const name of ["a", "b"]) gateway.on(`GET /api/boards/flux/lots/${name}/conversations`, { conversations: [], steward, steward_name: steward && "Satie", landed: false });
+  for (const name of ["a", "b"]) gateway.on(`GET /api/boards/flux/lots/${name}/conversations`, { conversations: [], steward, steward_name: steward && "Satie" });
   gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots: all }, clones: [] }));
-  gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { name: string; landed: boolean } }) => { all = all.map((l) => (l.name === body.name ? { ...l, state: body.landed ? "landed" : "open" } : l)); return { board: "flux", lots: all }; });
+  gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { name: string; state: "open" | "landed" } }) => { all = all.map((l) => (l.name === body.name ? { ...l, state: body.state } : l)); return { board: "flux", lots: all }; });
 };
 const panel = async (more: Record<string, unknown> = {}) => {
   const open = ref(true);
