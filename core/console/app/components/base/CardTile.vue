@@ -51,16 +51,36 @@ const entire = (el: HTMLElement) => {
   return [[r.left + 12, r.top + 12], [r.right - 12, r.bottom - 12]].every(([x, y]) => el.contains(document.elementFromPoint(x!, y!)));
 };
 const isLit = computed(() => follow?.lit.value === card.value.id);
+const show = (el: HTMLElement, behavior: ScrollBehavior) => el.scrollIntoView({ block: "center", inline: "center", behavior });
+/** The tiles never drawn have an estimated height (`content-visibility`): a scroll past them can end beside the tile. Once it has stayed still a few frames, a tile
+ * not entire is brought back at once, three times at most. Returns what stops the watch. */
+const landed = (el: HTMLElement) => {
+  let at = "", still = 0, tries = 3, frame = 0;
+  const tick = () => {
+    const r = el.getBoundingClientRect(), now = `${r.top} ${r.left}`;
+    still = now === at ? still + 1 : 0;
+    at = now;
+    if (still >= 8) {
+      if (entire(el) || !tries--) return;
+      show(el, "instant");
+      still = 0;
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(frame);
+};
 // Not `watch`: a prop of the tile is named so.
-watchPostEffect(() => {
+watchPostEffect((onCleanup) => {
   const on = isLit.value, el = root.value;
   if (!el) return;
   el.removeAttribute("data-flash");
   if (!on) return;
-  if (!entire(el)) el.scrollIntoView({ block: "center", inline: "center", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  if (!entire(el)) show(el, window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
   void el.offsetWidth;   // the ring of a tile lit a moment ago starts again
   el.setAttribute("data-flash", "");
   el.querySelector<HTMLElement>(".cardtile__title")?.focus({ preventScroll: true });
+  onCleanup(landed(el));
 });
 const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: x.name }) : x.state ? t("shell.tile.agentTalkState", { name: x.name, state: x.state }) : t("shell.tile.agentTalk", { name: x.name }));
 </script>

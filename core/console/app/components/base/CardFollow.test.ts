@@ -58,7 +58,7 @@ test("640:C7 folded, an icon and the number, whose read text cites the card and 
   assert.equal(find(".cardtile__follow"), null);
   const link = find("a.cardtile__follow-to")!;
   assert.equal(text(link), "697");
-  assert.equal(link.getAttribute("aria-label"), "Suit 697 « Carte 697 » · Fermée");
+  assert.equal(link.getAttribute("aria-label"), "Suit 697 « Carte 697 » · Fermée\n12 « Carte 12 » · Revue");   // « +1 » leaves a narrow tile: it reads all the hover says
   assert.ok(link.querySelector("b[data-lost]"));
   assert.equal(text(find(".cardtile__more")), "+1");
 });

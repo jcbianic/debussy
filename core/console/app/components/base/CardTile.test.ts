@@ -702,3 +702,23 @@ test("640:C9 hidden, folded or a parent card's, it comes to the middle of the sc
     assert.deepEqual(scrolled, [{ block: "center", inline: "center", behavior: "smooth" }]);
   }
 });
+
+/* The frames the tile watches its scroll on, run by hand. */
+async function frames(n: number) { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(() => r(undefined))); }
+
+test("640:C9 once the scroll is over, a tile it left off screen is brought back at once; one that arrived is left alone", async () => {
+  let corner: "itself" | "hidden" = "hidden";
+  const { lit, scrolled, el } = await spotted("hidden");
+  document.elementFromPoint = () => (corner === "itself" ? el : document.body);
+  lit.value = 12;
+  await nextTick();
+  await frames(30);
+  assert.deepEqual(scrolled.slice(0, 2), [{ block: "center", inline: "center", behavior: "smooth" }, { block: "center", inline: "center", behavior: "instant" }]);
+  corner = "itself";
+  await frames(30);
+  const times = scrolled.length;
+  await frames(30);
+  assert.equal(scrolled.length, times);
+  lit.value = 0;
+  await nextTick();
+});

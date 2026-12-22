@@ -474,10 +474,11 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .cardtile__cell[data-kind="relaunch"] { background: color-mix(in oklab, var(--sk-accent) 13%, transparent); color: var(--sk-accent); }
 
 .cardtile[data-folded] { container-type: inline-size; contain-intrinsic-size: auto 36px; padding: 4px 4px 4px 10px; }
-.cardtile__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+/* The signals give way (they wrap) before « Déplier » leaves the tile. */
+.cardtile__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto; align-items: center; gap: 8px; }
 .cardtile__row .cardtile__title { display: block; overflow: hidden; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
 .cardtile[data-folded]:is([data-activity="asks"], [data-activity="awaits"]) .cardtile__title { font-weight: 700; }
-.cardtile__signals { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
+.cardtile__signals { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; align-items: center; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
 .cardtile__follow { container-type: inline-size; margin: 0; font-size: 12px; line-height: 20px; }
 .cardtile__follow > span { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .cardtile__follow-pip, .cardtile__follow-pip > span { display: contents; }
@@ -500,7 +501,7 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .followlist a:hover, .followlist a:focus-visible { background: color-mix(in oklab, var(--sk-ink) 8%, transparent); }
 .followlist__title { overflow: hidden; color: var(--sk-ink2); text-overflow: ellipsis; white-space: nowrap; }
 .followlist small { color: var(--sk-ink2); font-size: 11px; white-space: nowrap; }
-/* La carte qui ressort : l'anneau pulsé des zones de capture (`zone-flash`, card-captures.css), à la couleur d'accent ; seule sa portée change, par une variable (8 px là-bas, 12 px autour d'une tuile) */
+/* The card that stands out: the pulsed ring of the capture zones (`zone-flash`, card-captures.css) in the accent colour; only its reach differs, by a variable (8 px there, 12 px around a tile) */
 .cardtile[data-flash] { --sk-zc: var(--sk-accent); --sk-zr: 12px; z-index: 2; outline: 3px solid var(--sk-accent); outline-offset: 2px; opacity: 1; box-shadow: 0 0 0 0 transparent; animation: zone-flash .6s ease-in-out 3; }
 @media (prefers-reduced-motion: reduce) { .cardtile[data-flash] { animation: none; box-shadow: 0 0 0 9px color-mix(in oklab, var(--sk-zc) 35%, transparent); } }
 .cardtile__pip { width: 9px; height: 9px; border-radius: 50%; background: var(--sk-human); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-human) 28%, transparent); }

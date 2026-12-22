@@ -27,7 +27,7 @@ const go = (e: MouseEvent, f: FollowedCard) => {
 <template>
   <component :is="folded ? 'span' : 'p'" v-if="follow && said" :class="folded ? 'cardtile__follow-pip' : 'cardtile__follow'">
     <span>
-      <NuxtLink :to="follow.to(said.lead)" class="cardtile__follow-to num" :title="tip" :aria-label="label(said.lead)" @click.capture="go($event, said.lead)">
+      <NuxtLink :to="follow.to(said.lead)" class="cardtile__follow-to num" :title="tip" :aria-label="folded ? tip : label(said.lead)" @click.capture="go($event, said.lead)">
         <span :data-lost="said.lead.lost || undefined"><UIcon :name="icon(said.lead)" class="icon-s" /></span>
         <span v-if="!folded" class="cardtile__follow-word">{{ t('shell.tile.follow.word') }}</span>
         <b :data-lost="(folded && said.lead.lost) || undefined">{{ said.lead.id }}</b>
