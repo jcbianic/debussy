@@ -1,16 +1,19 @@
 <script setup lang="ts">
-// The story is above the diff under the container's width. « Valider l'étape » is a button, not an input: a click on an input would take the keys `v`, ← and →. An outdated step keeps all of it but the rows of the anchors that moved, which are a notice. Presents only.
+// `reading` is the anchor read; the list names each anchor of a file that has several. The story is above the diff under the container's width. « Valider l'étape » is a button, not an input: a click on an input would take the keys `v`, ← and →. An outdated step keeps all of it but the rows of the anchors that moved, which are a notice. Presents only. `v-memo`: the slot forwarded to the anchors would otherwise draw them all again at each anchor read.
 import type { CardWalkStep } from "../../utils/cardWalkthrough";
 import type { CardReviewComment } from "../../utils/cards";
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const route = useRoute();
-defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; reading?: number; flash?: number; marking?: boolean; queue?: readonly CardReviewComment[] }>();
-const hover = ref(0);
+const props = defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; reading?: number; flash?: number; marking?: boolean; queue?: readonly CardReviewComment[] }>();
+const hover = ref<readonly number[]>([]);   // the anchors lit
 const rankOf = (j: number, step: CardWalkStep) => step.files.find((f) => f.anchors.includes(j))!.rank;
-const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number]; mark: [on: boolean]; next: []; file: [to: number]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
-const bands = (opened: ReadonlySet<string> | undefined, at: number, j: number) => [...(opened ?? [])].flatMap((k) => { const [s, a, b] = k.split(":").map(Number); return s === at && a === j ? [b!] : []; });
+const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number]; mark: [on: boolean]; next: []; go: [anchor: number]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
+// One array an anchor, kept while no band opens: a new one at each render would draw every anchor again at each anchor read.
+const bands = computed(() => props.step.anchors.map((_, j) => [...(props.opened ?? [])].flatMap((k) => { const [s, a, b] = k.split(":").map(Number); return s === props.at && a === j ? [b!] : []; })));
 const pad = (n: number) => String(n).padStart(2, "0");
+const address = (at: number, j: number) => ({ query: route.query, hash: "#" + cardWalkAnchorId(at, j) });
 const lines = (c: { line: number; end: number }) => (c.end > c.line ? `${c.line}–${c.end}` : `${c.line}`);
 const rowsOf = (c: CardWalkStep["contexts"][number]) => c.body.split("\n").map((text, i) => ({ kind: "ctx" as const, old: null, new: c.line + i, text }));
 const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c), c.path);
@@ -32,12 +35,20 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
         <div><b>{{ t("card.walkthrough.attention") }}</b><BaseMarkdown :text="step.attention" /></div>
       </aside>
       <ol v-if="step.files.length" class="card-walk__files" :aria-label="t('card.walkthrough.anchors')">
-        <li v-for="(f, k) in step.files" :key="f.path" :data-reading="reading === k || undefined" :data-linked="hover === f.rank || undefined" data-test="walk-file" @mouseenter="hover = f.rank" @mouseleave="hover = 0">
-          <NuxtLink :to="{ query: route.query, hash: '#' + cardWalkAnchorId(at, f.anchors[0]!) }" replace @click.prevent="emit('file', k)">
+        <li v-for="f in step.files" :key="f.path" :data-reading="f.anchors.includes(reading!) || undefined" :data-linked="f.anchors.some((j) => hover.includes(j)) || undefined" data-test="walk-file" @mouseenter="hover = f.anchors" @mouseleave="hover = []">
+          <NuxtLink :id="f.anchors.length === 1 ? cardWalkLinkId(at, f.anchors[0]!) : undefined" :to="address(at, f.anchors[0]!)" :aria-current="f.anchors.length === 1 && reading === f.anchors[0] ? 'location' : undefined" replace @click.prevent="emit('go', f.anchors[0]!)">
             <span class="num">{{ f.rank }}</span><span class="mono">{{ f.path }}</span>
             <span v-if="f.anchors.some((j) => step.anchors[j]!.state === 'rows')" class="num"><b class="card-walk__add">+{{ f.added }}</b> <b class="card-walk__del">−{{ f.removed }}</b></span>
           </NuxtLink>
-          <p v-for="(l, n) in f.legends" :key="n" class="card-walk__legend" data-test="walk-legend">{{ l }}</p>
+          <ul v-if="f.anchors.length > 1" class="card-walk__chunks">
+            <li v-for="j in f.anchors" :key="j" :data-legend="step.anchors[j]!.legend ? '' : undefined" @mouseenter="hover = [j]" @mouseleave="hover = f.anchors">
+              <NuxtLink :id="cardWalkLinkId(at, j)" class="card-walk__chunk" :to="address(at, j)" :aria-current="reading === j ? 'location' : undefined" :data-state="step.anchors[j]!.state === 'outdated' ? 'outdated' : undefined" :title="step.anchors[j]!.state === 'outdated' ? t('card.walkthrough.chunkOutdated') : undefined" replace data-test="walk-chunk" @click.prevent="emit('go', j)">
+                <span class="card-walk__span"><UIcon v-if="step.anchors[j]!.state === 'outdated'" name="i-lucide-history" aria-hidden="true" />{{ cardWalkLines(step.anchors[j]!, i18n) }}</span>
+                <span v-if="step.anchors[j]!.legend">{{ step.anchors[j]!.legend }}</span>
+              </NuxtLink>
+            </li>
+          </ul>
+          <p v-else-if="step.anchors[f.anchors[0]!]!.legend" class="card-walk__legend" data-test="walk-legend">{{ step.anchors[f.anchors[0]!]!.legend }}</p>
         </li>
       </ol>
       <div class="card-walk__actions" data-test="walk-actions">
@@ -49,7 +60,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
       </div>
     </div>
     <div class="card-walk__diffs" data-test="walk-diffs">
-      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" :anchor="a" :commit="commit" :rank="rankOf(j, step)" :linked="hover === rankOf(j, step)" :flash="flash === j" :open="bands(opened, at, j)" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" @hover="(on) => hover = on ? rankOf(j, step) : 0" @unfold="(b) => emit('unfold', j, b)"><template #ask="line"><slot name="ask" on="lines" v-bind="line" /></template></CardWalkthroughAnchor>
+      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" v-memo="[a, commit, bands[j], queue, flash === j, hover.includes(j)]" :anchor="a" :commit="commit" :rank="rankOf(j, step)" :linked="hover.includes(j)" :flash="flash === j" :open="bands[j]" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" @hover="(on) => hover = on ? step.files[rankOf(j, step) - 1]!.anchors : []" @unfold="(b) => emit('unfold', j, b)"><template #ask="line"><slot name="ask" on="lines" v-bind="line" /></template></CardWalkthroughAnchor>
       <section v-if="step.contexts.length" class="card-walk__contexts" data-test="walk-contexts">
         <h4>{{ t("card.walkthrough.contexts", { n: step.contexts.length }) }}</h4>
         <div v-for="(c, i) in step.contexts" :key="i" class="card-walk__context" :data-open="open.includes(i) || undefined" data-test="walk-context">

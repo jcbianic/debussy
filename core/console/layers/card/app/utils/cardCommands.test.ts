@@ -174,3 +174,9 @@ test("542 card.viewer.zone is on the card on z, and no other command of the card
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.viewer.zone")?.keys, ["z"]);
   assert.deepEqual(CARD_COMMANDS.list.filter((c) => c.keys?.includes("z")).map((c) => c.id), ["card.viewer.zone"]);
 });
+
+test("624:C4 ⇧J and ⇧K say « piece of the diff », true in the Diff tab and in the walkthrough", () => {
+  const fr = tongueOf("fr"), en = tongueOf("en");
+  assert.deepEqual([fr.t("card.commands.diffHunkNext"), fr.t("card.commands.diffHunkPrevious")], ["Morceau de diff suivant", "Morceau de diff précédent"]);
+  assert.deepEqual([en.t("card.commands.diffHunkNext"), en.t("card.commands.diffHunkPrevious")], ["Next piece of the diff", "Previous piece of the diff"]);
+});

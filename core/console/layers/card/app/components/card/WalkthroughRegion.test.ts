@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
 import { CHANGES, SOURCE, WALKTHROUGH, WALKTHROUGH_OUTDATED, detail } from "../../../test/fixtures.ts";
 import WalkthroughRegion from "./WalkthroughRegion.vue";
 
@@ -328,5 +328,28 @@ test("560:C5 where a verdict awaits, a comment waiting in the queue turns the ba
   await settle();
   assert.equal(find("[data-test=walk-bar-basket]"), null);
   assert.match(find("[data-test=verdict-link]")!.textContent!, /Conclure au verdict \(1\)/);
+  unmount();
+});
+
+test("624:C8 a visit deposited without legends opens with its anchors listed, and a click then ⇧J lead to them", async () => {
+  const v = WALKTHROUGH.versions[0]!;
+  const d = v.deposits[0]!;
+  const at = (path: string, line: number) => ({ path, side: "new", line, end: line });
+  const steps = [{ ...d.steps![0]!, anchors: [at("notes.md", 1), at("notes.md", 2), at("notes.md", 1), at("notes.md", 2)] }];
+  gateway.on("GET /api/cards/42", detail({ awaited: [], groups: [{ label: "Construction", types: [{ ...WALKTHROUGH, versions: [{ ...v, deposits: [{ ...d, steps }] }] } as never] }] }));
+  gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
+  const { findAll, unmount } = await mount(WalkthroughRegion, { card: "42", type: "walkthrough", n: 1 });
+  await settle();
+  const scrolled: string[] = [];
+  findAll("[data-test=walk-anchor]").forEach((a) => { (a as HTMLElement).scrollIntoView = () => { scrolled.push(a.id); }; });
+  const links = findAll("[data-test=walk-chunk]") as HTMLElement[];
+  assert.equal(links.length, 4);
+  links[2]!.click();
+  await settle();
+  const acts = Object.assign({}, ...(nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()));
+  acts["card.diff.hunkNext"]!();
+  await settle();
+  assert.deepEqual(scrolled, ["etape-1-ancre-3", "etape-1-ancre-4"]);
+  assert.equal(findAll("[aria-current=location]")[0]!.id, "etape-1-lien-4");
   unmount();
 });

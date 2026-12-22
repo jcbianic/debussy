@@ -4,8 +4,8 @@ import type { CardWalk } from "../../utils/cardWalkthrough";
 import type { CardReviewComment } from "../../utils/cards";
 
 const { t } = useI18n();
-const props = defineProps<{ walk: CardWalk; title?: string; at?: number; file?: number; flash?: number; unfolded: ReadonlySet<string>; opened?: ReadonlySet<string>; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean }>();
-const emit = defineEmits<{ toggle: [step: number, context: number]; go: [to: number]; unfold: [step: number, anchor: number, band: number]; mark: [step: number, on: boolean]; file: [to: number]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number]; send: [] }>();
+const props = defineProps<{ walk: CardWalk; title?: string; at?: number; anchor?: number; flash?: number; unfolded: ReadonlySet<string>; opened?: ReadonlySet<string>; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean }>();
+const emit = defineEmits<{ toggle: [step: number, context: number]; go: [to: number, anchor?: number]; unfold: [step: number, anchor: number, band: number]; mark: [step: number, on: boolean]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number]; send: [] }>();
 const open = (i: number) => (props.walk.steps[i]?.contexts ?? []).flatMap((_, c) => (props.unfolded.has(`${i}:${c}`) ? [c] : []));
 </script>
 
@@ -23,7 +23,7 @@ const open = (i: number) => (props.walk.steps[i]?.contexts ?? []).flatMap((_, c)
       </p>
     </header>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="walk-failure">{{ failure }}</BaseNotice>
-    <CardWalkthroughStep v-for="(s, i) in walk.steps" :key="i" :step="s" :at="i" :of="walk.steps.length" :open="open(i)" :opened="opened" :commit="walk.commit" :reading="i === at ? file : undefined" :flash="i === at ? flash : undefined" :marking="busy" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(j, text, files) => emit('amend', j, text, files)" @discard="(j) => emit('discard', j)" @file="(to) => emit('file', to)" @mark="(on) => emit('mark', i, on)" @next="emit('go', i + 1)" @toggle="(c) => emit('toggle', i, c)" @unfold="(a, b) => emit('unfold', i, a, b)"><template #ask="a"><slot name="ask" v-bind="a" :at="i" :of="walk.steps.length" :title="s.title" /></template></CardWalkthroughStep>
+    <CardWalkthroughStep v-for="(s, i) in walk.steps" :key="i" :step="s" :at="i" :of="walk.steps.length" :open="open(i)" :opened="opened" :commit="walk.commit" :reading="i === at ? anchor : undefined" :flash="i === at ? flash : undefined" :marking="busy" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(j, text, files) => emit('amend', j, text, files)" @discard="(j) => emit('discard', j)" @go="(a) => emit('go', i, a)" @mark="(on) => emit('mark', i, on)" @next="emit('go', i + 1)" @toggle="(c) => emit('toggle', i, c)" @unfold="(a, b) => emit('unfold', i, a, b)"><template #ask="a"><slot name="ask" v-bind="a" :at="i" :of="walk.steps.length" :title="s.title" /></template></CardWalkthroughStep>
     <div v-if="walk.steps.length" class="card-walk__end" aria-hidden="true" />
     <BaseEmpty v-if="!walk.steps.length && busy">{{ t("card.walkthrough.reading") }}</BaseEmpty>
     <BaseEmpty v-else-if="!walk.steps.length">{{ t("card.walkthrough.empty") }}</BaseEmpty>

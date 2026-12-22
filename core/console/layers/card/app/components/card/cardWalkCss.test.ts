@@ -22,7 +22,7 @@ test("527:C1 the bar sticks at the walk's dock with no offset, which is the pane
   assert.match(css.match(/\.card-walk__bar\s*\{([^}]*)\}/)![1]!, /top:\s*var\(--sk-walk-top\)\s*;/);
   assert.match(css.match(/\.card-walk\s*\{([^}]*)\}/)![1]!, /--sk-walk-top:\s*var\(--sk-head-bottom,\s*var\(--sk-dock-compact,\s*0px\)\)/);
   const card = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8");
-  assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel\s+\.card-walk\s*\{\s*--sk-walk-top:\s*0px;?\s*\}/);
+  assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel\s+\.card-walk\s*\{\s*--sk-walk-top:\s*0px;/);
   assert.doesNotMatch(css, /\.card-walk__bar > button/, "the arrows have their own class: the basket is a button too and must not be squeezed to 28 px");
   assert.match(css, /\.card-walk__nav \{[^}]*width: 28px/);
   assert.match(css, /--sk-walk-bar:\s*44px/);
@@ -83,4 +83,12 @@ test("548:C2 the panel's head puts « À », the select and its mention on one c
 
 test("548:C1 the line's question button sits to the right, under the field's actions", () => {
   assert.match(css.match(/\.card-walk__ask-line\s*\{([^}]*)\}/)![1]!, /align-items:\s*flex-end/);
+});
+
+test("624:C2 where the page scrolls, a jump takes off the page's own scroll padding, which the panel does not have", () => {
+  const sheet = (name: string) => readFileSync(new URL(`../../../../../app/assets/css/components/${name}.css`, import.meta.url), "utf8");
+  const padding = sheet("page").match(/html\s*\{\s*scroll-padding-top:\s*([^;]+);/)![1]!;
+  assert.match(css.match(/\.card-walk\s*\{([^}]*)\}/)![1]!, new RegExp(`--sk-walk-padded:\\s*${padding.replace(/[()+]/g, "\\$&")}\\s*;`), "the page's padding, as page.css says it");
+  for (const sel of [".card-walk__step", ".card-walk__anchor"]) assert.match(css.match(new RegExp(`${sel}\\s*\\{([^}]*)\\}`))![1]!, /scroll-margin-top:[^;]*-\s*var\(--sk-walk-padded\)/);
+  assert.match(sheet("card"), /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel\s+\.card-walk\s*\{[^}]*--sk-walk-padded:\s*0px;/);
 });
