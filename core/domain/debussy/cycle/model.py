@@ -28,7 +28,7 @@ STOPPED = ("idle", "failed", "unstarted")
 WATCH_TRIES = 2  # the times a card stalled is told to a task steward before the Director is asked, when `[watch]` says no `tries`
 WATCH_POOL = 5  # the cards a task steward keeps when the board's `[watch]` says no `pool`
 
-type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "handed", "unstarted", "idle", "manual"]
+type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "handed", "unstarted", "idle", "blocked", "manual"]
 DIRECTOR_WORDS: tuple[ActivityWord, ...] = (
     "asks",
     "awaits",

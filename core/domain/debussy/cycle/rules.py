@@ -206,6 +206,8 @@ class CycleRules:
             now=now,
             told=told,
         )
+        if doing.word == "idle" and self._cycle.blocked(facts):
+            doing = replace(doing, word="blocked")
         who, what, since = self._waits(doing.word, facts, awaited, asked, opened, session, works)
         doing = replace(doing, waits_for=who, waits_on=what, waits_at=since)
         watch = self._watch
