@@ -59,7 +59,7 @@ DELETE /boards/{id}/lots/{lot}      one of its lots removed; 404 LOT
 POST   /boards/{id}/lots/{lot}/conversations   {text, conversation?, new?}  the Director's message to the steward of the lot (card 598, ADR 0123
                                      D7), in one of the lot's conversations (`new`, `conversation`), born at the first message; 404 LOT or CONVERSATION, 409 NO_LOT_STEWARD (no `[lots] steward`
                                      in the board's file) or LANDED (the lot landed: its conversations are read until it is reopened)
-GET    /boards/{id}/lots/{lot}/conversations   its conversations, not archived, `steward` (the post's agent, empty for none), `steward_name` and
+GET    /boards/{id}/lots/{lot}/conversations   its conversations, archived ones too, newest first, `steward` (the post's agent, empty for none), `steward_name` and
                                      `landed`; 404 LOT
 
 GET    /library/boards               the boards the plugged libraries offer (`BoardOffer`: `update` set when the file moved in its source, a pill);

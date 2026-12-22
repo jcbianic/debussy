@@ -76,7 +76,7 @@ test("598:R2 the head's gestures land and reopen the lot, and the conversation b
   gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { landed: boolean } }) => { lots = [{ ...lots[0]!, state: body.landed ? "landed" : "open" }]; return { board: "flux", lots }; });
   gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "satie", status: "done", owner: "" }, runs: [], messages: [] });
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
-  const both = defineComponent({ render: () => h("div", [h(LotRegion, { board: "flux", lot: "1.9.0" }), h(LotTalkRegion, { board: "flux", lot: "1.9.0" })]) });
+  const both = defineComponent({ render: () => h("div", [h(LotRegion, { clock: () => 0, board: "flux", lot: "1.9.0" }), h(LotTalkRegion, { board: "flux", lot: "1.9.0" })]) });
   const { find } = await mount(both);
   await settle();
   assert.ok(find("[data-test=lot-talk-composer]"));

@@ -1169,7 +1169,14 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lothead__title { flex: 1 1 auto; min-width: 0; margin: 0; font: 500 24px/1.15 var(--sk-font-display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .board-lothead__cards { color: var(--sk-ink3); font-size: 12.5px; }
 .board-lothead__acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.board-lothead__goal { max-width: 80ch; margin: 0; color: var(--sk-ink2); font-size: 14px; }
+.board-lothead__goal { max-width: 80ch; margin: 0; color: var(--sk-ink2); font-size: 14px; text-wrap: pretty; }
+.board-lothead__goal[data-new] { color: var(--sk-ink); border-radius: 4px; }
+/* what the steward just wrote (card 635): the goal, a card that arrived, lit once for two seconds */
+.board-lothead__was { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; color: var(--sk-ink3); font-size: 12px; }
+.board-lothead__was button { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.board-lothead__was p { flex: 0 0 100%; margin: 0; font-size: 13px; }
+.board-lothead [data-new], .board-lotcards [data-new] { animation: lot-new 2.4s cubic-bezier(.2, .8, .2, 1) 1; }
+@keyframes lot-new { 0%, 35% { background: var(--sk-band); box-shadow: 0 0 0 6px var(--sk-band); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 .board-lothead__edit { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
 .board-lothead__field { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--sk-accent); border-radius: 10px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; resize: vertical; }
 .board-lotcards { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

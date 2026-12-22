@@ -172,6 +172,8 @@ def lot(id: str, d: Definition, lot: str) -> str:
             "",
             f"Les cartes du lot : `debussy card list --board {id} --lot {shlex.quote(lot)}`.",
             f"Son objectif et son état, le board et son journal : `debussy board show --id {id}`.",
+            f'Écrire son objectif : `debussy board lot --id {id} --name {shlex.quote(lot)} --goal "…"`.',
+            f'Créer une carte : `debussy card create --board {id} --title "…" --brief "…"`, puis la rattacher : `debussy card lot --id <n> --to {shlex.quote(lot)}`.',
         ]
     )
 

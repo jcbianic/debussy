@@ -732,7 +732,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_account_vibe_quota_cli.py": 52,
     "cli/tests/test_agent_cli.py": 757,
     "cli/tests/test_agent_merge_cli.py": 57,
-    "cli/tests/test_board_cli.py": 974,
+    "cli/tests/test_board_cli.py": 987,
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 105,
@@ -2414,6 +2414,9 @@ IN_RUN = {
     "board/prompts.py": {
         "debussy board show",  # where a steward reads its board
         "debussy card list",  # where the steward of a lot reads its cards, in `lot` (card 598: a pointer, no instruction)
+        "debussy board lot",  # how the steward of a lot writes its goal, in `lot` (card 635)
+        "debussy card create",  # how it creates a card, in `lot` (card 635)
+        "debussy card lot",  # how it attaches that card to its lot, in `lot` (card 635)
         "debussy board check",  # the oracle of the grammar: where a board's file is checked, in `unreadable`
         "debussy test",  # where a handler reads the board's test steps (`TESTING`)
     },

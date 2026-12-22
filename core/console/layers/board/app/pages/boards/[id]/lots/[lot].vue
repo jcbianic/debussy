@@ -10,15 +10,21 @@ const lot = computed(() => [route.params.lot ?? ""].flat().join("/"));
 const lots = useBoardLots(id).lots;
 const found = computed(() => boardLotNamed(lots.value, lot.value));
 const name = computed(() => found.value?.name ?? lot.value);
+// When what the Director reads moves under the steward's hand: the time is said by the page's clock, and a part above the view that grows moves the page as much.
+const now = useNow();
+const clock = () => now.value;
+const head = useTemplateRef<HTMLElement>("head");
+const cards = useTemplateRef<HTMLElement>("cards");
+useBoardLotHold(head, cards);
 useHead({ title: () => t("board.lotPage.title", { name: name.value }) });
 </script>
 
 <template>
   <AppPage>
     <template #title>{{ lot }}</template>
-    <BoardLotRegion :board="id" :lot="lot" />
+    <div ref="head"><BoardLotRegion :board="id" :lot="lot" :clock="clock" /></div>
     <div class="lot-page__body">
-      <BoardLotCardsRegion :board="id" :lot="name" />
+      <div ref="cards"><BoardLotCardsRegion :board="id" :lot="name" /></div>
       <BoardLotTalkRegion :board="id" :lot="name" />
     </div>
   </AppPage>

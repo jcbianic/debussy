@@ -178,11 +178,20 @@ def test_each_gesture_on_a_lot_leaves_a_board_line(board):
     board.boards.unlot("p", "1.9.0")
     assert lines(board) == [
         ("lot", "1.9.0", "created"),
-        ("lot", "1.9.0", "goal"),
+        ("lot", "1.9.0 : « Un » → « Deux »", "goal"),
         ("lot", "1.9.0", "landed"),
         ("lot", "1.9.0", "opened"),
         ("lot", "1.9.0", "removed"),
     ]
+
+
+@pytest.mark.proves("635:C10")
+def test_a_goals_line_says_who_changed_it_the_former_and_the_new(board):
+    board.boards.lot("p", SetLot(name="1.9.0", goal="Un"))
+    board.boards.lot("p", SetLot(name="1.9.0", goal="Deux"), SESSION)
+    board.boards.lot("p", SetLot(name="1.9.0", goal="Trois"))
+    goals = [(x.text, x.actor) for x in board.journal.page("board:p").lines if x.note == "goal"]
+    assert goals == [("1.9.0 : « Un » → « Deux »", "x1"), ("1.9.0 : « Deux » → « Trois »", "director")]
 
 
 @pytest.mark.proves("568:C6")

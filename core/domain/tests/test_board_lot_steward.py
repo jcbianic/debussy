@@ -45,21 +45,41 @@ def steward_of(world, lot="1.9.0"):
     return Caller("session", told.session)
 
 
-@pytest.mark.proves("598:C12")
-def test_a_lots_steward_neither_changes_the_goal_nor_removes_a_lot_nor_lands_it(board):
+@pytest.mark.proves("635:C8")
+def test_a_lots_steward_writes_the_goal_of_its_open_lot(board):
+    steward = steward_of(board)
+    assert board.boards.lot("p", SetLot(name=" 1.9.0 ", goal="Autre but"), steward).lots[0].goal == "Autre but"
+
+
+@pytest.mark.proves("635:C9")
+@pytest.mark.parametrize(
+    "ask",
+    [
+        lambda b, s: b.boards.lot("p", SetLot(name="Autre lot", goal="x"), s),  # another lot
+        lambda b, s: b.boards.lot("p", SetLot(name="2.0.0", goal="x"), s),  # a new one
+        lambda b, s: b.boards.lot("p", SetLot(name="1.9.0", goal="x", landed=True), s),
+        lambda b, s: b.boards.lot("p", SetLot(name="1.9.0", landed=False), s),
+        lambda b, s: b.boards.unlot("p", "1.9.0", s),
+        lambda b, s: b.boards.unlot("p", "Autre lot", s),
+    ],
+)
+def test_what_is_the_directors_stays_refused_to_a_lots_steward_and_the_journal_does_not_move(board, ask):
+    board.boards.lot("p", SetLot(name="Autre lot", goal="y"))
     steward = steward_of(board)
     before = board.journal.page("board:p").model_dump()
-    for ask in (
-        lambda: board.boards.lot("p", SetLot(name="1.9.0", goal="Autre but"), steward),
-        lambda: board.boards.lot("p", SetLot(name="2.0.0"), steward),
-        lambda: board.boards.lot("p", SetLot(name="1.9.0", landed=True), steward),
-        lambda: board.boards.unlot("p", "1.9.0", steward),
-    ):
-        e = refusal(ask)
-        assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR")
+    e = refusal(lambda: ask(board, steward))
+    assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR")
     assert board.journal.page("board:p").model_dump() == before
-    (x,) = board.boards.get("p").board.lots
-    assert (x.goal, x.state) == ("Les exercices", "open")
+
+
+@pytest.mark.proves("635:C9")
+def test_the_goal_of_a_landed_lot_is_the_directors(board):
+    steward = steward_of(board)
+    board.boards.lot("p", SetLot(name="1.9.0", landed=True))
+    before = board.journal.page("board:p").model_dump()
+    e = refusal(lambda: board.boards.lot("p", SetLot(name="1.9.0", goal="x"), steward))
+    assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR")
+    assert board.journal.page("board:p").model_dump() == before
 
 
 def test_a_session_of_another_thread_still_sets_a_goal(board):
@@ -175,6 +195,8 @@ def test_the_brief_of_a_lot_is_data_and_pointers_and_names_only_commands_the_cli
     prompt = lots.agent.launches[-1][0].prompt
     assert "Tu parles au Directeur" in prompt
     assert "debussy card list --board p --lot 1.9.0" in prompt and "debussy board show --id p" in prompt
+    assert 'debussy board lot --id p --name 1.9.0 --goal "…"' in prompt
+    assert 'debussy card create --board p --title "…" --brief "…"' in prompt and "debussy card lot --id <n> --to 1.9.0" in prompt
 
 
 @pytest.mark.proves("598:C9")
@@ -260,6 +282,15 @@ def test_a_former_conversation_still_open_takes_no_message_of_the_new_lot(lots):
     assert talks_of(lots) == []
     assert lots.boards.tell("p", "b", lot="1.9.0").session != former.ref
     assert len(talks_of(lots)) == 1
+
+
+@pytest.mark.proves("635:C9")
+def test_the_steward_of_a_former_lot_of_the_name_does_not_write_the_new_ones_goal(lots):
+    lots.boards.unlot("p", "1.9.0")
+    former = steward_of(lots)
+    lots.boards.lot("p", SetLot(name="1.9.0", goal="Neuf"))
+    e = refusal(lambda: lots.boards.lot("p", SetLot(name="1.9.0", goal="x"), former))
+    assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR")
 
 
 @pytest.mark.proves("635:C4")

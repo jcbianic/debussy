@@ -595,8 +595,11 @@ class Boards:
     def _lot_conversations(self, board: str, lot: Lot) -> builtins.list[AssignmentView]:
         """The conversations of the lot's steward, archived ones too, newest first: the board's assignments of the thread `lot:<name>`
         born after the lot was declared."""
-        owned = self._agents.owned_by([f"board:{board}"])[f"board:{board}"].assignments
-        return [a for a in owned if a.thread == f"lot:{lot.name}" and a.id > lot.born_after]
+        return self._of_lot(self._agents.owned_by([f"board:{board}"])[f"board:{board}"].assignments, lot)
+
+    @staticmethod
+    def _of_lot(assignments: Sequence[AssignmentView], lot: Lot) -> builtins.list[AssignmentView]:
+        return [a for a in assignments if a.thread == f"lot:{lot.name}" and a.id > lot.born_after]
 
     def lot_talk(self, key: str, lot: str) -> LotTalk:
         """The conversations of a lot's steward, as `LotTalk` says it: what the console of the lot's page reads. NOT_FOUND `LOT` for a lot
@@ -1441,20 +1444,26 @@ class Boards:
     def lot(self, key: str, req: SetLot, caller: Caller = DIRECTOR) -> Lots:
         """One of the board's lots set: a new one is born open (the Director's alone when `req.landed` is said), one set again, found by its
         name folded, keeps its first spelling and takes the goal said. Landing it or reopening it is the Director's: refused
-        to a session (DIRECTOR). Each change leaves a line `lot` in the board's journal. Returns the board's lots."""
+        to a session (DIRECTOR). A lot's steward (`confined`) writes one thing here, the goal of its own open lot (card 635): the rest is
+        refused to it (DIRECTOR). Each change leaves a line `lot` in the board's journal, a goal's with the former and the new. Returns the board's lots."""
         name, goal = d.checked_lot(req.name, req.goal or "")
-        self._propose_only(caller)
+        steward = self._is_lot_steward(caller)
         if req.landed is not None and not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur fait atterrir un lot, ou le rouvre")
         with self._lock:
             board = self._without_model(self._need(key))
-        owned = self._agents.owned_by([f"board:{board}"])[f"board:{board}"].assignments  # read before the lock (card 635)
-        born = max((a.id for a in owned), default=0)
+        owned = self._agents.owned_by([f"board:{board}"])[f"board:{board}"]  # read before the lock (card 635)
+        born = max((a.id for a in owned.assignments), default=0)
         with self._lock, self._store.transaction():
             b = self._need(key)
             id = self._without_model(b)
             folded = fold(name)
             before = self._store.lot(id, folded)
+            if steward:
+                mine = {a.key for a in self._of_lot(owned.assignments, before)} if before else set()
+                its = any(s.id == caller.ref and s.owner in mine for s in owned.sessions)
+                if not (its and before and before.state == "open" and req.goal is not None and req.landed is None):
+                    raise refused("DIRECTOR", "un steward de lot n'écrit ici que l'objectif de son lot ouvert : le reste est au Directeur")
             state = {None: before.state if before else "open", True: "landed", False: "open"}[req.landed]
             now = d.Lot(before.name if before else name, goal if req.goal is not None else before.goal if before else "", state, born)
             self._store.set_lot(id, folded, now)
@@ -1462,7 +1471,8 @@ class Boards:
                 ["landed" if state == "landed" else "opened"] if state != (before.state if before else "open") else []
             )
             for act in acts:
-                self._write(id, caller, "lot", now.name, {"act": act})
+                text = f"{now.name} : « {before.goal} » → « {now.goal} »" if before and act == "goal" else now.name
+                self._write(id, caller, "lot", text, {"act": act})
         return self._lot_views(b, self._carried(b.id))
 
     def unlot(self, key: str, name: str, caller: Caller = DIRECTOR) -> Lots:
@@ -1473,7 +1483,8 @@ class Boards:
         removed, or opened again in its place with the goal it holds by then, a gesture of another caller in the window being kept.
         Returns the board's lots."""
         folded = fold(name.strip())
-        self._propose_only(caller)
+        if self._is_lot_steward(caller):
+            raise refused("DIRECTOR", "un steward de lot ne retire aucun lot : c'est au Directeur")
         with self._lock, self._store.transaction():
             b = self._need(key)
             id = self._without_model(b)
@@ -1518,10 +1529,9 @@ class Boards:
                 self._write(id, caller, "lot", there.name, {"act": "removed"})
         return self._lot_views(b, self._carried(id))
 
-    def _propose_only(self, caller: Caller) -> None:
-        """A lot's steward (a session of a confined thread, `confined`) proposes and the Director sets: refused DIRECTOR (card 598, C12)."""
-        if caller.kind == "session" and confined(self._agents.roots([caller.ref]).get(caller.ref, ("", False, ""))[2]):
-            raise refused("DIRECTOR", "un steward de lot propose, le Directeur change : les lots ne sont pas à lui")
+    def _is_lot_steward(self, caller: Caller) -> bool:
+        """Whether the caller is a session of a confined thread (`confined`): a lot's steward, or what it delegated (card 598)."""
+        return caller.kind == "session" and confined(self._agents.roots([caller.ref]).get(caller.ref, ("", False, ""))[2])
 
     def lots(self, board: str) -> list[LotView]:
         """The board's lots, open ones first, from the ledger alone and with no count of cards: the verb Card asks (ADR 0065, D5; ADR 0123 D5)."""
