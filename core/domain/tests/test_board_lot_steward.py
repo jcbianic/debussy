@@ -2,6 +2,7 @@
 Through `Boards`, on an in-memory ledger."""
 
 import json
+from typing import Any
 
 import pytest
 
@@ -133,16 +134,30 @@ def test_a_first_message_opens_the_conversation_of_the_lot_and_the_second_goes_t
     assert [json.loads(r[0])["lot"] for r in told] == ["1.9.0", "1.9.0"]
 
 
-def test_a_lot_has_one_conversation_so_new_and_a_named_conversation_are_refused(lots):
+def talks_of(world, lot="1.9.0"):
+    return [a.name for a in world.boards.lot_talk("p", lot).conversations]
+
+
+@pytest.mark.proves("635:C2")
+def test_new_opens_another_conversation_of_the_lot_and_a_name_reaches_that_one(lots):
     one = lots.boards.tell("p", "a", lot="1.9.0")
-    for ask in (
-        lambda: lots.boards.tell("p", "b", lot="1.9.0", new=True),
-        lambda: lots.boards.tell("p", "b", lot="1.9.0", conversation="n'importe"),
-    ):
-        e = refusal(ask)
-        assert (e.kind, e.code) == (Kind.REFUSED, "LOT_ONE_CONVERSATION")
-    assert len(mine(lots, "lot:1.9.0")) == 1
-    assert lots.boards.tell("p", "c", lot="1.9.0").session == one.session
+    (first,) = talks_of(lots)
+    two = lots.boards.tell("p", "b", lot="1.9.0", new=True)
+    second, kept = talks_of(lots)
+    assert kept == first and two.session != one.session
+    assert [a.thread for a in mine(lots, "lot:1.9.0")] == ["lot:1.9.0"] * 2
+    assert lots.boards.tell("p", "c", lot="1.9.0", conversation=first).session == one.session
+    assert lots.boards.tell("p", "d", lot="1.9.0").session == two.session
+    assert talks_of(lots) == [second, first]
+
+
+@pytest.mark.proves("635:C2")
+def test_the_name_of_another_lots_conversation_is_refused(lots):
+    lots.boards.tell("p", "a", lot="Lot été 2")
+    (other,) = talks_of(lots, "Lot été 2")
+    e = refusal(lambda: lots.boards.tell("p", "b", lot="1.9.0", conversation=other))
+    assert (e.kind, e.code) == (Kind.NOT_FOUND, "CONVERSATION")
+    assert talks_of(lots) == []
 
 
 @pytest.mark.proves("598:C6")
@@ -193,6 +208,58 @@ def test_a_landed_lot_refuses_a_message_and_a_reopened_one_takes_it_in_the_same_
     assert lots.boards.lot_talk("p", "1.9.0").landed is True and len(lots.boards.lot_talk("p", "1.9.0").conversations) == 1
     lots.boards.lot("p", SetLot(name="1.9.0", landed=False))
     assert lots.boards.tell("p", "c", lot="1.9.0").session == one.session
+
+
+@pytest.mark.proves("635:C5")
+def test_a_landed_lot_neither_opens_a_conversation_nor_takes_a_named_one(lots):
+    lots.boards.tell("p", "a", lot="1.9.0")
+    (name,) = talks_of(lots)
+    lots.boards.lot("p", SetLot(name="1.9.0", landed=True))
+    for how in [dict[str, Any](), {"new": True}, {"conversation": name}]:
+        e = refusal(lambda: lots.boards.tell("p", "b", lot="1.9.0", **how))  # noqa: B023
+        assert (e.kind, e.code) == (Kind.REFUSED, "LANDED")
+    lots.boards.lot("p", SetLot(name="1.9.0", landed=False))
+    lots.boards.tell("p", "c", lot="1.9.0", conversation=name)
+
+
+@pytest.mark.proves("635:C6")
+def test_one_working_conversation_refuses_the_removal_and_none_is_archived(lots):
+    lots.boards.tell("p", "a", lot="1.9.0")  # the oldest stays at work: the last the removal would reach
+    lots.boards.tell("p", "b", lot="1.9.0", new=True)
+    newest, _ = talks_of(lots)
+    rest(lots, newest)
+    e = refusal(lambda: lots.boards.unlot("p", "1.9.0"))
+    assert (e.kind, e.code) == (Kind.REFUSED, "WORKING")
+    assert len(mine(lots, "lot:1.9.0")) == 2
+    assert lots.boards.lot_talk("p", "1.9.0").landed is False
+
+
+def reborn(world):
+    """The lot removed once its one conversation is at rest, then declared again under the same name; that conversation's name."""
+    world.boards.tell("p", "a", lot="1.9.0")
+    (old,) = talks_of(world)
+    rest(world, old)
+    world.boards.unlot("p", "1.9.0")
+    world.boards.lot("p", SetLot(name="1.9.0"))
+    return old
+
+
+@pytest.mark.proves("635:C7")
+def test_a_lot_born_again_shows_no_conversation_of_the_former_and_refuses_its_name(lots):
+    old = reborn(lots)
+    assert talks_of(lots) == []
+    e = refusal(lambda: lots.boards.tell("p", "b", lot="1.9.0", conversation=old))
+    assert (e.kind, e.code) == (Kind.NOT_FOUND, "CONVERSATION")
+
+
+@pytest.mark.proves("635:C7")
+def test_a_former_conversation_still_open_takes_no_message_of_the_new_lot(lots):
+    lots.boards.unlot("p", "1.9.0")
+    former = steward_of(lots)  # born with the thread before the lot is declared again, and left open
+    lots.boards.lot("p", SetLot(name="1.9.0"))
+    assert talks_of(lots) == []
+    assert lots.boards.tell("p", "b", lot="1.9.0").session != former.ref
+    assert len(talks_of(lots)) == 1
 
 
 def test_a_lot_talk_says_the_post_its_agent_and_whether_the_lot_landed(lots):

@@ -528,10 +528,10 @@ class Boards:
         does not read, the steward is told why before each message, and the first starts it to repair the file with the Director. The
         journal keeps who told it what. Files may go with the message, and then the text may be empty.
 
-        With a `lot`, to the steward of that lot (card 598, ADR 0123 D7) instead: the one conversation of the lot, born at its first message
-        and found again by its thread `lot:<name>`. Refused, in this order, as not found for a lot the board has not (`LOT`), for a board
-        whose file gives no post (`NO_LOT_STEWARD`) and for a lot that landed (`LANDED`: its conversation is read, it starts again when the
-        lot is reopened). The line `told` carries the lot's name in `data.lot`."""
+        With a `lot`, to the steward of that lot (card 598, ADR 0123 D7) instead, in one of the conversations of the lot (`lot_talk`),
+        chosen the same way (card 635). Refused, in this order, as not found for a lot the board has not (`LOT`), for a board whose file
+        gives no post (`NO_LOT_STEWARD`), for a lot that landed (`LANDED`: its conversations are read, they start again when it is
+        reopened) and for a conversation the lot has not (`CONVERSATION`). The line `told` carries the lot's name in `data.lot`."""
         if lot:
             told, name = self._tell_lot(key, text, caller, lot, conversation, new, files)
         else:
@@ -558,10 +558,7 @@ class Boards:
     def _tell_lot(
         self, key: str, text: str, caller: Caller, lot: str, conversation: str, new: bool, files: list[Attachment] | None
     ) -> tuple[Told, str]:
-        """The message to the steward of `lot`, in its conversation (see `tell`); with the lot's name as the board spells it. A lot has one
-        conversation: `new` and a named `conversation` are refused (`LOT_ONE_CONVERSATION`)."""
-        if new or conversation:
-            raise refused("LOT_ONE_CONVERSATION", "un lot n'a qu'une conversation : ni --new ni une conversation nommée avec --lot")
+        """The message to the steward of `lot`, in one of its conversations (see `tell`); with the lot's name as the board spells it."""
         if not files:
             checked_text(text)
         with self._lock:
@@ -574,7 +571,13 @@ class Boards:
                 f'le board {id} n\'a pas de steward de lot : son fichier le déclare, [lots] steward = "<agent>", dans le fichier du board',
             )
         if there.state == "landed":
-            raise refused("LANDED", f"le lot {there.name!r} a atterri : sa conversation se lit, elle reprend quand on le rouvre")
+            raise refused("LANDED", f"le lot {there.name!r} a atterri : ses conversations se lisent, elles reprennent quand on le rouvre")
+        if not new:  # the choice is made here, among the lot's own: Agent picks by the thread, which a former lot of the name shares
+            mine = self._lot_conversations(id, there)
+            if not conversation:
+                new = not any(not a.archived for a in mine)
+            elif conversation not in [a.name for a in mine]:
+                raise not_found("CONVERSATION", f"pas de conversation {conversation!r} avec le steward du lot {there.name!r}")
         birth = Birth(
             role=x.lots.agent,
             owner=f"board:{id}",
@@ -589,8 +592,14 @@ class Boards:
         )
         return told, there.name
 
+    def _lot_conversations(self, board: str, lot: Lot) -> builtins.list[AssignmentView]:
+        """The conversations of the lot's steward, archived ones too, newest first: the board's assignments of the thread `lot:<name>`
+        born after the lot was declared."""
+        owned = self._agents.owned_by([f"board:{board}"])[f"board:{board}"].assignments
+        return [a for a in owned if a.thread == f"lot:{lot.name}" and a.id > lot.born_after]
+
     def lot_talk(self, key: str, lot: str) -> LotTalk:
-        """The conversation of a lot's steward, as `LotTalk` says it: what the console of the lot's page reads. NOT_FOUND `LOT` for a lot
+        """The conversations of a lot's steward, as `LotTalk` says it: what the console of the lot's page reads. NOT_FOUND `LOT` for a lot
         the board has not."""
         with self._lock:
             b = self._need(key)
@@ -599,11 +608,7 @@ class Boards:
             post = _read(b).lots
         except DomainError:
             post = None
-        mine = [
-            a
-            for a in self._agents.owned_by([f"board:{id}"])[f"board:{id}"].assignments
-            if a.thread == f"lot:{there.name}" and not a.archived
-        ]
+        mine = [a for a in self._lot_conversations(id, there) if not a.archived]
         known = {a.id: a for a in self._agents.agents().agents} if post else {}
         who = (a.name if post and (a := known.get(post.agent)) else "") or (post.agent if post else "")
         return LotTalk(conversations=mine, steward=post.agent if post else "", steward_name=who, landed=there.state == "landed")
@@ -1441,13 +1446,17 @@ class Boards:
         self._propose_only(caller)
         if req.landed is not None and not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur fait atterrir un lot, ou le rouvre")
+        with self._lock:
+            board = self._without_model(self._need(key))
+        owned = self._agents.owned_by([f"board:{board}"])[f"board:{board}"].assignments  # read before the lock (card 635)
+        born = max((a.id for a in owned), default=0)
         with self._lock, self._store.transaction():
             b = self._need(key)
             id = self._without_model(b)
             folded = fold(name)
             before = self._store.lot(id, folded)
             state = {None: before.state if before else "open", True: "landed", False: "open"}[req.landed]
-            now = d.Lot(before.name if before else name, goal if req.goal is not None else before.goal if before else "", state)
+            now = d.Lot(before.name if before else name, goal if req.goal is not None else before.goal if before else "", state, born)
             self._store.set_lot(id, folded, now)
             acts = (["created"] if not before else ["goal"] if now.goal != before.goal else []) + (
                 ["landed" if state == "landed" else "opened"] if state != (before.state if before else "open") else []
@@ -1492,9 +1501,15 @@ class Boards:
             reopen()
             raise refused("CARRIED", f"le lot {there.name!r} porte {n} carte{'s' if n > 1 else ''} : on ne retire qu'un lot vide")
         try:
-            for a in self._agents.owned_by([f"board:{id}"])[f"board:{id}"].assignments:  # its steward's conversation goes with it
-                if a.thread == f"lot:{there.name}" and not a.archived:
-                    self._agents.archive(a.key, caller, "lot retiré")
+            owned = self._agents.owned_by([f"board:{id}"])[f"board:{id}"].assignments
+            talks = [a for a in owned if a.thread == f"lot:{there.name}" and not a.archived]  # its steward's conversations go with it
+            given = self._agents.owned_by([x.key for x in talks]).values()  # and what each delegated, which an archive takes too
+            if any(x.working or (x.current and x.current.pending) for x in talks) or any(
+                s.live or s.pending for o in given for s in o.sessions
+            ):  # all asked before any is archived: nothing brings one back
+                raise refused("WORKING", f"une conversation du lot {there.name!r} travaille : arrête d'abord son run")
+            for x in talks:
+                self._agents.archive(x.key, caller, "lot retiré")
         except BaseException:
             reopen()  # WORKING: the steward is at work, the lot stays as it was
             raise

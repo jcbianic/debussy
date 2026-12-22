@@ -946,13 +946,13 @@ def test_tell_to_a_lot_of_a_board_without_the_post_is_exit_3(world, cli):
     assert cli("board", "tell", "--id", "b", "--lot", "9.9.9", "?").exit_code == 1  # not found
 
 
-@pytest.mark.proves("598:C6")
-def test_tell_to_a_lot_opens_then_resumes_its_conversation(world, cli):
+@pytest.mark.proves("598:C6", "635:C2")
+def test_tell_to_a_lot_opens_resumes_and_with_new_opens_another_conversation(world, cli):
     world.define("b", LOTS)
     cli("board", "lot", "--id", "b", "--name", "1.9.0")
     assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "un").output.startswith("started lot-b run 1")
     assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "deux").output.startswith("queued lot-b")
-    assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "--new", "trois").exit_code == 3  # one conversation a lot
+    assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "--new", "trois").output.startswith("started lot-b.2 run 1")
 
 
 @pytest.mark.proves("598:C7")

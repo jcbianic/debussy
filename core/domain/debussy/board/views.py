@@ -661,9 +661,8 @@ class Recruit(View):
 
 
 class LotTalk(View):
-    """The conversation the Director holds with the steward of one lot (card 598, ADR 0123 D7): the board's conversations of the thread
-    `lot:<name>` not archived (the newest first), the agent of the board's post and its name (empty: the board has none), and whether the
-    lot landed (its conversation is read, no longer written to, until the lot is reopened): said by the brick, the console only shows it."""
+    """The conversations the Director holds with the steward of one lot (card 598, ADR 0123 D7): the lot's, not archived (the newest first), the agent of the board's post and its name (empty: the board has none), and whether the
+    lot landed (its conversations are read, no longer written to, until the lot is reopened): said by the brick, the console only shows it."""
 
     conversations: list[AssignmentView] = []
     steward: str = ""

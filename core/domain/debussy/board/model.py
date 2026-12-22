@@ -214,11 +214,13 @@ LOT_STATES = ("open", "landed")
 @dataclass(frozen=True)
 class Lot:
     """A lot of a board (card 568): a release target the board declares, by its `name` (one line, `card.LOT_MAX` at most, unique on its board
-    once folded), its `goal` and its `state`, `open` then `landed`. Kept by the ledger, never by the board's file."""
+    once folded), its `goal` and its `state`, `open` then `landed`; `born_after` the highest id of the board's assignments when it was
+    declared: a conversation of its thread is its own if born after. Kept by the ledger, never by the board's file."""
 
     name: str
     goal: str = ""
     state: str = "open"
+    born_after: int = 0
 
 
 def lot_rank(lot: Lot) -> tuple[bool, list[int | tuple[bool, str]]]:
