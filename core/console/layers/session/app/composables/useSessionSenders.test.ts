@@ -13,7 +13,7 @@ test("a sender session is read for its owner, whose persona it is; a sender no a
   gateway.on("GET /api/assignments/assignment%3A1/persona", lead);
   gateway.on("GET /api/sessions/s8", { session: { id: "s8", owner: "director" } });
   gateway.on("GET /api/assignments/director/persona", null);
-  const { result, unmount } = await mountComposable(() => useSessionSenders(() => ["s8", "s9", "gone"]));   // gone: no route, the read fails
+  const { result, unmount } = await mountComposable(() => useSessionSenders(() => ["s8", "s9", "gone"]));
   assert.deepEqual(result.agents.value, { s8: null, s9: lead, gone: null });
   await tick(10_000);
   assert.equal(gateway.to("GET /api/sessions/s9").length, 1);

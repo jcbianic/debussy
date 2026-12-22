@@ -1,30 +1,23 @@
 <script setup lang="ts">
-// Orchestrator: the Instance page, a control room. At the top, the instance (its icon, name, version, Product, the Debussy that runs
-// it); then what waits for the Director, each thing with its act (computed by the domain); then its panels: the definition (its icon,
-// changed from here, and the restart), Debussy (its versions, its update), its boards (a page apart), its library (the page Library), its sessions, one per subject,
-// each held on its own session page, and the journal of its cards (every card's lines); the rail keeps the repository, the engine and the state. A restart or an update is
-// followed on the page.
 import type { AttentionAct } from "../../utils/instance";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
 definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance") }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
-const evolution = useEvolutionDialog(() => "instance");   // « Demander une évolution » (ADR 0101), asked from the instance
-const { repository } = useInstanceRepository();   // the header's pill reads the same key: the rail says where the folder stands
-const avatar = useInstanceAvatar();   // the Director's image
-const keys = useInstanceShortcuts();   // the console's shortcuts the instance chooses: a line, and their page
+const evolution = useEvolutionDialog(() => "instance");
+const { repository } = useInstanceRepository();
+const avatar = useInstanceAvatar();
+const keys = useInstanceShortcuts();
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;
-const kinds = ref<readonly string[]>([]);   // the kinds kept: all, or the incidents
+const kinds = ref<readonly string[]>([]);
 const journal = useJournal(() => "*", { poll: true, kinds: () => kinds.value });
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
-/** Where the owner of a line leads: a card; a board. */
 const journalLink = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : boardPath(journalOwner(l).ref));
-/** Where a number of the glance leads: a card, or a board. */
 const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: Number(owner.slice(5)) }) : boardPath(owner.split(":").slice(1).join(":")));
 await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]);
 const now = useNow();
-const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");   // the header's window: a conflict opens it, a failed publication asks again from here
+const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");
 const clock = () => now.value;   // the page's clock for what it draws, a getter that does not change: each presenter draws again only when a time it says does
 const today = computed(() => journalUtcDay(now.value));   // the day the glance says, which moves once a day
 const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);   // functions of the page: an arrow of its template is a new prop at each render, and every line of the journal is drawn again

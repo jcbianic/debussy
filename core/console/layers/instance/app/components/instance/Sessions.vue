@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The instance's sessions, one per subject, the newest first: each leads to its session page, where the conversation is held full
-// width. A new one starts with the instance's brief, then what the Director writes here (optional), and the page opens it.
 import type { InstanceSession } from "../../utils/instance";
 
 const props = withDefaults(defineProps<{ sessions: readonly InstanceSession[]; busy: boolean; failure: string; clock: () => number; evolve?: boolean }>(), { evolve: false });   // `evolve`: the instance has a board of its own to receive a request (ADR 0101)

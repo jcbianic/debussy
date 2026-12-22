@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The sessions as a table: status, name, thread, folder · model, cost, start · duration (the whole ID is in the rail's preview). As a tree, a sub-session sits under its
-// owner session, shifted one notch (the status pill with the name); a session that has sub-sessions unfolds and folds, and folded it says how many. Flat (a search, a
-// status), a sub-session says whose it is under its name. The headers sort; clicking a row chooses it (`selected`). The duration of a session that runs goes on until
-// `now`.
+// the duration of a session that runs goes on until `now`
 import type { SessionRow, SortKey } from "../../utils/sessions";
 const { shortTime } = useFormat();
 

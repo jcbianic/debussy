@@ -1,10 +1,4 @@
 <script setup lang="ts">
-// The panel of a job: its facts (command, where it ran, who asked, how it ended, its peak, how long it waited and ran, the time it has left
-// if it runs) and what it wrote, in a window over its end (a banner says when the beginning is not shown, with a link to the whole file).
-// « Suivre la fin » is ticked for a job that runs: the output scrolls down at each new text and unticks itself when the reader scrolls up.
-// The search (literal, any case) marks what it finds in the window shown, counts it, and Enter / Shift+Enter walk the marks; it suspends the follow.
-// « Copier » hands the window shown to the page (the clipboard is an effect); a window cut says it is only the end.
-// Presenter: the job and its output come in (the page reads them); × and the copy go out. The follow and the search are its own, on its own DOM.
 import { QUEUE_MARKS, queueMatches, type QueueJob } from "../../utils/queue.ts";
 
 const props = defineProps<{ job: QueueJob; text: string; failed: boolean; truncated: boolean; now: number }>();
@@ -34,7 +28,7 @@ watch([query, current], () => reveal(), { flush: "post" });
 const step = (by: number) => { if (marked.value) current.value = (current.value + by + marked.value) % marked.value; };
 const scrolled = () => {
   const el = output.value;
-  if (el && following.value && el.scrollHeight - el.scrollTop - el.clientHeight > 8) following.value = false;  // the reader went up
+  if (el && following.value && el.scrollHeight - el.scrollTop - el.clientHeight > 8) following.value = false;
 };
 </script>
 

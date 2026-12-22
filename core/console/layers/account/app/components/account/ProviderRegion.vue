@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// A provider's section of the Compte page (ADR 0104 D3, card 463 T2a): takes the harness and nothing else, reads and acts through
-// useAccountProvider, and draws the same anatomy at every state: the head (logo, name, the pill of its state), a body, a foot. Not connected,
-// or being verified: three numbered steps (open the page, paste the code, the automatic check) and the notice of the step that failed under it.
-// Connected: who, the quota (or the month's allowance), the account the instance expects, the details folded. What differs between a code and a
-// key (words, masked field, who, allowance) is read off the account (`isKeyAccount`), never off the harness's name.
+// what differs between a code and a key (words, masked field, who, allowance) is read off the account (`isKeyAccount`), never off the harness's name
 const props = defineProps<{ harness: string }>();
 const emit = defineEmits<{ removed: [] }>();
 const { t } = useI18n();
@@ -12,9 +8,9 @@ const p = useAccountProvider(props.harness);
 const identity = providerIdentity(props.harness);
 const api = ref(false);   // « Utiliser une clé API »: the words of the API key, nothing else changes
 const words = computed(() => providerWords(p.account.value, api.value));
-const billed = computed(() => isApiKey(p.account.value));   // an API key: no allowance, nothing to read
+const billed = computed(() => isApiKey(p.account.value));
 const isKey = computed(() => isKeyAccount(p.account.value));
-const providers = useAccountProviders();   // « Retirer »: the list reloads, and `removed` lets the page drop this section
+const providers = useAccountProviders();
 const { removing, removeFailure } = providers;
 async function remove(harness: string) { if (await providers.remove(harness)) emit("removed"); }
 const now = useNow();   // since when the quota and the check were read, drawn alike by the server and the browser
@@ -38,7 +34,7 @@ const steps = computed(() => {
     { title: t("account.step.check"), said: state[2] === "busy" || state[2] === "failed" ? tongue.value.label(words.value.checkSaid) : "", state: state[2] },
   ];
 });
-const refused = computed(() => tongue.value.label(words.value.refused, { why: p.codeFailure.value }));   // the notice of step 2, in the words of a code or of a key
+const refused = computed(() => tongue.value.label(words.value.refused, { why: p.codeFailure.value }));
 const asking = computed(() => ["step1", "failCode", "sending"].includes(p.phase.value));
 </script>
 

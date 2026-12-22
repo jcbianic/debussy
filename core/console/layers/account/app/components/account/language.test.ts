@@ -1,4 +1,3 @@
-// The account's presenters in English: the words are the catalogue's, the data (emails, plans, the probe's problem) stays as it is.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

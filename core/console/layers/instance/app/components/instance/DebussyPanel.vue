@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Debussy, the engine that runs the instance: the track of versions (the running one, those above), what the last check says and
-// when, how the last restart went, and the acts (InstanceUpdateActs): check now, update.
 import type { Phase, UpdateCheck } from "../../utils/instance";
 
 const props = defineProps<{

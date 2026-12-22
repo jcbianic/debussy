@@ -21,7 +21,7 @@ test("queueStateWords says each state of a job in French", () => {
 test("what runs, what waits in line and what ended are told apart, the latest ended first", () => {
   const jobs = [job({ id: 1, state: "done", returncode: 0 }), job({ id: 2, state: "running" }), job({ id: 3, place: 2 }), job({ id: 4, place: 1 }), job({ id: 5, state: "cancelled" })];
   assert.deepEqual(queueWorking(jobs).map((j) => j.id), [2]);
-  assert.deepEqual(queueWaiting(jobs).map((j) => j.id), [4, 3]);  // by place in line
+  assert.deepEqual(queueWaiting(jobs).map((j) => j.id), [4, 3]);
   assert.deepEqual(queueRecent(jobs).map((j) => j.id), [5, 1]);
   assert.equal(queueBusy(jobs), true);
   assert.equal(queueBusy([job({ state: "done", returncode: 0, ending: "ok" })]), false);
@@ -32,7 +32,7 @@ test("a running job says what time it has left, a late one says it is past", () 
   const running = job({ state: "running", started_at: "2026-11-11T10:00:00Z", timeout_s: 1800 });
   assert.equal(queueRemaining(running, at("2026-11-11T10:05:00Z"), FR_TONGUE), "reste 25 min");
   assert.equal(queueRemaining(running, at("2026-11-11T10:31:00Z"), FR_TONGUE), "délai dépassé");
-  assert.equal(queueRemaining(job(), at("2026-11-11T10:05:00Z"), FR_TONGUE), "");  // a job that waits has no clock yet
+  assert.equal(queueRemaining(job(), at("2026-11-11T10:05:00Z"), FR_TONGUE), "");
 });
 
 test("an ended job says how it ended: its return code, past its timeout, cancelled, or lost", () => {
@@ -63,7 +63,7 @@ test("a job the queue killed for its memory says so, with what it weighed and it
   assert.equal(queueTone(killed), "bad");
   assert.equal(queueTone({ ...killed, returncode: 0 }), "bad");
   assert.equal(queueEnded({ ...killed, peak_mib: null }, FR_TONGUE), "tué par la file : mémoire au-delà de 12 Gio");
-  assert.equal(queueEnded(job({ state: "done", returncode: 137, ending: "failed" }), FR_TONGUE), "échoué, code 137");  // killed by another hand
+  assert.equal(queueEnded(job({ state: "done", returncode: 137, ending: "failed" }), FR_TONGUE), "échoué, code 137");
 });
 
 test("a peak is a size in Gio, and a dash for a job that was never measured", () => {
@@ -114,7 +114,7 @@ test("an unreadable stamp gives a dash", () => {
   assert.equal(queueRan(job({ state: "running", started_at: "nope" }), at("2026-11-11T10:00:00Z"), FR_TONGUE), "—");
 });
 
-const agentPage = (id: string) => `/agents/${encodeURIComponent(id)}`;   // the Agent layer's `agentPath`, which this layer does not import
+const agentPage = (id: string) => `/agents/${encodeURIComponent(id)}`;
 test("queuePlacePath leads a place of a job to its page by the kind of its key, and none to a kind it does not know", () => {
   assert.equal(queuePlacePath("agent:ravel", agentPage), "/agents/ravel");
   assert.equal(queuePlacePath("card:12", agentPage), "/cards/12");
@@ -130,8 +130,8 @@ test("a window under its bound cuts nothing, and what is added follows what was 
 
 test("a window over its bound drops its head, on a line", () => {
   assert.deepEqual(queueWindow("aaaa\nbbbb\n", "cccc\n", 12), { text: "bbbb\ncccc\n", cut: true });
-  assert.deepEqual(queueWindow("aaaa\nbbbb\n", "cccc\n", 8), { text: "cccc\n", cut: true });  // the cut falls inside a line: the line goes whole
-  assert.deepEqual(queueWindow("aaaa\n", "bbbb\n", 5), { text: "bbbb\n", cut: true });  // the cut falls on a line's start: it stays
+  assert.deepEqual(queueWindow("aaaa\nbbbb\n", "cccc\n", 8), { text: "cccc\n", cut: true });
+  assert.deepEqual(queueWindow("aaaa\n", "bbbb\n", 5), { text: "bbbb\n", cut: true });
 });
 
 test("a single line longer than the window is kept by its end, since no line boundary is left", () => {
@@ -165,7 +165,7 @@ test("the characters of a regex are taken literally", () => {
   assert.equal(queueMatches("a+c a+c", "a+c").count, 2);
   assert.equal(queueMatches("(x) [y]", "(x)").count, 1);
   assert.equal(queueMatches("(x) [y]", "[y]").count, 1);
-  assert.equal(queueMatches("aaa", "aa").count, 1);  // occurrences do not overlap
+  assert.equal(queueMatches("aaa", "aa").count, 1);
 });
 
 test("past 1 000 occurrences the count stays exact and the rest is not marked", () => {

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The machine's temperatures in the Machine tab, apart from the measures' gauges: a row per component (its label, its °C, its level in words),
-// or on a Mac the thermal pressure in words. Never a share nor a gauge; nothing when the machine says no temperature.
 import type { HostView } from "../../utils/host";
 
 const tongue = useTongue();

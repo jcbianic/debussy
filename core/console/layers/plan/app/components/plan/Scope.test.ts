@@ -1,4 +1,3 @@
-// The scope selector: a presenter. It offers the options, shows the one the boards are, and emits the boards of the one chosen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

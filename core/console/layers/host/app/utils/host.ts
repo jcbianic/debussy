@@ -1,14 +1,10 @@
-// The Host brick's pure model in the console: the shapes the gateway returns (GET /host, /host/history) and what is said of them.
-// The measures, their levels and the history's buckets and gaps are the brick's; this only words and draws them. Without Vue or Nuxt;
-// tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 import { dayTime, type Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
-/** The machine now: its numbers (null: not read), its measures, its level (the worst measure's). */
+/** `null`: not read; the level is the worst measure's */
 export type HostView = Schemas["HostView"];
-/** One vital sign: its share used in % (higher is worse), its level, its limits. */
 export type HostMeasure = Schemas["MeasureView"];
 /** A period of samples, in buckets; `gap` on a point: nothing was read in the bucket before. */
 export type HostHistoryView = Schemas["HostHistory"];
@@ -23,13 +19,11 @@ export const HOST_PERIODS: readonly { id: HostPeriod; label: MessageKey }[] = [
 ];
 export const HOST_KEYS: readonly HostKey[] = ["cpu", "mem", "swap", "disk"];
 export const HOST_LABELS: Record<HostKey, MessageKey> = { cpu: tk("host.measure.cpu"), mem: tk("host.measure.mem"), swap: tk("host.measure.swap"), disk: tk("host.measure.disk") };
-/** The labels of the header's card, where room is short. */
 export const HOST_SHORT: Record<HostKey, MessageKey> = { cpu: tk("host.short.cpu"), mem: tk("host.short.mem"), swap: tk("host.short.swap"), disk: tk("host.short.disk") };
 const LEVEL_WORDS: Record<HostView["level"], MessageKey> = { ok: tk("host.level.ok"), warn: tk("host.level.warn"), bad: tk("host.level.bad") };
 /** What a component's level says of its temperature (the machine's level words speak of the whole machine). */
 const COMPONENT_WORDS: Record<HostView["level"], MessageKey> = { ok: tk("host.thermal.level.ok"), warn: tk("host.thermal.level.warn"), bad: tk("host.thermal.level.bad") };
 
-/** The macOS thermal pressure, 0 to 4, in words. */
 const PRESSURE_WORDS: readonly MessageKey[] = [tk("host.thermal.words.l0"), tk("host.thermal.words.l1"), tk("host.thermal.words.l2"), tk("host.thermal.words.l3"), tk("host.thermal.words.l4")];
 
 const GIB = 2 ** 30;
@@ -40,7 +34,6 @@ export const hostTone = (level: HostView["level"]): Tone => level;
 export const hostLevelWords = (level: HostView["level"], { label }: Tongue): string => label(LEVEL_WORDS[level]);
 export const hostPct = (pct: number): string => `${Math.round(pct)} %`;
 
-/** The numbers behind a measure, in words: what a person checks the share against. */
 export function hostDetail(v: HostView, key: HostKey, tongue: Tongue): string {
   const { t } = tongue;
   if (key === "cpu") return `${t("host.load", { load: dec(v.load ?? 0, 2, tongue), n: v.cores })}${v.cpu_wait !== null ? ` · ${t("host.wait", { wait: dec(v.cpu_wait, 1, tongue) })}` : ""}`;
@@ -50,7 +43,6 @@ export function hostDetail(v: HostView, key: HostKey, tongue: Tongue): string {
   return "";
 }
 
-/** The thermal line of the popover, never a share: the pressure in words on a Mac, else the worst temperature in °C with its component. */
 export function hostThermalLine(thermal: NonNullable<HostView["thermal"]>, tongue: Tongue): { value: string; detail: string } {
   const { t, label } = tongue;
   const { pressure, temperatures } = thermal;
@@ -60,7 +52,6 @@ export function hostThermalLine(thermal: NonNullable<HostView["thermal"]>, tongu
   return { value: "", detail: "" };
 }
 
-/** The thermal detail of the Machine tab, a row per component, never a share: on a Mac the pressure in words, else each sensor's °C, worst first. */
 export function hostThermalRows(thermal: NonNullable<HostView["thermal"]>, tongue: Tongue): { key: string; name: string; value: string; level: HostView["level"]; words: string }[] {
   const { t, label } = tongue;
   const { pressure, temperatures } = thermal;
@@ -71,7 +62,6 @@ export function hostThermalRows(thermal: NonNullable<HostView["thermal"]>, tongu
   }));
 }
 
-/** What the history says of itself: its step, since when it holds samples, or that it holds none yet. */
 export function hostHistoryStatus(h: HostHistoryView, zone: string, tongue: Tongue): string {
   const { t } = tongue;
   if (!h.points.length) return t("host.noHistory");
@@ -79,8 +69,7 @@ export function hostHistoryStatus(h: HostHistoryView, zone: string, tongue: Tong
   return t("host.historyStatus", { step, since: dayTime(h.since ?? h.points[0]!.at, zone, tongue) });
 }
 
-/** The machine's history as the chart draws it: a series per measure, in pieces as (t in ms, % used); a piece stops at a gap and where
- * the measure was not read, never drawn through it. */
+/** a piece stops at a gap and where the measure was not read, never drawn through it */
 export function hostSeries(points: readonly HostPoint[], { label }: Tongue): { key: HostKey; label: string; pieces: { t: number; v: number }[][] }[] {
   return HOST_KEYS.map((key) => ({ key, label: label(HOST_LABELS[key]), pieces: hostSegments(points, key) }));
 }
@@ -99,8 +88,7 @@ function hostSegments(points: readonly HostPoint[], key: "cpu" | "mem" | "swap" 
   return out;
 }
 
-/** The temperatures' history, apart from the shares: °C per kind (CPU, NVMe), or on a Mac the pressure from 0 to 4. Pieces break as the shares'
- * do. `null` when no point holds either: nothing to draw. The °C scale is 0 to 100, taller only when a reading went past it. */
+/** °C per kind (CPU, NVMe), or a Mac's pressure from 0 to 4; the °C scale is 0 to 100, taller only when a reading went past it; `null` when no point holds either */
 export function hostThermalSeries(points: readonly HostPoint[], { label }: Tongue): { max: number; grid: number[]; series: { key: string; label: string; pieces: { t: number; v: number }[][] }[] } | null {
   if (points.some((p) => p.pressure !== null)) return { max: 4, grid: [0, 1, 2, 3, 4], series: [{ key: "pressure", label: label(tk("host.thermal.chart.pressure")), pieces: hostSegments(points, "pressure") }] };
   const series = [

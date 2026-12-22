@@ -17,7 +17,7 @@ test("a restart going on: its steps, and nothing to close yet", async () => {
 test("back: how it went, and it closes", async () => {
   const phase = { state: "done", kind: "update", asked_at: "2026-11-08T11:58:00Z", done_at: "2026-11-08T11:59:30Z", why: "", debussy: "0.2.0", target: "", stage: "", pin: "" };
   const { find, findAll, emitted } = await mount(Transition, { transition: { kind: "update", phase: "back" }, phase, update: updating({ step: "done", target: "" }), clock: () => NOW });
-  assert.deepEqual(states(findAll), ["done", "done", "done", "done"]);   // a checkout's: no publication
+  assert.deepEqual(states(findAll), ["done", "done", "done", "done"]);
   assert.equal(find("[data-test=transition-outcome]")!.textContent, "Mis à jour à l'instant, Debussy 0.2.0");
   (find("[data-test=transition-close]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.dismiss, [[]]);

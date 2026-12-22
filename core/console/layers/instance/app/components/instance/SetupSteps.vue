@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The seven steps of the setup, drawn: a strip of icons on the Home, a list with the proof of each done step on the Instance page. The next
-// step is set apart (`data-state`), the done ones tick. A presenter: the domain says which is done and which is next.
 import type { SetupRow } from "../../utils/setup";
 
 defineProps<{ rows: readonly SetupRow[]; mode: "home" | "instance" }>();

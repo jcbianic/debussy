@@ -1,4 +1,3 @@
-// 341:B1 — every place that draws a conversation unfolds a cut text: the panel of a thread (ThreadPane) and the inspector of a sub-session (Inspect), as the region does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";

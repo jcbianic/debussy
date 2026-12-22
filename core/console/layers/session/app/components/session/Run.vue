@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// One run of the conversation, held by a line on its left, its label stuck at the top (its number, how long, its turns, its cost; going
-// or failed, the line takes the tint): what was asked of it (what its start put before the text, the brief, folded above the bubble, on its edge), each message by whoever sent it (BasePersona: the Director's to the right,
-// an agent's or the engine's to the left, in a bubble of its own), marked read by it; then the agent, what it did on the way
-// folded beside its name (SessionWork), and its answer in a bubble, its markdown drawn: the agent is its persona (BasePersona). Its marker (`data-run`) serves the navigation. Three slots let a page put what it knows of the thread there, never knowing what the run holds: `beneath` under each message that has a place (`run`, `message`) and under the answer (`run` alone), `during` between the messages and the answer (`run`).
+// three slots let a page put what it knows of the thread there, never knowing what the run holds
 import type { StepRead } from "../../composables/useSessionVerbatim";
 import type { ChatRun, Who } from "../../utils/chat";
 import type { Persona } from "~/utils/persona";

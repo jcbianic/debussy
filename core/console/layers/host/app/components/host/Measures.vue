@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The machine now: a gauge per measure, tinted by its level, its share in the centre, the numbers behind it underneath. Only what
-// could be read is there: a measure the machine does not say (no swap, no /proc) has no gauge, never a zero.
+// a measure the machine does not report has no gauge, never a zero
 import type { HostView } from "../../utils/host";
 
 const tongue = useTongue();

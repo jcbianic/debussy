@@ -114,7 +114,7 @@ test("the Mistral facts are the key's end, where it is read from and the plan Vi
   assert.deepEqual(facts({ hint: "", source: "" }), [["Offre", unknown]]);
   assert.deepEqual(facts({ plan: "chat" }).at(-1), ["Offre", "abonnement"]);
   assert.deepEqual(facts({ plan: "api" }).at(-1), ["Offre", "API"]);
-  assert.deepEqual(facts({ plan: "mistral_code" }).at(-1), ["Offre", "mistral_code"]);  // a type Vibe may add: said as it wrote it
+  assert.deepEqual(facts({ plan: "mistral_code" }).at(-1), ["Offre", "mistral_code"]);
 });
 
 test("463:C7 who is connected: the email, then the plan and the organization; the details keep what the head does not say", () => {

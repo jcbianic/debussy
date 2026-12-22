@@ -1,14 +1,11 @@
 <script setup lang="ts">
-// The region of the page of a feature: what it is for (its destination), how far it has come (in intakes) and the intakes it holds, each with its
-// card's state; a ready one opens its arming (the intake's region). It acts through usePlanFeature and binds no key. Nothing here makes a card
-// but the arming the Director confirms.
 const props = defineProps<{ featureKey: string }>();
 const { t } = useI18n();
 const view = usePlanFeature(() => props.featureKey);
 const { feature, intakes, missing } = view;
 const frontier = computed(() => intakes.value.filter((i) => feature.value?.frontier?.includes(i.key)));   // what the plan says arms now, never recomputed here
 const candidates = computed(() => intakes.value.filter((i) => i.card === null && !i.progress).map((i) => ({ key: i.key, title: i.title })));
-const arming = ref("");   // the ready intake whose arming is open
+const arming = ref("");
 const road = `${planPath()}?vue=route`;
 </script>
 

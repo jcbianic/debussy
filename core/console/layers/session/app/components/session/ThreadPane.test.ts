@@ -39,7 +39,7 @@ test("an actions row the layout gives is drawn under the head, before the conver
 });
 
 test("a footer the layout gives is drawn under the conversation once it is read, and not before", async () => {
-  (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });   // this layer's scroll helper, stood in for (its own tests are its)
+  (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
   const chat = { runs: [], queue: [], last: null, persona: null } as never;
   const withChat = await mount(ThreadPane, { ...base, chat }, { footer: () => "RÉPONSE" });
   assert.match(withChat.find(".chat__footer")!.textContent!, /RÉPONSE/);

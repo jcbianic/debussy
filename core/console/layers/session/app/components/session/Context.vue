@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// How full the context is, plainly: a ring tinted by its level, what it holds, what is left.
 import type { ContextView } from "../../utils/sessions";
 
 defineProps<{ context: ContextView }>();

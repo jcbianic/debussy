@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The form of an idea: a title (the only field required) and a brief, in a dialog. Presenter: it emits the idea; the region sends it and
-// closes the dialog. Closing empties what was written.
 defineProps<{ busy: boolean; failure: string }>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ submit: [idea: { title: string; brief: string }] }>();

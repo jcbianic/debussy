@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Search, filter by status, show the archived ones too. The state is the caller's (see useSessionTable): the server filters.
 import type { StatusFilter } from "../../utils/sessions";
 
 const query = defineModel<string>("query", { required: true });

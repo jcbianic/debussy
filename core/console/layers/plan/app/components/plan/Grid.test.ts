@@ -30,7 +30,7 @@ test("a tile says its title and, for an issue, its number; it shows no emitted i
 
 test("choosing an horizon on a tile asks to place it there, after the last one of that column", async () => {
   const { findAll, emitted } = await mount(Grid, { columns });
-  const select = findAll("[data-test=plan-tile-horizon]")[2] as HTMLSelectElement;   // « Libre », in none
+  const select = findAll("[data-test=plan-tile-horizon]")[2] as HTMLSelectElement;
   select.value = "now";
   select.dispatchEvent(new Event("change"));
   assert.deepEqual(emitted.place, [["intake:3", "now", "intake:2"]]);
@@ -65,7 +65,7 @@ test("the live column comes first, says « En cours », and holds the armed inta
   assert.equal(armedTile.querySelector("[data-test=plan-tile-arm]"), null);
   assert.match(armedTile.querySelector("[data-test=plan-tile-progress]")!.textContent ?? "", /travaille/);
   assert.match(first.querySelector("[data-test=plan-column-note]")!.textContent ?? "", /on n'y déplace rien/);
-  assert.equal(findAll("[data-test=plan-column-note]").length, 1);   // the other columns carry none
+  assert.equal(findAll("[data-test=plan-column-note]").length, 1);
   assert.ok(find("[data-test=plan-column]"));
 });
 
@@ -107,7 +107,7 @@ test("with rows, a band per row holds the columns, each with the tiles of its ro
   const bands = findAll("[data-test=plan-row]");
   assert.deepEqual(bands.map((b) => b.querySelector("[data-test=plan-row-head]")!.textContent?.replace(/\s+/g, " ").trim()), ["Planifier 1/2 finies", "Sans feature"]);
   assert.deepEqual(bands.map((b) => [...b.querySelectorAll("[data-test=plan-tile]")].map((t) => t.getAttribute("data-tile"))), [["intake:1"], ["intake:2"]]);
-  assert.equal(bands[0]!.querySelectorAll("[data-test=plan-column]").length, 2);   // every column, the empty one in place
+  assert.equal(bands[0]!.querySelectorAll("[data-test=plan-column]").length, 2);
 });
 
 test("a row by board is « Sans board » when it has none", async () => {

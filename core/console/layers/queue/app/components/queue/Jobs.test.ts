@@ -46,7 +46,7 @@ test("a row is chosen on a click, and the chosen one is marked", async () => {
 
 test("cancelling a job, running or waiting, is confirmed and emits its id without choosing it", async () => {
   const { find, findAll, emitted } = await mount(Jobs, base);
-  (findAll("[data-test=queue-cancel]")[1] as HTMLElement).click();  // the first waiting job
+  (findAll("[data-test=queue-cancel]")[1] as HTMLElement).click();
   await nextTick();
   (find("[data-test=queue-cancel-confirm]") as HTMLElement).click();
   assert.deepEqual(emitted.cancel, [[2]]);

@@ -14,7 +14,7 @@ test("an intake says what it waits for, and what is finished no longer holds it"
   assert.equal(items[0]!.getAttribute("data-holds"), "true");
   assert.equal(items[1]!.getAttribute("data-holds"), "false");
   assert.equal(find("[data-test=plan-blocker-failed]"), null);
-  assert.doesNotMatch(items[0]!.textContent ?? "", /intake:/);   // no emitted key is shown
+  assert.doesNotMatch(items[0]!.textContent ?? "", /intake:/);
 });
 
 test("a blocker whose card failed holds still, and says so", async () => {
@@ -26,7 +26,7 @@ test("with candidates, adding or removing a blocker emits the whole set that res
   const candidates = [{ key: "intake:2", title: "Le tri" }, { key: "intake:5", title: "Autre" }];
   const { find, findAll, emitted } = await mount(Blockers, { blockers: [waiting], candidates });
   const pick = find("[data-test=plan-blocker-add]") as HTMLSelectElement;
-  assert.deepEqual([...pick.options].map((o) => o.value), ["", "intake:5"]);   // the ones that already block are not offered again
+  assert.deepEqual([...pick.options].map((o) => o.value), ["", "intake:5"]);
   pick.value = "intake:5";
   pick.dispatchEvent(new Event("change"));
   assert.deepEqual(emitted.change?.[0], [["intake:2", "intake:5"]]);

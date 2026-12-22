@@ -3,10 +3,8 @@ import type { Waiting } from "./instance";
 
 export type DraftState = "pending" | "asked" | "publishing" | "published" | "conflict" | "failed" | "align_refused";
 
-/** How long a « published » is shown once the alignment kept it (ms): the console's own, the contract has no horizon. */
 const PUBLISHED_STAYS = 8000;
 
-/** A publication that leaves something to look at: invalid files, or a restart. */
 export function alerts(o: { invalid: unknown[]; restart: unknown[] } | null | undefined): boolean {
   return !!o && (o.invalid.length > 0 || o.restart.length > 0);
 }
@@ -27,7 +25,6 @@ export function draftState(w: Waiting | null | undefined, now: number, seen = ""
 
 export type DraftForce = "act" | "watch" | "wait";
 
-/** What the state asks of the Director: a gesture (act), an eye (watch), or nothing, the engine works (wait). */
 export function draftForce(state: DraftState | null, w: Waiting | null | undefined): DraftForce | null {
   switch (state) {
     case "pending": case "failed": return "act";

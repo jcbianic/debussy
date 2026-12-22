@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Cancelling a job, in two steps: a button, then its confirmation, which can be given up (a running job has its whole process group stopped).
-// Presenter: it emits the cancelling asked for; the page sends it and says what came of it.
 const { t } = useI18n();
 defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ cancel: [] }>();

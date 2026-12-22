@@ -1,4 +1,3 @@
-// The setup region's read and its act, on the fake gateway.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";

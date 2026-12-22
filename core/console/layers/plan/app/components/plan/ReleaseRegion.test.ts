@@ -1,5 +1,3 @@
-// The releases' region on the fake gateway: it reads the plan by release, draws each release with its state, makes one, and delivers a ready
-// one for the Director alone (the viewer is read from /api/director). Nothing is asked of /api/cards.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -22,7 +20,7 @@ function serve(releases: ReturnType<typeof release>[], director = true) {
   });
   gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
     const { key } = call.body as { key: string };
-    releases.splice(releases.findIndex((r) => r.key === key), 1);   // a delivered release leaves the read
+    releases.splice(releases.findIndex((r) => r.key === key), 1);
     return { key, before: { kind: "delivered" }, after: { kind: "delivered" } };
   });
 }

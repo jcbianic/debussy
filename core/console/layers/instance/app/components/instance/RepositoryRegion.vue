@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The region of the header's repository pill (ADR 0104 D3): it reads the instance's repository through useInstanceRepository (the
-// Instance page's rail reads the same key), checks it on demand and copies the command the gateway gives, as it came. It takes nothing, binds no key.
 const { repository, check, checking, failure } = useInstanceRepository();
 const now = useNow();
 const clock = () => now.value;   // the pill words its times in its popover: the header is not drawn again every second

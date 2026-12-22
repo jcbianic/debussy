@@ -17,5 +17,5 @@ test("the context is the one the session kept until its trace is read, then the 
   await set({ trace: { context: { ...kept, used: 180_000, share: 0.9, level: "bad" } } as Trace });
   assert.equal(find(".gauge__center b")!.textContent, "90 %");
   await set({ detail: detail(null), trace: null });
-  assert.equal(find("[data-test=context]"), null);   // no run has said it yet
+  assert.equal(find("[data-test=context]"), null);
 });

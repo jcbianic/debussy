@@ -1,10 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: the Observabilité page's tab File, the line of the long commands: what runs (its wait, its run, the time it has left), what waits
-// (its place, why), what ended lately (the gateway bounds it), and « Annuler » (confirmed). A job chosen opens its panel beside the list (a bottom sheet on a
-// narrow screen), its number in the address (`?job=N`: it survives a reload; × or Échap close it): its facts and its output, followed
-// while it runs. The list is read again every few seconds and an answer that says the same is not drawn again; the output is read when
-// a job is chosen, when its state changes, and while it runs. In its rail, the instance's settings: the cap, the default timeout, the level of the machine that holds the
-// line, read by everyone and set by the Director. In its actions, the switch of the line (« Mettre la file en pause » / « Relancer la file », key shift+p). It alone speaks to the queue's composables; the queue/ components show.
 definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("queue.title") }], observability: { label: tk("queue.title"), order: 30 }, commands: QUEUE_COMMANDS });
 const { t } = useI18n();
 useHead({ title: () => t("shell.titleIn", { page: t("queue.title"), section: t("shell.observability.label") }) });

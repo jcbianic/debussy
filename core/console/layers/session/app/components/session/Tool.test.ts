@@ -51,7 +51,6 @@ test("an output that is whole has no mark", async () => {
   assert.equal(findAll(".cut").length, 0);
 });
 
-// Unfolding to read whole (341, T3): the region reads, the presenter shows the state it is given and asks with `unfold`.
 const cutTool = { ...base, input_cut: true, input_size: 4812, output: "y".repeat(2000), output_size: 7412, output_cut: true };
 const whole = { i: 1, say: "", tool: { name: "Write", input: { file_path: "/w/a.py", mode: "w", content: "x\n".repeat(300) }, output: "y".repeat(7412), ok: true, at: "" } };
 const unfoldIn = async (props: Record<string, unknown>) => {
@@ -91,7 +90,7 @@ test("Copier copies the text of its block", async () => {
 
 test("while it is read, the extract stays, marked, with no Copier; the loading mark comes only when slow", async () => {
   const reading = await unfoldIn({ read: { state: "reading" } });
-  assert.deepEqual(reading.findAll(".cut").map((m) => m.textContent?.replace(/\s/g, " ")), ["coupé ici · 2 000 sur 7 412 car."]);   // the input is a skeleton, its size said
+  assert.deepEqual(reading.findAll(".cut").map((m) => m.textContent?.replace(/\s/g, " ")), ["coupé ici · 2 000 sur 7 412 car."]);
   assert.match(reading.find("[data-test=input-skeleton]")?.textContent ?? "", /Entrée\s*4,8 k car\./);
   assert.equal(reading.find("[data-test=copy]"), null);
   assert.equal(reading.find("[data-test=loading]"), null);
@@ -129,11 +128,9 @@ test("341:B3 an output that arrives while the call is open is never hidden: the 
   const m = await unfoldIn({ tool: running, read: { state: "whole", step: { ...whole, tool: { ...whole.tool, output: "" } } } });
   assert.equal(m.emitted.unfold!.length, 1);
   assert.equal(m.find("[data-test=output-block]"), null);
-  // the run answers: the light view now carries the output (the region's read of the step is no longer the step's)
   await m.set({ tool: { ...running, output: "fini", output_size: 4 }, read: { state: "reading", step: whole } });
   assert.equal(m.emitted.unfold!.length, 2);
   assert.equal(m.find("[data-test=tool-output]")?.textContent, "fini");
-  // read again: the whole output replaces the extract
   await m.set({ read: { state: "whole", step: { ...whole, tool: { ...whole.tool, output: "fini" } } } });
   assert.equal(m.find("[data-test=output-block]") !== null, true);
 });

@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// A session's tree as a whole, drawn from what the gateway read (`tree`): the sequence of its messages and, beside it, the chosen link
-// word for word, the pair chosen being the page's to hold (a bottom sheet on a narrow screen, closed by × or Escape; `inline`: under the sequence instead, for a tree drawn inside another page's panel). It holds what is chosen and measures its own width; it reads
-// and acts on nothing. A click on a session's column asks the page to inspect it (`enter`): the page fills the `inspector` slot, which takes the link's place until a link is chosen or Escape (`leave`). The session's page draws it, and so does any page that has a tree to show.
 import type { Tree } from "../../utils/sessionTree";
 const { zone } = useFormat();
 
@@ -34,7 +31,6 @@ const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
 onMounted(() => window.addEventListener("keydown", onKey));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 const step = (by: number) => { if (pairs.value.length) { pair.value = ((pair.value ?? 0) + by + pairs.value.length) % pairs.value.length; item.value = null; } };
-/** `pairs`: the links of the tree; `step`: the next or the previous one (the page's commands). */
 defineExpose({ pairs, step });
 </script>
 

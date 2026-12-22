@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import type { Account, AccountKey } from "../../utils/account";
-// The body of the Compte page (ADR 0104 D3, card 463 T3b): a section per provider the instance added, and the way to add the others. A new
-// instance has none: the page opens empty, with one button. Each section reads and acts apart (AccountProviderRegion); this one reads the
-// ledger's list of added providers, and adds one (PUT) or sees one go (its section's « Retirer »).
-const { providers, reload, add, adding, addFailure } = useAccountProviders();   // the page awaited the first read (ADR 0104 D3)
-const found = ref<Record<string, Account | AccountKey>>({});   // what this machine has for each provider to add, read when the choice opens
+const { providers, reload, add, adding, addFailure } = useAccountProviders();
+const found = ref<Record<string, Account | AccountKey>>({});
 async function look() {
   const api = useAccountApi();
   for (const harness of left.value) api.found(harness).then((f) => { found.value = { ...found.value, [harness]: f }; }, () => undefined);

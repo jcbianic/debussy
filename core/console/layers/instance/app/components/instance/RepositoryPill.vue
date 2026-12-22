@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The header's pill for the instance's folder, on every page, only when there is a gap (`gap`, the domain's rule): ↓3 commits to pull (warn),
-// ↑1 not pushed (neutral), both (warn). Its popover: the commits to pull, what is here and not pushed, the files modified, when it was checked, the check
-// now, the command that pulls (shown, with its copy: the module Git composed it, nothing here does) and the way to the Instance page. A last check
-// that failed fades the pill (`data-stale`) and says why in the popover, nothing red: the figures are those of the last that worked.
+// a last check that failed fades the pill (`data-stale`) and says why in the popover, nothing red
 import type { InstanceRepository } from "../../utils/instance";
 
 const props = defineProps<{ repository: InstanceRepository | null; clock: () => number; checking: boolean; failure: string }>();

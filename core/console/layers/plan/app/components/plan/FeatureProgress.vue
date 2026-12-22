@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// How far a feature has come, in intakes (the plan counts them, never the sub-cards of a split card): « 3/5 finies, 1 en cours », failures
-// and what waits to be armed when there are any, and a bar. Presenter.
 import type { PlanFeatureView } from "../../utils/plan";
 
 const props = defineProps<{ progress: PlanFeatureView["progress"] }>();

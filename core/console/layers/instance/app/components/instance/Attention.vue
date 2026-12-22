@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// What waits for the Director, the most pressing first (computed by the domain): a tinted line per thing, with its act. The acts that
-// restart everything (restart, update) are confirmed by a second click. Nothing to do: it says so. Their sentences are the console's (utils/attention.ts), worded from the kind.
 import type { Attention, AttentionAct } from "../../utils/instance";
 
 const props = defineProps<{ items: readonly Attention[]; busy: AttentionAct | ""; clock: () => number }>();

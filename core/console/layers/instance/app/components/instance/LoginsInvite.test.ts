@@ -1,4 +1,3 @@
-// The invitation form (card 449): what it draws from what it is given, and what it asks; no gateway.
 import { test } from "node:test";
 import { nextTick } from "vue";
 import assert from "node:assert/strict";

@@ -5,7 +5,6 @@ import { mount } from "../../../../../test/mount.ts";
 import { gateway, reset } from "../../../../../test/nuxt.ts";
 import RunnersRegion from "./RunnersRegion.vue";
 
-// What NuxtPage is in the console: the Suspense a region that awaits its read stands under (ADR 0104 D3).
 const Page = defineComponent({ render: () => h(Suspense, null, { default: () => h(RunnersRegion) }) });
 
 const HUB = { id: "", director: "", name: "", joined_at: "2026-11-01T08:00:00Z", seen_at: "", retired_at: "", protocol: 1, absent: "" };

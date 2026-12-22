@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The console's commands, section by section (where to go, the console's gestures, then each page's), each with the keys that act now
-// (the instance's marked) and a field for the instance's choice: its shortcuts separated by commas, « aucun » for none, empty for the
-// command's own keys, which the field shows while it is empty. A presenter: the fields are its `draft` (v-model), by command id.
 defineProps<{ sections: readonly { title: string; entries: readonly CatalogueEntry[] }[]; busy?: boolean }>();
 const draft = defineModel<Record<string, string>>("draft", { required: true });
 const { t } = useI18n();

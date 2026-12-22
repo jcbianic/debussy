@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The machine's history: a line per measure, in % used from 0 to 100, over the whole period (BaseLineChart). A line stops at a gap
-// (utils/host.ts, `hostSeries`). Under it, the temperatures in °C (or a Mac's pressure from 0 to 4) in a chart of their own, never on the
-// percentages' scale (`hostThermalSeries`). The period is chosen above it (v-model).
+// temperatures get a chart of their own: °C (or a Mac's pressure, 0 to 4), never on the percentages' scale
 import type { HostHistoryView, HostPeriod } from "../../utils/host";
 
 const props = defineProps<{ history: HostHistoryView }>();

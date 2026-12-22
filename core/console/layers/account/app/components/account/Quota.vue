@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The account's quota on the Compte page: a gauge per window (its share, when it starts again), who read it and when, and a way to
-// have the probe read it now (a tiny run of Claude Code: it spends a little of the quota). Presenter: the page measures.
 import type { AccountQuota, AccountQuotaWindow } from "../../utils/account";
 
 defineProps<{ quota: AccountQuota | null; busy: boolean; failure: string; now: number }>();

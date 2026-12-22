@@ -1,4 +1,3 @@
-// What the Queue brick's utils write, in the reader's language: French is the reference (queue.test.ts), English is here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";

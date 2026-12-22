@@ -1,5 +1,3 @@
-// The page's body (card 463, T3b): the providers the instance added, one section each, and what lets the Director add or remove one.
-// On the fake gateway: it opens empty, « Ajouter un provider » opens the choice in place, a provider added leaves the choice, « Retirer » asks first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -14,7 +12,6 @@ const OUT = { logged_in: false, method: "", provider: "", email: "", organizatio
 const NOT_READ = { reading: null, level: "neutral", fresh: false, probed_at: "2026-12-07T10:00:00Z", problem: "" };
 const row = (harness: string, name: string, added: boolean) => ({ harness, name, added });
 
-/** The ledger as a fake: what is added now, which PUT and DELETE change. */
 function ledger(added: string[]) {
   const list = () => [row("claude", "Claude Code", added.includes("claude")), row("vibe", "Mistral Vibe", added.includes("vibe"))];
   gateway.on("GET /api/account/providers", () => list());
@@ -41,7 +38,7 @@ test("463:C12 « Ajouter » opens the choice in the page; Claude Code puts PUT, 
   await click(find("[data-test=provider-add]"));
   assert.ok(find("[data-test=provider-pick-claude]"));
   assert.ok(find("[data-test=provider-pick-vibe]"));
-  assert.equal(findAll("[data-test=provider-pick-claude] svg").length, 1);   // each with its logo
+  assert.equal(findAll("[data-test=provider-pick-claude] svg").length, 1);
   await click(find("[data-test=provider-pick-claude]"));
   assert.equal(gateway.to("PUT /api/account/providers/claude").length, 1);
   assert.deepEqual(sections(findAll), ["claude"]);

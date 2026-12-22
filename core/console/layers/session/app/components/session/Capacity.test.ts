@@ -21,7 +21,7 @@ test("under the budget it says spent over the ceiling and the period, neutral, w
   const { find } = await draw({ budget_usd: 10, period: "week", spent: 3.5 });
   const line = find("[data-test=capacity-budget]")!;
   assert.match(line.textContent ?? "", /budget \$3\.50 \/ \$10\.00 \(7 j\)/);
-  assert.match(find("[data-test=capacity-budget-note]")!.textContent ?? "", /dépensé = runs terminés/);   // said on screen, not in a tooltip
+  assert.match(find("[data-test=capacity-budget-note]")!.textContent ?? "", /dépensé = runs terminés/);
   assert.equal(find("[data-test=capacity-budget-held]"), null);
 });
 

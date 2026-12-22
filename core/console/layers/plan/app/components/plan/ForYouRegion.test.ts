@@ -1,5 +1,3 @@
-// « À armer pour vous » on the fake gateway (an intake of a feature is no tile in the default view, only in `yours`): the rows are the intakes the brick says are the caller's (`yours`), each with its feature, its board,
-// its finished blockers and their handoff version; the arming opens from a row; nothing is filtered here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

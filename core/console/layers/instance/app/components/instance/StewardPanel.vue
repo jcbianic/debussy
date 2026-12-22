@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The instance steward's panel, under its pill: the instance's subjects, the newest first, each leading to its session page, and a new
-// subject to start (its page then opens). Before the first one, it says that a subject makes the steward born. A presenter.
 import type { InstanceSession } from "../../utils/instance";
 
 defineProps<{ sessions: readonly InstanceSession[]; busy: boolean; failure: string; now: number }>();

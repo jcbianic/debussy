@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The run navigation: one bar of fixed size whatever the volume: previous / next, the current run (« run 14 / 20 ») which opens the list
-// of every run, and, for a long thread alone, a timeline with a tick per run. A click on a run emits `jump`. The slot `end` is the bar's
-// last place (the cartouche of what the session was given).
 import type { ChatRun } from "../../utils/chat";
 
 const props = defineProps<{ runs: ChatRun[]; current: number; now: number }>();

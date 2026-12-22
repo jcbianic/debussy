@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// The head of a conversation's panel (a Steward's, an agent's Talk): who is spoken to (face and name, which lead to the agent's page), whether
-// they work, the conversation's title, renamed in place, and what marks it (« pleine », or its end), what it cost, a slot for the link to its session, and
-// the cross. A new conversation says so and has no pencil, no cost, no session. It names no agent: the page gives the address of the agent's page (`agentTo`).
-// Under 1100 px the name, the state word, the cost and the session slot give way to a menu ⋯ that holds them (the state stays on the face's ring).
-// Presenter: the head is computed by `sessionTalkHead`; slots: `mark` (the crown, on the face) and `session`.
 import type { Persona } from "~/utils/persona";
 import type { TalkHeadView } from "../../utils/talkHead";
 
@@ -11,7 +6,6 @@ const props = defineProps<{ head: TalkHeadView; persona: Persona | null; agentTo
 defineEmits<{ retitle: [title: string]; dismiss: [] }>();
 const { t } = useI18n();
 const ended = computed(() => (props.head.kind === "done" ? t("session.head.done") : props.head.kind === "dropped" ? t("session.head.dropped") : props.head.kind === "archived" ? t("session.head.archived") : ""));
-// What the menu ⋯ holds when the head is narrow: the session, the agent's page, the cost.
 const more = computed(() => [[
   ...(props.sessionTo ? [{ label: t("session.head.session"), icon: "i-lucide-arrow-up-right", to: props.sessionTo }] : []),
   ...(props.persona && props.agentTo ? [{ label: props.persona.name, icon: "i-lucide-user", to: props.agentTo }] : []),

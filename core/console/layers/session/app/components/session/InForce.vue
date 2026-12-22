@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The cartouche at the end of the run bar: what the session was really given. Folded, a chip (who speaks, the lines of the instructions and
-// of the brief, an alert when there is one); unfolded, a panel of three tabs, Persona, Instructions and Brief, each with its text and a
-// « Copier ». It shows the text in force, the one the session was born with, never the last text given. A free session says nothing is
-// injected and never opens. The conversation holds `open` and `tab`. Presenter.
+// shows the text in force, the one the session was born with, never the last text given; a free session says nothing is injected and never opens
 import type { Voice } from "~/utils/persona";
 import { IN_FORCE_TABS, sessionInForceFrozen, sessionInForceLines, sessionInForceState, sessionInForceWhen, type InForceTab } from "../../utils/sessionInForce.ts";
 import type { InForceView } from "../../utils/sessions";
@@ -30,7 +27,6 @@ const ICONS: Record<InForceTab, string> = { persona: "i-lucide-user", instructio
 const labels = computed<Record<InForceTab, string>>(() => ({ persona: t("session.inForce.tab.persona"), instructions: t("session.inForce.tab.instructions"), brief: t("session.inForce.tab.brief") }));
 const options = computed(() => IN_FORCE_TABS.map((id) => ({ id, label: labels.value[id], icon: ICONS[id], hint: when(id), tag: id === "persona" ? undefined : String(lines.value[id]) })));
 
-/** What the tab shows: its text, or the sentence of its absence (the kept text altered nothing: what is shown is what was kept). */
 const body = computed(() => {
   const v = props.inForce;
   const unkept = state.value === "unkept";
@@ -55,7 +51,6 @@ function copy() {
   clearTimeout(timer);
   timer = setTimeout(() => { copied.value = false; }, 1400);
 }
-// What opens it from outside (the mark of a run) is not an outside click.
 function outside(e: MouseEvent) {
   const target = e.target as Element | null;
   if (shown.value && root.value && !root.value.contains(target) && !target?.closest("[data-opens=in-force]")) open.value = false;

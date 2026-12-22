@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A release as a column's head: its name, its indicative date, how far its intakes have come, its state (open, ready, delivered, reopened) and,
-// for the Director alone and only when it is ready, « Marquer livrée ». Presenter: it emits the delivery, the region sends it.
 import type { PlanRelease } from "../../utils/plan";
 
 const props = defineProps<{ release: PlanRelease; viewer: string; busy?: boolean }>();

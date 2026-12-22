@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The Raccourcis page's rail: ask a session of the instance to edit them (it is told their grammar and every command of the console with
-// its keys, then what the Director writes; its page opens), and how a shortcut is written, to write one by hand.
 defineProps<{ busy: boolean; failure: string }>();
 const draft = defineModel<string>({ required: true });
 const files = defineModel<File[]>("files", { required: true });

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The issues the boards' groups offer, apart from the ideas: each with the board it comes from and a button that takes it into the plan
-// (a raw intake, then sorted like an idea), and the button that reads GitHub again. When GitHub does not answer, a banner says why. Presenter.
 import type { PlanIssue } from "../../utils/plan";
 
 defineProps<{ issues: PlanIssue[]; failure: string; busy: boolean }>();

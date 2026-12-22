@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Which intake the one in front joins: the others the plan holds, one button each. Presenter: choosing one emits its key.
 import type { PlanIntake } from "../../utils/plan";
 
 defineProps<{ targets: readonly PlanIntake[]; busy: boolean }>();

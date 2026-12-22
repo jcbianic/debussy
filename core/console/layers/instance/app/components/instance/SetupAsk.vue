@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The way into the conversation with the steward (ADR 0117 D5): the composer opens under the button, with the focus and a request already
-// written that names the Product, a few suggestions to add to it, and a line that says what happens on sending. Escape closes it and sends nothing. A presenter.
 defineProps<{ busy: boolean; failure: string }>();
 const draft = defineModel<string>({ required: true });
 const files = defineModel<File[]>("files", { required: true });

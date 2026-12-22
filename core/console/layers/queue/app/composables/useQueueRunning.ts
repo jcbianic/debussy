@@ -1,6 +1,5 @@
-// The jobs running, as the badge of the tab File of the Observabilité page, on every tab of it and whatever the page shown. The ledger alone
-// is read (no history, cheap, every few seconds, `during` what the caller says); the pause comes from the ceilings, under the key the page's switch writes, so it shows at once.
-// `undefined` is no badge: nothing runs and the line is not paused. Paused, the mark stays, with the number when jobs still run.
+// the ledger alone is read (no history, cheap); the pause comes from the ceilings, under the key the page's switch writes, so it shows at once
+// `undefined` is no badge: nothing runs and the line is not paused
 const PAUSED = "file en pause";
 
 export function useQueueRunning(during?: () => boolean): ComputedRef<number | { count?: number; mark: string } | undefined> {

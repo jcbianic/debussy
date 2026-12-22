@@ -1,4 +1,3 @@
-// The Queue brick's presenters in English: the words are the catalogue's, the data (commands, owners, why a job waits) stays as the brick wrote it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

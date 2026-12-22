@@ -1,5 +1,3 @@
-// The conversation's region on the fake gateway (ADR 0104 D3): given a session id, it reads, draws the chat and the composer, says what is written
-// through the owner's `send` or the session's messages, keeps one draft per session, and retitles through the session's route.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { defineComponent, h, nextTick, onMounted, ref } from "vue";
@@ -285,7 +283,6 @@ test("it tells the owner whether the session read is archived, and that it is no
   assert.deepEqual(emitted.archived?.at(-1), [false]);
 });
 
-// Reading a step whole (341, T3): the region is the one that reads, on a click, and the presenters draw what it read.
 const CONTENT = Array.from({ length: 120 }, (_, i) => `line ${i} of the file written`).join("\n");
 const OUTPUT = "o".repeat(7412);
 const SAY = Array.from({ length: 40 }, (_, i) => `Sentence number ${i} of a long say.`).join("\n\n");

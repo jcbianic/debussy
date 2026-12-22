@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The foot of a provider's section, the same for each: « Vérifier » and « Se déconnecter » once connected (« Vérifier » moves under step 3
-// when the check failed), and what the check found. Presenter: the section checks and logs out.
 import type { AccountCheck } from "../../utils/account";
 import AccountLogout from "./Logout.vue";
 

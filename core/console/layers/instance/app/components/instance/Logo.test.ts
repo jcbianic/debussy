@@ -10,7 +10,7 @@ test("the icon when there is one, else the initial, which also comes back when t
   await set({});
   assert.equal(find("img"), null);
   assert.equal(find("b")!.textContent, "D");
-  await set({ src: "/api/instance/icon?v=2" });   // a new icon is tried again
+  await set({ src: "/api/instance/icon?v=2" });
   assert.ok(find("img"));
   await set({ src: null });
   assert.equal(find("b")!.textContent, "D");

@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// The extensions the instance declares, one card each: its name, its state as it loaded (loaded, off, absent, failed) and, when it is
-// not loaded as declared, why; « Discuter » opens a composer under it, to talk to the agent with this extension in context. A last
-// entry talks of the extensions in general (install, compare, repair). Nothing here changes a state: that is said to the agent, which
-// edits debussy.toml. The composer sends (`ask`) and the page opens the session. An extension that declares the address of its settings
-// (`settings`, by name: its layer's `extensionNav`) has a « Réglages » link to it. A presenter.
 import type { InstanceExtension } from "../../utils/instance";
 
 defineProps<{ extensions: readonly InstanceExtension[]; talking: string | null | undefined; busy: boolean; failure: string; settings?: Readonly<Record<string, string>> }>();

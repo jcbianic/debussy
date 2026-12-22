@@ -1,4 +1,3 @@
-// The logins presenter (card 449): what it draws from what it is given, with no gateway.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -67,7 +66,7 @@ test("449:C4 the only active login is refused on screen, with « Inviter un Dire
   assert.equal(m.find("[data-test=logins-confirm-yes]"), null);
   await click(m.find("[data-test=logins-last-invite]"));
   assert.deepEqual(m.emitted.invite, [[]]);
-  assert.ok(m.find("[data-test=logins-row-bob] [data-test=logins-revoke]"));  // an invited login may fall
+  assert.ok(m.find("[data-test=logins-row-bob] [data-test=logins-revoke]"));
 });
 
 test("449:C4 a refusal of the gateway is shown in the confirmation", async () => {
@@ -80,7 +79,7 @@ test("449:C4 the presenter shows what the gateway says is the last login, and co
   const flagged = { logins: { logins: [{ login: "jc", name: "J", state: "active", last: false }, { login: "bob", name: "B", state: "active", last: true }], manages: true, you: "jc" } };
   const m = await mount(Logins, flagged);
   await click(m.find("[data-test=logins-row-jc] [data-test=logins-revoke]"));
-  assert.ok(m.find("[data-test=logins-confirm-yes]"));   // two active, jc is not flagged: asked, not refused
+  assert.ok(m.find("[data-test=logins-confirm-yes]"));
   assert.equal(m.find("[data-test=logins-last]"), null);
   await click(m.find("[data-test=logins-row-bob] [data-test=logins-revoke]"));
   assert.ok(m.find("[data-test=logins-last]"));

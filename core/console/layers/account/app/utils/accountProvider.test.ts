@@ -1,4 +1,3 @@
-// What a provider's section says of itself, from what is known of it: its phase, its pill, its three steps (pure).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isKeyAccount, providerIdentity, providerPhase, providerPill, providerSteps, providerWords, type ProviderKnown } from "./accountProvider.ts";

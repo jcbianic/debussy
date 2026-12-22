@@ -57,7 +57,7 @@ test("a budget typed with its period is asked; the period is 24 h, 7 j or 30 j",
   assert.deepEqual(findAll("[data-test=ceilings-period] option").map((o) => o.textContent), ["24 h", "7 j", "30 j"]);
   type(find("[data-test=ceilings-budget]")!, "12.5");
   type(find("[data-test=ceilings-period]")!, "week");
-  await new Promise((r) => setTimeout(r));   // the form re-reads what was typed
+  await new Promise((r) => setTimeout(r));
   button(find, "ceilings-budget-set")!.click();
   assert.deepEqual(emitted.budget, [[12.5, "week"]]);
 });

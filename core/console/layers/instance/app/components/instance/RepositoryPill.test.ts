@@ -20,7 +20,7 @@ test("343:C1 the pill shows ↓1 and its popover lists the commit to pull", asyn
   assert.equal(pill.getAttribute("data-tone"), "warn");
   assert.equal(pill.getAttribute("aria-label"), "Dépôt de l'instance : 1 commit à tirer");
   assert.equal(text(find("[data-test=repository-behind]")), "1");
-  assert.equal(find("[data-test=repository-behind] [data-icon]")!.getAttribute("data-icon"), "i-lucide-arrow-down");   // an icon, not a text arrow
+  assert.equal(find("[data-test=repository-behind] [data-icon]")!.getAttribute("data-icon"), "i-lucide-arrow-down");
   assert.equal(text(find("[data-test=repository-incoming]")), "a1b2c3dCarte 340 : agent Xil y a 2 h");
   assert.equal(text(find("[data-test=repository-checked]")), "Vérifié il y a 4 min");
   assert.equal(text(find("[data-test=repository-command]")), "git -C /home/me/medicis pull --ff-only");

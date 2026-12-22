@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: the Extensions page (ADR 0057). What the instance declares and how each loaded, read as it started; and a conversation
-// with the agent that manages them (the instance steward: its pill, here and in the session the page opens), by extension or in general.
-// Turning one on or off, installing, repairing: said to the agent, which edits debussy.toml; the console never does. A change applies at
-// the restart: the page says so when the file differs from what runs, and offers it (confirmed).
 definePageMeta({ crumbs: [{ label: tk("instance.extensions") }] });
 const { t } = useI18n();
 const tongue = useTongue();
@@ -15,7 +11,7 @@ const { upkeep, transition, restarting, restartFailure } = upkept;
 await Promise.all([e.ready, upkept.ready, steward.ready, aboutReady]);
 const now = useNow();
 const clock = () => now.value;   // the transition words its times from it, a getter that does not change
-const settings = computed(() => Object.fromEntries((useAppConfig().extensionNav ?? []).filter((n) => n.settings).map((n) => [n.extension, n.settings!])));   // where each extension's settings are, as its layer declares
+const settings = computed(() => Object.fromEntries((useAppConfig().extensionNav ?? []).filter((n) => n.settings).map((n) => [n.extension, n.settings!])));
 onMounted(() => { void e.refresh(); });
 const restart = computed(() => instanceExtensionsRestart(upkeep.value, tongue.value));
 </script>

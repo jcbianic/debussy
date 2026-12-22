@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// What runs and what waits in the line: for each job how long it waited and ran (both move while it waits or runs); for one that runs, the
-// time it has left before its timeout; for one that waits, its place in line and why, as the brick said it. A row chosen shows its output;
-// « Annuler » asks to cancel it (confirmed).
-// Presenter: the jobs, sorted by the page, come in; the choice and the cancelling go out.
+// a row chosen shows its output
 import type { QueueJob } from "../../utils/queue";
 
 defineProps<{ working: readonly QueueJob[]; waiting: readonly QueueJob[]; now: number; chosen: number | null; busy: boolean }>();

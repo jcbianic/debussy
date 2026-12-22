@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The skills the session called on, and in which runs.
 import type { SkillView } from "../../utils/sessions";
 
 defineProps<{ skills: SkillView[] }>();

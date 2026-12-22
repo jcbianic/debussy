@@ -28,7 +28,7 @@ test("the timeout is typed in minutes and sent in seconds, only when it is withi
   const { find, emitted } = await mount(Rail, base);
   const field = find("[data-test=queue-timeout]") as HTMLInputElement;
   assert.equal(field.value, "30");
-  assert.equal(find("[data-test=queue-timeout-apply]")!.hasAttribute("disabled"), true);  // the one already there
+  assert.equal(find("[data-test=queue-timeout-apply]")!.hasAttribute("disabled"), true);
   field.value = "45";
   field.dispatchEvent(new Event("input"));
   await nextTick();
@@ -38,11 +38,11 @@ test("the timeout is typed in minutes and sent in seconds, only when it is withi
   field.value = "0";
   field.dispatchEvent(new Event("input"));
   await nextTick();
-  assert.equal(find("[data-test=queue-timeout-apply]")!.hasAttribute("disabled"), true);  // under a minute
+  assert.equal(find("[data-test=queue-timeout-apply]")!.hasAttribute("disabled"), true);
   field.value = "1500";
   field.dispatchEvent(new Event("input"));
   await nextTick();
-  assert.equal(find("[data-test=queue-timeout-apply]")!.hasAttribute("disabled"), true);  // over a day
+  assert.equal(find("[data-test=queue-timeout-apply]")!.hasAttribute("disabled"), true);
 });
 
 test("the level that holds the line is one of two, chosen as joined buttons", async () => {
@@ -73,7 +73,7 @@ test("the memory of a job is typed in Gio and sent in MiB, only within the bound
   const apply = () => find("[data-test=queue-mem-apply]")!.hasAttribute("disabled");
   const type = async (v: string) => { field.value = v; field.dispatchEvent(new Event("input")); await nextTick(); };
   assert.equal(field.value, "4");
-  assert.equal(apply(), true);  // the one already there
+  assert.equal(apply(), true);
   assert.match(find("[data-test=queue-mem-source]")!.textContent!, /0 : sans limite.*valeur par défaut/);
   await type("8");
   assert.equal(apply(), false);
@@ -83,13 +83,13 @@ test("the memory of a job is typed in Gio and sent in MiB, only within the bound
   click(find("[data-test=queue-mem-apply]"));
   assert.deepEqual(emitted.set[1], [{ mem_mib: 512 }]);
   await type("0");
-  assert.equal(apply(), false);  // no limit
+  assert.equal(apply(), false);
   click(find("[data-test=queue-mem-apply]"));
   assert.deepEqual(emitted.set[2], [{ mem_mib: 0 }]);
   await type("0.03");
-  assert.equal(apply(), true);  // under 64 MiB
+  assert.equal(apply(), true);
   await type("1025");
-  assert.equal(apply(), true);  // over 1 TiB
+  assert.equal(apply(), true);
   await type("");
   assert.equal(apply(), true);
 });

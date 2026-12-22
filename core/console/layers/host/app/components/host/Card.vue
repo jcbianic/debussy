@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The header's card: the machine at a glance (its level, each measure's share), and in its popover each measure with a bar tinted by its
-// level, the numbers behind it, a thermal line apart (degrees or pressure, tinted, never a bar nor a share, nothing in the button), when it was read, and the way to its history. Nothing before the first read.
 import type { HostView } from "../../utils/host";
 
 defineProps<{ host: HostView | null }>();

@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: a session's detail, in the page frame (AppPage), with its rail (the acts, the environment, the metrics, the result). Two
-// tabs, chosen in the header and kept in the URL: the conversation (the runs, what was said to them, their answers and their tools, and
-// the input to write: even archived, a session wakes up), and the session's tree (its root and every sub-session: the sequence of the
-// messages and, beside it, the chosen link word for word: SessionTreeView). It alone reads and acts; the components
-// present.
 import { SESSION_COMMANDS, type SessionTab } from "../../../utils/sessions";
 
 definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("session.title"), to: "/observability/sessions" }, { param: "key" }], commands: SESSION_COMMANDS });
@@ -12,17 +7,14 @@ const tongue = useTongue();
 const route = useRoute();
 const router = useRouter();
 const copy = useCopyId();
-const key = computed(() => String(route.params.key));   // its id (what a link follows), or any key the brick answers to: a name, a prefix
+const key = computed(() => String(route.params.key));
 const tab = computed(() => sessionTab(route.query));
 const showTab = (t: SessionTab) => router.replace({ query: sessionTabQuery(t) });
 const { ready, data, trace, error, now, draft, files, live, chat, persona, sending, stopping, archiving, annotating, send, stop, archive, annotate } = useSession(key);
-// The rail's acts are two (stop, archive): it shows whichever is going, or the one that failed.
 const railBusy = computed(() => stopping.busy.value || archiving.busy.value);
 const railFailure = computed(() => stopping.failure.value || archiving.failure.value);
-// The tree's view draws the sequence and the chosen link; it measures itself and exposes how many links there are, and how to step.
 const clock = () => now.value;   // the tree's clock, a getter: it words its times itself
 const treeView = ref<{ pairs: unknown[]; step: (by: number) => void } | null>(null);
-// A sub-session chosen in the tree is inspected beside it: read as a session of its own (the same read as the page's while none is chosen).
 const inspected = ref<string | null>(null);
 const inspectedKey = computed(() => inspected.value ?? key.value);
 const inspecting = useSession(inspectedKey);
@@ -35,7 +27,7 @@ const tabs = computed(() => sessionTabs(tree.value?.sessions.length ?? 1, tongue
 // Its commands' acts (ADR 0031; its meta declares them): a tab each, and in the tree the next and the previous link.
 useCommands(() => sessionActs(showTab, tab.value === "tree" && (treeView.value?.pairs.length ?? 0) > 1 ? (by: number) => treeView.value?.step(by) : undefined));
 const name = computed(() => data.value?.session.label || data.value?.session.name || key.value);
-useCrumbName(key, () => data.value?.session.label || data.value?.session.name);   // reached by its id, it is shown by its name
+useCrumbName(key, () => data.value?.session.label || data.value?.session.name);
 useHead({ title: computed(() => name.value) });
 </script>
 

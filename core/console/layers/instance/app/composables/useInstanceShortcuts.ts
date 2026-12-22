@@ -1,7 +1,3 @@
-// The console's shortcuts the instance chooses (ADR 0031), under the key "instance-shortcuts": the layout binds the keymap with them and
-// reads them again on each navigation (`follow`: a session of the instance may have edited the file; they apply without a restart), the
-// Raccourcis page shows them. Its acts: write the Director's choice, or open a session of the instance to edit them, told their grammar
-// and the console's commands (the page then opens that session).
 export function useInstanceShortcuts(o: { follow?: boolean } = {}) {
   const api = useInstanceApi();
   const asyncData = useRead("instance-shortcuts", () => api.shortcuts());

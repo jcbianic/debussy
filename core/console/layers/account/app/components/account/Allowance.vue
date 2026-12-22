@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The allowance of a Mistral Vibe key on the Compte page, in the key's section: the month's gauge (its share, when it starts again, and
-// whether going past it is billed by use), or why there is none (an API key pays by use: said alone, nothing to read; a key that may not see its usage); who read it
-// and when, and « Relire », which asks Mistral and spends nothing. No pace and no target: the month has no length to follow. A month
-// reached is said, not held: nothing here stops a session. Presenter: the page measures.
 import type { AccountQuota } from "../../utils/account";
 
 const props = defineProps<{ quota: AccountQuota | null; now: number; busy: boolean; failure: string; api?: boolean }>();
@@ -10,9 +6,9 @@ defineEmits<{ measure: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
-const PERMISSION = "see_org_inference_usage";   // the one Mistral's usage needs, said as Mistral names it
+const PERMISSION = "see_org_inference_usage";
 const shown = computed(() => allowanceOf(props.quota));
-const closed = computed(() => (props.quota && shown.value === "windows" ? quotaClosed(props.quota, props.now, zone.value, tongue.value) : ""));   // said beside a window only
+const closed = computed(() => (props.quota && shown.value === "windows" ? quotaClosed(props.quota, props.now, zone.value, tongue.value) : ""));
 </script>
 
 <template>

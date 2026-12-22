@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The header's pill: the instance's capacity at a glance (the runs going over the cap, and how many wait), tinted by how full it is, and in its
-// popover the fill as a bar, the cap with a minus and a plus (set one at a time within the view's bounds), where it comes from, the way back to the
-// environment's, and the link to the Sessions page, where the budget is set. Nothing before a first reading. Presenter: the layout reads the
-// capacity and the ceilings and sets the cap (useSessionCeilings).
 import type { Capacity, Ceilings } from "../../utils/sessions";
 
 const props = defineProps<{ capacity: Capacity | null; ceilings: Ceilings | null; busy: boolean; error: string }>();

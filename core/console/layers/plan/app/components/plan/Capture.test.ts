@@ -21,7 +21,7 @@ test("a title and a brief are sent as an idea, and the form is emptied when it c
   await set({ open: false });
   await set({ open: true });
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.equal(emitted.submit!.length, 1);   // the title was emptied with the form: nothing more is sent
+  assert.equal(emitted.submit!.length, 1);
 });
 
 test("the gateway's refusal is told in the form", async () => {
