@@ -588,6 +588,8 @@
       "seenCount": "{k} / {n} validées",
       "anchors": "Morceaux de l'étape",
       "linesBefore": "{lines} avant",
+      "place": "Morceau {at} sur {of}",
+      "toList": "Morceau {at} sur {of}, revenir à la liste",
       "chunkOutdated": "Lignes changées depuis le dépôt",
       "outdated": "périmée",
       "attention": "Point d'attention",

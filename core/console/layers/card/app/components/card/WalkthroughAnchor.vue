@@ -7,8 +7,8 @@ import type { CardReviewComment } from "../../utils/cards";
 
 const { t } = useI18n();
 const tongue = useTongue();
-const props = defineProps<{ anchor: CardWalkthroughAnchor; commit?: string; open?: readonly number[]; rank?: number; linked?: boolean; flash?: boolean; queue?: readonly CardReviewComment[] }>();
-const emit = defineEmits<{ unfold: [part: number]; hover: [on: boolean]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
+const props = defineProps<{ anchor: CardWalkthroughAnchor; commit?: string; open?: readonly number[]; rank?: number; place?: { at: number; of: number }; linked?: boolean; flash?: boolean; queue?: readonly CardReviewComment[] }>();
+const emit = defineEmits<{ unfold: [part: number]; hover: [on: boolean]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number]; list: [] }>();
 type Spot = { line: number; side: "new" | "old" };
 const { range, dragging, draft, keep, can, step, close, stop, ask, down, over, up, leave } = trackCardSpotDrag(() => props.anchor.hunk);
 const director = directorVoice(null);
@@ -16,6 +16,7 @@ const endOf = (c: { line: number; end_line?: number | null; side: string }): Spo
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.anchor.hunk, c, endOf(c));
 const sent = computed(() => props.anchor.comments.filter((c) => !c.outdated && whole(c)));
 const queued = computed(() => (props.queue ?? []).flatMap((c, index) => (c.path === props.anchor.path && !c.pull && c.line > 0 && whole(c) ? [{ ...c, index }] : [])));
+const file = computed(() => cardFileName(props.anchor.path));
 const span = computed(() => cardWalkLines(props.anchor, tongue.value));
 // The whole hunk is coloured at once, so that a docstring opened above the rows shown colours them right.
 const tokens = computed(() => cardDiffTokens(props.anchor.hunk, props.anchor.path));
@@ -46,8 +47,12 @@ watch(() => props.anchor.path, () => { close(); stop(); });
     <header class="card-walk__file" @mouseenter="emit('hover', true)" @mouseleave="emit('hover', false)">
       <span v-if="rank" class="card-walk__rank num" data-test="walk-anchor-rank">{{ rank }}</span>
       <UIcon name="i-lucide-file-code" aria-hidden="true" />
-      <b class="mono" data-test="walk-anchor-path">{{ anchor.path }}</b><span class="num mono" data-test="walk-anchor-lines">:{{ span }}</span>
+      <b class="mono" data-test="walk-anchor-path"><span>{{ file.dir && `${file.dir}/` }}</span><span>{{ file.name }}</span></b><span class="num mono" data-test="walk-anchor-lines">:{{ span }}</span>
       <span v-if="anchor.legend" class="card-walk__legend" data-test="walk-anchor-legend">{{ anchor.legend }}</span>
+      <template v-if="place">
+        <span class="card-walk__at num" :title="t('card.walkthrough.place', place)">{{ place.at }}/{{ place.of }}</span>
+        <button type="button" class="card-walk__at num" :aria-label="t('card.walkthrough.toList', place)" @click="emit('list')">{{ place.at }}/{{ place.of }} <UIcon name="i-lucide-list" aria-hidden="true" /></button>
+      </template>
     </header>
     <div v-if="anchor.state === 'rows'" class="diff diff--rows mono" :data-dragging="dragging || undefined" data-test="walk-anchor-rows" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
       <template v-for="(p, i) in anchor.parts" :key="i">

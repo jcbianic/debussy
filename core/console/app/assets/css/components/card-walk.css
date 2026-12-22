@@ -74,6 +74,14 @@
 .card-walk__file { position: sticky; top: calc(var(--sk-walk-top) + var(--sk-walk-bar)); z-index: 2; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; padding: 4px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: linear-gradient(var(--sk-surface), var(--sk-surface)), var(--sk-ground); color: var(--sk-ink2); font-size: 12.5px; }   /* opaque: the code never shows through; it sticks while its anchor is on screen */
 .card-walk__anchor[data-linked] > .card-walk__file { border-color: var(--sk-accent-fill); }
 .card-walk__rank { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font-size: 11px; }
+/* The place in the step, at the end of the header that sticks: the one mark left when the list is off screen. */
+.card-walk__at { flex: none; margin-left: auto; color: var(--sk-ink3); font-size: 11.5px; white-space: nowrap; }
+button.card-walk__at { display: none; }
+/* A path too long gives way by its folder: the file's name stays. */
+.card-walk__file > b.mono { display: flex; min-width: 0; white-space: nowrap; }
+.card-walk__file > b.mono > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.card-walk__file > b.mono > span:first-child { flex-shrink: 1000; }
+.card-walk__file > .num.mono { flex: none; }
 .card-walk__contexts h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--sk-ink2); }
 .card-walk__context + .card-walk__context { margin-top: 6px; }
 .card-walk__context > button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font: inherit; font-size: 12.5px; cursor: pointer; }
@@ -86,6 +94,8 @@
 .card-walk-ask__body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
 .card-walk-ask__body .chat { flex: 1; height: auto; min-height: 0; }
 @container card-walk (max-width: 719.98px) {
+  span.card-walk__at { display: none; }
+  button.card-walk__at { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; margin-block: -2px; padding: 0 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); cursor: pointer; }
   .card-walk__chunk { min-height: 28px; align-items: center; }
   .card-walk__span { min-height: 26px; padding: 0 9px; }
 }

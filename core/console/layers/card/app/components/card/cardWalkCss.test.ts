@@ -92,3 +92,12 @@ test("624:C2 where the page scrolls, a jump takes off the page's own scroll padd
   for (const sel of [".card-walk__step", ".card-walk__anchor"]) assert.match(css.match(new RegExp(`${sel}\\s*\\{([^}]*)\\}`))![1]!, /scroll-margin-top:[^;]*-\s*var\(--sk-walk-padded\)/);
   assert.match(sheet("card"), /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel\s+\.card-walk\s*\{[^}]*--sk-walk-padded:\s*0px;/);
 });
+
+test("624 the place is a text from 720px, a button back to the list under it; a long path gives way by its folder", () => {
+  const narrow = css.match(/@container card-walk \(max-width:\s*719\.98px\)\s*\{([\s\S]*?)\n\}/)![1]!;
+  const wide = css.replace(narrow, "");
+  assert.match(wide, /button\.card-walk__at\s*\{\s*display:\s*none/);
+  assert.match(narrow, /span\.card-walk__at\s*\{\s*display:\s*none/);
+  assert.match(narrow, /button\.card-walk__at\s*\{[^}]*display:\s*inline-flex/);
+  assert.match(css, /\.card-walk__file > b\.mono > span:first-child\s*\{\s*flex-shrink:\s*1000/);
+});

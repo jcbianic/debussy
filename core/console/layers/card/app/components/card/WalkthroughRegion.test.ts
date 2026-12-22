@@ -353,3 +353,21 @@ test("624:C8 a visit deposited without legends opens with its anchors listed, an
   assert.equal(findAll("[aria-current=location]")[0]!.id, "etape-1-lien-4");
   unmount();
 });
+
+test("624 the header's place button leads back to that piece's link in the list", async () => {
+  const v = WALKTHROUGH.versions[0]!;
+  const d = v.deposits[0]!;
+  const at = (path: string, line: number) => ({ path, side: "new", line, end: line });
+  const steps = [{ ...d.steps![0]!, anchors: [at("notes.md", 1), at("notes.md", 2)] }, { ...d.steps![0]!, anchors: [at("notes.md", 1)] }];
+  gateway.on("GET /api/cards/42", detail({ awaited: [], groups: [{ label: "Construction", types: [{ ...WALKTHROUGH, versions: [{ ...v, deposits: [{ ...d, steps }] }] } as never] }] }));
+  gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
+  const { findAll, unmount } = await mount(WalkthroughRegion, { card: "42", type: "walkthrough", n: 1 });
+  await settle();
+  const buttons = findAll("button.card-walk__at") as HTMLElement[];
+  assert.deepEqual(buttons.map((b) => b.textContent!.trim()), ["1/2", "2/2"], "none on the step of one anchor");
+  buttons[1]!.click();
+  await settle();
+  assert.equal(document.activeElement?.id, "etape-1-lien-2");
+  assert.equal(findAll("[aria-current=location]")[0]!.id, "etape-1-lien-2");
+  unmount();
+});

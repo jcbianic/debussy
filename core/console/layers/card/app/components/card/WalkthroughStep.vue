@@ -9,7 +9,7 @@ const route = useRoute();
 const props = defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; reading?: number; flash?: number; marking?: boolean; queue?: readonly CardReviewComment[] }>();
 const hover = ref<readonly number[]>([]);   // the anchors lit
 const rankOf = (j: number, step: CardWalkStep) => step.files.find((f) => f.anchors.includes(j))!.rank;
-const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number]; mark: [on: boolean]; next: []; go: [anchor: number]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
+const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number]; mark: [on: boolean]; next: []; go: [anchor: number]; list: [anchor: number]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
 // One array an anchor, kept while no band opens: a new one at each render would draw every anchor again at each anchor read.
 const bands = computed(() => props.step.anchors.map((_, j) => [...(props.opened ?? [])].flatMap((k) => { const [s, a, b] = k.split(":").map(Number); return s === props.at && a === j ? [b!] : []; })));
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -60,7 +60,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
       </div>
     </div>
     <div class="card-walk__diffs" data-test="walk-diffs">
-      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" v-memo="[a, commit, bands[j], queue, flash === j, hover.includes(j)]" :anchor="a" :commit="commit" :rank="rankOf(j, step)" :linked="hover.includes(j)" :flash="flash === j" :open="bands[j]" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" @hover="(on) => hover = on ? step.files[rankOf(j, step) - 1]!.anchors : []" @unfold="(b) => emit('unfold', j, b)"><template #ask="line"><slot name="ask" on="lines" v-bind="line" /></template></CardWalkthroughAnchor>
+      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" v-memo="[a, commit, bands[j], queue, flash === j, hover.includes(j)]" :anchor="a" :commit="commit" :rank="rankOf(j, step)" :place="step.anchors.length > 1 ? { at: j + 1, of: step.anchors.length } : undefined" :linked="hover.includes(j)" :flash="flash === j" :open="bands[j]" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" @hover="(on) => hover = on ? step.files[rankOf(j, step) - 1]!.anchors : []" @unfold="(b) => emit('unfold', j, b)" @list="emit('list', j)"><template #ask="line"><slot name="ask" on="lines" v-bind="line" /></template></CardWalkthroughAnchor>
       <section v-if="step.contexts.length" class="card-walk__contexts" data-test="walk-contexts">
         <h4>{{ t("card.walkthrough.contexts", { n: step.contexts.length }) }}</h4>
         <div v-for="(c, i) in step.contexts" :key="i" class="card-walk__context" :data-open="open.includes(i) || undefined" data-test="walk-context">

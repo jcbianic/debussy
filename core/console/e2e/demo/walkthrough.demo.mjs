@@ -166,6 +166,20 @@ async function walkThePieces(page) {
   await page.locator("#etape-1-lien-2").click();
   await underTheBar(page, "etape-1-ancre-2");
   await current(page, "etape-1-lien-2");
+  // The place in the step ends the header, a button on a narrow screen: it leads back to the list, on that piece. Only where the page has it.
+  const back = page.locator("#etape-1-ancre-2 button.card-walk__at");
+  if (await back.count()) {
+    assert.match(await back.innerText(), /2\/5/);
+    await demoShot(page, {
+      key: "walkthrough-narrow",
+      description: "La visite à 390 px, au deuxième morceau de l'étape 1",
+      expect: "L'en-tête qui colle au-dessus du code finit par le bouton « 2/5 » ; le nom du fichier reste lisible.",
+    });
+    await back.click();
+    await page.waitForFunction(() => document.activeElement?.id === "etape-1-lien-2");
+    await current(page, "etape-1-lien-2");
+    assert.ok(await page.locator("#etape-1-lien-2").isVisible());
+  }
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.locator("[data-test=walk-file]").nth(2).locator("a").first().click();
   await current(page, "etape-1-lien-5");

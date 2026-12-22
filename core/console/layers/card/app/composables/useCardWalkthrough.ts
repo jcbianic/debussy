@@ -1,7 +1,7 @@
 // The anchors are cut from the diff (`card-diff-<n>`, the Diff tab's: one request answers both, `useCardDiffRead`).
 // It gives the page's `←`, `→` and the like while it is mounted (`useCommands`; no act at a bound, so that the DAG's arrows are left alone).
 // Comments on its lines go to the same queue as the Diff tab's (`useCardReview`). Nothing here is polled but what the page already polls.
-import { cardWalkAnchorId, cardWalkMove, cardWalkStepId, cardWalkthrough, cardWalkthroughActs, type CardWalkMove } from "../utils/cardWalkthrough";
+import { cardWalkAnchorId, cardWalkLinkId, cardWalkMove, cardWalkStepId, cardWalkthrough, cardWalkthroughActs, type CardWalkMove } from "../utils/cardWalkthrough";
 import { useCardDiffRead } from "./useCardDiffRead";
 import { useCardReview } from "./useCardReview";
 
@@ -49,6 +49,14 @@ export function useCardWalkthrough(card: () => string, type: () => string, n: ()
     flash.value = -1;
     nextTick(() => { flash.value = to; });   // off then on, so that the same anchor played again plays again
   };
+  // Back to the list on a narrow screen: the anchor's link to the middle, with the focus. The anchor stays read, not aimed at: its diff is still to go to.
+  const list = (step: number, to: number) => {
+    const el = document.getElementById(cardWalkLinkId(step, to));
+    if (!el) return;
+    el.scrollIntoView?.({ block: "center" });
+    el.focus({ preventScroll: true });
+    held.value = { step, anchor: to, y: scroller().y, aimed: false };
+  };
   // A key: where the page stands is measured at the press.
   const move = (m: CardWalkMove) => {
     const step = walk.value.steps[at.value];
@@ -72,5 +80,5 @@ export function useCardWalkthrough(card: () => string, type: () => string, n: ()
   const mark = (step: number, on: boolean) => walking.busy.value ? Promise.resolve(false) : walking.run(() => api.walk(card(), { artifact: deposit.value!.id, step: step + 1, on }).then(() => read.reread()));
   watch([card, type, n], () => { held.value = null; unfolded.value = new Set(); opened.value = new Set(); });
   useCommands(() => cardWalkthroughActs(at.value, count.value, go, () => { const s = walk.value.steps[at.value]; if (s) mark(at.value, !s.validated); }, walk.value.steps[at.value] && { step: walk.value.steps[at.value]!, anchor: anchor.value, move }));
-  return { walk, title: computed(() => read.detail.value?.card.title ?? ""), at, anchor, flash, go, unfolded, toggle, opened, unfold, mark, marking: walking.busy, failure: walking.failure, busy: read.busy, ...review };
+  return { walk, title: computed(() => read.detail.value?.card.title ?? ""), at, anchor, flash, go, list, unfolded, toggle, opened, unfold, mark, marking: walking.busy, failure: walking.failure, busy: read.busy, ...review };
 }

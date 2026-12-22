@@ -395,3 +395,38 @@ test("527:C5 a comment put in the visit's queue is the Diff tab's after a remoun
   assert.deepEqual(again.result.queue.value, []);
   await again.unmount();
 });
+
+test("624 list(step, anchor) centres the anchor's link in the list, gives it the focus, and the anchor stays read", async () => {
+  const dom = page();
+  const { result, unmount } = await walking();
+  const link = document.createElement("a");
+  link.id = "etape-1-lien-3";
+  link.href = "#etape-1-ancre-3";
+  const centred: unknown[] = [];
+  link.scrollIntoView = ((o: unknown) => { centred.push(o); }) as never;
+  document.body.append(link);
+  result.list(0, 2);
+  dom.scroll(0);   // the scroll the centring itself fires
+  await settle();
+  assert.deepEqual(centred, [{ block: "center" }]);
+  assert.equal(document.activeElement, link);
+  assert.deepEqual([result.at.value, result.anchor.value], [0, 2]);
+  await unmount();
+  link.remove();
+  dom.remove();
+});
+
+test("624 from the list, ⇧J still goes to the first piece's diff before passing it", async () => {
+  const dom = page({ "etape-1-ancre-1": 700 });   // the first piece's head is still under the why
+  const { result, unmount } = await walking();
+  const link = document.createElement("a");
+  link.id = "etape-1-lien-1";
+  document.body.append(link);
+  result.list(0, 0);
+  await settle();
+  acts()["card.diff.hunkNext"]!();
+  assert.equal(dom.scrolled.at(-1), "etape-1-ancre-1");
+  await unmount();
+  link.remove();
+  dom.remove();
+});

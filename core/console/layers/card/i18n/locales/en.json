@@ -588,6 +588,8 @@
       "seenCount": "{k} / {n} validated",
       "anchors": "Pieces of the step",
       "linesBefore": "{lines} before",
+      "place": "Piece {at} of {of}",
+      "toList": "Piece {at} of {of}, back to the list",
       "chunkOutdated": "Lines changed since the deposit",
       "outdated": "outdated",
       "attention": "Point of attention",
