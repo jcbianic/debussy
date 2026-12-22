@@ -204,16 +204,13 @@ def _linked(
     cycles: Cycles, read: _ActivityRead, o: CardEntry, by_director: bool, *, arrived: bool, still: Sequence[int] = (), waited: bool = False
 ) -> LinkedCard:
     """The card `o` at the other end of a link, as a card's page says it."""
-    tone: Literal["director", "working", "blocked", "failed", "arrived"] = "working"
-    a = read.activity[o.id]
+    tone: Literal["director", "working", "blocked", "failed", "idle", "arrived"]
     if arrived:  # delivered, then archived, is delivered still: red says it will not arrive
         tone = "arrived"
     elif o.archived_at or cycles.cards.outcome(o.state) == "failure":
         tone = "failed"
-    elif d.waits_for_the_director(a.word, a.failure):
-        tone = "director"
-    elif a.word == "blocked":
-        tone = "blocked"
+    else:
+        tone = _tone(read.activity[o.id])
     label = next((x.label for x in cycles.cards.states if x.id == o.state), o.state)
     return LinkedCard(
         id=o.id,

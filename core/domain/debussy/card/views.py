@@ -1283,7 +1283,7 @@ class LinkedCard(View):
     state: str = ""
     label: str = ""
     archived: bool = False
-    tone: Literal["director", "working", "blocked", "failed", "arrived"] = "working"
+    tone: Literal["director", "working", "blocked", "failed", "idle", "arrived"] = "working"
     still: list[int] = []
     waited: bool = False
     by_director: bool

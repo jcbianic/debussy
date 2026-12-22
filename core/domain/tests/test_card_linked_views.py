@@ -135,6 +135,7 @@ def test_a_blocker_nobody_works_on_is_said_idle(cards):
     assert words == ["idle", "paused", "failed"]
     idle = [(stopped, "idle"), (frozen, "idle"), (failed, "idle")]
     assert [(i, t) for i, _, t in tones(cards, late)] == idle
+    assert [(o.id, o.tone) for o in cards.cards.get(str(late)).blocked_by] == idle
 
 
 @pytest.mark.proves("641:C9")
@@ -196,7 +197,7 @@ def test_a_card_s_page_says_of_each_linked_card_where_it_is_and_what_it_still_wa
     # what is still waited for first, then what arrived; by number in each
     assert ends(cards, card) == [
         [(to_judge, "director", "framing", []), (closed, "failed", "closed", []), (arrived, "arrived", "Intégrée", [])],
-        [(after, "working", "framing", []), (both, "working", "framing", [other])],
+        [(after, "idle", "framing", []), (both, "idle", "framing", [other])],
     ]
 
 
