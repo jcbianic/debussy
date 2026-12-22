@@ -34,7 +34,8 @@ QUESTIONNAIRE = (
     f" `background` est le contexte élargi : du Markdown, {BACKGROUND_MAX} caractères au plus, que la console replie sous la"
     " description. `text` ne commence pas par un numéro (« Q1. », « 2) ») : le dépôt le refuse. Le Directeur répond"
     " question par question ; chaque réponse est dite par un message, et ne déplace pas la carte. Un questionnaire est interactif : son"
-    " dépôt suspend le verdict tant qu'une question n'a pas de réponse. Le skill `manage-card` dit comment l'écrire."
+    " dépôt suspend le verdict tant qu'une question n'a pas de réponse. Une question écrite dans une autre pièce (un cadrage, un"
+    " plan) ne suspend rien : le verdict peut être pris sans sa réponse. Le skill `manage-card` dit comment l'écrire."
 )
 
 DAG = (

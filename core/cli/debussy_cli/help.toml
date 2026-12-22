@@ -72,7 +72,7 @@ run = "debussy card show --id {card}"
 [[topic]]
 name = "questions"
 title = "ask the Director and read the answers"
-summary = "A questionnaire is an artifact of questions, each with its options and the one you recommend. The verdict waits for the last answer."
+summary = "A questionnaire is an artifact of questions, each with its options and the one you recommend. The verdict waits for the last answer. A question written in another piece holds nothing: the verdict can be taken without its answer."
 words = ["questionnaire", "artifact", "verdict"]
 read = { questionnaire = "7afe4ee1", artifact = "3e058faa", verdict = "bbc27d71" }
 see = ["artifacts"]
