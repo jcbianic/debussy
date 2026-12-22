@@ -3226,6 +3226,7 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   await stoodOut(address);
   assert.equal(await fold.getAttribute("aria-expanded"), "true");
   // Folded in a narrow column, with its lot's marks: « Déplier » stays in the tile and takes its click.
+  await page.evaluate(() => scrollTo(0, 0));   // docked, the header hides its tools
   await page.click("[data-test=board-by-lot]");
   const narrow = tile("La carte qui suit");
   await narrow.locator("button[aria-expanded=true]").click();
