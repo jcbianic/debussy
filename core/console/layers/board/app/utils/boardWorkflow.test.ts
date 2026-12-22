@@ -51,7 +51,6 @@ test("a type lights only its path: the states and the links it takes", () => {
   assert.ok(flowLayout(flow).nodes.every((n) => n.lit) && flowLayout(flow).links.every((l) => l.lit));
 });
 
-// Two big steps, two small ones each: a>b and c>d stay in their zone, c>d has its return d>c, b>c goes on, d>b goes back.
 const grouped: BoardFlow = {
   states: [st("a", 0, { stage: "s1" }), st("b", 1, { stage: "s1" }), st("c", 2, { stage: "s2" }), st("d", 3, { stage: "s2", types: [] })],
   edges: [
@@ -76,7 +75,7 @@ test("a board with a column of several states has a zone per column, left to rig
   assert.equal(at.a![0], at.b![0]);
   assert.ok(at.b![1]! > at.a![1]!);
   assert.ok(at.c![0]! > at.b![0]!);
-  assert.deepEqual(keys(l), ["a>b", "b>c", "c>d", "d>c", "d>b"]);  // every state's link, the returns too, none aggregated
+  assert.deepEqual(keys(l), ["a>b", "b>c", "c>d", "d>c", "d>b"]);
   assert.ok(l.nodes.every((n) => n.x >= l.zones.find((z) => z.stage.id === n.state.stage)!.x));
   const zone = l.zones[0]!;
   assert.ok(l.nodes.every((n) => n.y + FLOW_BOX.h <= zone.y + zone.h));
@@ -95,7 +94,6 @@ test("a folded zone is one box and the links that go through it are one per pair
   assert.deepEqual(flowLayout(grouped, "", ["s1", "s2"]).nodes, []);
 });
 
-// The case the board needs shown: validation (the first of its zone) goes back to implementation (the second of the zone before).
 const landing: BoardFlow = {
   ...grouped,
   states: [st("idea", 0, { stage: "s1" }), st("impl", 1, { stage: "s1" }), st("val", 2, { stage: "s2" }), st("done", 3, { stage: "s2" })],
@@ -104,7 +102,6 @@ const landing: BoardFlow = {
 };
 const cubic = (d: string) => (d.match(/-?[\d.]+/g) ?? []).map(Number) as [number, number, number, number, number, number, number, number];
 const ends = (d: string) => { const [x1, y1, , , , , x2, y2] = cubic(d); return [x1, y1, x2, y2]; };
-/** Points along a link's curve, its two ends left out. */
 function along(d: string): { x: number; y: number }[] {
   const [x0, y0, x1, y1, x2, y2, x3, y3] = cubic(d);
   return Array.from({ length: 19 }, (_, i) => {
@@ -126,10 +123,10 @@ test("a return between zones leaves the side of its own source and enters the si
 });
 
 test("a link is forward or back as its zones stand, whatever its states' order", () => {
-  const swapped: BoardFlow = { ...landing, stages: [landing.stages[1]!, landing.stages[0]!] };  // the zone of `val` now comes first
+  const swapped: BoardFlow = { ...landing, stages: [landing.stages[1]!, landing.stages[0]!] };
   const l = flowLayout(swapped);
   const at = Object.fromEntries(l.nodes.map((n) => [n.state.id, n]));
-  const forward = ends(l.links.find((x) => x.key === "val>impl")!.d);  // to the zone on its right: out of the right side, in at the left
+  const forward = ends(l.links.find((x) => x.key === "val>impl")!.d);
   assert.deepEqual(forward.slice(0, 2), [at.val!.x + FLOW_BOX.w, at.val!.y + FLOW_BOX.h / 2]);
   assert.deepEqual(forward.slice(2), [at.impl!.x, at.impl!.y + FLOW_BOX.h / 2]);
 });

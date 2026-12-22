@@ -26,7 +26,7 @@ test("the search goes with the read, and a new search is read again", async () =
   const search = shallowRef("");
   const { unmount } = await mountComposable(() => useBoardDelivered(shallowRef("flux"), search, () => true));
   await settle();
-  assert.equal(gateway.to("GET /api/cards/board/flux/delivered").at(-1)?.query?.q, undefined);   // no search, no parameter
+  assert.equal(gateway.to("GET /api/cards/board/flux/delivered").at(-1)?.query?.q, undefined);
   search.value = "quota";
   await settle();
   assert.deepEqual(gateway.to("GET /api/cards/board/flux/delivered").at(-1)?.query, { q: "quota" });
@@ -41,7 +41,7 @@ test("the read is made again when the ledger moves, not on a timer", async () =>
     await tick(5000);
     assert.equal(gateway.to("GET /api/cards/board/flux/delivered").length, 2, "the stream opened: the read made before it is made once more, then none on a timer");
     LEDGER.said("g:2");
-    await tick(5000);   // the catch-up read may have just been made: a move reads at the next period at the latest
+    await tick(5000);
     assert.equal(gateway.to("GET /api/cards/board/flux/delivered").length, 3);
   } finally {
     LEDGER.lost();
@@ -74,9 +74,9 @@ test("the filter comes from the URL, narrows what is shown, and goes back to the
   assert.deepEqual(result.filter.value.themes, ["Chat"]);
   assert.deepEqual(result.narrowed.value?.cards.map((c) => c.id), [1]);
   assert.deepEqual(result.narrowed.value?.themes, [{ theme: "Chat", cards: 1 }]);
-  assert.equal(result.delivered.value?.cards.length, 2);   // what was delivered stays whole: the bar says « 1 / 2 »
+  assert.equal(result.delivered.value?.cards.length, 2);
   result.setFilter({ ...result.filter.value, themes: [], types: ["work"] });
-  assert.deepEqual(nuxt.route.query, { view: "delivered", q: "x", type: "work" });   // the rest of the address is kept
+  assert.deepEqual(nuxt.route.query, { view: "delivered", q: "x", type: "work" });
   assert.deepEqual(result.narrowed.value?.cards.map((c) => c.id), [2]);
   result.clear();
   assert.deepEqual(nuxt.route.query, { view: "delivered", q: "x" });

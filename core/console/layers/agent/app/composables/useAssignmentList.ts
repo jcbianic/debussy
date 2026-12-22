@@ -1,4 +1,3 @@
-// The assignments not archived, newest first, one page of them (the one the address says), read again and again.
 export function useAssignmentList() {
   const api = useAssignmentsApi();
   const page = useListPage();

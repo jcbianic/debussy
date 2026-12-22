@@ -21,7 +21,7 @@ test("the recruits are read once, from the board's own route, and again when its
   await result.ready;
   assert.deepEqual(result.recruits.value.map((r) => r.agent), ["ravel", "satie"]);
   assert.equal(result.open.value, false);
-  assert.equal(gateway.to(AT).length, 0);   // no panel: no conversation read
+  assert.equal(gateway.to(AT).length, 0);
   stamp.value = "t2";
   await tick(0);
   assert.equal(gateway.to("GET /api/boards/flux/recruits").length, 2);
@@ -30,10 +30,10 @@ test("the recruits are read once, from the board's own route, and again when its
 
 test("the board's definition read for the first time is no change: the recruits are not read a second time", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("ravel")]);
-  const stamp = ref("");   // the board not read yet
+  const stamp = ref("");
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", stamp));
   await result.ready;
-  stamp.value = "t1";   // the board read
+  stamp.value = "t1";
   await tick(0);
   assert.equal(gateway.to("GET /api/boards/flux/recruits").length, 1);
   await unmount();
@@ -48,7 +48,7 @@ test("showing a recruit opens its panel on its default conversation, its session
   result.show("satie");
   await tick(0);
   assert.equal(result.open.value, true);
-  assert.equal(result.title.value, "Satie · debussy");   // who, where: the recruit's name, the board's
+  assert.equal(result.title.value, "Satie · debussy");
   assert.equal(result.selected.value, "talk-flux-satie");
   assert.equal(result.session.value?.id, "s1");
   assert.equal(gateway.to("GET /api/sessions/s1").length, 0, "the composable reads no session");
@@ -62,13 +62,13 @@ test("the panel's conversations are the agent's on this board only, the newest n
   gateway.on(AT, agent([talk("talk-flux-satie.2", "s2", true), talk("talk-flux-satie", "s1")]));
   gateway.on("GET /api/sessions/s1", session("s1"));
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1", true, "debussy"));
-  assert.equal(result.context.value, "");   // no panel, no rights said
+  assert.equal(result.context.value, "");
   result.show("satie");
   await tick(0);
   assert.deepEqual(result.conversations.value.map((c) => c.name), ["talk-flux-satie.2", "talk-flux-satie"]);
-  assert.equal(result.selected.value, "talk-flux-satie");   // not the archived one, though it is the newest
+  assert.equal(result.selected.value, "talk-flux-satie");
   assert.equal(result.context.value, "Voit les cartes et l'équipe du board · lecture seule déclarée");
-  assert.equal(gateway.to("GET /api/agents/satie").length, 0);   // the Agent brick's own route is no longer read
+  assert.equal(gateway.to("GET /api/agents/satie").length, 0);
   await unmount();
 });
 
@@ -88,7 +88,7 @@ test("a message goes to the conversation aimed at: the default, a picked one, a 
   gateway.on(AT, agent([talk("talk-flux-satie", "s1")]));
   gateway.on(POST, told);
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
-  await assert.rejects(result.tell("Bonjour"), /nobody/);   // nobody is shown yet
+  await assert.rejects(result.tell("Bonjour"), /nobody/);
   result.show("satie");
   await tick(0);
   await result.tell("Bonjour");
@@ -101,7 +101,7 @@ test("a message goes to the conversation aimed at: the default, a picked one, a 
   assert.equal(result.session.value, null);
   await result.tell("Autre sujet");
   assert.deepEqual(gateway.to(POST)[2]!.body, { text: "Autre sujet", new: true });
-  assert.equal(result.fresh.value, false);   // the one it made born is shown
+  assert.equal(result.fresh.value, false);
   await unmount();
 });
 
@@ -134,7 +134,7 @@ test("the + reads the agents the board could recruit; one click recruits into th
   assert.deepEqual(result.recruits.value.map((r) => r.agent), ["ravel", "farrenc"]);
   assert.equal(result.adding.value, false);
   assert.equal(result.added.value, "farrenc");
-  assert.equal(result.written.value, "boards/flux.toml");   // the brick's path, not built here
+  assert.equal(result.written.value, "boards/flux.toml");
   await unmount();
 });
 
@@ -193,7 +193,7 @@ test("showing a recruit opens « Conversation » when a conversation waits for t
   gateway.on("GET /api/boards/flux/recruits/ravel/conversations", agent([]));
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
   await result.ready;
-  assert.equal(gateway.to(AT).length, 0);   // closed: nothing read
+  assert.equal(gateway.to(AT).length, 0);
   result.show("ravel");
   assert.equal(result.tab.value, "work");
   result.show("satie");

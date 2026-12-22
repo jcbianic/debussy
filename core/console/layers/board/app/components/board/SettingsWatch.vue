@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The section Veille: who watches the cards that stand still and how (ADR 0046): the post of the Task Stewards (by the holder's name, a link to its page), the minutes a card must
-// have stood still (`stalled`), the cards each keeps at most (`pool`) and the times a card is told before the Director is asked (`tries`), each as the view says it (its default is the
-// view's, never the console's), with its line or « par défaut ». Presenter.
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: Pick<BoardView, "watch">; places: Record<string, number> | null; linked: boolean }>();

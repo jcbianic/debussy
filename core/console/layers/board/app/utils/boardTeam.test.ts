@@ -19,15 +19,15 @@ const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), po
 test("the header draws the steward apart, then five faces, and folds the rest into +N; without a steward, five faces", () => {
   const all = ["ravel", "satie", "lucie", "faure", "bizet", "cage", "debussy"].map((a) => recruit(a));
   const pills = boardRecruitPills(all, "ravel");
-  assert.equal(pills.steward?.agent, "ravel");   // the steward is apart, first
-  assert.deepEqual(pills.shown.map((r) => r.agent), ["satie", "lucie", "faure", "bizet", "cage"]);   // then five faces
-  assert.deepEqual(pills.more.map((r) => r.agent), ["debussy"]);   // 7 recruits: N = 1
-  assert.deepEqual(boardRecruitPills(all.slice(0, 6), "ravel").more, []);   // 6 recruits: the steward and five faces, no +N
+  assert.equal(pills.steward?.agent, "ravel");
+  assert.deepEqual(pills.shown.map((r) => r.agent), ["satie", "lucie", "faure", "bizet", "cage"]);
+  assert.deepEqual(pills.more.map((r) => r.agent), ["debussy"]);
+  assert.deepEqual(boardRecruitPills(all.slice(0, 6), "ravel").more, []);
   const none = boardRecruitPills(all, undefined);
   assert.equal(none.steward, undefined);
   assert.deepEqual(none.shown.map((r) => r.agent), ["ravel", "satie", "lucie", "faure", "bizet"]);
   const alone = boardRecruitPills([all[0]!], "ravel");
-  assert.deepEqual([alone.steward, alone.shown, alone.more], [all[0], [], []]);   // the steward alone
+  assert.deepEqual([alone.steward, alone.shown, alone.more], [all[0], [], []]);
 });
 
 test("an agent is at work when the board says so, quiet otherwise, and says nothing while the board cannot say (an unreadable definition)", () => {
@@ -45,7 +45,7 @@ test("the head of a board is the holder of its steward's post, none without one;
   assert.equal(boardHeadOf({ ...BOARD, steward: undefined } as never), undefined);
   assert.equal(boardRecruitText(recruit("ravel"), undefined, FR_TONGUE), "Parler à RAVEL");
   assert.equal(boardRecruitText(recruit("ravel"), "quiet", FR_TONGUE), "Parler à RAVEL (au repos)");
-  assert.equal(boardRecruitText({ ...recruit("ravel"), awaits: true }, "working", FR_TONGUE), "Parler à RAVEL (au travail) : vous attend");   // a conversation waits for the Director
+  assert.equal(boardRecruitText({ ...recruit("ravel"), awaits: true }, "working", FR_TONGUE), "Parler à RAVEL (au travail) : vous attend");
 });
 
 test("393:C3 a recruit's face says its title after its name, and nothing more without one", () => {
@@ -57,7 +57,7 @@ test("a recruit's subtitle is its posts, or its department when it holds none, o
   assert.equal(boardRecruitSub({ posts: ["A", "B"], department: "Tech" }), "A, B");
   assert.equal(boardRecruitSub({ posts: [], department: "Design" }), "Design");
   assert.equal(boardRecruitSub({ posts: [], department: "" }), "");
-  const team = ["farrenc", "ravel", "chopin", "cage", "bach", "satie", "lucie", "faure"].map((a) => recruit(a));   // not alphabetical: no sort
+  const team = ["farrenc", "ravel", "chopin", "cage", "bach", "satie", "lucie", "faure"].map((a) => recruit(a));
   assert.deepEqual(boardRecruitPills(team, "farrenc").shown.map((r) => r.agent), ["ravel", "chopin", "cage", "bach", "satie"]);
   assert.deepEqual(boardRecruitPills(team, "farrenc").more.map((r) => r.agent), ["lucie", "faure"]);
 });
@@ -88,7 +88,7 @@ test("the watch is read from the stewards: the post `watch`, its keepers and the
     { id: "stage:landing", keepers: [], cards: [{ card: 2, told: false }], unsaid: [], stopped: 0 },
     { id: "watch", keepers, cards: [{ card: 4, told: true }, { card: 9, told: false }, { card: 11, told: false }], unsaid: [9], stopped: 1 },
   ] } as unknown as Parameters<typeof boardWatchOf>[0];
-  assert.deepEqual(boardWatchOf(stewards), { board: "flux", keepers, unsaid: [9], stopped: 1 });   // 11 is not due yet: the brick says so
+  assert.deepEqual(boardWatchOf(stewards), { board: "flux", keepers, unsaid: [9], stopped: 1 });
   assert.equal(boardWatchOf({ board: "flux", stewards: [] }), null);
   assert.equal(boardWatchOf(null), null);
 });

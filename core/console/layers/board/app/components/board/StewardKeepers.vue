@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The keepers of a task steward, a line each (status, what it is doing, the cards it keeps, its cost): a click chooses it, which filters the queue
-// and picks who is talked to, and a second click lets the filter go. Presenter: the page holds the choice.
 import type { BoardStewardState } from "../../utils/boardStewards";
 
 defineProps<{ entry: BoardStewardState; chosen: string; target: string; now: number }>();

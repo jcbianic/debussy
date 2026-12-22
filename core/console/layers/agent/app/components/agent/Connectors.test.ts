@@ -16,7 +16,7 @@ const props = { connectors: strict, now: Date.parse("2026-11-26T10:14:00Z") };
 test("the lines are drawn in the order received, each with its state's icon and word", async () => {
   const { findAll } = await mount(Connectors, props);
   const rows = findAll("[data-test=agent-mcp-lines] [data-test=agent-mcp]");
-  assert.deepEqual(rows.map((r) => r.querySelector(".mcp-name")!.textContent), ["linear", "figma", "github"]);   // not sorted again
+  assert.deepEqual(rows.map((r) => r.querySelector(".mcp-name")!.textContent), ["linear", "figma", "github"]);
   assert.match(rows[0]!.textContent!, /en échec[\s\S]*needs-auth/);
   assert.ok(rows[0]!.querySelector("[data-test=agent-mcp-state] [data-icon]"));
   assert.match(rows[1]!.textContent!, /non défini/);
@@ -79,8 +79,8 @@ test("a key that names nothing says so and draws no table", async () => {
   const { find } = await mount(Connectors, { ...props, connectors: { ...strict, declared: [], mode: "none", lines: [], leaks: [], problems: 0 } });
   assert.match(find("[data-test=agent-mcp-view]")!.textContent!, /mcp = \[\]/);
   assert.match(find("[data-test=agent-mcp-mode]")!.textContent!, /Aucun/);
-  assert.match(find("[data-test=agent-mcp-view]")!.textContent!, /« Compte » lui rend/);   // the way back to the account's connectors is said, by the mode control
-  assert.ok(find("[data-test=attach-trigger]"));   // attaching stays possible: no warning, it loses nothing
+  assert.match(find("[data-test=agent-mcp-view]")!.textContent!, /« Compte » lui rend/);
+  assert.ok(find("[data-test=attach-trigger]"));
   assert.equal(find("table"), null);
 });
 
@@ -88,7 +88,7 @@ test("on Vibe the key is ignored and the lines are dimmed, their calls unread", 
   const c = { ...strict, harness: "vibe", unread: true, mode: "unread", problems: 0, leaks: [], lines: [line("github", "unread")] } as AgentConnectors;
   const { find, findAll } = await mount(Connectors, { ...props, connectors: c });
   assert.match(find("[data-test=agent-mcp-lead]")!.textContent!, /Mistral Vibe/);
-  assert.equal(find("[data-test=agent-mcp-bar]"), null);   // no act on Vibe
+  assert.equal(find("[data-test=agent-mcp-bar]"), null);
   assert.equal(findAll("[data-test=agent-mcp-detach]").length, 0);
   assert.equal(findAll("[data-test=agent-mcp]")[0]!.hasAttribute("data-dim"), true);
   assert.match(findAll("[data-test=agent-mcp]")[0]!.textContent!, /non lu[\s\S]*—/);
@@ -112,7 +112,7 @@ test("a server the last run was not given carries « prochaine mission »; a det
   assert.match(rows[0]!.textContent!, /prochaine mission/);
   assert.deepEqual(rows.map((r) => r.hasAttribute("data-gone")), [false, false, true]);
   assert.equal(rows[2]!.querySelector(".mcp-name")!.textContent, "figma");
-  assert.equal(rows[2]!.querySelector("[data-test=agent-mcp-detach]"), null);   // already detached: nothing to undo here
+  assert.equal(rows[2]!.querySelector("[data-test=agent-mcp-detach]"), null);
   assert.match(find("[data-test=agent-mcp-version]")!.textContent!, /v14 · effective à la prochaine mission/);
 });
 

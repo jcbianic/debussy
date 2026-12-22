@@ -90,7 +90,7 @@ test("an unreadable list says so, and reload reads both again when shown, else w
   const before = gateway.to(route).length;
   shown.value = false;
   await settle();
-  await result.reload();   // hidden: nothing read yet
+  await result.reload();
   assert.equal(gateway.to(route).length, before);
   shown.value = true;
   await settle();

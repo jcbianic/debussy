@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The step before an agent's key changes without the strict dialog (ADR 0098): back to the account (the key removed), or none (every server detached, `mcp = []`).
-// It says what changes, names the act, and focus starts on Annuler, which writes nothing. Presenter: it sends nothing, it emits `confirm` or `cancel`.
 const props = defineProps<{ to: "account" | "none"; servers: string[]; busy?: boolean }>();
 defineEmits<{ confirm: []; cancel: [] }>();
 const { t } = useI18n();

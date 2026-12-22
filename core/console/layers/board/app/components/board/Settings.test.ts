@@ -6,9 +6,8 @@ import { grammar } from "../../test/grammar.ts";
 import { boardSettings } from "../../utils/boardSettings.ts";
 import Settings from "./Settings.vue";
 
-// The guard (card 242, criterion 1): a table the grammar gains and no section shows fails the first test below; a key the grammar gains and no section shows
-// fails the second, unless it is listed in PENDING. PENDING only shrinks: a key it lists that a section shows fails the third, and is to be removed from it.
-// Names in the grammar are those of the tables without their brackets (`types.artifacts`); a key's `data-key` is `<table>.<key>`.
+// a table or key the grammar gains and no section shows fails, unless listed in PENDING, which only shrinks: a key it lists that a section shows fails and is to be removed from it
+// names in the grammar are those of the tables without their brackets (`types.artifacts`); a key's `data-key` is `<table>.<key>`
 const PENDING: Record<string, string[]> = {
   "board": ["project", "guide"],
   "states": ["sort", "steward_after", "steward_relieve_after", "recruits", "produces", "project_status"],
@@ -29,7 +28,6 @@ const EXEMPT = ["presets.states", "targets.usual"];
 const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }, { id: "ship", label: "Livrée", sources: ["todo"], when: "artifact = pr", demandable: ["spec"], end: "success", fold: true, start: false, steward: { function: "stage-steward", agent: "w", agent_name: "W" } }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, artifacts_first: [{ type: "a", origin: "board" }], types: [{ id: "t", label: "T", birth: "", handler: { function: "handler", agent: "w", agent_name: "W" }, states: ["todo"], artifacts: [{ id: "a", label: "A", group: "G", form: "server", optional: true, interactive: "optional", recipe: "p", skill: "", axes: { device: ["desktop"] }, default: {}, description: "", index: 0, gates: [] }], decisions: [{ id: "go", label: "Go", on: ["a"], options: [{ id: "y", label: "Oui", green: true, note: false }] }], journal: [{ id: "q", label: "Q", by: "session", answers: "" }] }], repositories: [{ id: "app", repository: "acme/app", role: "", default: true, product: false }], recipes: [{ id: "p", label: "P", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }], capacity: 2, paused: false, preset: "calm", modified: false, routines: [{ id: "r", label: "R", every: 60, type: "", title: "T", brief: "", quota: "", places: 0, empty: false }], presets: [{ id: "calm", label: "Calme" }], issues: [], lots: [], tests: [{ id: "unit", argv: ["pnpm", "test"], cwd: "core", heavy: true }, { id: "lint", argv: ["pnpm", "lint"], cwd: "", heavy: false }], targets: [{ measure: "cost", on: "t", value: 8 }, { measure: "lead", on: "t", value: 86400 }, { measure: "stay", on: "todo", value: 900 }], split_parent: "t", is_self: false, activity: { first: "awaits", late: 0 }, watch: { steward: { function: "task-steward", agent: "w", agent_name: "W" }, pool: 3, stalled: 30, tries: 2 }, ...more });
 const detail = (board = {}) => ({ board: view(board), clones: [] }) as never;
 
-// A board with nothing but a name and a state, and a rich one (types with artifacts, repositories, recipes, routines, presets, tests: lines written by hand).
 const MINIMAL = { board: 1, "board.name": 2, "states[0]": 4 };
 const RICH = {
   ...MINIMAL, "states[1]": 8, "columns[0]": 12, "types[0]": 16, "types[0].artifacts[0]": 20, "types[0].decisions[0]": 26, "types[0].journal[0]": 32, "types[1]": 36, "types[1].artifacts[0]": 40,
@@ -83,7 +81,6 @@ test("a family the file does not declare says what its default does; a declared 
   assert.deepEqual(findAll("[data-test=board-settings-test] [data-test=board-setting-reveal]").map((b) => b.textContent!.trim()), ["L88", "L93"]);
   const none = await sections(MINIMAL);
   assert.match(none.find("[data-test=board-settings-watch] [data-test=board-settings-none]")!.textContent!, /non déclaré.*Aucune veille/);
-  // `debussy test` runs Debussy's own steps in a checkout of Debussy: "nothing to run" would be false there
   assert.match(none.find("[data-test=board-settings-test] [data-test=board-settings-none]")!.textContent!, /dépôt de Debussy.*étapes de Debussy.*ailleurs, rien/);
 });
 
@@ -99,11 +96,11 @@ test("a line is revealed only while the editor shows this file; a click on it sa
 
 test("a tile brings its section to the screen, even folded", async () => {
   const { find, unmount } = await sections(RICH);
-  assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), null);   // folded by default
+  assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), null);
   (find("[data-test=board-tile-watch]") as HTMLElement).click();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), "true");
-  (find("[data-test=board-settings-watch] .board-fold__head") as HTMLElement).click();   // and the head folds it again
+  (find("[data-test=board-settings-watch] .board-fold__head") as HTMLElement).click();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), null);
   unmount();
@@ -155,8 +152,8 @@ test("an unreadable board keeps what the ledger knows, with no link into the fil
   const families = boardSettings(d, null, [], []);
   const { find, findAll } = await mount(Settings, { detail: d, families, places: null, linked: false, recruits: [], routines: [] }, { clones: () => h("p", { "data-test": "lent-clones" }, "c"), groups: () => h("p", { "data-test": "lent-groups" }, "g") });
   assert.equal(find("[data-test=board-tile-groups]")!.getAttribute("data-status"), "set");
-  assert.equal(find("[data-test=board-tile-types]")!.getAttribute("data-status"), "bad");   // the one family the problem names
-  assert.equal(find("[data-test=board-tile-states]")!.getAttribute("data-status"), "unchecked");   // the others are not read
+  assert.equal(find("[data-test=board-tile-types]")!.getAttribute("data-status"), "bad");
+  assert.equal(find("[data-test=board-tile-states]")!.getAttribute("data-status"), "unchecked");
   assert.match(find("[data-test=board-settings-presets] [data-test=board-pace-capacity]")!.textContent!, /2/);
   assert.ok(find("[data-test=board-settings-repositories] [data-test=lent-clones]"));
   assert.ok(find("[data-test=board-settings-groups] [data-test=lent-groups]"));

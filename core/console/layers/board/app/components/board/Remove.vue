@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// Deleting a board: the confirmation that cannot be clicked through (the page's button, or its list's row, opens it). The dialog says what goes with the board
-// (its cards, with their journals, deposits and files; its file; its sessions are archived, not destroyed), and asks for the
-// board's name; its button stays disabled until the name typed is exactly the board's. Presenter: the page holds what is typed, reads
-// what goes when the dialog opens and does the deleting (useBoardRemoval).
+// the button stays disabled until the name typed is exactly the board's
 import type { BoardRemoval, BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: Pick<BoardView, "id" | "name">; removal: BoardRemoval | null; busy: boolean; error: string }>();

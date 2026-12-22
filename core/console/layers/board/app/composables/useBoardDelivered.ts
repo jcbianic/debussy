@@ -1,6 +1,4 @@
-// What a board delivered, for its Delivered tab (ADR 0111): the cards at a successful end in clusters by theme, as the brick says them
-// (GET /cards/board/{id}/delivered, the ledger alone), narrowed by the board's search alone (a delivered card is no longer served: the agent narrows nothing here). Read only while the tab is shown (`shown`: none
-// otherwise, no call), again when the ledger moves (/changes, ADR 0087), under one key per board and search.
+// read only while the tab is shown, again when the ledger moves (/changes, ADR 0087), under one key per board and search
 import { deliveredFilter, deliveredQuery, narrowDelivered, withReleases, type BoardDelivered, type BoardReleases, type DeliveredFilter } from "../utils/boardDelivered";
 
 export function useBoardDelivered(id: MaybeRefOrGetter<string>, search: MaybeRefOrGetter<string>, shown: () => boolean, releases: () => BoardReleases | null = () => null) {
@@ -11,10 +9,9 @@ export function useBoardDelivered(id: MaybeRefOrGetter<string>, search: MaybeRef
     () => (shown() ? api.delivered(toValue(id), toValue(search)) : Promise.resolve(null)),
     { watch: [() => toValue(id), () => toValue(search), shown], during: shown },
   );
-  // With a reading of the releases (T4, outside the ledger, on demand) each card carries its release; without one the view is as the brick said it.
+  // With a reading of the releases (outside the ledger, on demand) each card carries its release; without one the view is as the brick said it.
   const delivered = computed(() => (read.data.value ? withReleases(read.data.value, releases()) : null));
   const failure = computed(() => (read.error.value ? errorText(read.error.value, tongue.value) : ""));
-  // The shared filters (theme, period, type, mother) live in the URL, beside `?view=`, `?q=` and `?agent=`, which they keep; the read is not narrowed by them (the bar counts « shown / delivered »).
   const route = useRoute();
   const router = useRouter();
   const { zone } = useFormat();

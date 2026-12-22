@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// The missions (assignments) as a table, in the words a person reads: what it was given to do (its title, else its name) with, in grey, its
-// name, its age and « archivée »; the agent that holds it, a link to its page; whom it works for, as the bricks above show it (`owners`, given
-// by the shell: this layer names no brick); its current session (which leads to its page) with its status; what all its sessions cost. On an
-// agent's page (`version`), the version of the agent it was born of takes the agent's place; among the missions of one version (`oneVersion`), neither. One that changed session at its threshold (ADR
-// 0042, D5) says which of its sessions is current, and one whose context is full says it will start a new one.
 import type { AgentAssignment, AssignmentView } from "../../utils/assignments";
 import type { Owners } from "../../../../../app/utils/owner";
 

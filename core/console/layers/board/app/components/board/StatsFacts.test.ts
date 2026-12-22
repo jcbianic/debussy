@@ -38,7 +38,7 @@ const by_type = [
 test("a board shows « Par type » under its facts, a cell per cost and per lead: the median, the range in words, the points; a type with no card says so", async () => {
   const { find, findAll } = await mount(StatsFacts, { stats: { ...stats, by_type } });
   assert.equal(findAll("dl dt").length, 9);
-  assert.equal(find("table"), null);   // each type is a block, its cost and its lead stacked: nothing to cut at the rail's width
+  assert.equal(find("table"), null);
   const rows = findAll("[data-test=board-stats-types] > li").map((li) => [li.querySelector("b")!.textContent, ...[...li.querySelectorAll("[data-test=type-spread]")].map((c) => c.querySelector("[data-test=type-median]")!.textContent + " " + c.querySelector("[data-test=type-range]")!.textContent)]);
   assert.deepEqual(rows, [["Moyenne", "$1.80 cible ≤ $2.00", "2 h 00 non suivie"], ["Petite", "— non suivie", "— non suivie"]]);
   assert.equal(findAll("[data-test=type-points] li").length, 2);

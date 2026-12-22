@@ -1,5 +1,4 @@
-// What a session of an agent costs, read on demand: when its tab is shown and when its window changes, never on a tick; the tab hidden
-// reads nothing, and an answer that says the same leaves the data as it is (keepSame), so the charts are not drawn again.
+// read when its tab is shown and its window changes, never on a tick; an answer that says the same leaves the data as it is (`keepSame`), so the charts are not drawn again
 import { toCostsQuery, type AgentCosts, type CostWindow } from "../utils/assignments";
 
 export function useAgentCosts(id: Ref<string>, window: Ref<CostWindow>, shown: Ref<boolean>) {

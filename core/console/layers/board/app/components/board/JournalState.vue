@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Which lines of a board's journal to show: all of its cards' lines, or those written while a card was at one of its states. The
-// choice is the caller's; the gateway reads it.
 defineProps<{ states: readonly { id: string; label: string }[] }>();
 const state = defineModel<string>({ required: true });
 const { t } = useI18n();

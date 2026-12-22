@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The one act a skill's tile or dialog offers: uninstall when it is installed, else install (pulling it first when only a library offers it),
-// none for a skill no source holds. `large` is the dialog's, with its label. Presenter: it emits, the page acts (useAgentSkills).
 import type { AgentSkill } from "../../utils/agentSkills";
 
 const props = defineProps<{ tile: AgentSkill; large?: boolean; busy?: boolean }>();

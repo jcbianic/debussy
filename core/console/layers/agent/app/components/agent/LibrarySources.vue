@@ -1,14 +1,8 @@
 <script setup lang="ts">
-// The sources the instance plugs in (ADR 0077, ADR 0088): a table, one row a source, its columns headed once: the version its copy is at, what it offers beyond
-// skills by kind (avatars, agents, and the kinds other pages declare), then its funnel, Disponibles · Tirés · Adoptés · Utilisés (the last read apart, dots while
-// it is read; a dash for what it offers when it is at fault: a folder, a copy not made on this machine); unplugged from here. The help is running text above.
-// A source with a version has its ↻ (read it again): what that gave, `rereads`, shows on the row, and `said` in a live region; ↑N leads to its updates.
-// Presenter: the page acts (useLibrary).
 import type { SkillSource } from "../../utils/agentSkills";
 import type { Reread, Said } from "../../composables/useLibrary";
 import type { KindCounts } from "../../../../../app/utils/libraryKinds";
 
-// `units`: how the kinds other pages declare are said (« 2 palettes »), which the page reads from the router.
 const props = defineProps<{ sources: SkillSource[]; units?: KindCounts; reading?: boolean; busy?: boolean; rereads?: Record<string, Reread>; updates?: Record<string, number>; said?: Said[] }>();
 defineEmits<{ unplug: [source: string]; source: [source: string]; refresh: [source: string] }>();
 const { t } = useI18n();

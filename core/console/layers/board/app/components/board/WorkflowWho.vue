@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The band above the workflow, who steps in at each of its three levels: on the whole board (the Board Steward, which is the watch's too, the posts it marks), on a state
-// (a button per face: the Director, a Stage Steward, a recruit the file names; a number only where it stands on two states or more) and on none (the recruits the team lists that
-// hold no post and are named on no state: the warning). A face pressed lights the states it stands on (`light`, the agent's id, `DIRECTOR` for the Director); pressed again, the parent lets it go.
-// Presenter: the page holds what is lit.
 import type { Voice } from "~/utils/persona";
 import type { BoardFlow } from "../../utils/boards";
 

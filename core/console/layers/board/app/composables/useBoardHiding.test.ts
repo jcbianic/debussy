@@ -11,7 +11,7 @@ test("hiding a board puts it away on the gateway, then reads the list again for 
   const { result, unmount } = await mountComposable(() => useBoardHiding(ref("flu")));
   await result.set("flux", false);
   assert.equal(gateway.to("PUT /api/boards/flux/hidden").length, 1);
-  assert.deepEqual(nuxt.refreshed, [["boards:", "boards:flu"]]);   // the bar reads `boards:`, the page `boards:<what it searches>`
+  assert.deepEqual(nuxt.refreshed, [["boards:", "boards:flu"]]);
   assert.equal(nuxt.reloads, 0);
   await unmount();
 });
@@ -21,7 +21,7 @@ test("showing a board again deletes its hiding, and a refusal is said readably a
   const { result, unmount } = await mountComposable(() => useBoardHiding(ref("")));
   await result.set("flux", true);
   assert.equal(gateway.to("DELETE /api/boards/flux/hidden").length, 1);
-  assert.deepEqual(nuxt.refreshed, [["boards:"]]);   // no search: one key
+  assert.deepEqual(nuxt.refreshed, [["boards:"]]);
   gateway.on("PUT /api/boards/flux/hidden", () => { throw gateway.failure(409, "pas de login", "NO_LOGIN"); });
   await result.set("flux", false);
   assert.match(result.failure.value, /pas de login/);

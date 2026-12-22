@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The persona of an agent, chosen among those of the instance (ADR 0096): the current one, the free ones and « None »; a persona another agent plays is
-// shown dimmed with that agent's name and is not chosen. Presenter: the page casts (one line of `cast.toml`), creates and edits (PersonaForm).
 import type { PersonaView } from "../../utils/assignments";
 
 const props = defineProps<{ agent: string; personas: PersonaView[]; current: string; busy?: boolean; error?: string }>();

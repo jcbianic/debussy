@@ -54,8 +54,8 @@ test("a paused board's pill says it and carries its state, its capacity as it wa
   const held = await mount(Capacity, props({ turns: { ...TURNS, paused: true } }));
   assert.equal(held.find("[data-test=board-capacity-text]")!.textContent, "En pause · 2 / 3 actives · 1 en file");
   assert.equal(held.find(".board-capacity__pill")!.hasAttribute("data-paused"), true);
-  assert.equal(held.findAll("[data-test=board-capacity-slot]").length, 2);   // the cards at work keep their squares
-  assert.equal(held.findAll("[data-test=board-capacity-free]").length, 0);   // no place is free while it is paused
+  assert.equal(held.findAll("[data-test=board-capacity-slot]").length, 2);
+  assert.equal(held.findAll("[data-test=board-capacity-free]").length, 0);
   const running = await mount(Capacity, props());
   assert.equal(running.find(".board-capacity__pill")!.hasAttribute("data-paused"), false);
 });

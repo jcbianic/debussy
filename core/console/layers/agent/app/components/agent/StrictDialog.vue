@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The warning before an agent with no key goes strict (ADR 0098): the figures first (the account's, kept, lost, and those lost that served in
-// 30 days), what it keeps (`mcp.toml`'s servers: the one asked is locked, those already called are ticked) and what it loses (the account's), and a button
-// that names the act and the number (with no box ticked, the passage to no connector, and the line `mcp = []`). Focus starts on Annuler, which writes nothing. Presenter: it sends nothing, it emits `confirm`.
 import type { StrictPlan } from "../../utils/agentConnectors.ts";
 
 const props = defineProps<{ agent: string; plan: StrictPlan; asked: string[]; busy?: boolean; failure?: string }>();

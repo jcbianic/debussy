@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The section Découpe: the type a split gives its card (`[split] parent`), by its label, on its line; when the file says none, that a split card keeps its type, and the grammar the file would say
-// to give one (an example, with the first type of the board). Presenter.
 import type { BoardFamily } from "../../utils/boardSettings";
 import type { BoardView } from "../../utils/boards";
 

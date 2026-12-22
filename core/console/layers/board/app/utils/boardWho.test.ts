@@ -102,7 +102,6 @@ test("393:C3 an agent of the drawing is named with its title, and by its name al
   assert.equal(flowNamed(titled, "dir", { name: "Jean", face: null }, tongueOf("fr")), "Jean");
 });
 
-// The box that carries the gate of a state, read through the boxes: "" when none does.
 const flowHost = (f: BoardFlow, state: string, type: string) => f.states.find((h) => flowExits(f, h.id, type).some((s) => s.id === state))?.id ?? "";
 
 test("529:H1 a gate is carried by the state before it on the path: linear, several sources, a back edge ignored", () => {

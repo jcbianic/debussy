@@ -20,8 +20,8 @@ test("the arming form names its group, the board's first by default, its issue c
   const armable = { board: "p", repository: "a/b", group: groups[0]!, statuses: ["Todo"], issues: [{ issue, card: null }] };
   assert.equal(boardChosenIssue(armable, { group: "", issue: 12, query: "", status: null }), issue);
   assert.equal(boardChosenIssue(armable, { group: "", issue: 7, query: "", status: null }), null);
-  assert.equal(boardArmingStatus(groups, emptyBoardArming()), "Todo");   // the group's own, while none is chosen
-  assert.equal(boardArmingStatus(groups, { group: "", issue: 0, query: "", status: "" }), "");   // all, chosen
+  assert.equal(boardArmingStatus(groups, emptyBoardArming()), "Todo");
+  assert.equal(boardArmingStatus(groups, { group: "", issue: 0, query: "", status: "" }), "");
   assert.equal(boardIssueStatus(issue), "Todo");
   assert.deepEqual(boardArmableIssues(armable, { group: "", issue: 0, query: "#12", status: "Todo" }, "Todo"), armable.issues);
   assert.deepEqual(boardArmableIssues(armable, emptyBoardArming(), "Done"), []);

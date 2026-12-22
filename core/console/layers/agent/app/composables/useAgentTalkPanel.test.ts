@@ -11,7 +11,7 @@ test("showing an agent opens its panel on it: its detail is read once, and its t
   gateway.on("GET /api/agents/ravel", detail("ravel", "Maurice Ravel"));
   const { result, unmount } = await mountComposable(() => useAgentTalkPanel());
   assert.equal(result.open.value, false);
-  assert.equal(gateway.to("GET /api/agents/ravel").length, 0);   // nothing is read before an agent is chosen
+  assert.equal(gateway.to("GET /api/agents/ravel").length, 0);
   result.show("ravel");
   await tick(0);
   assert.equal(result.open.value, true);
@@ -27,7 +27,7 @@ test("choosing another agent shows it, not the previous one", async () => {
   result.show("ravel");
   await tick(0);
   result.show("satie");
-  assert.equal(result.detail.value, null);   // satie is being read: ravel's is not shown as hers
+  assert.equal(result.detail.value, null);
   await tick(0);
   assert.equal(result.title.value, "Conversation avec satie");
   await unmount();
@@ -51,6 +51,6 @@ test("Debussy paused: the panel says so, in the brick's words, and keeps the mes
   const { result, unmount } = await mountComposable(() => useAgentTalkPanel());
   result.show("ravel");
   await tick(0);
-  await assert.rejects(result.send("Bonjour", []), /en pause/);   // the region says it, in the brick's words, and keeps the message
+  await assert.rejects(result.send("Bonjour", []), /en pause/);
   await unmount();
 });

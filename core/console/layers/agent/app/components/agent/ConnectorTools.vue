@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A server's tools over 30 days, the busiest first: the tool (no server prefix), its calls, its failures and their share as a thin bar, the faces of the
-// agents that called it and its last call. Above it, since when the detail runs; under it, dim, the calls of the runs before it. Presenter.
 import { ago, dayTime } from "../../../../../app/utils/format.ts";
 import type { AgentListing } from "../../utils/assignments";
 import type { ConnectorTool } from "../../utils/agentConnectors.ts";

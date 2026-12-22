@@ -48,7 +48,7 @@ test("a table doubles each chart for a screen reader, hidden from the eye", asyn
   assert.ok(table.classList.contains("sr-only"));
   assert.match(table.textContent!, /Carte.*Valeur/);
   assert.match(table.textContent!, /1 000/);
-  assert.equal(table.querySelectorAll("tbody tr").length, 4);   // two series, two cards each
+  assert.equal(table.querySelectorAll("tbody tr").length, 4);
 });
 
 test("no read yet, then a board with no measured card, each says so", async () => {
@@ -68,5 +68,5 @@ test("the tracked figures lead the fold, with the empty message of the trend bel
   assert.match(bare.find("[data-test=quality-none]")!.textContent!, /Aucune carte mesurée/);
   const full = await mount(Quality, { trend: { ...trend, usual } });
   const html = full.find("[data-test=quality-usual]")!.compareDocumentPosition(full.find("[data-test=quality-series]")!);
-  assert.ok(html & 4); // the series follow the list
+  assert.ok(html & 4);
 });

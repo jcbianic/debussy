@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// An agent's skills (ADR 0066, ADR 0077): tiles in two groups, those installed on it (with their use, calls and the last one, or « jamais utilisé »)
-// then those to install from the instance's catalogue (one a library offers is pulled first), a skill read in a dialog before it is (its SKILL.md and
-// files), where it is installed or not too, the dialog staying open. The sources, the pulls and the updates are the page Library's. Presenter: the page acts (useAgentSkills).
 import type { LibrarySkill, SkillDetail, SkillUsage } from "../../utils/agentSkills";
 
 const props = defineProps<{ usage: SkillUsage[]; catalogue: LibrarySkill[]; detail: SkillDetail | null; open: string; busy?: boolean; error?: string; readError?: string }>();
@@ -9,7 +6,6 @@ defineEmits<{ install: [names: string[]]; uninstall: [names: string[]]; explore:
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
-// What the Director typed and chose stays the presenter's, out of the address, as in the Library's catalogue.
 const text = ref("");
 const source = ref("all");
 const tiles = computed(() => agentSkillTiles(props.catalogue, props.usage));

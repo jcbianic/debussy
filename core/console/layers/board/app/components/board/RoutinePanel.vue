@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The panel of one routine of a board, the slide-over of the Veille's (480 px, full screen on a phone, closed by Escape): its label for a title, then the routine as the
-// rail draws it, without its head and its last card (its line of state, its interval, Lancer and Couper), then its brief (folded to two lines, unfolded by a click), then « Ses cartes »: the cards it opened, which a region reads. It is its own panel, not a branch of
-// the stewards' (a routine has no post, no keeper, no tab). Presenter: it emits what is asked, the page acts (useBoard).
 import type { BoardRoutine } from "../../utils/boardRoutines";
 
 const props = defineProps<{ board: { id: string; name: string }; routine: BoardRoutine | undefined; states: readonly { id: string; label: string; end: string }[]; clock: () => number; busy: boolean; failure: string }>();

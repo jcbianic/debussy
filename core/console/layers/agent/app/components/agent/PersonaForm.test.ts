@@ -8,8 +8,8 @@ const existing = { word: "farrenc", name: "Farrenc", face: "avatars/old.png", pe
 test("a new persona has no word to edit; the face is chosen among the avatars and saving emits the fields with an empty word", async () => {
   const { find, findAll, emitted } = await mount(PersonaForm, { persona: null, faces: ["avatars/a.png", "avatars/b.png"] });
   assert.equal(find("[data-test=persona-word]"), null);
-  assert.equal(findAll("[data-test=persona-face] option").length, 3);  // none + the two avatars
-  assert.equal((find("[data-test=persona-save]") as HTMLButtonElement).disabled, true);  // no name yet
+  assert.equal(findAll("[data-test=persona-face] option").length, 3);
+  assert.equal((find("[data-test=persona-save]") as HTMLButtonElement).disabled, true);
   const name = find("[data-test=persona-name]") as HTMLInputElement;
   name.value = "Ravel"; name.dispatchEvent(new Event("input"));
   const face = find("[data-test=persona-face]") as HTMLSelectElement;
@@ -21,7 +21,7 @@ test("a new persona has no word to edit; the face is chosen among the avatars an
 
 test("editing keeps a face outside the instance's avatars, carries the new word as `to` when it changed, and offers to remove", async () => {
   const { find, findAll, emitted } = await mount(PersonaForm, { persona: existing, faces: ["avatars/a.png"] });
-  assert.equal(findAll("[data-test=persona-face] option").length, 3);  // none, the persona's own path, the avatar
+  assert.equal(findAll("[data-test=persona-face] option").length, 3);
   assert.equal((find("[data-test=persona-face]") as HTMLSelectElement).value, "avatars/old.png");
   const word = find("[data-test=persona-word]") as HTMLInputElement;
   word.value = "ravel"; word.dispatchEvent(new Event("input"));

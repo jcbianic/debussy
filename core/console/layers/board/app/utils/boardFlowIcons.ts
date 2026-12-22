@@ -1,5 +1,3 @@
-// The lucide icons the workflow's drawing needs inside its SVG (a Nuxt UI icon is an HTML element: it cannot sit in an <svg>), by name, as the paths of a 24 x 24 drawing.
-// `formIcon` is the icon of an artifact's form. Without Vue or Nuxt: tested by `pnpm test`.
 export const FLOW_ICONS: Record<string, string> = {
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
@@ -23,7 +21,6 @@ export const FLOW_ICONS: Record<string, string> = {
 
 const FORMS: Record<string, string> = { file: "file", link: "link", prototype: "prototype", captures: "captures", questionnaire: "list", dag: "branch", server: "server" };
 
-/** The icon of an artifact's form (a file's when it is none the drawing knows). */
 export const formIcon = (form: string) => FORMS[form] ?? "file";
 
 export type IconPart = { tag: string; attrs: Record<string, string> };

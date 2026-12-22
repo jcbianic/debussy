@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The frame of a board's Delivered tab (ADR 0111): what it is waiting for, why it has nothing, or its clusters. The brick said which cards are
-// delivered and in which order; this draws them. Presenter.
 
-// `delivered` is what is drawn (narrowed by the filters); `whole` is everything delivered, which the filters count against.
 const props = defineProps<{ delivered: BoardDelivered | null; failure: string; filtered: boolean; shape: DeliveredShape; whole?: BoardDelivered | null; filter?: DeliveredFilter; axis?: boolean; lens?: "closed" | "reading" | "unanswered" | "ready" }>();
 defineEmits<{ clear: []; shape: [DeliveredShape]; filter: [filter: DeliveredFilter]; axis: [on: boolean]; lens: [] }>();
 const SHAPES = [{ id: "network", label: tk("board.delivered.shape.network") }, { id: "islands", label: tk("board.delivered.shape.islands") }] as const;

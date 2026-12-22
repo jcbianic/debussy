@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// « Maintenant »: what the keeper shown is doing, by its status (at work: the card, its run and the last step of its trace; at rest: since when and
-// its last words; failed: the error; the post suspended: the notices it holds; not born: the card that will make it). Debussy knows what it told
-// last, not what the agent does (`told_last`): the card is the last one told. Presenter: the page reads the run.
 import type { BoardKeeper, BoardQueueRow, BoardRelief, BoardStewardState } from "../../utils/boardStewards";
 
 const props = defineProps<{ entry: BoardStewardState; keeper: BoardKeeper | undefined; card: BoardQueueRow | undefined; run: { duration: string; step: { kind: string; text: string } | null; error: string } | null; board: string; now: number; relief: BoardRelief | null }>();

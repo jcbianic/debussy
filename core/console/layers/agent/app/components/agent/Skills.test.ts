@@ -39,8 +39,8 @@ test("a pulled skill reserved to the human offers « Rendre appelable », which 
   assert.match(tile("tdd").textContent!, /réservé à l'humain.*rendez-le appelable/);
   (tile("tdd").querySelector("[data-test=agent-skill-unlock]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.unlock, [["tdd"]]);
-  assert.equal(tile("pr").querySelector("[data-test=agent-skill-unlock]"), null); // in no catalogue: nothing to adopt
-  const none = await mount(Skills, props); // no_tool: the remedy is the agent's tools, not the skill
+  assert.equal(tile("pr").querySelector("[data-test=agent-skill-unlock]"), null);
+  const none = await mount(Skills, props);
   assert.equal(none.find("[data-test=agent-skill-unlock]"), null);
 });
 

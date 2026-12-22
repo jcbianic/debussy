@@ -1,10 +1,4 @@
 <script setup lang="ts">
-// The screen of trust of a board (ADR 0093, D5): what pulling it would write and grant, read and written nowhere: its grammar read (name, states,
-// types), a field for each of its repository slots (ADR 0093, D5 b: required, owner/name, labelled by its role; the button stays closed until each
-// is named so), the tree of what it depends on (`Dependencies`: each agent, skill and avatar with the instance's answer, and the grants of each agent to
-// pull; the button pulls the board and its N dependencies in one gesture, closed only by an unknown agent), what it grants as written (its
-// `[[test]]` steps, which run in the repository, the command of each `server` it declares, and its routines, which open cards by themselves), then the file whole, which is what a pull
-// writes. Presenter: the page pulls (it holds the word, the source and the version); the screen holds what is typed in the slots, and emits it.
 import type { BoardPreview } from "../../utils/boardLibrary";
 
 const props = defineProps<{ screen: BoardPreview | null; busy?: boolean; error?: string }>();

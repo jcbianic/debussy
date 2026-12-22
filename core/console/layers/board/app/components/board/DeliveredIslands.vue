@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The islands of a board's delivered (ADR 0111): a tile per theme, its name and its number of cards; one opened shows its cards, the latest first,
-// each a link to its page. Which tile is open is the presenter's own state. Presenter.
 
 defineProps<{ tiles: DeliveredTile[] }>();
 const { t } = useI18n();

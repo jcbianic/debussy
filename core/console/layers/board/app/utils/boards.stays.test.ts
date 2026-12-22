@@ -35,7 +35,7 @@ test("durations have two units at most", () => {
 });
 
 test("the gap to the 30 days before is signed, says « était » and a word for the screen reader", () => {
-  const d = row().delta!;   // 4800 s now, 11100 s before: down 1 h 45, the brick said `down`
+  const d = row().delta!;
   assert.equal(d.text, "−1 h 45 (était 3 h 05)");
   assert.match(d.label, /en baisse de 1 h 45, était 3 h 05/);
   const up = row({ net_median_before_s: 3600, net_change_s: 1200, change: "up" }).delta!;

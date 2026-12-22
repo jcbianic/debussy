@@ -1,4 +1,3 @@
-// The Veille and the Steward's panels in English: the words are the catalogue's, the plurals agree, the brick's own words stay as they came.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

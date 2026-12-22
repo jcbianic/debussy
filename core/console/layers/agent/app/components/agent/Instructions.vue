@@ -1,9 +1,5 @@
 <script setup lang="ts">
 import type { InstructionsCommit } from "../../utils/agentInstructions";
-// The instructions of an agent: read as Markdown, or edited as the raw text of its file. Saving (Enregistrer, ⌘↵) stays
-// greyed until the text changed; leaving a changed draft asks first; a file that moved meanwhile is a conflict, seen as a gap, from which
-// the Director restarts on the new version with the draft kept (there is no « overwrite »). After a write the commit is told as the file says it (written, committing, committed with its hash to copy, failed with why and a retry).
-// Presenter: the page acts (useAgentInstructions).
 const props = defineProps<{ text: string; editing: boolean; dirty: boolean; conflict: boolean; gap: readonly string[]; commit: InstructionsCommit | null; asking: boolean; busy?: boolean; error?: string }>();
 const draft = defineModel<string>("draft", { default: "" });
 const message = defineModel<string>("message", { default: "" });

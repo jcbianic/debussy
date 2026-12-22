@@ -32,7 +32,7 @@ test("who is at work comes from the board's own read, and is none while the boar
   const problem = ref(true);
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => problem.value));
   await tick(0);
-  assert.equal(result.atWork.value, null);   // unreadable: the board cannot say
+  assert.equal(result.atWork.value, null);
   problem.value = false;
   await tick(2000);
   assert.deepEqual(result.atWork.value, ["ravel", "bizet"]);
@@ -44,7 +44,7 @@ test("the watch of the board comes from the same read: each card it keeps with i
   gateway.on("GET /api/boards/flux/stewards", kept);
   const problem = ref(true);
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => problem.value));
-  const watch = () => result.watch.value;   // read again: an assertion would narrow it
+  const watch = () => result.watch.value;
   await tick(0);
   assert.equal(watch(), null);
   problem.value = false;
@@ -79,7 +79,7 @@ test("choosing a keeper filters the queue and picks who is talked to; choosing i
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
   await tick(0);
   result.show("watch");
-  assert.equal(result.target.value?.name, "task-flux-s1");   // the one at work, by default
+  assert.equal(result.target.value?.name, "task-flux-s1");
   result.choose("task-flux-s2");
   assert.equal(result.keeperName.value, "task-flux-s2");
   assert.equal(result.target.value?.name, "task-flux-s2");
@@ -111,7 +111,7 @@ test("a steward not yet born has no session to talk to", async () => {
   result.show("stage:landing");
   result.talk();
   assert.equal(result.session.value, null);
-  assert.equal(result.view.value, "activity");   // nobody to talk to: the view does not move
+  assert.equal(result.view.value, "activity");
   await unmount();
 });
 
@@ -164,7 +164,7 @@ test("switching a post puts the answer in place of what was read, without readin
   assert.deepEqual(gateway.to("PUT /api/boards/flux/stewards/watch").map((c) => c.body), [{ on: false }]);
   assert.equal(result.stewards.value[0]!.status, "off");
   assert.equal(gateway.to("GET /api/boards/flux/stewards").length, reads);
-  await result.switchSteward("stage:landing", false);   // the key is encoded
+  await result.switchSteward("stage:landing", false);
   assert.equal(gateway.to("PUT /api/boards/flux/stewards/stage%3Alanding").length, 1);
   await unmount();
 });
@@ -179,7 +179,7 @@ test("a relief asks the brick for the keeper chosen with its reason, then reads 
   result.ask("relieve");
   assert.equal(result.asking.value, "relieve");
   assert.equal(result.relieveName.value, "task-flux-s2");
-  assert.equal(await result.relieve(), false);   // no reason, nothing asked
+  assert.equal(await result.relieve(), false);
   assert.equal(gateway.to("POST /api/boards/flux/stewards/watch/relieve").length, 0);
   result.reason.value = "  son contexte est plein  ";
   assert.equal(await result.relieve(), true);
@@ -206,7 +206,7 @@ test("a relief the brick refuses shows its reason and keeps the confirmation ope
   assert.equal(result.asking.value, "relieve");
   assert.equal(result.reason.value, "tourne en rond");
   assert.equal(result.relieved.value, null);
-  result.ask("relieve");   // asked again: the old refusal is not kept
+  result.ask("relieve");
   assert.equal(result.relieving.failure.value, "");
   await unmount();
 });
@@ -233,7 +233,7 @@ test("586:C3 the watch is read once a minute, however the ledger moves, and at o
   const reads = () => gateway.to("GET /api/boards/flux/stewards").length;
   try {
     LEDGER.said("g:0");
-    for (let s = 1; s <= 300; s++) { LEDGER.said(`g:${s}`); await tick(1000); }   // the ledger moves every second for 5 minutes
+    for (let s = 1; s <= 300; s++) { LEDGER.said(`g:${s}`); await tick(1000); }
     assert.ok(reads() <= 6, `read ${reads()} times in 5 minutes`);
     const before = reads();
     await result.refresh();

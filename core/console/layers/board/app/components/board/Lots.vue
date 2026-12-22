@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The board's lots (card 568, ADR 0123), declared on this machine (kept by the ledger, never by its file): a table of them, each with its goal and its state,
-// and under it the form that declares one (its name, its goal in the Director's own words) or changes the goal of one its « Changer l'objectif » fills.
-// An open lot is landed by the Director; an empty one is removed; a landed one is only read. Presenter: the page holds the form (v-model:form) and acts.
+// declared on this machine, kept by the ledger, never by its file; a landed lot is only read
 import type { BoardLot, BoardLotForm } from "../../utils/boardLots";
 
 defineProps<{ board: string; lots: readonly BoardLot[]; busy: boolean; failure: string }>();
@@ -9,8 +7,8 @@ const { t } = useI18n();
 const form = defineModel<BoardLotForm>("form", { required: true });
 defineEmits<{ set: []; land: [name: string]; remove: [name: string] }>();
 const columns = computed<TableColumn[]>(() => [{ id: "name", label: t("board.lots.col.name") }, { id: "goal", label: t("board.lots.col.goal") }, { id: "cards", label: t("board.lots.col.cards"), align: "end" }, { id: "state", label: t("board.lots.col.state") }, { id: "actions", label: "", align: "end" }]);
-const adding = ref(false);   // the form is folded until asked for
-const changing = ref(false);   // « Changer l'objectif » filled it: a lot is never renamed (ADR 0123, D1), so its name stays as it is until the form is emptied
+const adding = ref(false);   // a lot is never renamed (ADR 0123, D1): its name stays as it is until the form is emptied
+const changing = ref(false);
 watch(() => form.value.name, (n) => { if (!n) changing.value = false; });
 </script>
 

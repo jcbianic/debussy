@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// An avatar changed in its source: the instance's image and the source's side by side, then the Director's choice, replace or keep,
-// emitted as is (nothing changes before). `version` is the source's short id of the moment: the images' addresses carry it, to be read
-// again at the next change; `busy` while a choice goes (its failure is the page's). The gateway serves both images (GET /avatars/{name}[/upstream]).
 const props = defineProps<{ name: string; version: string; busy: boolean }>();
 const emit = defineEmits<{ replace: []; keep: [] }>();
 const { t } = useI18n();

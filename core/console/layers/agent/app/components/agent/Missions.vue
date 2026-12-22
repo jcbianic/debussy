@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// An agent's missions (ADR 0042): archived ones too, each with the version of the agent it was born of and leading to its current session
-// (`AgentTable`). One page of them, the newest first, under a pager that stays whenever there is a mission. While the page is read: three
-// lines; unreadable: a notice; empty only when the agent's count is 0. Props in, `page` and `size` out.
 import type { AgentAssignments } from "../../utils/assignments";
 import type { Owners } from "../../../../../app/utils/owner";
 

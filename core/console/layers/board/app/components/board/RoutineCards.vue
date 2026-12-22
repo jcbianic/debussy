@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// « Ses cartes »: the cards a routine opened, the most recent first, each a link to its page (number, title, state as the board words it, date), the total (« 10 sur 47 » when the
-// list is cut), a line when the routine never ran. Presenter: what it is given, nothing read.
 import type { BoardRoutineCard, BoardRoutineCardsRead } from "../../utils/boardRoutines";
 
 defineProps<{ cards: BoardRoutineCard[]; total: number; activity: BoardRoutineCardsRead["activity"]; states: readonly { id: string; label: string; end: string }[]; now: number; failure: string }>();

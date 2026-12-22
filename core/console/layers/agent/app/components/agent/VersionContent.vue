@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// What a version is made of, read from the agent its missions kept (nothing stored): its instructions (held to a few lines, unfolded on
-// demand) over its permissions (skills, the tools it may use, those it never may), each a chip; then what changed since the version before
-// it: the instructions line by line, a line removed before the one that replaces it, and the permissions gained and lost, the count of each
-// in the head of its section. The first version has none before it. Props in, nothing out.
 import type { AgentVersion } from "../../utils/assignments";
 
 const props = defineProps<{ version: AgentVersion; before?: AgentVersion }>();

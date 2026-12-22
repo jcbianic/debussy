@@ -23,9 +23,9 @@ test("each conversation of the agent says where it is held: the name its owner h
   ];
   const { findAll } = await mount(Conversations, { conversations, places: { "site:b": "Deux" } });
   const rows = findAll("[data-test=conversation-row]");
-  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=conversation-place]")!.textContent), ["Deux", "site:c", "instance"]);   // an owner the brick does not name keeps its key
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=conversation-place]")!.textContent), ["Deux", "site:c", "instance"]);
   assert.equal(rows[0]!.querySelector("a")!.getAttribute("href"), "/observability/sessions/id-0002");
-  assert.ok(rows[0]!.querySelector("[data-test=conversation-awaits]"));   // it waits for the Director
+  assert.ok(rows[0]!.querySelector("[data-test=conversation-awaits]"));
   assert.equal(rows[2]!.querySelector("[data-test=conversation-awaits]"), null);
 });
 

@@ -14,14 +14,14 @@ test("442:C9 a pull request is armed from what the person typed, with the type c
 
 test("442:C9 a row is chosen unless GitHub or the registry refuse it: armed, held and fork rows are not", () => {
   assert.equal(boardPullChoosable(pull(1)), true);
-  assert.equal(boardPullChoosable(pull(2, { draft: true })), true);   // a draft is armed
+  assert.equal(boardPullChoosable(pull(2, { draft: true })), true);
   for (const refusal of ["ARMED", "HELD", "FORK"]) assert.equal(boardPullChoosable(pull(3, { refusal, card: 9 })), false, refusal);
 });
 
 test("442:C9 the type offered first is the last one armed from a pull request, else the board's first; each says where its card is born", () => {
   assert.equal(boardPullTypeChosen(types, "resume"), "resume");
   assert.equal(boardPullTypeChosen(types, ""), "std");
-  assert.equal(boardPullTypeChosen(types, "gone"), "std");   // a type the board no longer has
+  assert.equal(boardPullTypeChosen(types, "gone"), "std");
   assert.equal(boardPullTypeChosen([], "resume"), "");
   assert.equal(boardPullBirth(states, types[1]!), "Revue");
   assert.equal(boardPullBirth(states, { birth: "unknown" }), "unknown");
@@ -45,7 +45,7 @@ const work = { id: "work", label: "Travail", birth: "framing", births: [{ state:
 test("473:C12 the states offered are its type's births, the first its birth", () => {
   assert.deepEqual(boardPullEntries(work).map((e) => e.state), ["framing", "review"]);
   assert.deepEqual(boardPullEntries(work).map((e) => e.label), ["Cadrage", "Revue"]);
-  assert.deepEqual(boardPullEntries({ births: undefined }), []);   // a core that does not say
+  assert.deepEqual(boardPullEntries({ births: undefined }), []);
 });
 
 test("473:C12 what a birth still owes is said with its gate", async () => {

@@ -1,13 +1,9 @@
 <script setup lang="ts">
-// The Agents page's one view (ADR 0091): a warning when an agent file does not read, the team as a table (a row per agent under its department;
-// its badge with « Converser », and under it its title or « model · effort », « Sur aucun lieu », a same name; a column per place, the post or
-// « Équipe »; the cost last; the headers sort, ADR 0091), then, folded, the registry's entries that have neither file nor post. A presenter: the page computes the roster.
 import type { Roster } from "../../utils/roster";
 
 const props = defineProps<{ roster: Roster }>();
 defineEmits<{ talk: [agent: string]; sort: [key: string] }>();
 const { t } = useI18n();
-// The headers: the agent, a column per place, the cost; `key` is the sort's (the place's scope for a place).
 const heads = computed(() => [
   { key: "agent", label: t("agent.col.agent"), lit: false, num: false },
   ...props.roster.places.map((p) => ({ key: p.scope, label: p.name, lit: p.scope === props.roster.place, num: false })),

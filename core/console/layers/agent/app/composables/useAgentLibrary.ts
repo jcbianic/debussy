@@ -1,8 +1,4 @@
-// What the layout reads for the Library's views that this layer brings (ADR 0077, ADR 0088): the catalogue of skills, the sources, the avatars, the
-// personas and the agent templates the sources offer, and the agents the skills are installed on, once on each arrival on a view of the Library
-// (`onLibrary`, useLibraryRead), never when the route moves from a view to another. The pages take the same data by its key (`useLibrary`).
-// Returns the tally of each view of this layer, by the message key of its label (the tab wears its total), of what answers the `term` typed (the lists are
-// not read again for it: a tally is a computation), `sources` (for the filter) and `refresh`, which reads them all again (`changed`, after an act).
+// read once on each arrival on a view of the Library (`onLibrary`, useLibraryRead)
 import type { AgentListing, PersonaView } from "../utils/assignments";
 import { connectorsTally, type ConnectorCatalogue } from "../utils/agentConnectors";
 import type { LibrarySkill, SkillSource } from "../utils/agentSkills";
@@ -16,7 +12,6 @@ export function useAgentLibrary(onLibrary: () => boolean, term: () => string = (
   const avatars = useLibraryRead<AvatarView[]>(LIBRARY_KEYS.avatars, () => api.avatars(), onLibrary);
   const personas = useLibraryRead<PersonaView[]>(LIBRARY_KEYS.personas, () => api.offeredPersonas(), onLibrary);
   const templates = useLibraryRead<TemplateView[]>(LIBRARY_KEYS.templates, () => api.templates(), onLibrary);
-  // The names of the agents the skills are installed on: apart (a list that fails to read leaves their ids, not an empty page).
   const agents = useLibraryRead<AgentListing>(LIBRARY_KEYS.agents, () => api.agents(), onLibrary);
   const connectors = useLibraryRead<ConnectorCatalogue>(LIBRARY_KEYS.connectors, () => api.connectors(), onLibrary);
   const reads = [catalogue, sources, connectors, avatars, personas, templates, agents];

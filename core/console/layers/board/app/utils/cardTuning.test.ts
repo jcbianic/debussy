@@ -33,7 +33,7 @@ test("353:C4 a harness without models is locked, asks no model nor effort, and t
   assert.equal(locked(tuned(), d), true);
   assert.deepEqual(tuningRequest(tuned(), d), { harness: "vibe" });
   assert.equal(tuningShown(tuned(), d).count, 1);
-  d = pickHarness(d, tuned(), "claude");   // the agent's own harness is the default: nothing chosen for the harness
+  d = pickHarness(d, tuned(), "claude");
   assert.equal(locked(tuned(), d), false);
   assert.deepEqual(tuningRequest(tuned(), d), { model: "sonnet", effort: "xhigh" });
 });

@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// The harness group of an agent's settings: two halves, each with its logo (`BaseSegmented`, one `image` each). A harness that cannot launch is
-// greyed, its reason (`why`) in the tooltip and to screen readers, and said again under the group with the link to the account. Clicking the
-// other one opens the confirmation in the fold (`BaseFold` carries no popover): what is reset to default, what that harness does not hold of
-// this agent, then « Passer à … » emits `edit({ harness })`, « Annuler » or Escape close it and give the focus back to the harness in place.
-// This is the one write that asks first. After a success the page says what was dropped; on a refusal, why, and that the agent stays put.
+// a harness that cannot launch is greyed, its reason (`why`) in the tooltip and to screen readers, and again under the group with the link to the account
 import type { AgentDetail, AgentView } from "../../utils/assignments";
 import { harnessShown } from "../../../../../app/utils/provider.ts";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
@@ -21,7 +17,7 @@ const reason = computed(() => props.harnesses.find((h) => h.harness !== current.
 
 const KEY: Record<string, MessageKey> = { model: tk("agent.settings.confirm.key.model"), effort: tk("agent.settings.confirm.key.effort") };
 const UNHELD: Record<string, MessageKey> = { pattern: tk("agent.settings.unheld.pattern"), connector: tk("agent.settings.unheld.connector"), hook: tk("agent.settings.unheld.hook"), plugin: tk("agent.settings.unheld.plugin"), relief: tk("agent.settings.unheld.relief") };
-const asked = ref("");   // the harness the confirmation is about, "" when closed
+const asked = ref("");
 const root = ref<HTMLElement | null>(null);
 const target = computed(() => props.harnesses.find((h) => h.harness === asked.value));
 const ask = (id: string) => {

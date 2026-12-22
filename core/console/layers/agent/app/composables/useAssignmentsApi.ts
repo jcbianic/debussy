@@ -1,5 +1,3 @@
-// The gateway's relay for the Agent brick: a function per route, no rule. The shapes are in utils/assignments.ts. Only the brick's other
-// composables call it; the pages go through them.
 import type { LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
 import type { ConnectorCatalogue, ConnectorPage, StrictPlan } from "../utils/agentConnectors";
@@ -10,36 +8,26 @@ import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
 import type { Schemas } from "~/utils/gateway.gen";
 
 export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
-  /** The assignments not archived, newest first, and how many there are. */
   list: (query: Record<string, string | number> = {}) => gateway<AssignmentListing>("/api/assignments", { query }),
-  /** Every agent declared (the core's, the instance's), each with its assignments: files are read, so it is read once, never polled. */
+  /** files are read, so once, never polled */
   agents: () => gateway<AgentListing>("/api/agents"),
-  /** The instance's MCP connectors: each server's state, its uses by agent, its variables by name, and what the runs saw of the others. Files are read: shown, never polled. */
+  /** files are read: shown, never polled */
   connectors: () => gateway<ConnectorCatalogue>("/api/connectors"),
-  /** What the passage to strict of an agent with no key does with a key naming `keep`: the brick draws the plan, the dialog shows it. */
   strictPlan: (id: string, keep: readonly string[]) => gateway<StrictPlan | null>(`/api/agents/${encodeURIComponent(id)}/strict`, { query: { keep: [...keep] } }),
-  /** One server: its entry and its definition (command, arguments); 404 for a name neither defined, named nor seen. */
   connector: (name: string) => gateway<ConnectorPage>(`/api/connectors/${encodeURIComponent(name)}`),
-  /** One agent, its assignments and its versions: its file is read, so it is read once, never polled. */
+  /** its file is read, so once, never polled */
   agent: (id: string) => gateway<AgentDetail>(`/api/agents/${encodeURIComponent(id)}`),
   /** A page of the agent's assignments (`among`: own, given, received; `version`: only those born of it, with `own` and `received`; `partner`: only those with that agent, never with `own`), newest first, with how many there are in all: on demand, when its tab is shown. */
   agentAssignments: (id: string, query: { among: string; limit: number; offset: number; partner?: string; version?: number }) => gateway<AgentAssignments>(`/api/agents/${encodeURIComponent(id)}/assignments`, { query }),
-  /** Its delegations by partner, over the whole history, in one read: how many each way and a line per partner, the most delegations first (no session read). */
   agentDelegations: (id: string) => gateway<AgentDelegations>(`/api/agents/${encodeURIComponent(id)}/delegations`),
-  /** What a session of the agent costs over a window (`since`, `until`: days; none: its last 30 days): on demand, when its window changes. */
   costs: (id: string, query: Record<string, string> = {}) => gateway<AgentCosts>(`/api/agents/${encodeURIComponent(id)}/costs`, { query }),
-  /** What the agent did with its skills over all its sessions (reads their streams: on demand, while its tab is shown). */
   skillUsage: (id: string) => gateway<SkillUsage[]>(`/api/agents/${encodeURIComponent(id)}/skills/usage`),
-  /** Every skill (the instance's, pulled, offered by a library), those installed on `agent` marked; one skill to read (its SKILL.md, its files, its update). */
   catalogue: (agent: string) => gateway<LibrarySkill[]>("/api/skills", { query: { agent } }),
   skill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
-  /** The one write of an agent, the Director's: a field left out is not touched, an empty one is « the default ». Its harness, model and effort
-   *  (409 HARNESS: it cannot launch), its role and description, its instructions under the fingerprint they were read with (409 CHANGED: the
-   *  file moved since), the skills it installs and uninstalls (404: a name no library holds), the persona that plays it ("": none; 409 HELD:
-   *  another plays it). The agent as it is now, what a switch of harness dropped, its instructions and skills when written; 422 when its file
-   *  cannot be edited so. */
+  /** The one write of an agent, the Director's: a field left out is not touched, an empty one is « the default ». Harness, model and effort (409 HARNESS: it cannot launch), role, description,
+   *  instructions under the fingerprint they were read with (409 CHANGED), the skills it installs and uninstalls (404: a name no library holds), the persona that plays it ("": none; 409 HELD: another plays it);
+   *  422 when its file cannot be edited so. Gives the agent as it is now and what a switch of harness dropped. */
   edit: (id: string, body: AgentEdit) => gateway<AgentEdited>(`/api/agents/${encodeURIComponent(id)}`, { method: "PATCH", body }),
-  /** The personas of the instance, each with who plays it; a persona written, renamed (409 EXISTS) or removed (409 HELD). */
   personas: () => gateway<PersonaView[]>("/api/personas"),
   createPersona: (body: { name: string; face: string; personality: string }) => gateway<PersonaView>("/api/personas", { method: "POST", body }),
   writePersona: (word: string, body: { name: string; face: string; personality: string }) => gateway<PersonaView>(`/api/personas/${encodeURIComponent(word)}`, { method: "PUT", body }),
@@ -61,7 +49,6 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   offeredPersonas: () => gateway<PersonaView[]>("/api/personas/offered"),
   pullPersonas: (words: string[], version = "") => gateway<string[]>("/api/personas/pull", { method: "POST", body: { words, version } }),
   choosePersona: (word: string, choice: "replace" | "keep") => gateway<unknown>(`/api/personas/${encodeURIComponent(word)}/${choice}`, { method: "POST" }),
-  /** The agent templates (the package's and the sources'), what pulling one would write and grant (written nowhere), and the pull of exactly that version (404, 409 MOVED or already pulled, 422 a file no agent or a command the CLI lacks). */
   templates: () => gateway<TemplateView[]>("/api/templates"),
   previewTemplate: (word: string, source: string) => gateway<AgentPreview>(`/api/templates/${encodeURIComponent(word)}/preview`, { query: { source } }),
   pullTemplate: (word: string, source: string, version: string, pins: Record<string, string> = {}) => gateway<TemplateView>(`/api/templates/${encodeURIComponent(word)}/pull`, { method: "POST", body: { source, version, pins } }),
@@ -69,23 +56,18 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   /** An avatar pulled that changed in its source (the Director alone; 409: it did not): the source's image written over the instance's, or kept
    * as it is; the version moves either way. */
   chooseAvatar: (name: string, choice: "replace" | "keep") => gateway<unknown>(`/api/avatars/${encodeURIComponent(name)}/${choice}`, { method: "POST" }),
-  /** A skill of the instance written from nothing, a pulled one made its own, the SKILL.md of one of its own edited: the skill as it is now. */
   writeSkill: (name: string, description: string) => gateway<SkillDetail>("/api/skills/write", { method: "POST", body: { name, description } }),
   unlockSkill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}/unlock`, { method: "POST" }),
   ownSkill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}/own`, { method: "POST" }),
   editSkill: (name: string, text: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`, { method: "PUT", body: { text } }),
-  /** The text of an agent's instructions with the fingerprint of its file; the Director's write, which gives the fingerprint back (409: the file moved since). */
   instructions: (id: string) => gateway<Instructions>(`/api/agents/${encodeURIComponent(id)}/instructions`),
-  /** The paths an agent keeps and the Markdown documents under them (files are read: on demand, while its tab is shown); one document's text; the Director's edit. */
   documents: (id: string) => gateway<DocumentList>(`/api/agents/${encodeURIComponent(id)}/documents`),
   document: (id: string, path: string) => gateway<DocumentRead>(`/api/agents/${encodeURIComponent(id)}/documents/read`, { query: { path } }),
   editDocument: (id: string, path: string, text: string) => gateway<DocumentRead>(`/api/agents/${encodeURIComponent(id)}/documents`, { method: "PUT", body: { path, text } }),
-  /** The Director asks it to learn from the assignments `body` chooses: what it opens, followed on its own page (404: unknown agent; 409: nothing to read, or a refusal of what it opens). */
   learn: (id: string, body: Learning) => gateway<Schemas["CardView"]>(`/api/agents/${encodeURIComponent(id)}/learn`, { method: "POST", body }),
   /** A message from the Director to the agent, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
   talk: (id: string, text: string, talk: AgentTalk = {}, files: { name: string; data: string }[] = []) =>
     gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/conversations`, { method: "POST", body: { text, files, ...talk } }),
-  /** A message from the Director to the instance's steward ABOUT the agent, in the thread `talk` names (`agent-<id>…`), a new one, or by default the newest not archived. */
   discuss: (id: string, text: string, talk: AgentTalk = {}, files: { name: string; data: string }[] = []) =>
     gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/discuss`, { method: "POST", body: { text, files, ...talk } }),
 });

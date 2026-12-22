@@ -11,7 +11,7 @@ test("five agents give three faces and +2, and a trigger named for them", async 
   assert.equal(findAll("[data-test=holders-trigger] .persona__face").length, 3);
   assert.match(find("[data-test=holders-more]")!.textContent!, /\+2/);
   assert.match(find("[data-test=holders-trigger]")!.getAttribute("aria-label")!, /installé sur 5 agents/);
-  assert.equal(find("[data-test=holders-trigger] .persona__initial") === null, false);   // an agent without an image shows its initial
+  assert.equal(find("[data-test=holders-trigger] .persona__initial") === null, false);
 });
 
 test("fewer than four agents show no +N; the list names each agent, its department, and leads to its Skills tab", async () => {
@@ -20,9 +20,9 @@ test("fewer than four agents show no +N; the list names each agent, its departme
   const links = findAll("[data-test=holders-agent]");
   assert.deepEqual(links.map((l) => l.getAttribute("href")), ["/agents/a?view=skills", "/agents/b?view=skills"]);
   assert.match(links[0]!.textContent!, /Agent a[\s\S]*Titre a/);
-  assert.doesNotMatch(links[0]!.textContent!, /Dept/);   // 393:C6: the title takes the department's place
+  assert.doesNotMatch(links[0]!.textContent!, /Dept/);
   assert.ok(links[0]!.querySelector("[data-test=role]"));
-  assert.equal(links[1]!.querySelector("[data-test=role]"), null);   // 393:C8
+  assert.equal(links[1]!.querySelector("[data-test=role]"), null);
 });
 
 test("an id with no known agent is in mono, with no link; so is every id while the agents are not read", async () => {

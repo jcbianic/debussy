@@ -24,8 +24,6 @@ test("the draft is saved once edited", async () => {
   assert.deepEqual(emitted.save, [[]]);
 });
 
-// A board's grammar is the Board brick's (test/grammar.ts reads it). The hint sums it up in French, a table per entry (its line and the indented
-// lines under it); the tests below hold it to that reference, table by table, key by key.
 async function hint() {
   const entries = new Map<string, string>();
   let at = "";

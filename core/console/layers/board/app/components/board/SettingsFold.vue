@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A family's section of the page: folded by default (the grid and the dock lead to it, and open it), its head saying the family, its figure, its status in words and the
-// table of the grammar it reads. Folded, its body stays in the page, hidden `until-found`: the browser's search finds its text and opens it (`beforematch`). Presenter.
+// folded, its body stays in the page, hidden `until-found`: the browser's search finds its text and opens it (`beforematch`)
 import type { BoardFamily } from "../../utils/boardSettings";
 
 const props = defineProps<{ family: BoardFamily }>();

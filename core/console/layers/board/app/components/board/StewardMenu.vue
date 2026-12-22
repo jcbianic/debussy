@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The menu ⋯ of a steward's panel, in its header: relieve (refused in words while the keeper works, the post is suspended or nobody is born yet),
-// suspend or resume the post (resume says how many notices it holds), and ask the Board Steward for a change of rule. It asks nothing of the brick
-// itself: it emits, and the panel opens the confirmation. Presenter: the page decides, the brick refuses.
 import type { BoardKeeper, BoardStewardState } from "../../utils/boardStewards";
 
 const props = defineProps<{ entry: BoardStewardState; keeper: BoardKeeper | undefined; refusal: string }>();
@@ -10,7 +7,6 @@ const { t } = useI18n();
 const off = computed(() => props.entry.status === "off");
 const who = computed(() => (props.entry.kind === "task" && props.keeper ? ` ${props.keeper.name}` : ""));
 const open = ref(false);
-// An act closes the menu: its confirmation opens over the panel, and the menu left open would stay drawn above it.
 const act = (what: "relieve" | "suspend" | "resume" | "ask") => { open.value = false; if (what === "relieve") emit("relieve"); else if (what === "suspend") emit("suspend"); else if (what === "resume") emit("resume"); else emit("ask"); };
 const relieve = () => { if (!props.refusal) act("relieve"); };
 </script>

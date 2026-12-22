@@ -1,11 +1,5 @@
-// What watches a board, as its page draws it: its stewards (the guard's task stewards, each state's stage steward, the archivist: what the
-// brick says, GET /boards/{id}/stewards, read on a slow tick (a minute) and at once after a gesture of the Director (`refresh`), the ledger alone, and not at all while its definition is unreadable), the
-// board's watch the tiles badge (taken from the same read), the panel that shows one (its key; its view, activity or conversation; the keeper chosen,
-// which filters its queue and is the one talked to), the keeper at work (whose run « Maintenant » shows),
-// and which keeper's session the conversation is of (the conversation itself is the Session layer's region: it reads and says). Nothing is computed here: who is in charge, which card is next and when are the brick's.
 import type { BoardKeeper, BoardStewards, BoardStewardState, BoardStewardsView } from "../utils/boardStewards";
 
-/** `board`: the board's id; `problem`: whether its definition is unreadable (it has no stewards to read then). */
 export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () => boolean) {
   const api = useBoardsApi();
   const read = usePolledRead<BoardStewards | null>(() => `board-stewards-${toValue(board)}`, () => (problem() ? Promise.resolve(null) : api.stewards(toValue(board))), { watch: [() => problem()], ms: 60_000 });
@@ -13,10 +7,8 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   /** Its watch (who keeps which stalled card, at which try), what the tiles badge: from this read, none read apart (ADR 0040). */
   const watch = computed(() => boardWatchOf(read.data.value));
   const watchedByCard = computed(() => boardWatchByCard(watch.value));
-  /** The agents with a session at work for the board (`Stewards.at_work`); null while the board is not read, which says nothing of anyone. */
   const atWork = computed<string[] | null>(() => read.data.value?.at_work ?? null);
 
-  // A post switched off or on: the answer is what watches the board now, and takes the place of what was read.
   const switching = useAct();
   const relieving = useAct();
   const asking = ref<"" | "relieve" | "suspend" | "resume">("");   // the confirmation open over the panel: its menu's relief, suspension or resumption
@@ -29,7 +21,7 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
     return done;
   };
 
-  const shown = ref("");   // the key of the entry whose panel is open; "": closed
+  const shown = ref("");
   const view = ref<BoardStewardsView>("activity");
   const keeperName = ref("");   // the keeper chosen (its name); "": the one at work, else the one that failed, else the first
   const current = computed(() => stewards.value.find((m) => m.id === shown.value));
@@ -37,23 +29,19 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
     get: () => !!shown.value,
     set: (v: boolean) => { if (!v) { shown.value = ""; keeperName.value = ""; view.value = "activity"; asking.value = ""; reason.value = ""; relieved.value = null; } },
   });
-  /** Open the panel on an entry, on its activity, with a keeper chosen if one is named. */
   const show = (key: string, by = "") => { shown.value = key; keeperName.value = by; view.value = "activity"; };
   /** A tile's keeper: the panel of the post whose agent is named `by` (a stage steward's, found among what the brick already paired, the name never cut here), the task steward's by default, with that keeper chosen, its queue filtered and its conversation the one to open. */
   const keeper = (_card: number, by: string) => show(stewards.value.find((m) => m.agents.some((a) => a.name === by))?.id ?? "watch", by);
-  /** A keeper chosen, or chosen again to let the filter go. */
   const choose = (name: string) => { keeperName.value = keeperName.value === name ? "" : name; };
 
   const target = computed<BoardKeeper | undefined>(() => (current.value ? boardKeeperShown(current.value, keeperName.value) : undefined));
   const session = computed(() => (target.value?.session ? { id: target.value.session, name: target.value.name } : null));
 
-  /** Open a confirmation of the menu; a relief starts with the keeper shown and no reason, and no confirmation keeps the failure of another. */
   const ask = (what: "relieve" | "suspend" | "resume") => {
     switching.failure.value = ""; relieving.failure.value = "";
     if (what === "relieve") { reason.value = ""; relieveName.value = target.value?.name ?? ""; }
     asking.value = what;
   };
-  /** Relieve the keeper chosen; the brick refuses it (WORKING, OFF, no reason) in its own words, shown as the failure. Its new session is read at once, the former one archived. */
   const relieve = async (): Promise<boolean> => {
     const e = current.value;
     if (!e || !reason.value.trim()) return false;
@@ -71,7 +59,6 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   const at = computed(() => (current.value?.status !== "off" && (target.value?.status === "running" || target.value?.status === "failed") ? target.value : undefined));
   const live = computed(() => (at.value?.session ? { session: at.value.session, signature: `${at.value.session}:${at.value.status}:${at.value.last_said}` } : null));
 
-  /** Show the conversation, if there is someone to talk to. */
   const talk = () => { if (session.value) view.value = "talk"; };
   return { refresh: read.refresh, stewards, watch, watchedByCard, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, show, keeper, choose, target, session, live, talk };
 }

@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The instance's catalogue of agents (ADR 0088): each template a source offers, with its state, its source and, once pulled, a link to the agent's
-// page. A source that moved since is a pill, nothing to choose (the agent is the instance's alone, ADR 0088 D4). One offered is seen first, on the
-// screen of trust, then pulled: « Voir et tirer » only asks the page to open it. Presenter: the page acts (useLibrary).
 import type { TemplateView } from "../../utils/library";
 
 const props = defineProps<{ templates: TemplateView[]; busy?: boolean }>();

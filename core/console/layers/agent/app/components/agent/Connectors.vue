@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// An agent's MCP connectors (ADR 0098): a tally by state, what the agent's key says (or that it has none and receives the account's, with the
-// line to write to restrict it), a table of its servers with their state, last run and calls over 30 days, and apart what its runs saw
-// without it declaring them. Agent's rule gives the lines already sorted, worst first, and the state of each: nothing is judged here.
-// Presenter: attaching and detaching are the region's (`attach`, `detach`); an act bar gives the key's mode as a segmented control « Reçoit » (a click writes nothing: it emits `mode`, or opens « Attacher » for none → strict, and the region opens the step that writes; its `banner` slot sits under the bar) and « Attacher », a row's ⊘ detaches, and an
-// agent with no key gets the column « En strict » (what the passage would keep or lose).
 import { connectorTally, modeStep, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type Mode } from "../../utils/agentConnectors.ts";
 
 const props = defineProps<{ connectors: AgentConnectors; now: number; candidates?: ConnectorEntry[]; busy?: boolean; failure?: string; version?: number }>();

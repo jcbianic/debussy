@@ -1,11 +1,4 @@
 <script setup lang="ts">
-// An agent's delegations (ADR 0042, D2, D7): first the butterfly of its partners (194, `AgentDelegationSummary`), then those its
-// assignments gave, each with the agent it went to, and those it received, each with the assignment it works for; each leads to its
-// current session (`AgentTable`). Each list is one page of them, the newest first, under a pager of its own that stays whenever the list has
-// a delegation; its head says its exact count, which the page carries. A partner picked in the butterfly (`partner`, and its `side`) narrows
-// both lists, a chip says it and lets it go; a way picked reduces the other list to a line that shows it again. While a list is read: three
-// lines; unreadable: a notice; empty only when its count is 0, and one empty for the whole tab when the agent has no delegation at all,
-// told by the page's counts without waiting for the summary. Props in, events out.
 import type { AgentAssignments, Among } from "../../utils/assignments";
 import type { AgentDelegations, Side } from "../../utils/agentDelegations";
 import type { Owners } from "../../../../../app/utils/owner";
@@ -27,7 +20,7 @@ defineEmits<{ page: [among: Among, page: number]; size: [among: Among, size: num
 const { t } = useI18n();
 const none = computed(() => props.counts.given + props.counts.received === 0);
 const row = computed(() => props.summary?.partners.find((p) => p.agent === props.partner));
-// Its name: the summary's, else a row of the table that says it (a delegation given names the agent it went to), never its id.
+// the summary's name, else a row of the table that says it, never the id
 const name = computed(() => row.value?.agent_name || props.given?.assignments.find((a) => a.role === props.partner)?.role_name || t("agent.delegations.partner"));
 const count = (among: Among) => (props.partner ? (row.value ? row.value[among] : (among === "given" ? props.given : props.received)?.total ?? 0) : props.counts[among]);
 const sides = computed(() => (["given", "received"] as const).map((among) => {

@@ -1,4 +1,3 @@
-// The variables a server's definition names: their names, and « absente » in warn for those `.env.local` gives no value; no variable, nothing drawn.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

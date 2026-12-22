@@ -65,7 +65,7 @@ test("the guard lists each task steward with its cards: link, state, try n of N,
   assert.match(keepers[0]!.textContent!, /\$0\.40/);
   const cards = findAll("[data-test=board-watch-card]");
   assert.deepEqual(cards.map((c) => c.querySelector("a")!.getAttribute("href")), ["/cards/4", "/cards/7"]);
-  assert.match(cards[0]!.textContent!, /Le tableau[\s\S]*build[\s\S]*essai 1\/2[\s\S]*signalée 19\/11 15:52/);   // the reader's zone: the test script pins Europe/Paris, so 14:52Z reads 15:52
+  assert.match(cards[0]!.textContent!, /Le tableau[\s\S]*build[\s\S]*essai 1\/2[\s\S]*signalée 19\/11 15:52/);
   assert.match(cards[1]!.textContent!, /essai 2\/2[\s\S]*le Directeur est interrogé/);
   assert.match(keepers[1]!.textContent!, /ne garde aucune carte/);
   assert.match(find("[data-test=board-watch-unsaid]")!.textContent!, /1 carte arrêtée, pas encore signalée/);

@@ -39,7 +39,7 @@ test("every old address of the Library leads to its view, the rest of the query 
   assert.deepEqual(libraryRedirect({}, { kind: "odd" }, ""), { path: "/library/skills", query: {}, hash: "" });
   assert.deepEqual(libraryRedirect({}, { tab: "sources" }, ""), { path: "/library/sources", query: {}, hash: "" });
   assert.deepEqual(libraryRedirect({}, { tab: "updates", x: "1" }, "#h"), { path: "/library/updates", query: { x: "1" }, hash: "#h" });
-  assert.deepEqual(libraryRedirect({}, { tab: "libraries" }, ""), { path: "/library/sources", query: {}, hash: "" });   // the old word of /skills
+  assert.deepEqual(libraryRedirect({}, { tab: "libraries" }, ""), { path: "/library/sources", query: {}, hash: "" });
   assert.deepEqual(libraryRedirect({ name: "a b" }, { x: "1" }, ""), { path: "/library/skills/a%20b", query: { x: "1" }, hash: "" });
 });
 

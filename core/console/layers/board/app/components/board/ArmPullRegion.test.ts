@@ -37,7 +37,7 @@ test("442:C9 arms a pull request chosen in its group", async () => {
   await wait(() => findAll("[data-test=board-pull-row]").length === 2);
   click(findAll("[data-test=board-pull-row]")[0]!);
   await wait(() => !!find("[data-test=board-pull-submit]"));
-  assert.deepEqual(gateway.to("GET /api/cards/board/flux/pull").map((c) => c.query), [{ address: "acme/app#418" }]);   // the list's row is read by its address
+  assert.deepEqual(gateway.to("GET /api/cards/board/flux/pull").map((c) => c.query), [{ address: "acme/app#418" }]);
   assert.match(find("[data-test=board-pull-preview]")!.textContent!, /PR 418/);
   click(find("[data-test=board-pull-submit]"));
   await wait(() => !!emitted.armed);
@@ -69,7 +69,7 @@ test("442:C9 a refusal shows in the tab, with no button, and arms nothing; an un
   const { find, findAll, set } = await mount(ArmPullRegion, { board: "flux", open: true });
   await wait(() => findAll("[data-test=board-pull-row]").length === 2);
   const rows = findAll("[data-test=board-pull-row]") as HTMLButtonElement[];
-  assert.equal(rows[1]!.disabled, true);   // armed by card 312: not chosen from the list
+  assert.equal(rows[1]!.disabled, true);
   assert.equal(find("[data-test=board-pull-card]")!.getAttribute("href"), "/cards/312");
   const input = find("[data-test=board-pull-address]") as HTMLInputElement;
   input.value = "#409"; input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -115,7 +115,7 @@ test("442:C9 each type says the state its card is born in; the last type armed i
 
 test("442:C9 on the page, where the board is already read, the list is read as the tab shows: no click on « Relire »", async () => {
   serve();
-  nuxt.data.set("board-flux", { data: shallowRef(structuredClone(DETAIL)), error: shallowRef(undefined) });   // what the page has read before the dialog
+  nuxt.data.set("board-flux", { data: shallowRef(structuredClone(DETAIL)), error: shallowRef(undefined) });
   const { findAll } = await mount(ArmPullRegion, { board: "flux", open: true });
   await wait(() => findAll("[data-test=board-pull-row]").length === 2);
   assert.equal(gateway.to("GET /api/cards/board/flux/pulls").length, 1);   // once: neither twice, nor on a click
@@ -127,7 +127,7 @@ test("442:C9 two pull requests read one after the other: the preview is of the l
   const held = new Promise<void>((r) => { release = r; });
   gateway.on("GET /api/cards/board/flux/pull", async (c: { query?: Record<string, unknown> }) => {
     const n = Number(String(c.query?.address).replace(/\D/g, ""));
-    if (n === 418) await held;   // the first answers last
+    if (n === 418) await held;
     return pull(n);
   });
   const { find, findAll, set } = await mount(ArmPullRegion, { board: "flux", open: true });
@@ -154,7 +154,6 @@ test("473:C7 a pull group without labels says the brick's criteria, in its tab a
   assert.match(tabs[1]!, /toutes les PR ouvertes/);
 });
 
-// Card 473 (T3b): « Reprendre à l'état », the states a card of the type may be born at, as the core gives them (`births`).
 const owes = { decision: "framing", label: "Verdict de cadrage", gate: "build", gate_label: "Implémentation" };
 const born = (rows: [string, string, unknown[]][]) => rows.map(([state, label, o]) => ({ state, label, owes: o }));
 const WITH_BIRTHS = { board: { ...DETAIL.board, types: [
@@ -176,16 +175,16 @@ async function opened() {
 
 test("473:C12 Reprise starts at Revue and owes nothing", async () => {
   const { find, findAll } = await opened();
-  assert.deepEqual(entries(findAll), [["review", true], ["landing", false]]);   // the last type armed is Reprise
+  assert.deepEqual(entries(findAll), [["review", true], ["landing", false]]);
   assert.equal(find("[data-test=board-pull-owed]"), null);
   assert.match(find("[data-test=board-pull-consequence]")!.textContent!, /naîtra en Revue sur branche-418/);
 });
 
 test("473:C12 choosing Work puts the state back at Cadrage", async () => {
   const { findAll, set } = await opened();
-  click(findAll("[data-test=board-pull-state]")[1]!);   // Atterrissage, chosen by hand
+  click(findAll("[data-test=board-pull-state]")[1]!);
   await set({});
-  click(findAll("[data-test=board-pull-type]")[0]!);   // Work
+  click(findAll("[data-test=board-pull-type]")[0]!);
   await wait(() => entries(findAll)[0]?.[0] === "framing");
   assert.deepEqual(entries(findAll), [["framing", true], ["build", false], ["review", false]]);
 });

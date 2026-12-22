@@ -1,4 +1,3 @@
-// The board page's presenters in English: the words are the catalogue's, the plurals agree, the data stays as the instance wrote it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -30,16 +29,16 @@ test("a new card's form says its words in English, the default button and title 
   await inLanguage("en", async () => {
     const form = { title: "", brief: "", type: "", ask: { to: "", picks: {} } };
     const { find } = await mount(NewCard, { open: true, form, busy: false, error: "", born: "To do" });
-    assert.match(text(find, "button"), /^New card$/);   // the default button is the reader's language's
+    assert.match(text(find, "button"), /^New card$/);
     const post = await mount(NewCard, { open: false, form, busy: false, error: "", trigger: "New request", title: "New request" });
-    assert.match(text(post.find, "button"), /^New request$/);   // a trigger given is kept as it is
+    assert.match(text(post.find, "button"), /^New request$/);
   });
 });
 
 test("the deletion's confirmation is a sentence in English with the name and what goes, and its cards agree", async () => {
   await inLanguage("en", async () => {
     for (const [cards, said] of [[0, "no card"], [1, "1 card"], [2, "2 cards"]] as const) {
-      document.querySelectorAll("[data-test=board-remove-says]").forEach((e) => e.remove());   // the modal teleports to the body: another file may have left its own
+      document.querySelectorAll("[data-test=board-remove-says]").forEach((e) => e.remove());
       const { unmount } = await mount(Remove, { board: { id: "flux", name: "Flux" }, removal: { board: "flux", name: "Flux", cards }, busy: false, error: "", open: true, typed: "" });
       const says = document.querySelector("[data-test=board-remove-says]")!.textContent!.replace(/\s+/g, " ").trim();
       assert.match(says, new RegExp(`^Deleting Flux takes away ${said}, with journals, deposits and files`));

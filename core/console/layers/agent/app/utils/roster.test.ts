@@ -35,7 +35,7 @@ test("one row per agent, under its department, a cell per place: its first post,
   assert.deepEqual(r.places.map((p) => [p.scope, p.name]), [["instance:i", "Medicis"], ["b:1", "Un"], ["b:2", "Deux"]]);
   assert.deepEqual(r.groups.map((g) => [g.department, g.rows.map((x) => x.agent.id)]), [["Dev", ["ravel", "satie", "idle"]], ["", ["cage"]]]);
   const [ravel, satie] = r.groups[0]!.rows;
-  assert.deepEqual(ravel!.cells, [{ post: "Steward" }, { post: "Build" }, { team: true }]);   // the first post is the priority one; the post wins over the team
+  assert.deepEqual(ravel!.cells, [{ post: "Steward" }, { post: "Build" }, { team: true }]);
   assert.deepEqual(satie!.cells, [null, null, { post: "Task" }]);
 });
 
@@ -43,7 +43,7 @@ test("a department's cost is the sum of its agents'; the agents on no place are 
   const r = agentRoster(WORLD, rosterState({}));
   assert.equal(r.groups[0]!.cost, 3.25);
   assert.deepEqual(r.groups[0]!.rows.map((x) => x.noPlace), [false, false, true]);
-  assert.deepEqual(r.counts, { agents: 4, departments: 1, noPlace: 1 });   // ghost is no agent of the team; « no department » is no department
+  assert.deepEqual(r.counts, { agents: 4, departments: 1, noPlace: 1 });
 });
 
 test("an entry of the registry with no file and no post is apart, with its count and cost", () => {
@@ -51,7 +51,7 @@ test("an entry of the registry with no file and no post is apart, with its count
   assert.deepEqual(r.registry.entries.map((e) => [e.id, e.assignments, e.cost]), [["ghost", 3, 4]]);
   assert.equal(r.registry.cost, 4);
   const held = agentRoster(listing([agent("g", { declared_by: [] })], [place("b:1", "Un", [team("g")])]), rosterState({}));
-  assert.deepEqual(held.registry.entries, []);   // a post or the team makes it of the team, with or without a file
+  assert.deepEqual(held.registry.entries, []);
   assert.equal(held.groups[0]!.rows.length, 1);
 });
 
@@ -86,7 +86,7 @@ test("the place is the URL's, and the URL says none for all the places", () => {
   assert.equal(rosterState({ place: "b:2" }).place, "b:2");
   assert.equal(rosterState({ place: ["b:2", "b:1"] }).place, "b:2");
   assert.equal(rosterState({}).place, "");
-  assert.deepEqual(rosterQuery({ view: "list", place: "x", other: "1" }, { place: "b:1", sort: { key: "agent", asc: true } }), { other: "1", place: "b:1" });   // the former ?view= goes
+  assert.deepEqual(rosterQuery({ view: "list", place: "x", other: "1" }, { place: "b:1", sort: { key: "agent", asc: true } }), { other: "1", place: "b:1" });
   assert.deepEqual(rosterQuery({ place: "x" }, rosterState({})), {});
 });
 
@@ -139,7 +139,7 @@ test("492:C5 492:C8 the address: sort and asc are read (first value, 1 or true);
   assert.deepEqual(rosterState({ sort: "cost", asc: "1" }), { place: "", sort: { key: "cost", asc: true } });
   assert.deepEqual(rosterState({ sort: ["cost", "agent"], asc: ["true"] }).sort, { key: "cost", asc: true });
   assert.deepEqual(rosterState({ sort: "cost" }).sort, { key: "cost", asc: false });
-  assert.deepEqual(rosterState({ asc: "1" }).sort, { key: "agent", asc: true });   // no sort: the default, whatever asc says
+  assert.deepEqual(rosterState({ asc: "1" }).sort, { key: "agent", asc: true });
   assert.deepEqual(rosterQuery({ view: "list", asc: "1", sort: "x", other: "1" }, rosterState({})), { other: "1" });
   assert.deepEqual(rosterQuery({}, { place: "b:1", sort: { key: "cost", asc: false } }), { place: "b:1", sort: "cost" });
   assert.deepEqual(rosterQuery({}, { place: "", sort: { key: "cost", asc: true } }), { sort: "cost", asc: "1" });
@@ -163,8 +163,8 @@ const POSTS = listing(
 const order = (key: string, asc: boolean, at = "") => agentRoster(POSTS, { place: at, sort: { key, asc } }).groups[0]!.rows.map((x) => x.agent.id);
 
 test("492:C3 492:C8 a place's column sorts the posts A to Z, then « Équipe », then the empty cells; reversed, the empty cells stay last", () => {
-  assert.deepEqual(order("b:1", true), ["b", "a", "e", "c", "f", "d", "g"]);   // Arrange, Build, Build, Équipe, Équipe, empty, empty
-  assert.deepEqual(order("b:1", false), ["c", "f", "a", "e", "b", "d", "g"]);   // Équipe, Équipe, Build, Build, Arrange, empty, empty
+  assert.deepEqual(order("b:1", true), ["b", "a", "e", "c", "f", "d", "g"]);
+  assert.deepEqual(order("b:1", false), ["c", "f", "a", "e", "b", "d", "g"]);
 });
 
 test("492:C5 a place is a known key; a place the listing lost is the default order", () => {

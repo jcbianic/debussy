@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The boards as a table: name with its look (its icon, on a tile of its colour), its states in order (or that its definition
-// no longer reads), the last definition adopted; the instance's own board (`is_self`) wears the « self » capsule beside its name. The whole row leads to the board's configuration: a click emits `select` (the
-// page navigates), and the name is a link; a paused board wears an amber capsule (stopped for all); « Dans ma barre » is the Director's own choice, « Affiché | Masqué » (`bar`, the page acts), never a dimmed row; each row's trash emits `remove` (the page opens the confirmation); the id is not shown, its copy is in the row's « ⋯ » menu (`copy`, the page puts it on the clipboard).
+// « Dans ma barre » is the Director's own choice (`bar`, the page acts), never a dimmed row
 import type { ListedBoard } from "../../utils/boards";
 const { shortTime } = useFormat();
 const { t } = useI18n();

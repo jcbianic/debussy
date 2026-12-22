@@ -63,7 +63,7 @@ test("the session is its status and a link to it; none yet says so, and a missio
   const assignments = [assignment({}), assignment({ id: 2, key: "assignment:2", current: null, cost_usd: 0 }), assignment({ id: 3, key: "assignment:3", due: true })];
   const { findAll } = await mount(Table, { assignments });
   const [live, none, due] = findAll("[data-test=assignment-row]");
-  assert.equal(live!.querySelector("a[href='/observability/sessions/id-0001']")!.textContent, "lead-7");   // by its id, never its name
+  assert.equal(live!.querySelector("a[href='/observability/sessions/id-0001']")!.textContent, "lead-7");
   assert.equal(live!.querySelector(".pill")!.getAttribute("data-tone"), "active");
   assert.match(live!.textContent!, /\$0\.50/);
   assert.doesNotMatch(live!.textContent!, /nouvelle session/);

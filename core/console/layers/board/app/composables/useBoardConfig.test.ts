@@ -48,7 +48,7 @@ test("a file that changes under an edited draft says so; resuming takes the file
   const { result, unmount } = await open();
   gateway.on("GET /api/boards/b1/file", file("v2"));
   await result.reread();
-  assert.equal(result.stale.value, false);   // not edited: it followed the file
+  assert.equal(result.stale.value, false);
 
   result.draft.value = "my edit";
   gateway.on("GET /api/boards/b1/file", file("v3"));
@@ -56,13 +56,13 @@ test("a file that changes under an edited draft says so; resuming takes the file
   assert.equal(result.draft.value, "my edit");
   assert.equal(result.stale.value, true);
 
-  await tick(500);   // the typing's own check, settled
+  await tick(500);
   const asked = gateway.to("POST /api/boards/check").length;
   result.resume();
   assert.equal(result.draft.value, "v3");
   assert.equal(result.stale.value, false);
   assert.equal(result.dirty.value, false);
-  await tick(0);   // the watcher runs, the timer is set
+  await tick(0);
   await tick(500);
   assert.deepEqual(gateway.to("POST /api/boards/check").at(-1)!.body, { text: "v3" });
   assert.equal(gateway.to("POST /api/boards/check").length, asked + 1);
@@ -157,12 +157,12 @@ test("the draft's workflow is read when the page opens, then a moment after the 
   assert.equal(result.flow.value!.states[0]!.id, "first");
   gateway.on("POST /api/boards/check", flowOf("second"));
   result.draft.value = "typed";
-  await tick(0);   // the watcher runs, the timer is set
+  await tick(0);
   await tick(500);
   assert.equal(result.flow.value!.states[0]!.id, "second");
   gateway.on("POST /api/boards/check", () => { throw gateway.failure(422, "board.name : manque"); });
   result.draft.value = "typed too";
-  await tick(0);   // the watcher runs, the timer is set
+  await tick(0);
   await tick(500);
   assert.equal(result.flow.value!.states[0]!.id, "second");
   assert.notEqual(result.flowProblem.value, "");

@@ -1,6 +1,4 @@
-// An agent's skills (ADR 0066), from its page: what is installed with its use, the instance's catalogue, and a skill explored before it
-// is installed (the sources are the page Library's: useLibrary). Read on demand, only while its tab is shown (the use reads every session's
-// stream), and again after each act; an answer that says the same leaves the data as it is. A refusal of the brick stays in `failure`.
+// read on demand, only while its tab is shown (the use reads every session's stream), and again after each act
 import type { LibrarySkill, SkillDetail, SkillUsage } from "../utils/agentSkills";
 
 export function useAgentSkills(id: Ref<string>, shown: Ref<boolean>, done: () => Promise<unknown> = async () => {}) {
@@ -25,15 +23,12 @@ export function useAgentSkills(id: Ref<string>, shown: Ref<boolean>, done: () =>
   const detail = ref<SkillDetail | null>(null);
 
   const again = () => Promise.all([usage.refresh(), catalogue.refresh(), done()]);
-  /** Returns true when the act went through. */
   async function act(fn: () => Promise<unknown>): Promise<boolean> {
     if (!(await run(fn))) return false;
     await again();
     return true;
   }
 
-  /** Reads a skill's SKILL.md and files, or closes the reading (an empty name). Its refusal is `readFailure`, apart from the acts' `failure`;
-   *  an answer that comes after another skill was asked for is dropped. */
   async function explore(name: string): Promise<boolean> {
     open.value = name;
     detail.value = null;

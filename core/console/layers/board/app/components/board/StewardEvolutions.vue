@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The requests for an evolution that came from this board and are still open (ADR 0101), one row each in the steward panel's side column, beside its
-// conversations: the card's number, its title, its state and its handler; the one shown is marked; « Demander » begins a new request. Presenter: the
-// page reads the requests (useBoardEvolution) and shows the conversation of the one picked.
 type Request = { id: number; title: string; state: string };
 
 const props = defineProps<{ requests: Request[]; activity: Record<number, { handler_name: string } | undefined>; selected: number; asking: boolean }>();

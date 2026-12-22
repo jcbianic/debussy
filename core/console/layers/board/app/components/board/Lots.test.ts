@@ -18,7 +18,7 @@ test("568:C5 a lot is a row with its goal and its state; an open lot offers to l
   assert.equal(findAll("tbody tr").length, 3);
   assert.match(find('[data-test="board-lot-1.9.0"]')!.textContent!, /Met en avant les lots.*ouvert/s);
   assert.deepEqual(acts(find, "1.9.0"), ["board-lot-goal", "board-lot-land", "board-lot-remove"]);
-  assert.deepEqual(acts(find, "1.10.0"), ["board-lot-goal", "board-lot-land"]);   // it carries cards: not removable
+  assert.deepEqual(acts(find, "1.10.0"), ["board-lot-goal", "board-lot-land"]);
   assert.deepEqual(acts(find, "1.8.0"), []);
   assert.match(find('[data-test="board-lot-1.8.0"]')!.textContent!, /atterri/);
 });
@@ -67,7 +67,7 @@ test("568: « Changer l'objectif » keeps the name: the form of a lot being chan
   (find('[data-test="board-lot-1.10.0"] [data-test=board-lot-goal]') as HTMLButtonElement).click();
   await set({ form: { name: "1.10.0", goal: "Le suivant" } });
   assert.equal(name.disabled, true);
-  await set({ form: EMPTY });   // the page emptied the form once the goal was set
+  await set({ form: EMPTY });
   assert.equal(name.disabled, false);
 });
 

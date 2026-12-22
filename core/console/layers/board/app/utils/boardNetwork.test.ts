@@ -70,7 +70,6 @@ test("no card, no drawing", () => {
   assert.deepEqual([out.nodes, out.links, out.hulls, out.ghosts], [[], [], [], []]);
 });
 
-// ── The release axis (T4): one column per release, a band per theme ──
 const RELEASED = { A: ["v1", "v2"], B: ["unreleased", "none"] };
 const byRelease = (cards: NetworkCard[]) => ({ columns: ["v1", "v2", "unreleased", "none"], of: Object.fromEntries(cards.map((c, i) => [c.id, [...RELEASED.A, ...RELEASED.B][i % 4]!])) });
 

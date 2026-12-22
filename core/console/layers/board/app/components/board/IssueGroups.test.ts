@@ -27,7 +27,7 @@ test("a group is set from the form, field by field, once it has an id", async ()
   const forms: unknown[] = [];
   const { find, set, emitted } = await mount(IssueGroups, props({ "onUpdate:form": (f: unknown) => forms.push(f) }));
   const send = find("[data-test=board-group-set]") as HTMLButtonElement;
-  assert.equal(send.disabled, true);   // no id, nothing to set
+  assert.equal(send.disabled, true);
   const id = find("[data-test=board-group-id]") as HTMLInputElement;
   id.value = "mine";
   id.dispatchEvent(new Event("input"));
@@ -66,9 +66,9 @@ test("with several repositories each group says which it reads, and the form cho
   choose.dispatchEvent(new Event("change"));
   assert.deepEqual(forms.at(-1), { ...EMPTY, repository: "api" });
   (find("[data-test=board-group-bugs] [data-test=board-group-edit]") as HTMLButtonElement).click();
-  assert.equal((forms.at(-1) as { repository: string }).repository, "api");  // a group of a connected repository is edited on it
+  assert.equal((forms.at(-1) as { repository: string }).repository, "api");
   (find("[data-test=board-group-backlog] [data-test=board-group-edit]") as HTMLButtonElement).click();
-  assert.equal((forms.at(-1) as { repository: string }).repository, "");  // the default's stays « the default one »
+  assert.equal((forms.at(-1) as { repository: string }).repository, "");
 });
 
 test("with one repository the groups say nothing of it and the form does not ask", async () => {
@@ -105,7 +105,7 @@ test("442:C9 a pull group is set from the form with its labels, without mileston
   const kinds = findAll("[data-test=board-group-kind] button");
   assert.deepEqual(kinds.map((b) => [b.textContent!.trim(), b.getAttribute("aria-pressed")]), [["Issues", "true"], ["PR", "false"]]);
   assert.ok(find("[data-test=board-group-milestone]"));
-  assert.equal(find("[data-test=board-group-labels]"), null);   // an issue group is not read by labels
+  assert.equal(find("[data-test=board-group-labels]"), null);
   await set({ form: { ...EMPTY, id: "front", label: "Remise front", repository: "" } });
   (kinds[1] as HTMLButtonElement).click();
   assert.deepEqual(forms.at(-1), { ...EMPTY, id: "front", label: "Remise front", kind: "pulls", assignee: "" });
@@ -114,7 +114,7 @@ test("442:C9 a pull group is set from the form with its labels, without mileston
   assert.match(find("[data-test=board-group-note]")!.textContent!, /tous ses labels/);
   assert.doesNotMatch(find("[data-test=board-group-note]")!.textContent!, /au moins un/);
   const send = find("[data-test=board-group-set]") as HTMLButtonElement;
-  assert.equal(send.disabled, false);   // labels are optional: none, every open pull request (card 473)
+  assert.equal(send.disabled, false);
   const labels = find("[data-test=board-group-labels]") as HTMLInputElement;
   labels.value = "remise:front";
   labels.dispatchEvent(new Event("input"));

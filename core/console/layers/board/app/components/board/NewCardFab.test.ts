@@ -36,7 +36,7 @@ test("the form has a tab per board, the one chosen pressed, each by its name alo
 test("the form follows the board chosen: its birth state, and its types when it has several", async () => {
   const { find, findAll, set } = await mount(NewCardFab, props({ open: true }));
   assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /dans l'état « Cadrage »/);
-  assert.equal(find("[data-test=board-new-card-type]"), null);   // one type: nothing to choose
+  assert.equal(find("[data-test=board-new-card-type]"), null);
   await set({ board: "flux" });
   assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /dans l'état « À faire »/);
   assert.deepEqual(findAll("[data-test=board-new-card-type] button").map((b) => b.textContent), ["Idée", "Correction"]);

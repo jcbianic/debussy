@@ -15,7 +15,7 @@ const count = (find: (s: string) => Element | null) => find(`${fold} .fold__head
 test("470:C2 the section carries the count of blocked routines in the alert tone, none when 0", async () => {
   const { find, set } = await mount(RoutinesFold, props());
   assert.equal(find(`${fold} .fold__title`)!.textContent, "Routines");
-  assert.equal(count(find), null);   // what waits or works is the normal state: no alert
+  assert.equal(count(find), null);
   await set({ routines: [routine("a", "off"), routine("b", "quota"), routine("c", "paused"), routine("d", "waiting")] });
   assert.equal(count(find)!.textContent, "2");
   assert.equal(count(find)!.getAttribute("data-tone"), "warn");

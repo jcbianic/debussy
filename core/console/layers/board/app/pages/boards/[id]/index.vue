@@ -1,18 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: a board, its cards; the page its entry in the sidebar opens. Four views (the fourth, `?view=clone`, its clone's branches, only for a board that has a repository: CardCloneRegion, card 476), chosen in its header and kept in the URL: its
-// cards in columns that share the whole width, a search among them (title, brief, number, kept in the URL) and a filter to the cards of one agent (the number of a recruit in the rail, `?agent=`, a chip in the tools), a way to put one on it, in the column of the state a card is born in (a card is
-// created and seen in its board), to arm one from an issue of its groups when it declares some, its capacity (the places of the cards
-// at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
-// to a line; or what it delivered (`?view=delivered`, ADR 0111), a tile per theme, read only while that tab is shown; or its journal, the frieze of what happened to it and to its cards, in the whole width. In its header, which stays at the top, its team: its
-// Steward first (its crowned face, name and state, a post's board having none; `s`), then five faces with their state and « +N » that opens the whole team
-// (`e`), where an agent is recruited; every click on an agent (the faces of a tile too) goes through `openAgent`, every click on a post through `openPost`; a tile's pills lead where `cardTabPath` says. In the head of a column that asks for it (`drain = true`), the time it would take to empty (`useBoardDrains`, read once). In the head of each watched state of the columns its watch mark
-// (its stage steward's face and state; a state with no stage steward shows none); a click on a steward, a mark, a row of the Veille or a stalled card's keeper opens its panel (BoardStewardsPanel), where one
-// converses with its session. What waits for a verdict is taken on the card's page: a tile's « Trancher » and the header's pill lead there. In the rail, which folds to give its width back to the columns,
-// its Routines, after « En attente » (the cards it opens by itself: when, what holds them; a click opens the routine's own panel, BoardRoutinePanel), its Veille (the guard, the states watched), where its
-// definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states), folded: read and drawn once opened, or in its tab. « Supprimer » (a board of its own, never a post's), in its
-// actions beside « Configurer » and as a command of the palette, asks for the board's name before it deletes it with its cards. A board whose definition no longer reads is still opened: why, in place of its cards,
-// which wait for it to be repaired, and its steward to help. Its configuration is a page of the instance. It alone reads and acts; the
-// components present. It is drawn whole, the browser's draw too: the page waits for the reads that make its geometry (the board, its team, its columns' marks), the server for the journal and the delivered ones as well (card 532).
 import { BOARD_COMMANDS } from "../../../utils/boards";
 import { boardGates, boardGateCards } from "../../../utils/boardGates";
 import type { BoardTab } from "../../../utils/boardAddress";
@@ -24,27 +10,24 @@ const router = useRouter();
 const tongue = useTongue();
 const id = computed(() => String(route.params.id));
 const copy = useCopyId();
-// What is searched among its cards lives in the URL (`?q=`), like the view.
 const search = ref(boardSearch(route.query));
-// The agent whose cards are shown lives there too (`?agent=`), beside the search and kept when the view changes.
 const agent = ref(boardAgent(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value), ...boardAgentQuery(agent.value), ...boardLotQuery(lot.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined, ...boardAgentQuery(who) } }));
-// The lot whose cards are shown lives there too (`?lot=`), on the same pattern (card 584): a click on a chip of the strip or on a tile's pip sets it, a second one lifts it.
 const lot = ref(boardLot(route.query));
 watch(lot, (name) => router.replace({ query: { ...route.query, lot: undefined, ...boardLotQuery(name) } }));
 const filterLot = (name: string) => { lot.value = lot.value === name ? "" : name; };
-provide(TILE_STEADY, ref(true));   // its tiles gain no block and change no message kind while the page is open: the pills announce, the next arrival draws (card 532)
+provide(TILE_STEADY, ref(true));
 const b = useBoard(id, search, agent, lot);
-const lotting = b.lotting;   // a card put in a lot from its tile: its refusal (LANDED, LOT) shows above the columns
+const lotting = b.lotting;
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
-const cloned = computed(() => !!data.value?.clones.length);   // a board with no repository has no clone tab
+const cloned = computed(() => !!data.value?.clones.length);
 const tab = computed(() => boardTab(route.query, cloned.value));
-const cloneAlert = useCardCloneAlert(id, cloned);   // read at each mount in the browser (the dot of the Clone tab), even when the clone is not shown
+const cloneAlert = useCardCloneAlert(id, cloned);
 const tabs = computed(() => boardTabs(tongue.value, cloned.value && { alert: cloneAlert.value }));
 // What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
-// The release lens (T4) reads GitHub and the clone, outside the ledger: only once it is wanted (its filter opened, the axis on, or a `release=` in the address).
+// The release lens reads GitHub and the clone, outside the ledger: only once it is wanted (its filter opened, the axis on, or a `release=` in the address).
 const lensOpened = ref(false);
 const axis = computed(() => deliveredAxis(route.query));
 const lensWanted = computed(() => tab.value === "delivered" && !data.value?.board.problem && (lensOpened.value || axis.value || deliveredFilter(route.query).releases.length > 0));
@@ -57,7 +40,6 @@ onMounted(() => { phone.value = window.matchMedia(`(max-width: ${DELIVERED_NARRO
 const shape = computed(() => deliveredShape(route.query, phone.value));
 const chooseAxis = (on: boolean) => router.replace({ query: { ...route.query, axis: undefined, ...deliveredAxisQuery(on) } });
 const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, shape: undefined, ...deliveredShapeQuery(s, phone.value) } });
-// What watches it (the Veille): its stewards, read again and again; the panel of one, and the conversation with its session.
 const veille = useBoardStewards(id, () => !!data.value?.board.problem);
 // A link to its Routines (a card's mark, its page: `?rail=routines&routine=`) is read in the browser only, once the board is read and its fold drawn: the address is cleared, the section shown
 // (the rail says how: open, a popover, the drawer) and the routine ringed. On the server, `asideShow` would write its request into the payload.
@@ -79,10 +61,10 @@ watch([routinesWanted, () => !!data.value, () => !!data.value?.board.routines.le
   await nextTick();
   asideShow(aside, "board-page-routines");
 }, { immediate: true });
-const routineShown = ref("");   // the routine whose panel is open; "": closed
+const routineShown = ref("");
 const routineOne = computed(() => routines.value.find((r) => r.routine.id === routineShown.value));
 const routineOpen = computed({ get: () => !!routineOne.value, set: (v: boolean) => { if (!v) routineShown.value = ""; } });
-const listed = useBoardList();   // the sidebar's read (the same key): its name and mark while the board is read
+const listed = useBoardList();
 const shown = computed(() => data.value?.board ?? listed.boards.value.find((x) => x.id === id.value));
 useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name, never its id
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
@@ -105,9 +87,7 @@ const today = computed(() => journalUtcDay(now.value));   // the day the glance 
 /** The Gates of its cards (544): which are receivable, which are held and by what; the core judged, the rail counts cards. */
 const gates = computed(() => boardGates(boardGateCards(columns.value, strays.value)));
 const drained = useBoardDrains(id, () => columns.value.some((c) => c.drain));
-// Where a line leads: a card's line to its page on this board, a deposit to its file; one read serves the tab and the fold.
 const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : "");
-/** Where a number of the glance leads: a card to its page on this board; a board, the page itself. */
 const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: Number(owner.slice(5)) }) : "");
 const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);
 const attachmentTo = (l: JournalLine, f: JournalAttachment) => cardFileUrl(Number(journalOwner(l).ref), f.name);
@@ -115,21 +95,17 @@ const attachmentTo = (l: JournalLine, f: JournalAttachment) => cardFileUrl(Numbe
 const cardTo = (card: { id: number }) => cardPath(card);
 const stateTo = (state: string, inLot?: string) => (inLot === '' ? '' : boardStatePath(id.value, state, search.value, agent.value, inLot ?? lot.value));   // a function of the page, not an arrow of its template, which would be a new prop at each of its renders, and BaseColumns would draw every tile again
 const sessionTo = (key: string) => sessionPath({ id: key });
-// A verdict is taken on the card's page: « Trancher » and the header's pill lead there.
 const decide = (card: number) => navigateTo(cardPath({ id: card }));
 const answering = useBoardAnswer(() => b.refresh());
-// Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, b.refresh);
 const narrow = useAside().narrow;
 const evolving = talk.evolution;
-const { boards: instanceBoards } = useBoardList();   // the instance's own board is named in the request's composer (the sidebar reads the same list)
-// What is said in the panel goes to the handler of the request shown, or to the steward's conversation chosen; the conversation's region reads again. The request being written is the panel's field: its draft is here.
+const { boards: instanceBoards } = useBoardList();
 const send = async (text: string, attached: File[]) => {
   if (evolving.mode.value === "card") return evolving.say(text, attached);
   await b.tell(text, attached, talk.target.value);
-  await Promise.all([talk.told(), veille.refresh()]);   // the watch is read on a slow tick: a gesture that puts an agent to work reads it at once
+  await Promise.all([talk.told(), veille.refresh()]);
 };
-// The same for a word to a recruit and a card relaunched: the agent they wake shows at work now, not at the next tick.
 const tellRecruit = async (text: string) => { await recruited.tell(text); await veille.refresh(); };
 const relaunch = async (card: number) => { await b.relaunch(card); await veille.refresh(); };
 const reply = async (...a: Parameters<typeof answering.answer>) => { await answering.answer(...a); await veille.refresh(); };
@@ -137,47 +113,38 @@ const retell = async (...a: Parameters<typeof answering.retell>) => { await answ
 const run = async (...a: Parameters<typeof runRoutine>) => { await runRoutine(...a); await veille.refresh(); };
 const message = ref("");
 const files = ref<File[]>([]);
-// A request written in the panel: it opens a card of the instance's own board, and its handler's conversation is shown.
 const ask = async () => { if (await evolving.ask(message.value, files.value)) { message.value = ""; files.value = []; } };
 const evolution = computed(() => ({
   available: evolving.available.value, mode: evolving.mode.value, requests: evolving.requests.value, activity: evolving.activity.value, shown: evolving.shown.value, waiting: evolving.waiting.value,
   target: instanceBoards.value.find((x) => x.is_self)?.name ?? "",
 }));
-// Its team (the agents that hold its posts): its steward's pill and the faces that follow it in the header, all of them in the team behind « +N »; each one whose
-// file lets the Director converse with it opens its panel, BoardAgentPanel: what it does, and the conversation the agent's page draws too (SessionTalkPane). The steward's own panel is above.
 const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true, () => data.value?.board.name ?? "");
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
-const recruitedFace = computed(() => boardFaceOf(recruited.recruits.value, recruited.agent.value) ?? null);   // who the recruit's panel speaks to
-const stewardFace = computed(() => (head.value ? boardFaceOf(recruited.recruits.value, head.value) : undefined));   // the same persona as the team's popover
-const peek = ref("");   // the recruit whose peek is open (hover or focus on its face); "": none, and nothing is read
+const recruitedFace = computed(() => boardFaceOf(recruited.recruits.value, recruited.agent.value) ?? null);
+const stewardFace = computed(() => (head.value ? boardFaceOf(recruited.recruits.value, head.value) : undefined));
+const peek = ref("");
 const peeked = useBoardAgentWork(id, peek);
 const recruitedOne = computed(() => recruited.recruits.value.find((r) => r.agent === recruited.agent.value));
 const agentWork = useBoardAgentWork(id, () => recruited.agent.value);   // the panel's work: the key of the peek's, so a hover then a click read once
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
-const moreAwait = computed(() => pills.value.more.some((r) => r.awaits));   // a conversation waits for the Director behind « +N »
-const teamOpen = ref(false);   // the team behind « +N », which `e` also opens
-const atWork = veille.atWork;   // who has a session at work (none while the board is unreadable: no state is said)
-const working = computed(() => (atWork.value ? recruited.recruits.value.filter((r) => atWork.value!.includes(r.agent)).length : null));   // how many of the team are at work
-// The agent that plays each card's handler, as the tiles draw it: its face and name from the recruits, its state from who is at work.
+const moreAwait = computed(() => pills.value.more.some((r) => r.awaits));
+const teamOpen = ref(false);
+const atWork = veille.atWork;
+const working = computed(() => (atWork.value ? recruited.recruits.value.filter((r) => atWork.value!.includes(r.agent)).length : null));
 const handlers = computed(() => Object.fromEntries(recruited.recruits.value.map((r) => {
   const presence = boardPresence(atWork.value, r.agent);
   return [r.agent, { id: r.agent, name: r.agent_name, has_face: r.has_face, state: boardPresenceText(presence, tongue.value), presence }];
 })));
 const tilePresence = computed(() => ({ working: boardPresenceText("working", tongue.value), quiet: boardPresenceText("quiet", tongue.value) }));
 const stewardPresence = computed(() => (head.value ? boardPresence(atWork.value, head.value) : undefined));
-// The number of a recruit filters the cards to its own (a second click, the chip's cross or another number take it off or replace it); from the journal it goes to the cards.
 const filterTo = (who: string) => { teamOpen.value = false; agent.value = boardAgentFilter(agent.value, who); if (agent.value && tab.value !== "cards") showTab("cards"); };
 const filtered = computed(() => recruited.recruits.value.find((r) => r.agent === agent.value) ?? (agent.value ? { agent: agent.value, agent_name: agent.value, has_face: false, cards: count.value } : undefined));
 const noFilter = () => { agent.value = ""; };
-// From the Veille: the steward's panel, or the steward asked for a guard (the message written for it), or a change to a brief.
 const { t } = useI18n();
 const askGuard = () => talk.start(t("board.page.askGuard"));
 const askChange = () => { veille.open.value = false; talk.open.value = true; };
-// The two acts every click on an agent or a post goes through (the panels they open are today's; one panel will replace them): an agent's conversation (the steward's
-// own panel for the head), and a post's panel (on the keeper named, if any).
-const cardType = computed(() => (data.value?.board.types ?? []).find((ty) => ty.id === newCard.value.type) ?? data.value?.board.types[0]);   // the type of the card being put: the first by default; its tuning is offered when it declares it
+const cardType = computed(() => (data.value?.board.types ?? []).find((ty) => ty.id === newCard.value.type) ?? data.value?.board.types[0]);
 const openAgent = (agent: string) => { teamOpen.value = false; if (!agent || agent === head.value) talk.open.value = true; else recruited.show(agent); };
-// A state's mark shows the face and the state of the agent that watches it, read from the recruits and from who is at work.
 const markAgent = (state: string) => { const m = boardStewardFor(veille.stewards.value, state); return m ? boardStewardAgent(m) : ""; };
 const markFace = (state: string) => boardFaceOf(recruited.recruits.value, markAgent(state));
 const markPresence = (state: string) => boardPresence(atWork.value, markAgent(state));
@@ -190,11 +157,11 @@ useCommands(() => boardActs({
   axis: tab.value === "delivered" && shape.value === "network" ? () => chooseAxis(!axis.value) : undefined,
   remove: data.value && !boardIsPost(data.value.board) ? () => { removal.open.value = true; } : undefined,
 }));
-// What draws the page's geometry (the board, its team's faces, the columns' marks) is awaited before the first draw, the browser's too: a navigation keeps the page it leaves, under Suspense, until this one is whole, so nothing arrives after the rail (card 532). The journal and what is delivered sit behind a tab or a fold: the server alone waits for them.
+// What draws the page's geometry (the board, its team's faces, the columns' marks) is awaited before the first draw, the browser's too: a navigation keeps the page it leaves, under Suspense, until this one is whole, so nothing arrives after the rail. The journal and what is delivered sit behind a tab or a fold: the server alone waits for them.
 await Promise.all([b.ready, recruited.ready, veille.ready]);
 if (import.meta.server) await Promise.all([journal.ready, delivered.settled]);
 useHead({ title: computed(() => `${shown.value?.name ?? id.value}`) });
-useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its crumb says its name
+useCrumbName(id, () => shown.value?.name);
 </script>
 
 <template>

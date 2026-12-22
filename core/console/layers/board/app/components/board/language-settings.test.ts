@@ -1,4 +1,3 @@
-// The configuration page's banner, grid and sections in English: the words are the catalogue's, the data stays as the instance wrote it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

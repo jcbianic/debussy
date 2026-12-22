@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The section Presets (the pace): what this machine holds of the board's pace (its capacity, its pause, the preset applied and whether a setting it names has moved since), each read in the
-// view and each leading to the board's page, where it is set; then the presets the file declares (their id and their label, the contents are the pace of a later card), each on its line. Presenter.
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: Pick<BoardView, "id" | "capacity" | "paused" | "preset" | "modified" | "presets">; places: Record<string, number> | null; linked: boolean }>();

@@ -1,4 +1,3 @@
-// The region of a board's lots (ADR 0104 D3) on the fake gateway: it reads the board by the key its page reads (one read), then acts and reads again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
@@ -30,7 +29,7 @@ test("568:C5 the region lists the board's lots from its one read, and declares a
   await settle();
   assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", goal: "Les lots" }]);
   assert.deepEqual(findAll("tbody tr").map((r) => r.getAttribute("data-test")), ["board-lot-1.8.0", "board-lot-1.9.0"]);
-  assert.equal((find("[data-test=board-lot-name]") as HTMLInputElement).value, "");   // the form is emptied once it is set
+  assert.equal((find("[data-test=board-lot-name]") as HTMLInputElement).value, "");
 });
 
 test("568:C5 « Atterrir » sends the name with landed, then reads again", async () => {
@@ -42,7 +41,7 @@ test("568:C5 « Atterrir » sends the name with landed, then reads again", async
   (find("[data-test=board-lot-land]") as HTMLButtonElement).click();
   await settle();
   assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", landed: true }]);
-  assert.equal(find("[data-test=board-lot-land]"), null);   // a landed lot offers no act
+  assert.equal(find("[data-test=board-lot-land]"), null);
 });
 
 test("568:C5 « Retirer » deletes the lot and reads again", async () => {

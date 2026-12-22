@@ -1,9 +1,7 @@
 <script setup lang="ts">
-// An agent as the organisation draws it: its face (its initial while it has none, or its image does not load), its name leading to its
-// page, its role in small (its description in the tooltip), the action « Converser » beside it, no id (it is copied on the agent's page). A presenter: it emits whom to converse with.
 import type { AgentView } from "../../utils/assignments";
 
-withDefaults(defineProps<{ agent: AgentView; role?: boolean }>(), { role: true });   // `role`: false where the surface already says it (the roster's line)
+withDefaults(defineProps<{ agent: AgentView; role?: boolean }>(), { role: true });
 defineEmits<{ talk: [agent: string] }>();
 </script>
 

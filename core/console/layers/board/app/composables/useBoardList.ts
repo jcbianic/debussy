@@ -1,5 +1,3 @@
-// The list of boards, read again and again, searched by `query` (in the id and the name, by the gateway). Without a search, the sidebar
-// shares the same read (same key) for its badge.
 export function useBoardList(query: Ref<string> = ref("")) {
   const api = useBoardsApi();
   const key = computed(() => `boards:${query.value.trim()}`);

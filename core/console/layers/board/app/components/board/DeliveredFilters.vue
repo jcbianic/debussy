@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { tk } from "../../../../../app/utils/i18n.ts";
-// The shared filters of a board's delivered (T2c): theme, delivery period (a histogram of the days), card type, mother's state. Choices of one filter are OR, the
-// filters AND; each option says how many cards it would give. The bar counts « shown / delivered » and clears. It holds no rule: it emits the filter it would make. Presenter.
 
 const props = defineProps<{ filter: DeliveredFilter; options: DeliveredOptions; days: [string, number][]; shown: number; total: number; lens?: "closed" | "reading" | "unanswered" | "ready" }>();
 const emit = defineEmits<{ change: [filter: DeliveredFilter]; lens: [] }>();
@@ -13,7 +11,7 @@ const GROUPS = [
   { key: "type", field: "types", label: tk("board.delivered.filters.type") },
   { key: "parent", field: "parents", label: tk("board.delivered.filters.parent") },
 ] as const;
-// The release filter (T4) comes after them: it reads GitHub and the clone, so it is a button until opened (`lens`), then says what it is doing, then holds its options.
+// The release filter comes after them: it reads GitHub and the clone, so it is a button until opened (`lens`), then says what it is doing, then holds its options.
 const RELEASE = { key: "release", field: "releases", label: tk("board.delivered.filters.release") } as const;
 const chosen = (field: (typeof GROUPS)[number]["field"] | typeof RELEASE.field, value: string) => (props.filter[field] as string[]).includes(value);
 const toggle = (field: (typeof GROUPS)[number]["field"] | typeof RELEASE.field, value: string) => {
@@ -25,8 +23,8 @@ const clear = () => emit("change", deliveredFilter({}));
 
 const most = computed(() => Math.max(1, ...props.days.map(([, n]) => n)));
 const inRange = (day: string) => (!!props.filter.from || !!props.filter.to) && (!props.filter.from || day >= props.filter.from) && (!props.filter.to || day <= props.filter.to);
-const anchor = ref("");   // the day a drag began on
-let dragged = false;      // a drag ended on another day: the click that follows is not a choice of one day
+const anchor = ref("");
+let dragged = false;
 const range = (a: string, b: string) => emit("change", { ...props.filter, from: a < b ? a : b, to: a < b ? b : a });
 const down = (day: string) => { anchor.value = day; dragged = false; };
 const up = (day: string) => {

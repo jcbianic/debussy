@@ -13,7 +13,6 @@ const screen = { word: "tailles", source: "acme/templates", version: "abc1234", 
 
 const offers = [{ word: "tailles", source: "acme/templates", state: "offered" }, { word: "revue", source: "acme/crew", state: "pulled" }];
 
-/** The page's composable, with a `changed` that counts, and the offers the layout would have read. */
 async function page() {
   nuxt.data.set(BOARD_LIBRARY_KEY, { data: shallowRef(offers), error: shallowRef(undefined) });
   const changes = { n: 0 };

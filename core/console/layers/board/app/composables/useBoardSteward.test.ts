@@ -6,12 +6,10 @@ import { useBoardSteward } from "./useBoardSteward.ts";
 
 startEach(import.meta.url);
 
-/** What was read of the conversation: the Director's persona is read once beside it, and is not the conversation. */
 const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/persona" && c.path !== "/api/boards");
 
 const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
 type Detail = Parameters<typeof useBoardSteward>[0];
-/** The board's detail (its steward and its tally, no conversations), whose conversations the gateway serves at `/steward`. */
 const board = (conversations: ReturnType<typeof talk>[], steward = conversations.find((c) => !c.archived)?.current ?? null): Detail => {
   gateway.on("GET /api/boards/flux/steward", conversations);
   const open = conversations.filter((c) => !c.archived);
@@ -32,7 +30,7 @@ test("the default is the board's steward; picking a conversation shows it and ai
   result.begin();
   await tick(0);
   assert.deepEqual([result.selected.value, result.target.value, result.session.value, result.shown.value], ["", { new: true }, null, ""]);
-  assert.equal(gateway.calls.filter((c) => c.path.startsWith("/api/sessions")).length, 0);   // the conversation is the Session layer's region's to read
+  assert.equal(gateway.calls.filter((c) => c.path.startsWith("/api/sessions")).length, 0);
   await unmount();
 });
 
@@ -42,8 +40,8 @@ test("a new conversation told is the one shown once born", async () => {
   result.open.value = true;
   await settle();
   result.begin();
-  gateway.on("GET /api/boards/flux/steward", [talk("steward-flux.2", "s2"), talk("steward-flux", "s1")]);   // the message gave it birth
-  await result.told();   // reads the conversations again before choosing the newest
+  gateway.on("GET /api/boards/flux/steward", [talk("steward-flux.2", "s2"), talk("steward-flux", "s1")]);
+  await result.told();
   assert.equal(result.fresh.value, false);
   assert.equal(result.selected.value, "steward-flux.2");
   await unmount();
@@ -59,7 +57,7 @@ test("closing a conversation posts its outcome by its key, leaves the one shown,
   assert.equal(await result.close("assignment:7", "dropped"), true);
   assert.deepEqual(gateway.to("POST /api/assignments/assignment%3A7/close").map((c) => c.body), [{ outcome: "dropped" }]);
   assert.deepEqual([reloaded, result.target.value], [1, undefined]);
-  assert.equal(await result.close("assignment:99", "done"), true);   // no such conversation: nothing is asked
+  assert.equal(await result.close("assignment:99", "done"), true);
   assert.equal(gateway.to("POST /api/assignments/assignment%3A99/close").length, 0);
   await unmount();
 });

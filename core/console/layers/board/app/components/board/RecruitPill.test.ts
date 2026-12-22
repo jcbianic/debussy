@@ -27,8 +27,8 @@ test("its name, its posts and its state are said on hover and focus, in the two 
   const face = working.find("[data-test=board-recruit-pill]")!;
   assert.equal(face.getAttribute("data-presence"), "working");
   assert.equal(face.getAttribute("aria-label"), "Parler à Ravel (au travail)");
-  assert.equal(face.getAttribute("title"), null);   // the peek says it, a native tooltip would say it twice
-  assert.equal(working.find("[data-test=board-recruit-tip]"), null);   // the CSS bubble is gone: the peek is a popover
+  assert.equal(face.getAttribute("title"), null);
+  assert.equal(working.find("[data-test=board-recruit-tip]"), null);
   assert.match(working.find("[data-test=peek]")!.textContent!, /Ravel/);
   assert.match(working.find("[data-test=peek]")!.textContent!, /au travail/);
   const quiet = await mount(RecruitPill, { recruit: recruit(), presence: "quiet" });
@@ -45,7 +45,7 @@ test("the popover opening says which agent is peeked at, its closing says none, 
   pop.dispatchEvent(new Event("mouseenter"));
   (find("[data-test=board-recruit-pill]") as HTMLElement).click();
   assert.deepEqual(emitted.peek!.at(-1), [""]);
-  await set({ held: true });   // a panel is open: it is not covered again, and a peek asked meanwhile is refused
+  await set({ held: true });
   const count = emitted.peek!.length;
   pop.dispatchEvent(new Event("mouseenter"));
   assert.equal(emitted.peek!.length, count);

@@ -14,7 +14,7 @@ test("the costs are read when the tab is shown and again when its window changes
   const window = ref<CostWindow>("30");
   const shown = ref(false);
   const { result, unmount } = await mountComposable(() => useAgentCosts(ref("lead"), window, shown));
-  assert.equal(gateway.to("GET /api/agents/lead/costs").length, 0);   // hidden: nothing read
+  assert.equal(gateway.to("GET /api/agents/lead/costs").length, 0);
   shown.value = true;
   await settle();
   assert.equal(gateway.to("GET /api/agents/lead/costs").length, 1);

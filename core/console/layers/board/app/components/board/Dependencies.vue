@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The tree of a board a library offers (ADR 0093, D5 c): its agents, then their skills, then their avatars, each once, with the instance's
-// answer in a pill, the source at its version when it is to pull, where the board or an agent cites it, and why when it is unknown. An agent to
-// pull shows what it grants whole, agent by agent and never summed up: every tool allowed (Bash among them), every tool refused, the paths it
-// keeps, the commands it cites (those the CLI lacks marked) and its model. An unknown skill or avatar is reported, it blocks nothing. Presenter.
 import type { BoardDependency } from "../../utils/boardLibrary";
 import { tk } from "../../../../../app/utils/i18n.ts";
 

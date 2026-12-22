@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// A small « ? » beside a board's title that opens its description in a popover; nothing when the board has none. Presenter.
 defineProps<{ text: string }>();
 const { t } = useI18n();
 </script>

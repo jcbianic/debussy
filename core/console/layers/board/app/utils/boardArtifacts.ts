@@ -1,5 +1,3 @@
-// What asks an artifact, as the marks of its row: the core serves the gates of its type's path that ask it (`gates`); this only groups them
-// by what asks (a deposit, a decision taken on it, the Director's demand), in the order of the path, and leads with « optional ». Without Vue or Nuxt.
 import type { BoardView } from "./boards";
 
 type Artifact = Pick<BoardView["types"][number]["artifacts"][number], "gates" | "optional">;

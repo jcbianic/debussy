@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The network of a board's delivered (ADR 0111): a node per card, a hull per theme with its name and count, a line from each mother to her daughters
-// (dotted from an origin `card:<n>`), the mothers not delivered drawn hollow. The layout is the model's (`layoutNetwork`, fixed seed: same data, same picture),
-// computed once per read. A node is a link to its card's page, so the keyboard reaches it; hovering or focusing it shows the card and lights its neighbours.
-// The zoom and the pan are this presenter's own state, and touch no read. Presenter.
+// a node is a link to its card's page, so the keyboard reaches it
 
 const props = defineProps<{ delivered: BoardDelivered; axis?: boolean }>();
 const tongue = useTongue();
@@ -12,17 +9,16 @@ const { dayTime } = useFormat();
 const tiles = computed(() => deliveredTiles(props.delivered, tongue.value));
 const tintOf = computed(() => new Map(tiles.value.map((x) => [x.theme, x.tint])));
 const nameOf = computed(() => new Map(tiles.value.map((x) => [x.theme, x.name])));
-// With the release axis (T4) and a reading, the layout puts a column per release; without a reading (the lens not read, or GitHub mute) the axis is not drawn.
+// with the release axis and a reading the layout puts a column per release; without a reading (lens not read, or GitHub mute) the axis is not drawn
 const net = computed(() => layoutNetwork(props.delivered.cards, props.delivered.parents, props.delivered.themes, { seed: 1, axis: props.axis ? releaseAxis(props.delivered) : undefined }));
 const columnName = (release: string) => (release === "unreleased" ? t("board.delivered.release.unreleased") : release === "none" ? t("board.delivered.release.none") : release);
 const cardOf = computed(() => new Map(props.delivered.cards.map((c) => [c.id, c])));
 const count = (kind: "parent" | "origin") => net.value.links.filter((l) => l.kind === kind).length;
 const hullPath = (points: { x: number; y: number }[]) => `M${points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("L")}Z`;
 
-// Zoom and pan: a transform of the drawing, local to this view.
 const scale = ref(1), tx = ref(0), ty = ref(0);
 const world = computed(() => `translate(${tx.value} ${ty.value}) scale(${scale.value})`);
-const zoom = (by: number) => {   // about the centre of the drawing
+const zoom = (by: number) => {
   const next = Math.min(8, Math.max(0.5, scale.value * by));
   const k = next / scale.value, cx = net.value.width / 2, cy = net.value.height / 2;
   tx.value = cx - (cx - tx.value) * k; ty.value = cy - (cy - ty.value) * k; scale.value = next;
@@ -34,7 +30,6 @@ const move = (e: PointerEvent) => { if (!drag) return; tx.value += e.clientX - d
 const up = () => { drag = null; };
 const wheel = (e: WheelEvent) => zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2);
 
-// Hover: the card pointed at, and the ids it is linked to.
 const hovered = ref(0);
 const hoveredCard = computed(() => cardOf.value.get(hovered.value));
 const neighbours = computed(() => new Set(net.value.links.flatMap((l) => (l.from === hovered.value ? [l.to] : l.to === hovered.value ? [l.from] : []))));

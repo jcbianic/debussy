@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A server's definition, in the page's rail: the command and its arguments in mono (a remote one: its url, its transport and its header templates), the variables by name (never a value), and who edits `mcp.toml`.
-// Nothing here is editable (the console defines no server). Presenter.
+// variables by name, never a value
 import type { ConnectorVariable } from "../../utils/agentConnectors.ts";
 
 const props = defineProps<{ command: string; args: string[]; variables: ConnectorVariable[]; url?: string; transport?: string; headers?: Record<string, string> }>();

@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// What holds a state's cards back, drawn small in the head of its column (ADR 0036, 0037): a chip with the cards placed over the places
-// (a pause icon when it is paused, what is in line beside it) and, in its popover, the settings: a minus and a plus that set its capacity
-// one card at a time (0: no limit), and the pause, which places no card at it that was not there. Presenter: it emits what is asked.
 import type { BoardStateLine } from "../../utils/boards";
 
 const props = defineProps<{ state: { id: string; label: string }; line: BoardStateLine | undefined; busy: boolean }>();

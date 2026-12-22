@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// One server of the instance's catalogue, a row of `skills-row--cols`: its name and its variables, its state (icon, word, and what `init` said), the
-// agents that use it, its calls over 30 days and its last run, then the slot `act` for « Ajouter à un agent » (the region fills it). A server no `mcp.toml` defines says so and has no variable. Presenter.
 import { ago } from "../../../../../app/utils/format.ts";
 import { connectorCalls, connectorPath, connectorSession, connectorState, type ConnectorEntry } from "../../utils/agentConnectors.ts";
 import type { AgentListing } from "../../utils/assignments";
@@ -11,8 +9,8 @@ const { t } = useI18n();
 const tongue = useTongue();
 const state = computed(() => connectorState(props.entry.state, tongue.value));
 const calls = computed(() => connectorCalls({ state: props.entry.state, ok: props.entry.ok, ko: props.entry.ko }, tongue.value));
-const status = computed(() => props.entry.uses.map((u) => u.status).find((s) => s && s !== "failed" && s !== "connected") ?? "");   // what init said (needs-auth), once
-const connectable = computed(() => props.entry.connectable);   // the domain says it: a remote server (an address) that asked for its login
+const status = computed(() => props.entry.uses.map((u) => u.status).find((s) => s && s !== "failed" && s !== "connected") ?? "");
+const connectable = computed(() => props.entry.connectable);
 </script>
 
 <template>

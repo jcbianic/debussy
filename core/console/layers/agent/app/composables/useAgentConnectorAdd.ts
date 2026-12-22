@@ -1,7 +1,4 @@
-// « Ajouter à un agent » for one server (ADR 0098), from the catalogue's row or the server's page: it reads the server's entry and the agents' names (the
-// Library's own reads, by their keys), and ticking attaches the server to an agent, unticking detaches it, through the very act of the agent's own tab
-// (`useAgentConnect`), so the file written is the same. An attach reads the agent first: its key says whether the strict dialog opens. After an act the
-// catalogue, the agents and the server's page are read again.
+// ticking and unticking go through the very act of the agent's own tab (`useAgentConnect`), so the file written is the same
 import type { AgentConnectors, ConnectorCatalogue } from "../utils/agentConnectors";
 import type { AgentListing } from "../utils/assignments";
 import { LIBRARY_KEYS } from "../utils/library";

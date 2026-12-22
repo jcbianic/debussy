@@ -100,7 +100,7 @@ test("the queue gives the cards at work, those to tell and those handled, and a 
   assert.deepEqual(all.handled.map((r) => [r.card, r.sub, r.label]), [[52, "dite à 09:05 · task-1", "levé"], [58, "dite à 08:50 · task-2", "remonté au Directeur"]]);
   const one = boardQueue(m, "task-2", NOW, label, FR_TONGUE);
   assert.deepEqual(one.current.map((r) => [r.card, r.sub]), [[57, ""]]);
-  assert.equal(one.upcoming.length, 0);   // the cards to tell have no keeper yet
+  assert.equal(one.upcoming.length, 0);
   assert.deepEqual(one.handled.map((r) => r.card), [58]);
 });
 
@@ -116,7 +116,7 @@ test("a stage steward's queue names no keeper and says since when the card is in
   const q = boardQueue(m, "", NOW, label, FR_TONGUE);
   assert.equal(q.current[0]!.sub, "");
   assert.equal(q.upcoming[0]!.sub, "dans l'état depuis 24 min");
-  assert.deepEqual(q.handled, []);   // its cards are under its reliefs
+  assert.deepEqual(q.handled, []);
 });
 
 test("relieving is refused in words before the ask: post suspended, nobody born, keeper at work with its run's age; offered at rest or failed", () => {

@@ -1,28 +1,22 @@
 <script setup lang="ts">
-// The instance's catalogue of skills (ADR 0077), in sections: skills/ first, then each library as plugged, then the libraries no longer plugged
-// whose skills are still pulled. A section's head says what it holds (pulled, to pull, its version, its problem, the namesakes kept elsewhere).
-// A library of several folders lists them open, each under a subhead that says what it holds; the root's skills and a single folder's stay a plain list. Each skill is once, with its state, its update, the agents that install it and an « Installer sur… » icon, narrowed by the term of the Library's bar (`q`) and by what the instance has; a term
-// opens every section. One a library offers is pulled from here; each leads to its page. Presenter: the page acts (useLibrary).
 import type { LibrarySkill, SkillSource, SkillsFilter, SkillsFolder, SkillsSection } from "../../utils/agentSkills";
 import type { AgentListing } from "../../utils/assignments";
 
-const props = defineProps<{ catalogue: LibrarySkill[]; sources: SkillSource[]; source?: string; q?: string; agents?: AgentListing | null; busy?: boolean }>();   // `source` and `q`: what the views are filtered by, "" for none
+const props = defineProps<{ catalogue: LibrarySkill[]; sources: SkillSource[]; source?: string; q?: string; agents?: AgentListing | null; busy?: boolean }>();
 defineEmits<{ pull: [name: string]; install: [agent: string, name: string]; uninstall: [agent: string, name: string]; write: []; source: [source: string] }>();
 const filter = ref<SkillsFilter>("all");
 const { t } = useI18n();
 const FILTERS = computed(() => [{ id: "all", label: t("agent.libraryPage.filterAll") }, { id: "mine", label: t("agent.libraryPage.filterMine") }, { id: "library", label: t("agent.libraryPage.filterLibrary") }] as const);
 const candidates = computed(() => skillCandidates(props.agents));
 const sections = computed(() => skillsGrouped(props.catalogue, props.sources, props.q ?? "", filter.value, props.source));
-// Sections folded by the Director, kept here (not in the URL); a search opens everything without forgetting it.
+// folded sections are kept here, not in the URL; a search opens everything without forgetting them
 const folded = reactive<Record<string, boolean>>({});
 const searching = computed(() => !!props.q?.trim());
 const key = (s: SkillsSection) => `${s.kind}:${s.source}`;
 const title = (s: SkillsSection) => (s.kind === "unplugged" ? t("agent.libraryPage.unplugged", { source: s.source }) : s.source);
 const icon = (s: SkillsSection) => (s.kind === "instance" ? "i-lucide-folder-git-2" : s.kind === "library" ? "i-lucide-library" : "i-lucide-unplug");
-/** What a section holds, in parts: « N skills » for skills/, « N tirés · M à tirer » (a part worth zero left out) for the others. */
 const counts = (s: SkillsSection) => (s.kind === "instance" ? [t("agent.libraryPage.ownSection", s.skills.length)]
   : [s.pulled && t("agent.libraryPage.sectionPulled", s.pulled), s.offered && t("agent.libraryPage.sectionOffered", s.offered)].filter(Boolean) as string[]);
-/** What a folder hides, in parts: « N skills · M tirés · K mises à jour », a part worth zero left out. */
 const folderCounts = (f: SkillsFolder) => [t("agent.libraryPage.ownSection", f.skills.length), f.pulled && t("agent.libraryPage.sectionPulled", f.pulled), f.updates && t("agent.libraryPage.folderUpdates", f.updates)].filter(Boolean) as string[];
 </script>
 

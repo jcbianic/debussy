@@ -35,7 +35,7 @@ test("each repository has its clone and its path to designate, acting on its own
   input.value = "/srv/api";
   input.dispatchEvent(new Event("input"));
   await nextTick();
-  assert.deepEqual(paths, [{ app: "/a", api: "/srv/api" }]);  // the others' typing is kept
+  assert.deepEqual(paths, [{ app: "/a", api: "/srv/api" }]);
   api.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.designate, [["api"]]);
 });

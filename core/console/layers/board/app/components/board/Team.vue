@@ -1,11 +1,4 @@
 <script setup lang="ts">
-// « Équipe du board »: every agent of the board's team, the Steward (crowned) first, drawn in the popover behind the header's « +N ». A line each:
-// its face, name and posts (or its department when it holds none), its state under them (au travail, silencieux: none while the board cannot say;
-// `awaits`: a mark `--sk-human` while a conversation of the board waits for the Director); to the right, « Sa page », its id to copy, the number of its
-// cards in progress (a button: it filters the board's cards to that agent's, pressed while it does; the reliefs in its tip) and a « ⋯ » menu where
-// « Renvoyer du board » is confirmed, greyed with its reason for a holder; a click on the line opens the conversation. Then « Recruter » (an agent
-// that holds no post of the board: one click recruits). After an edit, one line says where it was written (`written`), and `warned` that a first
-// recruitment bounded the team. Presenter: it emits whom to talk to, and what the recruiting asks.
 import type { BoardPresence, BoardRecruit, BoardRecruitable } from "../../utils/boardTeam";
 
 const props = defineProps<{
@@ -17,8 +10,8 @@ const { t } = useI18n();
 const tongue = useTongue();
 const team = computed(() => [...props.recruits.filter((r) => r.agent === props.head), ...props.recruits.filter((r) => r.agent !== props.head)]);
 const presence = (r: BoardRecruit): BoardPresence | undefined => boardPresence(props.atWork, r.agent);
-const menu = ref("");   // the recruit whose « ⋯ » menu is open
-const sure = ref("");   // the recruit whose dismissal waits for its confirmation
+const menu = ref("");
+const sure = ref("");
 const toggleMenu = (agent: string) => { menu.value = menu.value === agent ? "" : agent; sure.value = ""; };
 const dismiss = (agent: string) => {
   if (sure.value !== agent) { sure.value = agent; return; }

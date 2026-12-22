@@ -1,10 +1,4 @@
 <script setup lang="ts">
-// Arm a card from an issue, or from a pull request (card 442: the `pull` slot, the region of that tab), one at a time, in a dialog of two panes. On the left, the board's issue groups (to choose when there are
-// several) and their filters in words, as the brick computed them, a search and a filter on the status the issues have on their GitHub
-// Project (the group's own at first, another chosen here), then the group's issues, read by the page when the dialog
-// opens (from a minute of memory; anew on « Relire »); an issue already armed shows its card and cannot be chosen. On the right, the issue chosen, seen before it is
-// armed: what it says, its text, its link, and the one button that arms it. Presenter: the page holds the form (v-model:form), reads and
-// sends (useBoard).
 import type { BoardArmable, BoardArming, BoardIssueGroup } from "../../utils/boardArming";
 
 const props = defineProps<{ board: string; pull: boolean; groups: BoardIssueGroup[]; armable: BoardArmable | null; reading: boolean; readFailure: string; busy: boolean; error: string }>();
@@ -18,7 +12,6 @@ const shown = computed(() => (props.armable ? boardArmableIssues(props.armable, 
 const statuses = computed(() => (props.armable ? props.armable.statuses : []));
 function setForm(change: Partial<BoardArming>) { form.value = { ...form.value, ...change }; }
 const groupTabs = computed(() => props.groups.map((g) => ({ id: g.id, label: g.connected ? `${g.label} · ${g.repository}` : g.label })));
-/** Another group: the issue chosen in the one before is dropped. */
 const groupTab = computed({ get: () => group.value?.id ?? "", set: (g: string) => { form.value = { ...form.value, group: g, issue: 0, status: null }; } });
 const { t } = useI18n();
 const tongue = useTongue();

@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// Ask the board for a card type: its id (a word), its label, and in words what it is for (its path, when to choose it). The board's
-// steward writes it in the board's file, with the Director if need be; the board takes no card before it has one (ADR 0030).
-// Presenter: the page holds the form (v-model:form) and sends it (useBoard).
 import type { NewBoardType } from "../../utils/boards";
 
 defineProps<{ busy: boolean; error: string }>();

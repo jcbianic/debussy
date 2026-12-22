@@ -14,7 +14,7 @@ test("a drain is said in hours: « ≈ 18 h », « < 1 h » under an hour, « 0 
   assert.equal(boardDrainText(drain(), FR), "≈ 18 h");
   assert.equal(boardDrainText(drain({ seconds: 17.6 * H }), FR), "≈ 18 h");
   assert.equal(boardDrainText(drain({ seconds: H - 1 }), FR), "< 1 h");
-  assert.equal(boardDrainText(drain({ seconds: 0 }), FR), "< 1 h"); // cards are there, and nothing was worked: not « 0 h »
+  assert.equal(boardDrainText(drain({ seconds: 0 }), FR), "< 1 h");
   assert.equal(boardDrainText(drain({ cards: 0, seconds: 0 }), FR), "0 h");
   assert.equal(boardDrainText(drain({ seconds: null }), FR), "—");
 });

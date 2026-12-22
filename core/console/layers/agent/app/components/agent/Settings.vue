@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// The fold of an agent's settings: the harness its sessions run on (`SettingsHarness`: two halves, the switch confirmed in the fold), then the model and the
-// effort, each a group of segments with the line that says where its value comes from. A click emits `edit` with the one field changed
-// (« Default » is the empty value); the page writes the file. While it writes (`busy`) every segment is disabled and the one chosen beats;
-// on a refusal (`failure`) the segment is back on the file's value. A model the list does not hold is a sixth segment, which stays as long
-// as the page is open. An agent on Vibe, with no file or with a file that does not read, has no control: its values and its reason.
 import type { AgentDetail, AgentView } from "../../utils/assignments";
 import SettingsHarness from "./SettingsHarness.vue";
 import { effortSource, handWritten, headCount, modelSource, pressed, type AgentSettings, type Source } from "../../utils/agentSettings.ts";
@@ -17,17 +12,15 @@ const label = useLabel();
 const { t } = useI18n();
 const harness = computed(() => harnessShown(props.agent.harness));
 const vibe = computed(() => props.agent.harness === "vibe");
-// Why no control, when there is none: the agent has no file, or its file does not read (a Vibe agent's reason is its own, below).
+// no control when the agent has no file or its file does not read (a Vibe agent's reason is its own, below)
 const readonly = computed(() => {
   if (!props.agent.declared_by?.length) return t("agent.settings.noFile");
   return props.agent.error ? t("agent.settings.unreadable", { why: props.agent.error }) : "";
 });
 const head = computed(() => headCount(props.settings, props.agent.harness ?? "claude") ?? t("agent.settings.vibeCount"));
 
-// What the page shows pressed: the file's value, or the segment just clicked while it writes.
 const saving = (field: "model" | "effort") => props.fields?.[field]?.state === "saving";
 const shown = (field: "model" | "effort") => (saving(field) ? props.fields![field]!.value : pressed(props.settings)[field]);
-// What a taken value still waits for: its draft published (waiting, under way, or stuck), else only the next sessions.
 const leftOf = (): string => {
   if (props.publication === "pending") return t("agent.settings.status.leftPending");
   if (props.publication === "publishing") return t("agent.settings.status.leftPublishing");
@@ -40,7 +33,7 @@ const status = (field: "model" | "effort") => {
   const text = f.state === "saving" ? t("agent.settings.status.saving") : f.state === "refused" ? t("agent.settings.status.refused", { why: f.why }) : `${t("agent.settings.status.taken")} ${leftOf()}`;
   return { state: f.state, text, icon: { saving: "i-lucide-loader-circle", taken: "i-lucide-check", refused: "i-lucide-triangle-alert" }[f.state] };
 };
-const extra = ref("");   // the model outside the list, kept once seen
+const extra = ref("");
 watch(() => handWritten(props.settings), (id) => { if (id) extra.value = id; }, { immediate: true });
 const choices = (list: readonly { id: string; label: Parameters<typeof label>[0]; hint?: Parameters<typeof label>[0] }[]) => list.map((c) => ({ id: c.id, label: label(c.label), ...(c.hint ? { hint: label(c.hint) } : {}) }));
 const models = computed(() => [...choices(MODELS), ...(extra.value ? [{ id: extra.value, label: modelName(extra.value), hint: extra.value }] : [])]);

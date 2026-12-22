@@ -25,7 +25,7 @@ test("a persona's crowned face and name replace the word; its post's name, Board
   const pill = find("[data-test=board-steward-pill]") as HTMLButtonElement;
   assert.equal(pill.querySelector("[data-test=board-steward-name]")!.textContent, "Ravel");
   assert.equal(pill.querySelector(".steward-pill__face img.persona__face")!.getAttribute("src"), "/api/agents/lead/face");
-  assert.equal(pill.querySelector(".steward-pill__face [data-icon=i-lucide-crown]") !== null, true);   // the crown sits on the face
+  assert.equal(pill.querySelector(".steward-pill__face [data-icon=i-lucide-crown]") !== null, true);
   assert.doesNotMatch(pill.textContent!, /Steward|handler/);
   assert.match(pill.getAttribute("title")!, /Board Steward/);
   pill.click();
@@ -52,7 +52,7 @@ test("its state is one of two words, the same everywhere, in the tooltip too; no
   assert.match(pill.getAttribute("title")!, /· au travail$/);
   const quiet = await mount(StewardPill, { board, steward, persona: ravel, tally: { open: 0, yours: 0 }, presence: "quiet" });
   assert.equal(quiet.find("[data-test=board-steward-presence]")!.textContent, "au repos");
-  const unsaid = await mount(StewardPill, { board, steward, persona: ravel, tally: { open: 0, yours: 0 } });   // an unreadable board: the pill stays, with no state
+  const unsaid = await mount(StewardPill, { board, steward, persona: ravel, tally: { open: 0, yours: 0 } });
   assert.equal(unsaid.find("[data-test=board-steward-presence]"), null);
   assert.equal(unsaid.find("[data-test=board-steward-pill]")!.getAttribute("data-presence"), null);
 });

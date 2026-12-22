@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The Director's discussions about an agent with the instance's steward (« Faire évoluer ▾ › En discuter avec le steward »): one row a thread, in the
-// order the brick gives them, its name (the thread's own, the one the panel's picker says; its title is the tooltip, the same for every thread of an agent) a button that opens it in the steward's panel, its current session and whether it waits for his answer. No
-// place: a discussion is always held with the instance's steward. A presenter.
 import type { AssignmentView } from "../../utils/assignments";
 
 defineProps<{ discussions: AssignmentView[] }>();

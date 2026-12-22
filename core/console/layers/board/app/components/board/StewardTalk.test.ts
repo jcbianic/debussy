@@ -58,6 +58,6 @@ test("a file dropped on the composer is kept as a chip", async () => {
   const e = new Event("drop", { bubbles: true, cancelable: true });
   Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
   find("[data-test=composer]")!.dispatchEvent(e);
-  await settle();   // the clock is the test's: no timer
+  await settle();
   assert.deepEqual(findAll("[data-test=chip]").map((c) => c.textContent?.trim().split(" ")[0]), ["photo.png"]);
 });

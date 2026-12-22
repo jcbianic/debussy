@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The right of the « Depuis une PR » tab (card 442): the pull request read, seen before it is armed: what it says, its branches, its text, then
-// either the refusal arming it would meet (and no button), or the card type (each says the state its card is born in), the text added to
-// the brief, what will happen, and the button that arms it. Presenter: the region reads and arms.
 import { boardPullBirth, boardPullOwedText, boardPullStateOf, boardPullStateText, type BoardPull, type BoardPullEntry } from "../../utils/boardArmPull.ts";
 
 const props = defineProps<{ pull: BoardPull | null; previewing: boolean; types: { id: string; label: string; birth: string }[]; entries: readonly BoardPullEntry[]; states: { id: string; label: string }[]; busy: boolean; error: string }>();
@@ -10,9 +7,7 @@ const state = defineModel<string>("state", { required: true });
 const brief = defineModel<string>("brief", { required: true });
 const { t } = useI18n();
 const tongue = useTongue();
-/** What a card born at the state chosen still owes, as the core says it. */
 const owed = computed(() => { const e = props.entries.find((x) => x.state === state.value); return e ? boardPullOwedText(e, tongue.value) : ""; });
-/** The state it will be born at: the one chosen, else its type's birth. */
 const entered = computed(() => props.entries.find((x) => x.state === state.value)?.label ?? boardPullBirth(props.states, props.types.find((x) => x.id === type.value) ?? { birth: "" }));
 </script>
 

@@ -15,7 +15,7 @@ test("each document is under the kept path that holds it, in the order the agent
   assert.deepEqual(groups.map((g) => [g.owned.path, g.documents.map((d) => d.path)]), [
     ["repo:docs/architecture", ["repo:docs/architecture/adr/1.md", "repo:docs/architecture/a.md"]], ["instance:roadmap", ["instance:roadmap/q1.md"]],
   ]);
-  assert.deepEqual(documentGroups({ owns, documents: [] }).map((g) => g.documents.length), [0, 0]);   // a path with no document is still shown
+  assert.deepEqual(documentGroups({ owns, documents: [] }).map((g) => g.documents.length), [0, 0]);
 });
 
 test("a document is named from the folder it is under, or whole when the kept path is the file", () => {

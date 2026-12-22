@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// A skill read in a dialog (ADR 0066): its head (name, state, source and folder, whole description), its SKILL.md without its head and its files,
-// the Library's page in its foot and the act the page gives it. What it says of the skill comes from the agent's own line (`skill`), never from
-// `detail.skill`, which the gateway reads with no agent and which is stale after a pull. Presenter: the page reads and acts (useAgentSkills).
+// what it says of the skill comes from the agent's own line (`skill`), never from `detail.skill`, which the gateway reads with no agent and which is stale after a pull
 import type { LibrarySkill, SkillDetail } from "../../utils/agentSkills";
 
 defineProps<{ skill: LibrarySkill; detail: SkillDetail | null; readError?: string; error?: string }>();

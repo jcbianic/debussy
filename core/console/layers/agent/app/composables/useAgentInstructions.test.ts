@@ -9,16 +9,16 @@ startEach(import.meta.url);
 const state = (s: string, hash = "", why = "") => ({ state: s, hash, why });
 const at = (text: string, fingerprint: string, commit = state("committed", "abc1234")) => ({ text, fingerprint, commit });
 const GET = "GET /api/agents/lead/instructions";
-const PUT = "PATCH /api/agents/lead";   // the edit of the agent, its instructions alone
+const PUT = "PATCH /api/agents/lead";
 const mount = (refresh = async () => {}) => mountComposable(() => useAgentInstructions(ref("lead"), refresh));
 
 test("an edit reads the file's text and fingerprint when it begins; save is not possible until the text changed", async () => {
   gateway.on(GET, () => at("Tu mènes.", "f1"));
   const { result, unmount } = await mount();
-  assert.equal(await result.save(), false);   // nothing being edited
+  assert.equal(await result.save(), false);
   assert.equal(await result.edit(), true);
   assert.deepEqual([result.editing.value, result.draft.value, result.dirty.value], [true, "Tu mènes.", false]);
-  assert.equal(await result.save(), false);   // unchanged: nothing sent
+  assert.equal(await result.save(), false);
   assert.equal(gateway.to(PUT).length, 0);
   await unmount();
 });
@@ -47,7 +47,6 @@ test("a file that moved is a conflict: the current text is read, the draft kept,
   assert.equal(await result.save(), false);
   assert.deepEqual([result.conflict.value?.fingerprint, result.draft.value, result.editing.value, result.failure.value], ["f2", "Tu tranches.", true, ""]);
   assert.deepEqual(result.gap.value, ["-Tu mènes.", "+Tu mènes bien."]);
-  // restarting takes the new fingerprint and keeps the draft: the next save goes through with it, nothing is overwritten blind
   result.restart();
   assert.deepEqual([result.conflict.value, result.draft.value], [null, "Tu tranches."]);
   gateway.on(PUT, () => ({ agent: { id: "lead" }, instructions: at("Tu tranches.", "f3") }));

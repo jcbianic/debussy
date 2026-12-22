@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The region of a server's page (ADR 0104 D3): it reads the server and the agents' names through useAgentConnector and draws the head (state, agents,
-// calls, last run), « Par agent », « Par jour » and « Par outil » and the definition aside; a server no file defines is a notice and the agents that name it; an unknown name says so.
-// It binds no key.
 import { ago } from "../../../../../app/utils/format.ts";
 import { connectorCalls, connectorState } from "../../utils/agentConnectors.ts";
 

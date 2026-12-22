@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// What the delegations of the agent cost over the window, by agent delegated to: how many, the cost of their trees (what each delegated
-// in its turn is in it, never added twice), the mean and the share of what the agent cost in all, beside what its own sessions cost.
-// The brick computed it all; each agent opens its page.
+// a delegated tree's cost includes what it delegated in turn, never added twice
 import type { AgentCosts } from "../../utils/assignments";
 
 const props = defineProps<{ costs: AgentCosts }>();

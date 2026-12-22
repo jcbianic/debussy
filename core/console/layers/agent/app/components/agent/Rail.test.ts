@@ -18,13 +18,13 @@ const settings: AgentSettings = { model: "opus", model_from: "agent", effort: "h
 test("its persona shows its face, its name and its personality; its permissions, who declares it, its skills and its tools", async () => {
   const { find } = await mount(Rail, { settings, agent: agent({}), face: "/api/agents/lead/face", posts: [] });
   assert.equal(find("[data-test=agent-face]")!.getAttribute("src"), "/api/agents/lead/face");
-  assert.equal(find("[data-test=agent-face]")!.getAttribute("alt"), "Ravel");   // the portrait keeps a text alternative
+  assert.equal(find("[data-test=agent-face]")!.getAttribute("alt"), "Ravel");
   assert.match(find("[data-test=agent-persona]")!.textContent!, /Ravel[\s\S]*Précis, sobre\./);
   const facts = find("[data-test=agent-permissions]")!.textContent!;
   assert.match(facts, /le core \+ l'instance[\s\S]*tdd, pr[\s\S]*tous[\s\S]*WebFetch/);
-  assert.doesNotMatch(facts, /opus|high|Modèle|Effort/);   // the model and the effort are in the Réglages fold
+  assert.doesNotMatch(facts, /opus|high|Modèle|Effort/);
   assert.match(find("[data-test=agent-settings]")!.textContent!, /Claude Code/);
-  assert.match(find("[data-test=agent-rail-settings]")!.textContent!, /Réglages\s*opus · high/);   // the fold's head says what will run
+  assert.match(find("[data-test=agent-rail-settings]")!.textContent!, /Réglages\s*opus · high/);
 });
 
 test("a click in the settings fold is the rail's to say: it emits the change, and the write's state reaches the fold", async () => {
@@ -43,7 +43,7 @@ test("a skill the instance does not hold is marked in the permissions' facts", a
 test("an agent without a persona or a face says so, and its tools when it restricts them", async () => {
   const { find } = await mount(Rail, { settings, agent: agent({ name: "", shown: "lead", face: "", personality: "", declared_by: [], allowed_tools: ["Read"], disallowed_tools: [] }), face: null, posts: [] });
   assert.equal(find("img[data-test=agent-face]"), null);
-  assert.equal(find("[data-test=agent-face]")!.textContent, "L");  // no persona of the day: its initial, as the badge draws it
+  assert.equal(find("[data-test=agent-face]")!.textContent, "L");
   assert.match(find("[data-test=agent-persona]")!.textContent!, /Aucun persona/);
   assert.match(find("[data-test=agent-permissions]")!.textContent!, /personne[\s\S]*Read[\s\S]*aucun/);
 });
@@ -68,7 +68,7 @@ test("the posts it holds, each where it is, without a post, none", async () => {
   const post: AgentPost = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Handler des tickets", function: "handler", requests: "" };
   const { find } = await mount(Rail, { settings, agent: agent({}), face: null, posts: [post] });
   assert.match(find("[data-test=agent-posts]")!.textContent!, /Handler des tickets[\s\S]*Le ticket 7/);
-  assert.doesNotMatch(find("[data-test=agent-posts]")!.textContent!, /handler/);   // the word is not written, the label is
+  assert.doesNotMatch(find("[data-test=agent-posts]")!.textContent!, /handler/);
   const idle = await mount(Rail, { settings, agent: agent({}), face: null, posts: [] });
   assert.match(idle.find("[data-test=agent-posts]")!.textContent!, /Aucun poste : il ne reçoit que des délégations/);
 });

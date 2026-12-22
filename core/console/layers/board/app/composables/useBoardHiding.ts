@@ -1,6 +1,4 @@
-// A board put out of the Director's sidebar, or back in it, from the page of the boards (card 287): the act, then the list read again under
-// both keys that show it, `boards:` (the sidebar's, which nothing searches) and `boards:<q>` (the page's, when it searches), so that the bar
-// follows at once instead of waiting for the next tick. Nothing reloads.
+// after the act the list is read again under both keys that show it, `boards:` (the sidebar's) and `boards:<q>` (the page's, when it searches), so that the bar follows at once
 export function useBoardHiding(query: Ref<string>) {
   const api = useBoardsApi();
   const acting = useAct();

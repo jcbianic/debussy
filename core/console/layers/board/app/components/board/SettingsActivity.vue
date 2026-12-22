@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The section Activité: how the board weighs its cards' activity: what comes first when a card awaits the Director and its handler failed (`first`), and after how long a card
-// that awaits the Director is late (`late`, 0: never), each as the view says it, with the line the file writes it on or « par défaut ». Presenter.
 import type { BoardView } from "../../utils/boards";
 import { tk } from "../../../../../app/utils/i18n.ts";
 

@@ -1,11 +1,8 @@
-// What an agent's costs say on its Coûts tab (ADR 0104, D5): the three figures and the chart of its sessions, one point each. The brick
-// computed every number (`AgentCosts`); this words them and scales the chart, and judges nothing. Pure.
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { dayTime, usd } from "../../../../app/utils/format.ts";
 import { usualBounds, usualDomain, usualInsufficient } from "../../../../app/utils/usualRange.ts";
 import type { AgentCosts } from "./assignments.ts";
 
-/** The three figures: what the agent cost in all (its own sessions and its delegations) with its sessions, the median of a session, and the share of the delegations. */
 export function agentCostFigures(c: AgentCosts, { t }: Tongue): { key: string; value: string; label: string }[] {
   const total = c.own_usd + c.delegated_usd;
   return [

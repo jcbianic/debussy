@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The form of a new board: its name (the only field required; the system emits its id, which names its file, ADR 0076), what it must do,
-// in words, and, folded, its repository (the instance's Product by default) and the path of its clone (Debussy's by default). Its Board
-// Steward is born and writes its file in the instance's repository from there. Presenter: the page holds the form (v-model:form) and
-// sends it (useBoardCreation).
 import type { NewBoard } from "../../utils/boards";
 
 defineProps<{ busy: boolean; error: string; ready: boolean }>();

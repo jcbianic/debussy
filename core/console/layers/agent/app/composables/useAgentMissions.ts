@@ -1,7 +1,4 @@
-// The missions of an agent, its default tab: the page the address says (`?page=`, `?size=`), read when the tab is shown (on the server too, as it
-// is the one an address without `?view=` shows), never on a tick. A page read is not read again: leaving the tab and coming back to the same
-// page shows what was read; another page, or `reload`, reads again (at once if the tab is shown, else when it next is). A page beyond the last
-// is brought back to it. With `version` (a ref, even of none), only the missions born of that version of the agent, read under a key of their own.
+// read when the tab is shown (on the server too: it is what an address without `?view=` shows), never on a tick
 import type { AgentAssignments } from "../utils/assignments";
 
 export function useAgentMissions(id: Ref<string>, shown: Ref<boolean>, version?: Ref<number | null>) {
@@ -27,7 +24,6 @@ export function useAgentMissions(id: Ref<string>, shown: Ref<boolean>, version?:
     stale = true;
     if (shown.value) await asyncData.refresh();
   }
-  /** To await in `<script setup>`: the first read is done on the server when the tab is the one the address shows. */
   const ready = asyncData.then(() => undefined);
   return { ready, data: asyncData.data, error: asyncData.error, at, bounds, show: list.show, resize: list.resize, reload };
 }

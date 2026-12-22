@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The banner above both modes: how the board's file stands (reads, edited by hand, invalid, missing), since when its active definition holds, and, while a draft waits, that the view shows the active definition, not it (the way to save it, or to go back to the file), and, if the file changed under it, that saving would overwrite that change (the way to take the file back). Presenter.
 import type { BoardFamilyAlert, BoardHealth } from "../../utils/boardSettings";
 
 const props = defineProps<{ health: BoardHealth; updated: string; busy: boolean; tally?: { families: number; set: number; default: number }; alerts?: BoardFamilyAlert[] }>();

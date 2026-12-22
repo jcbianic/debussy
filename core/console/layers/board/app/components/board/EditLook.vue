@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Change a board's own words: its name, its description, its icon and its colour, among those the brick serves. Presenter: the page
-// holds the form (v-model:form) and sends it (useBoard); the file's other words are not here.
 import type { BoardLook } from "../../utils/boards";
 
 defineProps<{ busy: boolean; error: string; icons: readonly string[]; colors: readonly string[] }>();

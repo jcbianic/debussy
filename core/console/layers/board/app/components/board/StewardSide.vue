@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The column beside a steward's conversation: its conversations (BoardTalks: a new one to begin, the archived ones when asked, a live one closed from its row) and, when the board
-// has an evolution to ask, the open requests (BoardStewardEvolutions). Presenter: the panel chooses.
 import type { BoardConversation } from "../../utils/boardTeam";
 
 defineProps<{

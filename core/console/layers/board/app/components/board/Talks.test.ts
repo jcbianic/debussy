@@ -20,7 +20,7 @@ test("a conversation is a row: its title, its name in small, its status, what wa
   assert.match(first!.textContent!, /\+2/);
   assert.match(first!.textContent!, /\$1\.50/);
   assert.equal(first!.getAttribute("aria-current"), "true");
-  assert.equal(second!.querySelector(".board-talks__title")!.textContent, "Steward du board Le flux");   // untitled: the default title
+  assert.equal(second!.querySelector(".board-talks__title")!.textContent, "Steward du board Le flux");
   assert.equal(second!.getAttribute("aria-current"), null);
 });
 

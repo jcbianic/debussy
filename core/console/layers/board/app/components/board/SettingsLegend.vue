@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The legend of the tiles' statuses: the ones the page wears, each said once in words, beside its pastille, in a fixed order. Presenter.
 import type { BoardFamilyStatus } from "../../utils/boardSettings";
 
 const props = defineProps<{ statuses: readonly BoardFamilyStatus[] }>();

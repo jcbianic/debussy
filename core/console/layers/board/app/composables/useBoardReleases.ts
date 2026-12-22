@@ -1,9 +1,7 @@
-// The release of each delivered card of a board, for the release lens of its Delivered tab (ADR 0111, T4): read outside the ledger (GitHub, then git on the clone),
-// so it is read only once the lens is wanted (`wanted`: the filter opened, or the axis, or a `release=` in the address), kept a few minutes, and never read again when the ledger
-// moves. Without an answer (`failure`, or `answered: false` in what it says) the delivered view stays whole.
+// read outside the ledger (GitHub, then git on the clone): only once the lens is wanted (`wanted`), kept a few minutes
 import type { BoardReleases } from "../utils/boardDelivered";
 
-const EVERY = 5 * 60_000;   // while the lens stays open: a tag appears on a nightly's pace
+const EVERY = 5 * 60_000;
 
 export function useBoardReleases(id: MaybeRefOrGetter<string>, wanted: () => boolean) {
   const api = useBoardsApi();

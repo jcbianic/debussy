@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { modeStep, type Mode } from "../../utils/agentConnectors.ts";
-// The region of an agent's Connectors tab (ADR 0104 D3): it reads the agent's connectors (the page's own key) and the catalogue through useAgentConnectors,
-// draws them, and acts through it: attach, detach, the strict dialog of an agent with no key, and the steps the mode control opens (`modeStep`: the dialog, or a banner whose confirmation writes). It binds no key.
 const props = defineProps<{ agent: string; now: number }>();
 const view = useAgentConnectors(() => props.agent);
 const asking = computed({ get: () => view.strict.value !== null, set: (open) => { if (!open) view.cancelStrict(); } });

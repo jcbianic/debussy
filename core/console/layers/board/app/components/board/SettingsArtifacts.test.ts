@@ -59,7 +59,7 @@ test("533:C9 a long description has its button, a missing one is said", async ()
 test("533:C9 the line chip reads the artifact's rank in the file, not its position in the served table", async () => {
   const { findAll, emitted } = await mounted();
   const chips = findAll("[data-test=board-artifacts-feature] tbody tr[data-test]").map((r) => text(r.querySelector(".board-reveal")!));
-  assert.deepEqual(chips, ["L26", "L31", "L40", "L20"]);   // served: spec, plan, demo, shots
+  assert.deepEqual(chips, ["L26", "L31", "L40", "L20"]);
   (findAll("[data-test=board-artifact-feature-shots] [data-test=board-setting-reveal]")[0] as HTMLElement).click();
   assert.deepEqual(emitted.reveal, [[20]]);
 });

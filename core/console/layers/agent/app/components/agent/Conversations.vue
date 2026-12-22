@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The conversations of the Director with an agent, all of them: those held elsewhere, at the place of a brick above, and those he holds with it
-// at the instance (ADR 0050, the « Converser » button's panel). Each says its place (`places`: what the brick gives each owner; « instance » for
-// his own), leads to its current session and says when it waits for his answer. A presenter.
 import type { AssignmentView } from "../../utils/assignments";
 
 defineProps<{ conversations: AssignmentView[]; places: Record<string, string> }>();

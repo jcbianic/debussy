@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// How many runs it takes the agent to solve a task: the runs of a whole assignment, from its first message to its end, over the
-// assignments resolved (mean, median, a bar per number of runs); those that ended otherwise and those under way are counted apart.
 import type { AgentCosts } from "../../utils/assignments";
 
 const props = defineProps<{ costs: AgentCosts }>();

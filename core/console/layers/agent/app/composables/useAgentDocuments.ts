@@ -1,6 +1,4 @@
-// The documents an agent keeps (`owns`, ADR 0068), from its page: the paths and the Markdown files under them, read on demand while its
-// tab is shown (files are read, never polled), the document open, and the Director's edit written straight in its file. A refusal of the
-// brick stays in `failure`. The question to the agent goes through the conversation (useAgentConversation, `tell(id, about)`).
+// read on demand while its tab is shown (files, never polled); the Director's edit is written straight in its file
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
 
 export function useAgentDocuments(id: Ref<string>, shown: Ref<boolean>) {
@@ -14,18 +12,15 @@ export function useAgentDocuments(id: Ref<string>, shown: Ref<boolean>) {
   );
   held.data = reading.data as Ref<DocumentList | null | undefined>;
   const doc = ref<DocumentRead | null>(null);
-  const { editing, draft, begin, stop } = useAgentDraft();   // the edit state, shared with the instructions
+  const { editing, draft, begin, stop } = useAgentDraft();
 
-  /** Reads a document, or closes the one open (an empty path). */
   async function open(path: string): Promise<boolean> {
     stop();
     doc.value = null;
     if (!path) return true;
     return run(async () => { doc.value = await api.document(id.value, path); });
   }
-  /** Begins an edit of the open document, or drops it. */
   const edit = (on: boolean) => { if (on && doc.value) begin(doc.value.text); else stop(); };
-  /** Writes the draft in the document's file; true when it went through. */
   async function save(): Promise<boolean> {
     const open_ = doc.value;
     if (!open_ || !editing.value) return false;

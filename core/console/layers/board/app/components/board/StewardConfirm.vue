@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The confirmation a steward's menu opens over its panel: relieving (a reason required, the keeper to relieve when a task steward has several,
-// what its new session is told), suspending (what the post holds back from then on) or resuming (the notices that leave at once). It sends nothing:
-// it emits `confirm`; the brick's refusal is shown in its own words, and what was typed stays. Presenter: the page holds the reason and the act.
 import type { BoardKeeper, BoardStewardState } from "../../utils/boardStewards";
 
 const props = defineProps<{ kind: "" | "relieve" | "suspend" | "resume"; entry: BoardStewardState; stateLabel: string; clock: () => number; busy: boolean; failure: string }>();
