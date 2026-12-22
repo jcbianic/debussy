@@ -1607,11 +1607,12 @@ class FollowedCard(View):
 
 class WaitedCard(View):
     """A card another waits for (card 641): its number, the label of the state it is at, and its `tone`: `director` (it waits for the
-    Director), `working`, `blocked` (it waits for cards too) or `failed` (closed or archived: it will not arrive)."""
+    Director), `working` (it runs), `blocked` (it waits for
+    cards too), `idle` (at a stop, frozen, failed: nobody works on it) or `failed` (closed or archived: it will not arrive)."""
 
     id: int
     state: str
-    tone: Literal["director", "working", "blocked", "failed"]
+    tone: Literal["director", "working", "blocked", "failed", "idle"]
 
 
 class UnblockedCard(View):
