@@ -39,6 +39,7 @@ from debussy.card.views import (
     CardsOnBoard,
     CardSplit,
     CardView,
+    FollowedCard,
     PlacedCard,
     SplitGroup,
     StateLineView,
@@ -563,7 +564,8 @@ class Reading:
         drawn = self._splits_to_draw(boards, cycles, found, ended if not live else {}, query, only)
         every = {b: None if query or only is not None else [c for c in found[b] if c.state not in ended[b]] for b in boards}
         reads = self.activities([_Slice(b, cycles[b], [*found[b], *drawn[b].beyond], every[b]) for b in boards], whole=True)
-        placed = self._placed([_Part(b, cycles[b], found[b], r) for b, r in zip(boards, reads, strict=True)], receipts)
+        parts = [_Part(b, cycles[b], found[b], r) for b, r in zip(boards, reads, strict=True)]
+        placed = self._placed(parts, receipts, {} if live else self._follows(parts))
         shown: dict[str, CardsOnBoard] = {}
         for b, read in zip(boards, reads, strict=True):
             shown[b] = self._on_board(
@@ -737,7 +739,41 @@ class Reading:
         done, total, waiting = d.split_counts((x.outcome, x.word) for x in cards)
         return CardSplit(parent=mother.id, title=mother.title, cards=cards, done=done, total=total, waiting=waiting)
 
-    def _placed(self, parts: Sequence[_Part], receipts: bool = False) -> dict[int, PlacedCard]:
+    def _follows(self, parts: Sequence[_Part]) -> dict[int, builtins.list[FollowedCard]]:
+        """What each card in progress among `parts` still follows (`model.still_followed`), in its board's words: one read of the
+        subscriptions, and the cycle of each other board a followed card sits on, once. A board that does not read says its states' ids."""
+        at_work = {c.id: p.board for p in parts for c in p.found if not p.cycles.cards.outcome(c.state)}
+        with self._lock:
+            followed = self._store.following(at_work)
+        if not followed:
+            return {}
+        cycles: dict[str, Cycles] = {p.board: p.cycles for p in parts}
+        for b in {c.board for cards in followed.values() for c in cards if c.board} - cycles.keys():
+            with contextlib.suppress(DomainError):
+                cycles[b] = self._cycle_for(b)
+        states = {b: {s.id: (rank, s.label) for rank, s in enumerate(y.cards.states)} for b, y in cycles.items()}
+        names = self.board_names(c.board for cards in followed.values() for c in cards)
+        shown = {}
+        for follower, cards in followed.items():
+            kept = d.still_followed(
+                (c, cycles[c.board].cards.outcome(c.state) if c.board in cycles else "", states.get(c.board, {}).get(c.state, (0, ""))[0])
+                for c in cards
+            )
+            shown[follower] = [
+                FollowedCard(
+                    id=c.id,
+                    title=c.title,
+                    state=states.get(c.board, {}).get(c.state, (0, c.state))[1],
+                    board_name="" if c.board == at_work[follower] else names.get(c.board, ""),
+                    lost=lost,
+                )
+                for c, lost in kept
+            ]
+        return shown
+
+    def _placed(
+        self, parts: Sequence[_Part], receipts: bool = False, follows: Mapping[int, builtins.list[FollowedCard]] | None = None
+    ) -> dict[int, PlacedCard]:
         """The cards found on each board of `parts`, each placed with what it is doing now (its activity, read: the one reading of it),
         what it awaits and where it may go, read from the ledger alone, for every board at once. `receipts`: also where the answers told
         to whoever asked stand (`_receipts`), which reads the agents and the sessions."""
@@ -769,6 +805,7 @@ class Reading:
                 answered=answered.get(c.id, []),
                 outcome=p.cycles.cards.outcome(c.state),
                 out=self._out(c, p.cycles, measured.get(d.owner(c.id)), p.read.activity[c.id].cost_usd, now, ends),
+                follows=(follows or {}).get(c.id, []),
             )
             for c, p in everyone
         }

@@ -1582,10 +1582,22 @@ class AnswerReceipt(View):
     until: str = ""
 
 
+class FollowedCard(View):
+    """A card that the card of a tile follows and still counts (card 640): its state in its own board's words (the state's id when that
+    board does not read), that board's name when it is not the follower's, and `lost` when it ended without success."""
+
+    id: int
+    title: str
+    state: str
+    board_name: str = ""
+    lost: Literal["", "failed", "archived"] = ""
+
+
 class PlacedCard(View):
     """A card on its board, the decisions it awaits, the lines of its journal that wait for an answer the Director may write (`waiting`: those, and no other, that
     make it `asks`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
-    opening the card)."""
+    opening the card). `follows`: the cards it follows that have not ended with success, the one its tile names first; empty once it has
+    finished itself."""
 
     card: CardView
     title_provisional: bool = False
@@ -1596,6 +1608,7 @@ class PlacedCard(View):
     answered: list[AnswerReceipt] = []  # the answers told to whoever asked, not yet shown for long enough after their resumption
     outcome: str = ""
     out: int = 0
+    follows: list[FollowedCard] = []
 
 
 class AwaitingCard(View):

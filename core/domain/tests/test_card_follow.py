@@ -232,3 +232,152 @@ def test_a_message_the_pause_refused_is_told_by_the_next_sweep_once(pair_of):
     pair_of.sweep()
     (text,) = said(pair_of, b)
     assert " de framing à build " in text
+
+
+# ── what the tile says of the cards it follows (card 640) ──────────────────────────
+
+SHOWN = """
+[board]
+name = "Suivi"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+label = "Cadrage"
+
+[[states]]
+id = "build"
+label = "Construction"
+
+[[states]]
+id = "done"
+label = "Livrée"
+end = "success"
+
+[[states]]
+id = "closed"
+label = "Fermée"
+end = "failure"
+"""
+
+
+@pytest.fixture
+def shelf(world):
+    world.define(PLAIN, SHOWN)
+    world.define("marketing", SHOWN.replace('name = "Suivi"', 'name = "Marketing"').replace('"Construction"', '"Relecture"'))
+    return world
+
+
+def follows(w, card, board=PLAIN):
+    """What the board's page says `card` follows, as (card, state, board, lost)."""
+    on = w.cards.reads.on_board(board)
+    placed = [p for col in on.columns for s in col.states for p in s.cards] + on.strays
+    (mine,) = [p for p in placed if p.card.id == card]
+    return [(f.id, f.state, f.board_name, f.lost) for f in mine.follows]
+
+
+def following(w, card, *others):
+    for other in others:
+        w.cards.set(str(card), Change.following(str(other)))
+
+
+def to(w, card, state):
+    w.cards.set(str(card), Change.to_state(state))
+
+
+@pytest.mark.proves("640:C1", "640:C2", "640:C3")
+def test_the_board_says_the_card_a_card_follows_and_the_state_it_is_at(shelf):
+    a, b = new(shelf), new(shelf)
+    following(shelf, b, a)
+    assert follows(shelf, b) == [(a, "Cadrage", "", "")] and follows(shelf, a) == []
+    to(shelf, a, "build")
+    assert follows(shelf, b) == [(a, "Construction", "", "")]
+    shelf.cards.set(str(b), Change.following(str(a), on=False))
+    assert follows(shelf, b) == []
+
+
+@pytest.mark.proves("640:C4")
+def test_a_card_followed_on_another_board_is_said_in_that_board_s_words(shelf):
+    a, b = new(shelf, "marketing"), new(shelf)
+    to(shelf, a, "build")
+    following(shelf, b, a)
+    assert follows(shelf, b) == [(a, "Relecture", "Marketing", "")]
+
+
+@pytest.mark.proves("640:C5")
+def test_the_lost_cards_come_first_then_the_least_advanced_then_the_lowest_number(shelf):
+    late, early, early_too, gone, me = (new(shelf) for _ in range(5))
+    to(shelf, late, "build")
+    to(shelf, gone, "closed")
+    following(shelf, me, late, early_too, early, gone)
+    assert [f[0] for f in follows(shelf, me)] == [gone, early, early_too, late]
+
+
+@pytest.mark.proves("640:C6")
+def test_a_card_done_with_success_leaves_the_line_one_closed_or_archived_before_its_end_stays(shelf):
+    done, closed, shelved, delivered_then_shelved, closed_then_shelved, me = (new(shelf) for _ in range(6))
+    to(shelf, done, "done")
+    to(shelf, closed, "closed")
+    to(shelf, delivered_then_shelved, "done")
+    to(shelf, closed_then_shelved, "closed")
+    following(shelf, me, done, closed, shelved, delivered_then_shelved, closed_then_shelved)
+    for card in (shelved, delivered_then_shelved, closed_then_shelved):
+        shelf.cards.set(str(card), Change.archived())
+    assert follows(shelf, me) == [
+        (shelved, "Cadrage", "", "archived"),
+        (closed, "Fermée", "", "failed"),
+        (closed_then_shelved, "Fermée", "", "failed"),
+    ]
+
+
+def test_a_card_that_has_finished_says_nothing_of_what_it_follows(shelf):
+    a, b = new(shelf), new(shelf)
+    following(shelf, b, a)
+    to(shelf, b, "done")
+    assert follows(shelf, b) == []
+
+
+def test_a_followed_card_on_a_board_that_does_not_read_is_said_by_its_state_s_id(shelf, monkeypatch):
+    a, b = new(shelf, "marketing"), new(shelf)
+    following(shelf, b, a)
+    read = shelf.cards._reading._cycle_for
+
+    def unreadable(board):
+        if board == "marketing":
+            raise DomainError(Kind.INVALID, "BROKEN", "illisible")
+        return read(board)
+
+    monkeypatch.setattr(shelf.cards._reading, "_cycle_for", unreadable)
+    assert follows(shelf, b) == [(a, "framing", "Marketing", "")]
+
+
+@pytest.mark.proves("640:C8")
+def test_the_board_is_read_on_as_many_statements_for_ten_followers_as_for_one(world):
+    def statements(n: int) -> int:
+        w = type(world)()
+        w.define(PLAIN, SHOWN)
+        a = new(w)
+        for _ in range(n):
+            following(w, new(w), a)
+        for _ in range(10 - n):
+            new(w)
+        with w.ledger.metered() as took:
+            w.cards.reads.on_board(PLAIN)
+        w.close()
+        return int(took.statements)
+
+    assert statements(1) == statements(10)
+
+
+def test_what_reads_the_cards_in_progress_alone_reads_no_subscription(shelf, monkeypatch):
+    a, b = new(shelf), new(shelf)
+    following(shelf, b, a)
+
+    def read(*args, **kwargs):
+        raise AssertionError("the subscriptions were read")
+
+    monkeypatch.setattr(shelf.cards._store, "following", read, raising=False)
+    shelf.cards.reads.lines()
