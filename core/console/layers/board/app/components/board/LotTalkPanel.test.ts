@@ -76,8 +76,65 @@ test("637:C7 with no post, the panel says how to declare one and leads to the co
   assert.equal(find("[data-test=lot-talk-nopost] a")!.getAttribute("href"), "/instance/boards/flux");
 });
 
-test("637 the panel holds the focus itself: a click on its head then `]` leaves Escape within reach", async () => {
+// The focus starts where the Director left it, on the lot's button outside the panel; Escape is pressed where the focus then is.
+const fromButton = async (more: Record<string, unknown>) => {
+  const button = document.createElement("button");
+  document.body.append(button);
+  button.focus();
+  const m = await panel(more);
+  const inside = () => !!m.find("[data-test=lot-panel]")?.contains(document.activeElement);
+  return { ...m, inside, done: () => button.remove() };
+};
+
+test("637 a lot with no field (landed, or no post) takes the focus on opening, so Escape closes it", async () => {
+  for (const [steward, landed] of [["satie", true], ["", false]] as const) {
+    serve(steward, [{ name: "a", goal: "", state: landed ? "landed" : "open", cards: 0 }]);
+    const { open, inside, done, unmount } = await fromButton({ landed });
+    assert.ok(inside(), `focus in the panel (steward « ${steward} », landed ${landed})`);
+    escape(document.activeElement!);
+    assert.equal(open.value, false);
+    unmount();
+    done();
+  }
+});
+
+test("637 a step with the focus on a control of the conversation keeps the focus in the panel, so Escape still closes it", async () => {
+  serve("satie", [{ name: "a", goal: "", state: "landed", cards: 0 }, { name: "b", goal: "", state: "open", cards: 0 }]);
+  const { find, open, lot, inside, done } = await fromButton({ landed: true, autofocus: false });
+  (find("[data-test=lot-talk-reopen]") as HTMLButtonElement).focus();
+  lot.value = "b";
+  await settle();
+  assert.ok(inside());
+  escape(document.activeElement!);
+  assert.equal(open.value, false);
+  done();
+});
+
+test("637 Reopen, which removes the button that had the focus, leaves it in the panel", async () => {
+  serve("satie", [{ name: "a", goal: "", state: "landed", cards: 0 }]);
+  const landed = ref(true);
+  const open = ref(true);
+  const host = defineComponent({ render: () => h(LotTalkPanel, { open: open.value, "onUpdate:open": (v: boolean) => (open.value = v), board: "flux", name: "a", landed: landed.value, docked: true }) });
+  const { find } = await mount(host);
+  await settle();
+  const reopen = find("[data-test=lot-talk-reopen]") as HTMLButtonElement;
+  reopen.focus();
+  reopen.click();
+  await settle();
+  landed.value = false;   // the page's read of the board says so
+  await settle();
+  assert.ok(find("[data-test=lot-panel]")!.contains(document.activeElement));
+  escape(document.activeElement!);
+  assert.equal(open.value, false);
+});
+
+test("637 the field asks for the focus once: after it has had it, a field drawn again does not take it back", async () => {
   serve();
-  const { find } = await panel();
-  assert.equal(find("[data-test=lot-panel]")!.getAttribute("tabindex"), "-1");
+  const { find, lot } = await panel();
+  area(find).focus();
+  await settle();
+  assert.equal(area(find).hasAttribute("autofocus"), false);
+  lot.value = "b";   // another lot, clicked: it asks again
+  await settle();
+  assert.equal(area(find).hasAttribute("autofocus"), true);
 });

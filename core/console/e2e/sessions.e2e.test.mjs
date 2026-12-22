@@ -9656,12 +9656,12 @@ test("637: a lot's steward is talked to from the board, by chip and by lane, and
     await page.locator("[data-test=lot-talk] [data-test=chat]").getByText("Prépare ce lot.").first().waitFor();
 
     // By lanes: opened, walked with `]`, closed with Escape, the folds and the scroll as they were.
-    await page.goto(`${BASE}/boards/${board}`);
+    await page.goto(`${BASE}/boards/${board}?q=carte`);   // a filter set: it stays
     await hydrated();
     await page.locator("[data-test=board-by-lot]").click();
     await button("Lot A").waitFor();
     assert.equal(await page.locator("[data-test=board-lotstrip] [data-test=talk-button]").count(), 0);
-    const state = () => page.evaluate(() => JSON.stringify({ folds: [...document.querySelectorAll("[data-test=lane-fold]")].map((b) => b.getAttribute("aria-expanded")), x: window.scrollX, y: window.scrollY, url: location.href }));
+    const state = () => page.evaluate(() => JSON.stringify({ folds: [...document.querySelectorAll("[data-test=lane-fold]")].map((b) => b.getAttribute("aria-expanded")), x: window.scrollX, y: window.scrollY, columns: document.querySelector(".columns")?.scrollLeft, url: location.href }));
     const before = await state();
     await button("Lot A").click();
     await field.waitFor();
@@ -9692,6 +9692,23 @@ test("637: a lot's steward is talked to from the board, by chip and by lane, and
     await page.getByRole("menu").waitFor({ state: "detached" });
     await atRest();
     assert.equal(await panel.count(), 1, "Escape closed the menu and the panel with it");
+
+    // A landed lot has no field: the panel takes the focus, and keeps it through Reopen.
+    assert.equal(debussy("board", "lot", "--id", board, "--name", "Lot A", "--landed").status, 0);
+    for (const reopen of [false, true]) {
+      await page.goto(`${BASE}/boards/${board}`);
+      await hydrated();
+      await button("Lot A").click();
+      await panel.locator("[data-test=lot-talk-landed]").waitFor();
+      if (reopen) {
+        await panel.locator("[data-test=lot-talk-reopen]").click();
+        await field.waitFor();
+        await atRest();
+      }
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "detached" });
+      assert.equal(await focused(), "Parler au steward du lot Lot A");
+    }
 
     // On a phone, a drawer over the board.
     await page.setViewportSize({ width: 390, height: 844 });

@@ -98,6 +98,7 @@ const answering = useBoardAnswer(() => b.refresh());
 const talk = useBoardSteward(data, b.refresh);
 const narrow = useAside().narrow;
 // The conversation of a lot's steward beside the board (card 637), from a lane's head or a chip of the strip.
+// While its panel is docked, the page `needs` an infinite width: folding the navigation widens the page, which would else unfold the rail again.
 const lotTalk = useBoardLotPanel(() => data.value?.board.lots ?? []);
 const talkingLot = computed(() => data.value?.board.lots.find((l) => l.name === lotTalk.lot.value));
 const evolving = talk.evolution;
