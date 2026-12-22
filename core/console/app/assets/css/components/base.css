@@ -474,8 +474,8 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .cardtile__cell[data-kind="relaunch"] { background: color-mix(in oklab, var(--sk-accent) 13%, transparent); color: var(--sk-accent); }
 
 .cardtile[data-folded] { container-type: inline-size; contain-intrinsic-size: auto 36px; padding: 4px 4px 4px 10px; }
-/* The signals give way (they wrap) before « Déplier » leaves the tile. */
-.cardtile__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto; align-items: center; gap: 8px; }
+/* The signals give way (they wrap) before « Déplier » leaves the tile; a sliver of the title stays, a way to its page. */
+.cardtile__row { display: grid; grid-template-columns: minmax(2ch, 1fr) minmax(0, auto) auto; align-items: center; gap: 8px; }
 .cardtile__row .cardtile__title { display: block; overflow: hidden; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
 .cardtile[data-folded]:is([data-activity="asks"], [data-activity="awaits"]) .cardtile__title { font-weight: 700; }
 .cardtile__signals { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; align-items: center; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
