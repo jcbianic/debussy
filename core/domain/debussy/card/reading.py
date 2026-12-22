@@ -362,23 +362,16 @@ class Reading:
             )
         return found
 
-    def _lined(
-        self, slices: Sequence[_Slice], lines_of: Sequence[Mapping[int, CardEntry]]
-    ) -> tuple[dict[int, str], dict[int, builtins.list[int]]]:
-        """What the lines of the states of every board of a read whole need of the ledger, in one read each, whatever the boards: when each
-        card at a state with a limit or a pause was last resumed, and the cards born of the splits of the cards of those boards."""
+    def _lined(self, slices: Sequence[_Slice], lines_of: Sequence[Mapping[int, CardEntry]]) -> dict[int, str]:
+        """What the lines of the states of every board of a read whole need of the ledger, in one read, whatever the boards: when each
+        card at a state with a limit or a pause was last resumed."""
         held: builtins.list[CardEntry] = []
-        wanted: builtins.list[int] = []
         for x, line in zip(slices, lines_of, strict=True):
             if x.cycles is None:
                 continue
             capacities, pauses = self._boards.state_capacity(x.board), self._boards.state_pause(x.board)
-            if capacities or pauses:
-                wanted += line
-                held += [c for c in line.values() if c.state in capacities or c.state in pauses]
-        with self._lock:
-            mothers = self._store.children(wanted) if wanted else {}
-        return (self._pass.resumptions(held) if held else {}), mothers
+            held += [c for c in line.values() if c.state in capacities or c.state in pauses]
+        return self._pass.resumptions(held) if held else {}
 
     def _queues(
         self,
@@ -389,7 +382,7 @@ class Reading:
         reach: Mapping[str, Any],
         aside: Mapping[int, tuple[str, str]],
         whole: bool,
-        lined: tuple[Mapping[int, str], Mapping[int, builtins.list[int]]] | None = None,
+        lined: Mapping[int, str] | None = None,
     ) -> tuple[d.Turns | None, dict[str, d.StateLine] | None, dict[int, int], dict[int, bool]]:
         """The board's turns and the lines of its states, counted on its `population`, and where each of `cards` stands in them: its rank
         (the board's queue, else its state's line) and whether its state's pause holds it. `reach` has the work of `cards`, and of the
@@ -418,14 +411,10 @@ class Reading:
         if not whole and all(turn.values()):
             return turns, None, turn, paused
         capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
-        if lined is not None:
-            resumed, every = lined
-            mothers = {c.id: every[c.id] for c in population if c.id in every} if capacities or pauses else {}
-        else:
+        resumed = lined
+        if resumed is None:
             resumed = self._pass.resumptions([c for c in population if c.state in capacities or c.state in pauses])
-            with self._lock:
-                mothers = self._store.children(c.id for c in population) if capacities or pauses else {}
-        lines = self._pass.lines(capacities, pauses, population, aside, resumed, mothers)
+        lines = self._pass.lines(capacities, pauses, population, aside, resumed)
         for c in cards:
             if c.id in live and not turn[c.id] and c.id not in aside and c.state in lines:
                 turn[c.id] = lines[c.state].rank(c.id)

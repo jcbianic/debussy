@@ -2,6 +2,7 @@
 
 **Statut** : accepté (2026-11-19), carte 37 « Regrouper visuellement des cartes ». Réponses du Directeur au questionnaire de cadrage
 (Q1 à Q7) ; la décision Q3 (découpage avant le Go) écarte l'avis de l'architecte.
+L'amendement de la carte 573 (la mère bornée par ses sous-cartes) est **remplacé par** l'ADR 0125 (2026-12-22).
 
 ## Le problème
 
@@ -55,7 +56,7 @@ et la marque `stalled` de la tuile. Les sous-cartes restent surveillées, et `si
 sous-carte reste bloquée n'est plus signalée ; la sous-carte, elle, l'est.
 
 **Options écartées.**
-- La mère qui suit la colonne de ses sous-cartes : elle sauterait la validation (ADR 0065) ; la règle de fin reste « toutes à un état de fin ». *Renversé par la carte 573 : voir son amendement.*
+- La mère qui suit la colonne de ses sous-cartes : elle sauterait la validation (ADR 0065) ; la règle de fin reste « toutes à un état de fin ». *Renversé par la carte 573, puis rétabli par l'ADR 0125.*
 - La consigne seule : la 146 montre qu'elle n'est pas tenue.
 - Un genre `retyped` au journal : un second mot pour l'événement que la ligne `type` dit déjà.
 - La mère qui passe par `build` : elle prendrait une place de la capacité de `build`.
@@ -104,6 +105,8 @@ que son `from` lui laisse atteindre **en un pas**. Une accessibilité dans le gr
 - **`card split`** refuse sinon (`NO_REUNION`, REFUSED), avant toute écriture : aucune sous-carte, aucune ligne `type`.
 
 ## Amendement du 2026-12-18 (carte 573) : la mère est bornée par ses sous-cartes
+
+*Remplacé par l'ADR 0125 : la mère reste où son handler la met. Ce qui suit est l'histoire.*
 
 **Le constat.** Une mère reste en Cadrage ou en « En attente du Go » pendant que ses sous-cartes construisent, puis ne bouge qu'à la fin de la dernière.
 Le board lit un sujet « pas encore lancé » alors que ses pièces sont en validation. Cet amendement **renverse l'option écartée** « la mère qui suit

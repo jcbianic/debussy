@@ -409,7 +409,7 @@ class StewardsRead:
                 told = [
                     (c, c.state_at, shifted(c.state_at, m.after * 60), stage_keys.get(c.id) == (c.state, c.state_at))
                     for c in live
-                    if c.state == m.state and not c.clamped  # a mother brought back there is announced to none
+                    if c.state == m.state
                 ]
                 found = [StewardCard(card=c.id, title=c.title, since=since, at=at, told=t) for c, since, at, t in told]
             else:

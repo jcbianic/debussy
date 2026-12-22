@@ -325,7 +325,7 @@ class Cycle:
         out = []
         for n, f in kids:
             t = self.type(f.type)
-            out.append(Child(n, self.outcome(f.state), tuple(x.id for x in t.decisions if not green(x, f)) if t else (), f.state))
+            out.append(Child(n, self.outcome(f.state), tuple(x.id for x in t.decisions if not green(x, f)) if t else ()))
         return tuple(out)
 
     def _briefs(self, t: CardType, c: Condition, f: Facts, to: str) -> list[str]:
@@ -372,47 +372,10 @@ class Cycle:
             raise refused("PATH", f"une carte « {t.label} » ne passe pas par {to} : son chemin est {' → '.join(t.states)}")
         if why := self._whence(t, f.state, s):
             raise refused("FROM", why)
-        if why := self._outside(f, s):
-            raise refused("BOUNDS", why)
         if failed := [c for c in s.when if not holds(t, c, f, to)]:
             why = f"pour entrer dans {to}, il faut {' et '.join(self._lack(t, c, f, to) for c in failed)}"
             briefs = [b for c in failed for b in self._briefs(t, c, f, to)]
             raise refused("CONDITION", "\n".join([why, *briefs]))
-
-    def _bounds(self, f: Facts) -> tuple[State, State] | None:
-        """The least and the most advanced states, in the board's order, of the sub-cards at work (card 573): the states a mother may
-        stand in. None: no sub-card at work, or none at a state of the board. An end state is no bound: it is never one of a card at work."""
-        rank = {s.id: i for i, s in enumerate(self.states) if not s.end}
-        at = [rank[k.state] for k in f.children if not k.outcome and k.state in rank]
-        return (self.states[min(at)], self.states[max(at)]) if at else None
-
-    def _clamp(self, f: Facts) -> str:
-        """Where a mother outside the bounds of her sub-cards at work is brought back (card 573): the bound she has crossed, or empty. Empty
-        too when she is at an end or at a state the board does not declare, when she has no bounds, and when that bound is not on the path of
-        her type: a mother that cannot stand there stays where she is, not a stray."""
-        at, b = self.state(f.state), self._bounds(f)
-        if at is None or at.end or b is None:
-            return ""
-        ids = [s.id for s in self.states]
-        low, high = b
-        i = ids.index(at.id)
-        to = low if i < ids.index(low.id) else high if i > ids.index(high.id) else None
-        return to.id if to is not None and self.on_path(self.type_of(f), to.id) else ""
-
-    def _outside(self, f: Facts, to: State) -> str:
-        """Why a mother may not enter `to`: it is not an end and lies outside the bounds of her sub-cards at work (empty: she may)."""
-        b = self._bounds(f)
-        if b is None or to.end:
-            return ""
-        low, high = b
-        ids = [s.id for s in self.states]
-        if ids.index(low.id) <= ids.index(to.id) <= ids.index(high.id):
-            return ""
-
-        def at(s: State) -> str:
-            return ", ".join(str(k.number) for k in f.children if not k.outcome and k.state == s.id)
-
-        return f"la carte mère reste entre {low.id} ({at(low)}) et {high.id} ({at(high)}), où sont ses sous-cartes au travail : pas {to.id}"
 
     def gates(self, f: Facts) -> tuple[Gate, ...]:
         """The gate of each state ahead of the card, in the board's order: a state on its type's path, other than its own, that its

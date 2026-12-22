@@ -729,7 +729,7 @@ class Cards:
         def mother(now: CardEntry) -> None:
             with self._lock:
                 blocks = self._store.links(now.id)[1]
-            # a sub-card in or out of the count (its mother may leave her bounds), or a blocker gone or back
+            # a sub-card in or out of the count, or a blocker gone or back
             if (now.parent or blocks) and now.board:
                 self._pass.reunions(now.board, caller)
 
