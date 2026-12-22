@@ -150,6 +150,8 @@ CHANGES = {
     "back at work": Change.aside(on=False),
     "follow": Change.following("2"),
     "unfollow": Change.following("2", on=False),
+    "block": Change.blocked("2"),
+    "unblock": Change.blocked("2", on=False),
 }
 
 # A line of each kind `Cards.write` takes: `test_every_kind_of_line_is_among_the_writes` wants them all.

@@ -65,6 +65,10 @@
         Director's theme is his alone to change (exit 3 from a session); an archived card takes one
     debussy card archive --id N [--reason R] [--json]
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
+    debussy card block --id N --by M [--off] [--json]
+        card N waits for card M of its board (card 641), which blocks it; its own handler or the board's steward declares it, the
+        Director any card, and a link the Director posed is his alone to take off; exit 3 for a link that would close a loop, exit 2
+        for a card blocked by itself or by a card of another board
     debussy card follow --id N --on M [--off] [--json]
         card N follows card M (card 531): its handler is told, once, each passage of M (`La carte M « … » est passée de X à Y`), and its
         archiving; a message, never a barrier. Its own handler may subscribe it, the Director any card; exit 2 for a card that follows itself
@@ -1134,6 +1138,24 @@ def follow_card(
         debussy.cards.set(_needed(id), Change.following(str(other), on=not off), caller_of(debussy)),
         as_json,
         lambda c: f"{c.id} no longer follows {other}" if off else f"{c.id} follows {other}",
+    )
+
+
+@app.command("block")
+@guarded
+def block_card(
+    id: Id = "",
+    by: Annotated[int, typer.Option("--by", help="The card that blocks it, by its number.")] = 0,
+    off: Annotated[bool, typer.Option("--off", help="Take the link off.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Declare that a card waits for another of its board; `--off` takes the link off."""
+    debussy = wiring.debussy()
+    other = _wanted(by, "--by")
+    output(
+        debussy.cards.set(_needed(id), Change.blocked(str(other), on=not off), caller_of(debussy)),
+        as_json,
+        lambda c: f"{c.id} no longer waits for {other}" if off else f"{c.id} waits for {other}",
     )
 
 

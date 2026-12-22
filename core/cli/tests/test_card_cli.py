@@ -2163,6 +2163,19 @@ def test_follow_off_and_show_say_both_ends(world, cli):
     assert "follows" not in cli("card", "show", "--id", "2").output
 
 
+def test_block_and_off_say_who_waits_for_whom(world, cli):
+    world.add_board("self", "draft")
+    for title in ("Sept", "Douze"):
+        cli("card", "create", "--title", title, "--board", "self", "--state", "draft")
+    r = cli("card", "block", "--id", "2", "--by", "1")
+    assert r.exit_code == 0 and r.output.strip() == "2 waits for 1"
+    assert json.loads(cli("card", "block", "--id", "2", "--by", "1", "--json").output)["id"] == 2
+    assert cli("card", "block", "--id", "1", "--by", "2").exit_code == 3
+    r = cli("card", "block", "--id", "2", "--by", "1", "--off")
+    assert r.exit_code == 0 and r.output.strip() == "2 no longer waits for 1"
+    assert cli("card", "block", "--id", "2").exit_code == 2
+
+
 def test_536_card_demand_anytime_reads_each_ask_optional_and_writes_the_note(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "Un souhait", "--board", "auto")
