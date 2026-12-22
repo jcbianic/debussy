@@ -16,7 +16,7 @@ let lots: L[] = [];
 const serve = (initial: L[]) => {
   lots = initial;
   gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots }, clones: [] }));
-  gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { name: string; goal?: string; state?: "open" | "landed" } }) => {
+  gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { name: string; goal?: string; state?: "open" | "landed" | "abandoned" } }) => {
     lots = lots.map((l) => (l.name === body.name ? { ...l, ...(body.goal !== undefined ? { goal: body.goal } : {}), ...(body.state !== undefined ? { state: body.state } : {}) } : l));
     return { board: "flux", lots };
   });
@@ -45,6 +45,61 @@ test("598:C3 landing asks first; confirmed it sends PUT {name, state: 'landed'} 
   assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", state: "landed" }]);
   assert.match(text(find("[data-test=lot-state]")), /atterri/i);
   assert.equal(find("[data-test=lot-land-confirm]"), null);
+});
+
+const active = () => document.activeElement?.getAttribute("data-test");
+const puts = () => gateway.to("PUT /api/boards/flux/lots").map((c) => c.body);
+
+test("647:C5 abandoning asks first, with « Annuler » focused; cancelled, by the button or Escape, nothing is sent and the focus goes back", async () => {
+  serve([lot("1.9.0")]);
+  const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
+  await settle();
+  await click(find, "lot-abandon");
+  await settle();
+  assert.equal(text(find("[data-test=lot-abandon-ask] .board-lothead__asked")), "Abandonner le lot 1.9.0 ? Ses cartes y restent et celles en cours continuent ; vous pourrez le rouvrir.");
+  assert.equal(active(), "lot-abandon-cancel");
+  await click(find, "lot-abandon-cancel");
+  await settle();
+  assert.equal(find("[data-test=lot-abandon-ask]"), null);
+  assert.equal(active(), "lot-abandon");
+  await click(find, "lot-abandon");
+  await settle();
+  document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  await settle();
+  assert.equal(find("[data-test=lot-abandon-ask]"), null);
+  assert.equal(active(), "lot-abandon");
+  assert.deepEqual(puts(), []);
+});
+
+test("647:C5 confirmed it sends {name, state: 'abandoned'}, the page says « abandonné », and the focus goes to « Rouvrir »; reopened, to « Abandonner »", async () => {
+  serve([lot("1.9.0")]);
+  const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
+  await settle();
+  await click(find, "lot-abandon");
+  await click(find, "lot-abandon-confirm");
+  await settle();
+  assert.deepEqual(puts(), [{ name: "1.9.0", state: "abandoned" }]);
+  assert.equal(text(find("[data-test=lot-state]")), "abandonné");
+  assert.equal(find("[data-test=lot-abandon]"), null);
+  assert.equal(find("[data-test=lot-land]"), null);
+  assert.equal(active(), "lot-reopen");
+  await click(find, "lot-reopen");
+  await settle();
+  assert.equal(text(find("[data-test=lot-state]")), "ouvert");
+  assert.equal(active(), "lot-abandon");
+});
+
+test("647:C5 a refused abandon is shown, the lot stays open, and the focus goes back to the button", async () => {
+  serve([lot("1.9.0")]);
+  gateway.on("PUT /api/boards/flux/lots", () => { throw gateway.failure(403, "au Directeur seul", "DIRECTOR"); });
+  const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
+  await settle();
+  await click(find, "lot-abandon");
+  await click(find, "lot-abandon-confirm");
+  await settle();
+  assert.match(text(find("[data-test=lot-error]")), /au Directeur seul/);
+  assert.equal(text(find("[data-test=lot-state]")), "ouvert");
+  assert.equal(active(), "lot-abandon");
 });
 
 test("598:C3 a landed lot is reopened by one click: PUT {name, state: 'open'}", async () => {
