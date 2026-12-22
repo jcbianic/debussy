@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "../../utils/tile.ts";
 import { h, nextTick, ref } from "vue";
-import { QUOTA_RESET, TILE_STEADY, tileMiss } from "../../utils/tile.ts";
+import { QUOTA_RESET, TILE_FOLLOW, TILE_STEADY, tileMiss } from "../../utils/tile.ts";
 import CardTile from "./CardTile.vue";
 import { inLanguage, tongueOf } from "../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -24,6 +24,7 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   answered: [],
   outcome: "",
   out: 0,
+  follows: [],
   title_provisional: false,
   ...more,
 });
@@ -640,4 +641,84 @@ test("532:C5 a steady tile's message stays live, whatever its kind, on one line 
   assert.equal(find("[data-test=board-card-message]")!.getAttribute("title")?.replace(/\s+/g, " ").trim(), text(find), "the whole text stays readable");
   const free = await mount(CardTile, props(placed({ word: "paused" })));
   assert.equal(free.find("[data-test=board-card]")!.hasAttribute("data-steady"), false, "a page that does not say steady keeps its tiles as they were");
+});
+
+const FOLLOWED = { id: 704, title: "Page d'un lot", state: "Revue", board_name: "", lost: "" as const };
+const following = (lit = ref(0)) => [[TILE_FOLLOW, { to: (c: { id: number }) => `/cards/${c.id}`, shown: () => true, spot: () => {}, lit }]] as never;
+const FOLLOWING = following();
+
+test("640: the tile says the card it follows under its title, folded among its signals, and the parent card's tile does not", async () => {
+  const card = placed({}, { follows: [FOLLOWED] });
+  const open = await mount(CardTile, props(card), undefined, FOLLOWING);
+  assert.equal(open.find(".cardtile__title + .cardtile__follow a")!.getAttribute("href"), "/cards/704");
+  const folded = await mount(CardTile, props(card, { folded: true }), undefined, FOLLOWING);
+  assert.equal(folded.find(".cardtile__signals > .cardtile__follow-pip:first-child a")!.getAttribute("href"), "/cards/704");
+  const mother = await mount(CardTile, props(card, { meta: { parent: 12, title: "T", cards: [], done: 0, total: 0, waiting: 0, columns: [] } }), undefined, FOLLOWING);
+  assert.equal(mother.find(".cardtile__follow-to"), null);
+});
+
+test("640: a steady tile does not grow by a subscription taken while the page is open, and its line stays live", async () => {
+  const provided = [...(FOLLOWING as unknown as [symbol, unknown][]), [TILE_STEADY, ref(true)]] as never;
+  const late = await mount(CardTile, props(placed()), undefined, provided);
+  await late.set({ placed: placed({}, { follows: [FOLLOWED] }) });
+  assert.equal(late.find(".cardtile__follow"), null);
+  const early = await mount(CardTile, props(placed({}, { follows: [FOLLOWED] })), undefined, provided);
+  await early.set({ placed: placed({}, { follows: [{ ...FOLLOWED, state: "Livraison" }] }) });
+  assert.match(text(early.find(".cardtile__follow"))!, /Livraison/);
+});
+
+/** The tile drawn, lit or not, on a screen where `corner` is what is read at its corners: the tile itself (entire), or nothing of it. */
+async function spotted(corner: "itself" | "hidden", more = {}) {
+  const lit = ref(0), scrolled: unknown[] = [];
+  const tile = await mount(CardTile, props(placed(), more), undefined, following(lit));
+  const el = tile.find("article") as HTMLElement;
+  el.scrollIntoView = (o) => { scrolled.push(o); };
+  document.elementFromPoint = () => (corner === "itself" ? el : document.body);
+  return { lit, scrolled, el, title: tile.find(".cardtile__title") };
+}
+
+test("640:C9 the tile whose card is lit stands out and takes the focus on its title, without a scroll when it is entire on screen", async () => {
+  const { lit, scrolled, el, title } = await spotted("itself");
+  assert.equal(el.hasAttribute("data-flash"), false);
+  lit.value = 12;
+  await nextTick();
+  assert.equal(el.hasAttribute("data-flash"), true);
+  assert.equal(document.activeElement, title);
+  assert.deepEqual(scrolled, []);
+  lit.value = 0;
+  await nextTick();
+  assert.equal(el.hasAttribute("data-flash"), false);
+  lit.value = 13;
+  await nextTick();
+  assert.equal(el.hasAttribute("data-flash"), false);
+});
+
+test("640:C9 hidden, folded or a parent card's, it comes to the middle of the screen", async () => {
+  for (const more of [{}, { folded: true }, { meta: { parent: 12, title: "T", cards: [], done: 0, total: 0, waiting: 0, columns: [] } }]) {
+    const { lit, scrolled, el } = await spotted("hidden", more);
+    lit.value = 12;
+    await nextTick();
+    assert.equal(el.hasAttribute("data-flash"), true);
+    assert.deepEqual(scrolled, [{ block: "center", inline: "center", behavior: "smooth" }]);
+  }
+});
+
+/* The frames the tile watches its scroll on, run by hand. */
+async function frames(n: number) { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(() => r(undefined))); }
+
+test("640:C9 once the scroll is over, a tile it left off screen is brought back at once; one that arrived is left alone", async () => {
+  let corner: "itself" | "hidden" = "hidden";
+  const { lit, scrolled, el } = await spotted("hidden");
+  document.elementFromPoint = () => (corner === "itself" ? el : document.body);
+  lit.value = 12;
+  await nextTick();
+  await frames(30);
+  assert.deepEqual(scrolled.slice(0, 2), [{ block: "center", inline: "center", behavior: "smooth" }, { block: "center", inline: "center", behavior: "instant" }]);
+  corner = "itself";
+  await frames(30);
+  const times = scrolled.length;
+  await frames(30);
+  assert.equal(scrolled.length, times);
+  lit.value = 0;
+  await nextTick();
 });

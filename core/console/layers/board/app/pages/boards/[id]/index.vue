@@ -74,6 +74,7 @@ const narrowed = () => !!search.value || !!agent.value || !!lot.value;
 const { dense, folds, fold, foldSplit, foldAll } = useBoardFolds(id.value, () => splits.value, narrowed);
 // The cards cut into lanes, one a lot (card 597): not offered on a post's board, which has no lots.
 const { byLot, toggle: toggleByLot, lanes, foldLane } = useBoardLanes(id.value, () => ({ columns: columns.value, splits: splits.value }), () => (data.value && !boardIsPost(data.value.board) ? data.value.board.lots : undefined), () => pinned.value, narrowed);
+useBoardSpot(cardPath, () => ({ columns: columns.value, strays: strays.value }), () => lanes.value, foldLane);   // a tile's « Suit 12 » makes the card it follows stand out
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
 const kinds = ref<readonly string[]>([]);   // the kinds kept (« Incidents »): beside the state, in the journal's tab and in the rail's

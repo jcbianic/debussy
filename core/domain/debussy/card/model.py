@@ -1213,6 +1213,19 @@ def followed(pairs: Iterable[tuple[CardEntry, CardEntry, tuple[str, str, str]]],
     return out
 
 
+def still_followed(followed: Iterable[tuple[CardEntry, str, int]]) -> list[tuple[CardEntry, Literal["", "failed", "archived"]]]:
+    """The followed cards a follower's tile still says (card 640), each with how it was lost: none once done with success; `failed` when
+    it ended otherwise, `archived` when it was put away before any end. The lost first, then the least advanced, then the lowest number.
+    `followed`: (card, how it finished, the rank of its state on its own board)."""
+    kept: list[tuple[bool, int, int, CardEntry, Literal["", "failed", "archived"]]] = []
+    for card, outcome, rank in followed:
+        if outcome == "success":
+            continue
+        lost: Literal["", "failed", "archived"] = "failed" if outcome == "failure" else "archived" if card.archived_at else ""
+        kept.append((not lost, rank, card.id, card, lost))
+    return [(card, lost) for *_, card, lost in sorted(kept, key=lambda k: k[:3])]
+
+
 def reunited(
     mothers: Sequence[tuple[CardEntry, Sequence[tuple[str, str, str]]]],
     told: Mapping[int, tuple[str, ...]],

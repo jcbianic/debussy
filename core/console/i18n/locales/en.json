@@ -282,6 +282,15 @@
       "retellTitle": "Tell {name} the reply again"
     },
     "tile": {
+      "follow": {
+        "word": "Follows",
+        "card": "{id} “{title}”",
+        "one": "Follows {card}",
+        "several": "Follows {n} cards",
+        "seeAll": "Follows {n} cards: see them",
+        "archived": "Archived",
+        "openPage": "Open its page"
+      },
       "stalledTitle": "Its handler has stopped without a word for longer than the board's watch allows.",
       "stalledTold": "Reported to {keeper} at {hour}, try {n}/{tries}",
       "stalledNotYet": "Not reported yet",

@@ -618,6 +618,17 @@ class CardStore:
         theirs = self._db.execute("SELECT follower FROM card_follow WHERE followed=? ORDER BY follower", (card,))
         return [int(r[0]) for r in mine], [int(r[0]) for r in theirs]
 
+    def following(self, cards: Iterable[int]) -> dict[int, list[CardEntry]]:
+        """The cards each of `cards` follows, by follower; one that follows none is left out. One join."""
+        sql = (
+            "SELECT f.follower, c.* FROM card_follow f JOIN cards c ON c.id = f.followed"
+            " WHERE f.follower IN (SELECT value FROM json_each(?))"
+        )
+        found: dict[int, list[CardEntry]] = {}
+        for r in self._db.execute(sql, (json.dumps(list(cards)),)):
+            found.setdefault(int(r["follower"]), []).append(_card(r))
+        return found
+
     def followers(self, of: Iterable[int] | None = None) -> list[tuple[CardEntry, CardEntry, tuple[str, str, str]]]:
         """Each subscription (those to the cards `of`, all when None) as (follower, followed, told), by follower then followed: one join."""
         sql = (

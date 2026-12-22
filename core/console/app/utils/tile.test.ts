@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "./tile.ts";
-import { columnsNeed, splitFolded, tileFolded, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileOut, tileFaces, tileSince, tileSpan, tileTime, tileWait, quotaTurns, spanAt } from "./tile.ts";
+import { columnsNeed, splitFolded, tileFolded, tileFollow, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileOut, tileFaces, tileSince, tileSpan, tileTime, tileWait, quotaTurns, spanAt } from "./tile.ts";
 import { ago } from "./format.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -11,7 +11,7 @@ const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   held: [],
   card: { tuning: null, pull: "", pull_url: "", id: 1, title: "T", brief: "", brief_files: [], learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", director: "", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
-  activity: { ...QUIET, ...activity }, awaited, waiting, answered: [], outcome: "", out: 0, title_provisional: false,
+  activity: { ...QUIET, ...activity }, awaited, waiting, answered: [], outcome: "", out: 0, follows: [], title_provisional: false,
 });
 
 test("what a card awaits reads as its decisions' labels, and nothing when it awaits nothing", () => {
@@ -281,4 +281,16 @@ test("a tile says how many figures are out of range, in the reader's language, a
   assert.equal(tileOut({ out: 1 }, FR_TONGUE), "1 hors plage");
   assert.equal(tileOut({ out: 3 }, FR_TONGUE), "3 hors plage");
   assert.equal(tileOut({ out: 3 }, tongueOf("en")), "3 out of range");
+});
+
+test("640: what a tile says of the cards followed, in French and in English: a board's name, an archived card, several", () => {
+  const card = (id: number, more: Partial<PlacedCard["follows"][number]> = {}) => ({ id, title: "Un lot", state: "Revue", board_name: "", lost: "" as const, ...more });
+  const follows = [card(7, { lost: "archived" }), card(9, { board_name: "Marketing" })];
+  const said = tileFollow(follows, FR_TONGUE);
+  assert.deepEqual([said.more, said.head, said.seeAll], [1, "Suit 2 cartes", "Suit 2 cartes : les voir"]);
+  assert.equal(said.tip, "Suit 7 « Un lot » · Archivée\n9 « Un lot » · Revue (Marketing)");
+  const english = tileFollow(follows, tongueOf("en"));
+  assert.equal(english.say(follows[1]!), "Follows 9 “Un lot” · Revue (Marketing)");
+  assert.equal(english.head, "Follows 2 cards");
+  assert.equal(tileFollow([card(5, { state: "" })], FR_TONGUE).say(card(5, { state: "" })), "Suit 5 « Un lot »");
 });

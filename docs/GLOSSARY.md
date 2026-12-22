@@ -484,6 +484,11 @@ A piece of work that will be delivered: what is asked (a title, a brief), its bo
 addressed by its number. What it means is its board's, and it is never destroyed, only archived. French: *carte*.
 _Avoid_: Ticket, task, issue
 
+**Follow**:
+A card subscribed to another (`card follow`): its handler is told each passage of the card followed, and its tile says which card it follows
+and where that one is. A message, never a barrier: nothing waits because of it. French: *suivre*.
+_Avoid_: Block, depend, wait for, watch
+
 **Card type**:
 What a card carries and where it goes, declared by its board: its path, its artifacts, its decisions, the kinds of its journal's lines
 and its handler. Framing may change it. French: *type de carte*.

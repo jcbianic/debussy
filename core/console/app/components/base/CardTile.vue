@@ -35,18 +35,58 @@ const question = computed(() => (a.value.word === "asks" ? props.placed.waiting[
 const receiptNow = computed(() => receiptAt(props.placed.answered, props.clock()));   // moves only when a receipt's lost_at or until comes
 const receipts = computed<PlacedCard["answered"]>((before) => keepSame(before, question.value ? [] : props.placed.answered.filter((r) => !receiptView(r, receiptNow.value).hidden)));
 // A page that says `steady` (TILE_STEADY: the board) does not let a drawn tile grow while it is open: a block the tile came without (its message,
-// question, deposits, job, figures out of range) is not added, and comes with the next arrival; a text that changes in place stays live, its message
+// question, deposits, job, figures out of range, cards followed) is not added, and comes with the next arrival; a text that changes in place stays live, its message
 // on one line (`[data-steady]`, base.css), so that its height does not change.
 const steady = inject(TILE_STEADY, ref(false));
 const stay = (live: () => boolean) => { const first = live(); return computed(() => live() && (!steady.value || first)); };
-const hasMessage = stay(() => !!message.value), hasQuestion = stay(() => !!question.value), hasDeposits = stay(() => a.value.deposited.length > 0), hasJob = stay(() => !!job.value), hasOut = stay(() => !!out.value);
+const hasMessage = stay(() => !!message.value), hasQuestion = stay(() => !!question.value), hasDeposits = stay(() => a.value.deposited.length > 0), hasJob = stay(() => !!job.value), hasOut = stay(() => !!out.value), hasFollows = stay(() => props.placed.follows.length > 0);
 const crowded = computed(() => !!props.faces.handler || props.faces.others.length > 0 || props.faces.more.length > 0);
 const names = computed(() => props.faces.more.map((x) => x.name).join(", "));
+// The card a « Suit 12 » click lit (`TILE_FOLLOW`): the tile shows itself, ring, scroll when it is not entire on screen, focus on its title.
+const root = ref<HTMLElement>();
+const follow = inject(TILE_FOLLOW, undefined);
+/** Read at two opposite corners, so that what is stuck or docked over the tile counts without being known. */
+const entire = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return [[r.left + 12, r.top + 12], [r.right - 12, r.bottom - 12]].every(([x, y]) => el.contains(document.elementFromPoint(x!, y!)));
+};
+const isLit = computed(() => follow?.lit.value === card.value.id);
+const show = (el: HTMLElement, behavior: ScrollBehavior) => el.scrollIntoView({ block: "center", inline: "center", behavior });
+/** The tiles never drawn have an estimated height (`content-visibility`): a scroll past them can end beside the tile. Once it has stayed still a few frames, a tile
+ * not entire is brought back at once, three times at most. Returns what stops the watch. */
+const landed = (el: HTMLElement) => {
+  let at = "", still = 0, tries = 3, frame = 0;
+  const tick = () => {
+    const r = el.getBoundingClientRect(), now = `${r.top} ${r.left}`;
+    still = now === at ? still + 1 : 0;
+    at = now;
+    if (still >= 8) {
+      if (entire(el) || !tries--) return;
+      show(el, "instant");
+      still = 0;
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(frame);
+};
+// Not `watch`: a prop of the tile is named so.
+watchPostEffect((onCleanup) => {
+  const on = isLit.value, el = root.value;
+  if (!el) return;
+  el.removeAttribute("data-flash");
+  if (!on) return;
+  if (!entire(el)) show(el, window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
+  void el.offsetWidth;   // the ring of a tile lit a moment ago starts again
+  el.setAttribute("data-flash", "");
+  el.querySelector<HTMLElement>(".cardtile__title")?.focus({ preventScroll: true });
+  onCleanup(landed(el));
+});
 const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: x.name }) : x.state ? t("shell.tile.agentTalkState", { name: x.name, state: x.state }) : t("shell.tile.agentTalk", { name: x.name }));
 </script>
 
 <template>
-  <article v-if="meta" class="cardtile" data-activity="meta" :data-provisional="placed.title_provisional || undefined" data-meta data-test="board-card">
+  <article v-if="meta" ref="root" class="cardtile" data-activity="meta" :data-provisional="placed.title_provisional || undefined" data-meta data-test="board-card">
     <div class="cardtile__band" data-test="board-card-band">
       <UIcon name="i-lucide-git-fork" class="icon-s" />
       <b>{{ t('shell.split.motherLabel') }}</b>
@@ -58,10 +98,11 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
       <span v-if="meta.waiting > 0" class="cardtile__meta-waiting" data-test="split-waiting">{{ t('shell.split.waiting', { n: meta.waiting }) }}</span>
     </p>
   </article>
-  <article v-else class="cardtile" :data-activity="a.word" :data-provisional="placed.title_provisional || undefined" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" :data-steady="steady || undefined" data-test="board-card">
+  <article v-else ref="root" class="cardtile" :data-activity="a.word" :data-provisional="placed.title_provisional || undefined" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" :data-steady="steady || undefined" data-test="board-card">
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
+        <BaseCardFollow v-if="hasFollows" :follows="placed.follows" folded />
         <slot name="mark" :card="card" />
         <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
         <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active || "" }}</span>
@@ -93,6 +134,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         </button>
       </div>
       <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
+      <BaseCardFollow v-if="hasFollows" :follows="placed.follows" :folded="false" />
       <p v-if="out && hasOut" class="cardtile__out" role="img" :aria-label="out" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ out }}</p>
       <p v-if="message && hasMessage && !hasQuestion" class="cardtile__message" :data-kind="message.kind" :title="steady ? `${message.text} ${message.when}`.trim() : undefined" data-test="board-card-message">
         {{ message.text }}
