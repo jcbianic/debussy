@@ -2148,7 +2148,7 @@ class Assignments:
         )
 
     def _keeping(self, role: Agent | None) -> str:
-        """What a session of `role` is told first of the documents kept (`identity.owning`), read before the lock; empty when none is."""
+        """What the first message of a session of `role` tells, after its mission, of the documents kept (`identity.owning`), read before the lock; empty when none is."""
         if role is None:
             return ""
         keepers = self._keepers()
@@ -2238,7 +2238,7 @@ class Assignments:
             model=role.model or "",
             effort=role.effort or "",
             cwd=birth.cwd,
-            brief="\n\n".join(x for x in ((role.brief or "").strip(), kept, birth.brief.strip(), identity.HELP) if x),
+            brief="\n\n".join(x for x in ((role.brief or "").strip(), birth.brief.strip(), kept, identity.HELP) if x),
             kit=launch.model_dump_json() if launch is not None else "",
             agent=role.kept(),
             threshold=birth.threshold,

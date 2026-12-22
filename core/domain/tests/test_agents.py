@@ -878,6 +878,16 @@ def test_a_keeper_keeps_its_block_and_the_others_are_told_one_line_that_points_t
         assert told not in other.split("go")[0]
 
 
+def test_the_documents_kept_are_told_after_the_mission_and_before_the_line_to_debussy_help(world):
+    declare(world, "architect", 'brief = "Tu es l\'architecte."\nowns = ["docs/architecture/"]\n')
+    declare(world, "lead", 'brief = "Tu mènes."\n')
+    for role, documents in (("architect", "Documents que tu gardes"), ("lead", "debussy agent documents")):
+        birth = Birth(role=role, owner="ticket:1", brief="Le ticket 12.")
+        body = world.sessions.get(tell(world, f"{role}-1", "go", birth).session).messages[0].body
+        assert body.startswith("Tu ")
+        assert body.index("Le ticket 12.") < body.index(documents) < body.index("debussy help")
+
+
 def test_every_first_message_ends_its_pointers_on_the_line_to_debussy_help(world):
     declare(world, "lead", 'brief = "Tu mènes."\n')
     declare(world, "architect", 'owns = ["docs/architecture/"]\n')
