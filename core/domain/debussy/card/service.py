@@ -817,9 +817,11 @@ class Cards:
     def _parented(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """The card becomes a sub-card of another, changes parent card or is detached (card 642), at any state: the journal's `parent`
         line says from which to which. A link the Director posed is his alone to change, and an agent's becomes his when he poses it
-        again. Idempotent: a link posed, or absent, writes no line."""
+        again. Idempotent: a link posed, or absent, writes no line. A link that changes is told to the handlers of the card, of the parent
+        card it had and of the one it has (`linked_told`), never to the caller."""
         self._unarchived(c)
         to = int(change.to or 0)
+        told: builtins.list[tuple[CardEntry, str]] = []  # a link the Director takes as his tells nobody
         if to:
             self._parent_of(c, to)
         if c.parent == to:
@@ -834,9 +836,15 @@ class Cards:
             said = f"sous-carte de la carte {to}" if to else f"n'est plus sous-carte de la carte {c.parent}"
             if to and c.parent:
                 said += f", et non plus de la carte {c.parent}"
+            told = d.linked_told(c, self._store.card(c.parent), self._store.card(to))
         at = self._clock()
         self._store.set_parent(c.id, to, at)
-        return _Made(at, "parent", said, {"card": str(to or ""), "from": str(c.parent or "")})
+
+        def linked(now: CardEntry) -> None:
+            for card, text in told:
+                self._tells(card, text, caller)
+
+        return _Made(at, "parent", said, {"card": str(to or ""), "from": str(c.parent or "")}, then=linked)
 
     def _parent_of(self, c: CardEntry, to: int) -> None:
         """The card `to` can be named as the parent of `c`: another card, known, of its board, not archived."""

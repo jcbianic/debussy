@@ -193,3 +193,34 @@ def test_the_handlers_of_the_sub_card_of_its_parent_and_of_the_one_aimed_at_pose
     detach(cards, child, handler_of(cards, to))
     attach(cards, child, to, handler_of(cards, child))
     assert parent(cards, child) == to
+
+
+def heard(w, card):
+    """What the card's handler was told of a parent link."""
+    return [m.body for m in w.sessions.get(f"card-{card}").messages if "sous-carte de " in m.body]
+
+
+def test_the_handlers_of_the_sub_card_and_of_both_parent_cards_are_told(cards):
+    old, to, child = new(cards), new(cards), new(cards)
+    attach(cards, child, old)
+    attach(cards, child, to)
+    detach(cards, child)
+    show = "`debussy card show --id {}`."
+    assert heard(cards, child) == [
+        f"Ta carte {child} « Une carte » est désormais une sous-carte de la carte {old} « Une carte » : {show.format(child)}",
+        f"Ta carte {child} « Une carte » est désormais une sous-carte de la carte {to} « Une carte » : {show.format(child)}",
+        f"Ta carte {child} « Une carte » n'est plus une sous-carte de la carte {to} : {show.format(child)}",
+    ]
+    for mother in (old, to):
+        assert heard(cards, mother) == [
+            f"La carte {child} « Une carte » est désormais une sous-carte de ta carte {mother} « Une carte » : {show.format(mother)}",
+            f"La carte {child} « Une carte » n'est plus une sous-carte de ta carte {mother} « Une carte » : {show.format(mother)}",
+        ]
+
+
+def test_the_author_is_told_nothing_and_a_link_the_director_takes_as_his_tells_nobody(cards):
+    mother, child = new(cards), new(cards)
+    attach(cards, child, mother, handler_of(cards, child))
+    assert not heard(cards, child) and len(heard(cards, mother)) == 1
+    attach(cards, child, mother)
+    assert not heard(cards, child) and len(heard(cards, mother)) == 1

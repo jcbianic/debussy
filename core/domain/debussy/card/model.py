@@ -1264,6 +1264,25 @@ def reunited(
     return out
 
 
+def linked_told(child: CardEntry, old: CardEntry | None, new: CardEntry | None) -> list[tuple[CardEntry, str]]:
+    """What a change of parent card tells (card 642), each card with its message: `child`, the parent card it had (`old`) and the one
+    it has now (`new`), None when it has none."""
+
+    def show(card: CardEntry) -> str:
+        return f"`debussy card show --id {card.id}`."
+
+    said, mine = f"Ta carte {child.id} « {child.title} »", f"La carte {child.id} « {child.title} »"
+    if new:
+        out = [(child, f"{said} est désormais une sous-carte de la carte {new.id} « {new.title} » : {show(child)}")]
+        out.append((new, f"{mine} est désormais une sous-carte de ta carte {new.id} « {new.title} » : {show(new)}"))
+    else:
+        assert old
+        out = [(child, f"{said} n'est plus une sous-carte de la carte {old.id} : {show(child)}")]
+    if old:
+        out.append((old, f"{mine} n'est plus une sous-carte de ta carte {old.id} « {old.title} » : {show(old)}"))
+    return out
+
+
 def orphaned(cards: Sequence[tuple[CardEntry, Sequence[int]]], said: Mapping[int, tuple[str, ...]], aside: Iterable[int]) -> list[Summons]:
     """What each blocked card alive is told when a card that blocks it will not arrive (card 641), once per blocker: the proof keeps every
     one ever said. `cards`: each with those lost now (`CycleRules.lost`); `aside`: told nothing, as in `reunited`."""
