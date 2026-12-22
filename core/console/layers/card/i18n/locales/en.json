@@ -839,7 +839,7 @@
       "olderShort": "older",
       "olderHint": "Older version: see the latest",
       "info": "Author, file and gestures",
-      "gestures": "Hover a bullet, or select a passage.",
+      "gestures": "On a selected passage, and on a bullet’s hover where there is one.",
       "row": "Versions",
       "newer": "Newer versions",
       "older": "Older versions",

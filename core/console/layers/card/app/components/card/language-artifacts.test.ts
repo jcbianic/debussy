@@ -42,7 +42,7 @@ test("the versions of a type are said in English: the chips, the older version's
     assert.equal(text((await mount(VersionRow, { shelf: FRAMING, shown: 2 })).find, ".card-version-chip__latest"), "latest");
     const old = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, shown: 1 });
     assert.equal(text(old.find, "[data-test=artifact-older]"), "older · See the latest");
-    assert.match(text(old.find, "[data-test=card-version-meta]"), /^older · See the latest.*FormattedSource.*card-1.*Hover a bullet/);
+    assert.match(text(old.find, "[data-test=card-version-meta]"), /^older · See the latest.*FormattedSource.*card-1.*On a selected passage/);
     assert.equal(old.find("[data-test=card-version-open-1]")!.getAttribute("aria-label"), "Open full page");
     assert.equal(text((await mount(Versions, { shelf: { ...DEMO, versions: [], count: 0 }, card: 1, texts: {} })).find, "[data-test=card-versions]"), "Nothing is deposited yet.");
     assert.doesNotMatch(text((await mount(Versions, { shelf: PR, card: 1, texts: {} })).find, "[data-test=card-versions]"), /Version/, "a link list has no version header");

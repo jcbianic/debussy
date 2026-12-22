@@ -5095,7 +5095,7 @@ test("the page of an artifact is one line of header (the version's tools, the ti
 
 // What the same test read on the base (`next` at ef7963548, in a throwaway worktree), on a 1440×900 window, the page not scrolled: the first file of the shown version on the tab, the document on the page of the artifact.
 const BEFORE = { tab: 431.75, page: 210.59375 };
-const AFTER_TAB = 260, AFTER_PAGE = 230, AT_LEAST_LESS = 180;   // the head of a text's table sits above its first block
+const AFTER_TAB = 220, AFTER_PAGE = 146, AT_LEAST_LESS = 180;   // the head of a text's table sits above its first block
 
 async function measuredCard(issue, title) {
   writeFileSync(join(instance, "boards", "mesure.toml"),
@@ -5123,7 +5123,7 @@ async function measuredCard(issue, title) {
   return id;
 }
 
-test("measure: at 1440×900 the document of a file tab begins at 260 px at most, and that of the page of the artifact at 180 px, with no scroll", EACH, async () => {
+test("measure: at 1440×900 the document of a file tab begins at 220 px at most, and that of the page of the artifact at 146 px, with no scroll", EACH, async () => {
   const id = await measuredCard(7, "Une carte à mesurer");
   const before = errors.length;
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -7833,6 +7833,7 @@ test("543:C2 the bar « Fil k sur N » heads the visible part of the margin at a
       assert.ok(m.bar.top >= m.vt - 1 && m.bar.bottom <= m.vh, `${width}: ${part}: the bar is in the visible part: ${JSON.stringify(m)}`);
       assert.ok(m.bar.left >= m.column.right, `${width}: ${part}: the bar is in the margin: ${JSON.stringify(m)}`);
       m.insets.forEach((i) => assert.ok(i.bottom <= m.bar.top + 1 || i.top >= m.bar.bottom - 1, `${width}: ${part}: a thread covers the bar: ${JSON.stringify(m)}`));
+      m.insets.forEach((i) => assert.ok(Math.abs(i.left - m.bar.left) <= 1 && Math.abs(i.right - m.bar.right) <= 1, `${width}: ${part}: the bar and the threads have the same edges (627): ${JSON.stringify(m)}`));
     }
   }
 });
@@ -8083,6 +8084,7 @@ test("627 one surface under the text of a markdown, its threads with one border,
         page: document.documentElement.scrollWidth - document.documentElement.clientWidth, sideways,
         inner: Math.round(sheet.clientWidth - parseFloat(getComputedStyle(sheet).paddingLeft) - parseFloat(getComputedStyle(sheet).paddingRight)),
         barOut: Math.round(Math.max(...[...bar.querySelectorAll("*")].map((e) => e.getBoundingClientRect().right - (e.getBoundingClientRect().width > 1 ? b.right : 1e6)), b.right - s.right)),
+        tagOut: Math.round(Math.max(...[...sheet.querySelectorAll(".source__tag")].map((e) => s.left - e.getBoundingClientRect().left), 0)),
         judgeOut: Math.round(Math.max(...[...sheet.querySelectorAll(".source__judge button")].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().right - s.right), 0)),
       };
     });
@@ -8107,6 +8109,7 @@ test("627 one surface under the text of a markdown, its threads with one border,
         assert.notEqual(m.box, "rgba(0, 0, 0, 0)", `its frame has the reading ground, ${at}`);
         assert.ok(m.page <= 0 && m.sideways.length === 0, `nothing scrolls sideways, ${at}`);
         assert.ok(m.barOut <= 0, `the bar holds what it says, ${at}`);
+        assert.ok(m.tagOut <= 0, `the numbers stay in the sheet, ${at}`);
         assert.ok(m.judgeOut <= 0, `the gestures stay in the sheet, ${at}`);
         if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `627-${url.includes("?") ? "tab" : "page"}-${width}.png`) });
       }
@@ -8117,6 +8120,32 @@ test("627 one surface under the text of a markdown, its threads with one border,
     await page.setViewportSize({ width: 1200, height: 800 });
   }
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
+test("627 at 390 px with a finger, a bullet's gestures wait under it until it is touched, those of a proposal are there", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des gestes au doigt", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  writeFileSync(path, "# Cadrage\n\n- une puce simple\n- [P1] une proposition\n\nUn mot.\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  const context = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  try {
+    const phone = await context.newPage();
+    await phone.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+    await phone.waitForLoadState("networkidle");
+    const rows = phone.locator("[data-view=formatted] [data-test=source-row][data-item]");
+    const height = (i) => rows.nth(i).locator(".source__judge").evaluate((e) => e.getBoundingClientRect().height);
+    await rows.nth(1).waitFor();
+    assert.equal(await height(0), 0, "a bullet's gestures take no room");
+    assert.ok(await height(1) > 0, "a proposal's are there");
+    await rows.nth(0).locator("li").tap();
+    await rows.nth(0).locator("[data-test=source-talk]").waitFor();
+    assert.ok(await height(0) > 0, "touched, the bullet has its gestures");
+  } finally {
+    await context.close();
+    await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" });
+  }
 });
 
 test("537:C1 C2 C8 the selection bar sits under the end of the selection, in a paragraph and in a bullet in the middle of the document, on the artifact's page and in the card's tab", EACH, async () => {
@@ -8212,6 +8241,16 @@ test("537:C3 C4 C5 C6 the items waiting are in the margin, level with their pass
   wide.notes.slice(1).forEach((n, i) => assert.ok(wide.notes[i].bottom <= n.top + 1, `note ${i + 1} covers note ${i}: ${JSON.stringify(wide.notes)}`));
   await notes.nth(1).hover();
   await page.locator("[data-view=formatted] [data-from=\"13\"][data-focus]").waitFor();
+  // 627: the thread has the one border, so the ring of the comment pointed at is on it
+  await page.waitForFunction(() => {
+    const [a, b] = [...document.querySelectorAll("[data-view=formatted] .source__inset")].slice(0, 2);
+    const colour = (e) => getComputedStyle(e).borderTopColor;
+    const probe = a.appendChild(document.createElement("i"));
+    probe.style.color = "var(--sk-accent)";
+    const accent = getComputedStyle(probe).color;
+    probe.remove();
+    return colour(b) === accent && colour(a) !== accent;
+  });
   await row(12).locator("li").first().hover();
   await page.locator("[data-view=formatted] .source__inset:has([data-test=source-note-queued]) [data-focus]").first().waitFor();
   assert.equal(await page.locator("[data-view=formatted] [data-test=source-note-queued][data-focus]").count(), 1);
@@ -8426,7 +8465,7 @@ test("a framing with [Pn] proposals counts them: ✓ lowers « à trancher », �
   await row(4).locator("[data-test=proposal-adjust]").click();
   await page.locator("[data-test=review-form-armed]").waitFor();
   await page.press("[data-test=source-composer] textarea", "Escape");
-  await page.waitForFunction(() => document.querySelector("[data-test=source-tally]")?.textContent?.trim() === "1 à trancher");
+  await page.waitForFunction(() => document.querySelector("[data-test=source-tally]")?.innerText.trim() === "1 à trancher");
   await page.click(".page-head [data-test=review-finish]");
   await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
   await page.locator("[data-test=card-buffer-none]").waitFor();

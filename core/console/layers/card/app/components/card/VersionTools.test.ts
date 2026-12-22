@@ -59,3 +59,13 @@ test("627 no raw file for a prototype or for several files, no gestures outside 
   assert.ok(several.find("[data-test=artifact-gestures]"));
   assert.equal((await mount(VersionTools, props({ modelValue: "source" }))).find("[data-test=artifact-gestures]"), null);
 });
+
+test("627 ⓘ links no file when the page shows another than the one it was handed: captures, a DAG, the images of a version", async () => {
+  const d = FRAMING.versions[1]!.deposits[0]!;
+  const two = (name: string) => ({ ...FRAMING.versions[1]!, deposits: [{ ...d, name }, { ...d, id: 7, name: `b-${name}` }] });
+  const linked = async (form: string, name: string) => (await mount(VersionTools, props({ shelf: { ...FRAMING, form }, version: two(name), deposit: two(name).deposits[0] }))).find("[data-test=artifact-info-panel] a");
+  assert.ok(await linked("markdown", "a.md"), "the file the selector names");
+  assert.equal(await linked("captures", "a.png"), null);
+  assert.equal(await linked("dag", "a.toml"), null);
+  assert.equal(await linked("markdown", "a.png"), null, "the viewer steps through the images by itself");
+});

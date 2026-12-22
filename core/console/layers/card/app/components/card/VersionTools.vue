@@ -18,8 +18,11 @@ const counts = (r: CardRevision) => (r.added + r.removed ? `+${r.added} −${r.r
 const hint = (id: CardTextView) => (id === "changes" && props.revision ? `${LABELS.value[id]} ${counts(props.revision)}` : LABELS.value[id]);
 const options = computed(() => props.views.map((id) => ({ id, label: LABELS.value[id], hint: hint(id), icon: ICONS[id] })));
 const made = computed(() => props.deposit ?? props.version.deposits[0]);
+// Of several files, only the one the page's selector names is sure to be the one shown: a whole form draws them all, or its last, and the images have their own steps.
 const file = computed(() => {
-  const d = props.deposit ?? (props.version.deposits.length === 1 ? props.version.deposits[0] : undefined);
+  const only = props.version.deposits.length === 1;
+  const picked = !!props.deposit && !CARD_WHOLE_FORMS.includes(props.shelf.form) && !cardArtifactIsImage(props.deposit);
+  const d = only ? props.version.deposits[0] : picked ? props.deposit : undefined;
   return d && !d.pruned && props.shelf.form !== "prototype" ? d : undefined;
 });
 const commit = computed(() => (props.version.commit || made.value?.commit || "").slice(0, 7));

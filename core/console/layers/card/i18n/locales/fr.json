@@ -839,7 +839,7 @@
       "olderShort": "ancienne",
       "olderHint": "Version ancienne : voir la dernière",
       "info": "Auteur, fichier et gestes",
-      "gestures": "Au survol d’une puce, ou sélectionnez un passage.",
+      "gestures": "Sur un passage sélectionné, et au survol d’une puce s’il y en a.",
       "row": "Versions",
       "newer": "Versions plus récentes",
       "older": "Versions plus anciennes",

@@ -319,9 +319,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__table--md .source__inset > .card-notes > * + * { border-top: 1px solid var(--sk-line); }
 .source__table--md > .source__inset:has(.card-thread[data-focus]) { border-color: var(--sk-accent); }
 .card-thread__struck { text-decoration: line-through; text-decoration-color: var(--sk-strike); color: var(--sk-strike); }
-.source__table--md .source__tag { float: left; margin: 2px 14px 0 -32px; }
-.source__table--md .source__tag + .source__tag { margin-left: -54px; margin-right: 36px; }
-.source__table--md .source__tag + .source__tag + .source__tag { margin-left: -76px; margin-right: 58px; }
+.source__table--md .source__tag { float: left; clear: left; margin: 2px 9px 0 -27px; }   /* in the sheet's padding, one under the other: beyond it the frame clips them */
 /* The threads (`.source__inset`) of the Formatted view are cards on the column, not bands: under the passage by default, in the margin from 988 px of sheet. In the margin each is level with its passage, `trackCardMarginNotes` writes its `top` and pushes it under the one before; the CSS alone places it under its line until then (its static position), so the server's render never moves text. */
 .source__table--md > .source__inset { max-width: var(--sk-col); margin: 4px 0 1em; padding: 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); transition: border-color .12s, box-shadow .12s; }
 .source__table--md > .source__row:hover + .source__inset, .source__table--md > .source__inset:hover { border-color: var(--sk-accent); box-shadow: 0 6px 18px -10px color-mix(in oklab, var(--sk-ink) 40%, transparent); }
@@ -370,3 +368,4 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
   .source__table--md .source__row:is(:hover, :focus-within, [data-mark], [data-proposal]) .source__judge { height: auto; margin-block: 2px 8px; overflow: visible; }
 }
 @container (max-width: 480px) { .source__table--md .md--page h3 { font-size: 26px; } }
+@media (max-width: 640px) { .source__table--md .source__tag { margin: 2px 3px 0 -21px; } }
