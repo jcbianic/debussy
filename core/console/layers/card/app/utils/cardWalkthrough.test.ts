@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardIsWalkthrough, cardWalkAddress, cardWalkAskAgent, cardWalkQuestion, cardWalkAnchorId, cardWalkStepId, cardWalkthrough, cardWalkthroughActs, type CardWalkthroughDeposit } from "./cardWalkthrough.ts";
+import { cardIsWalkthrough, cardWalkAddress, cardWalkAskAgent, cardWalkQuestion, cardWalkAnchorId, cardWalkLines, cardWalkLinkId, cardWalkMove, cardWalkStepId, cardWalkthrough, cardWalkthroughActs, type CardWalkthroughDeposit } from "./cardWalkthrough.ts";
 import { CHANGES } from "../../test/fixtures.ts";
 import type { CardDiff } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -159,16 +159,18 @@ test("527:C2 a step without anchors has no file", () => {
   assert.deepEqual(walk([step()]).steps[0]!.files, []);
 });
 
-test("527:C3 j and k go to the next and the previous file of the step read, and there is no act at the bounds", () => {
-  const seen: number[] = [];
-  const file = (at: number, of: number) => cardWalkthroughActs(0, 2, () => {}, undefined, { at, of, go: (i) => seen.push(i) });
-  file(1, 3)["card.diff.next"]!(); file(1, 3)["card.diff.previous"]!();
-  assert.deepEqual(seen, [2, 0]);
-  assert.equal(file(0, 3)["card.diff.previous"], undefined);
-  assert.equal(file(2, 3)["card.diff.next"], undefined);
-  assert.equal(cardWalkthroughActs(0, 2, () => {})["card.diff.next"], undefined, "none without the region's");
+test("624:C4 624:C5 the region's piece gives j, k, ⇧J and ⇧K their acts, none at a bound but where only the press can tell", () => {
+  const s = four(["a.py", "a.py", "b.py"]);
+  const moves: unknown[] = [];
+  const at = (anchor: number) => cardWalkthroughActs(0, 2, () => {}, undefined, { step: s, anchor, move: (m) => moves.push(m) });
+  at(1)["card.diff.next"]!(); at(1)["card.diff.hunkNext"]!(); at(1)["card.diff.hunkPrevious"]!();
+  assert.deepEqual(moves, [{ file: 1 }, { anchor: 1 }, { anchor: -1 }]);
+  assert.equal(at(1)["card.diff.previous"], undefined, "none on the first file");
+  assert.equal(at(2)["card.diff.next"], undefined);
+  assert.equal(at(2)["card.diff.hunkNext"], undefined, "none on the last piece");
+  assert.ok(at(0)["card.diff.next"] && at(0)["card.diff.hunkNext"] && at(0)["card.diff.hunkPrevious"]);
+  assert.equal(cardWalkthroughActs(0, 2, () => {})["card.diff.hunkNext"], undefined, "none without the region's");
 });
-
 test("527:C5 an anchor carries the comments already sent on its file's lines, none on the whole file, and none while the diff is unread", () => {
   const line = { text: "Pourquoi ?", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 5, end_line: 5, side: "new", anchor: "", outdated: false };
   const files = CHANGES.map((f) => (f.path === "core/tri.py" ? { ...f, comments: [line, { ...line, line: 0, text: "Fichier" }] } : f));
@@ -176,11 +178,6 @@ test("527:C5 an anchor carries the comments already sent on its file's lines, no
   assert.deepEqual(a[0]!.comments.map((c) => c.text), ["Pourquoi ?"]);
   assert.deepEqual(a[1]!.comments, []);
   assert.deepEqual(cardWalkthrough(deposit([step({ anchors: [anchor("core/tri.py", 5)] })]), null).steps[0]!.anchors[0]!.comments, []);
-});
-
-test("527:C6 a file carries the legends of its anchors, the empty ones left out, in order", () => {
-  const w = walk([step({ anchors: [{ ...anchor("core/tri.py", 4, 5), legend: "Le verrou saute." }, anchor("notes.md", 1, 2), { ...anchor("core/tri.py", 5, 5), legend: "" }, { ...anchor("core/tri.py", 4, 4), legend: "Et la suite." }] })]);
-  assert.deepEqual(w.steps[0]!.files.map((f) => f.legends), [["Le verrou saute.", "Et la suite."], []]);
 });
 
 test("548:C2 the address of a step names its rank and its title; of its explanation, « explication »", () => {
@@ -211,4 +208,42 @@ test("548:C6 the agent asked is the one chosen last, else the architect, else th
   assert.equal(cardWalkAskAgent(agents, ""), "arch");
   assert.equal(cardWalkAskAgent([agents[0]!], ""), "dev");
   assert.equal(cardWalkAskAgent([], ""), "");
+});
+
+const four = (paths: string[]) => walk([step({ anchors: paths.map((p) => anchor(p, 1)) })]).steps[0]!;
+const still = { past: false, below: false };
+
+test("624:C4 ⇧J goes through every piece in the order of the screen and stops at the last, ⇧K the way back", () => {
+  for (const s of [four(["a.py", "a.py", "a.py", "b.py"]), four(["a.py", "b.py", "a.py", "b.py"])]) {
+    assert.deepEqual([0, 1, 2, 3].map((anchor) => cardWalkMove(s, { ...still, anchor }, { anchor: 1 })), [1, 2, 3, null]);
+    assert.deepEqual([3, 2, 1, 0].map((anchor) => cardWalkMove(s, { ...still, anchor }, { anchor: -1 })), [2, 1, 0, null]);
+  }
+});
+
+test("624:C4 ⇧K in the middle of a piece goes back to its head first, the first one of the step too", () => {
+  const s = four(["a.py", "a.py"]);
+  assert.equal(cardWalkMove(s, { anchor: 1, past: true, below: false }, { anchor: -1 }), 1);
+  assert.equal(cardWalkMove(s, { anchor: 0, past: true, below: false }, { anchor: -1 }), 0);
+});
+
+test("624:C5 j and k go to the first piece of the next and the previous file; a first piece still far below is gone to first", () => {
+  const s = four(["a.py", "a.py", "b.py", "c.py", "b.py"]);
+  assert.equal(cardWalkMove(s, { ...still, anchor: 1 }, { file: 1 }), 2);
+  assert.equal(cardWalkMove(s, { ...still, anchor: 4 }, { file: 1 }), 3, "anchor 4 is b.py's: the next file is c.py");
+  assert.equal(cardWalkMove(s, { ...still, anchor: 4 }, { file: -1 }), 0);
+  assert.equal(cardWalkMove(s, { ...still, anchor: 3 }, { file: 1 }), null);
+  assert.equal(cardWalkMove(s, { ...still, anchor: 1 }, { file: -1 }), null);
+  const below = { anchor: 0, past: false, below: true };
+  assert.equal(cardWalkMove(s, below, { file: 1 }), 0);
+  assert.equal(cardWalkMove(s, below, { anchor: 1 }), 0);
+  assert.equal(cardWalkMove(walk([step()]).steps[0]!, below, { anchor: 1 }), null, "a step without a piece");
+});
+
+test("624:C1 a piece is named by its lines, the old side said", () => {
+  const fr = tongueOf("fr"), en = tongueOf("en");
+  assert.equal(cardWalkLines(anchor("a.py", 33, 36), fr), "33–36");
+  assert.equal(cardWalkLines(anchor("a.py", 33), fr), "33");
+  assert.equal(cardWalkLines(anchor("a.py", 33, 33, "old"), fr), "33 avant");
+  assert.equal(cardWalkLines(anchor("a.py", 33, 36, "old"), en), "33–36 before");
+  assert.equal(cardWalkLinkId(0, 2), "etape-1-lien-3");
 });

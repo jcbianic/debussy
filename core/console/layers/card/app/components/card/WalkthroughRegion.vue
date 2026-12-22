@@ -3,12 +3,12 @@
 const { t } = useI18n();
 const props = defineProps<{ card: string; type: string; n: number }>();
 const ask = useCardWalkAsk(() => props.card);
-const { walk, title, at, file, flash, go, goFile, unfolded, toggle, opened, unfold, mark, marking, failure, busy, queue, enqueue, amend, discard, send, sending, sendFailure } = useCardWalkthrough(() => props.card, () => props.type, () => props.n);
+const { walk, title, at, anchor, flash, go, list, unfolded, toggle, opened, unfold, mark, marking, failure, busy, queue, enqueue, amend, discard, send, sending, sendFailure } = useCardWalkthrough(() => props.card, () => props.type, () => props.n);
 const band = useCardVerdictBand(() => props.card);
 </script>
 
 <template>
-  <CardWalkthrough :walk="walk" :title="title" :at="at" :file="file" :flash="flash" :unfolded="unfolded" :opened="opened" :busy="busy || marking" :failure="failure || sendFailure" :queue="queue" :sending="sending" @comment="enqueue" @amend="amend" @discard="discard" @send="send" @mark="mark" @toggle="toggle" @go="go" @file="goFile" @unfold="unfold"><template #publish><CardPublishRegion :card="card" /></template>
+  <CardWalkthrough :walk="walk" :title="title" :at="at" :anchor="anchor" :flash="flash" :unfolded="unfolded" :opened="opened" :busy="busy || marking" :failure="failure || sendFailure" :queue="queue" :sending="sending" @comment="enqueue" @amend="amend" @discard="discard" @send="send" @mark="mark" @toggle="toggle" @go="go" @list="list" @unfold="unfold"><template #publish><CardPublishRegion :card="card" /></template>
     <template v-if="band.leads.value" #finish><CardVerdictLink :count="band.carried.value.going" @go="band.go" /></template>
     <template #ask="{ on, at: k, of, title: stepTitle, path, line, end, side, text, done }">
       <div v-if="on === 'lines'" class="card-walk__ask-line" @vue:unmounted="ask.forget()">

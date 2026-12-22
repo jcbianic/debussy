@@ -22,7 +22,7 @@ test("527:C1 the bar sticks at the walk's dock with no offset, which is the pane
   assert.match(css.match(/\.card-walk__bar\s*\{([^}]*)\}/)![1]!, /top:\s*var\(--sk-walk-top\)\s*;/);
   assert.match(css.match(/\.card-walk\s*\{([^}]*)\}/)![1]!, /--sk-walk-top:\s*var\(--sk-head-bottom,\s*var\(--sk-dock-compact,\s*0px\)\)/);
   const card = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8");
-  assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel\s+\.card-walk\s*\{\s*--sk-walk-top:\s*0px;?\s*\}/);
+  assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel\s+\.card-walk\s*\{\s*--sk-walk-top:\s*0px;/);
   assert.doesNotMatch(css, /\.card-walk__bar > button/, "the arrows have their own class: the basket is a button too and must not be squeezed to 28 px");
   assert.match(css, /\.card-walk__nav \{[^}]*width: 28px/);
   assert.match(css, /--sk-walk-bar:\s*44px/);
@@ -83,4 +83,33 @@ test("548:C2 the panel's head puts « À », the select and its mention on one c
 
 test("548:C1 the line's question button sits to the right, under the field's actions", () => {
   assert.match(css.match(/\.card-walk__ask-line\s*\{([^}]*)\}/)![1]!, /align-items:\s*flex-end/);
+});
+
+test("624:C2 where the page scrolls, a jump takes off the page's own scroll padding, which the panel does not have", () => {
+  const sheet = (name: string) => readFileSync(new URL(`../../../../../app/assets/css/components/${name}.css`, import.meta.url), "utf8");
+  const padding = sheet("page").match(/html\s*\{\s*scroll-padding-top:\s*([^;]+);/)![1]!;
+  assert.match(css.match(/\.card-walk\s*\{([^}]*)\}/)![1]!, new RegExp(`--sk-walk-padded:\\s*${padding.replace(/[()+]/g, "\\$&")}\\s*;`), "the page's padding, as page.css says it");
+  for (const sel of [".card-walk__step", ".card-walk__anchor"]) assert.match(css.match(new RegExp(`${sel}\\s*\\{([^}]*)\\}`))![1]!, /scroll-margin-top:[^;]*-\s*var\(--sk-walk-padded\)/);
+  assert.match(sheet("card"), /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel\s+\.card-walk\s*\{[^}]*--sk-walk-padded:\s*0px;/);
+});
+
+test("624 the place is a text from 720px, a button back to the list under it; a long path gives way by its folder", () => {
+  const narrow = css.match(/@container card-walk \(max-width:\s*719\.98px\)\s*\{([\s\S]*?)\n\}/)![1]!;
+  const wide = css.replace(narrow, "");
+  assert.match(wide, /button\.card-walk__at\s*\{\s*display:\s*none/);
+  assert.match(narrow, /span\.card-walk__at\s*\{\s*display:\s*none/);
+  assert.match(narrow, /button\.card-walk__at\s*\{[^}]*display:\s*inline-flex/);
+  assert.match(css, /\.card-walk__file > b\.mono > span:first-child\s*\{\s*flex-shrink:\s*1000/);
+});
+
+test("624 a loaded step: the list alone gives way, bounded and scrolling, in two columns and on a panel tall enough only", () => {
+  const tall = css.match(/@container card-walk \(min-width:\s*720px\)\s*\{\s*@container \(min-height:\s*520px\)\s*\{([\s\S]*?)\n {2}\}\n\}/)?.[1];
+  assert.ok(tall, "both conditions");
+  assert.doesNotMatch(tall!, /overflow(-y)?:\s*hidden/, "what does not fit is scrolled to, never cut");
+  assert.match(tall!, /\.card-walk__story > \*\s*\{\s*flex:\s*none/, "the why and the point of attention never shrink");
+  assert.match(tall!, /\.card-walk__files\s*\{[^}]*flex:\s*0 1 auto;[^}]*max-height:\s*48cqh;[^}]*overflow-y:\s*auto/, "the list gives way first");
+  assert.match(tall!, /\.card-walk__files\s*\{[^}]*min-height:\s*var\(--sk-walk-list-min\)/);
+  assert.equal(css.match(/var\(--sk-walk-list-min/g)!.length, 1, "no minimum where the list does not scroll: it would spill over the buttons");
+  assert.equal(css.match(/48cqh/g)!.length, 1, "nowhere else");
+  for (const fade of ["start", "end", "both"]) assert.match(tall!, new RegExp(`\\[data-fade="${fade}"\\]\\s*\\{\\s*mask-image`));
 });

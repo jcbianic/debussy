@@ -11,7 +11,7 @@ const NUXT = resolvePath(ROOT, ".nuxt");
 const url = (path) => pathToFileURL(resolvePath(ROOT, path)).href;
 
 /* The composables a presenter may call, which have no effect: they read the locale, the keymap the layout provides (none: empty), the shell's state (`useNav`; `useSidebarClaim` and `useAsideClaim` only write it, and a test reads it in test/nuxt.ts's `states`), the browser's selection, an IntersectionObserver or the videos they are given. */
-export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "useKeyboard", "emitConsoleEvent", "useSidebarClaim", "useAsideClaim", "asideFolded", "useAside", "useNav", "trackCardTextSelection", "trackCardSpotDrag", "useReading", "cardZoneDraft", "cardClips"]);
+export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "useKeyboard", "emitConsoleEvent", "useSidebarClaim", "useAsideClaim", "asideFolded", "useAside", "useNav", "trackCardTextSelection", "trackCardSpotDrag", "trackCardWalkStory", "useReading", "cardZoneDraft", "cardClips"]);
 
 /* A region (ADR 0104 D3) may also call the composables of its layer and of the shell (`layer-calls` keeps it from another layer's). A file outside layers/ and app/ (a test fixture) has the composables kept beside it, in `composables/`. */
 const isRegion = (filename) => /Region\.vue$/.test(filename);

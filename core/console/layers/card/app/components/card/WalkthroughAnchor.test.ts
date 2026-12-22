@@ -192,3 +192,27 @@ test("548:C1 the slot `ask` is drawn under the field only while it is open, with
   assert.equal(find("[data-test=slot-ask]"), null, "`done` closes the field and the slot with it");
   unmount();
 });
+
+test("624 the header ends with the place in the step, as text and as a button back to the list", async () => {
+  const { find, emitted } = await mount(WalkthroughAnchor, { ...props(), place: { at: 7, of: 18 } });
+  const [text, button] = [find("span.card-walk__at")!, find("button.card-walk__at") as HTMLButtonElement];
+  assert.equal(text.textContent!.trim(), "7/18");
+  assert.equal(text.getAttribute("title"), "Morceau 7 sur 18");
+  assert.equal(button.textContent!.trim(), "7/18");
+  assert.equal(button.getAttribute("aria-label"), "Morceau 7 sur 18, revenir à la liste");
+  button.click();
+  assert.equal(emitted.list?.length, 1);
+});
+
+test("624 a step of one anchor has no place in its header", async () => {
+  assert.equal((await mount(WalkthroughAnchor, props())).find(".card-walk__at"), null);
+});
+
+test("624 the path reads whole, its folder and its name apart, with or without a folder", async () => {
+  for (const [path, parts] of [["core/console/a.py", ["core/console/", "a.py"]], ["a.py", ["", "a.py"]]] as const) {
+    const { find } = await mount(WalkthroughAnchor, { ...props(), anchor: { ...anchor, path } });
+    const b = find("[data-test=walk-anchor-path]")!;
+    assert.equal(b.textContent, path);
+    assert.deepEqual([...b.querySelectorAll("span")].map((s) => s.textContent), parts);
+  }
+});

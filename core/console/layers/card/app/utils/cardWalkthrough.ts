@@ -8,12 +8,33 @@ type Anchor = CardArtifact["steps"][number]["anchors"][number];
 /** The brick says its lines moved (`outdated`), or the diff read does not hold them (`missing`: the diff is not read yet; the brick says a file that left the diff is `outdated`). */
 export type CardWalkthroughAnchor = Anchor & { state: "rows" | "outdated" | "missing"; rows: CardDiffRow[]; added: number; removed: number; hunk: CardDiffRow[]; parts: CardWalkPart[]; comments: CardDiffComment[] };
 export type CardWalkPart = { row: number; edge: CardRangeEdge | null } | { fold: [from: number, to: number]; unchanged: boolean } | { gap: number };
-export type CardWalkFile = { path: string; rank: number; added: number; removed: number; anchors: number[]; legends: string[] };
+export type CardWalkFile = { path: string; rank: number; added: number; removed: number; anchors: number[] };
 export type CardWalkStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; files: CardWalkFile[]; added: number; removed: number; outdated: boolean; validated: boolean };
 export type CardWalk = { preamble: string; commit: string; files: number; added: number; removed: number; validated: number; steps: CardWalkStep[] };
 
 export const cardWalkStepId = (i: number) => `etape-${i + 1}`;
 export const cardWalkAnchorId = (i: number, j: number) => `etape-${i + 1}-ancre-${j + 1}`;
+export const cardWalkLinkId = (i: number, j: number) => `etape-${i + 1}-lien-${j + 1}`;
+
+export const cardWalkLines = (a: Pick<Anchor, "line" | "end" | "side">, { t }: Tongue) => {
+  const lines = a.end > a.line ? `${a.line}–${a.end}` : `${a.line}`;
+  return a.side === "old" ? t("card.walkthrough.linesBefore", { lines }) : lines;
+};
+
+/** `past`: the head of the anchor read is above the reading line. `below`: it is the first one and its head is still far under the line. */
+export type CardWalkHere = { anchor: number; past: boolean; below: boolean };
+export type CardWalkMove = { anchor: 1 | -1 } | { file: 1 | -1 };
+
+/** The anchor a key goes to, in the order of the screen for `anchor`, of the list for `file`; null at a bound. */
+export function cardWalkMove({ anchors, files }: Pick<CardWalkStep, "anchors" | "files">, here: CardWalkHere, move: CardWalkMove): number | null {
+  if (!anchors.length) return null;
+  const by = "anchor" in move ? move.anchor : move.file;
+  if (by > 0 && here.below) return 0;
+  if ("file" in move) return files[files.findIndex((f) => f.anchors.includes(here.anchor)) + by]?.anchors[0] ?? null;
+  if (by < 0 && here.past) return here.anchor;
+  const to = here.anchor + by;
+  return to >= 0 && to < anchors.length ? to : null;
+}
 
 /** The rows of the other side caught between the two are included, like a range of the Diff tab; `null` when the file is not in `files` or a line is not whole there. */
 function rowsOf(files: readonly CardChange[], a: Pick<Anchor, "path" | "side" | "line" | "end">): CardDiffRow[] | null {
@@ -72,9 +93,8 @@ export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff 
     const outdated = anchors.some((a) => a.state === "outdated");
     const files: CardWalkFile[] = [];
     anchors.forEach((a, j) => {
-      const f = files.find((x) => x.path === a.path) ?? files[files.push({ path: a.path, rank: files.length + 1, added: 0, removed: 0, anchors: [], legends: [] }) - 1]!;
+      const f = files.find((x) => x.path === a.path) ?? files[files.push({ path: a.path, rank: files.length + 1, added: 0, removed: 0, anchors: [] }) - 1]!;
       f.added += a.added; f.removed += a.removed; f.anchors.push(j);
-      if (a.legend) f.legends.push(a.legend);
     });
     return { ...s, anchors, files, added: files.reduce((n, f) => n + f.added, 0), removed: files.reduce((n, f) => n + f.removed, 0), outdated, validated: !outdated && walked.includes(s.print) };
   });
@@ -87,14 +107,21 @@ export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff 
 
 export const cardIsWalkthrough = (shelf: Pick<CardShelf, "versions"> | undefined) => !!shelf?.versions.at(-1)?.deposits.some((d) => d.steps?.length);
 
-/** No act at a bound (the key is then left to the DAG's); `j` and `k` are the Diff tab's, which is never mounted with the walkthrough, and have no act at a bound. */
-export const cardWalkthroughActs = (at: number, count: number, go: (to: number) => void, seen?: () => void, file?: { at: number; of: number; go: (to: number) => void }) => ({
-  "card.diff.next": file && file.at < file.of - 1 ? () => file.go(file.at + 1) : undefined,
-  "card.diff.previous": file && file.at > 0 ? () => file.go(file.at - 1) : undefined,
-  "card.walkthrough.previous": at > 0 ? () => go(at - 1) : undefined,
-  "card.walkthrough.next": at < count - 1 ? () => go(at + 1) : undefined,
-  "card.walkthrough.seen": count > 0 ? seen : undefined,
-});
+type CardWalkPiece = { step: Pick<CardWalkStep, "anchors" | "files">; anchor: number; move: (m: CardWalkMove) => void };
+
+/** No act at a bound (the key is then left to the DAG's). `j`, `k`, `⇧J` and `⇧K` are the Diff tab's, which is never mounted with the walkthrough; where only the press can tell (`past`, `below`), the act is given. */
+export function cardWalkthroughActs(at: number, count: number, go: (to: number) => void, seen?: () => void, piece?: CardWalkPiece) {
+  const act = (m: CardWalkMove) => (piece && cardWalkMove(piece.step, { anchor: piece.anchor, past: true, below: piece.anchor === 0 }, m) != null ? () => piece.move(m) : undefined);
+  return {
+    "card.diff.next": act({ file: 1 }),
+    "card.diff.previous": act({ file: -1 }),
+    "card.diff.hunkNext": act({ anchor: 1 }),
+    "card.diff.hunkPrevious": act({ anchor: -1 }),
+    "card.walkthrough.previous": at > 0 ? () => go(at - 1) : undefined,
+    "card.walkthrough.next": at < count - 1 ? () => go(at + 1) : undefined,
+    "card.walkthrough.seen": count > 0 ? seen : undefined,
+  };
+}
 
 type CardWalkPlace = { at: number; of: number; title: string };
 export type CardWalkTarget = (CardWalkPlace & { on: "step" | "why" }) | (CardWalkPlace & { on: "lines"; path: string; line: number; end: number; side: string });
