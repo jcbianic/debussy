@@ -700,7 +700,7 @@ INTERFACE = {
     ),
     "cycle": (
         60,  # card 641: `Blocked` and `Blocker`, the `blockers` condition a board's grammar builds and a card's facts carry
-        101,  # card 641: `blockers`, what a card's linked cards are to its board (`Cycle`, `CycleRules`)
+        103,  # card 641: `blockers`, what a card's linked cards are to its board, and `lost`, those that will not arrive (`Cycle`, `CycleRules`)
     ),
     "timing": (6, 0),
     "library": (

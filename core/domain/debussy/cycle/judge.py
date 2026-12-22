@@ -303,15 +303,15 @@ class Cycle:
         s = self.state(id)
         return s.label if s else id
 
-    def blockers(self, cards: Sequence[tuple[int, str]]) -> tuple[Blocker, ...]:
-        """The cards that block a card as their board reads them, from each one's number and state."""
+    def blockers(self, cards: Sequence[tuple[int, str, bool]]) -> tuple[Blocker, ...]:
+        """The cards that block a card as their board reads them, from each one's number, state and whether it is archived."""
         ids = [s.id for s in self.states]
         out = []
-        for n, state in cards:
+        for n, state, archived in cards:
             end = self.outcome(state)
             upto = ids.index(state) + 1 if state in ids else 0
             reached = ids if end == "success" else [] if end == "failure" else ids[:upto]
-            out.append(Blocker(n, self._state_label(state), tuple(reached)))
+            out.append(Blocker(n, self._state_label(state), tuple(reached), archived or end == "failure"))
         return tuple(out)
 
     def _label(self, decision: str) -> str:
@@ -454,6 +454,11 @@ class Cycle:
             for g in self.gates(f)
             if not g.holds and (self._reads_children(g.state) or (f.blockers and any(isinstance(c, Blocked) for c in g.state.when)))
         )
+
+    def lost(self, f: Facts) -> tuple[int, ...]:
+        """The cards that block it which a gate ahead of it asks to reach a state they will not: gone before it (card 641)."""
+        asked = {c.state for g in self.gates(f) for c in g.state.when if isinstance(c, Blocked)}
+        return tuple(b.number for b in f.blockers if b.gone and asked.difference(b.reached))
 
     def entry(self, state: str) -> tuple[Need, ...]:
         """What it takes to enter `state`, one `Need` per condition, in the file's words and without a card (none for an unknown

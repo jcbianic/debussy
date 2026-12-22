@@ -161,11 +161,13 @@ class Child:
 @dataclass(frozen=True)
 class Blocker:
     """A card that blocks a card, as their board reads it: its number, the label of the state it is at, and the states of the board it
-    has reached: its own and those before it, every state at an end of success, none at an end of failure."""
+    has reached: its own and those before it, every state at an end of success, none at an end of failure. `gone`: archived or at an
+    end of failure, so it reaches no further."""
 
     number: int
     at: str
     reached: tuple[str, ...]
+    gone: bool = False
 
 
 @dataclass(frozen=True)

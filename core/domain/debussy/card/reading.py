@@ -975,7 +975,7 @@ class Reading:
             kids: tuple[Child, ...] = ()
             if c.id in sub:
                 kids = read[c.id].cards.children([(n, j.facts(state, lines.get(d.owner(n), ()), {}, type)) for n, state, type in sub[c.id]])
-            by = read[c.id].cards.blockers([(n, state) for n, state, _ in blockers[c.id]]) if c.id in blockers else ()
+            by = read[c.id].cards.blockers(blockers[c.id]) if c.id in blockers else ()
             if kids or by:
                 found[c.id] = Linked(kids, by)
         return found
