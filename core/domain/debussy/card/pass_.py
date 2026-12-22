@@ -321,15 +321,33 @@ class Pass:
             cycles = self._cycle_for(board)
         except DomainError:
             return
+        linked = self._sub_cards(board)  # before the gates are read: what comes after may not be in them
         found = self._mothers(board, cycles)
         with self._lock:
             told = self._store.told("children", (c.id for c, _, _ in found))
             aside = self._store.paused(c.id for c, _, _ in found)
         self.deliver(reunited([(c, gates) for c, gates, _ in found], told, aside), caller)
+        with self._lock, self._store.transaction():
+            # a sub-card attached while the gates were being told: the proof just kept says them told of the sub-cards without it
+            for mother in {parent for _, parent in self._sub_cards(board) - linked}:
+                if c := self._store.card(mother):
+                    self.untold(c)
         if bereft := [(c, lost) for c, _, lost in found if lost]:  # the proofs are read only when a blocker is lost
             with self._lock:
                 said = self._store.told("lost", (c.id for c, _ in bereft))
             self.deliver(orphaned(bereft, said, aside), caller)
+
+    def _sub_cards(self, board: str) -> set[tuple[int, int]]:
+        """The board's live sub-cards, each with its parent card."""
+        with self._lock:
+            return {(c.id, c.parent) for c in self._store.listed(board=board) if c.parent}
+
+    def untold(self, mother: CardEntry) -> None:
+        """The gates of `mother` that read its sub-cards are no more said told: with a new one, each is news when it opens again. Those
+        the cards that block it open alone stay said (card 641). In the caller's transaction."""
+        if told := self._store.told("children", [mother.id]).get(mother.id):
+            gates = self._cycle_for(mother.board).cards.sub_card_gates
+            self._store.set_told(mother.id, "children", (told[0], *(s for s in told[1:] if s not in gates)))
 
     def follows(self, card: int | None, caller: Caller) -> None:
         """What each follower of `card` (every follower when None) is told of it, once, to its handler: its passage, from where it was last

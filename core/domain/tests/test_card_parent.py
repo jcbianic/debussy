@@ -268,3 +268,21 @@ def test_a_new_sub_card_does_not_make_the_gate_of_the_blockers_news_again(cards)
     assert len(woken(cards, mother)) == 1
     end(cards, child)
     assert [("« done »" in m, "« build »" in m) for m in woken(cards, mother)] == [(True, True), (True, False)]
+
+
+@pytest.mark.proves("642:C6")
+def test_a_sub_card_attached_while_the_gate_is_being_told_still_wakes_the_parent_card_when_it_ends(cards, monkeypatch):
+    mother, first, second = new(cards), new(cards), new(cards)
+    attach(cards, first, mother)
+    tell, late = cards.assignments.tell, [second]
+
+    def tell_while_attaching(req, caller):
+        if req.text.startswith("La gate ") and late:
+            attach(cards, late.pop(), mother)
+        return tell(req, caller)
+
+    monkeypatch.setattr(cards.assignments, "tell", tell_while_attaching)
+    end(cards, first)
+    assert len(woken(cards, mother)) == 1
+    end(cards, second)
+    assert len(woken(cards, mother)) == 2
