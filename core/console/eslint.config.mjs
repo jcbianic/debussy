@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, RAW_TEXT, READ_HOME, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, regionSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, RAW_TEXT, READ_HOME, TOAST_HOME, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, regionSyntax, shellSyntax } from "./lint/debussy.mjs";
 import { declaredInterface } from "./lint/nuxt-maps.mjs";
 
 const CATALOGUES = ["i18n/locales/*.json", "layers/*/i18n/locales/*.json", "e2e/probe/*/console/i18n/locales/*.json"];
@@ -84,6 +84,13 @@ export default withNuxt(
     ignores: [READ_HOME, "**/*.test.ts"],
     plugins: { debussy: plugin },
     rules: { "debussy/one-read": "error" },
+  },
+  {
+    name: "debussy/one-toast",
+    files: ["app/**/*.{ts,vue}", "layers/**/*.{ts,vue}"],
+    ignores: [TOAST_HOME, "**/*.test.ts"],
+    plugins: { debussy: plugin },
+    rules: { "debussy/one-toast": "error" },
   },
   {
     name: "debussy/u-named-whole",

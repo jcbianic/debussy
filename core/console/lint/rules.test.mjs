@@ -362,6 +362,14 @@ test("a read goes through useRead: a bare useAsyncData or useFetch is refused, u
   assert.ok(!(await eslintRules("app/composables/useRead.ts", 'export const useRead = (k: string, f: () => Promise<unknown>) => useAsyncData(k, f);\n')).includes("debussy/one-read"));
 });
 
+test("633:C9 a toast goes through useNotify: a bare useToast is refused, useNotify itself calls it", async () => {
+  for (const path of ["layers/card/app/composables/useBad.ts", "app/composables/useBad.ts"])
+    assert.ok((await eslintRules(path, "export const useBad = () => useToast();\n")).includes("debussy/one-toast"), path);
+  for (const path of ["app/pages/bad.vue", "app/layouts/bad.vue", "layers/plan/app/components/plan/BadRegion.vue"])
+    assert.ok((await eslintRules(path, vue("const toast = useToast();", "<p>{{ toast }}</p>"))).includes("debussy/one-toast"), path);
+  assert.ok(!(await eslintRules("app/composables/useNotify.ts", "export const useNotify = () => useToast();\n")).includes("debussy/one-toast"));
+});
+
 test("a Director is recognised by isDirectorKey: an actor, a sender or a requester compared with \"director\" is refused", async () => {
   for (const [path, code] of [
     ["app/utils/bad.ts", 'export const f = (l: { actor: string }) => l.actor === "director";\n'],
