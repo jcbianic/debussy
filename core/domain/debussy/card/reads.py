@@ -62,6 +62,7 @@ from debussy.card.views import (
     TypeFigure,
     TypePoint,
     TypeStats,
+    UnblockedCard,
     WaitingCard,
     WaitingCards,
     WaitReason,
@@ -83,10 +84,11 @@ from debussy.session import Sessions
 from debussy.worksite import Worksites
 
 
-def _by_wait(word: str, since: str, card: int) -> tuple[int, str, int]:
-    """How what waits for the Director is read, for the Accueil, the badge and the board's line alike: an answer before a verdict, the
-    longest wait first."""
-    return (DIRECTOR_WORDS.index(word) if word in DIRECTOR_WORDS else len(DIRECTOR_WORDS), since, card)
+def _by_wait(word: str, since: str, card: int, unblocks: Sequence[UnblockedCard] = ()) -> tuple[int, int, str, int]:
+    """How what waits for the Director is read, for the Accueil, the badge and the board's line alike: an answer before a verdict, then
+    the verdict that frees the most cards (card 641), then the longest wait."""
+    rank = DIRECTOR_WORDS.index(word) if word in DIRECTOR_WORDS else len(DIRECTOR_WORDS)
+    return (rank, -sum(1 for u in unblocks if not u.still), since, card)
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,7 +133,10 @@ class _InProgress:
 
 def _yours(on: _InProgress) -> builtins.list[_Doing]:
     """The cards a board shows that wait for the Director (`DIRECTOR_WORDS`), in the order he reads them."""
-    return sorted((x for x in on.cards if x.word in DIRECTOR_WORDS), key=lambda x: _by_wait(x.word, x.since, x.id))
+    return sorted(
+        (x for x in on.cards if x.word in DIRECTOR_WORDS),
+        key=lambda x: _by_wait(x.word, x.since, x.id, x.placed.unblocks if x.placed else ()),
+    )
 
 
 def _rounded(x: float | None) -> float | None:
@@ -173,9 +178,9 @@ def _latest(points: list[TypePoint]) -> list[TypePoint]:
 
 
 def _tally(board: str, cards: Sequence[AwaitingCard]) -> AwaitingBoard:
-    """A board's tally of what waits for the Director, from its cards in the order `awaiting` lists them: the first verdict is the longest."""
+    """A board's tally of what waits for the Director, from its cards: `verdict` is the one awaited the longest."""
     words = Counter(a.word for a in cards)
-    verdict = next((a.card.id for a in cards if a.word == "awaits"), 0)
+    verdict = min(((a.since, a.card.id) for a in cards if a.word == "awaits"), default=("", 0))[1]
     return AwaitingBoard(board=board, total=len(cards), asks=words["asks"], awaits=words["awaits"], failed=words["failed"], verdict=verdict)
 
 
@@ -448,7 +453,8 @@ class BoardReads:
 
     def awaiting(self, board: str = "", caller: Caller = DIRECTOR) -> AwaitingCards:
         """The cards not archived that wait for the Director (`d.waits_for_the_director`), on every board that has some, or on `board`
-        alone: those that `asks` an answer first, then those that `awaits` a verdict, the longest wait first in each, then the cards
+        alone: those that `asks` an answer first, then those that `awaits` a verdict, in each the one that frees the most cards, then the
+        longest wait, then the cards
         whose handler's run was stopped for a tool it lacks (`failed` with its reason: no other failure), on a board that is not paused;
         and each board's tally of them (`AwaitingBoard`). Each board's own reading of its cards (`on_board`, a split's sub-cards and the
         strays among them), so what is listed, and counted by `counts`, is what the boards show. Cheap, from the ledger alone: the
@@ -702,6 +708,7 @@ class BoardReads:
                         late=p.activity.late,
                         why=p.activity.failure,
                         waiting=p.waiting,
+                        unblocks=p.unblocks,
                     )
                     for p in (x.placed for x in on.cards if x.placed is not None)
                     if d.waits_for_the_director(p.activity.word, p.activity.failure) and d.counts_for(p.card.director, caller)
@@ -712,7 +719,7 @@ class BoardReads:
                     if d.counts_for(p.card.director, caller)
                     for r in p.answered
                 ]
-        cards = sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id))
+        cards = sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id, a.unblocks))
         by_board: dict[str, builtins.list[AwaitingCard]] = {}
         for a in cards:
             by_board.setdefault(a.card.board, []).append(a)

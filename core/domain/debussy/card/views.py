@@ -1605,6 +1605,22 @@ class FollowedCard(View):
     lost: Literal["", "failed", "archived"] = ""
 
 
+class WaitedCard(View):
+    """A card another waits for (card 641): its number, the label of the state it is at, and its `tone`: `director` (it waits for the
+    Director), `working`, `blocked` (it waits for cards too) or `failed` (closed or archived: it will not arrive)."""
+
+    id: int
+    state: str
+    tone: Literal["director", "working", "blocked", "failed"]
+
+
+class UnblockedCard(View):
+    """A card the verdict awaited would free (card 641), with the other cards it would `still` wait for (none: it is freed)."""
+
+    id: int
+    still: list[int] = []
+
+
 class PlacedCard(View):
     """A card on its board, the decisions it awaits, the lines of its journal that wait for an answer the Director may write (`waiting`: those, and no other, that
     make it `asks`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
@@ -1621,6 +1637,8 @@ class PlacedCard(View):
     outcome: str = ""
     out: int = 0
     follows: list[FollowedCard] = []
+    blockers: list[WaitedCard] = []  # the cards it waits for, by number
+    unblocks: list[UnblockedCard] = []  # what the verdict it awaits frees, by number
 
 
 class AwaitingCard(View):
@@ -1633,6 +1651,7 @@ class AwaitingCard(View):
     late: bool = False
     why: str = ""
     waiting: list[WaitingLine] = []
+    unblocks: list[UnblockedCard] = []  # as `PlacedCard.unblocks`: what its verdict frees
 
 
 class AnsweredCard(View):
@@ -1657,7 +1676,7 @@ class AwaitingBoard(View):
 
 class AwaitingCards(View):
     """The cards that wait for the Director on every board (or on the one asked): those that ask an answer, then those that await a
-    verdict, the longest wait first in each, then those whose handler was stopped for a missing tool; and `boards`, each board that
+    verdict, in each the one that frees the most cards, then the longest wait, then those whose handler was stopped for a missing tool; and `boards`, each board that
     has some with its tally (`AwaitingBoard`), by id: what the sidebar, a board's header and a card's page count, the same figure."""
 
     cards: list[AwaitingCard]
@@ -1683,7 +1702,7 @@ class WaitingCard(View):
 
 
 class WaitingCards(View):
-    """What waits on a board, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first),
+    """What waits on a board, whatever the reason: what waits for the Director first (`asks`, then `awaits`, what frees the most cards first, then the longest wait),
     then what the machine holds, those of its board's queue first, by rank, then the others, the oldest first. `paused`: the board is
     paused, so the cards that wait for the Director are not listed, as `awaiting` leaves them out."""
 

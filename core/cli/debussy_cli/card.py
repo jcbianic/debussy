@@ -852,7 +852,7 @@ def list_(
 @app.command()
 @guarded
 def awaiting(as_json: Json = False) -> None:
-    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each, then those whose handler was stopped for a missing tool."""
+    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, in each the one that frees the most cards, then the longest wait, then those whose handler was stopped for a missing tool."""
 
     def text(waits: AwaitingCards) -> str:
         rows = [
@@ -1025,7 +1025,7 @@ def trend(board: Board = "", as_json: Json = False) -> None:
 @app.command()
 @guarded
 def waiting(board: Board = "", as_json: Json = False) -> None:
-    """The cards of a board that wait, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first,
+    """The cards of a board that wait, whatever the reason: what waits for the Director first (`asks`, then `awaits`, what frees the most first, then the longest wait,
     `late` when it has waited as long as the board's threshold; none on a paused board), then what the machine holds (`capacity`, `start`,
     `state`, `paused`, `barrier`): those in the board's queue first, by rank, then the oldest."""
     if not board:
