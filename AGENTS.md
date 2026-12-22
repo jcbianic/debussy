@@ -227,7 +227,9 @@ says why for each entry, and only shrinks.
   `test_a_branch_s_code_run_in_the_work_finds_no_instance`, `gateway/tests/test_cli_launcher.py`.
 - **A card's session writes on its own card alone** (ADR 0047). A session whose home is a card is refused (`NOT_YOURS`, exit 3) the
   write verbs of any other card, but `tell` between a parent card and its sub-cards, either way, never between sisters (ADR 0109), and
-  between two cards directly linked by `card block`, either way (card 641).
+  between two cards directly linked by `card block`, either way (card 641). And the link to a parent card (`card parent`) is also posed by
+  the handler of the parent card it has and of the one aimed at; a card is born a sub-card (`card create --parent`) only by who may write
+  on its parent card (card 642).
   `test_every_write_is_refused_to_the_handler_of_another_card_and_leaves_the_journal_as_it_was`,
   `test_every_write_but_tell_stays_refused_between_a_parent_card_and_its_sub_cards`,
   `test_every_write_but_tell_stays_refused_between_two_linked_cards`.

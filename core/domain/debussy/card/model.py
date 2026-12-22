@@ -67,6 +67,7 @@ type EntryKind = Literal[
     "branch",
     "follow",
     "block",
+    "parent",
     "walk",
     "publish",
     "told",
@@ -86,6 +87,7 @@ LIFE: tuple[EntryKind, ...] = (
     "pruned",
     "follow",
     "block",
+    "parent",
     "walk",  # the Director's reading of a walkthrough's step, not an intervention
 )  # lines of its life, not of its work: no intervention
 
@@ -772,7 +774,7 @@ def _mothered(m: CardEntry | None, heads: Mapping[str, tuple[str, str]]) -> list
     return [
         "",
         f"## Ta carte mère : {m.id} « {m.title} »",
-        "Ta carte est une sous-carte, née du découpage de cette carte mère.",
+        "Ta carte est une sous-carte de cette carte mère.",
         m.brief or "(pas de brief : le titre dit ce qui est demandé)",
         f"Relis-la : `debussy card show --id {m.id}`.",
         *(f"Sa branche : `{h}`{f' (dépôt `{r}`)' if r else ''}." for r, h in named),
@@ -1236,7 +1238,7 @@ def reunited(
     """What each parent or blocked card alive is told, once, when a gate that reads its linked cards opens (ADR 0069, D7 bis; card 641): to
     its handler, the data and where to read it, no verdict. `mothers`: each with the gates open now that read them (`CycleRules.reunion`:
     state, label, what it asks); one message per card names those not told yet, the proof (`state_at`, each state told with its `_opened` mark, sorted) keeping every
-    one, so a gate is told once in an entry; `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
+    one, so a gate is told once in an entry (a new sub-card makes those of the sub-cards news again, card 642); `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
     once it resumes)."""
     away = set(aside)
     out: list[Summons] = []
@@ -1259,6 +1261,25 @@ def reunited(
             f"{'est ouverte' if one else 'sont ouvertes'} : {what}. Relis-la : `debussy card show --id {mother.id}`."
         )
         out.append(Summons(mother, text, Proof("children", key)))
+    return out
+
+
+def linked_told(child: CardEntry, old: CardEntry | None, new: CardEntry | None) -> list[tuple[CardEntry, str]]:
+    """What a change of parent card tells (card 642), each card with its message: `child`, the parent card it had (`old`) and the one
+    it has now (`new`), None when it has none."""
+
+    def show(card: CardEntry) -> str:
+        return f"`debussy card show --id {card.id}`."
+
+    said, mine = f"Ta carte {child.id} « {child.title} »", f"La carte {child.id} « {child.title} »"
+    if new:
+        out = [(child, f"{said} est désormais une sous-carte de la carte {new.id} « {new.title} » : {show(child)}")]
+        out.append((new, f"{mine} est désormais une sous-carte de ta carte {new.id} « {new.title} » : {show(new)}"))
+    else:
+        assert old
+        out = [(child, f"{said} n'est plus une sous-carte de la carte {old.id} : {show(child)}")]
+    if old:
+        out.append((old, f"{mine} n'est plus une sous-carte de ta carte {old.id} « {old.title} » : {show(old)}"))
     return out
 
 

@@ -675,17 +675,13 @@ Who worked on a card, with whom, and what they said to each other: its parties (
 _Avoid_: Graph, network
 
 **Own card**:
-The card a session belongs to, through its chain of owners: a session writes on its own card alone (ADR 0047), but for `tell` between a parent card and its sub-cards (ADR 0109) or two linked cards (card 641). French: *carte propre*.
+The card a session belongs to, through its chain of owners: a session writes on its own card alone (ADR 0047), but for `tell` between a parent card and its sub-cards (ADR 0109) or two linked cards (card 641); either end poses the parent link (ADR 0125). French: *carte propre*.
 _Avoid_: Permission, scope, sandbox
 
 **Parent card**:
-A card **split** into 2 to 20 **sub-cards** on its board, in one act: the sub-cards name it, and its board says what it does once they
-have ended (ADR 0069). It and its sub-cards may `tell` each other, never sisters (ADR 0109). French: *carte mère*, *sous-carte*, *découpage*.
+A card that other cards of its board, its **sub-cards**, name as theirs, born of a **split** or linked at any state, on one level
+(ADR 0069, ADR 0125). They `tell` each other, never sisters (ADR 0109). French: *carte mère*, *sous-carte*, *découpage*.
 _Avoid_: Epic, family, child, subtask
-
-**Bounds (of a parent card)**:
-The states from its least to its most advanced sub-card at work: the parent card is kept between them (ADR 0069). French: *bornes*. The code says *clamp* (a journal actor): it stays.
-_Avoid_: Range, placing the mother
 
 **Theme**:
 The subject of the product a card moved forward: one short name, one per card, that an agent gives and the Director corrects; the

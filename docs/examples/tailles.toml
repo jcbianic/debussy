@@ -183,15 +183,14 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
-# L : une carte mère. Elle ne construit pas : ses sous-cartes, de taille S ou M, le font ; elle entre en `ongoing` quand chacune est cadrée et au travail (le core la tient entre leurs états), puis elle entre en validation quand elles ont fini.
-# Son chemin parcourt tous les états des autres tailles (carte 573) : le core la ramène dans les bornes de ses sous-cartes, et depuis chacun un état qui lit les sous-cartes est à un pas.
+# L : une carte mère. Elle ne construit pas : ses sous-cartes, de taille S ou M, le font ; elle entre en `ongoing` quand chacune est cadrée et au travail (son handler la déplace), puis elle entre en validation quand elles ont fini.
 [[types]]
 id = "l"
 label = "L"
 states = ["framing", "go", "ongoing", "build", "validation", "landing", "delivered", "closed"]
 from = { ongoing = ["framing", "go"], build = ["ongoing"], validation = ["ongoing", "build"], delivered = ["validation", "landing"] }
 handler = { agents = "card-handler", brief = """
-Tu mènes cette carte de L : tu la découpes en 2 à 20 sous-cartes de taille S ou M (`debussy card split`), puis tu passes la mère en `ongoing` quand elles sont toutes cadrées et au travail (le core la refuse hors des états de ses sous-cartes et l'y ramène). Tu attends qu'elles aient
+Tu mènes cette carte de L : tu la découpes en 2 à 20 sous-cartes de taille S ou M (`debussy card split`), puis tu passes la mère en `ongoing` quand elles sont toutes cadrées et au travail (le core ne la déplace pas avec elles). Tu attends qu'elles aient
 toutes fini. Alors tu passes la mère en `validation` et tu la livres ou la fermes selon leurs issues.
 """ }
 

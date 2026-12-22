@@ -218,8 +218,6 @@ whose grammar is this module's:
                                         # same operation, if its state is on that type's path; no `[split]`: a split leaves the card's type
     parent = "large"                    # required: a type the board declares, with a state that reads its sub-cards (`children`) ahead of its
                                         # birth state, in one step (card 418): else the mother would never be woken
-                                        # A mother follows her sub-cards (card 573): her path holds every state, an end aside, that another type
-                                        # goes through, and from each a state that reads her sub-cards is one step ahead
 
     [targets]                           # optional: what the Director expects, figures that are indicative: nothing is refused or held back
                                         # for them, a card beyond one is told to the board's steward (ADR 0078)
@@ -1137,28 +1135,7 @@ class _Reader:
                 f'une carte « {mother.id} » née à {at} n\'a devant elle aucun état qui lit ses sous-cartes ({{ children = "ended" }}) : '
                 f"la mère découpée à {at} ne serait jamais réveillée ; ouvre un tel état depuis {at} (`from`)",
             )
-        if mother is not None:
-            self.bounded(cycle, mother)
         return cycle
-
-    def bounded(self, cycle: Cycle, mother: CardType) -> None:
-        """A mother is bounded by her sub-cards (card 573): her path holds every state, an end aside, that another type goes through, and from each
-        a reunion is one step ahead. Else the mother brought back there would be off her path, or never woken to reach her end (card 387)."""
-        for s in cycle.states:
-            if s.end or not any(cycle.on_path(t, s.id) for t in cycle.types if t.id != mother.id):
-                continue
-            if not cycle.on_path(mother, s.id):
-                raise self.bad(
-                    "split.parent",
-                    f"le type « {mother.id} » ne passe pas par l'état {s.id}, que parcourt un autre type : la mère ramenée dans les bornes de ses "
-                    f"sous-cartes n'y tiendrait pas ; ajoute {s.id} à son chemin (`states`) et ouvre-lui une réunion depuis cet état (`from`)",
-                )
-            if not cycle.reunites(mother, s.id):
-                raise self.bad(
-                    "split.parent",
-                    f"le type « {mother.id} » n'a devant lui, depuis l'état {s.id}, aucun état qui lit ses sous-cartes ({{ children = \"ended\" }}) : "
-                    f"la mère ramenée à {s.id} ne serait jamais réveillée ; ouvre un tel état depuis {s.id} (`from`)",
-                )
 
     def split(self, value: Any, types: list[str]) -> str:
         """The board's `[split]` (ADR 0069): `parent`, required, the type a split gives its card, one the board declares."""

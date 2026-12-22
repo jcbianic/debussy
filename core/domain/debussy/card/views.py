@@ -98,6 +98,7 @@ class NewCard(BaseModel, Born["CardView"]):
     )
     director: str = ""  # the login the card is born in the name of; empty: the caller's rule; a session may not fix it
     blocked_by: list[int] = []  # the cards of its board that block it (card 641): a link refused, no card is born
+    parent: int = 0  # the card it is born a sub-card of (card 642), with its Director; 0: none. A link refused, no card is born
 
 
 class NewRequest(BaseModel, Born["Requested"]):
@@ -1329,6 +1330,7 @@ class CardDetail(View):
     agents: list[CardAgent] = []
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None
+    parent_by_director: bool = False  # a sub-card whose link to its parent card is the Director's (card 642): no agent changes it
     measure: CardMeasure | None = None  # its last measure (ADR 0072); None: never measured, no row at all
     follows: list[int]
     followed_by: list[int]
@@ -2058,7 +2060,6 @@ class SignalCard(View):
     state_at: str = ""
     type: str = ""
     archived: bool = False
-    clamped: bool = False  # it stands at this entry because her sub-cards brought it back there: no stage steward is told of it
 
 
 class Stop(View):

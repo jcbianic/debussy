@@ -496,7 +496,6 @@ class BoardReads:
             every = self._store.listed(board=board, archived=None) if archived else live
             aside = self._store.paused(c.id for c in live)
             moves = self._journals.of_each([d.owner(c) for c in asked], ("state",)) if asked else {}
-            brought = self._store.told("clamped", (c.id for c in every))
         cycles = self._cycle_for(board) if stops or gaps else None
         watching = stops and cycles is not None and cycles.cards.watched
         unfinished, activities, spoke, facts = self._unfinished(board, cycles) if watching and cycles is not None else ([], {}, {}, {})
@@ -509,7 +508,6 @@ class BoardReads:
                     state_at=c.state_at,
                     type=c.type,
                     archived=c.archived_at is not None,
-                    clamped=brought.get(c.id) == (c.state, c.state_at),
                 )
                 for c in every
             ],

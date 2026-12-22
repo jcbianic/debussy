@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 
 from conftest import World
-from debussy.card import Change, NewCard, Split, SubCard
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import instant, stamp
 from debussy.kernel.errors import DomainError
@@ -228,58 +228,6 @@ def test_what_a_steward_awaits_in_conversation_counts_for_no_card(world):
     assert stage(world).awaits is True
     assert world.cards.reads.counts() == before and world.cards.reads.awaiting().cards == []
     assert world.cards.get(c).activity.word != "asks"
-
-
-BOUNDED = """
-[board]
-name = "Veille"
-
-[[types]]
-id = "work"
-handler = "card-handler"
-
-[[types]]
-id = "large"
-handler = "card-handler"
-states = ["framing", "implement", "done"]
-from = { done = ["framing", "implement"] }
-
-[[states]]
-id = "framing"
-
-[[states]]
-id = "implement"
-steward = "lander"
-
-[[states]]
-id = "done"
-end = "success"
-when = { children = "ended" }
-
-[split]
-parent = "large"
-"""
-
-
-def staged(w, card):
-    return [x for x in w.journal.of(f"card:{card}") if x.kind == "staged"]
-
-
-@pytest.mark.proves("573:C9")
-def test_a_mother_brought_back_to_a_state_with_a_stage_steward_is_not_announced_to_it(world):
-    world.define("veille", BOUNDED)
-    world.cards.create(NewCard(title="Mère", board="veille"))
-    world.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
-    world.cards.set("2", Change.to_state("implement"))
-    world.cards.set("3", Change.to_state("implement"))
-    assert world.cards.get("1").card.state == "implement"
-    world.sweep()
-    assert staged(world, 1) == [] and [c.card for c in post(world, "veille", "stage:implement").cards if c.told] == [2, 3]
-    assert {c.card for c in post(world, "veille", "stage:implement").cards} == {2, 3}
-    for n in ("2", "3"):
-        world.cards.set(n, Change.to_state("done"))
-    world.sweep()
-    assert staged(world, 1) == [] and 1 not in {c.card for c in post(world, "veille", "stage:implement").cards}
 
 
 def test_a_board_s_rules_and_its_cycles_read_its_row_once(world):

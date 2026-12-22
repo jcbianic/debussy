@@ -152,6 +152,9 @@ CHANGES = {
     "unfollow": Change.following("2", on=False),
     "block": Change.blocked("2"),
     "unblock": Change.blocked("2", on=False),
+    # aimed at a third card: between a card and its parent card the link is theirs to pose (card 642)
+    "attach": Change.parented("99"),
+    "detach": Change.parented(on=False),
 }
 
 # A line of each kind `Cards.write` takes: `test_every_kind_of_line_is_among_the_writes` wants them all.
@@ -526,8 +529,13 @@ def test_a_sub_card_tells_no_sister_and_the_refusal_names_the_parent_card(cut):
     assert "carte mère 1" in e.why
 
 
-@pytest.mark.parametrize("verb", [v for v in WRITES if v != "tell"])
-@pytest.mark.parametrize("way", ["down", "up"])
+# the parent card also poses the link of its sub-cards (card 642): from above, `tell` and the two link gestures are its own
+FROM_ABOVE = {"tell", "set attach", "set detach"}
+
+
+@pytest.mark.parametrize(
+    ("way", "verb"), [(way, v) for way in ("down", "up") for v in WRITES if v not in (FROM_ABOVE if way == "down" else {"tell"})]
+)
 def test_every_write_but_tell_stays_refused_between_a_parent_card_and_its_sub_cards(cut, verb, way):
     home, card = (1, 3) if way == "down" else (3, 1)
     before = cut.journal.page(f"card:{card}").model_dump()

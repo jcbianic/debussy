@@ -19,7 +19,7 @@ from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, follow
 from debussy.card.store import CardStore
 from debussy.card.views import Released
 from debussy.cycle import Cycles, Facts, Gap
-from debussy.journal import Entry, Journal
+from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.media import Media
@@ -130,15 +130,11 @@ class Pass:
         cards: Sequence[CardEntry],
         aside: Iterable[int] = (),
         resumed: Mapping[int, str] | None = None,
-        parents: Iterable[int] = (),
     ) -> dict[str, d.StateLine]:
         """The board's capacities and pauses for its states held against `cards` (those not archived): who has a place at each state
         that has a limit or is paused, who is in line. A card put aside (`aside`) is in no line; one resumed enters its line at the
-        time of its resumption (`resumed`, by card), never ahead of those that took its place (ADR 0059, D5). A mother (`parents`: the cards
-        that have sub-cards, archived ones too) holds no place and waits for none: her sub-cards do the work, and one that held the
-        place of a state would shut her own sub-cards out of it (card 573). She stays out for good, once her sub-cards ended too: a choice wider
-        than the framing, which asked it of a placed mother only."""
-        away, back = {*aside, *parents}, resumed or {}
+        time of its resumption (`resumed`, by card), never ahead of those that took its place (ADR 0059, D5)."""
+        away, back = set(aside), resumed or {}
         return {
             s: d.lined(
                 capacities.get(s, 0),
@@ -284,12 +280,11 @@ class Pass:
             live = self._store.listed(board=board)
             told = self._store.told("line", (c.id for c in live))
             aside = self._store.paused(c.id for c in live)  # told nothing: a later pass tells it once it resumes
-            mothers = self._store.children(c.id for c in live)
         if not capacities and not pauses and not told:
             return
         left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
         both = {**left, **capacities}
-        lines = self.lines(both, pauses, live, aside, self.resumptions(c for c in live if c.state in both or c.state in pauses), mothers)
+        lines = self.lines(both, pauses, live, aside, self.resumptions(c for c in live if c.state in both or c.state in pauses))
         self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
 
     def deliver(self, summons: Sequence[Summons], caller: Caller) -> None:
@@ -316,58 +311,43 @@ class Pass:
             live = self._store.listed(board=board)
             told = self._store.told("wake", (c.id for c in live))
             aside = self._store.paused(c.id for c in live)
-            brought = self._store.told("clamped", (c.id for c in live))
-        entered = [c for c in live if brought.get(c.id) != (c.state, c.state_at)]  # a mother brought back there did not enter it
-        self.deliver(woken(board, entered, told, lambda state: self._wake(board, state), aside), caller)
+        self.deliver(woken(board, live, told, lambda state: self._wake(board, state), aside), caller)
 
     def reunions(self, board: str, caller: Caller) -> None:
         """Each parent card alive is told to its handler once per gate that reads its sub-cards and opens (ADR 0069, D7 bis): the data
         and where to read it. A message, never a barrier; one put aside is told by a later pass, once it resumes. Idempotent: the pass, a
-        move, an archiving and a decision on a sub-card ask it. The mothers are first brought back into their bounds (`clamp`)."""
-        self.clamp(board, caller)
+        move, an archiving and a decision on a sub-card ask it."""
         try:
             cycles = self._cycle_for(board)
         except DomainError:
             return
+        linked = self._sub_cards(board)  # before the gates are read: what comes after may not be in them
         found = self._mothers(board, cycles)
         with self._lock:
             told = self._store.told("children", (c.id for c, _, _ in found))
             aside = self._store.paused(c.id for c, _, _ in found)
         self.deliver(reunited([(c, gates) for c, gates, _ in found], told, aside), caller)
+        with self._lock, self._store.transaction():
+            # a sub-card attached while the gates were being told: the proof just kept says them told of the sub-cards without it
+            for mother in {parent for _, parent in self._sub_cards(board) - linked}:
+                if c := self._store.card(mother):
+                    self.untold(c)
         if bereft := [(c, lost) for c, _, lost in found if lost]:  # the proofs are read only when a blocker is lost
             with self._lock:
                 said = self._store.told("lost", (c.id for c, _ in bereft))
             self.deliver(orphaned(bereft, said, aside), caller)
 
-    def clamp(self, board: str, caller: Caller) -> None:
-        """Each mother alive that stands outside the bounds of her sub-cards at work is brought back to the bound she crossed (card 573,
-        `CycleRules.clamp`), without `admit`: a fact, not a move she asked. The state, its line (the engine's, with the sub-cards at that
-        bound for `children`) and the proof `clamped` are written together; once the lock is released those who follow her are told her
-        passage. Neither the state's steward, nor its line, nor its wakes are told: she holds no place there. Idempotent."""
-        try:
-            cycles = self._cycle_for(board)
-        except DomainError:
-            return
-        ends = [s.id for s in cycles.cards.states if s.end]
-        brought: builtins.list[int] = []
-        with self._lock, self._store.transaction():
-            live = self._store.listed(board=board, outside=ends)
-            family = self._store.sub_states(c.id for c in live)
-            for c in live:
-                if c.id not in family:
-                    continue
-                kids = cycles.cards.children([(n, Facts(state=state, type=type)) for n, state, type in family[c.id]])
-                to = cycles.cards.clamp(Facts(state=c.state, type=c.type, children=kids))
-                if not to or to == c.state:
-                    continue
-                at = self._clock()
-                at_bound = " ".join(str(k.number) for k in kids if not k.outcome and k.state == to)
-                self._store.set_state(c.id, to, at)
-                self._journals.write(Entry(d.owner(c.id), at, engine("clamp"), "state", to, data={"children": at_bound}, state=to))
-                self._store.set_told(c.id, "clamped", (to, at))
-                brought.append(c.id)
-        for id in brought:
-            self.follows(id, caller)
+    def _sub_cards(self, board: str) -> set[tuple[int, int]]:
+        """The board's live sub-cards, each with its parent card."""
+        with self._lock:
+            return {(c.id, c.parent) for c in self._store.listed(board=board) if c.parent}
+
+    def untold(self, mother: CardEntry) -> None:
+        """The gates of `mother` that read its sub-cards are no more said told: with a new one, each is news when it opens again. Those
+        the cards that block it open alone stay said (card 641). In the caller's transaction."""
+        if told := self._store.told("children", [mother.id]).get(mother.id):
+            gates = self._cycle_for(mother.board).cards.sub_card_gates
+            self._store.set_told(mother.id, "children", (told[0], *(s for s in told[1:] if s not in gates)))
 
     def follows(self, card: int | None, caller: Caller) -> None:
         """What each follower of `card` (every follower when None) is told of it, once, to its handler: its passage, from where it was last

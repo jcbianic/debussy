@@ -112,3 +112,23 @@ Un board qui déclarait `[[types.journal]] id = "block"` est maintenant refusé 
 
 Geste : dans `boards/<id>.toml`, renomme ce genre (par exemple `blocage`), et renomme-le aussi dans les `answers` et les états qui le citent. Vérifie avec `debussy board list` : le board se lit sans refus.
 '''
+
+[[note]]
+version = "0.3.0-nightly.8"
+title = "Le genre de journal `parent` est réservé au core (carte 642)"
+text = '''
+Un board qui déclarait `[[types.journal]] id = "parent"` est maintenant refusé : `parent` est le genre que le core écrit quand une carte est rattachée à une autre ou détachée (`debussy card parent`).
+
+Geste : dans `boards/<id>.toml`, renomme ce genre (par exemple `tutelle`), et renomme-le aussi dans les `answers` et les états qui le citent. Vérifie avec `debussy board list` : le board se lit sans refus.
+'''
+
+[[note]]
+version = "0.3.0-nightly.8"
+title = "Une mère n'est plus déplacée avec ses sous-cartes (carte 642)"
+text = '''
+Une mère n'est plus déplacée avec ses sous-cartes : son handler la déplace. Elle prend une place dans un état à capacité limitée, comme toute carte, y compris là où l'ancienne règle l'avait ramenée. Une carte rattachée comme mère (`debussy card parent`, `debussy card create --parent`) ne prend pas d'elle-même le type `[split] parent`.
+
+La note de la carte 573 (élargir le type des mères à tous les états des autres types) n'a plus lieu d'être : il n'y a plus rien à élargir.
+
+Geste : dans les briefs, dis au handler d'une mère de la déplacer lui-même. Pour lui donner le type des mères : `debussy card type --id <carte> --to <type>`.
+'''

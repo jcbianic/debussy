@@ -108,6 +108,11 @@ class CycleRules:
             for g in self._cycle.gates(facts)
         ]
 
+    @property
+    def sub_card_gates(self) -> frozenset[str]:
+        """The states whose gate reads the sub-cards (`judge.Cycle._reads_children`): what a card given a new sub-card is told again."""
+        return frozenset(s.id for s in self._cycle.states if self._cycle._reads_children(s))
+
     def reunion(self, facts: d.Facts) -> list[tuple[str, str, str, tuple[str, ...]]]:
         """The gates open now that read the linked cards (`judge.Cycle.reunion`), each as its state, its label, what it asks of them and,
         for a gate that reads no sub-card, the states it asks of the cards that block the card."""
@@ -118,11 +123,6 @@ class CycleRules:
             what = " et ".join(self._cycle.describe(c) for c in s.when if c in kids or c in blocked)
             found.append((s.id, s.label, what, () if kids else tuple(c.state for c in blocked)))
         return found
-
-    def clamp(self, facts: d.Facts) -> str:
-        """The state a mother is brought back to when she stands outside the bounds of her sub-cards at work (`judge.Cycle._clamp`, card
-        573), or "": she is where she may be, or cannot be brought back. A fact, without `admit`."""
-        return self._cycle._clamp(facts)
 
     def owed(self, facts: d.Facts) -> list[tuple[str, str, int]]:
         """The pieces the card's handler owes (`judge.Cycle._owed`), each as what waits for it, its label and the place of the line it must

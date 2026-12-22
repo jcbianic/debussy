@@ -2250,3 +2250,28 @@ def test_show_names_the_card_that_holds_a_gate(world, cli):
     cli("card", "create", "--title", "Amont", "--board", "attente")
     cli("card", "create", "--title", "Aval", "--board", "attente", "--blocked-by", "1")
     assert "gate plan « plan »: held by other cards: attend 1 (todo)" in cli("card", "show", "--id", "2").output
+
+
+@pytest.mark.proves("642:C3")
+def test_parent_attaches_and_detaches_and_show_says_it(world, cli):
+    world.add_board("self", "draft")
+    for title in ("Sept", "Douze"):
+        cli("card", "create", "--title", title, "--board", "self", "--state", "draft")
+    r = cli("card", "parent", "--id", "2", "--to", "1")
+    assert r.exit_code == 0 and r.output.strip() == "2 is a sub-card of 1"
+    assert "Parent: 1 « Sept »" in cli("card", "show", "--id", "2").output
+    r = cli("card", "parent", "--id", "2", "--off")
+    assert r.exit_code == 0 and r.output.strip() == "2 has no parent card"
+    assert "Parent:" not in cli("card", "show", "--id", "2").output
+    assert cli("card", "parent", "--id", "2").exit_code == 2
+    assert cli("card", "parent", "--id", "2", "--to", "1", "--off").exit_code == 2
+
+
+@pytest.mark.proves("642:C3")
+def test_create_parent_gives_birth_to_a_sub_card_and_show_says_whose_the_link_is(world, cli):
+    world.add_board("self", "draft")
+    cli("card", "create", "--title", "Sept", "--board", "self")
+    r = cli("card", "create", "--title", "Douze", "--board", "self", "--parent", "1")
+    assert r.exit_code == 0 and r.output.strip() == "created 2 « Douze »"
+    assert "Parent: 1 « Sept », posed by the Director" in cli("card", "show", "--id", "2").output.splitlines()
+    assert cli("card", "create", "--title", "Vingt", "--board", "self", "--parent", "99").exit_code == 1
