@@ -113,6 +113,7 @@ def test_a_card_on_its_board_names_the_cards_it_waits_for_each_with_its_tone(car
         (closed, "closed", "failed"),
     ]
     assert tones(cards, to_judge) == []
+    assert placed(cards, late).arrived == 1
 
 
 @pytest.mark.proves("641:C9")
