@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mount } from "../../../../../test/mount.ts";
+import { nextTick } from "vue";
+import { mount as mountIt } from "../../../../../test/mount.ts";
 import LotPick from "./LotPick.vue";
 
 const LOTS = [
@@ -9,6 +10,13 @@ const LOTS = [
   { name: "1.8.0", goal: "", state: "landed", cards: 5 },
 ];
 const props = (more = {}) => ({ card: 12, title: "Le tri", lot: "", lots: LOTS, busy: false, ...more });
+/* The menu is made by the first click on its trigger. */
+const mount = async (component: typeof LotPick, p: Record<string, unknown>) => {
+  const drawn = await mountIt(component, p);
+  drawn.find("[data-test=board-lotpick]")?.dispatchEvent(new Event("click"));
+  await nextTick();
+  return drawn;
+};
 const items = (findAll: (s: string) => Element[]) => findAll("[data-menu-item]").map((i) => i.getAttribute("data-menu-item"));
 
 test("584:C6 the menu offers the open lots and never a landed one the card does not carry; « Sans lot » only when it carries one", async () => {
@@ -48,4 +56,14 @@ test("647:C7 an abandoned lot the card carries is said « abandonné », never �
   const { findAll } = await mount(LotPick, props({ lot: "1.7.0", lots }));
   assert.ok(items(findAll).includes("1.7.0 · abandonné"));
   assert.ok(!items(findAll).join().includes("atterri"));
+});
+
+test("the menu is made at the first click, open: at rest, the trigger alone says it has one", async () => {
+  const { find, findAll } = await mountIt(LotPick, props());
+  const trigger = find("[data-test=board-lotpick]")!;
+  assert.deepEqual([trigger.getAttribute("aria-haspopup"), trigger.getAttribute("aria-expanded"), findAll("[data-menu]").length], ["menu", "false", 0]);
+  trigger.dispatchEvent(new Event("click"));
+  await nextTick();
+  assert.equal(findAll("[data-menu]").length, 1);
+  assert.ok(find("[data-test=board-lotpick]"), "the trigger stays");
 });

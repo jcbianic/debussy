@@ -7,6 +7,8 @@ export const QUOTA_RESET: InjectionKey<Readonly<Ref<string>>> = Symbol("quota-re
 
 /* Provided by a page whose tiles must not move while it is open: a tile drawn without its message, its question, its deposits, its job, its figures out of range or the cards it follows does not gain them; they come with the next arrival. */
 export const TILE_STEADY: InjectionKey<Readonly<Ref<boolean>>> = Symbol("tile-steady");
+/** The time a board's page was drawn with, at the server or in the browser: a tile hydrated after its page (utils/later.ts) draws first at it. */
+export const TILE_DRAWN_AT: InjectionKey<number> = Symbol("tile-drawn-at");
 
 // How a tile leads to the cards its card follows (card 640): the page that says it draws the line, the others do not.
 export type TileFollow = {

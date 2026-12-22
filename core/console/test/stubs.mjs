@@ -43,7 +43,7 @@ export const UModal = defineComponent({
   setup: (p, { slots }) => () => h("div", { "data-modal": p.title }, [slots.default?.(), slots.body?.(), slots.content?.()]),
 });
 export const UDropdownMenu = defineComponent({
-  name: "UDropdownMenu", props: ["items", "content"],
+  name: "UDropdownMenu", props: ["items", "content", "open"], emits: ["update:open"],
   setup: (p, { slots }) => () => h("span", [slots.default?.(), h("nav", { "data-menu": "" }, (p.items ?? []).flat().map((i) => h(i.to ? "a" : "span", { href: i.to === undefined ? undefined : address(i.to), "data-menu-item": i.label, "data-disabled": i.disabled ? "" : undefined, onClick: () => i.onSelect?.() }, slots.item ? slots.item({ item: i }) : i.label)))]),
 });
 export const UCommandPalette = defineComponent({
