@@ -37,6 +37,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("GET", "/cards", None, 200, {"cards": [{"id": 1}]}),
     ("GET", "/cards?board=idea&routine=x&all=true&limit=5", None, 200, {"cards": [], "total": 0}),
     ("GET", "/cards?routine=x", None, 422, {"code": "BOARD"}),
+    ("GET", "/cards/of-boards?board=idea&board=none", None, 200, [{"cards": [{"id": 1}], "total": 1}, {"cards": [], "total": 0}]),
     ("GET", "/cards/stats", None, 200, {"boards": [{"board": "idea", "running": 1}]}),
     ("GET", "/cards/search?q=un", None, 200, {"cards": [{"id": 1, "board": "idea"}]}),
     ("GET", "/cards/tuning?board=idea", None, 422, {"code": "NOT_TUNABLE"}),
