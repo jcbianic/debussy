@@ -11,6 +11,8 @@ const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number
 const emit = defineEmits<{ "update:view": [view: CardTextView]; frame: [el: HTMLIFrameElement, mounted: boolean]; buffer: [item: CardFeedbackItem]; discardFeedback: [index: number] }>();
 const commentable = (d: CardArtifact) => cardLineCommentable(props.shelf.form) && !!props.sources?.[d.id];
 const viewOf = (d: CardArtifact) => cardViewShown(props.view, cardViews(cardArtifactIsMarkdown(d), !!props.sources?.[d.id]?.revision));
+// A caption drawn under a text not yet read would be pushed off the screen by it: it appears with the text.
+const unread = (d: CardArtifact) => props.shelf.form !== "prototype" && cardArtifactIsText(d) && !commentable(d) && (props.texts[d.id] ?? "…") === "…";
 
 const viewing = ref<number | undefined>(undefined);
 const images = computed<CardArtifact[]>(() => props.version.deposits.filter(cardArtifactIsImage));
@@ -54,7 +56,7 @@ const quote = (text: string) => emit("buffer", { artifact: props.version.deposit
             <BaseDiff v-else-if="cardArtifactIsDiff(d)" :lines="(texts[d.id] ?? '…').split('\n')" />
             <BaseCode v-else class="card-doc" :text="texts[d.id] ?? '…'" :of="d.name" />
           </template>
-          <figcaption><a :href="cardArtifactUrl(card, d.id)" target="_blank" rel="noopener" class="card-link">{{ d.name }}</a></figcaption>
+          <figcaption v-if="!unread(d)"><a :href="cardArtifactUrl(card, d.id)" target="_blank" rel="noopener" class="card-link">{{ d.name }}</a></figcaption>
         </figure>
       </template>
     </div>
