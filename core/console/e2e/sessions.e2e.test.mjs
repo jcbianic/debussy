@@ -3235,6 +3235,11 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   const out = await unfoldIt.evaluate((b) => Math.round(b.getBoundingClientRect().right - b.closest("article").getBoundingClientRect().right));
   assert.ok(out <= 0, `the unfold button sticks out of its tile by ${out} px`);
   await unfoldIt.click();
+  // A folded tile that follows nothing stays on one line, as before the card.
+  const plain = tile("Avant 1");
+  await plain.locator("button[aria-expanded=true]").dispatchEvent("click");
+  const height = await plain.evaluate((el) => { el.scrollIntoView({ block: "center" }); return Math.round(el.getBoundingClientRect().height); });
+  assert.ok(height <= 40, `a folded tile that follows nothing is ${height} px high`);
   // Another board's card: its page.
   await page.evaluate(() => scrollTo(0, 0));
   await more.click();

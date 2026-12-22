@@ -473,12 +473,11 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .cardtile__cell[data-kind="asks"] { background: color-mix(in oklab, var(--sk-info) 13%, transparent); color: var(--sk-info); }
 .cardtile__cell[data-kind="relaunch"] { background: color-mix(in oklab, var(--sk-accent) 13%, transparent); color: var(--sk-accent); }
 
-.cardtile[data-folded] { container-type: inline-size; contain-intrinsic-size: auto 36px; padding: 4px 4px 4px 10px; }
-/* The signals give way (they wrap) before « Déplier » leaves the tile; a sliver of the title stays, a way to its page. */
-.cardtile__row { display: grid; grid-template-columns: minmax(2ch, 1fr) minmax(0, auto) auto; align-items: center; gap: 8px; }
+.cardtile[data-folded] { contain-intrinsic-size: auto 36px; padding: 4px 4px 4px 10px; }
+.cardtile__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
 .cardtile__row .cardtile__title { display: block; overflow: hidden; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
 .cardtile[data-folded]:is([data-activity="asks"], [data-activity="awaits"]) .cardtile__title { font-weight: 700; }
-.cardtile__signals { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; align-items: center; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
+.cardtile__signals { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
 .cardtile__follow { container-type: inline-size; margin: 0; font-size: 12px; line-height: 20px; }
 .cardtile__follow > span { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .cardtile__follow-pip, .cardtile__follow-pip > span { display: contents; }
@@ -495,6 +494,16 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .cardtile .cardtile__signals .cardtile__follow-to [data-lost] .iconify { color: var(--sk-warn); }
 @container (width < 230px) { .cardtile__signals .cardtile__follow-to > :not(:first-child), .cardtile__signals .cardtile__follow-pip .cardtile__more { display: none; } }
 @container (width < 190px) { .cardtile__follow-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* A folded tile that says what it follows, and it alone: « Déplier » never leaves it, and where the tile is narrow its signals take a second line. One line each, never
+ * wrapped, so that its height is its width's alone and a drawn tile does not grow. */
+.cardtile[data-folded]:has(.cardtile__follow-pip) { container-type: inline-size; }
+.cardtile__row:has(.cardtile__follow-pip) { grid-template-columns: minmax(2ch, 1fr) minmax(0, auto) auto; }
+.cardtile__row:has(.cardtile__follow-pip) > .cardtile__signals { min-width: 0; overflow: clip; overflow-clip-margin: 4px; white-space: nowrap; }
+@container (width < 300px) {
+  .cardtile__row:has(.cardtile__follow-pip) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .cardtile__row:has(.cardtile__follow-pip) > .cardtile__signals { grid-area: 2 / 1; justify-content: flex-end; }
+  .cardtile__row:has(.cardtile__follow-pip) > .cardtile__fold { grid-area: 1 / 2 / span 2; }
+}
 .followlist { width: max-content; max-width: min(320px, calc(100vw - 24px)); padding: 6px; color: var(--sk-ink); font-size: 12px; }
 .followlist p { margin: 0; padding: 3px 8px 5px; color: var(--sk-ink2); }
 .followlist a { display: grid; grid-template-columns: 14px auto minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 6px; color: inherit; text-decoration: none; }
