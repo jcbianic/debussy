@@ -3165,13 +3165,14 @@ test("on its board, a card says what it is doing: its last progress, then the Di
 });
 
 test("640: a click on « Suit » makes the followed card stand out, in columns and in a folded lane, and opens the page of one the board does not draw", EACH, async () => {
-  const states = (name) => () => `[board]\nname = "${name}"\n${["todo", "plan", "build", "review"].map((id) => `[[states]]\nid = "${id}"\n`).join("")}[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n`;
+  const states = (name) => () => `[board]\nname = "${name}"\n${["todo", "plan", "build", "review"].map((id) => `[[states]]\nid = "${id}"\n`).join("")}[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n[[types]]\nid = "work"\nhandler = "card-handler"\n`;
   const suivi = await boardNamed("Suivi", states("Suivi"));
   const ailleurs = await boardNamed("Ailleurs", states("Ailleurs"));
-  const made = async (title, board) => (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board }) })).json()).id;
+  const made = async (title, board, more = {}) => (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board, ...more }) })).json()).id;
   for (const name of ["1.0", "1.1"]) assert.equal((await gateway(`/boards/${suivi}/lots`, { method: "PUT", headers: json, body: JSON.stringify({ name }) })).status, 200);
   const carrying = async (id, to = "1.0") => assert.equal((await gateway(`/cards/${id}/lot`, { method: "POST", headers: json, body: JSON.stringify({ to }) })).status, 200);
-  const follower = await made("La carte qui suit", suivi);
+  const gate = join(tmp, "tenue-640");   // the follower's handler is held at work until this file is put
+  const follower = await made("La carte qui suit", suivi, { type: "work", brief: `Suis. [tenu:${gate}]` });
   await carrying(follower, "1.1");
   for (let i = 1; i <= 8; i++) await carrying(await made(`Avant ${i}`, suivi));   // the followed card is born below the fold,
   const followed = await made("La carte suivie", suivi);
@@ -3229,12 +3230,22 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   await page.evaluate(() => scrollTo(0, 0));   // docked, the header hides its tools
   await page.click("[data-test=board-by-lot]");
   const narrow = tile("La carte qui suit");
+  await page.locator('[data-test=board-card][data-activity=running]', { hasText: "La carte qui suit" }).waitFor();
   await narrow.locator("button[aria-expanded=true]").dispatchEvent("click");   // not the pointer: unfolded, the band of so narrow a tile is already too full (not this card's)
   const unfoldIt = narrow.locator(".cardtile__row > .cardtile__fold");
   await unfoldIt.scrollIntoViewIfNeeded();
   const out = await unfoldIt.evaluate((b) => Math.round(b.getBoundingClientRect().right - b.closest("article").getBoundingClientRect().right));
   assert.ok(out <= 0, `the unfold button sticks out of its tile by ${out} px`);
+  // With its lot's marks and a session at work, the signals are more than the line holds: the marker stays whole and takes its click.
+  const seen = await narrow.locator(".cardtile__follow-to").evaluate((a) => {
+    a.closest("article").scrollIntoView({ block: "center" });
+    const icon = a.querySelector(".iconify"), r = icon.getBoundingClientRect(), box = a.closest("article").getBoundingClientRect();
+    const under = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { inside: r.left >= box.left && r.right <= box.right && r.width >= 10, hit: a.contains(under) || `${under?.className} at ${Math.round(r.left)},${Math.round(r.top)} w${Math.round(r.width)}` };
+  });
+  assert.deepEqual(seen, { inside: true, hit: true }, "the « Suit » marker of a narrow folded tile is seen and pressed");
   await unfoldIt.click();
+  writeFileSync(gate, "");
   // A folded tile that follows nothing stays on one line, as before the card.
   const plain = tile("Avant 1");
   await plain.locator("button[aria-expanded=true]").dispatchEvent("click");

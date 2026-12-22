@@ -495,13 +495,14 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 @container (width < 230px) { .cardtile__signals .cardtile__follow-to > :not(:first-child), .cardtile__signals .cardtile__follow-pip .cardtile__more { display: none; } }
 @container (width < 190px) { .cardtile__follow-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 /* A folded tile that says what it follows, and it alone: « Déplier » never leaves it, and where the tile is narrow its signals take a second line. One line each, never
- * wrapped, so that its height is its width's alone and a drawn tile does not grow. */
+ * wrapped, so that its height is its width's alone and a drawn tile does not grow. What does not fit is cut at the end: the marker, first and never squeezed, stays. */
 .cardtile[data-folded]:has(.cardtile__follow-pip) { container-type: inline-size; }
 .cardtile__row:has(.cardtile__follow-pip) { grid-template-columns: minmax(2ch, 1fr) minmax(0, auto) auto; }
 .cardtile__row:has(.cardtile__follow-pip) > .cardtile__signals { min-width: 0; overflow: clip; overflow-clip-margin: 4px; white-space: nowrap; }
+.cardtile__row:has(.cardtile__follow-pip) .cardtile__follow-to { flex: none; }
 @container (width < 300px) {
   .cardtile__row:has(.cardtile__follow-pip) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
-  .cardtile__row:has(.cardtile__follow-pip) > .cardtile__signals { grid-area: 2 / 1; justify-content: flex-end; }
+  .cardtile__row:has(.cardtile__follow-pip) > .cardtile__signals { grid-area: 2 / 1; justify-self: end; max-width: 100%; }
   .cardtile__row:has(.cardtile__follow-pip) > .cardtile__fold { grid-area: 1 / 2 / span 2; }
 }
 .followlist { width: max-content; max-width: min(320px, calc(100vw - 24px)); padding: 6px; color: var(--sk-ink); font-size: 12px; }
