@@ -18,14 +18,14 @@ export function useAccountQuota(o: { look?: boolean; queued?: Readonly<Ref<numbe
   });
   const refusedAt = computed(() => (quota.value?.closed && tried.value && !tried.value.ok ? tried.value.at : ""));
   const dismiss = () => { if (tried.value?.ok) tried.value = null; };
-  const toast = useToast();
+  const { said } = useNotify();
   const { t } = useI18n();
   const { hour } = useFormat();
   let waiting = 0;
   const queued = o.queued;
   if (queued) watch(() => quota.value?.closed ?? null, (now, was) => {
     if (now) waiting = queued.value;
-    if (!now && was && !tried.value?.ok) toast.add({ title: t("account.hold.reopenedTitle", { at: hour(was.until || new Date().toISOString()) }), description: waiting > 0 ? t("account.hold.reopenedCards", { n: waiting }) : undefined, icon: "i-lucide-circle-check", color: "success" });
+    if (!now && was && !tried.value?.ok) said(t("account.hold.reopenedTitle", { at: hour(was.until || new Date().toISOString()) }), { why: waiting > 0 ? t("account.hold.reopenedCards", { n: waiting }) : undefined });
   });
   if (queued) watch(queued, (n) => { if (quota.value?.closed && n > 0) waiting = n; });
   const pace = (mode: AccountPaceMode, kind: AccountPaceKind) => act.run(async () => { quota.value = await api.pace(mode, kind); });

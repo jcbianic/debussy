@@ -72,7 +72,7 @@ test("a launch refused at SERVERS draws the live servers, and ■ stops another 
   unmount();
 });
 
-test("« Copier » toasts « Copié »; « Citer » emits the quotation", async () => {
+test("633:C6 « Copier » toasts « Copié », the next copy in its place; « Citer » emits the quotation", async () => {
   gateway.on("GET /api/cards/1/servers/app", server("failed", { why: "exit", code: 2, tail: ["Error: no module", "exit"] }));
   const { find, emitted, unmount } = await mount(ServerRegion, props);
   await settle();
@@ -82,6 +82,9 @@ test("« Copier » toasts « Copié »; « Citer » emits the quotation", async 
   await settle();
   assert.deepEqual(written, ["Error: no module\nexit"]);
   assert.deepEqual(nuxt.toasts.map((t) => t.title), ["Copié"]);
+  (find("[data-test=server-copy]") as HTMLElement).click();
+  await settle();
+  assert.deepEqual(nuxt.toasts.map((t) => [t.title, t.open]), [["Copié", false], ["Copié", undefined]]);
   (find("[data-test=server-quote]") as HTMLElement).click();
   assert.deepEqual(emitted.quote, [["Le serveur ne démarre pas (exit 2) :\n    Error: no module\n    exit\n"]]);
   unmount();

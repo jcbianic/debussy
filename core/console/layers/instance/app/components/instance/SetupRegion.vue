@@ -3,15 +3,11 @@ const props = defineProps<{ mode: "home" | "instance" }>();
 const { setup, error, refresh, composing, draft, files, open, close, ask, asking, askFailure } = useInstanceSetup();
 const { t } = useI18n();
 const tongue = useTongue();
-const toast = useToast();
+const { copy } = useNotify();
 const rows = computed(() => (setup.value ? setupRows(setup.value, tongue.value) : []));
 const act = computed(() => (setup.value ? setupAct(setup.value) : ""));
 const steward = computed(() => (setup.value ? setupSteward(setup.value) : "") || t("instance.setup.none"));
 const resume = computed(() => (setup.value ? setupSession(setup.value) : ""));
-async function copy() {
-  const done = await copyText(SETUP_EQUIP);
-  toast.add(done ? { title: t("instance.setup.equip.copied"), description: SETUP_EQUIP } : { title: t("instance.setup.equip.copyFailed"), description: SETUP_EQUIP, color: "error" });
-}
 </script>
 
 <template>
@@ -33,7 +29,7 @@ async function copy() {
       </template>
       <template v-else-if="act === 'equip'">
         <p class="setup__invite">{{ t("instance.setup.equip.hint") }}</p>
-        <button type="button" class="setup__cli" :title="t('instance.setup.equip.copy')" data-test="setup-equip" @click="copy"><UIcon name="i-lucide-terminal" class="icon-s" />{{ SETUP_EQUIP }}</button>
+        <button type="button" class="setup__cli" :title="t('instance.setup.equip.copy')" data-test="setup-equip" @click="copy(SETUP_EQUIP)"><UIcon name="i-lucide-terminal" class="icon-s" />{{ SETUP_EQUIP }}</button>
       </template>
       <NuxtLink v-else-if="act === 'board'" to="/library/boards" class="setup__go" data-test="setup-board"><UIcon name="i-lucide-kanban" class="icon-s" />{{ t("instance.setup.board") }}</NuxtLink>
       <NuxtLink v-else-if="act === 'agents'" to="/library/agents" class="setup__go" data-test="setup-agents"><UIcon name="i-lucide-users" class="icon-s" />{{ t("instance.setup.agents") }}</NuxtLink>

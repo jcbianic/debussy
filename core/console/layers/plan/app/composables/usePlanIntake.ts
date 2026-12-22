@@ -4,7 +4,7 @@ import type { PlanArming } from "../utils/plan";
 export function usePlanIntake() {
   const api = usePlanApi();
   const label = useLabel();
-  const toast = useToast();
+  const { said, failed } = useNotify();
   const { busy, failure, run } = useAct();
   const { refresh } = usePlanRead();
   const arming = useState<string>("plan:arming", () => "");
@@ -14,7 +14,7 @@ export function usePlanIntake() {
     load.value = null;
     const done = await run(async () => { load.value = await api.arming(key); });
     arming.value = done ? key : "";
-    if (!done) toast.add({ title: failure.value, color: "error" });
+    if (!done) failed(label(tk("plan.arm.refused")), failure.value);
     return done;
   }
 
@@ -25,7 +25,7 @@ export function usePlanIntake() {
     if (!key || busy.value) return false;
     const done = await run(async () => {
       const card = await api.arm(key);
-      toast.add({ title: label(tk("plan.arm.done"), { id: card.id, board: load.value?.board_name ?? card.board }) });
+      said(label(tk("plan.arm.done"), { id: card.id, board: load.value?.board_name ?? card.board }));
       await refresh();
     });
     if (done) cancel();

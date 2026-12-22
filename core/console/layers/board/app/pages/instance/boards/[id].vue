@@ -5,7 +5,7 @@ definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" 
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
-const copy = useCopyId();
+const { copy } = useNotify();
 const now = useNow();
 useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
 const { mode, data, error, file, flow, flowProblem, selected, lit, flowType, zonesFolded, cursor, draft, dirty, editing, paths, cloning, grouping, groupForm } = c;

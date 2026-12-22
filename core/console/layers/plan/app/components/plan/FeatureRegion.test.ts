@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
 import FeatureRegion from "./FeatureRegion.vue";
 
 startEach(import.meta.url);
@@ -73,4 +73,15 @@ test("saying « bloquée par » sends the whole set of blockers and reads the pl
   await settle();
   assert.deepEqual(gateway.to("POST /api/plan/changes")[0]!.body, { key: "intake:4", change: { kind: "blocked", by: [] } });
   assert.ok(gateway.to("GET /api/plan").length >= 2);
+});
+
+test("633:C5 a blocker refused is a toast that says so, the why under it", async () => {
+  serveFrontier();
+  gateway.on("POST /api/plan/changes", () => { throw gateway.failure(409, "un cycle", "CYCLE"); });
+  const { findAll } = await mount(FeatureRegion, { featureKey: "feature:3" });
+  await settle();
+  const tile = findAll("[data-test=plan-tile]").find((t) => t.getAttribute("data-tile") === "intake:4")!;
+  (tile.querySelector("[data-test=plan-blocker-remove]") as HTMLElement).click();
+  await settle();
+  assert.deepEqual(nuxt.toasts.map((t) => [t.title, t.description, t.color]), [["Blocage refusé", "un cycle", "error"]]);
 });

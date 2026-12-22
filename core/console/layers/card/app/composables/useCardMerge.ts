@@ -5,7 +5,8 @@ const REFUSED = new Set([404, 409, 422]);
 
 export function useCardMerge(card: () => string, reread: () => Promise<unknown>) {
   const api = useCardsApi();
-  const toast = useToast();
+  const { failed } = useNotify();
+  const { t } = useI18n();
   const { busy: merging, failure, run } = useAct();
   const merge = async (artifact: number) => {
     const done = await run(async () => {
@@ -14,7 +15,7 @@ export function useCardMerge(card: () => string, reread: () => Promise<unknown>)
         if (status !== undefined && REFUSED.has(status)) throw e;
       }
     });
-    if (!done && failure.value) toast.add({ title: failure.value, color: "error" });
+    if (!done && failure.value) failed(t("card.changes.merge.failed"), failure.value);
     await reread();
   };
   return { merging, merge };

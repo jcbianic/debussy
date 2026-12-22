@@ -1,4 +1,4 @@
-// What the console shows is the diff read again after the act, never the act's answer alone. A refusal of the domain (404, 409, 422) is told in a toast with its why; a command that did not publish (`failed`, `timeout`) in one with its code and the end of its output. A network error shows nothing of its own.
+// What the console shows is the diff read again after the act, never the act's answer alone. A refusal of the domain (404, 409, 422) is told in a toast, its why under what was refused; a command that did not publish (`failed`, `timeout`) in one with its code and the end of its output. A network error shows nothing of its own.
 import type { CardDiff, CardPublishRun } from "../utils/cards";
 import { cardDiffKey } from "./useCardDiffRead";
 
@@ -11,7 +11,7 @@ export function useCardPublish(card: () => string, pull: () => number = () => 0)
   const sources = computed(() => (read.value?.diff.sources ?? []).filter((s) => s.publish));
   const reread = () => refreshNuxtData([key]);
   const api = useCardsApi();
-  const toast = useToast();
+  const { failed } = useNotify();
   const { t } = useI18n();
   const { busy: publishing, failure, run } = useAct();
   const publish = async (artifact: number) => {
@@ -23,8 +23,8 @@ export function useCardPublish(card: () => string, pull: () => number = () => 0)
       }
     });
     const got = ran as CardPublishRun | undefined;   // assigned in the act: TypeScript does not follow it
-    if (!done && failure.value) toast.add({ title: failure.value, color: "error" });
-    else if (got && got.outcome !== "published") toast.add({ title: got.outcome === "timeout" ? t("card.publish.timeout") : t("card.publish.failed", { code: got.code ?? "—" }), description: got.tail, color: "error" });
+    if (!done && failure.value) failed(t("card.publish.refused"), failure.value);
+    else if (got && got.outcome !== "published") failed(got.outcome === "timeout" ? t("card.publish.timeout") : t("card.publish.failed", { code: got.code ?? "—" }), got.tail);
     await reread();
   };
   return { sources, publishing, publish };

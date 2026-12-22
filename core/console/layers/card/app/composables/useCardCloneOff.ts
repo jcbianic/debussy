@@ -4,7 +4,7 @@ import { cloneMatches, type CloneOffRow } from "../utils/cardClone.ts";
 export function useCardCloneOff(board: MaybeRefOrGetter<string>, repository: MaybeRefOrGetter<string>, query: MaybeRefOrGetter<string>, root: () => HTMLElement | undefined) {
   const clone = useCardClone(board, repository);
   const api = useCardsApi();
-  const toast = useToast();
+  const { said, copy } = useNotify();
   const { t } = useI18n();
   const tongue = useTongue();
   const rows = ref<Record<string, CloneOffRow>>({});
@@ -30,7 +30,7 @@ export function useCardCloneOff(board: MaybeRefOrGetter<string>, repository: May
       const card = (await api.armPull(toValue(board), b.armable.ref)).id;
       rows.value = { ...rows.value, [name]: { phase: "done", card } };
       say(t("card.clone.off.announceDone", { card, n }));
-      toast.add({ title: t("card.clone.off.armedTitle", { card, n }), description: `${t("card.clone.off.armedBody", { branch: name, card })} · ${`⚠ ${t("card.clone.off.release", { path: shortPath(b.worktree) })}`}`, actions: [{ label: `#${card}`, to: cardPath({ id: card }) }] });
+      said(t("card.clone.off.armedTitle", { card, n }), { why: `${t("card.clone.off.armedBody", { branch: name, card })} · ${`⚠ ${t("card.clone.off.release", { path: shortPath(b.worktree) })}`}`, action: { label: `#${card}`, to: cardPath({ id: card }) } });
       await clone.refresh();
       const { [name]: _, ...rest } = rows.value;
       rows.value = rest;
@@ -43,9 +43,5 @@ export function useCardCloneOff(board: MaybeRefOrGetter<string>, repository: May
       if ((e as { statusCode?: number }).statusCode === 409) await clone.refresh();
     }
   }
-  const copy = async (path: string) => {
-    const done = await copyText(path);
-    toast.add(done ? { title: t("card.clone.pathCopied"), description: path } : { title: t("card.clone.copyFailed"), description: path, color: "error" });
-  };
   return { tree: clone.tree, stale: clone.stale, off, shown, rows, live, arm, copy };
 }

@@ -40,11 +40,7 @@ async function act(a: AttentionAct) {
   else if (a === "connectors") await navigateTo(connectorsPath(upkeep.value?.attention?.find((x) => x.act === "connectors")));
   else if (a === "agents") await navigateTo("/agents");
 }
-const toast = useToast();
-async function copy(text: string) {
-  const done = await copyText(text);
-  toast.add(done ? { title: t("instance.attention.copied"), description: text } : { title: t("instance.attention.copyFailed"), description: text, color: "error" });
-}
+const { copy } = useNotify();
 </script>
 
 <template>

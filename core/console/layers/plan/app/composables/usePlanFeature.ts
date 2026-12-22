@@ -7,9 +7,11 @@ export function usePlanFeature(key: MaybeRefOrGetter<string>) {
   const intakes = computed(() => feature.value?.intakes ?? []);
   const missing = computed(() => !feature.value && isNotFound(error.value));
   const { busy, failure, run } = useAct();
+  const label = useLabel();
+  const { failed } = useNotify();
   const block = async (key: string, by: string[]) => {
     const done = await run(async () => { await api.change(key, { kind: "blocked", by }); await refresh(); });
-    if (!done) useToast().add({ title: failure.value, color: "error" });
+    if (!done) failed(label(tk("plan.feature.blockRefused")), failure.value);
     return done;
   };
   return { ready, error, feature, intakes, missing, refresh, block, busy };

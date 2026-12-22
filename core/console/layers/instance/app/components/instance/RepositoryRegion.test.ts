@@ -23,7 +23,7 @@ test("the pill is drawn from what the gateway reads, and « Vérifier maintenant
   assert.equal(find("[data-test=repository-behind]")!.textContent!.trim(), "2");
 });
 
-test("the copy writes the command exactly as the gateway gave it, and says so", async () => {
+test("633:C6 the copy writes the command exactly as the gateway gave it, and says so", async () => {
   gateway.on("GET /api/instance/repository", () => repo({ command: "git -C '/my folder' pull --ff-only" }));
   const written: string[] = [];
   Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText: async (t: string) => { written.push(t); } } }, configurable: true });
@@ -32,5 +32,5 @@ test("the copy writes the command exactly as the gateway gave it, and says so", 
   (find("[data-test=repository-copy]") as HTMLButtonElement).click();
   await settle();
   assert.deepEqual(written, ["git -C '/my folder' pull --ff-only"]);
-  assert.equal(nuxt.toasts.length, 1);
+  assert.deepEqual(nuxt.toasts.map((t) => [t.title, t.description]), [["Copié", "git -C '/my folder' pull --ff-only"]]);
 });

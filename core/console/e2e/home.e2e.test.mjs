@@ -239,6 +239,7 @@ test("633:C1 Escape with the mouse on a toast: the next one still leaves on its 
   await copy();
   await away();
   await toasts.last().locator("[data-slot=progress]").waitFor();
+  await toasts.nth(1).waitFor({ state: "detached" });   // 633:C6 the second copy took the first one's place
   await gone();
 }));
 

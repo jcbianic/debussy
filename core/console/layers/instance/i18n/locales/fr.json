@@ -22,9 +22,7 @@
     "attention": {
       "title": "À votre attention",
       "none": "Rien ne vous attend.",
-      "copy": "Copier la commande de connexion à {server}",
-      "copied": "Commande copiée",
-      "copyFailed": "Copie impossible"
+      "copy": "Copier la commande de connexion à {server}"
     },
     "acts": {
       "restart": "Redémarrer pour l'appliquer",
@@ -138,9 +136,7 @@
       },
       "equip": {
         "hint": "Cette étape se fait dans un terminal :",
-        "copy": "Copier",
-        "copied": "Commande copiée",
-        "copyFailed": "Copie impossible"
+        "copy": "Copier"
       },
       "error": "L'état de la mise en route n'a pas pu être lu.",
       "retry": "Réessayer",
@@ -437,8 +433,6 @@
       "check": "Vérifier maintenant",
       "checking": "vérification…",
       "copy": "Copier la commande",
-      "copied": "Commande copiée",
-      "copyFailed": "Copie impossible",
       "rebase": "Les deux côtés ont avancé : un simple tirage refuserait, la commande rebase vos commits sur ceux du distant.",
       "failed": "Dernière vérification échouée {ago} : le dépôt distant n'a pas répondu",
       "gone": "Branche suivie supprimée sur le distant",

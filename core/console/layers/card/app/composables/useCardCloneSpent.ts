@@ -9,6 +9,7 @@ export function useCardCloneSpent(board: MaybeRefOrGetter<string>, repository: M
   const api = useCardsApi();
   const { t } = useI18n();
   const tongue = useTongue();
+  const { copy } = useNotify();
   const spent = computed(() => clone.tree.value?.spent ?? []);
   const shown = computed(() => spent.value.filter((b) => cloneMatches(b, toValue(query))));
   const removable = computed(() => spent.value.filter((b) => !b.stays));
@@ -56,11 +57,6 @@ export function useCardCloneSpent(board: MaybeRefOrGetter<string>, repository: M
     failed.value = "";
     phase.value = "idle";
   }
-  const copy = async (path: string) => {
-    const toast = useToast();
-    const done = await copyText(path);
-    toast.add(done ? { title: t("card.clone.pathCopied"), description: path } : { title: t("card.clone.copyFailed"), description: path, color: "error" });
-  };
   return { tree: clone.tree, stale: clone.stale, spent, shown, removable, guarded, phase, asked, report, failed, live, can, ask, cancel, tidy, dismiss, copy };
 }
 

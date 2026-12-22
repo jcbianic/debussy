@@ -19,6 +19,7 @@ const sections = computed<NavSection[]>(() => [
 provide(MENTIONS, useMentions());
 provide(REWORD, useReword());
 const resumeBoard = useBoardResume();
+const { copy } = useNotify();
 const instanceLink = useInstanceNav();
 const extensionsNav = computed(() => extensionsAlert({ ...EXTENSIONS_NAV, label: t("instance.extensions") }, about.value?.extensions ?? [], tongue.value));
 const shortcutsPage = computed(() => ({ ...SHORTCUTS_PAGE, label: t("instance.shortcutsTitle") }));
@@ -189,7 +190,7 @@ await settledReads();
                              @publish="instanceDraft.publish" @restart="restartInstance" />
           <InstanceRepositoryRegion />
           <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :clock="clock" :checking="checking" :check-error="failure" :applying="applying"
-                              :apply-error="applyFailure" @check="check" @apply="apply" />
+                              :apply-error="applyFailure" @check="check" @apply="apply" @copy="copy" />
           </div>
         </ClientOnly></template>
       </AppHeader>

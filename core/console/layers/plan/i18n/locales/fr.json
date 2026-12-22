@@ -124,6 +124,7 @@
     },
     "arm": {
       "action": "Armer",
+      "refused": "Armement refusé",
       "title": "Armer « {title} »",
       "loadLimited": "{running}/{capacity} en cours · {queued} dans la file",
       "loadFree": "{running} en cours, sans limite · {queued} dans la file",
@@ -161,6 +162,7 @@
     },
     "feature": {
       "progress": "{done}/{total} finies",
+      "blockRefused": "Blocage refusé",
       "working": "{n} en cours",
       "failed": "{n} échouées",
       "empty": "Aucune entrée",

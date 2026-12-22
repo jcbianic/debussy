@@ -15,7 +15,7 @@ const table = useSessionTable();
 const { listing, rows, total, bounds, error, state, text, open, subs, selected } = table;
 await table.ready;
 const now = useNow();
-const copy = useCopyId();
+const { copy } = useNotify();
 const tree = computed(() => isTree(state.value));
 useCommands(() => sessionPageActs(bounds.value.page, bounds.value.pages, table.setPage));   // n, p: the next page, the previous one (ADR 0031)
 

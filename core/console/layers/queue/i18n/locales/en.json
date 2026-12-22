@@ -68,8 +68,6 @@
     "meta": "The queue of long commands: what runs, what waits and what has finished.",
     "gatewayDown": "The gateway is not answering.",
     "sizeMio": "{n} MiB",
-    "copied": "Output copied",
-    "copyFailed": "Copy failed",
     "jobMissing": "Job {id} does not exist.",
     "pausing": {
       "pause": "Pause the line",

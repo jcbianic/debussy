@@ -653,6 +653,7 @@
       "cancel": "Annuler",
       "keys": "Entrée · Échap",
       "failed": "Publication échouée (code {code})",
+      "refused": "Publication refusée",
       "timeout": "Publication interrompue : délai dépassé",
       "published": "Publié sur #{number} : {lines} sur leurs lignes, {body} dans le corps"
     },
@@ -1373,9 +1374,7 @@
         "modified": "± {n}",
         "elsewhere": "≠ autre historique",
         "title": "déposé {deposited} → dossier {head}"
-      },
-      "copied": "Copié",
-      "copyFailed": "Copie impossible"
+      }
     },
     "recipe": {
       "by": "par la recette {recipe} · job #{job} · {commit}"
@@ -1386,8 +1385,6 @@
       "local": "clone local de cet hôte",
       "repository": "Dépôt",
       "copyPath": "Copier le chemin",
-      "copyFailed": "Copie impossible",
-      "pathCopied": "Chemin copié",
       "fetch": "Dernier fetch",
       "neverFetched": "jamais",
       "readAt": "Lu à",

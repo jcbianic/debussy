@@ -22,9 +22,7 @@
     "attention": {
       "title": "Needs your attention",
       "none": "Nothing is waiting for you.",
-      "copy": "Copy the login command for {server}",
-      "copied": "Command copied",
-      "copyFailed": "Could not copy"
+      "copy": "Copy the login command for {server}"
     },
     "acts": {
       "restart": "Restart to apply it",
@@ -138,9 +136,7 @@
       },
       "equip": {
         "hint": "This step is done in a terminal:",
-        "copy": "Copy",
-        "copied": "Command copied",
-        "copyFailed": "Could not copy"
+        "copy": "Copy"
       },
       "error": "The setup's state could not be read.",
       "retry": "Try again",
@@ -437,8 +433,6 @@
       "check": "Check now",
       "checking": "checking…",
       "copy": "Copy the command",
-      "copied": "Command copied",
-      "copyFailed": "Copy failed",
       "rebase": "Both sides moved: a plain pull would refuse, the command rebases your commits onto the remote's.",
       "failed": "Last check failed {ago}: the remote did not answer",
       "gone": "Followed branch deleted on the remote",

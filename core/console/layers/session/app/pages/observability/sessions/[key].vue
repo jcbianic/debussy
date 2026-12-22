@@ -6,7 +6,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 const route = useRoute();
 const router = useRouter();
-const copy = useCopyId();
+const { copy } = useNotify();
 const key = computed(() => String(route.params.key));
 const tab = computed(() => sessionTab(route.query));
 const showTab = (t: SessionTab) => router.replace({ query: sessionTabQuery(t) });
