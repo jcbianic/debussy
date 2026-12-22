@@ -193,9 +193,14 @@ const unfoldRail = async () => {
   await page.locator("[data-test=aside-fold][aria-expanded=true]").waitFor();
 };
 const openFold = async (title) => {
-  const rail = page.locator("[data-test=aside-fold][aria-expanded=false]");
-  if (await rail.count()) await rail.click({ timeout: 2000 }).catch(() => {});   // just after a navigation, the page left may still show its own, folded
+  await hydrated();
   const head = page.locator(".fold__head", { hasText: title }).first();
+  await head.waitFor({ state: "attached" });   // the page that holds the section is there: the rail is its own, not that of the page left
+  const folded = page.locator("[data-test=aside-fold][aria-expanded=false]");
+  if (await folded.count()) {   // below 1100 px there is no such button
+    await folded.click();
+    await page.locator("[data-test=aside-fold][aria-expanded=true]").waitFor();
+  }
   if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
 };
 
