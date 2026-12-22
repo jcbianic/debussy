@@ -69,16 +69,18 @@ before(async () => {
   writeFileSync(plan, PLAN);
   assert.equal(instance.debussy("card", "artifact", "--id", String(withPlan), "--type", "plan", "--file", plan).status, 0, "the plan is not deposited");
   browser = await chromium.launch();
-  for (const id of [withPlan, third]) for (let i = 0; i < 150 && await handlerRuns(id) < 1; i++) await settle(200);   // the handler of each has said something: a message not read, which a card opens on
+  // The handler of each has said something (a message not read, which a card opens on) and its run is over: one that ends while a screen is measured grows the rail (« En cours » → « À l'arrêt »).
+  for (const id of [withoutPlan, withPlan, third]) for (let i = 0; i < 150 && !await handlerAtRest(id); i++) await settle(200);
 }, { timeout: 900_000 });
 after(stopAll);
 
-async function handlerRuns(id) {
+async function handlerAtRest(id) {
   const context = await browser.newContext();
   try {
     await instance.signIn(context);
     const read = await context.request.get(`${instance.url}/api/cards/${id}`);
-    return read.ok() ? Number((await read.json()).handler?.runs ?? 0) : 0;
+    const handler = read.ok() ? (await read.json()).handler : null;
+    return handler?.runs > 0 && handler.status === "done";
   } finally { await context.close(); }
 }
 const hydrated = (page) => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
