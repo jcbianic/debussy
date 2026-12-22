@@ -639,7 +639,7 @@
       "hint": "What the board ships in one go, in the order of delivery · declared on this machine, not in the file.",
       "col": { "name": "Lot", "goal": "Goal", "cards": "Cards", "state": "State" },
       "state": { "open": "open", "landed": "landed", "abandoned": "abandoned" },
-      "none": "No lot: the board does not group its cards into deliveries yet.",
+      "filed": "Put away", "files": "Landing puts a delivered lot under “Put away”. A lot that will not be delivered is abandoned from its page. Both can be reopened.", "reopenLot": "Reopen: {name}", "none": "No lot: the board does not group its cards into deliveries yet.",
       "add": "New lot",
       "nameLabel": "Lot name",
       "namePlaceholder": "name (1.9.0)",
@@ -649,7 +649,7 @@
       "goal": "Change the goal",
       "land": "Land",
       "remove": "Remove",
-      "note": "A landed lot takes no more cards. A lot is removed only when empty. Debussy creates no branch or tag: landing is the Director's gesture."
+      "note": "A lot that is put away takes no more cards. A lot is removed only when empty. Debussy creates no branch or tag: landing and abandoning are the Director's gestures."
     },
     "groups": {
       "title": "Issue and PR groups",

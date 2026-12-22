@@ -639,7 +639,7 @@
       "hint": "Ce que le board livre en une fois, dans l'ordre de la livraison · déclarés sur cette machine, pas dans le fichier.",
       "col": { "name": "Lot", "goal": "Objectif", "cards": "Cartes", "state": "État" },
       "state": { "open": "ouvert", "landed": "atterri", "abandoned": "abandonné" },
-      "none": "Aucun lot : le board ne regroupe pas encore ses cartes en livraisons.",
+      "filed": "Rangés", "files": "Atterrir range un lot livré dans « Rangés ». Un lot qui ne le sera pas s'abandonne depuis sa page. Les deux se rouvrent.", "reopenLot": "Rouvrir : {name}", "none": "Aucun lot : le board ne regroupe pas encore ses cartes en livraisons.",
       "add": "Nouveau lot",
       "nameLabel": "Nom du lot",
       "namePlaceholder": "nom (1.9.0)",
@@ -649,7 +649,7 @@
       "goal": "Changer l'objectif",
       "land": "Atterrir",
       "remove": "Retirer",
-      "note": "Un lot atterri ne prend plus de carte. Un lot ne se retire que vide. Debussy ne crée ni branche ni tag : atterrir est un geste du Directeur."
+      "note": "Un lot rangé ne prend plus de carte. Un lot ne se retire que vide. Debussy ne crée ni branche ni tag : atterrir et abandonner sont des gestes du Directeur."
     },
     "groups": {
       "title": "Groupes d'issues et de PR",

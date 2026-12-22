@@ -110,6 +110,12 @@ test("the posts are set when someone holds one, the groups when there is one", (
   assert.deepEqual([fam(none, "posts").status, fam(none, "groups").status], ["default", "default"]);
 });
 
+test("647:C1 the figure of the lots counts the open ones; the section stays set when all are put away", () => {
+  const lots = (...states: string[]) => fam(boardSettings(detail({}, { lots: states.map((state, i) => ({ name: `1.${i}.0`, state })) }), {}, [], []), "lots");
+  assert.deepEqual([lots("open", "landed", "abandoned").figure.value, lots("open", "landed", "abandoned").status], [1, "set"]);
+  assert.deepEqual([lots("landed", "abandoned").figure.value, lots("landed", "abandoned").status], [0, "set"]);
+});
+
 test("568:C6 the lots are set when the board declares one, by default without: the ledger's, so an unreadable definition keeps them", () => {
   const some = boardSettings(detail({}, { lots: [{ name: "1.9.0", state: "open" }, { name: "1.8.0", state: "landed" }] }), {}, [], []);
   assert.deepEqual([fam(some, "lots").status, fam(some, "lots").count], ["set", 2]);

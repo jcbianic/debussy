@@ -1127,8 +1127,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lots .table td:last-child { min-width: 11ch; }
 .board-lots__actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; }
 .board-lots__actions button { color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.board-lots__open { color: var(--sk-ok); }
-.board-lots__landed { color: var(--sk-ink3); }
+.board-lots__state { display: inline-flex; align-items: center; gap: 6px; vertical-align: top; color: var(--sk-ink3); white-space: nowrap; }
 @container (max-width: 520px) {
   .board-lots .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .board-lots .table, .board-lots .table tbody, .board-lots .table tr, .board-lots .table td { display: block; }
@@ -1140,11 +1139,15 @@ span.board-reveal { color: var(--sk-ink3); }
   .board-lots .table td:last-child { min-width: 0; }
   .board-lots__actions { justify-content: flex-start; }
 }
-.board-lots__fold > summary { margin: 4px 0 8px; color: var(--sk-ink2); font-size: 13px; cursor: pointer; }
+.board-lots__fold > summary { width: fit-content; margin: 4px 0 8px; color: var(--sk-ink2); font-size: 13px; cursor: pointer; }
 .board-lots__add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-sunk); }
 .board-lots__add > * { flex: 1 1 120px; max-width: none; }
 .board-lots__add > button { flex: 0 0 auto; }
+.board-lots__add > .notice { flex-basis: 100%; }
 .board-lots__note { margin: 6px 0 0; color: var(--sk-ink3); font-size: 12px; line-height: 1.45; }
+.board-lots__files { display: flex; align-items: center; gap: 6px; margin: 0; }
+.board-lots__archive > summary b { display: inline-block; padding: 0 3px; border-radius: 6px; font: 500 12.5px var(--sk-font-mono); }
+.board-lots__archive[data-new] > summary b { animation: lot-new 2.4s cubic-bezier(.2, .8, .2, 1) 1; }
 
 .board-lotstrip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--sk-line); border-radius: 12px; background: var(--sk-raised); }
 .board-lotstrip__label { margin-right: 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }

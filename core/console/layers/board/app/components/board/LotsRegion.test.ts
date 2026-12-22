@@ -28,20 +28,49 @@ test("568:C5 the region lists the board's lots from its one read, and declares a
   (find("[data-test=board-lot-set]") as HTMLButtonElement).click();
   await settle();
   assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", goal: "Les lots" }]);
-  assert.deepEqual(findAll("tbody tr").map((r) => r.getAttribute("data-test")), ["board-lot-1.8.0", "board-lot-1.9.0"]);
+  assert.deepEqual(findAll("tbody tr").map((r) => r.getAttribute("data-test")), ["board-lot-1.9.0", "board-lot-1.8.0"]);
   assert.equal((find("[data-test=board-lot-name]") as HTMLInputElement).value, "");
 });
 
-test("568:C5 « Atterrir » sends the name with landed, then reads again", async () => {
-  let lots = [lot("1.9.0", "open", "Les lots")];
+const press = async (find: (s: string) => Element | null, test: string) => { const b = find(`[data-test=${test}]`) as HTMLButtonElement; b.focus(); b.click(); await settle(); };
+const flux = (first: string) => {
+  let lots = [lot("1.9.0", first, "Les lots")];
   gateway.on("GET /api/boards/flux", () => detail(lots));
-  gateway.on("PUT /api/boards/flux/lots", () => { lots = [lot("1.9.0", "landed", "Les lots")]; return { board: "flux", lots }; });
+  gateway.on("PUT /api/boards/flux/lots", (call: { body: { state: string } }) => { lots = [lot("1.9.0", call.body.state, "Les lots")]; return { board: "flux", lots }; });
+};
+
+test("568:C5 647:C3 « Atterrir » sends the name with landed; the lot read again is under the fold, which stays closed and takes the focus", async () => {
+  flux("open");
   const { find } = await mount(LotsRegion, { id: "flux" });
   await settle();
-  (find("[data-test=board-lot-land]") as HTMLButtonElement).click();
-  await settle();
+  await press(find, "board-lot-land");
   assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", state: "landed" }]);
   assert.equal(find("[data-test=board-lot-land]"), null);
+  const fold = find("[data-test=board-lots-filed]") as HTMLDetailsElement;
+  assert.equal(fold.open, false);
+  assert.equal(document.activeElement, fold.querySelector("summary"));
+  assert.ok(fold.hasAttribute("data-new"));
+});
+
+test("647:C3 « Rouvrir » sends open; the lot comes back to the table, its « Atterrir » with the focus", async () => {
+  flux("abandoned");
+  const { find } = await mount(LotsRegion, { id: "flux" });
+  await settle();
+  await press(find, "board-lot-reopen");
+  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", state: "open" }]);
+  assert.equal(find("[data-test=board-lots-filed]"), null);
+  assert.equal(document.activeElement, find("[data-test=board-lot-land]"));
+});
+
+test("647:C3 a refused « Atterrir » moves neither the lot nor the focus", async () => {
+  gateway.on("GET /api/boards/flux", () => detail([lot("1.9.0"), lot("1.8.0", "landed")]));
+  gateway.on("PUT /api/boards/flux/lots", () => { throw gateway.failure(409, "refusé", "DIRECTOR"); });
+  const { find } = await mount(LotsRegion, { id: "flux" });
+  await settle();
+  await press(find, "board-lot-land");
+  assert.ok(find("[data-test=board-lot-land]"));
+  assert.notEqual(document.activeElement, find("[data-test=board-lots-filed] summary"));
+  assert.equal(find("[data-test=board-lots-filed]")!.hasAttribute("data-new"), false);
 });
 
 test("568:C5 « Retirer » deletes the lot and reads again", async () => {

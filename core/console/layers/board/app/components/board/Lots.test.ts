@@ -13,14 +13,61 @@ const EMPTY = { name: "", goal: "" };
 const props = (more = {}) => ({ board: "flux", lots: LOTS, busy: false, failure: "", form: EMPTY, ...more });
 const acts = (find: (s: string) => Element | null, name: string) => [...(find(`[data-test="board-lot-${name}"]`)?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("data-test"));
 
-test("568:C5 a lot is a row with its goal and its state; an open lot offers to land, an empty one to be removed, a landed one only to be read", async () => {
+const rows = (find: (s: string) => Element | null, table: "open" | "filed") => [...(find(`[data-test=board-lots-${table}]`)?.querySelectorAll("tbody tr") ?? [])].map((r) => r.getAttribute("data-test")!.replace("board-lot-", ""));
+
+test("568:C5 647:C1 the table lists the open lots alone, without a state: an open lot offers to land, an empty one to be removed", async () => {
   const { find, findAll } = await mount(Lots, props());
-  assert.equal(findAll("tbody tr").length, 3);
-  assert.match(find('[data-test="board-lot-1.9.0"]')!.textContent!, /Met en avant les lots.*ouvert/s);
+  assert.deepEqual(rows(find, "open"), ["1.9.0", "1.10.0"]);
+  assert.doesNotMatch(find("[data-test=board-lots-open]")!.textContent!, /État|ouvert/);
+  assert.match(find('[data-test="board-lot-1.9.0"]')!.textContent!, /Met en avant les lots/);
   assert.deepEqual(acts(find, "1.9.0"), ["board-lot-goal", "board-lot-land", "board-lot-remove"]);
   assert.deepEqual(acts(find, "1.10.0"), ["board-lot-goal", "board-lot-land"]);
-  assert.deepEqual(acts(find, "1.8.0"), []);
-  assert.match(find('[data-test="board-lot-1.8.0"]')!.textContent!, /atterri/);
+  assert.equal(findAll("thead").length, 2);
+});
+
+test("647:C1 647:C2 the lots put away wait under « Rangés (n) », closed: name, goal, cards, state and « Rouvrir », which names its lot", async () => {
+  const { find, emitted } = await mount(Lots, props({ lots: [...LOTS, { name: "1.7.0", goal: "Laissé", state: "abandoned", cards: 2 }] }));
+  const fold = find("[data-test=board-lots-filed]") as HTMLDetailsElement;
+  assert.equal(fold.open, false);
+  assert.match(fold.querySelector("summary")!.textContent!, /Rangés\s*\(2\)/);
+  assert.deepEqual(rows(find, "filed"), ["1.8.0", "1.7.0"]);
+  assert.match(find('[data-test="board-lot-1.8.0"]')!.textContent!, /Déjà livré.*0.*atterri.*Rouvrir/s);
+  assert.match(find('[data-test="board-lot-1.7.0"]')!.textContent!, /Laissé.*2.*abandonné.*Rouvrir/s);
+  assert.deepEqual(acts(find, "1.7.0"), ["board-lot-reopen"]);
+  const back = find('[data-test="board-lot-1.7.0"] [data-test=board-lot-reopen]') as HTMLButtonElement;
+  assert.match(back.getAttribute("aria-label")!, /^Rouvrir.*1\.7\.0/);
+  back.click();
+  assert.deepEqual(emitted.reopen, [["1.7.0"]]);
+});
+
+test("647:C3 under the open lots, a line says that « Atterrir » puts away, where to abandon, and that both reopen", async () => {
+  const { find } = await mount(Lots, props());
+  assert.equal(find("[data-test=board-lots-files]")!.textContent!.trim(), "Atterrir range un lot livré dans « Rangés ». Un lot qui ne le sera pas s'abandonne depuis sa page. Les deux se rouvrent.");
+});
+
+test("647:C4 without a lot put away there is no fold; without an open lot the screen says so, the line goes and the fold stays", async () => {
+  const { find, set } = await mount(Lots, props({ lots: LOTS.slice(0, 2) }));
+  assert.equal(find("[data-test=board-lots-filed]"), null);
+  await set({ lots: LOTS.slice(2) });
+  assert.equal(find("[data-test=board-lots-none]")!.textContent!.trim(), "Aucun lot ouvert : déclarez-en un pour regrouper des cartes en livraison.");
+  assert.equal(find("[data-test=board-lots-files]"), null);
+  assert.ok(find("[data-test=board-lots-filed]"));
+});
+
+test("647 a name already taken is not declared, which would rewrite the old lot's goal; « Changer l'objectif » still sends", async () => {
+  const { find, set, emitted } = await mount(Lots, props({ form: { name: " 1.8.0 ", goal: "" } }));
+  const send = find("[data-test=board-lot-set]") as HTMLButtonElement;
+  assert.equal(send.disabled, true);
+  assert.match(find("[data-test=board-lot-taken]")!.textContent!, /1\.8\.0 existe déjà \(atterri\), choisissez un autre nom/);
+  find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.equal(emitted.set, undefined);
+  await set({ form: EMPTY });
+  (find('[data-test="board-lot-1.10.0"] [data-test=board-lot-goal]') as HTMLButtonElement).click();
+  await set({ form: { name: "1.10.0", goal: "Autre" } });
+  assert.equal(find("[data-test=board-lot-taken]"), null);
+  assert.equal(send.disabled, false);
+  find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.set, [[]]);
 });
 
 test("« Atterrir » and « Retirer » ask the page, with the lot's name", async () => {
