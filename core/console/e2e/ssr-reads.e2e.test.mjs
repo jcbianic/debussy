@@ -3,7 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -24,8 +24,9 @@ id = "work"
 handler = "card-handler"
 `;
 
-let instance, cookie, first, second, browser, slow, slowConsole;
-const stopAll = async () => { await browser?.close(); slowConsole?.kill("SIGKILL"); slow?.close(); await instance?.stop(); };
+let instance, cookie, first, second, browser, counted;
+const consoles = [];
+const stopAll = async () => { await browser?.close(); for (const c of consoles) { c.child.kill("SIGKILL"); c.proxy.close(); } await instance?.stop(); };
 onKilled(stopAll);
 
 async function until(what, ask) {
@@ -34,19 +35,40 @@ async function until(what, ask) {
 }
 const create = async (title) => JSON.parse((await until("the card", () => instance.debussy("card", "create", "--board", BOARD, "--title", title, "--type", "work", "--json"))).stdout).id;
 
-/** The gateway's access log of the throwaway (uvicorn's), the `GET` lines. */
-const logPath = () => join(instance.instance, "..", "runtime", "logs", "gateway.log");
-const size = () => statSync(logPath()).size;
-const gets = (text) => [...text.matchAll(/"GET (\S+) HTTP\/1\.1"/g)].map((m) => m[1]);
+/** A console of its own, the build `debussy start` made, behind a proxy to the gateway that records what it is asked (`asked`) and holds each answer of `late` for `ms`.
+ *  Nothing checks its `Host` (no DEBUSSY_CONSOLE_HOSTS): it answers where it listens. The gateway writes no access log: the proxy is the count. */
+async function consoleBehind(late = [], ms = 0) {
+  const asked = [];
+  const port = await freePort();
+  const target = new URL(instance.gatewayUrl);
+  const proxy = createServer((req, res) => {
+    if (req.method === "GET") asked.push(req.url);
+    const forward = () => {
+      const out = httpRequest({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+      out.on("error", () => res.destroy());
+      req.pipe(out);
+    };
+    if (late.some((p) => req.url.startsWith(p))) setTimeout(forward, ms); else forward();
+  });
+  await new Promise((done) => proxy.listen(port, "127.0.0.1", done));
+  const own = await freePort();
+  const core = process.env.E2E_CORE || OWN_CORE;
+  const child = spawn(process.execPath, [".output/server/index.mjs"], { cwd: join(core, "console"), env: { ...cleanEnv(process.env), PORT: String(own), HOST: "127.0.0.1", NUXT_CORE_URL: `http://127.0.0.1:${port}`, NITRO_SHUTDOWN_TIMEOUT: "1000" }, stdio: "inherit" });
+  consoles.push({ child, proxy });
+  const url = `http://127.0.0.1:${own}`;
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).status) break; } catch { await new Promise((done) => setTimeout(done, 200)); } }
+  return { url, asked };
+}
 
-/** The routes the gateway served while the console drew `path` (the HTML, by `fetch`). */
+/** The routes the gateway was asked while the console drew `path` (the HTML, by `fetch`). */
 async function readsOf(path) {
-  const before = size();
-  const html = await fetch(`${instance.url}${path}`, { headers: { cookie, connection: "close" } });   // a new connection: one the console closed while idle would reset the first request
+  const from = counted.asked.length;
+  const html = await fetch(`${counted.url}${path}`, { headers: { cookie, connection: "close" } });   // a new connection: one the console closed while idle would reset the first request
   assert.equal(html.status, 200, `${path} is not drawn`);
   await html.text();
-  await new Promise((done) => setTimeout(done, 500));   // the access log is written as the gateway answers
-  return gets(readFileSync(logPath()).subarray(before).toString("utf8"));
+  const reads = counted.asked.slice(from);
+  assert.ok(reads.includes("/director"), `nothing was counted for ${path}: a count of nothing proves nothing (${reads.join(" ")})`);
+  return reads;
 }
 
 before(async () => {
@@ -60,6 +82,7 @@ before(async () => {
   const given = await fetch(`${instance.gatewayUrl}/director`, { method: "POST", headers: { "content-type": "application/json", connection: "close" }, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });   // not on the connection `until` pooled: the gateway closes it after 5 s idle, while the cards are made
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   browser = await chromium.launch();
+  counted = await consoleBehind();
 }, { timeout: 900_000 });
 after(stopAll);
 
@@ -121,30 +144,8 @@ test("596:H1 a reload of each layer's page hydrates without a mismatch", { timeo
   for (const path of paths) assert.deepEqual(await hydrationOf(instance.url, path), [], `${path} hydrates onto other text than the server's`);
 });
 
-/** A proxy to the gateway that holds each answer of `late` for `ms`: the console behind it reads a slow gateway. */
-async function slowGateway(late, ms) {
-  const port = await freePort();
-  const target = new URL(instance.gatewayUrl);
-  const proxy = createServer((req, res) => {
-    const forward = () => {
-      const out = httpRequest({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
-      out.on("error", () => res.destroy());
-      req.pipe(out);
-    };
-    if (late.some((p) => req.url.startsWith(p))) setTimeout(forward, ms); else forward();
-  });
-  await new Promise((done) => proxy.listen(port, "127.0.0.1", done));
-  return { url: `http://127.0.0.1:${port}`, close: () => proxy.close() };
-}
-
 test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
-  // A second console, the build `debussy start` made, reads the gateway through a proxy that holds the upkeep for 3 s. Nothing checks its `Host` (no DEBUSSY_CONSOLE_HOSTS): it answers where it listens.
-  slow = await slowGateway(["/instance/upkeep", "/cards/stats", "/cards/board/", "/cards/awaiting"], 3000);
-  const port = await freePort();
-  const core = process.env.E2E_CORE || OWN_CORE;
-  slowConsole = spawn(process.execPath, [".output/server/index.mjs"], { cwd: join(core, "console"), env: { ...cleanEnv(process.env), PORT: String(port), HOST: "127.0.0.1", NUXT_CORE_URL: slow.url, NITRO_SHUTDOWN_TIMEOUT: "1000" }, stdio: "inherit" });
-  const url = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).status) break; } catch { await new Promise((done) => setTimeout(done, 200)); } }
+  const { url } = await consoleBehind(["/instance/upkeep", "/cards/stats", "/cards/board/", "/cards/awaiting"], 3000);
   const started = Date.now();
   const html = await fetch(`${url}/cards/${first}`, { headers: { cookie, connection: "close" } });
   assert.equal(html.status, 200);
