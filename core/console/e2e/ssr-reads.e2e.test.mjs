@@ -1,5 +1,5 @@
 // End to end, the guard of card 596: what the server reads to draw a page. The HTML of a card is fetched with the Director's cookie and no browser, so no hydration and no refresh
-// runs: every read the gateway logs during the fetch comes from the server's render. Run alone: `node --test --test-force-exit e2e/ssr-reads.e2e.test.mjs` (through `debussy run`).
+// runs: every read the gateway is asked during the fetch, counted by a proxy in front of it, comes from the server's render. Run alone: `node --test --test-force-exit e2e/ssr-reads.e2e.test.mjs` (through `debussy run`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
