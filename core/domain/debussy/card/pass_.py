@@ -15,7 +15,7 @@ from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card.board import Board as Boards
 from debussy.card.board import Posting, Rules
-from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, followed, owing, reunited, woken
+from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, followed, orphaned, owing, reunited, woken
 from debussy.card.store import CardStore
 from debussy.card.views import Released
 from debussy.cycle import Cycles, Facts, Gap
@@ -43,7 +43,7 @@ class Pass:
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
         gaps: Callable[[Sequence[CardEntry], Cycles], builtins.list[tuple[CardEntry, tuple[Gap, ...]]]],
-        mothers: Callable[[str, Cycles], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]],
+        mothers: Callable[[str, Cycles], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]], tuple[int, ...]]]],
         owing: Callable[[str, Cycles, Sequence[CardEntry]], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, int]]]]],
         clock: Callable[[], str],
         media: Path,
@@ -52,7 +52,7 @@ class Pass:
     ):
         """`mark`: where the ledger stands (`Ledger.mark`), what `run` reads to run again only once it moved; `wake`: whom a card
         entering a state of a board is told to, if anyone (the composition root's); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them);
-        `mothers`: the live parent cards of a board, each with the gates open now that read its sub-cards (`Cards`', who reads the families)."""
+        `mothers`: the live parent or blocked cards of a board, each with the gates open now that read its linked cards and the blockers it lost."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._gaps = journals, cycle_for, wake, gaps
         self._mothers, self._owing = mothers, owing
@@ -331,9 +331,13 @@ class Pass:
             return
         found = self._mothers(board, cycles)
         with self._lock:
-            told = self._store.told("children", (c.id for c, _ in found))
-            aside = self._store.paused(c.id for c, _ in found)
-        self.deliver(reunited(found, told, aside), caller)
+            told = self._store.told("children", (c.id for c, _, _ in found))
+            aside = self._store.paused(c.id for c, _, _ in found)
+        self.deliver(reunited([(c, gates) for c, gates, _ in found], told, aside), caller)
+        if bereft := [(c, lost) for c, _, lost in found if lost]:  # the proofs are read only when a blocker is lost
+            with self._lock:
+                said = self._store.told("lost", (c.id for c, _ in bereft))
+            self.deliver(orphaned(bereft, said, aside), caller)
 
     def clamp(self, board: str, caller: Caller) -> None:
         """Each mother alive that stands outside the bounds of her sub-cards at work is brought back to the bound she crossed (card 573,

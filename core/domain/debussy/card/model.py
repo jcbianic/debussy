@@ -1054,9 +1054,9 @@ TARGET_PROOF: dict[str, TargetKind] = {"cost": "target-cost", "lead": "target-le
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`; None: a card told it waits is told its turn, no
     more told it waits) under its `kind`: `line`, `wake`, `children` (the mother's `state_at` and the states of the gates open that read her
-    sub-cards). The task stewards' proofs (`watch`, `target-*`) are Board's (card 410, T3)."""
+    sub-cards), `lost` (the numbers of the blockers said lost). The task stewards' proofs (`watch`, `target-*`) are Board's (card 410, T3)."""
 
-    kind: Literal["line", "wake", "children", "owed", "follow"]
+    kind: Literal["line", "wake", "children", "lost", "owed", "follow"]
     key: tuple[str, ...] | None
 
 
@@ -1256,6 +1256,24 @@ def reunited(
             f"{'est ouverte' if one else 'sont ouvertes'} : {what}. Relis-la : `debussy card show --id {mother.id}`."
         )
         out.append(Summons(mother, text, Proof("children", key)))
+    return out
+
+
+def orphaned(cards: Sequence[tuple[CardEntry, Sequence[int]]], said: Mapping[int, tuple[str, ...]], aside: Iterable[int]) -> list[Summons]:
+    """What each blocked card alive is told when a card that blocks it will not arrive (card 641), once per blocker: the proof keeps every
+    one ever said. `cards`: each with those lost now (`CycleRules.lost`); `aside`: told nothing, as in `reunited`."""
+    away = set(aside)
+    out: list[Summons] = []
+    for card, lost in sorted(cards, key=lambda m: m[0].id):
+        known = said.get(card.id, ())
+        new = [str(n) for n in lost if str(n) not in known]
+        if not new or card.id in away:
+            continue
+        who = f"la carte {new[0]} qui la bloque est fermée ou archivée, elle n'arrivera pas"
+        if len(new) > 1:
+            who = f"les cartes {', '.join(new)} qui la bloquent sont fermées ou archivées, elles n'arriveront pas"
+        text = f"Carte {card.id} « {card.title} » : {who}. Relis-la : `debussy card show --id {card.id}`."
+        out.append(Summons(card, text, Proof("lost", (*known, *new))))
     return out
 
 
