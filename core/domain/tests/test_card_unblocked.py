@@ -114,6 +114,19 @@ def test_a_go_given_after_the_blocker_arrived_is_not_followed_by_a_message(cards
     assert woke(cards, late) == []
 
 
+def test_a_blocker_added_after_the_wake_wakes_the_card_again_when_it_arrives(cards):
+    a, b = new(cards), new(cards)
+    late = new(cards, a)
+    go(cards, late)
+    move(cards, a, "integrated")
+    cards.cards.set(str(late), Change.blocked(str(b)), DIRECTOR)
+    cards.cards.sweep()
+    assert len(woke(cards, late)) == 1
+    move(cards, b, "integrated")
+    cards.cards.sweep()
+    assert len(woke(cards, late)) == 2
+
+
 def test_taking_off_the_link_that_held_the_gate_tells_nothing_of_the_gate(cards):
     a, b = new(cards), new(cards)
     late = new(cards, a, b)
