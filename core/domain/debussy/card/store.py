@@ -455,6 +455,9 @@ class CardStore:
         sql = "SELECT * FROM cards WHERE board IN (SELECT value FROM json_each(?)) AND parent<>0 AND archived_at IS NULL ORDER BY id"
         return [_card(r) for r in self._db.execute(sql, (json.dumps(list(boards)),))]
 
+    def set_parent(self, id: int, parent: int, at: str) -> None:
+        self._db.execute("UPDATE cards SET parent=?, updated_at=? WHERE id=?", (parent, at, id))
+
     def set_state(self, id: int, state: str, at: str) -> None:
         self._db.execute("UPDATE cards SET state=?, state_at=?, updated_at=? WHERE id=?", (state, at, at, id))
 

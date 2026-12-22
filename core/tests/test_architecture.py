@@ -656,7 +656,7 @@ INTERFACE = {
     ),
     "card": (
         122,  # card 641: SCHEMA_V33, the links' table
-        76,  # card 641: `Change.blocked`
+        77,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link
     ),
     "host": (
         9,

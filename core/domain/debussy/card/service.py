@@ -590,7 +590,7 @@ class Cards:
     def set(self, key: str, change: Change, caller: Caller = DIRECTOR) -> CardView:
         """One field of the card's record changed (`change.py`: its state, its type, its title, archived, put aside), every change
         the same way: who may ask it (`change.permitted`), the caller's own card (`_own`), its value (`change.checked`); in ONE
-        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_lotted`, `_archived`, `_aside`, `_following`, `_blocked`: it refuses, or
+        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_lotted`, `_archived`, `_aside`, `_following`, `_blocked`, `_parented`: it refuses, or
         finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
         follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
         ch.permitted(change, caller)
@@ -606,6 +606,7 @@ class Cards:
             "aside": self._aside,
             "following": self._following,
             "blocked": self._blocked,
+            "parent": self._parented,
         }
         with self._lock, self._store.transaction():
             made = rule[change.field](self._need(key), change, caller)
@@ -811,6 +812,20 @@ class Cards:
                 return None
         told += f" : `debussy card show --id {c.id}`."
         return _Made(at, "block", said, data, then=lambda now: self._tells(now, told, caller))
+
+    def _parented(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card becomes a sub-card of another, changes parent card or is detached (card 642), at any state: the journal's `parent`
+        line says from which to which."""
+        self._unarchived(c)
+        to = int(change.to or 0)
+        if c.parent == to:
+            return None
+        said = f"sous-carte de la carte {to}" if to else f"n'est plus sous-carte de la carte {c.parent}"
+        if to and c.parent:
+            said += f", et non plus de la carte {c.parent}"
+        at = self._clock()
+        self._store.set_parent(c.id, to, at)
+        return _Made(at, "parent", said, {"card": str(to or ""), "from": str(c.parent or "")})
 
     def _blocker(self, c: CardEntry, other: int) -> CardEntry:
         """The card `other`, another than `c` and known: what a link, posed or taken off, names."""

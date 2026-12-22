@@ -87,6 +87,7 @@ CORE_KINDS = (
     "branch",
     "follow",
     "block",
+    "parent",
     "walk",
     "told",
 )  # the kinds the Card brick writes itself
