@@ -158,7 +158,7 @@ SCHEMA_V16 = """
     DROP TABLE card_watch_told;
 """
 
-# The card a card was born of by a split (ADR 0069), fixed at birth; 0: none. No list of sub-cards is kept: they are read by this column.
+# A sub-card's parent card (ADR 0069, 0125); 0: none. No list of sub-cards is kept: they are read by this column.
 SCHEMA_V17 = """
     ALTER TABLE cards ADD COLUMN parent INTEGER NOT NULL DEFAULT 0;
     CREATE INDEX cards_parent ON cards(parent) WHERE parent != 0;
