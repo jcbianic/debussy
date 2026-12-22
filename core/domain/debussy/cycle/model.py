@@ -94,12 +94,20 @@ class ChildrenDecided:
 
 
 @dataclass(frozen=True)
+class Blocked:
+    """`{ blockers = "<state>" }`: every card that blocks this one has reached that state, one further in the board's order, or an end of
+    success (card 641). A blocker ended in failure has reached none. It holds for a card nothing blocks."""
+
+    state: str
+
+
+@dataclass(frozen=True)
 class Tested:
     """`{ tested = true }`: the card's tree was measured clean (`debussy test`, which measures only once every step passed, on a committed
     tree) after the card entered its current state (card 187, T4). It asks no command: the measure is the proof."""
 
 
-type Condition = Deposited | Decided | Demanded | ChildrenEnded | ChildrenDecided | Tested
+type Condition = Deposited | Decided | Demanded | ChildrenEnded | ChildrenDecided | Blocked | Tested
 
 
 @dataclass(frozen=True)
@@ -151,6 +159,16 @@ class Child:
 
 
 @dataclass(frozen=True)
+class Blocker:
+    """A card that blocks a card, as their board reads it: its number, the label of the state it is at, and the states of the board it
+    has reached: its own and those before it, every state at an end of success, none at an end of failure."""
+
+    number: int
+    at: str
+    reached: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Facts:
     """What a board reads of a card, gathered by its brick from its journal: where it is, its type, the place in the journal of the last deposit
     of each type of artifact, the last decision taken of each (its option, its place), and the lines it was given, in order (the whole
@@ -174,11 +192,16 @@ class Facts:
     children: tuple[Child, ...] = ()
     tested: int = 0  # the place of the last `measured` line whose tree was clean (0: none), which `Tested` compares with `moved`
     moved: int = 0  # the place of the last `state` line (0: none): a verdict taken not green is asked again after it
+    blockers: tuple[Blocker, ...] = ()
 
     @property
     def _children_at_work(self) -> tuple[int, ...]:
         """The numbers of its sub-cards, not archived, that have no outcome yet: the one definition of a parent card still waiting."""
         return tuple(k.number for k in self.children if not k.outcome)
+
+    def _blockers_short_of(self, state: str) -> str:
+        """The cards that block it and have not reached `state`, each with where it is, in words; empty: none."""
+        return ", ".join(f"{b.number} ({b.at})" for b in self.blockers if state not in b.reached)
 
     def _children_undecided(self, decision: str) -> tuple[int, ...]:
         """The numbers of its sub-cards, not archived, still at work and without that decision green and fresh."""
@@ -757,6 +780,8 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
             return not f._children_at_work
         case ChildrenDecided(decision=x):
             return not f._children_undecided(x)
+        case Blocked(state=s):
+            return not f._blockers_short_of(s)
         case Tested():
             return f.tested > f.moved
 

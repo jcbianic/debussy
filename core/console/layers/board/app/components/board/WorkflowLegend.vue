@@ -16,5 +16,6 @@ const { t } = useI18n();
     <span><span class="gdisc" data-k="artifact"><UIcon name="i-lucide-file" /></span><span class="gdisc" data-k="artifact"><UIcon name="i-lucide-link" /></span>{{ t("board.flow.legend.piece") }}</span>
     <span><span class="gdisc" data-k="demand"><UIcon name="i-lucide-images" /></span>{{ t("board.flow.legend.demand") }}</span>
     <span><span class="gdisc" data-k="children"><UIcon name="i-lucide-layers" /></span>{{ t("board.flow.legend.children") }}</span>
+    <span><span class="gdisc" data-k="blockers"><UIcon name="i-lucide-lock" /></span>{{ t("board.flow.legend.blockers") }}</span>
   </div>
 </template>

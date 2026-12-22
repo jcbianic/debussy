@@ -15,6 +15,8 @@ from debussy.cycle.model import (
     OFF,
     OTHERS,
     SESSION_ONLY,
+    Blocked,
+    Blocker,
     CardType,
     Child,
     ChildrenDecided,
@@ -101,7 +103,7 @@ class Reason:
 
 @dataclass(frozen=True)
 class Hold:
-    """What keeps a gate shut in one hand: `who` holds it (`handler`, `children` or `director`), `what` it takes in words, and for a
+    """What keeps a gate shut in one hand: `who` holds it (`handler`, `children`, `blockers` or `director`), `what` it takes in words, and for a
     deposit the `briefs` of what the artifacts must hold."""
 
     who: str
@@ -112,8 +114,8 @@ class Hold:
 @dataclass(frozen=True)
 class Need:
     """One condition of a state's entry, read without a card (`Cycle.entry`): its `kind` (`artifact`, `decision`, `demanded`, `children`,
-    `tested`), its `label` as the file writes it (an artifact's or a decision's; empty for the other kinds), whose `hand` it is
-    (`director`, `handler`, `children`) and, for `demanded`, the labels of the types the Director may demand (`demandable`). `form`: the
+    `blockers`, `tested`), its `label` as the file writes it (an artifact's or a decision's; empty for the other kinds), whose `hand` it is
+    (`director`, `handler`, `children`, `blockers`) and, for `demanded`, the labels of the types the Director may demand (`demandable`). `form`: the
     form of the artifact an `artifact` takes (`forms`: of each `demandable`, in order), what the console draws as the icon of a piece; `id`, `ids`, `judges` and
     `options` say the file's ids and, for a decision, what it judges and what it offers, which the console writes beside the line of the file that asks them."""
 
@@ -276,6 +278,8 @@ class Cycle:
                 return "toutes ses sous-cartes terminées"
             case ChildrenDecided(decision=x):
                 return f"toutes ses sous-cartes avec une décision verte « {self._label(x)} »"
+            case Blocked(state=x):
+                return f"les cartes qui la bloquent à « {self._state_label(x)} »"
             case Tested():
                 return "des tests verts, mesurés depuis son entrée dans l'état"
 
@@ -290,7 +294,25 @@ class Cycle:
         if isinstance(c, ChildrenDecided):
             lacks = ", ".join(str(n) for n in f._children_undecided(c.decision))
             return f"que toutes ses sous-cartes aient une décision verte « {self._label(c.decision)} » : {lacks} {'ne l' + chr(39) + 'ont pas' if ',' in lacks else 'ne l' + chr(39) + 'a pas'}"
+        if isinstance(c, Blocked):
+            named = self._state_label(c.state)
+            return f"que les cartes qui la bloquent soient à « {named} » : {f._blockers_short_of(c.state)}"
         return self.describe(c)
+
+    def _state_label(self, id: str) -> str:
+        s = self.state(id)
+        return s.label if s else id
+
+    def blockers(self, cards: Sequence[tuple[int, str]]) -> tuple[Blocker, ...]:
+        """The cards that block a card as their board reads them, from each one's number and state."""
+        ids = [s.id for s in self.states]
+        out = []
+        for n, state in cards:
+            end = self.outcome(state)
+            upto = ids.index(state) + 1 if state in ids else 0
+            reached = ids if end == "success" else [] if end == "failure" else ids[:upto]
+            out.append(Blocker(n, self._state_label(state), tuple(reached)))
+        return tuple(out)
 
     def _label(self, decision: str) -> str:
         """The label of a decision, by its id, in the first type that declares it."""
@@ -467,6 +489,8 @@ class Cycle:
                     )
                 case ChildrenEnded() | ChildrenDecided():
                     return Need("children", "", self._hand(c))
+                case Blocked(state=x):
+                    return Need("blockers", self._state_label(x), self._hand(c), id=x)
                 case Tested():
                     return Need("tested", "", self._hand(c))
 
@@ -529,6 +553,8 @@ class Cycle:
                 return "director"
             case ChildrenEnded() | ChildrenDecided():
                 return "children"
+            case Blocked():
+                return "blockers"
             case _:
                 return "handler"
 
@@ -555,6 +581,8 @@ class Cycle:
                 if any(r.who == DIRECTOR_ONLY for r in why):
                     return Hold(self._hand(c), ", ".join(r.what for r in why if r.who == DIRECTOR_ONLY))
                 return Hold("handler", ", ".join(r.what for r in why), briefs)
+            case Blocked(state=named):
+                return Hold(self._hand(c), f"attend {f._blockers_short_of(named)}")
             case Tested():
                 return Hold(self._hand(c), self.describe(c))
             case _:

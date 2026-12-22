@@ -528,7 +528,7 @@ _Avoid_: Guard, rule, gate (the whole entry)
 
 **Gate**:
 The entry of a board's state: its conditions, read on a card's facts. It is **open** when all hold, else **held** by the handler (an
-artifact to deposit), the sub-cards (still at work) or the Director (a verdict, answers). French: *gate*.
+artifact to deposit), the sub-cards (still at work), other cards (those that block it, not yet where the board asks) or the Director (a verdict, answers). French: *gate*.
 _Avoid_: Barrier (a session's), guard, transition
 
 **Verdict**:

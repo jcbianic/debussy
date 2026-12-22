@@ -370,7 +370,7 @@ def type_lines(s: BoardStats) -> list[str]:
 def gate_lines(gates: list[GateView]) -> list[str]:
     """A line per gate ahead of the card: open, or held by whom and what is missing (a hand each, `; `); the briefs of what is to
     be deposited, indented under it."""
-    who = {"handler": "the handler", "children": "its sub-cards", "director": "the Director"}
+    who = {"handler": "the handler", "children": "its sub-cards", "blockers": "other cards", "director": "the Director"}
     lines: list[str] = []
     for g in gates:
         held = "; ".join(f"held by {who[h.who]}: {h.what}" for h in g.holds)

@@ -125,6 +125,7 @@ from debussy.card.views import (
 )
 from debussy.cycle import (
     ArtifactTypeView,
+    Blocker,
     Child,
     ColumnView,
     Cycles,
@@ -895,6 +896,7 @@ def facts(
     type: str = "",
     children: tuple[Child, ...] = (),
     talking: bool = False,
+    blockers: tuple[Blocker, ...] = (),
 ) -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
     of each (its option, its place), the last demand for each step, and its lines (each with its kind and the place of the line it
@@ -921,6 +923,7 @@ def facts(
         talking=talking,
         unresolved=open_,
         children=children,
+        blockers=blockers,
         tested=tested,
         moved=moved,
     )

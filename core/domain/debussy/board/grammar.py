@@ -288,7 +288,7 @@ Task Steward or a Handler; checked when the file is checked, edited or adopted, 
 (`parse(text, agents=...)`). A post has one agent: every assignment it gives is that agent's (ADR 0042, D3, D4, amended); a list of
 agents or a table of weights is refused.
 
-A condition (`when`) is one of six forms, the first two naming what at least one card type declares, and
+A condition (`when`) is one of seven forms, the first two naming what at least one card type declares, and
 concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
 deposited on the card; `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after
 the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's handler
@@ -296,7 +296,9 @@ reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's on
 required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
 conditions, never replaces them (ADR 0044). `{ children = "ended" }` holds when each sub-card of the card, those not archived, is at an end
 state, whatever its outcome (ADR 0069, D7), and when the card has none. `{ children = { decision = "<id>" } }` holds when each of them either is at an end state or has that
-decision green and fresh, so `ended` implies it (card 274); no other value is read. `{ tested = true }` holds when the card's tree was measured clean (`debussy test`, every step passed) after the card entered its state (card 187, T4); nothing else is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
+decision green and fresh, so `ended` implies it (card 274); no other value is read. `{ blockers = "<state>" }` (a card's only) holds
+when each card that blocks it (`card block`) has reached that state, one further in the board's order, or an end of success, and when
+nothing blocks it (card 641); the state is one of the board, not an end of failure. `{ tested = true }` holds when the card's tree was measured clean (`debussy test`, every step passed) after the card entered its state (card 187, T4); nothing else is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
 only): without it, nothing is asked there; with it, the state applies the demands, `{ demanded = true }` being added to its `when` if it is not there (ADR 0044, D4).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
@@ -368,6 +370,7 @@ from debussy.cycle import (
     WATCH_TRIES,
     Activity,
     ActivityWord,
+    Blocked,
     CardType,
     ChildrenDecided,
     ChildrenEnded,
@@ -817,6 +820,7 @@ class _Reader:
     def __init__(self, template: bool = False) -> None:
         self.template = template
         self.state_ids: set[str] = set()
+        self.failed_ids: set[str] = set()
         self.artifact_ids: set[str] = set()
         self.repository_ids: set[str] = set()
         self.recipes: dict[str, tuple[int, Recipe]] = {}
@@ -1113,6 +1117,7 @@ class _Reader:
         ids = [self.word(s.get("id"), f"states[{i}].id") for i, s in enumerate(raw)]
         self.unique(ids, "states")
         self.state_ids = set(ids)
+        self.failed_ids = {id for id, s in zip(ids, raw, strict=True) if s.get("end") == "failure"}
         states = tuple(self.state(s, f"states[{i}]") for i, s in enumerate(raw))
         starts = [s.get("start") for s in raw]
         for i, v in enumerate(starts):
@@ -1361,16 +1366,21 @@ class _Reader:
 
     def condition(self, value: Any, at: str) -> Condition:
         c = self.table(value, at)
-        if len(c) != 1 or not {"artifact", "decision", "demanded", "children", "tested"} & c.keys():
+        if len(c) != 1 or not {"artifact", "decision", "demanded", "children", "blockers", "tested"} & c.keys():
             raise self.bad(
                 at,
                 'une condition est { artifact = "<type>" } ou { decision = "<id>" } ou { demanded = true } ou { children = "ended" }'
-                ' ou { children = { decision = "<id>" } } ou { tested = true }',
+                ' ou { children = { decision = "<id>" } } ou { blockers = "<état>" } ou { tested = true }',
             )
         if "tested" in c:
             if c["tested"] is not True:
                 raise self.bad(f"{at}.tested", "true : des tests verts, mesurés depuis l'entrée dans l'état")
             return Tested()
+        if "blockers" in c:
+            state = self.ref(c["blockers"], f"{at}.blockers", self.state_ids, "un état du board")
+            if state in self.failed_ids:
+                raise self.bad(f"{at}.blockers", f"« {state} » est une fin d'échec : une carte qui y finit ne lève rien")
+            return Blocked(state)
         if "children" in c:
             kids = c["children"]
             if kids == "ended":

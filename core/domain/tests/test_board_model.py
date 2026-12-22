@@ -1768,6 +1768,19 @@ def test_a_sub_card_still_at_work_stops_its_parent_and_the_refusal_names_it():
     assert e.value.why == "pour entrer dans validation, il faut que toutes ses sous-cartes soient terminées : 3, 4 sont en cours"
 
 
+@pytest.mark.parametrize(
+    ("when", "why"),
+    [
+        ('{ blockers = "nowhere" }', "states[1].when.blockers : 'nowhere' n'est pas un état du board"),
+        ('{ blockers = "closed" }', "states[1].when.blockers : « closed » est une fin d'échec"),
+        ("{ blockers = true }", "states[1].when.blockers : "),
+    ],
+)
+def test_the_blockers_condition_names_a_state_of_the_board_that_is_not_a_failure(when, why):
+    states = f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n[[states]]\nid = "closed"\nend = "failure"\n'
+    assert why in refused(minimal(TYPE, states=states))
+
+
 def test_the_children_condition_is_described_in_words():
     assert {s.id: s.when for s in Cycles.of(grammar.parse(SPLIT).cards).cards.states}["validation"] == "toutes ses sous-cartes terminées"
 
