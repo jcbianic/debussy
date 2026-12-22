@@ -3,8 +3,8 @@
 import type { CardWalkStep } from "../../utils/cardWalkthrough";
 import type { CardReviewComment } from "../../utils/cards";
 
-const i18n = useI18n();
-const { t } = i18n;
+const { t } = useI18n();
+const tongue = useTongue();
 const route = useRoute();
 const props = defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; reading?: number; flash?: number; marking?: boolean; queue?: readonly CardReviewComment[] }>();
 const hover = ref<readonly number[]>([]);   // the anchors lit
@@ -43,7 +43,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
           <ul v-if="f.anchors.length > 1" class="card-walk__chunks">
             <li v-for="j in f.anchors" :key="j" :data-legend="step.anchors[j]!.legend ? '' : undefined" @mouseenter="hover = [j]" @mouseleave="hover = f.anchors">
               <NuxtLink :id="cardWalkLinkId(at, j)" class="card-walk__chunk" :to="address(at, j)" :aria-current="reading === j ? 'location' : undefined" :data-state="step.anchors[j]!.state === 'outdated' ? 'outdated' : undefined" :title="step.anchors[j]!.state === 'outdated' ? t('card.walkthrough.chunkOutdated') : undefined" replace data-test="walk-chunk" @click.prevent="emit('go', j)">
-                <span class="card-walk__span"><UIcon v-if="step.anchors[j]!.state === 'outdated'" name="i-lucide-history" aria-hidden="true" />{{ cardWalkLines(step.anchors[j]!, i18n) }}</span>
+                <span class="card-walk__span"><UIcon v-if="step.anchors[j]!.state === 'outdated'" name="i-lucide-history" aria-hidden="true" />{{ cardWalkLines(step.anchors[j]!, tongue) }}</span>
                 <span v-if="step.anchors[j]!.legend">{{ step.anchors[j]!.legend }}</span>
               </NuxtLink>
             </li>
