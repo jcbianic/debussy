@@ -48,7 +48,7 @@ fetcher.create = (o: Hooks) =>
 export const nuxt = {
   route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]>, hash: "" }),
   navigations: [] as unknown[],
-  toasts: [] as { id?: string; color?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string; onClick?: () => void }[] }[],
+  toasts: [] as { id?: string; open?: boolean; icon?: string; color?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string; onClick?: () => void }[] }[],
   states: new Map<string, Ref<unknown>>(),
   data: new Map<string, { data: Ref<unknown>; error: Ref<unknown>; reading?: Promise<void>; peers?: Set<() => void> }>(),
   /** The options each key was last read with (`server`, `dedupe`…): what a test asks to see of a read's declaration. */
@@ -67,7 +67,11 @@ export function reset() {
 }
 
 export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
-export const useToast = () => ({ add: (t: (typeof nuxt.toasts)[number]) => { nuxt.toasts.push(t); } });
+/* As Nuxt UI's: `add` gives the toast its id; `remove` closes it, and a test still reads it, `open` false. */
+export const useToast = () => ({
+  add: (t: (typeof nuxt.toasts)[number]) => { t.id ??= `toast-${nuxt.toasts.length}`; nuxt.toasts.push(t); return t; },
+  remove: (id: string) => { for (const t of nuxt.toasts) if (t.id === id) t.open = false; },
+});
 export const useRoute = () => nuxt.route;
 /* Its host is what a server's address swaps (ADR 0097 D5). A test sets `nuxt.url`. */
 export const useRequestURL = () => new URL(nuxt.url);

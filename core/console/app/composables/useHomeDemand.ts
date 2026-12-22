@@ -7,7 +7,7 @@ export interface DemandFresh { session: string; card: number }
 export function useHomeDemand(i: { boards: Ref<readonly DemandBoard[]>; instance: Ref<boolean>; agents: Ref<readonly DemandAgent[]>; refresh: () => Promise<unknown> }) {
   const tongue = useTongue();
   const gateway = useGateway();
-  const toast = useToast();
+  const notify = useNotify();
   const { t } = useI18n();
   const acting = useAct();
   const open = ref(false);
@@ -29,7 +29,7 @@ export function useHomeDemand(i: { boards: Ref<readonly DemandBoard[]>; instance
     open.value = false;
     form.value = emptyDemand();
     fresh.value = made;
-    toast.add({ title: t("shell.home.demand.sent") });
+    notify.said(t("shell.home.demand.sent"));
     await i.refresh();
     return true;
   };

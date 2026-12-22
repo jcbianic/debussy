@@ -628,3 +628,22 @@ test("421:C4 the region of the setup is what the layout hands over, and the Home
   assert.equal(none.result.setup, undefined);
   await none.unmount();
 });
+
+test("633:C4 a reply written but not delivered is a warning with its why", async () => {
+  gateway.on("POST /api/agents/ag1/conversations", { outcome: "held", why: "la file est en pause" });
+  const { result, unmount } = await open(reads({ refreshThreads: async () => {} }));
+  await result.reply(hthread(), "Oui");
+  assert.deepEqual([nuxt.toasts[0]!.color, nuxt.toasts[0]!.title, nuxt.toasts[0]!.description], ["warning", "Réponse écrite, pas remise", "la file est en pause"]);
+  await unmount();
+});
+
+test("633:C7 a relaunched card is confirmed; one held back is a warning", async () => {
+  gateway.on("POST /api/cards/7/relaunch", { outcome: "resumed", why: "", name: "Ravel" });
+  const { result, unmount } = await open(reads());
+  const card = hthread({ key: "card:7", card: 7, door: undefined });
+  await result.relaunchThread(card);
+  gateway.on("POST /api/cards/7/relaunch", { outcome: "held", why: "la file est en pause", name: "Ravel" });
+  await result.relaunchThread(card);
+  assert.deepEqual(nuxt.toasts.map((t) => [t.title, t.color]), [["Conversation relancée", undefined], ["Réponse écrite, pas remise", "warning"]]);
+  await unmount();
+});
