@@ -205,3 +205,44 @@ def test_a_refused_link_creates_no_card(cards):
         assert refused(lambda req=req: cards.cards.create(req))[1] == code
     assert [tuple(r) for r in cards.ledger.db.execute("SELECT count(*) FROM cards")] == [(2,)]
     assert links(cards, a) == ([], [])
+
+
+GATED = """
+[board]
+name = "Attente"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "plan"
+when = { blockers = "integrated" }
+
+[[states]]
+id = "integrated"
+label = "Intégrée"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+
+
+@pytest.mark.proves("641:C4")
+def test_a_card_whose_blocker_is_not_integrated_shows_the_plan_gate_held_and_may_not_enter_plan(world):
+    world.define("attente", GATED)
+    a, b = new(world, "attente"), new(world, "attente")
+    block(world, b, a)
+
+    def plan():
+        return next(g for g in world.cards.get(str(b)).gates if g.state == "plan")
+
+    assert [(h.who, h.what) for h in plan().holds] == [("blockers", f"attend {a} (framing)")]
+    assert refused(lambda: world.cards.set(str(b), Change.to_state("plan"), DIRECTOR))[1] == "CONDITION"
+    world.cards.set(str(a), Change.to_state("integrated"), DIRECTOR)
+    assert plan().open
+    world.cards.set(str(b), Change.to_state("plan"), DIRECTOR)

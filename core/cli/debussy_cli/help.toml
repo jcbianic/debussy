@@ -8,7 +8,7 @@ name = "card"
 title = "move a card forward"
 summary = "A card is a piece of work to deliver, addressed by its number: a brief, a board, a type, a state, a journal and artifacts. Its handler moves it; the Director decides."
 words = ["card", "handler", "journal", "progress", "gate"]
-read = { card = "fd815df6", handler = "7dbb67ec", journal = "b281cf39", progress = "b38e79a8", gate = "026dce33" }
+read = { card = "fd815df6", handler = "7dbb67ec", journal = "b281cf39", progress = "b38e79a8", gate = "489a983d" }
 see = []
 
 [[topic.gesture]]

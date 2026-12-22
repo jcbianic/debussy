@@ -23,3 +23,8 @@ test("an open gate says so, a held one says who holds it and what it takes, the 
 
   assert.deepEqual(items.map((li) => li.getAttribute("data-held")), [null, "true", "true"]);
 });
+
+test("641:C4 a gate held by other cards says so", async () => {
+  const { findAll } = await mount(RailGates, { gates: [gate({ holds: [{ who: "blockers", what: "attend 609 (À valider)", briefs: [] }] })] });
+  assert.deepEqual(rows(findAll("[data-test=rail-gates] li")), [["Plan", "tenue par d'autres cartes : attend 609 (À valider)"]]);
+});

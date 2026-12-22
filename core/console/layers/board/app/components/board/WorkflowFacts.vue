@@ -15,7 +15,7 @@ const gate = computed(() => (props.flow && state.value ? flowGate(props.flow, st
 const exits = computed(() => (props.flow && state.value ? flowExits(props.flow, state.value.id, props.type).filter((x) => x.id !== state.value!.id).map((x) => ({ state: x, gate: flowGate(props.flow!, x, props.type) })) : []));
 const blocks = computed(() => (state.value ? [{ state: state.value, gate: gate.value, exit: false }, ...exits.value.map((e) => ({ ...e, exit: true }))] : []));
 const made = computed(() => (props.flow?.states.some((x) => x.produces.length) ? (state.value?.produces ?? null) : null));
-const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-route" }, children: { icon: "i-lucide-layers" } } as const;
+const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-route" }, children: { icon: "i-lucide-layers" }, blockers: { icon: "i-lucide-lock" } } as const;
 </script>
 
 <template>
@@ -30,19 +30,21 @@ const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-
         <ul v-if="b.gate.length" class="gate-list" :data-test="b.exit ? 'board-gate-exit' : 'board-gate'" :data-opens="b.exit ? b.state.id : undefined">
             <li v-if="b.exit" class="gate-list__by" data-test="board-gate-title"><UIcon name="i-lucide-door-open" class="icon-s" />{{ t('board.flowFacts.gate.exit', { state: b.state.label }) }}</li>
           <template v-for="g in b.gate" :key="g.hand">
-            <li class="gate-list__by" data-test="board-gate-hand"><UIcon :name="HAND[g.hand].icon" class="icon-s" />{{ g.hand === 'director' ? t('board.flowFacts.gate.by.director') : g.hand === 'handler' ? t('board.flowFacts.gate.by.handler') : t('board.flowFacts.gate.by.children') }}</li>
+            <li class="gate-list__by" data-test="board-gate-hand"><UIcon :name="HAND[g.hand].icon" class="icon-s" />{{ g.hand === 'director' ? t('board.flowFacts.gate.by.director') : g.hand === 'handler' ? t('board.flowFacts.gate.by.handler') : g.hand === 'blockers' ? t('board.flowFacts.gate.by.blockers') : t('board.flowFacts.gate.by.children') }}</li>
             <li v-for="(r, i) in g.rows" :key="`${g.hand}${i}`" :data-k="r.kind" :data-same="r.same ? '' : undefined" data-test="board-gate-row">
               <span v-if="r.kind === 'decision'" class="dir" :data-same="r.same ? '' : undefined"><BasePersonaFace :voice="director" size="m" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
-              <span v-else class="gdisc" :data-k="r.kind"><UIcon :name="r.kind === 'children' ? 'i-lucide-layers' : r.kind === 'tested' ? 'i-lucide-check-check' : (FLOW_FORM_ICONS[r.form] ?? FLOW_FORM_ICONS.file)" /></span>
+              <span v-else class="gdisc" :data-k="r.kind"><UIcon :name="r.kind === 'children' ? 'i-lucide-layers' : r.kind === 'blockers' ? 'i-lucide-lock' : r.kind === 'tested' ? 'i-lucide-check-check' : (FLOW_FORM_ICONS[r.form] ?? FLOW_FORM_ICONS.file)" /></span>
               <span>
                 <b v-if="r.kind === 'decision'">{{ t('board.flowFacts.gate.decision', { label: r.label, option: r.option }) }}</b>
                 <b v-else-if="r.kind === 'demand'">{{ t('board.flowFacts.gate.demand', { label: r.label }) }}</b>
                 <b v-else-if="r.kind === 'children'">{{ t('board.flowFacts.gate.children') }}</b>
+                <b v-else-if="r.kind === 'blockers'">{{ t('board.flowFacts.gate.blockers') }}</b>
                 <b v-else-if="r.kind === 'tested'">{{ t('board.flowFacts.gate.tested') }}</b>
                 <b v-else>{{ r.label }}</b>
                 <small v-if="r.kind === 'decision'">{{ r.same ? t('board.flowFacts.who.same', { state: r.same }) : t('board.flowFacts.gate.opens', { state: b.state.label }) }}{{ r.judges.length ? t('board.flowFacts.gate.judges', { judges: r.judges.map((j) => `« ${j} »`).join(', ') }) : '' }}</small>
                 <small v-else-if="r.kind === 'demand'">{{ t('board.flowFacts.gate.demandBy') }}</small>
                 <small v-else-if="r.kind === 'children'">{{ t('board.flowFacts.gate.childrenBy') }}</small>
+                <small v-else-if="r.kind === 'blockers'">{{ t('board.flowFacts.gate.blockersBy', { state: r.label }) }}</small>
                 <small v-else-if="r.kind === 'artifact'">{{ t('board.flowFacts.gate.artifactBy') }}</small>
                 <code>{{ r.code }}</code>
               </span>

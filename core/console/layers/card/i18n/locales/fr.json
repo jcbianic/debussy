@@ -153,7 +153,7 @@
       "fold": "replier",
       "olderSessions": "+ {n} plus anciennes"
     },
-    "gates": { "open": "ouverte", "who": { "handler": "tenue par le handler", "children": "tenue par les sous-cartes", "director": "tenue par le Directeur" } },
+    "gates": { "open": "ouverte", "who": { "handler": "tenue par le handler", "children": "tenue par les sous-cartes", "blockers": "tenue par d'autres cartes", "director": "tenue par le Directeur" } },
     "agents": {
       "talkTo": "Parler à {name} de cette carte",
       "talkToRole": "Parler à {name} ({role}) de cette carte",

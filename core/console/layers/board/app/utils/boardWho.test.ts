@@ -149,3 +149,9 @@ test("529:H5 the host is before the state: a forward edge from a later state is 
   assert.equal(flowHost(path, "b", "work"), "a");
   assert.equal(flowHost(path, "c", "work"), "a");
 });
+
+test("641:C4 the blockers condition is a row of its own hand, and a piece of the gate", () => {
+  const state = { ...flow.states[3]!, entry: [{ ...need("children", ""), kind: "blockers" as const, hand: "blockers" as const, label: "Intégrée", id: "integrated" }] };
+  assert.deepEqual(flowPieces(state), [{ kind: "blockers", label: "Intégrée", form: "" }]);
+  assert.deepEqual(flowGate(flow, state, "").map((g) => [g.hand, g.rows.map((r) => [r.kind, r.label, r.code])]), [["blockers", [["blockers", "Intégrée", 'when : blockers = "integrated"']]]]);
+});

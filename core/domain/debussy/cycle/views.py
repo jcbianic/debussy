@@ -69,7 +69,7 @@ class MoveView(View):
 class HoldView(View):
     """What keeps a gate shut in one hand: who holds it, what it takes in words, and for a deposit what the artifacts must hold."""
 
-    who: Literal["handler", "children", "director"]
+    who: Literal["handler", "children", "blockers", "director"]
     what: str
     briefs: list[str] = []
 

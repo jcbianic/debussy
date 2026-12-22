@@ -371,6 +371,10 @@ class CycleRules:
         """The sub-cards as their parent's board reads them, from each one's number and facts (`judge.Cycle.children`)."""
         return self._cycle.children(kids)
 
+    def blockers(self, cards: Sequence[tuple[int, str]]) -> tuple[d.Blocker, ...]:
+        """The cards that block a card as their board reads them, from each one's number and state (`judge.Cycle.blockers`)."""
+        return self._cycle.blockers(cards)
+
     def post(self, type: str = "") -> str:
         """What a person reads of the post of the handler of a type of the board ("" its first) (`judge.Cycle.post`)."""
         return self._cycle.post(self._cycle.type_of(d.Facts(type=type)))

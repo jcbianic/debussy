@@ -153,7 +153,7 @@
       "fold": "fold",
       "olderSessions": "+ {n} older"
     },
-    "gates": { "open": "open", "who": { "handler": "held by the handler", "children": "held by the sub-cards", "director": "held by the Director" } },
+    "gates": { "open": "open", "who": { "handler": "held by the handler", "children": "held by the sub-cards", "blockers": "held by other cards", "director": "held by the Director" } },
     "agents": {
       "talkTo": "Talk to {name} about this card",
       "talkToRole": "Talk to {name} ({role}) about this card",

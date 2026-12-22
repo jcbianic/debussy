@@ -108,12 +108,14 @@ const HANDS = [
   { hand: "director", label: tk("board.flowFacts.hand.director") },
   { hand: "handler", label: tk("board.flowFacts.hand.handler") },
   { hand: "children", label: tk("board.flowFacts.hand.children") },
+  { hand: "blockers", label: tk("board.flowFacts.hand.blockers") },
 ] as const;
 const NEEDS = {
   artifact: tk("board.flowFacts.need.artifact"),
   decision: tk("board.flowFacts.need.decision"),
   demanded: tk("board.flowFacts.need.demandedAll"),
   children: tk("board.flowFacts.need.children"),
+  blockers: tk("board.flowFacts.need.blockers"),
   tested: tk("board.flowFacts.need.tested"),
 };
 

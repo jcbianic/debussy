@@ -46,6 +46,7 @@ from debussy.card.views import (
     TurnsView,
 )
 from debussy.cycle import (
+    Blocker,
     Child,
     Cycles,
     DecisionView,
@@ -64,11 +65,11 @@ from debussy.session import Sessions, SessionView, TreeNode
 
 @dataclass(frozen=True)
 class Linked:
-    """The cards linked to a card (card 641): its sub-cards not archived as its board reads them, and the cards that block it, each with
-    its number, its state and whether it is archived."""
+    """The cards linked to a card (card 641): its sub-cards not archived as its board reads them, and the cards that block it, as
+    their board reads them (`Cycle.blockers`)."""
 
     children: tuple[Child, ...] = ()
-    blockers: tuple[tuple[int, str, bool], ...] = ()
+    blockers: tuple[Blocker, ...] = ()
 
 
 UNLINKED = Linked()
@@ -908,7 +909,7 @@ class Reading:
         read here, `families`, the one place that reads them)."""
         if linked is None:
             linked = self.families([c], cycles).get(c.id, UNLINKED)
-        return j.facts(c.state, journal, held, c.type, linked.children, talking)
+        return j.facts(c.state, journal, held, c.type, linked.children, talking, linked.blockers)
 
     def families(
         self,
@@ -924,7 +925,9 @@ class Reading:
         sub = self._store.sub_states(c.id for c in mine) if mine else {}
         blockers = self._store.blockers_of(c.id for c in mine) if mine else {}
         read = {
-            c.id: (cycles.get(c.board) if isinstance(cycles, Mapping) else cycles) or self._cycle_for(c.board) for c in mine if c.id in sub
+            c.id: (cycles.get(c.board) if isinstance(cycles, Mapping) else cycles) or self._cycle_for(c.board)
+            for c in mine
+            if c.id in sub or c.id in blockers
         }
         work = {d.owner(n): n for c in mine if c.id in sub for n, state, _ in sub[c.id] if not read[c.id].cards.outcome(state)}
         lines = {o: v for o, v in (known or {}).items() if o in work}
@@ -935,8 +938,9 @@ class Reading:
             kids: tuple[Child, ...] = ()
             if c.id in sub:
                 kids = read[c.id].cards.children([(n, j.facts(state, lines.get(d.owner(n), ()), {}, type)) for n, state, type in sub[c.id]])
-            if kids or c.id in blockers:
-                found[c.id] = Linked(kids, tuple(blockers.get(c.id, ())))
+            by = read[c.id].cards.blockers([(n, state) for n, state, _ in blockers[c.id]]) if c.id in blockers else ()
+            if kids or by:
+                found[c.id] = Linked(kids, by)
         return found
 
     def figures(
