@@ -7,7 +7,7 @@ const props = defineProps<{
   send?: (text: string, files: File[]) => Promise<unknown>;
   moved?: string;
   owner?: string;
-  composer?: { surface: ComposerSurface; dataTest: string; about?: string; label?: string; placeholder?: string; files?: boolean; prefill?: string };
+  composer?: { surface: ComposerSurface; dataTest: string; about?: string; label?: string; placeholder?: string; files?: boolean; prefill?: string; autofocus?: boolean };
 }>();
 const emit = defineEmits<{ retitled: []; draft: [writing: boolean]; archived: [archived: boolean] }>();
 const now = useNow();

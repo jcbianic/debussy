@@ -97,6 +97,9 @@ const decide = (card: number) => navigateTo(cardPath({ id: card }));
 const answering = useBoardAnswer(() => b.refresh());
 const talk = useBoardSteward(data, b.refresh);
 const narrow = useAside().narrow;
+// The conversation of a lot's steward beside the board (card 637), from a lane's head or a chip of the strip.
+const lotTalk = useBoardLotPanel(() => data.value?.board.lots ?? []);
+const talkingLot = computed(() => data.value?.board.lots.find((l) => l.name === lotTalk.lot.value));
 const evolving = talk.evolution;
 const { boards: instanceBoards } = useBoardList();
 const send = async (text: string, attached: File[]) => {
@@ -149,11 +152,11 @@ const markAgent = (state: string) => { const m = boardStewardFor(veille.stewards
 const markFace = (state: string) => boardFaceOf(recruited.recruits.value, markAgent(state));
 const markPresence = (state: string) => boardPresence(atWork.value, markAgent(state));
 const openPost = (key: string, by = "") => veille.show(key, by);
-// Its commands' acts (ADR 0031; its meta declares them): the steward's panel (`s`, shown or hidden) and the team (`e`), the previous and the next conversation, while the panel is open with two or more.
+// Its commands' acts (ADR 0031; its meta declares them): the steward's panel (`s`, shown or hidden) and the team (`e`), the previous and the next conversation: the Steward's while its panel is open with two or more, else the next lot's while a lot's is open.
 useCommands(() => boardActs({
   steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined,
   team: recruited.recruits.value.length ? () => { teamOpen.value = !teamOpen.value; } : undefined,
-  step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined,
+  step: talk.open.value ? (talk.walkable.value.length > 1 ? talk.step : undefined) : lotTalk.step.value,
   axis: tab.value === "delivered" && shape.value === "network" ? () => chooseAxis(!axis.value) : undefined,
   remove: data.value && !boardIsPost(data.value.board) ? () => { removal.open.value = true; } : undefined,
 }));
@@ -165,7 +168,7 @@ useCrumbName(id, () => shown.value?.name);
 </script>
 
 <template>
-  <AppPage v-if="data" :rail-label="$t('board.one')" :needs="columnsNeed(columns.length)">
+  <AppPage v-if="data" :rail-label="$t('board.one')" :needs="lotTalk.docked.value ? Infinity : columnsNeed(columns.length)">
     <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BoardAbout :text="data.board.description" /><BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="$t('board.page.openCards', { n: openCards })">{{ openCards }}</BasePill></template>
     <template #meta>
       <BaseMeta v-if="data.board.problem" data-test="board-meta"><span>{{ $t('board.unreadableShort') }}</span></BaseMeta>
@@ -189,70 +192,75 @@ useCrumbName(id, () => shown.value?.name);
       <BoardTools v-model:search="search" :agent="filtered" :turns="turns" :awaiting="awaiting" :presets="data.board.presets" :preset="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value"
                   :tab="tab" :tabs="tabs" :dense="dense" :problem="!!data.board.problem" :by-lot="byLot" @by-lot="toggleByLot" @set="setCapacity" @pause="setBoardPause" @apply="applyPreset" @tab="showTab" @fold="foldAll" @clear="noFilter" />
     </template>
-    <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
-    <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
-    <template v-if="tab === 'journal'">
-      <BaseJournalToday v-if="digest" :digest="digest" :day="today" :clock="clock" :owner-to="ownerTo" />
-      <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :clock="clock" @day="goTo" />
-      <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
-                   :empty="kinds.length ? $t('board.page.incidentsEmpty') : $t('board.page.journalEmpty')" @older="older">
-        <template #filters><BoardJournalState v-model="at" :states="data.board.states" /><BaseJournalKinds v-model="kinds" /></template>
-      </BaseJournal>
-    </template>
-    <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
-    <CardCloneRegion v-else-if="tab === 'clone'" :board="id" />
-    <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.narrowed.value" :whole="delivered.delivered.value" :filter="delivered.filter.value" :failure="delivered.failure.value" :filtered="!!search.trim() || deliveredFiltered(delivered.filter.value)" :shape="shape" :axis="axis" :lens="lens" @shape="chooseShape" @axis="chooseAxis" @lens="lensOpened = true" @filter="delivered.setFilter" @clear="search = ''; delivered.clear()" />
-    <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
-    <template v-else>
-      <BoardLotsStripRegion v-if="!boardIsPost(data.board)" v-model:lot="lot" :board="id" />
-      <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">
-        {{ search.trim() ? $t('board.page.noAgentMatch', { name: filtered.agent_name, search: search.trim() }) : $t('board.page.noAgentCard', { name: filtered.agent_name }) }}
-        <button type="button" class="board-recruits__link" data-test="board-no-agent-all" @click="noFilter">{{ $t('board.page.seeAll') }}</button>
-      </BaseNotice>
-      <BaseNotice v-else-if="lot && !count" tone="info" icon="i-lucide-package" data-test="board-no-lot-card">
-        {{ $t('board.page.noLotCard', { lot }) }}
-        <button type="button" class="board-recruits__link" data-test="board-no-lot-all" @click="lot = ''">{{ $t('board.lotStrip.all') }}</button>
-      </BaseNotice>
-      <BaseNotice v-else-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">{{ $t('board.page.noMatch', { search: search.trim() }) }}</BaseNotice>
-      <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">{{ $t('board.page.noType') }}</BaseNotice>
-      <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
-      <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BaseNotice v-if="lotting.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-lot-pick-error">{{ lotting.failure.value }}</BaseNotice>
-      <BaseColumns :owed="pinned" :lanes="lanes" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :busy="relaunching.busy.value" :clock="clock" :folds="folds"
-                   :card-to="cardTo" :session-to="sessionTo" :state-to="stateTo" @relaunch="relaunch" @reply="reply" @retell="retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
-        <template #lane="{ lane }">
-          <BoardLaneHead :lane="lane" :lot="data.board.lots.find((l) => l.name === lane.lot)" @fold="foldLane(lane.lot)" />
-        </template>
-        <template #mark="{ card }">
-          <BoardLotMark v-if="card.lot" :lot="card.lot" :landed="data.board.lots.some((l) => l.name === card.lot && l.state === 'landed')" @filter="filterLot" />
-          <BoardLotPick :card="card.id" :title="card.title" :lot="card.lot" :lots="data.board.lots" :busy="lotting.busy.value" @pick="(to: string) => b.setLot(card.id, to)" />
-          <BoardRoutineMark v-if="card.routine" :label="boardRoutineLabel(routines, card.routine)" :to="boardRoutinesPath(id, card.routine)" />
-        </template>
-        <template #drain="{ column }">
-          <BoardColumnDrain :drain="drained.drains.value.find((d) => d.column === column.id)" />
-        </template>
-        <template #limit="{ state }">
-          <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :steward="boardStewardFor(veille.stewards.value, state)" :face="markFace(state)" :presence="markPresence(state)" @open="openPost" />
-          <BoardColumnLimit v-if="boardLimitedState(data.board.states, state)" :state="boardLimitedState(data.board.states, state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />
-        </template>
-        <template #start>
-          <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
-          <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :trigger="boardCardWord(data.board, tongue).new" :title="boardCardWord(data.board, tongue).new" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard">
-            <template #last>
-              <BoardTuningRegion v-if="cardType?.handler?.tunable" :tuning="newCard.tuning" :board="data.board.id" :type="cardType.id" @update:tuning="(v) => (newCard = { ...newCard, tuning: v })" />
-            </template>
-          </BoardNewCard>
-          <BoardArm
-            v-if="boardArmOffered(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :pull="boardArmPullOffered(data.board)" :groups="data.board.issues"
-            :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues(true)" @submit="b.arm"
-          >
-            <template #pull>
-              <BoardArmPullRegion :board="data.board.id" :open="armOpen" @armed="armOpen = false; b.refresh()" />
-            </template>
-          </BoardArm>
-        </template>
-      </BaseColumns>
-    </template>
+    <div class="board-dock" :data-docked="lotTalk.docked.value || undefined">
+      <div class="board-dock__page">
+      <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
+      <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
+      <template v-if="tab === 'journal'">
+        <BaseJournalToday v-if="digest" :digest="digest" :day="today" :clock="clock" :owner-to="ownerTo" />
+        <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :clock="clock" @day="goTo" />
+        <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
+                     :empty="kinds.length ? $t('board.page.incidentsEmpty') : $t('board.page.journalEmpty')" @older="older">
+          <template #filters><BoardJournalState v-model="at" :states="data.board.states" /><BaseJournalKinds v-model="kinds" /></template>
+        </BaseJournal>
+      </template>
+      <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
+      <CardCloneRegion v-else-if="tab === 'clone'" :board="id" />
+      <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.narrowed.value" :whole="delivered.delivered.value" :filter="delivered.filter.value" :failure="delivered.failure.value" :filtered="!!search.trim() || deliveredFiltered(delivered.filter.value)" :shape="shape" :axis="axis" :lens="lens" @shape="chooseShape" @axis="chooseAxis" @lens="lensOpened = true" @filter="delivered.setFilter" @clear="search = ''; delivered.clear()" />
+      <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
+      <template v-else>
+        <BoardLotsStripRegion v-if="!boardIsPost(data.board)" v-model:lot="lot" :board="id" :talking="lanes ? undefined : lotTalk.shown.value" @talk="lotTalk.toggle" />
+        <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">
+          {{ search.trim() ? $t('board.page.noAgentMatch', { name: filtered.agent_name, search: search.trim() }) : $t('board.page.noAgentCard', { name: filtered.agent_name }) }}
+          <button type="button" class="board-recruits__link" data-test="board-no-agent-all" @click="noFilter">{{ $t('board.page.seeAll') }}</button>
+        </BaseNotice>
+        <BaseNotice v-else-if="lot && !count" tone="info" icon="i-lucide-package" data-test="board-no-lot-card">
+          {{ $t('board.page.noLotCard', { lot }) }}
+          <button type="button" class="board-recruits__link" data-test="board-no-lot-all" @click="lot = ''">{{ $t('board.lotStrip.all') }}</button>
+        </BaseNotice>
+        <BaseNotice v-else-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">{{ $t('board.page.noMatch', { search: search.trim() }) }}</BaseNotice>
+        <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">{{ $t('board.page.noType') }}</BaseNotice>
+        <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
+        <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
+        <BaseNotice v-if="lotting.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-lot-pick-error">{{ lotting.failure.value }}</BaseNotice>
+        <BaseColumns :owed="pinned" :lanes="lanes" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :busy="relaunching.busy.value" :clock="clock" :folds="folds"
+                     :card-to="cardTo" :session-to="sessionTo" :state-to="stateTo" @relaunch="relaunch" @reply="reply" @retell="retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
+          <template #lane="{ lane }">
+            <BoardLaneHead :lane="lane" :lot="data.board.lots.find((l) => l.name === lane.lot)" :talking="lotTalk.shown.value === lane.lot" @fold="foldLane(lane.lot)" @talk="lotTalk.toggle" />
+          </template>
+          <template #mark="{ card }">
+            <BoardLotMark v-if="card.lot" :lot="card.lot" :landed="data.board.lots.some((l) => l.name === card.lot && l.state === 'landed')" @filter="filterLot" />
+            <BoardLotPick :card="card.id" :title="card.title" :lot="card.lot" :lots="data.board.lots" :busy="lotting.busy.value" @pick="(to: string) => b.setLot(card.id, to)" />
+            <BoardRoutineMark v-if="card.routine" :label="boardRoutineLabel(routines, card.routine)" :to="boardRoutinesPath(id, card.routine)" />
+          </template>
+          <template #drain="{ column }">
+            <BoardColumnDrain :drain="drained.drains.value.find((d) => d.column === column.id)" />
+          </template>
+          <template #limit="{ state }">
+            <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :steward="boardStewardFor(veille.stewards.value, state)" :face="markFace(state)" :presence="markPresence(state)" @open="openPost" />
+            <BoardColumnLimit v-if="boardLimitedState(data.board.states, state)" :state="boardLimitedState(data.board.states, state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />
+          </template>
+          <template #start>
+            <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
+            <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :trigger="boardCardWord(data.board, tongue).new" :title="boardCardWord(data.board, tongue).new" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard">
+              <template #last>
+                <BoardTuningRegion v-if="cardType?.handler?.tunable" :tuning="newCard.tuning" :board="data.board.id" :type="cardType.id" @update:tuning="(v) => (newCard = { ...newCard, tuning: v })" />
+              </template>
+            </BoardNewCard>
+            <BoardArm
+              v-if="boardArmOffered(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :pull="boardArmPullOffered(data.board)" :groups="data.board.issues"
+              :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues(true)" @submit="b.arm"
+            >
+              <template #pull>
+                <BoardArmPullRegion :board="data.board.id" :open="armOpen" @armed="armOpen = false; b.refresh()" />
+              </template>
+            </BoardArm>
+          </template>
+        </BaseColumns>
+      </template>
+      </div>
+      <BoardLotTalkPanel v-if="!boardIsPost(data.board)" v-model:open="lotTalk.open.value" :board="id" :name="lotTalk.lot.value" :landed="talkingLot?.state === 'landed'" :docked="!narrow" :autofocus="lotTalk.autofocus.value" :opener="lotTalk.opener.value" />
+    </div>
     <template #rail>
       <BaseFold v-if="!data.board.problem" name="board-page-waiting" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count, tongue)">
         <BoardLine :board="data.board.id" :fold="waiting" :clock="clock" />

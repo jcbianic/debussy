@@ -37,3 +37,21 @@ test("597:C6 the cards owed to you are counted in a folded lane only, and the bu
   (find("[data-test=lane-fold]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.fold, [[]]);
 });
+
+test("637:C1 a lot's lane has the button of its conversation, the lane of no lot none; its click asks to talk, never to fold", async () => {
+  const { find, emitted } = await mount(LaneHead, { lane: lane(), lot, talking: false });
+  (find("[data-test=talk-button]") as HTMLButtonElement).click();
+  assert.deepEqual([emitted.talk, emitted.fold], [[["1.9.0"]], undefined]);
+  assert.equal((await mount(LaneHead, { lane: lane({ lot: "" }), talking: false })).find("[data-test=talk-button]"), null);
+});
+
+test("637:C8 the button's name cites the lot, and aria-expanded follows the panel", async () => {
+  const { find, set } = await mount(LaneHead, { lane: lane(), lot, talking: false });
+  const button = find("[data-test=talk-button]")!;
+  assert.equal(button.getAttribute("aria-label"), "Parler au steward du lot 1.9.0");
+  assert.equal(button.getAttribute("title"), "Parler au steward du lot 1.9.0");
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  assert.ok(button.id);
+  await set({ talking: true });
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+});

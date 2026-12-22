@@ -353,3 +353,15 @@ test("the slots lead, during and beneath put what the owner knows at the head of
   const { findAll } = await region({ session: "s1" }, { lead: slot("lead"), during: slot("during"), beneath: slot("beneath") } as never);
   assert.deepEqual(findAll("[data-test=chat] [data-test^=owner-]").map((e) => e.textContent), ["lead::", "beneath:1:7", "during:1:", "beneath:1:"]);
 });
+
+test("637 an `autofocus` composer asks the field to take the focus, without session and with one; the others do not", async () => {
+  serve();
+  for (const session of ["", "s1"]) {
+    const on = await region({ session, composer: { ...COMPOSER, autofocus: true } });
+    assert.equal(field(on.find).hasAttribute("autofocus"), true);
+    on.unmount();
+    const off = await region({ session });
+    assert.equal(field(off.find).hasAttribute("autofocus"), false);
+    off.unmount();
+  }
+});

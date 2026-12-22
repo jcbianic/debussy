@@ -100,3 +100,17 @@ test("598:C1 a lot shown but landed has its arrow too, name encoded once", async
   const { find } = await mount(LotsStrip, props({ lot: "1.8.0" }));
   assert.equal(find("[data-test=board-lotchip-open]")!.getAttribute("href"), "/boards/flux/lots/1.8.0");
 });
+
+test("637:C4 in columns, each chip has its button, the lot of no card too; it talks and does not filter", async () => {
+  const { findAll, emitted } = await mount(LotsStrip, props({ talking: "1.10.0" }));
+  const buttons = findAll("[data-test=talk-button]") as HTMLButtonElement[];
+  assert.deepEqual(buttons.map((b) => b.getAttribute("aria-label")), ["Parler au steward du lot 1.9.0", "Parler au steward du lot 1.10.0"]);
+  assert.deepEqual(buttons.map((b) => b.getAttribute("aria-expanded")), ["false", "true"]);
+  buttons[1]!.click();
+  assert.deepEqual([emitted.talk, emitted["update:lot"]], [[["1.10.0"]], undefined]);
+});
+
+test("637:C4 by lanes (no `talking`), the strip has no button", async () => {
+  const { findAll } = await mount(LotsStrip, props());
+  assert.equal(findAll("[data-test=talk-button]").length, 0);
+});
