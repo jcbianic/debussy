@@ -16,7 +16,7 @@ const VerdictRegion = defineComponent({ props: ["card", "tab"], emits: ["tab"], 
 startEach(import.meta.url);
 
 const answered = GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) }));
-const placed = (id: number) => ({ card: { id, title: `Carte ${id}`, state: "review", board: "self" }, unblocks: [] });
+const placed = (id: number) => ({ card: { id, title: `Carte ${id}`, state: "review", board: "self" }, activity: {}, blockers: [], unblocks: [] });
 const board = { board: "self", strays: [], splits: [], columns: [{ id: "review", label: "En revue", count: 3, groups: [], drain: false, states: [{ state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(1), placed(2), placed(3)] }] }] };
 const waits = (id: number) => ({ card: { id, board: "self", title: `carte ${id}` }, word: "awaits", since: "2026-11-11T10:00:00Z", late: false, why: "" });
 const line = { id: 5, at: "2026-11-28T10:42:00Z", actor: "director:alice", actor_name: "alice", kind: "decision", text: "Verdict : Vert", card: 1, card_title: "T", board: "self", state: "", state_label: "", artifact: "", label: "", decision: "", option: "", green: false, note: "", to: 0, files: [], tone: "", role: "", weight: "", owner: "card:1" };

@@ -40,9 +40,7 @@ export function columnDrawing(board: Drawn, column: string, owed: readonly numbe
 }
 
 export function columnOrder(board: Drawn, column: string, owed: readonly number[]): PlacedCard[] {
-  const col = board.columns.find((c) => c.id === column);
-  if (!col) return [];
-  const { pinned, halos } = columnDrawing(board, column, owed);
+  const { pinned, halos, states } = columnDrawing(board, column, owed);
   const rest = (cards: PlacedCard[]) => cards.filter((p) => !owed.includes(p.card.id));
-  return [...pinned, ...halos.flatMap((g) => rest(g.cards)), ...col.states.flatMap((s) => rest(s.cards))];
+  return [...pinned, ...halos.flatMap((g) => rest(g.cards)), ...states.flatMap((s) => rest(s.cards))];
 }
