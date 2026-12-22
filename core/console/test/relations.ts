@@ -1,5 +1,3 @@
-// A card's relations as the console reads them, for the tests of what draws them: a card whose handler talked to the Director and to
-// `n` delegations, in this order (architects and reviewers by turns; all done: a test sets the states it needs).
 import type { CardInstrumentsRead, CardRelationsRead } from "../layers/card/app/utils/cardRelations.ts";
 
 const T = (min: number) => `2026-11-19T10:${String(min).padStart(2, "0")}:00Z`;
@@ -10,15 +8,11 @@ const called = (k: string) => (k === "director" ? "Directeur" : k === "assignmen
 const exchange = (a: string, b: string, messages: string[], down = messages.length, up = 0) => ({ a, a_name: called(a), b, b_name: called(b), messages, down, up, first_at: T(1), last_at: T(2), lateral: 0 });
 const message = (id: string, sender: string, to: string, o: object = {}) => ({ id, at: T(1), kind: "message", sender, sender_name: called(sender), to, to_name: called(to), preamble: "", text: id, label: "", delivered_at: T(1), run: 1, lateral: false, ...o });
 
-/** A deposit of `sender` (a party key), as a message of kind `deposit` to the Director; `version` is the one the tab shows. */
 const deposit = (id: string, sender: string, type: string, version: number, min: number) => (message(id, sender, "director", { kind: "deposit", artifact: type, version, label: type[0]!.toUpperCase() + type.slice(1), at: T(min), run: null, delivered_at: null })) as never;
-/** What a party deposited of one type, as the brick groups it: the label, the version of the last deposit and the ids. */
 const artifact = (type: string, version: number, deposits: string[]) => ({ type, label: type[0]!.toUpperCase() + type.slice(1), version, deposits });
 
-/** One mission of a party (a stacked bubble has two or more): its key, its name, its sessions and its own states. */
 const mission = (key: string, name: string, states: { at: string; state: string }[] = [{ at: T(0), state: "done" }], sessions: string[] = [`s-${key}`]) => ({ key, name, title: "", sessions, first_at: T(0), states }) as never;
 
-/** A card whose handler has talked to the Director and to `n` delegations, in this order. */
 function card(n: number): CardRelationsRead {
   const delegates = Array.from({ length: n }, (_, i) => party(`assignment:${i + 2}`, { name: `d${i + 1}`, role: i % 2 ? "reviewer" : "architect", owner: "assignment:1", entered: i + 1, cost_usd: i + 1 }));
   return {
@@ -31,7 +25,6 @@ function card(n: number): CardRelationsRead {
 
 
 const call = (run: number, arg: string, o: object = {}) => ({ at: T(run), session: "s1", run, arg, ok: true, command: "", ...o });
-/** What a party used: Bash (sed 3 times, grep twice, one of them failed), Read, and one skill. `tools: []` for a party that used none. */
 function instruments(o: object = {}): CardInstrumentsRead {
   return {
     card: 42, party: "assignment:1", party_name: "card-42", readable: true,
@@ -43,7 +36,6 @@ function instruments(o: object = {}): CardInstrumentsRead {
   } as unknown as CardInstrumentsRead;
 }
 
-/** What a party used on MCP servers: github (5 calls in two tools), sentry (failed, 2 calls that failed) and linear (declared, never called). */
 export function servers(o: object = {}): CardInstrumentsRead {
   const tool = (name: string, runs: number[], ok = true) => ({ name, uses: runs.length, commands: [], calls: runs.map((r) => call(r, `#${r}`, { ok })) });
   return instruments({
@@ -67,14 +59,13 @@ function staircase(): CardRelationsRead {
   const at = [1, 5, 15, 25];
   r.messages.forEach((m, i) => { m.at = T(at[i]!); });
   r.messages.push(message("m4", "assignment:2", "assignment:1", { at: T(20) }) as never);
-  r.exchanges[1]!.messages.push("m4");   // d1 is assignment:2
+  r.exchanges[1]!.messages.push("m4");
   r.exchanges[1]!.up = 1;
   r.exchanges.forEach((x, i) => { x.first_at = T(at[i]!); x.last_at = T(i === 1 ? 20 : at[i]!); });
   return r;
 }
 
-/** The handler (assignment:1) wrote to Schubert, the lander steward of the board (post `landing`), who answered. `o` overrides Schubert's fields.
- * Named as the service names a steward: by its role (`name`), its persona beside it. */
+/* Named as the service names a steward: by its role (`name`), its persona beside it. */
 function stewarded(o: object = {}): CardRelationsRead {
   const r = card(1);
   r.parties.push(

@@ -1,5 +1,4 @@
-// The console's architecture rules bite: each known fault is reported by ESLint or stylelint, a compliant file is not. The files are
-// given in memory, under a path that says where they would live (the rules' scope depends on it).
+// The files are given in memory under a path that says where they would live: the rules' scope depends on it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
@@ -11,7 +10,6 @@ import { declaredInterface, owners } from "./nuxt-maps.mjs";
 const eslint = new ESLint({ cwd: ROOT });
 const EXTENSIONS = resolve(ROOT, "../../extensions");
 
-/** The rules that complain about `code` placed at `path`. */
 async function eslintRules(path, code) {
   const [r] = await eslint.lintText(code, { filePath: resolve(ROOT, path) });
   return r.messages.map((m) => m.ruleId ?? m.message);
@@ -104,8 +102,8 @@ test("a component's or a style's CSS takes its colours from the palette's tokens
   for (const css of ['html[data-style="any"] { --sk-elevation: 3px 3px 0 0 #ff48b0; }\n', 'html[data-style="any"] { --sk-elevation: 3px 3px 0 0 rgb(255 72 176 / .55); }\n', 'html[data-style="any"] { --sk-elevation: 3px 3px 0 0 pink; }\n']) {
     assert.ok((await styleRules("app/assets/css/theme/styles/bad.css", css)).length > 0, css);
   }
-  assert.deepEqual(await styleRules("app/assets/css/theme/styles/good.css", 'html[data-style="any"] { --sk-elevation: 3px 3px 0 0 color-mix(in oklab, var(--sk-cast) 55%, transparent); }\n'), []);   // a style draws with the palette's colours
-  assert.deepEqual(await styleRules("app/assets/css/theme/palettes/any.css", 'html[data-palette="any"] { --sk-ink: #1b2236; }\n'), []);   // a palette is where colours are written
+  assert.deepEqual(await styleRules("app/assets/css/theme/styles/good.css", 'html[data-style="any"] { --sk-elevation: 3px 3px 0 0 color-mix(in oklab, var(--sk-cast) 55%, transparent); }\n'), []);
+  assert.deepEqual(await styleRules("app/assets/css/theme/palettes/any.css", 'html[data-palette="any"] { --sk-ink: #1b2236; }\n'), []);
 });
 
 test("an animation that loops forever is refused, anywhere in the CSS; one that plays and stops is not", async () => {
@@ -154,8 +152,8 @@ test("a session's page is built by sessionPath alone: a link by its name, in a t
   }
   assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("defineProps<{ s: { id: string } }>();", '<NuxtLink :to="sessionPath(s)">{{ s.id }}</NuxtLink>')), []);
   assert.deepEqual(await eslintRules("layers/session/app/utils/sessions.ts", "export const sessionPath = (s: { id: string }) => `/observability/sessions/${encodeURIComponent(s.id)}`;\n"), []);
-  assert.deepEqual(await eslintRules("layers/session/nuxt.config.ts", "export default { to: '/sessions/:rest(.*)*', from: '/observability/sessions/' };\n"), []);   // where the old address is redirected
-  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("", '<NuxtLink to="/observability/sessions">{{ name }}</NuxtLink>')), []);   // the tab, not a session's page
+  assert.deepEqual(await eslintRules("layers/session/nuxt.config.ts", "export default { to: '/sessions/:rest(.*)*', from: '/observability/sessions/' };\n"), []);
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("", '<NuxtLink to="/observability/sessions">{{ name }}</NuxtLink>')), []);
 });
 
 test("a layer calls neither the composable nor the component of another layer, which Nuxt's auto-imports let through without an import", async () => {
@@ -180,11 +178,10 @@ test("a layer calls neither the composable nor the component of another layer, w
 test("a layer's own composables and components, the shell's and the base's, are not another layer's", async () => {
   assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const b = useBoard(ref('x'));\nconst folds = useBoardFolds();", "<AppPage><p>{{ b }}{{ folds }}</p><BoardRail /><BaseColumns /><BaseFold :title='folds' /><UButton /><NuxtLink to='/' /></AppPage>")), []);
   assert.deepEqual(await eslintRules("layers/card/app/composables/useGood.ts", "export const useGood = () => useCardsApi();\n"), []);   // « Cards… » is the card layer's own
-  assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const n = useCardinality();\nconst h = useHostname();", "<AppPage><p>{{ n }}{{ h }}</p><LazyBoardRail /></AppPage>")), []);   // only a name that is a layer's, up to a plural, is its
+  assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const n = useCardinality();\nconst h = useHostname();", "<AppPage><p>{{ n }}{{ h }}</p><LazyBoardRail /></AppPage>")), []);
   assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav(), useAgentNav()];", "<div><AccountLink /><p>{{ bricks }}</p><slot /></div>")), []);   // the rule is for layers/: the layout, the shell's composition root, composes the bricks
 });
 
-/** A name that `layer` owns (a util, a composable or a component) and its interface.json does not list: what no other layer may name. */
 function unlisted(layer, kind) {
   const { values, components } = owners();
   const listed = declaredInterface(layer);
@@ -193,7 +190,7 @@ function unlisted(layer, kind) {
 }
 
 test("a layer names of another layer only what its interface lists: a call, a reference or a tag", async () => {
-  assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue("const link = cardPath;", "<p>{{ cardPath('x') }}{{ link }}</p>")), []);   // cardPath is the card layer's interface
+  assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue("const link = cardPath;", "<p>{{ cardPath('x') }}{{ link }}</p>")), []);
   const util = unlisted("card", "util");
   assert.ok((await eslintRules("layers/board/app/components/board/Bad.vue", vue(`const a = ${util}();`))).includes("debussy/layer-calls"), `a call of ${util}`);
   assert.ok((await eslintRules("layers/board/app/components/board/Bad.vue", vue(`const a = ${util};`))).includes("debussy/layer-calls"), `a reference to ${util}`);
@@ -226,7 +223,7 @@ test("a layer's interface is drawn by the others, whatever the name's prefix say
 
 test("a name the script or the template declares is not the interface of another layer, whatever it is called", async () => {
   const { values } = owners();
-  const [name] = [...values].find(([n, to]) => to !== "shell" && !/^use[A-Z]/.test(n) && /^[a-z]+$/.test(n)) ?? [];   // a util with a plain word's name
+  const [name] = [...values].find(([n, to]) => to !== "shell" && !/^use[A-Z]/.test(n) && /^[a-z]+$/.test(n)) ?? [];
   assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue(`const props = defineProps<{ ${name}: string }>();`, `<p>{{ ${name} }}{{ props.${name} }}</p>`)), []);
   assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue(`const ${name} = 1;\ndefineExpose({ ${name} });`, `<p>{{ ${name} }}</p>`)), []);
   assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue("", `<p v-for="${name} in [1]" :key="${name}">{{ ${name} }}</p>`)), []);
@@ -251,7 +248,6 @@ test("a .vue file of an extension's console layer is held to the console's look:
   assert.ok((await eslintRules(path, vue("", '<p class="flex gap-2">x</p>'))).includes("vue/no-restricted-class"));
 });
 
-/** The reports of ESLint on `code` at `path`: the rule and its message. */
 async function reports(path, code) {
   const [r] = await eslint.lintText(code, { filePath: resolve(ROOT, path) });
   return r.messages.map((m) => ({ rule: m.ruleId, text: m.message }));
@@ -261,7 +257,7 @@ const RAW = "@intlify/vue-i18n/no-raw-text";
 test("a text written in a template is refused, whatever the folder", async () => {
   const bad = await reports("app/components/fresh/Bad.vue", vue("", "<p>Bonjour</p>"));
   assert.deepEqual(bad.map((r) => r.rule), [RAW]);
-  assert.match(bad[0].text, /raw text/i);   // « raw text (Bonjour) is used »
+  assert.match(bad[0].text, /raw text/i);
   for (const template of ['<UButton label="Valider" />', '<input aria-label="Nom">', '<img alt="Logo">', '<UInput placeholder="Chercher" />', '<p title="Aide">{{ n }}</p>'])
     assert.ok((await eslintRules("app/components/fresh/Bad.vue", vue("", template))).includes(RAW), template);
   for (const path of ["layers/board/app/components/board/Definition.vue", "app/pages/observability/Bad.vue"])
@@ -331,7 +327,7 @@ test("a text is written in <BaseComposer>: a bare <textarea> or <UTextarea> is r
   assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("const t = ref('');", '<BaseComposer v-model="t" mode="form" />')), []);
   assert.deepEqual(await eslintRules("layers/agent/app/components/agent/Good.vue", vue("const t = ref('');", '<UTextarea v-model="t" data-editor :rows="20" />')), []);
   assert.deepEqual(await eslintRules("layers/agent/app/components/agent/Good.vue", vue("const t = ref('');", '<textarea v-model="t" data-editor />')), []);
-  assert.deepEqual(await eslintRules("app/components/base/Composer.vue", vue("const t = ref('');", '<UTextarea v-model="t" />')), []);   // the common field is the one that draws it
+  assert.deepEqual(await eslintRules("app/components/base/Composer.vue", vue("const t = ref('');", '<UTextarea v-model="t" />')), []);
 });
 
 test("only utils/format.ts reads a time zone: Intl, timeZone, toLocale*String and the local accessors of Date are refused elsewhere", async () => {
@@ -389,11 +385,9 @@ test("the board's layer names nothing of the plan's: not its composables, not it
   assert.deepEqual(await eslintRules("layers/plan/app/pages/plan/good.vue", vue("const triage = usePlanFeature();", "<AppPage><PlanIntake /><p>{{ triage }}</p></AppPage>")), []);
 });
 
-// narrow-interface (ADR 0104): a component has at most NARROW entries, counting props, each defineModel and each event; a wide one is a debt in WIDE.
 const names = (n, from = 0) => Array.from({ length: n }, (_, i) => `p${from + i}`);
 const typed = (n) => names(n).map((p) => `${p}: string;`).join(" ");
 const THING = "layers/session/app/components/session/Thing.vue";
-/** The rule's messages for `script` placed at `path`, with `wide` as the debts list. */
 async function narrowRules(path, script, wide = {}) {
   const only = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => ruleId === "debussy/narrow-interface",
     overrideConfig: [{ files: ["**/*.vue"], rules: { "debussy/narrow-interface": ["error", { wide }] } }] });
@@ -452,8 +446,8 @@ test("WIDE names components that exist, and neither Talk nor TalkPane", () => {
   assert.ok(!("SessionTalk" in WIDE) && !("SessionTalkPane" in WIDE), "the conversation is whole");
 });
 
-// `layer-calls` in extension mode (card 446 C4, ADR 0104 D1): what a repository of an extension takes from the console. It is given the .nuxt/ of
-// the application that lints; here the console's own, and the files are placed where an extension's layer lives.
+// `layer-calls` in extension mode (ADR 0104 D1): what an extension's repository takes from the console, given the .nuxt/ of the application that
+// lints (here the console's own).
 const extension = new ESLint({ cwd: ROOT, overrideConfig: [{ files: ["**/*.{ts,vue}"], plugins: { debussy: plugin }, rules: { "debussy/layer-calls": ["error", { extension: true }] } }] });
 async function extensionReports(code) {
   const [r] = await extension.lintText(code, { filePath: resolve(ROOT, "e2e/probe/debussy_probe/console/app/pages/x.vue") });

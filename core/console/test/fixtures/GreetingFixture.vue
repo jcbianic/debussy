@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// A presenter for test/i18n.test.ts: the same message through `$t` in its template and through `useI18n().t` in its script.
 defineProps<{ n: number }>();
 const { t } = useI18n();
 </script>

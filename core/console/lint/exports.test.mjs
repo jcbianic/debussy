@@ -1,5 +1,3 @@
-// A name a util or a composable exports has a user: another file of the console, or of an extension's console layer (the probe's, `extensions/*`),
-// which draw on the console's API. A test does not count. The rule reads several files, so it is held here and not as a rule of one file.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deadExports, consoleSources, UNUSED } from "./exports.mjs";

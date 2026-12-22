@@ -1,4 +1,3 @@
-// What `demo.mjs` decides before it runs anything: its plan, from the facts it read in git, and how it runs it. Nothing here touches git or a browser.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { demoSteps, runPlan } from "./demo.mjs";
@@ -24,7 +23,7 @@ test("a modified tree is refused, and so is a card with nothing to compare to it
 
 test("the walks are the demo walks the card adds, changes or renames; none is refused, saying the rule", () => {
   const walks = plan().steps.find((s) => s.label === "after").argv.slice(2);
-  assert.deepEqual(walks, ["e2e/demo/captures.demo.mjs"]);   // not the page, not a helper that is no walk
+  assert.deepEqual(walks, ["e2e/demo/captures.demo.mjs"]);
   assert.throws(() => plan({ changed: ["core/console/app/pages/index.vue"] }), /e2e\/demo\/<name>\.demo\.mjs/);
 });
 
@@ -50,12 +49,11 @@ test("the before pass runs the same walks on the base's code, its short commit a
   assert.deepEqual(prune.argv, ["git", "worktree", "prune"]);
   assert.deepEqual(tree.argv, ["git", "worktree", "add", "--detach", "/tmp/debussy-demo-base-x", "b".repeat(40)]);
   assert.deepEqual(install, { label: "install", argv: ["pnpm", "install", "--frozen-lockfile", "--prefer-offline"], cwd: "/tmp/debussy-demo-base-x/core/console" });
-  assert.deepEqual(before.argv, after.argv);   // the same walks
+  assert.deepEqual(before.argv, after.argv);
   assert.equal(before.cwd, "/repo/core/console");   // the card's files: the walks do not exist at the base
   assert.deepEqual(before.env, { E2E_SHOTS: "/out/demo", E2E_SIDE: "before", E2E_REF: "b".repeat(7), E2E_CORE: "/tmp/debussy-demo-base-x/core" });
   assert.deepEqual(cleanup.map((s) => s.argv), [["git", "worktree", "remove", "--force", "/tmp/debussy-demo-base-x"]]);
 
-  // the cleanup runs after a failure too, and the run stops there, with the failure's status
   const ran = [];
   const status = await runPlan({ steps, cleanup }, async (step) => { ran.push(step.label); return step.label === "install" ? 3 : 0; });
   assert.equal(status, 3);

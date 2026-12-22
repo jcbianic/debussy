@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-empty-object-type -- the contract states the types as they are, `any` and `{}` included */
-// The types of the shell's part offered to the extensions' console layers (ADR 0104 D1, card 446): each name of `app/interface.json`, its
-// parameters and its result (a function), its props, events and slots (a component). `Equal` is strict: a type that widens, narrows or
-// moves fails `pnpm typecheck`, as a name that goes fails lint/interface.test.mjs. Changing one is an amendment of the ADR and a release
-// note for the published extensions: edit it here only with them. Nothing runs: the file is read by the type checker alone.
+// `Equal` is strict: a type that widens, narrows or moves fails `pnpm typecheck`, as a name that goes fails lint/interface.test.mjs. Changing one
+// amends ADR 0104 D1 and needs a release note for the published extensions. Nothing runs: only the type checker reads this file.
 import type { AllowedComponentProps, ComponentCustomProps, MaybeRefOrGetter, Ref, VNodeProps, WatchSource } from "vue";
 import type { NuxtError } from "#app";
 import type AppPage from "../../app/components/app/Page.vue";
@@ -36,7 +34,6 @@ type Emit<C> = C extends abstract new (...args: never[]) => { $emit: infer E } ?
 type Acts = Readonly<Record<string, (() => void) | undefined>>;
 type Slot = ((props: {}) => any) | undefined;  
 
-// ---- the frame, the fold, the composer: components
 type _AppPageProps = Expect<Equal<Props<typeof AppPage>, { railLabel?: string; head?: "line" | "card"; needs?: number; focus?: boolean; wide?: boolean; railWide?: boolean; move?: "forward" | "back"; keepTools?: boolean; onArrived?: (() => any) | undefined }>>;
 type _AppPageSlots = Expect<Equal<Slots<typeof AppPage>, { title?: Slot; meta?: Slot; description?: Slot; actions?: Slot; tools?: Slot; default?: Slot; rail?: Slot }>>;
 type _AppPageEmit = Expect<Equal<Emit<typeof AppPage>, (event: "arrived") => void>>;
@@ -46,7 +43,6 @@ type _BaseFoldSlots = Expect<Equal<Slots<typeof BaseFold>, { meta?: Slot; action
 
 type _BaseComposerProps = Expect<Equal<Props<typeof BaseComposer>, { placeholder?: string; busy?: boolean; failure?: string; label?: string; icon?: string; optional?: boolean; mode?: "conversation" | "form"; surface: ComposerSurface; about?: string; modelValue: string; files?: File[] | undefined; onSubmit?: (() => any) | undefined; "onUpdate:modelValue"?: ((value: string) => any) | undefined; "onUpdate:files"?: ((value: File[] | undefined) => any) | undefined }>>;
 
-// ---- reading, acting, formatting, time
 type _usePolledRead = Expect<Equal<typeof usePolledRead, <T, D = undefined>(
   key: MaybeRefOrGetter<string>,
   fetch: () => Promise<T>,
@@ -66,7 +62,6 @@ type _useFormat = Expect<Equal<ReturnType<typeof useFormat>, {
 type _useNow = Expect<Equal<ReturnType<typeof useNow>, Ref<number>>>;
 type _tk = Expect<Equal<typeof tk, <K extends MessageKey>(key: K) => K>>;
 
-// ---- the keyboard and the hooks of ADR 0057 D11
 type _useCommands = Expect<Equal<typeof useCommands, (acts: () => Acts) => void>>;
 type _provideExtensionActs = Expect<Equal<Parameters<typeof provideExtensionActs>, [acts: () => Acts]>>;
 type _provideOverlay = Expect<Equal<Parameters<typeof provideOverlay>[0], import("vue").Component>>;
@@ -76,7 +71,6 @@ type _writeFieldReturn = Expect<Equal<ReturnType<typeof writeField>, void>>;
 type _onConsoleEvent = Expect<Equal<Parameters<typeof onConsoleEvent>, [listener: (event: ConsoleEvent) => void]>>;
 type _onConsoleEventReturn = Expect<Equal<ReturnType<typeof onConsoleEvent>, () => void>>;
 
-// ---- the keys of app.config a layer fills
 type _extensionCommands = Expect<Equal<ReturnType<typeof useAppConfig>["extensionCommands"], ExtensionCommandSpec[]>>;
 type _extensionNav = Expect<Equal<ReturnType<typeof useAppConfig>["extensionNav"], ExtensionNavSpec[]>>;
 

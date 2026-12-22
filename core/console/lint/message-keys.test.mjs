@@ -1,5 +1,5 @@
-// The type of the message keys (ADR 0082) is written from the French catalogues of the layers that are on, so that a brick's `tk("session.…")`
-// is checked without the shell importing the brick's catalogue (layer-calls, ADR 0057): modules/message-keys.ts writes it at `nuxt prepare`.
+// The key type is written from the French catalogues, so that a brick's `tk("session.…")` is checked without the shell importing the brick's
+// catalogue (layer-calls, ADR 0057).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { messageKeyDeclaration } from "./message-keys.mjs";
