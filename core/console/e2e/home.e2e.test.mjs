@@ -137,8 +137,9 @@ test("423:C1 423:C2 423:C3 423:C5 the panel steps through the list as it was ope
     await panel.locator("[data-act=pile-prev]").click();
     await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
     assert.equal(await panel.locator("[data-test=panel-reply]").inputValue(), "Brouillon du premier");
+    const sent = tab.waitForResponse((r) => r.url().includes("/messages") && r.request().method() === "POST");   // listened for first: the answer is stubbed, it comes at once
     await panel.locator("[data-test=panel-reply]").press("Control+Enter");   // the reply sends it back to work: the list below reorders, the suite does not
-    await tab.waitForResponse((r) => r.url().includes("/messages") && r.request().method() === "POST");
+    await sent;
     await tab.locator("[data-test=thread][data-state=agent]", { hasText: titles[0] }).waitFor();   // it works now, and the list behind holds its place: first still
     assert.deepEqual(await tab.locator("[data-test=home-threads] [data-test=thread]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-state"))), ["agent", "director", "director"], "the list behind did not move");
     assert.deepEqual(replied, ["a"]);

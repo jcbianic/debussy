@@ -3176,8 +3176,8 @@ test("above 1100 px an icon of the folded rail opens its section alone, on a car
     await page.goto(`${BASE}/boards/livraison/cards/${id}`);
     await folded();
     await distinct("card");
-    const running = icons.filter({ has: page.locator("[data-kind=awaits]") });
-    await running.waitFor();
+    const running = gutter.getByRole("button", { name: /^En cours/ });   // by name: « Conversations » awaits too once the card's agent has handed back
+    await running.locator("[data-kind=awaits]").waitFor({ state: "attached" });
     assert.equal(await running.getAttribute("aria-label"), "En cours · t'attend");
     const main = await mainBox();
     const settings = (await names()).findIndex((n) => n.startsWith("Réglages"));
