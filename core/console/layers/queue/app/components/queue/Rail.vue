@@ -14,7 +14,7 @@ const askable = computed(() => {
 });
 const gio = ref("");
 watch(() => props.ceilings?.mem_mib, (m) => { if (m !== undefined) gio.value = String(m / 1024); }, { immediate: true });
-const memMib = computed(() => (gio.value.trim() === "" ? NaN : Math.round(Number(gio.value) * 1024)));
+const memMib = computed(() => (String(gio.value).trim() === "" ? NaN : Math.round(Number(gio.value) * 1024)));
 const memAskable = computed(() => {
   const c = props.ceilings;
   const n = memMib.value;

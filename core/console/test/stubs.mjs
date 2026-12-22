@@ -14,7 +14,13 @@ const address = (to) => (typeof to === "string" ? to : `${to.path ?? ""}${to.que
 export const NuxtLink = element("NuxtLink", "a", ["to", "replace"], (p) => ({ href: address(p.to), "data-replace": p.replace === undefined || p.replace === false ? undefined : "" }));
 export const UIcon = element("UIcon", "span", ["name"], (p) => ({ "data-icon": p.name }));
 export const TransitionGroup = element("TransitionGroup", "div", ["tag", "name"], () => ({}));
-export const UInput = element("UInput", "input", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
+// As Nuxt UI's: a `type="number"` field gives a number as soon as what is typed reads as one, else the text.
+const typed = (emit) => (e) => {
+  const { type, value } = e.target;
+  const n = parseFloat(value);
+  emit("update:modelValue", type === "number" && !Number.isNaN(n) ? n : value);
+};
+export const UInput = element("UInput", "input", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: typed(emit) }));
 export const UTextarea = element("UTextarea", "textarea", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
 export const UButton = defineComponent({
   name: "UButton", props: ["label", "icon", "loading", "disabled", "type", "to"],
