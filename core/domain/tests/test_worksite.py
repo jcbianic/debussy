@@ -617,3 +617,21 @@ def test_an_owner_s_home_is_its_folder_resolved_and_not_made_and_empty_with_no_r
     assert sites.home("12") == str(real / "12") and not (real / "12").exists()
     assert Worksites(None).home("12") == ""
     assert Worksites(tmp_path, where=lambda key: "far").home("12") == ""
+
+
+def test_a_copy_made_between_the_look_for_it_and_the_lock_is_kept(tmp_path, monkeypatch):
+    sites = at_an_atelier(tmp_path, {"acme/app": remote_with_work(tmp_path)})
+    real = fcntl.flock
+
+    def another_makes_it_first(f, flags):
+        monkeypatch.setattr(fcntl, "flock", real)
+        read(sites, "at-1", "acme/app", tmp_path / "none")
+        real(f, fcntl.LOCK_EX)
+
+    monkeypatch.setattr(fcntl, "flock", another_makes_it_first)
+    sites.changes("at-2", [("", "acme/app", tmp_path / "none", Ref("work-7", prefix=True), Ref())])
+    copies = tmp_path / "copies"
+    with (copies / ".acme.app.lock").open("a") as held:  # the second clone, if any, has ended once the lock is ours
+        real(held, fcntl.LOCK_EX)
+    assert (copies / "acme" / "app" / ".git").exists()
+    assert not (copies / ".acme.app.failed").exists() and not (copies / "acme" / ".app.tmp").exists()
