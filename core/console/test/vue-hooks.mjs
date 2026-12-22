@@ -1,6 +1,5 @@
-// Compiles a .vue file for a presenter's test the way Nuxt would: with Vue's own compiler, and with Nuxt's auto-imports (Vue, the
-// utils, the components) read from the maps `nuxt prepare` writes in .nuxt/. A component from outside the console (Nuxt UI, NuxtLink)
-// is taken from stubs.mjs. Vue itself, wherever it is imported from, first imports window.mjs: it reads `document` as it loads.
+// Nuxt's auto-imports are read from the maps `nuxt prepare` writes in .nuxt/. A component from outside the console is taken from stubs.mjs. Vue
+// itself first imports window.mjs, which reads `document` as it loads.
 import { readFileSync, readdirSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { dirname, resolve as resolvePath } from "node:path";
@@ -11,14 +10,10 @@ const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
 const NUXT = resolvePath(ROOT, ".nuxt");
 const url = (path) => pathToFileURL(resolvePath(ROOT, path)).href;
 
-/** The composables a presenter may call: they have no effect (they only read the locale and bind the reader's zone and language; `emitConsoleEvent` tells the layers that listen, if any, and acts on nothing;
- * `useKeyboard` only reads the keymap the layout provides (none: empty), as `useNav` reads the shell's state (its `narrow`, which the layout sets), as `useSidebarClaim` writes it; `useSidebarClaim` and `useAsideClaim` only write the shell's state, which a test reads in test/nuxt.ts's `states`; `trackCardTextSelection` only reads the browser's
- * selection and listens on `document`, as a presenter such as base/Viewer.vue does; `useReading` only watches the page with an IntersectionObserver, as Outline.vue and the card's ChangeDiff.vue do; `cardClips` only listens on the videos it is given and plays them, as the card's Captures.vue does). A presenter's test
- * gets them as Nuxt would auto-import them, from the composables' maps. */
+/* The composables a presenter may call, which have no effect: they read the locale, the keymap the layout provides (none: empty), the shell's state (`useNav`; `useSidebarClaim` and `useAsideClaim` only write it, and a test reads it in test/nuxt.ts's `states`), the browser's selection, an IntersectionObserver or the videos they are given. */
 export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "useKeyboard", "emitConsoleEvent", "useSidebarClaim", "useAsideClaim", "asideFolded", "useAside", "useNav", "trackCardTextSelection", "trackCardSpotDrag", "useReading", "cardZoneDraft", "cardClips"]);
 
-/** A region (`<Name>Region.vue`, ADR 0104 D3) acts: besides the pure ones it may call the composables of its layer and of the shell, which Nuxt auto-imports into it
- * (`layer-calls` keeps it from another layer's). A file outside layers/ and app/ (a test fixture) has the composables kept beside it, in `composables/`. */
+/* A region (ADR 0104 D3) may also call the composables of its layer and of the shell (`layer-calls` keeps it from another layer's). A file outside layers/ and app/ (a test fixture) has the composables kept beside it, in `composables/`. */
 const isRegion = (filename) => /Region\.vue$/.test(filename);
 function regionComposables(filename, { composables }) {
   const own = /\/layers\/(\w+)\/app\//.exec(filename)?.[1];
@@ -35,8 +30,7 @@ function regionComposables(filename, { composables }) {
 }
 
 let maps;
-/** What a .vue may name without importing it: the values of Vue and of the utils, and the components of the console; and Vue's
- * compiler. Read on the first .vue only: the other tests do not pay for it. */
+/* Read on the first .vue only: the other tests do not pay for it. */
 async function autoImports() {
   if (maps) return maps;
   const values = new Map();
@@ -60,12 +54,10 @@ async function autoImports() {
   for (const [name, path] of componentLines())
     components.set(name, pathToFileURL(resolvePath(NUXT, path)).href);
   const stubs = new Set(Object.keys(await import("./stubs.mjs")));
-  // What a composable may use of Nuxt: the stand-ins of test/nuxt.ts.
   const nuxt = new Set(Object.keys(await import("./nuxt.ts")).filter((n) => /^(use|navigate|refresh|reload)[A-Z]/.test(n)));
   return (maps = { values, composables, nuxt, components, stubs, ...(await import("vue/compiler-sfc")) });
 }
 
-/** The imports Nuxt would add to this component: each name it uses and does not declare. */
 function imports(source, filename, { values, composables, components, stubs, nuxt, compileScript, parse }, acting = new Map()) {
   const { descriptor } = parse(source, { filename });
   const declared = compileScript(descriptor, { id: filename }).bindings ?? {};
@@ -75,8 +67,8 @@ function imports(source, filename, { values, composables, components, stubs, nux
   const region = /Region\.vue$/.test(filename);   // a region reads and acts (ADR 0104 D3): all the composables, run against the stand-ins of test/nuxt.ts
   for (const word of new Set(source.match(/[A-Za-z_$][\w$]*/g))) {
     if (word in declared) continue;
-    if (nuxt.has(word)) named.set(url("test/nuxt.ts"), [...(named.get(url("test/nuxt.ts")) ?? []), word]);   // `useRoute`, as a presenter may read the address
-    else if (acting.has(word)) lines.push(`import { ${word} } from "${acting.get(word)}";`);   // a region's: its layer's, and the shell's
+    if (nuxt.has(word)) named.set(url("test/nuxt.ts"), [...(named.get(url("test/nuxt.ts")) ?? []), word]);
+    else if (acting.has(word)) lines.push(`import { ${word} } from "${acting.get(word)}";`);
     else if ((PURE_COMPOSABLES.has(word) || region) && composables.has(word)) lines.push(`import { ${word} } from "${composables.get(word)}";`);
     else if (values.has(word)) named.set(values.get(word), [...(named.get(values.get(word)) ?? []), word]);
     else if (/^[A-Z]/.test(word) && new RegExp(`<${word}[\\s/>]`).test(template)) {
@@ -98,8 +90,6 @@ function compile(raw, filename, maps) {
   return stripTypeScriptTypes(content);
 }
 
-/** A composable (`composables/*.ts`) as Nuxt would build it: the auto-imports it uses (Vue, the utils, the other composables, and
- * Nuxt's own, from test/nuxt.ts) added at its head. */
 function composable(raw, { values, composables, nuxt }) {
   const declared = new Set([...raw.matchAll(/^(?:export )?(?:async )?(?:function|const|let|type|interface) (\w+)/gm)].map((m) => m[1]));
   for (const [, names] of raw.matchAll(/^import \{([^}]+)\}/gm)) for (const name of names.split(",")) declared.add(name.trim().split(" ").pop());
@@ -129,7 +119,7 @@ export async function load(href, context, next) {
   return { format: "module", shortCircuit: true, source: compile(readFileSync(filename, "utf8"), filename, await autoImports()) };
 }
 
-/** A package the console depends on (vue…), imported by a layer that lives outside it (an extension's, ADR 0057): looked for from the console. */
+/* A package the console depends on (vue…), imported by a layer that lives outside it (an extension's, ADR 0057): looked for from the console. */
 export async function resolve(specifier, context, next) {
   try { return await next(specifier, context); } catch (error) {
     if (error?.code !== "ERR_MODULE_NOT_FOUND" || /^[./]|^node:|^file:/.test(specifier)) throw error;

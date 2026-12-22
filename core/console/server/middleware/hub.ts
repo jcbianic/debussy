@@ -1,6 +1,5 @@
-// Before every route: the console answers only to the `Host` and the `Origin` the hub listens as (ADR 0107, `server/utils/hub.ts`).
-// A call the console makes to itself (its server rendering, `localFetch`) has no peer on a socket and carries no browser's `Host`: it is
-// not a request of the network, and passes.
+// The console answers only to the `Host` and `Origin` the hub listens as (ADR 0107, `server/utils/hub.ts`). A call the console makes to itself (its
+// server rendering, `localFetch`) has no peer on a socket and carries no browser `Host`: it is no request of the network, and passes.
 import { AT_HUB, atHub, hostsOf, judge } from "../utils/hub";
 
 export default defineEventHandler((event) => {

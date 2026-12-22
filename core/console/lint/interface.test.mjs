@@ -1,5 +1,4 @@
-// A layer declares what the others may take from it: layers/<layer>/interface.json, the sorted names (utils, composables, components) that at
-// least one other layer uses. The lint refuses any other name of another layer (`debussy/layer-calls`); this proves the declarations are true.
+// interface.json lists what at least one other layer uses; `debussy/layer-calls` refuses the rest, and this proves the lists true.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -8,8 +7,7 @@ import { ESLint } from "eslint";
 import { BRICKS, ROOT } from "./debussy.mjs";
 import { declaredInterface, owners, shellInterface } from "./nuxt-maps.mjs";
 
-/** What each layer takes from the others, measured by the rule itself on every file of layers/, with every interface empty: `Map<layer, Set<name>>`.
- * `UPDATE_INTERFACES=1 node --test lint/interface.test.mjs` writes the result into the interface.json files (then pin the counts below). */
+/* `UPDATE_INTERFACES=1 node --test lint/interface.test.mjs` writes the measured uses into the interface.json files (then pin the counts below). */
 async function crossUses() {
   const eslint = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => ruleId === "debussy/layer-calls",
     overrideConfig: [{ files: ["layers/**/*.{ts,vue}"], rules: { "debussy/layer-calls": ["error", { interfaces: Object.fromEntries(BRICKS.map((b) => [b, []])) }] } }] });
@@ -23,8 +21,7 @@ async function crossUses() {
   return uses;
 }
 
-/** The size of each layer's interface. A name leaves when its last outside user does, and the count drops here: it only ever shrinks.
- * Raise one only in a commit that says why the layer must offer more. */
+/* A name leaves when its last outside user does, and the count drops here: it only shrinks. Raise one only in a commit that says why. */
 const PINNED = { account: 1, agent: 1, board: 4, card: 8, host: 0, instance: 0, plan: 1, queue: 0, session: 16 };
 
 test("every layer declares its interface, and the pinned counts are the layers' own", () => {
@@ -51,8 +48,8 @@ test("every name an interface lists has a user in another layer: a name nobody t
   for (const layer of BRICKS) assert.deepEqual(declaredInterface(layer), [...(uses.get(layer) ?? [])].sort(), layer);
 });
 
-// The shell's part offered to the extensions' console layers (ADR 0104 D1, card 446): app/interface.json, in the form of a layer's. Its names are
-// pinned (a name added, dropped or renamed is an amendment of the ADR and a release note); `test/nuxt/shell-interface.contract.ts` pins their types.
+// app/interface.json, the shell's part offered to the extensions' console layers (ADR 0104 D1): a name added, dropped or renamed amends the ADR and
+// needs a release note; `test/nuxt/shell-interface.contract.ts` pins their types.
 const OFFERED = ["AppPage", "BaseComposer", "BaseFold", "extensionCommands", "extensionNav", "onConsoleEvent", "provideExtensionActs", "provideOverlay", "tk",
   "useAct", "useActiveField", "useCommands", "useFormat", "useGateway", "useNow", "usePolledRead", "writeField"];
 const CONFIG_KEYS = ["extensionCommands", "extensionNav"];   // the app.config keys a layer fills: no auto-import, so no entry in Nuxt's maps

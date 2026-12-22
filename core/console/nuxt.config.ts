@@ -1,8 +1,6 @@
-// Debussy's console: Nuxt 4 + Nuxt UI, the palettes and styles of the V2 console. It only relays the gateway
-// (/api/** -> the gateway, by server/api/[...path].ts: its address is read when the console runs, `NUXT_CORE_URL`), with no business rule.
-// app/ is the shell (layout, sidebar, header, the Director's door, the curtain, the page Observabilité, the keyboard, the language, base
-// components, ALL the CSS); each brick is a Nuxt layer in layers/<brick>/, registered on its own. A layer's page declares itself in its meta
-// (`observability`: a tab of that page; `library`: a kind of the Library), which the shell reads from the router.
+// The console only relays the gateway (/api/** by server/api/[...path].ts, whose address is read when the console runs: `NUXT_CORE_URL`), with no
+// business rule. app/ is the shell; each brick is a Nuxt layer in layers/<brick>/. A layer's page declares itself in its meta (`observability`: a tab
+// of that page; `library`: a kind of the Library), which the shell reads from the router.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,8 +56,8 @@ export default defineNuxtConfig({
     "build:before": writeCurtainTemplate,
     "build:manifest": (manifest) => { for (const chunk of Object.values(manifest)) chunk.prefetch = false; },
   },
-  // Où le build est écrit : .output par défaut ; à côté (.output-next) quand une mise à jour construit la prochaine console pendant que
-  // celle-ci sert, puis la met à sa place (core/cli/debussy_cli/stack.py, next_console_steps et switch_console).
+  // Where the build is written: .output by default; .output-next when an update builds the next console while this one serves, then puts it in its
+  // place (core/cli/debussy_cli/stack.py, next_console_steps and switch_console).
   // The assets are compressed once, at the build (brotli at its best, and gzip), and served so to a browser that accepts it: entry.css
   // weighs 843 KB raw, 86 KB in brotli. Nothing is compressed per answer here, so serving one costs what serving the raw file did.
   nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" }, compressPublicAssets: { gzip: true, brotli: true } },

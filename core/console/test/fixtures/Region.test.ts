@@ -1,5 +1,5 @@
-// A region (ADR 0104 D3) under test: mounted with an identifier on the fake gateway, it reads, draws, acts and reads again through
-// its layer's composable, which the loader (vue-hooks.mjs) gives it as it refuses it a presenter.
+// A region (ADR 0104 D3) is mounted with an identifier on the fake gateway; the loader (vue-hooks.mjs) gives it its layer's composable, as it refuses
+// it a presenter.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../mount.ts";

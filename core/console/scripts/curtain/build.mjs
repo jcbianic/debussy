@@ -1,4 +1,4 @@
-// Writes the curtain's drawing where the console reads it: `node scripts/curtain/build.mjs`. scene.test.mjs holds the file to this output.
+// Writes the curtain's drawing where the console reads it; scene.test.mjs holds the file to this output.
 import { writeFileSync } from "node:fs";
 import { curtainScene } from "./scene.mjs";
 

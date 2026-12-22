@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// A region for test/fixtures/Region.test.ts: an identifier in; it reads, draws and acts through its layer's composable.
 const props = defineProps<{ id: string }>();
 const { thing, ping } = useFixtureThing(() => props.id);
 </script>

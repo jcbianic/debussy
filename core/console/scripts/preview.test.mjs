@@ -1,4 +1,3 @@
-// What `preview.mjs` decides before it starts anything: its arguments.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { previewPort } from "./preview.mjs";

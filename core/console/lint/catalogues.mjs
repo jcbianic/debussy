@@ -1,6 +1,6 @@
-// The catalogues of the console (ADR 0082): where they are, what they hold, which keys the code uses, and what is wrong with them.
-// The ESLint plugin's `no-missing-keys` and `no-unused-keys` read `t`, `$t` and `keypath` in .js and .vue files under the console's
-// folder: not `tk`, not a .ts, not an extension's layer, which lives outside it. This does, and replaces them (lint/catalogues.test.mjs).
+// The console's catalogues: where they are, what they hold, which keys the code uses. Replaces the ESLint plugin's `no-missing-keys` and
+// `no-unused-keys`, which read only `t`, `$t` and `keypath` in .js and .vue under the console's folder, not `tk`, a .ts or an extension's layer (ADR
+// 0082).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, relative, resolve, sep } from "node:path";
 import { ROOT } from "./debussy.mjs";
@@ -8,7 +8,7 @@ import { ROOT } from "./debussy.mjs";
 const EXTENSIONS = resolve(ROOT, "../../extensions");
 const dirs = (parent) => (existsSync(parent) ? readdirSync(parent).map((d) => resolve(parent, d)).filter((d) => statSync(d).isDirectory()) : []);
 
-/** The layers that carry a catalogue: the shell, a brick, an extension (its prefix is its name) and the probe. `dir` holds its sources. */
+/* The shell, a brick, an extension (its prefix is its name) and the probe. */
 export function layers() {
   return [
     { prefix: "shell", dir: resolve(ROOT, "app") },
@@ -18,18 +18,17 @@ export function layers() {
   ];
 }
 
-/** `{ shell: { ask: { optional: "…" } } }` as pairs `["shell.ask.optional", "…"]`. */
 export function flatten(messages, prefix = "") {
   return Object.entries(messages).flatMap(([key, value]) => (typeof value === "string" ? [[`${prefix}${key}`, value]] : flatten(value, `${prefix}${key}.`)));
 }
 
-/** The catalogue of a layer in a language: its messages by key. The shell's catalogue is `i18n/locales/` at the root of the console. */
+/* The shell's catalogue is `i18n/locales/` at the root of the console. */
 export function catalogue(layer, language) {
   const file = resolve(layer.prefix === "shell" ? ROOT : layer.dir, "i18n/locales", `${language}.json`);
   return existsSync(file) ? Object.fromEntries(flatten(JSON.parse(readFileSync(file, "utf8")))) : {};
 }
 
-/** Every source of the console and of its layers that can name a key: .vue and .ts, not the tests, not what is generated. */
+/* Not the tests, not what is generated. */
 export function sources() {
   const found = [];
   const walk = (dir) => {
@@ -47,15 +46,10 @@ const KEY = "[a-z][\\w]*(?:\\.[\\w]+)+";
 const CALL = new RegExp(`(?<![\\w.$])(?:\\$t|t|tk)\\(\\s*(["'\`])(${KEY})\\1`, "g");
 const KEYPATH = new RegExp(`\\bkeypath=(["'])(${KEY})\\1`, "g");
 
-/** The keys a source names by a literal: `t("…")`, `$t("…")`, `tk("…")` and `keypath="…"`. */
 export function usedKeys(text) {
   return [...text.matchAll(CALL), ...text.matchAll(KEYPATH)].map((m) => m[2]);
 }
 
-/**
- * What is wrong with the catalogues, as sentences: `catalogues` is `[{ prefix, fr, en }]` (the messages by key), `files` the sources
- * `[{ file, text }]`. A key carries its layer's prefix; `fr` and `en` have the same keys; every key is used; every key used exists.
- */
 export function problems(catalogues, files) {
   const out = [];
   for (const { prefix, fr, en } of catalogues) {
@@ -75,5 +69,4 @@ export function problems(catalogues, files) {
   return out;
 }
 
-/** The real catalogues and the real sources. */
 export const everything = () => ({ catalogues: layers().map((l) => ({ prefix: l.prefix, fr: catalogue(l, "fr"), en: catalogue(l, "en") })), files: sources() });

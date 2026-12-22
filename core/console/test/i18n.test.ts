@@ -1,5 +1,3 @@
-// The harness of the i18n (test/i18n.ts) under `node --test`: the real vue-i18n, in a presenter (template and script), in a composable,
-// in <i18n-t>, with the plural rules of the console, in English on demand, and failing on a key that does not exist.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { inLanguage, i18n } from "./i18n.ts";

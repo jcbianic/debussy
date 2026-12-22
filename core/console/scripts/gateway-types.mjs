@@ -1,8 +1,5 @@
-// The gateway's types, generated from its OpenAPI (`debussy_gateway.openapi`) into app/utils/gateway.gen.ts, which is not
-// versioned: the console never writes the shape of a view by hand. `pnpm typecheck` regenerates it before it checks; `pnpm
-// gen:gateway` alone, for the editor. The build does not need it (the types are erased).
-// The file says in its banner the digest of what the document is made of (the domain's and the gateway's sources, the extensions', the
-// lockfile, this script): when it is the same, the file is left as it is, without the second or two that building the document costs.
+// Generated from the gateway's OpenAPI (`debussy_gateway.openapi`) into app/utils/gateway.gen.ts, not versioned: the console never writes a view's shape by hand. `pnpm typecheck` regenerates it; `pnpm gen:gateway` alone is for the editor; the build does not need it (types are erased).
+// The file's banner holds the digest of its sources (the domain's, the gateway's, the extensions', the lockfile, this script): when it is the same, the file is left as it is, saving the second or two that building the document costs.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { globSync, readFileSync, writeFileSync } from "node:fs";

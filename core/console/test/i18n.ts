@@ -1,7 +1,5 @@
-// vue-i18n in the tests: the real one, with the messages of every layer (the shell, the bricks, the extensions, the probe) and the
-// plural rules of the console, set to `fr`. `mount` and `mountComposable` install it, so a presenter and a composable read their
-// text through `$t`, `useI18n` and `<i18n-t>` as in Nuxt. A key missing from the catalogues fails the test that asked for it: a test
-// never draws a key in silence. `inLanguage("en", fn)` is for the rare test in English.
+// The real vue-i18n, with every layer's messages and the console's plural rules, set to `fr`. A key missing from the catalogues fails the test that
+// asked for it: a test never draws a key in silence.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +10,6 @@ import { pluralRules, type Language } from "../app/utils/locale.ts";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dirs = (parent: string, ...below: string[]) => existsSync(parent) ? readdirSync(parent).map((d) => resolve(parent, d)).filter((d) => statSync(d).isDirectory()).map((d) => resolve(d, ...below)) : [];
 
-/** The `i18n/locales` of each layer: the shell's, the bricks', the extensions' (`extensions/<x>/debussy_<x>/console`) and the probe's. */
 export const CATALOGUES = [
   resolve(ROOT, "i18n/locales"),
   ...dirs(resolve(ROOT, "layers"), "i18n/locales"),
@@ -33,7 +30,6 @@ const messages = (language: Language) => CATALOGUES.reduce<Messages>((all, dir) 
   return existsSync(file) ? merge(all, JSON.parse(readFileSync(file, "utf8"))) : all;
 }, {});
 
-/** The keys asked for and absent, since the last `assertNoMissingKey()`. */
 const missing: string[] = [];
 
 export const i18n = createI18n({
@@ -48,15 +44,14 @@ export const i18n = createI18n({
   missing: (locale, key) => { missing.push(`${key} (${locale})`); throw new Error(`i18n key(s) missing from the catalogues: ${key} (${locale})`); },
 });
 
-// `useI18n()` in a component with no messages of its own says it falls back to the global scope, in every build but production: what
-// every presenter does (in the browser, the production build, nothing is said).
+// `useI18n()` in a component with no messages of its own warns that it falls back to the global scope, in every build but production: what every
+// presenter does.
 const warn = console.warn;
 console.warn = (...args: unknown[]) => { if (!String(args[0]).includes("Not found parent scope")) warn(...args); };
 
-/** Forgets the keys noted so far: a test that failed on one has said so already. Called by `mount` and `mountComposable` before they render. */
+/* A test that failed on a key has said so already. */
 export function forgetMissingKeys() { missing.length = 0; }
 
-/** Throws if a key was asked for and is not in the catalogues. Called by `mount` and `mountComposable` once they have rendered. */
 export function assertNoMissingKey() {
   if (!missing.length) return;
   const keys = [...new Set(missing)];
@@ -64,13 +59,11 @@ export function assertNoMissingKey() {
   throw new Error(`i18n key(s) missing from the catalogues: ${keys.join(", ")}`);
 }
 
-/** Runs `fn` with the console in `language`, then puts `fr` back. */
 export async function inLanguage<T>(language: Language, fn: () => T | Promise<T>): Promise<T> {
   i18n.global.locale.value = language;
   try { return await fn(); } finally { i18n.global.locale.value = "fr"; }
 }
 
-/** The tongue the pure utils take (utils/format.ts), saying the catalogues' messages in `language`. */
 export function tongueOf(language: Language): Tongue {
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- the harness says any key of the catalogue
   const say: Tongue["t"] = (key, params) => i18n.global.t(key, params ?? {}, { locale: language });

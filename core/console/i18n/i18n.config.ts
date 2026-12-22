@@ -1,4 +1,4 @@
-// vue-i18n's options for the console (ADR 0082). The messages come from the catalogues of the layers (i18n/locales/{fr,en}.json).
+// The messages come from the layers' catalogues (ADR 0082).
 import { pluralRules } from "../app/utils/locale";
 
 export default defineI18nConfig(() => ({
