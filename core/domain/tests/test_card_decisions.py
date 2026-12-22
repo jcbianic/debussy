@@ -955,8 +955,8 @@ def test_the_pass_reads_no_activity_of_a_resting_card_already_told_what_it_owes(
         returns.cards.sweep()
     assert all(len([m for m in returns.sessions.get(f"card-{c}").messages if "est au repos" in m.body]) == 1 for c in cards)
     assert (
-        took.statements <= 43
-    )  # what it owes and where it was told, the same for one card and for ten, and the followers' read (card 531); before, the whole activity of the cards at rest too: 59 + 7
+        took.statements <= 45
+    )  # what it owes and where it was told, the same for one card and for ten, the followers' read (card 531) and the two reads of the links (card 641); before, the whole activity of the cards at rest too: 59 + 7
 
 
 @pytest.mark.proves("461:C3")
