@@ -4,8 +4,9 @@ place frees (the engine's pass, `Cards.sweep`, tells it once). Through the inter
 
 import pytest
 
+from conftest import sub_cards
 from debussy.board import SetCapacity
-from debussy.card import Change, NewCard, Split, SubCard
+from debussy.card import Change, NewCard
 from debussy.kernel.errors import DomainError, Kind
 
 LANDING = """
@@ -189,7 +190,7 @@ parent = "large"
 def test_a_mother_takes_the_place_of_her_state_as_any_card_does_and_her_sub_cards_wait_behind_her(world):
     world.define("land", MOTHERS)
     world.cards.create(NewCard(title="Mère", board="land"))
-    world.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    sub_cards(world.cards, "1", "A", "B")
     line(world, 1)
     for n in ("1", "2", "3"):
         world.cards.set(n, Change.to_state("landing"))

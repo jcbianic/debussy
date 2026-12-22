@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from debussy.card import Change, Split, SubCard
+from conftest import sub_cards
+from debussy.card import Change
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.plan import Cut, NewFeature, NewIdea, PlanChange
@@ -148,7 +149,7 @@ def test_splitting_a_card_on_the_board_does_not_change_the_features_total(w):
     w.plans.set(key, PlanChange.attached(f), DIRECTOR)
     mother = w.plans.arm(key, DIRECTOR).id
     before = progress(w, f)
-    w.cards.split(str(mother), Split(cards=[SubCard(title=t) for t in "abc"]))
+    sub_cards(w.cards, str(mother), *(t for t in "abc"))
     assert progress(w, f) == before and before.total == 1
 
 

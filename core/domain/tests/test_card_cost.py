@@ -4,8 +4,9 @@ interface, on an in-memory ledger; the handler is the session `card-<n>`, the de
 
 import pytest
 
+from conftest import sub_cards
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import Change, NewCard, Split, SubCard
+from debussy.card import Change, NewCard
 from debussy.card import model as d
 from debussy.session import Start, Tell
 
@@ -186,7 +187,7 @@ def test_a_card_costs_the_same_in_its_activity_its_stats_and_its_cost(world, car
 @pytest.fixture
 def mother(world, card):
     """Card 1 (cost 5.75) cut into cards 2 and 3, whose handlers cost 1 and 2.5; card 4 is another's, 9."""
-    world.cards.split(str(card), Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    sub_cards(world.cards, str(card), "A", "B")
     for n, cost in ((2, 1.0), (3, 2.5)):
         run = world.sessions.get(f"card-{n}").runs[0].id
         world.agent.served(run, "claude-opus-5-5", cost)

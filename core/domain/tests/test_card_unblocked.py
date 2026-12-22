@@ -2,8 +2,8 @@
 
 import pytest
 
-from conftest import seen_of
-from debussy.card import Change, Decide, NewCard, Split, SubCard
+from conftest import seen_of, sub_cards
+from debussy.card import Change, Decide, NewCard
 from debussy.kernel.caller import DIRECTOR
 
 BOARD = """
@@ -217,7 +217,7 @@ def both(world, tmp_path):
     world.blocker = new(world)
     world.mother = new(world, world.blocker)
     go(world, world.mother)
-    world.kid = world.cards.split(str(world.mother), Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))
+    world.kid = sub_cards(world.cards, str(world.mother), "Un", "Deux")
     return world
 
 

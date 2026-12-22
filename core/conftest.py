@@ -32,7 +32,7 @@ from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, confined, grammar, post_of
 from debussy.build import Debussy, card_history, card_jobs, marking, named_stages, waking
-from debussy.card import Cards, NewCard
+from debussy.card import Cards, CardView, NewCard
 from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
 from debussy.git import clone as git_clone
@@ -417,6 +417,14 @@ def landed(repo: Path, files: dict[str, str], message: str, branch: str = "main"
     said += "".join(f"M 100644 inline {name}\ndata {len(text.encode())}\n{text}\n" for name, text in files.items())
     run = ["git", "-C", str(repo), "fast-import", "--quiet", "--date-format=now"]
     subprocess.run(run, input=said.encode(), check=True, capture_output=True)
+
+
+def sub_cards(cards: Cards, mother: int | str, *subs: str | tuple[str, str], caller: Caller | None = None) -> list[CardView]:
+    """`mother`'s sub-cards born in order on its board, each a title or a (title, type), as a test lays its decor."""
+    board = cards.get(str(mother)).card.board
+    named = [s if isinstance(s, tuple) else (s, "") for s in subs]
+    births = [NewCard(title=t, type=kind, board=board, parent=int(mother)) for t, kind in named]
+    return [cards.create(b, caller) if caller else cards.create(b) for b in births]
 
 
 def seen_of(cards, card) -> int:

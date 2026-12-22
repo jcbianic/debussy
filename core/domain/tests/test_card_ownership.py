@@ -6,7 +6,7 @@ from typing import get_args, get_origin, get_type_hints
 
 import pytest
 
-from conftest import FAULTS, seen_of, world_in
+from conftest import FAULTS, seen_of, sub_cards, world_in
 from debussy import git as debussy_git
 from debussy.agent import AssignmentTell, Birth, Conversation
 from debussy.board import SetCapacity, SetLot
@@ -26,8 +26,6 @@ from debussy.card import (
     Review,
     ReviewComment,
     RoutineRun,
-    Split,
-    SubCard,
     Walk,
     Write,
 )
@@ -562,7 +560,7 @@ def test_nobody_but_a_director_changes_the_title_a_named_director_gave(two):
 
 def cut_card(world):
     """Card 1 cut into the sub-cards 3 and 4; card 2 stands apart."""
-    two_cards(world).cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    sub_cards(two_cards(world).cards, "1", "A", "B")
     return world
 
 

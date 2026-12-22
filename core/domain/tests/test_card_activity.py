@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from conftest import card_branch, seen_of, statted, touching
+from conftest import card_branch, seen_of, statted, sub_cards, touching
 from debussy.agent import AssignmentTell, Birth, NewAgent, Relief
 from debussy.board import SetPause
-from debussy.card import Change, Comment, Decide, NewCard, Progress, Review, ReviewComment, Split, SubCard
+from debussy.card import Change, Comment, Decide, NewCard, Progress, Review, ReviewComment
 from debussy.card.model import waits_for_the_director
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -1205,7 +1205,7 @@ def test_a_board_asked_alone_that_is_paused_or_unknown_has_nothing_that_awaits(a
 
 def test_a_sub_card_drawn_in_its_split_s_group_awaits_the_director_as_any_other(act, tmp_path):
     mother = new(act)
-    act.cards.split(mother, Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    sub_cards(act.cards, mother, "Lien", "Rendu")
     deposit(act, "2", tmp_path)
     assert [p.card.id for col in act.cards.reads.on_board("act").columns for s in col.states for p in s.cards] == []
     assert [(a.card.id, a.word) for a in act.cards.reads.awaiting().cards] == [(2, "awaits")]

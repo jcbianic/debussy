@@ -5,9 +5,9 @@ import json
 
 import pytest
 
-from conftest import World
+from conftest import World, sub_cards
 from debussy.board import SetCapacity, SetPause
-from debussy.card import Change, NewCard, Split, SubCard, Write
+from debussy.card import Change, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.plan import Cut
 
@@ -137,7 +137,7 @@ def varied(folder):
     w.boards.set_pause("paused", SetPause(paused=True))
     w.boards.set_capacity("line", SetCapacity(value=1))
     mother = new(w, "split", "Mère")
-    w.cards.split(mother, Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))
+    sub_cards(w.cards, mother, "Un", "Deux")
     return w
 
 

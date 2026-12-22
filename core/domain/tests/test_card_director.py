@@ -3,7 +3,8 @@ what awaits the Director counts, for a named Director, his cards and the shared 
 
 import pytest
 
-from debussy.card import SCHEMA_V24, Answer, NewCard, Split, SubCard
+from conftest import sub_cards
+from debussy.card import SCHEMA_V24, Answer, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller, director, engine
 from debussy.kernel.director import Login
 from debussy.kernel.errors import DomainError
@@ -86,13 +87,13 @@ def test_a_card_a_session_of_a_card_creates_is_its_cards_director(act):
 
 def test_a_sub_card_is_its_mothers_director_whoever_splits_it(act):
     mother = born(act, BOB)
-    act.cards.split(str(mother), Split(cards=[SubCard(title="a"), SubCard(title="b")]), DIRECTOR)
+    sub_cards(act.cards, str(mother), "a", "b", caller=DIRECTOR)
     assert [director_of(act, n) for n in (mother + 1, mother + 2)] == ["bob", "bob"]
 
 
 def test_a_sub_card_of_a_shared_card_is_shared_though_a_named_director_splits_it(act):
     mother = born(act, DIRECTOR)
-    act.cards.split(str(mother), Split(cards=[SubCard(title="a"), SubCard(title="b")]), ALICE)
+    sub_cards(act.cards, str(mother), "a", "b", caller=ALICE)
     assert [director_of(act, n) for n in (mother + 1, mother + 2)] == ["", ""]
 
 

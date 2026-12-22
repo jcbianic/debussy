@@ -3,7 +3,7 @@ its parent's number from its birth. Through the interface, on an in-memory ledge
 
 import pytest
 
-from conftest import seen_of
+from conftest import seen_of, sub_cards
 from debussy.card import SCHEMA_V17, Change, Decide, NewCard, Split, SubCard
 from debussy.card.store import CardStore
 from debussy.kernel.caller import DIRECTOR, Caller, engine
@@ -200,7 +200,7 @@ def test_a_card_that_was_not_cut_has_no_split(cut):
 
 
 def test_the_mother_and_each_sub_card_read_the_same_split(cut):
-    cut.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu", type="spike"), SubCard(title="Cycle")]))
+    sub_cards(cut.cards, "1", "Lien", ("Rendu", "spike"), "Cycle")
     cut.cards.set("3", Change.to_state("build"))
     for n in (1, 2, 4):
         s = cut.cards.get(str(n)).split
@@ -215,7 +215,7 @@ def test_the_mother_and_each_sub_card_read_the_same_split(cut):
 
 
 def test_a_sub_card_at_any_end_state_is_done_whatever_its_outcome(cut):
-    cut.cards.split("1", pieces("A", "B", "C"))
+    sub_cards(cut.cards, "1", "A", "B", "C")
     cut.cards.set("2", Change.to_state("done"))
     cut.cards.set("3", Change.to_state("closed"))
     s = cut.cards.get("1").split
@@ -224,7 +224,7 @@ def test_a_sub_card_at_any_end_state_is_done_whatever_its_outcome(cut):
 
 
 def test_an_archived_sub_card_leaves_the_counts_and_keeps_its_parent(cut):
-    cut.cards.split("1", pieces("A", "B", "C"))
+    sub_cards(cut.cards, "1", "A", "B", "C")
     cut.cards.set("2", Change.to_state("done"))
     cut.cards.set("2", Change.archived())
     s = cut.cards.get("1").split
@@ -240,7 +240,7 @@ def test_a_sub_card_is_waiting_when_its_activity_asks_or_awaits():
 
 
 def test_a_sub_card_s_opening_message_names_its_mother_and_where_to_read_her(cut):
-    cut.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    sub_cards(cut.cards, "1", "Lien", "Rendu")
     brief = bodies(cut, "card-2")[0]
     assert "carte mère" in brief and "1 « Regrouper »" in brief and "debussy card show --id 1" in brief
     assert "carte mère" not in " ".join(bodies(cut, "card-1"))
@@ -277,7 +277,7 @@ def drawn(world):
     """Card 1 cut into 2, 3 and 4, on a board of three columns; card 5 is no one's."""
     world.define("cut", COLUMNS)
     world.cards.create(NewCard(title="Regrouper", board="cut"))
-    world.cards.split("1", pieces("Lien", "Rendu", "Cycle"))
+    sub_cards(world.cards, "1", "Lien", "Rendu", "Cycle")
     world.cards.create(NewCard(title="Seule", board="cut"))
     return world
 
@@ -402,7 +402,7 @@ def test_a_member_the_board_no_longer_declares_a_state_of_is_a_stray_and_is_not_
 
 
 def test_two_splits_are_drawn_each_with_its_own_group_and_no_card_twice(drawn):
-    drawn.cards.split("5", pieces("Un", "Deux"))
+    sub_cards(drawn.cards, "5", "Un", "Deux")
     on = drawn.cards.reads.on_board("cut")
     assert [s.parent for s in on.splits] == [1, 5]
     assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(1, 3, [1, 2, 3, 4]), (5, 2, [5, 6, 7])]
@@ -447,7 +447,7 @@ def sealed(world):
 
 
 def test_a_parent_card_enters_a_state_that_asks_its_sub_cards_ended_only_when_each_is_at_an_end_state(sealed):
-    sealed.cards.split("1", pieces("A", "B", "C", "D"))
+    sub_cards(sealed.cards, "1", "A", "B", "C", "D")
     sealed.cards.set("2", Change.to_state("done"))
     sealed.cards.set("3", Change.to_state("closed"))
     sealed.cards.set("4", Change.to_state("validation"))
@@ -460,7 +460,7 @@ def test_a_parent_card_enters_a_state_that_asks_its_sub_cards_ended_only_when_ea
 
 
 def test_the_parent_card_is_shown_why_it_may_not_enter_that_state_yet(sealed):
-    sealed.cards.split("1", pieces("A", "B"))
+    sub_cards(sealed.cards, "1", "A", "B")
     moves = {m.state: m.refused for m in sealed.cards.get("1").moves}
     assert "toutes ses sous-cartes" in moves["validation"]
     for n in ("2", "3"):
@@ -471,7 +471,7 @@ def test_the_parent_card_is_shown_why_it_may_not_enter_that_state_yet(sealed):
 def test_a_card_with_no_sub_card_enters_that_state_and_an_archived_sub_card_is_not_waited_for(sealed):
     sealed.cards.create(NewCard(title="Seule", board="cut"))
     assert sealed.cards.set("2", Change.to_state("validation")).state == "validation"
-    sealed.cards.split("1", pieces("A", "B"))
+    sub_cards(sealed.cards, "1", "A", "B")
     sealed.cards.set("3", Change.to_state("done"))
     sealed.cards.set("4", Change.to_state("done"))
     sealed.cards.set("4", Change.archived())
@@ -484,7 +484,7 @@ def woke(w, card="card-1"):
 
 
 def test_the_handler_of_the_parent_card_is_woken_once_when_the_last_sub_card_ends(sealed):
-    sealed.cards.split("1", pieces("A", "B", "C"))
+    sub_cards(sealed.cards, "1", "A", "B", "C")
     sealed.cards.set("2", Change.to_state("done"))
     sealed.cards.set("3", Change.to_state("closed"))
     assert woke(sealed) == []
@@ -496,7 +496,7 @@ def test_the_handler_of_the_parent_card_is_woken_once_when_the_last_sub_card_end
 
 
 def test_a_parent_card_put_aside_is_woken_by_the_pass_once_it_resumes(sealed):
-    sealed.cards.split("1", pieces("A", "B"))
+    sub_cards(sealed.cards, "1", "A", "B")
     sealed.cards.set("1", Change.aside())
     sealed.cards.set("2", Change.to_state("done"))
     sealed.cards.set("3", Change.to_state("done"))
@@ -510,7 +510,7 @@ def test_a_parent_card_put_aside_is_woken_by_the_pass_once_it_resumes(sealed):
 
 
 def test_a_parent_card_that_ended_or_has_no_sub_card_is_never_woken(sealed):
-    sealed.cards.split("1", pieces("A", "B"))
+    sub_cards(sealed.cards, "1", "A", "B")
     sealed.cards.create(NewCard(title="Seule", board="cut"))
     sealed.cards.set("1", Change.to_state("done"))
     sealed.cards.set("2", Change.to_state("done"))
@@ -630,7 +630,7 @@ def test_a_split_that_fails_leaves_the_mother_s_type(mothers):
 
 def test_a_mother_already_of_the_parent_type_is_not_retyped(mothers):
     mothers.cards.set("1", Change.to_type("large"))
-    mothers.cards.split("1", pieces("A", "B"))
+    sub_cards(mothers.cards, "1", "A", "B")
     assert [x.text for x in lines(mothers, 1, "type")] == ["large"]
     assert not any("désormais" in b and "découpée" in b for b in bodies(mothers, "card-1"))
 
@@ -641,7 +641,7 @@ def test_a_board_without_split_cuts_as_before(cut):
 
 
 def test_the_last_sub_card_to_end_wakes_the_mother_for_delivered_once(mothers):
-    mothers.cards.split("1", pieces("A", "B"))
+    sub_cards(mothers.cards, "1", "A", "B")
     mothers.cards.set("2", Change.to_state("closed"))
     assert woke(mothers) == []
     mothers.cards.set("3", Change.to_state("closed"))
@@ -724,7 +724,7 @@ def frame(w, card):
 
 
 def mother_in_go(w, *titles):
-    w.cards.split("1", pieces(*titles))
+    sub_cards(w.cards, "1", *titles)
     frame(w, 1)
     frame(w, 2)
     w.cards.set("2", Change.to_state("go"))
@@ -765,7 +765,7 @@ def test_an_archived_sub_card_leaves_the_count(framed):
 
 
 def test_a_go_on_a_mother_does_not_tell_her_that_the_gate_of_her_sub_cards_opened(framed):
-    framed.cards.split("1", pieces("A", "B"))
+    sub_cards(framed.cards, "1", "A", "B")
     f = framed.tmp / "m.md"
     f.write_text("cadrage")
     framed.cards.deposits.deposit("1", "framing", [f], DIRECTOR)
@@ -791,10 +791,10 @@ def test_the_board_page_reads_the_journals_of_the_sub_cards_at_once(framed, monk
         framed.cards.reads.on_board("cut")
         return len([o for o in calls if any(k in o for k in kids)]), len(calls)
 
-    framed.cards.split("1", pieces("A", "B"))
+    sub_cards(framed.cards, "1", "A", "B")
     few = reads(["card:2", "card:3"])
     framed.cards.create(NewCard(title="Autre", board="cut"))
-    made = framed.cards.split("4", pieces(*[f"S{i}" for i in range(20)]))
+    made = sub_cards(framed.cards, "4", *[f"S{i}" for i in range(20)])
     for k in made:
         frame(framed, k.id)
     many = reads([f"card:{k.id}" for k in made])
@@ -900,7 +900,7 @@ parent = "large"
 def test_a_sub_card_that_enters_validation_leaves_its_mother_in_framing_where_her_handler_may_still_move_her(world):
     world.define("cut", FREE)
     world.cards.create(NewCard(title="Regrouper", board="cut"))
-    world.cards.split("1", pieces("A", "B"))
+    sub_cards(world.cards, "1", "A", "B")
     for n in ("2", "3"):
         world.cards.set(n, Change.to_state("validation"))
     world.cards.sweep()

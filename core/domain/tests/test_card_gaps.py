@@ -4,7 +4,8 @@ an in-memory ledger, the clock held still by the test. The lead and the stay of 
 
 import pytest
 
-from debussy.card import Change, NewCard, Split, SubCard
+from conftest import sub_cards
+from debussy.card import Change, NewCard
 from debussy.cycle import USUAL_MIN, Targets, Usual
 from debussy.kernel.caller import Caller
 from debussy.queue import SetQueueCeilings
@@ -175,7 +176,7 @@ def test_a_type_with_no_target_shows_none(world):
 def test_a_parent_card_s_cost_is_read_against_its_target_with_its_sub_cards(world):
     world.define("gaps", BOARD + TARGETS)
     n = born(world, at(10), cost=1.5)
-    world.cards.split(str(n), Split(cards=[SubCard(title=t) for t in ("A", "B")]))
+    sub_cards(world.cards, str(n), *(t for t in ("A", "B")))
     kid = world.cards.get(str(n)).split.cards[0].id
     world.agent.finish(world.sessions.get(f"card-{kid}").runs[0].id, cost=1.0)
     world.sessions.sweep()

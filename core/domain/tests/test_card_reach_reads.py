@@ -3,10 +3,10 @@ grow with the delegations below the cards, at equal cards. Through the interface
 
 import pytest
 
-from conftest import World
+from conftest import World, sub_cards
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity
-from debussy.card import NewCard, Split, SubCard
+from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR
 
 BOARD = """
@@ -121,7 +121,7 @@ def test_a_filtered_board_reads_the_whole_line_for_the_price_of_one_reach_even_w
     assert len(queries(world, lambda: world.cards.reads.on_board("col", query="Carte 3"))) <= BOARD_BY_SEARCH + reach + LISTING
     assert len(queries(world, lambda: world.cards.reads.on_board("col", agent="card-handler"))) <= BOARD_BY_AGENT + reach + LISTING
     plain = len(queries(world, lambda: world.cards.reads.on_board("col")))
-    world.cards.split("1", Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))
+    sub_cards(world.cards, "1", "Un", "Deux")
     with_split = len(queries(world, lambda: world.cards.reads.on_board("col")))
     assert with_split - plain <= one_reach(world, 1)  # a split drawn reads nothing the line does not
     assert len(queries(world, lambda: world.cards.reads.on_board("col", query="Deux"))) <= with_split + reach + LISTING
