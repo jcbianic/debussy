@@ -185,12 +185,12 @@ async function readTheLoadedStep(page) {
   await current(page, "etape-2-lien-10");
   await inSight(page, "[data-test=walk-story]");
   const column = await page.locator("#etape-2 [data-test=walk-story]").evaluate((story) => {
-    const said = story.querySelector(".card-walk__said"), over = story.scrollHeight - story.clientHeight;
+    const why = story.querySelector("[data-test=walk-why]"), over = story.scrollHeight - story.clientHeight;
     story.scrollTop = story.scrollHeight;
-    return { over, why: said.clientHeight, all: said.scrollHeight, cut: story.querySelector("[data-test=walk-actions]").getBoundingClientRect().bottom - story.getBoundingClientRect().bottom };
+    return { over, why: why.clientHeight, all: why.scrollHeight, cut: story.querySelector("[data-test=walk-actions]").getBoundingClientRect().bottom - story.getBoundingClientRect().bottom };
   });
   assert.ok(column.over > 0, `the case is played: the column overflows (${column.over})`);
-  assert.ok(column.why >= Math.min(96, column.all), `the why keeps its lines (${column.why})`);
+  assert.ok(column.why >= column.all - 1, `the why is whole (${column.why} of ${column.all})`);
   assert.ok(column.cut <= 1, `« Valider l'étape » is reached by scrolling (${column.cut} px cut)`);
   await page.setViewportSize({ width: 1400, height: 900 });
 }
@@ -213,7 +213,7 @@ async function walkThePieces(page) {
   await current(page, "etape-1-lien-4");
   await page.keyboard.press("ArrowRight");
   await current(page, "etape-2-lien-1");
-  if (await page.locator("[data-test=walk-said]").count()) await readTheLoadedStep(page);
+  await readTheLoadedStep(page);
   await page.keyboard.press("ArrowRight");
   await current(page, "etape-3-lien-1");
   await page.keyboard.press("Shift+J");
@@ -295,6 +295,15 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
     description: "La visite d'une carte, première étape lue",
     expect: "Le pourquoi, le point d'attention, les rangées de diff de chaque ancre et le contexte plié ; aucune étape n'est périmée.",
   });
+
+  // A step opens on its point of attention, read without scrolling (card 624: the list gives way first).
+  await page.locator("#etape-1").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.waitForTimeout(500);
+  const heed = await page.locator("#etape-1 [data-test=walk-story]").evaluate((story) => {
+    const box = story.getBoundingClientRect(), a = story.querySelector("[data-test=walk-attention]").getBoundingClientRect();
+    return { scrolled: story.scrollTop, under: a.bottom - Math.min(box.bottom, innerHeight) };
+  });
+  assert.ok(heed.scrolled === 0 && heed.under <= 1, `the point of attention is read at the opening (${heed.under} px under the fold)`);
 
   // The story stays beside the third file's diff: a click on the third file of the list brings its diff under the bar; the file lit follows.
   await page.waitForFunction(() => document.getElementById("etape-1-ancre-5")?.getBoundingClientRect().height > 400);   // the rows of the long diffs are drawn: the click aims at their place

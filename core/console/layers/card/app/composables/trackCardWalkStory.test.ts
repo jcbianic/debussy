@@ -18,15 +18,14 @@ async function story(tall: boolean) {
       trackCardWalkStory(() => root.value, () => reading.value);
       const link = (j: number) => h("li", [h("a", { class: "card-walk__chunk", "aria-current": reading.value === j ? "location" : undefined })]);
       return () => h("div", { ref: root, style: tall ? "" : "overflow-y: auto" }, [
-        h("div", { class: "card-walk__said" }),
         h("ol", { class: "card-walk__files", style: tall ? "overflow-y: auto" : "" }, [h("li", [h("a"), h("ul", [link(0), link(1)])])]),
       ]);
     },
   });
   const { find, findAll } = await mount(Story);
-  const whole = root.value!, said = find(".card-walk__said") as HTMLElement, list = find(".card-walk__files") as HTMLElement;
+  const whole = root.value!, list = find(".card-walk__files") as HTMLElement;
   const zone = tall ? list : whole;
-  for (const el of [whole, said, list]) { sized(el, 200, 200); el.scrollIntoView = () => { scrolled.push(el); }; }
+  for (const el of [whole, list]) { sized(el, 200, 200); el.scrollIntoView = () => { scrolled.push(el); }; }
   sized(zone, 200, 600);
   box(zone, 100, 200);
   const head = find(".card-walk__files > li > a") as HTMLElement;
@@ -34,7 +33,7 @@ async function story(tall: boolean) {
   const [first, second] = findAll(".card-walk__chunk") as HTMLElement[];
   for (const a of [first!, second!]) a.scrollIntoView = () => { scrolled.push(a); };
   const read = async (j: number | undefined) => { reading.value = j; await nextTick(); await nextTick(); };
-  return { zone, whole, said, list, first: first!, second: second!, head, scrolled, read };
+  return { zone, whole, list, first: first!, second: second!, head, scrolled, read };
 }
 
 test("624 the anchor read out of the list's window scrolls the list to it, one in sight does not, and nothing else moves", async () => {
@@ -63,13 +62,30 @@ test("624 in a panel too low, the whole story follows, and stays on the why at t
   assert.equal(list.scrollTop, 0);
 });
 
-test("624 each zone says where it goes on: below, above, both", async () => {
-  const { zone, said } = await story(true);
+test("624 the list says where it goes on: below, above, both", async () => {
+  const { zone } = await story(true);
   const at = async (top: number) => { zone.scrollTop = top; zone.dispatchEvent(new Event("scroll")); await nextTick(); return zone.getAttribute("data-fade"); };
   assert.equal(await at(0), "end");
   assert.equal(await at(100), "both");
   assert.equal(await at(400), "start");
-  assert.equal(said.getAttribute("data-fade"), null, "it all holds");
+});
+
+test("624 the list keeps a useful height as it gives way, no more than what it holds", async () => {
+  const { list, read } = await story(true);
+  await read(0);
+  assert.equal(list.style.minHeight, "120px");
+  sized(list, 40, 40);
+  await read(1);
+  assert.equal(list.style.minHeight, "40px");
+});
+
+test("624 back at the step's first anchor, a scrolled column returns to the why and the point of attention", async () => {
+  const { whole, read } = await story(true);
+  whole.style.overflowY = "auto";
+  sized(whole, 300, 500);
+  whole.scrollTop = 180;
+  await read(0);
+  assert.equal(whole.scrollTop, 0);
 });
 
 test("624 where the column does not hold it all, it scrolls too, to the anchor the list brought", async () => {

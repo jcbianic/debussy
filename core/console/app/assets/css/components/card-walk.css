@@ -99,17 +99,14 @@ button.card-walk__at { display: none; }
   .card-walk__chunk { min-height: 28px; align-items: center; }
   .card-walk__span { min-height: 26px; padding: 0 9px; }
 }
-/* A loaded step: the why and the list scroll each in its zone, the list and « Valider » stay on screen. The why keeps a few lines; what still does not fit, the story scrolls to. A panel too low (or none to measure against): the story scrolls whole, as above. */
-.card-walk__said { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* A loaded step: the list alone gives way, scrolling in its zone down to a useful height (`trackCardWalkStory`), so that the why and the point of attention read as they did and « Valider » stays on screen; what still does not fit, the story scrolls to. A panel too low (or none to measure against): the story scrolls whole, as above. */
 @container card-walk (min-width: 720px) {
   @container (min-height: 520px) {
     .card-walk__story > * { flex: none; }
-    .card-walk__said { flex: 0 1 auto; min-height: 96px; overflow-y: auto; }
-    .card-walk__said > * { flex: none; }
-    .card-walk__files { max-height: 48cqh; overflow-y: auto; }
+    .card-walk__files { flex: 0 1 auto; max-height: 48cqh; overflow-y: auto; }
     .card-walk__files > li { flex: none; }
-    :is(.card-walk__said, .card-walk__files)[data-fade="end"] { mask-image: linear-gradient(var(--sk-ink) calc(100% - 28px), transparent); }
-    :is(.card-walk__said, .card-walk__files)[data-fade="start"] { mask-image: linear-gradient(transparent, var(--sk-ink) 28px); }
-    :is(.card-walk__said, .card-walk__files)[data-fade="both"] { mask-image: linear-gradient(transparent, var(--sk-ink) 28px calc(100% - 28px), transparent); }
+    .card-walk__files[data-fade="end"] { mask-image: linear-gradient(var(--sk-ink) calc(100% - 28px), transparent); }
+    .card-walk__files[data-fade="start"] { mask-image: linear-gradient(transparent, var(--sk-ink) 28px); }
+    .card-walk__files[data-fade="both"] { mask-image: linear-gradient(transparent, var(--sk-ink) 28px calc(100% - 28px), transparent); }
   }
 }
