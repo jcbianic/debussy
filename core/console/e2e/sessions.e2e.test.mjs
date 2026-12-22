@@ -3164,6 +3164,74 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
 });
 
+test("640: a click on « Suit » makes the followed card stand out, in columns and in a folded lane, and opens the page of one the board does not draw", EACH, async () => {
+  const states = (name) => () => `[board]\nname = "${name}"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n`;
+  const suivi = await boardNamed("Suivi", states("Suivi"));
+  const ailleurs = await boardNamed("Ailleurs", states("Ailleurs"));
+  const made = async (title, board) => (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board }) })).json()).id;
+  assert.equal((await gateway(`/boards/${suivi}/lots`, { method: "PUT", headers: json, body: JSON.stringify({ name: "1.0" }) })).status, 200);
+  const carrying = async (id) => assert.equal((await gateway(`/cards/${id}/lot`, { method: "POST", headers: json, body: JSON.stringify({ to: "1.0" }) })).status, 200);
+  const follower = await made("La carte qui suit", suivi);
+  for (let i = 1; i <= 8; i++) await carrying(await made(`Remplissage ${i}`, suivi));   // the followed card is born below the fold
+  const followed = await made("La carte suivie", suivi);
+  await carrying(followed);
+  const far = await made("La carte d'à côté", ailleurs);
+  for (const on of [followed, far]) assert.equal(debussy("card", "follow", "--id", String(follower), "--on", String(on)).status, 0);
+  const [badge, ...value] = cookie.split("=");
+  await page.context().addCookies([{ name: badge, value: value.join("="), url: BASE, httpOnly: true }]);   // the badge, for a browser that has none (run alone)
+  const tile = (title) => page.locator("[data-test=board-card]", { has: page.locator(".cardtile__title", { hasText: title }) });
+  const line = tile("La carte qui suit").locator(".cardtile__follow > span > a");
+  const more = tile("La carte qui suit").locator(".cardtile__follow .cardtile__more");
+  /** The followed card stands out: ringed, entire on screen, its title focused, on the same address. */
+  const stoodOut = async (address) => {
+    await page.locator("[data-test=board-card][data-flash]", { hasText: "La carte suivie" }).waitFor();
+    await page.waitForFunction(() => {
+      const el = document.querySelector("[data-test=board-card][data-flash]");
+      const r = el?.getBoundingClientRect();
+      return !!r && [[r.left + 12, r.top + 12], [r.right - 12, r.bottom - 12]].every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+    });
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent.trim()), "La carte suivie");
+    assert.equal(page.url(), address);
+  };
+  const board = `${BASE}/boards/${suivi}`;
+  await page.goto(board);
+  await line.waitFor();
+  await hydrated();
+  const address = page.url();
+  await line.click();
+  await stoodOut(address);
+  // From the « +1 » list: the focus goes to the card, not back to the button.
+  await page.locator("[data-test=board-card][data-flash]").waitFor({ state: "detached" });
+  await page.evaluate(() => scrollTo(0, 0));
+  await more.click();
+  await page.locator(".followlist a", { hasText: "La carte suivie" }).click();
+  await stoodOut(address);
+  await page.locator(".followlist").waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent.trim()), "La carte suivie");
+  // In lanes, its lane folded: it opens, and Enter does what a click does.
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.click("[data-test=board-by-lot]");
+  const fold = page.locator('[data-lane-head="1.0"] [data-test=lane-fold]');
+  await fold.click();
+  await tile("La carte suivie").waitFor({ state: "detached" });
+  await line.press("Enter");
+  await stoodOut(address);
+  assert.equal(await fold.getAttribute("aria-expanded"), "true");
+  // Another board's card: its page.
+  await page.evaluate(() => scrollTo(0, 0));
+  await more.click();
+  await page.locator(".followlist a", { hasText: "La carte d'à côté" }).click();
+  await page.waitForURL(`**/cards/${far}`);
+  // A search that leaves the followed card out: the arrow says so, the click opens its page.
+  await page.goto(`${board}?q=${encodeURIComponent("qui suit")}`);
+  await line.locator("[class*='arrow-up-right']").waitFor();
+  await hydrated();
+  await line.click();
+  await page.waitForURL(`**/cards/${followed}`);
+  await page.goto(board);   // the lanes are kept in a cookie: back to the columns
+  await page.click("[data-test=board-by-lot]");
+});
+
 test("above 1100 px an icon of the folded rail opens its section alone, on a card and on a board: the rail never unfolds, the page does not move", EACH, async () => {
   const fold = page.locator("[data-test=aside-fold]");
   const gutter = page.locator("[data-test=rail-gutter]");
