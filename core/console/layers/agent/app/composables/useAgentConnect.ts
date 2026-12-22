@@ -13,9 +13,10 @@ export function useAgentConnect(id: Ref<string>, name: Ref<string>, connectors: 
   const strict = ref<StrictAsk | null>(null);
 
   async function write(body: AgentEdit, title: string, undo?: AgentEdit): Promise<boolean> {
-    if (!(await run(() => api.edit(id.value, body)))) return false;
-    const slot = `agent:${id.value}`;
-    const back = undo && (async () => { if (await run(() => api.edit(id.value, undo))) { say(t("agent.connector.act.undone"), { slot }); await done(); } });
+    const target = id.value; // the Annuler may be clicked once another agent is looked at
+    if (!(await run(() => api.edit(target, body)))) return false;
+    const slot = `agent:${target}`;
+    const back = undo && (async () => { if (await run(() => api.edit(target, undo))) { say(t("agent.connector.act.undone"), { slot }); await done(); } });
     say(title, { slot, action: back && { label: t("agent.connector.act.undo"), onClick: back } });
     await done();
     return true;

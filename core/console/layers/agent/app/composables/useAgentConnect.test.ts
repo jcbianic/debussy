@@ -101,3 +101,16 @@ test("633:C8 a later write, even without a button, takes the earlier « Annuler 
   assert.deepEqual(nuxt.toasts.filter((t) => t.open !== false).map((t) => t.actions), [undefined]);
   await unmount();
 });
+
+test("633:C7 the toast's Annuler undoes the agent it wrote on, not the one looked at when it is clicked", async () => {
+  gateway.on("PATCH /api/agents/lead", () => ({ agent: "lead" }));
+  gateway.on("PATCH /api/agents/other", () => ({ agent: "other" }));
+  const id = ref("lead");
+  const { result, unmount } = await mountComposable(() => useAgentConnect(id, ref("Ravel"), ref(held(["github"]))));
+  await result.toNone();
+  id.value = "other";
+  await nuxt.toasts[0]!.actions![0]!.onClick!();
+  assert.deepEqual(patches(), [{ disconnect: ["github"] }, { connect: ["github"] }]);
+  assert.deepEqual(gateway.to("PATCH /api/agents/other"), []);
+  await unmount();
+});
