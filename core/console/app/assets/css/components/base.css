@@ -533,7 +533,21 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .composer__verdict { display: flex; gap: 6px; }
 .composer[data-mode="form"] .composer__area textarea[readonly], .composer__area textarea[readonly] { color: var(--sk-ink3); }
 .composer__files { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 2px 0 6px; overflow-x: auto; }
-.composer__files > * { flex: none; max-width: 16rem; }
+/* A file waiting to be sent: one line whatever its name, cut in the middle past 28 signs, the last 12 always shown (card 628). */
+.composer__file { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 1px 0 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); font: 600 11px/18px var(--sk-font-mono); }
+.composer__file-name { display: flex; max-width: calc(28ch + 1px); white-space: pre; }
+.composer__file-start { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.composer__file-end { flex: none; }
+.composer__file-remove { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sk-ink2); cursor: pointer; transition: color .15s, background-color .15s; }
+.composer__file-remove:hover { background: var(--sk-sunk); color: var(--sk-ink); }
+.composer__file-remove:focus-visible { outline-offset: -2px; }
+/* The touch size, from the width where a conversation's buttons take 44px (card.css). */
+@media (max-width: 900px) {
+  .composer__files { padding: 6px 0; }
+  .composer__file { height: 32px; }
+  .composer__file .composer__file-remove { width: 44px; height: 44px; margin: -7px -7px -7px -8px; }
+  .composer__file .composer__file-remove:hover { background: none; }
+}
 .composer__mentions { position: fixed; inset: auto; width: max-content; min-width: 12rem; max-width: 22rem; max-height: 14rem; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); color: var(--sk-ink); box-shadow: var(--sk-elevation); font-size: 13px; }
 .composer__mentions li { padding: 6px 10px; border-radius: var(--sk-radius); cursor: pointer; }
 .composer__mentions li:hover { background: var(--sk-raised); }
