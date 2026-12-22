@@ -781,34 +781,51 @@ class Cards:
     def _blocked(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """A card waits for another that blocks it, or no more (card 641). Both on one board (`NO_BOARD`, `OTHER_BOARD`), never itself
         nor a card that waits on it (`BLOCK_LOOP`, a parent card waits on its sub-cards); a link the Director posed is his alone to
-        take off. Idempotent: a link posed, or absent, writes no line. Told to the card's handler, unless it did it."""
+        take off, and an agent's
+        becomes his when he poses it again. Idempotent: a link posed, or absent, writes no line. Told to the card's handler, unless it did it."""
         self._unarchived(c)
         other = int(change.to)
-        if other == c.id:
-            raise invalid("SELF_BLOCK", f"carte {c.id} : une carte ne s'attend pas elle-même")
-        target = self._store.card(other)
-        if target is None:
-            raise not_found("UNKNOWN", f"pas de carte {other!r}")
+        self._blocker(c, other)
         at = self._clock()
+        said, data = f"n'attend plus la carte {other}", {"card": str(other), "on": "no"}
+        told = f"Ta carte {c.id} « {c.title} » n'attend plus la carte {other}"
         if change.on:
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'en attend aucune")
-            if target.board != c.board:
-                raise invalid("OTHER_BOARD", f"carte {c.id} : la carte {other} n'est pas sur son board ({c.board})")
-            if self._store.waits_on(other, c.id):
-                raise refused("BLOCK_LOOP", f"carte {c.id} : la carte {other} l'attend déjà, le lien fermerait une boucle")
-            if not self._store.block(c.id, other, is_director(caller), at):
+            done = self._link(c, other, caller, at)
+            if not done:
                 return None
+            data["on"] = "yes"
+            said = f"attend la carte {other}"
+            told = f"Ta carte {c.id} « {c.title} » attend désormais la carte {other}"
+            if done == "taken":
+                said += " : le lien est désormais au Directeur"
+                told = f"Le lien de ta carte {c.id} « {c.title} » vers la carte {other} est désormais au Directeur"
         else:
             if not is_director(caller) and self._store.directors_block(c.id, other):
                 raise refused("DIRECTOR_LINK", f"carte {c.id} : le Directeur a posé le lien vers la carte {other}, lui seul le retire")
             if not self._store.unblock(c.id, other):
                 return None
-        said = "attend désormais" if change.on else "n'attend plus"
-        told = f"Ta carte {c.id} « {c.title} » {said} la carte {other} : `debussy card show --id {c.id}`."
-        text = f"attend la carte {other}" if change.on else f"n'attend plus la carte {other}"
-        data = {"card": str(other), "on": "yes" if change.on else "no"}
-        return _Made(at, "block", text, data, then=lambda now: self._tells(now, told, caller))
+        told += f" : `debussy card show --id {c.id}`."
+        return _Made(at, "block", said, data, then=lambda now: self._tells(now, told, caller))
+
+    def _blocker(self, c: CardEntry, other: int) -> CardEntry:
+        """The card `other`, another than `c` and known: what a link, posed or taken off, names."""
+        if other == c.id:
+            raise invalid("SELF_BLOCK", f"carte {c.id} : une carte ne s'attend pas elle-même")
+        if (target := self._store.card(other)) is None:
+            raise not_found("UNKNOWN", f"pas de carte {other!r}")
+        return target
+
+    def _link(self, c: CardEntry, other: int, caller: Caller, at: str) -> str:
+        """The link from `c` to the card `other` that blocks it, posed inside the caller's transaction (`CardStore.block`), once its
+        rules hold: both on one board, never itself, no loop."""
+        target = self._blocker(c, other)
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'en attend aucune")
+        if target.board != c.board:
+            raise invalid("OTHER_BOARD", f"carte {c.id} : la carte {other} n'est pas sur son board ({c.board})")
+        if self._store.waits_on(other, c.id):
+            raise refused("BLOCK_LOOP", f"carte {c.id} : la carte {other} l'attend déjà, le lien fermerait une boucle")
+        return self._store.block(c.id, other, is_director(caller), at)
 
     def _tells(self, c: CardEntry, text: str, caller: Caller) -> None:
         """What follows a change, told to the card's handler; nothing to say, nothing told."""
