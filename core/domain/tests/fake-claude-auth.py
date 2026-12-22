@@ -11,6 +11,7 @@ kept by the folder the command runs in (`scopes[cwd]`, Claude Code's local scope
 from another. Every call is logged in `mcp_calls` as [cwd, argv]. `login` prints the lines the ADR copies: for a server added here, its
 address and « Or paste the redirect URL here: », then waits for the URL (one that starts with `http://localhost` is taken); for any other name, « No MCP server named »."""
 
+import fcntl
 import json
 import os
 import sys
@@ -28,14 +29,22 @@ def write(content):
     os.replace(tmp, state_file)
 
 
+def update(change):
+    """`change` made to the file as it is now, one process at a time: a `status` and a `login` running together lose neither's write."""
+    with state_file.with_name(f"{state_file.name}.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        state.clear()
+        state.update(json.loads(state_file.read_text()))
+        change(state)
+        write(state)
+
+
 def save(account):
-    state["account"] = account
-    write(state)
+    update(lambda now: now.update(account=account))
 
 
 if args[:2] == ["auth", "status"]:
-    state["status_calls"] = state.get("status_calls", 0) + 1
-    write(state)
+    update(lambda now: now.update(status_calls=now.get("status_calls", 0) + 1))
     if state.get("broken"):
         print("Error: something went wrong", file=sys.stderr)
         sys.exit(1)
@@ -115,8 +124,7 @@ elif args[:1] == ["mcp"]:
     else:
         sys.exit(2)
 elif args[:1] == ["-p"]:
-    state["probes"] = state.get("probes", 0) + 1
-    write(state)
+    update(lambda now: now.update(probes=now.get("probes", 0) + 1))
     if state.get("probe_fails"):
         print("Error: not logged in", file=sys.stderr)
         sys.exit(1)

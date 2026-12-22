@@ -1957,8 +1957,8 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
   await hydrated();
   await page.locator("[data-test=board-grid-file]").waitFor();
   assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 14);
-  assert.equal(await page.locator("[data-test=board-grid-elsewhere] a[data-test^=board-tile-]").count(), 2);
-  assert.equal(await page.locator("[data-test=board-toc] a").count(), 16);
+  assert.equal(await page.locator("[data-test=board-grid-elsewhere] a[data-test^=board-tile-]").count(), 3);
+  assert.equal(await page.locator("[data-test=board-toc] a").count(), 17);
   assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /14 familles · \d+ réglées · \d+ par défaut/);
   assert.equal(await page.locator("[data-test=board-toc]").evaluate((n) => getComputedStyle(n).opacity), "0");
   assert.ok(await page.locator("[data-grammar='[[states]]'][data-declared=true]").count() > 0);
