@@ -38,7 +38,7 @@ async function hint() {
 test("the reference is read: its tables, their keys, the forms of a condition", () => {
   assert.ok(grammar.size >= 9, [...grammar.keys()].join(" "));
   assert.deepEqual([...grammar.get("[[states]]")!], ["id", "label", "start", "from", "when", "demandable", "recruits", "produces", "project_status", "end", "fold", "sort", "steward", "steward_after", "steward_relieve_after"]);
-  assert.deepEqual(conditions, ["artifact", "decision"]);
+  assert.deepEqual(conditions, ["artifact", "decision", "blockers"]);
 });
 
 test("the hint gives every table of the grammar, with its keys, and no other", async () => {
@@ -50,7 +50,7 @@ test("the hint gives every table of the grammar, with its keys, and no other", a
   assert.deepEqual([...entries.keys()].filter((t) => !grammar.has(t)), []);
 });
 
-test("the hint gives both forms of a condition", async () => {
+test("the hint gives every form of a condition that names something", async () => {
   const states = (await hint()).get("[[states]]")!;
   for (const c of conditions) assert.ok(states.includes(`{ ${c} =`), c);
 });
