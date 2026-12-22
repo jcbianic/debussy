@@ -244,8 +244,8 @@ class TaskPass:
         board's journal. One that works is kept, a later pass at rest archives it."""
         with self._lock:
             keeping = set(self._store.watchers(board).values())
-        owned = self._agents.owned_by([f"board:{board}"]).get(f"board:{board}")
-        names = {a.name for a in (owned.assignments if owned else []) if post_of(a.thread) == "watch" and not a.archived}
+        owned = self._agents.owned_by([f"board:{board}"], archived=False).get(f"board:{board}")
+        names = {a.name for a in (owned.assignments if owned else []) if post_of(a.thread) == "watch"}
         for name in sorted(names - keeping):
             try:
                 self._end_rotation(board, name, caller)

@@ -2266,3 +2266,18 @@ def test_the_board_detail_tallies_the_open_conversations_and_those_awaiting_the_
     world.agent.finish(world.sessions.get("steward-b").runs[-1].id, result="Je vous attends.")
     world.sessions.sweep()
     assert (world.boards.get("b").tally.open, world.boards.get("b").tally.yours) == (1, 1)
+
+
+def test_an_archived_full_steward_with_a_message_waiting_gets_no_relief_and_answers_in_its_conversation(world):
+    world.define("b", TWO)
+    first = world.boards.tell("b", "Bonjour.")
+    world.boards.tell("b", "Reviens.")  # waits behind the run in progress
+    _full(world, first.session, "Fait.")  # at its threshold with the message held for its relief
+    world.sessions.archive(first.session)  # before Board's pass saw it
+
+    world.boards.sync()
+    assert [c.key for c in world.boards.steward_conversations("b")] == ["assignment:1"]
+
+    world.sessions.sweep()
+    assert [c.key for c in world.boards.steward_conversations("b")] == ["assignment:1"]
+    assert world.agent.launches[-1][0].prompt.endswith("Reviens.")

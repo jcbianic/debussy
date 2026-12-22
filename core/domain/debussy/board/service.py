@@ -808,7 +808,8 @@ class Boards:
         waiting for it, relieved; the ones relieved, by name."""
         with self._lock:
             boards = self._store.listed()
-        owned = self._agents.owned_by([f"board:{b.id}" for b in boards]) if boards else {}  # every board's posts in one read
+        of = [f"board:{b.id}" for b in boards]
+        owned = self._agents.owned_by(of, archived=False) if boards else {}  # every board's posts in one read
         return [a.name for b in boards for a, _ in self._relieve_due(b, owned[f"board:{b.id}"].assignments, engine("sweep"))]
 
     def _relieve_due(self, b: BoardEntry, held: Sequence[AssignmentView], caller: Caller) -> builtins.list[tuple[AssignmentView, Told]]:
@@ -829,10 +830,12 @@ class Boards:
     def _worn(self, b: BoardEntry, a: AssignmentView) -> bool:
         """Whether `a`, a post's session, is to be relieved now: at its context threshold with a message waiting, or, a stage steward whose
         state says `steward_relieve_after`, at rest once that many cards entered the state since its birth (ADR 0042, D5 amended)."""
+        if a.archived:
+            return False  # an archived one waits for no relief: what is told to it is Session's to deliver
         if a.due and a.current and a.current.pending:
             return True
         post = post_of(a.thread)
-        if a.working or a.archived or post is None or not post.startswith("stage:") or _problem(b.definition):
+        if a.working or post is None or not post.startswith("stage:") or _problem(b.definition):
             return False
         state = next((s for s in _parsed(b.definition).cards.states if f"stage:{s.id}" == post), None)
         return bool(
@@ -1203,13 +1206,13 @@ class Boards:
         if own:  # no board of post: a Board Steward's requests are the own board's cards
             asked = {b.id: own for b in found}
         held = []
-        owned = self._agents.owned_by([f"board:{b.id}" for b in found])  # every board's assignments in one read, not one a board
+        owned = self._agents.owned_by([f"board:{b.id}" for b in found], archived=False)  # every board's in one read, not one a board
         for b in found:
             try:
                 x = _read(b)
             except DomainError:
                 continue
-            live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]
+            live = owned[f"board:{b.id}"].assignments
             for n, (label, post) in enumerate(x.posts()):
                 duty = _on_duty(b.id, x, label, live)
                 requests = asked.get(b.id, "") if x.steward is not None and n == 0 else ""
@@ -1257,7 +1260,7 @@ class Boards:
             x = _read(b)
         except DomainError:
             return []
-        owned = [a for a in self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments if not a.archived]
+        owned = self._agents.owned_by([f"board:{b.id}"], archived=False)[f"board:{b.id}"].assignments
         live = [a for a in owned if not _talk(b.id, a)]
         asking = {a.role for a in owned if _talk(b.id, a) and a.current is not None and a.current.awaits}
         posts: dict[str, builtins.list[str]] = {}
@@ -1616,15 +1619,14 @@ class Boards:
             applied = self._store.preset(b.id)
             lots = self._store.lots(b.id)
         carried = self._carried(b.id)
-        talks = self.steward_conversations(b.id)
-        live = [t for t in talks if not t.archived]
+        live = _conversations(self._agents.owned_by([f"board:{b.id}"], archived=False)[f"board:{b.id}"].assignments, b.id)
         return BoardDetail(
             board=self._view(
                 b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first(), lots
             ).with_lots(lots, carried),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
-            steward=(a.current if (a := next((t for t in talks if not t.archived), None)) else None),
+            steward=live[0].current if live else None,
             tally=StewardTally(open=len(live), yours=sum(1 for t in live if t.current is not None and t.current.awaits)),
         )
 

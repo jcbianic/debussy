@@ -1732,13 +1732,14 @@ class Assignments:
         runs = self._sessions.get(a.current.id).runs
         return runs[-1].result if runs else ""
 
-    def owned_by(self, owners: Sequence[str]) -> dict[str, Owned]:
+    def owned_by(self, owners: Sequence[str], *, archived: bool | None = None) -> dict[str, Owned]:
         """What each of `owners` has through its assignments (archived ones too, newest first) and all their sessions, newest first: what a
         brick above shows of the assignments it owns, and through `Owned.current`, the session of the one in a role. Two
-        reads of the ledger whatever the number of owners: what a page that polls many owners at once reads. Each agent's current session is the pick `Sessions.held` makes, applied to the sessions read."""
+        reads of the ledger whatever the number of owners: what a page that polls many owners at once reads. Each agent's current session is the pick `Sessions.held` makes, applied to the sessions read.
+        `archived=False`: the agents on duty alone (with all their sessions, archived ones too); without it, the cost grows with the owner's history."""
         parsed = self._owners(dict.fromkeys(owners))
         with self._lock:
-            found = self._store.listed(owners=list(parsed.values())) if parsed else []
+            found = self._store.listed(owners=list(parsed.values()), archived=archived) if parsed else []
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
             asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
             names = self._sessions.names(asked) if asked else {}
