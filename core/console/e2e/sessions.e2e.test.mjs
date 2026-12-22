@@ -112,6 +112,11 @@ before(async () => {
   key = readFileSync(join(tmp, "runtime", "director.key"), "utf8").trim();   // made by `debussy start`, before the gateway
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: "jc", password: "un mot de passe" }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
+  // The gateway's first pass registers the instance's board, a while after `/health` answers; a page that asked for it earlier says « not found » for good.
+  for (let i = 0; (await gateway(`/boards/${SELF}`)).status !== 200; i++) {
+    assert.ok(i < 300, `the board ${SELF} was never registered`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   // The browser's own full screen resizes a headless window to a screen of its own and then refuses to be resized, for every test after: the viewer's full screen is
