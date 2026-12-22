@@ -119,11 +119,6 @@ class CycleRules:
             found.append((s.id, s.label, what, () if kids else tuple(c.state for c in blocked)))
         return found
 
-    def clamp(self, facts: d.Facts) -> str:
-        """The state a mother is brought back to when she stands outside the bounds of her sub-cards at work (`judge.Cycle._clamp`, card
-        573), or "": she is where she may be, or cannot be brought back. A fact, without `admit`."""
-        return self._cycle._clamp(facts)
-
     def owed(self, facts: d.Facts) -> list[tuple[str, str, int]]:
         """The pieces the card's handler owes (`judge.Cycle._owed`), each as what waits for it, its label and the place of the line it must
         be deposited after (0: absent): what a handler at rest is told once (card 461)."""

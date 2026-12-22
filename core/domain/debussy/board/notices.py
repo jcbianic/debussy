@@ -52,8 +52,6 @@ class SignalCard(Protocol):
     def state_at(self) -> str: ...
     @property
     def type(self) -> str: ...
-    @property
-    def clamped(self) -> bool: ...
 
 
 @dataclass(frozen=True)
@@ -89,13 +87,12 @@ def due(
     aside: Sequence[int],
 ) -> list[tuple[SignalCard, Posting]]:
     """The cards that entered a state naming a stage steward and were not told this entry, in the order they entered (the steward says
-    `after`: once the card has stayed that long); the cards put aside are summoned by no one, their proof is not written. A mother brought
-    back to her entry by her sub-cards (`clamped`) did not enter it: she is never announced there (card 573)."""
+    `after`: once the card has stayed that long); the cards put aside are summoned by no one, their proof is not written."""
     away = set(aside)
     out = []
     for c in sorted(live, key=lambda c: (c.state_at, c.id)):
         o = stage(c.state)
-        if c.id in away or c.clamped or o is None or told.get(c.id) == entry(c) or (o.after and shifted(c.state_at, o.after * 60) > now):
+        if c.id in away or o is None or told.get(c.id) == entry(c) or (o.after and shifted(c.state_at, o.after * 60) > now):
             continue
         out.append((c, o))
     return out

@@ -221,14 +221,12 @@ def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_
     s.refused("build")  # she builds nothing herself: the sub-cards do
     first, second = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="s"), SubCard(title="Deux", type="m")])))
     s.frame_all(first, second)
-    s.refused("ongoing")  # a mother does not go ahead of her sub-cards, still at framing
     s.move("go", str(second))
-    s.move("build", str(first))  # the mother is brought back between them: at `go`, the least advanced
-    assert world.cards.get(s.c).card.state == "go"
+    s.move("build", str(first))
+    assert world.cards.get(s.c).card.state == "framing"  # the mother does not follow them: her handler moves her
     assert s.move("ongoing") == "ongoing"
     s.refused("validation")
-    s.move("build", str(second))  # the mother follows them up: at `build`, from where `validation` is one step
-    assert world.cards.get(s.c).card.state == "build"
+    s.move("build", str(second))
     s.move("closed", str(first))
     s.refused("validation")
     s.move("closed", str(second))

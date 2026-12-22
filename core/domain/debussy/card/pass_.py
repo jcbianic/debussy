@@ -19,7 +19,7 @@ from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, follow
 from debussy.card.store import CardStore
 from debussy.card.views import Released
 from debussy.cycle import Cycles, Facts, Gap
-from debussy.journal import Entry, Journal
+from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.media import Media
@@ -130,15 +130,11 @@ class Pass:
         cards: Sequence[CardEntry],
         aside: Iterable[int] = (),
         resumed: Mapping[int, str] | None = None,
-        parents: Iterable[int] = (),
     ) -> dict[str, d.StateLine]:
         """The board's capacities and pauses for its states held against `cards` (those not archived): who has a place at each state
         that has a limit or is paused, who is in line. A card put aside (`aside`) is in no line; one resumed enters its line at the
-        time of its resumption (`resumed`, by card), never ahead of those that took its place (ADR 0059, D5). A mother (`parents`: the cards
-        that have sub-cards, archived ones too) holds no place and waits for none: her sub-cards do the work, and one that held the
-        place of a state would shut her own sub-cards out of it (card 573). She stays out for good, once her sub-cards ended too: a choice wider
-        than the framing, which asked it of a placed mother only."""
-        away, back = {*aside, *parents}, resumed or {}
+        time of its resumption (`resumed`, by card), never ahead of those that took its place (ADR 0059, D5)."""
+        away, back = set(aside), resumed or {}
         return {
             s: d.lined(
                 capacities.get(s, 0),
@@ -284,12 +280,11 @@ class Pass:
             live = self._store.listed(board=board)
             told = self._store.told("line", (c.id for c in live))
             aside = self._store.paused(c.id for c in live)  # told nothing: a later pass tells it once it resumes
-            mothers = self._store.children(c.id for c in live)
         if not capacities and not pauses and not told:
             return
         left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
         both = {**left, **capacities}
-        lines = self.lines(both, pauses, live, aside, self.resumptions(c for c in live if c.state in both or c.state in pauses), mothers)
+        lines = self.lines(both, pauses, live, aside, self.resumptions(c for c in live if c.state in both or c.state in pauses))
         self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
 
     def deliver(self, summons: Sequence[Summons], caller: Caller) -> None:
@@ -316,15 +311,12 @@ class Pass:
             live = self._store.listed(board=board)
             told = self._store.told("wake", (c.id for c in live))
             aside = self._store.paused(c.id for c in live)
-            brought = self._store.told("clamped", (c.id for c in live))
-        entered = [c for c in live if brought.get(c.id) != (c.state, c.state_at)]  # a mother brought back there did not enter it
-        self.deliver(woken(board, entered, told, lambda state: self._wake(board, state), aside), caller)
+        self.deliver(woken(board, live, told, lambda state: self._wake(board, state), aside), caller)
 
     def reunions(self, board: str, caller: Caller) -> None:
         """Each parent card alive is told to its handler once per gate that reads its sub-cards and opens (ADR 0069, D7 bis): the data
         and where to read it. A message, never a barrier; one put aside is told by a later pass, once it resumes. Idempotent: the pass, a
-        move, an archiving and a decision on a sub-card ask it. The mothers are first brought back into their bounds (`clamp`)."""
-        self.clamp(board, caller)
+        move, an archiving and a decision on a sub-card ask it."""
         try:
             cycles = self._cycle_for(board)
         except DomainError:
@@ -338,36 +330,6 @@ class Pass:
             with self._lock:
                 said = self._store.told("lost", (c.id for c, _ in bereft))
             self.deliver(orphaned(bereft, said, aside), caller)
-
-    def clamp(self, board: str, caller: Caller) -> None:
-        """Each mother alive that stands outside the bounds of her sub-cards at work is brought back to the bound she crossed (card 573,
-        `CycleRules.clamp`), without `admit`: a fact, not a move she asked. The state, its line (the engine's, with the sub-cards at that
-        bound for `children`) and the proof `clamped` are written together; once the lock is released those who follow her are told her
-        passage. Neither the state's steward, nor its line, nor its wakes are told: she holds no place there. Idempotent."""
-        try:
-            cycles = self._cycle_for(board)
-        except DomainError:
-            return
-        ends = [s.id for s in cycles.cards.states if s.end]
-        brought: builtins.list[int] = []
-        with self._lock, self._store.transaction():
-            live = self._store.listed(board=board, outside=ends)
-            family = self._store.sub_states(c.id for c in live)
-            for c in live:
-                if c.id not in family:
-                    continue
-                kids = cycles.cards.children([(n, Facts(state=state, type=type)) for n, state, type in family[c.id]])
-                to = cycles.cards.clamp(Facts(state=c.state, type=c.type, children=kids))
-                if not to or to == c.state:
-                    continue
-                at = self._clock()
-                at_bound = " ".join(str(k.number) for k in kids if not k.outcome and k.state == to)
-                self._store.set_state(c.id, to, at)
-                self._journals.write(Entry(d.owner(c.id), at, engine("clamp"), "state", to, data={"children": at_bound}, state=to))
-                self._store.set_told(c.id, "clamped", (to, at))
-                brought.append(c.id)
-        for id in brought:
-            self.follows(id, caller)
 
     def follows(self, card: int | None, caller: Caller) -> None:
         """What each follower of `card` (every follower when None) is told of it, once, to its handler: its passage, from where it was last

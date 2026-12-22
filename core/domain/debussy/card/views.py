@@ -2058,7 +2058,6 @@ class SignalCard(View):
     state_at: str = ""
     type: str = ""
     archived: bool = False
-    clamped: bool = False  # it stands at this entry because her sub-cards brought it back there: no stage steward is told of it
 
 
 class Stop(View):
