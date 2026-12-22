@@ -286,3 +286,88 @@ def test_a_sub_card_attached_while_the_gate_is_being_told_still_wakes_the_parent
     assert len(woken(cards, mother)) == 1
     end(cards, second)
     assert len(woken(cards, mother)) == 2
+
+
+def born(w, mother, caller=DIRECTOR, board="suivi", **asked):
+    return w.cards.create(NewCard(title="Une fille", board=board, parent=mother, **asked), caller).id
+
+
+@pytest.mark.proves("642:C3")
+def test_a_card_is_born_a_sub_card_with_the_director_of_its_parent_card_and_the_journal_says_it(cards):
+    mother = cards.cards.create(NewCard(title="Une carte", board="suivi"), director("alice")).id
+    child = born(cards, mother)
+    detail = cards.cards.get(str(child))
+    assert parent(cards, child) == mother and subs(cards, mother) == [child]
+    assert detail.card.director == "alice"
+    assert lines(cards, child) == [(f"sous-carte de la carte {mother}", {"card": str(mother), "from": ""})]
+    assert [x.kind for x in detail.journal][:3] == ["created", "state", "parent"]
+
+
+def count(w):
+    return w.ledger.db.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
+
+
+@pytest.mark.proves("642:C4")
+def test_a_birth_whose_link_is_refused_gives_no_card(cards):
+    mother, child, far, gone, between = new(cards), new(cards), new(cards, "libre"), new(cards), new(cards)
+    attach(cards, child, mother)
+    cards.cards.set(str(gone), Change.archived())
+    cards.cards.set(str(between), Change.blocked(str(mother)))
+    before = count(cards)
+    assert refused(lambda: born(cards, 99)) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert refused(lambda: born(cards, far)) == (Kind.INVALID, "OTHER_BOARD")
+    assert refused(lambda: born(cards, mother, board="")) == (Kind.INVALID, "NO_BOARD")
+    assert refused(lambda: born(cards, child)) == (Kind.REFUSED, "ONE_LEVEL")
+    assert refused(lambda: born(cards, gone)) == (Kind.REFUSED, "ARCHIVED")
+    assert refused(lambda: born(cards, mother, blocked_by=[between])) == (Kind.REFUSED, "PARENT_LOOP")
+    assert count(cards) == before
+
+
+@pytest.mark.proves("642:C4")
+def test_the_parent_cards_handler_the_steward_and_the_director_give_birth_to_a_sub_card_and_no_other(cards):
+    mother, stranger = new(cards), new(cards)
+    steward = Caller("session", cards.boards.tell("suivi", "Bonjour").session)
+    other = handler_of(cards, stranger)
+    before = count(cards)
+    assert refused(lambda: born(cards, mother, other)) == (Kind.REFUSED, "NOT_YOURS")
+    assert count(cards) == before
+    for caller in (handler_of(cards, mother), steward, DIRECTOR):
+        assert parent(cards, born(cards, mother, caller))
+
+
+def first(w, card):
+    return w.sessions.get(f"card-{card}").messages[0].body
+
+
+def test_the_first_message_of_a_sub_card_gives_its_parent_card(cards):
+    mother = new(cards)
+    said = first(cards, born(cards, mother))
+    assert f"## Ta carte mère : {mother} « Une carte »\nTa carte est une sous-carte de cette carte mère." in said
+
+
+def test_the_parent_card_is_told_of_a_sub_card_born_unless_it_is_its_author(cards):
+    mother = new(cards)
+    born(cards, mother, handler_of(cards, mother))
+    assert not heard(cards, mother)
+    child = born(cards, mother)
+    show = f"`debussy card show --id {mother}`."
+    assert heard(cards, mother) == [f"La carte {child} « Une fille » est désormais une sous-carte de ta carte {mother} « Une carte » : {show}"]
+    assert not any("désormais" in m for m in heard(cards, child))  # its first message alone
+
+
+@pytest.mark.proves("642:C6")
+def test_a_sub_card_born_after_the_first_ended_wakes_the_parent_card_when_it_ends_in_turn(cards):
+    mother = new(cards)
+    end(cards, born(cards, mother))
+    assert len(woken(cards, mother)) == 1
+    second = born(cards, mother)
+    assert len(woken(cards, mother)) == 1
+    end(cards, second)
+    assert len(woken(cards, mother)) == 2
+
+
+def test_a_card_says_when_the_link_to_its_parent_card_is_the_directors(cards):
+    mother = new(cards)
+    his, agents = born(cards, mother), born(cards, mother, handler_of(cards, mother))
+    said = [cards.cards.get(str(n)).parent_by_director for n in (his, agents, mother)]
+    assert said == [True, False, False]

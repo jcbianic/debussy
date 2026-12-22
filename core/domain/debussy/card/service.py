@@ -481,6 +481,8 @@ class Cards:
         then, the lock released, its handler started, if its type gives one (`_hand`), and the birth's own answer: the card, and for
         a request the session of its handler with it."""
         bi.permitted(birth, caller)
+        if isinstance(birth, NewCard) and birth.parent:  # a sub-card is born by who may write on its parent card (card 642)
+            self._own(str(birth.parent), caller)
         card = self._add(self._births[type(birth)](birth, caller), caller)
         return cast(R, Requested(card=card, session=self._handler_session(card.id)) if isinstance(birth, NewRequest) else card)
 
@@ -1871,6 +1873,7 @@ class Cards:
             follows, followed_by = self._store.follows(c.id)
             ends = self._store.links(c.id)
         split = self._split_members(c)
+        parent_by_director = bool(c.parent) and self._directors_parent(c)
         read = self._reading.activity(c.board, cycles, [c, *(split[1] if split else []), *(o for end in ends for o, _ in end)])
         blocked_by, blocks = self._reading.linked(c, cycles, facts, read, ends)
         doing = read.activity[c.id]
@@ -1894,6 +1897,7 @@ class Cards:
         on_board = list(self._boards.lots(c.board)) if cycles else []
         carried = next((CardLot(name=x.name, goal=x.goal, state=x.state) for x in on_board if x.name == c.lot), None)
         return CardDetail(
+            parent_by_director=parent_by_director,
             follows=follows,
             followed_by=followed_by,
             blocked_by=blocked_by,
@@ -3067,10 +3071,11 @@ class Cards:
         """`new` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one: the tail
         every birth shares, `create`'s and the pass's (a routine's card it opens by itself). Its Director is born with it
         (`d.born_director`)."""
-        entry = replace(
-            new.entry, director=d.born_director(caller, self._home_director(caller), None, new.entry.routine, new.entry.director)
-        )  # read before the lock: the home reads the sessions
+        home = self._home_director(caller)  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
+            mother = self._store.card(new.parent) if new.parent else None  # unknown: `_born` refuses it
+            director = d.born_director(caller, home, mother.director if mother else None, new.entry.routine, new.entry.director)
+            entry = replace(new.entry, director=director)
             c, cycles = self._born(
                 entry,
                 new.type,
@@ -3082,9 +3087,13 @@ class Cards:
                 branch=new.branch,
                 enter=new.state,
                 blocked_by=new.blocked_by,
+                parent=new.parent,
             )
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
+        if new.parent and mother:  # its handler is told; the sub-card's own first message gives it its parent card
+            _, (card, text) = d.linked_told(c, None, mother)
+            self._tells(card, text, caller)
         return self._reading.card(c, self._reading.names([caller]))
 
     def _born(
@@ -3100,9 +3109,10 @@ class Cards:
         branch: tuple[str, str, str] | None = None,
         enter: str = "",
         blocked_by: Sequence[int] = (),
+        parent: int = 0,
     ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
-        born at the state its type is born in (another is refused); armed from an issue or a pull request, refused if it armed a card not archived. `branch`: the repository, head and base it declares at birth; `blocked_by`: the cards that block it, each link held to `_link`.
+        born at the state its type is born in (another is refused); `parent`: the card it is born a sub-card of, the link held to the rules of `_parented`; armed from an issue or a pull request, refused if it armed a card not archived. `branch`: the repository, head and base it declares at birth; `blocked_by`: the cards that block it, each link held to `_link`.
         The journal says who created it (`text`, else its title or its routine) and its first state, then what is asked for its next
         step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. `files`: kept in its media, as Session keeps those of a message, and named on the card (ADR 0080). Its board's cycles, for the handler the caller starts once the transaction is kept."""
         cycles = None
@@ -3143,6 +3153,14 @@ class Cards:
         if c.state:
             chosen = {"chosen": next(b.label for b in t.births if b.state == c.state)} if enter and enter != t.birth else {}
             self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state, data=chosen))
+        if parent:  # its links of block are posed: a loop through them is found
+            self._parent_of(c, parent)
+            self._linkable(c, parent)
+            self._store.set_parent(c.id, parent, at)
+            c = replace(c, parent=parent)
+            self._pass.untold(self._need(str(parent)))
+            data = {"card": str(parent), "from": ""}
+            self._journals.write(Entry(d.owner(c.id), at, caller, "parent", f"sous-carte de la carte {parent}", state=c.state, data=data))
         for other in linked:
             data = {"card": str(other), "on": "yes"}
             self._journals.write(Entry(d.owner(c.id), at, caller, "block", f"attend la carte {other}", state=c.state, data=data))

@@ -774,7 +774,7 @@ def _mothered(m: CardEntry | None, heads: Mapping[str, tuple[str, str]]) -> list
     return [
         "",
         f"## Ta carte mère : {m.id} « {m.title} »",
-        "Ta carte est une sous-carte, née du découpage de cette carte mère.",
+        "Ta carte est une sous-carte de cette carte mère.",
         m.brief or "(pas de brief : le titre dit ce qui est demandé)",
         f"Relis-la : `debussy card show --id {m.id}`.",
         *(f"Sa branche : `{h}`{f' (dépôt `{r}`)' if r else ''}." for r, h in named),
