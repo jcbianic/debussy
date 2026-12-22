@@ -12,7 +12,7 @@ startEach(import.meta.url);
 
 const board = { id: "flux", name: "Le flux", problem: "" } as BoardView;
 const steward = { id: "s1", name: "steward-flux", label: "Ravel · steward · Le flux", status: "done", pending: 0 } as BoardSteward;
-const talk = (name: string, archived = false) => ({ name, key: `assignment:${name.length}`, working: false, archived, title: "Steward du board Le flux", cost_usd: 0, due: false, current: null }) as unknown as BoardConversation;
+const talk = (name: string, archived = false) => ({ name, key: name, working: false, archived, title: "Steward du board Le flux", cost_usd: 0, due: false, current: null }) as unknown as BoardConversation;
 const persona = { id: "r1", name: "Ravel", has_face: false };
 const told: [string, File[]][] = [];
 const send = async (text: string, files: File[]) => { told.push([text, files]); };
@@ -74,7 +74,7 @@ test("a live conversation is closed from its row, an archived one is not offered
   const dones = live.findAll("[data-test=board-talk-done]");
   assert.equal(dones.length, 2);
   (dones[0] as HTMLElement).click();
-  assert.deepEqual(live.emitted.close, [["assignment:14", "done"]]);
+  assert.deepEqual(live.emitted.close, [["steward-flux.2", "done"]]);
   const begun = await mount(Steward, { ...base, steward: null, conversations, selected: "", fresh: true });
   assert.match(begun.find("[data-test=board-talk-start]")!.textContent!, /Nouvelle conversation/);
   assert.equal(begun.find("[data-test=board-talk-new]")!.getAttribute("aria-current"), "true");

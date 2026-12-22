@@ -525,6 +525,9 @@
     },
     "talks": {
       "label": "Conversations avec le Steward",
+      "newShort": "Nouvelle",
+      "live": "En cours",
+      "yoursTitle": "À vous de répondre",
       "new": "Nouvelle conversation",
       "archived": "Archivées",
       "toggle": "Conversations ({n})",
@@ -628,8 +631,8 @@
     },
     "lotPick": {"trigger": "Ranger la carte {card} « {title} » dans un lot", "none": "Sans lot", "landed": "{name} · atterri", "retarget": "Son agent reciblera"},
     "lotStrip": {"open": "Ouvrir la page du lot {name}", "title": "Lots", "add": "Nouveau lot", "none": "Aucun lot ouvert : déclarez-en un pour regrouper des cartes en livraison.", "taken": "{name} existe déjà (ouvert, {cards})", "cards": "{n} carte | {n} cartes", "takenLanded": "{name} a atterri, choisissez un autre nom", "manage": "Gérer les lots", "all": "Toutes les cartes", "see": "Voir {name}"},
-    "lotTalk": {"button": "Parler au steward du lot {name}", "panel": "Steward du lot {name}", "close": "Fermer la conversation", "page": "Page du lot", "unknown": "Ce board n'a pas de lot « {name} ».", "label": "Conversation avec le steward de lot", "reading": "La conversation se lit…", "sample": "[lots]\nsteward = \"satie\"", "noPostTitle": "Pas de steward de lot sur ce board", "noPost": "Déclarez le poste dans le fichier du board pour parler à un steward de ce lot :", "configure": "Configurer le board", "say": "Dire au steward du lot", "write": "Écrire à {name}…", "start": "Aucun message encore : le steward du lot naît au premier.", "nothing": "Aucune conversation n'a eu lieu sur ce lot.", "landed": "Lot atterri : conversation en lecture."},
-    "lotPage": {"title": "Lot {name}", "cards": "Cartes du lot", "loading": "Lecture des cartes du lot…", "none": "Aucune carte dans ce lot.", "awaits": "T'attend", "delivered": "livrée", "more": "Voir les {n} cartes", "onBoard": "Voir sur le board", "goal": "Objectif", "reopen": "Rouvrir", "save": "Enregistrer", "cancel": "Annuler", "goalNone": "Pas d'objectif pour ce lot.", "landAsk": "Faire atterrir le lot {name} ? Ses cartes y restent ; vous pourrez le rouvrir.", "landConfirm": "Atterrir", "unknown": "Ce board n'a pas de lot « {name} ».", "backToBoard": "Retour au board"},
+    "lotTalk": {"button": "Parler au steward du lot {name}", "panel": "Steward du lot {name}", "close": "Fermer la conversation", "page": "Page du lot", "unknown": "Ce board n'a pas de lot « {name} ».", "label": "Conversation avec le steward de lot", "reading": "La conversation se lit…", "sample": "[lots]\nsteward = \"satie\"", "noPostTitle": "Pas de steward de lot sur ce board", "noPost": "Déclarez le poste dans le fichier du board pour parler à un steward de ce lot :", "configure": "Configurer le board", "say": "Dire au steward du lot", "write": "Écrire à {name}…", "start": "Aucun message encore : le steward du lot naît au premier.", "nothing": "Aucune conversation n'a eu lieu sur ce lot.", "landed": "Lot atterri : conversation en lecture.", "fresh": "Nouvelle conversation : le premier message la fait naître.", "closed": "Conversation close, en lecture."},
+    "lotPage": {"changedAt": "Modifié à {at}", "before": "Avant", "toTalks": "Aller aux conversations","title": "Lot {name}", "cards": "Cartes du lot", "loading": "Lecture des cartes du lot…", "none": "Aucune carte dans ce lot.", "awaits": "T'attend", "delivered": "livrée", "more": "Voir les {n} cartes", "onBoard": "Voir sur le board", "goal": "Objectif", "reopen": "Rouvrir", "save": "Enregistrer", "cancel": "Annuler", "goalNone": "Pas d'objectif pour ce lot.", "landAsk": "Faire atterrir le lot {name} ? Ses cartes y restent ; vous pourrez le rouvrir.", "landConfirm": "Atterrir", "unknown": "Ce board n'a pas de lot « {name} ».", "backToBoard": "Retour au board"},
     "lots": {
       "pip": "Lot {name}",
       "pipLanded": "Lot {name} · atterri",

@@ -179,6 +179,9 @@ SCHEMA_V22 = """
       state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'landed')), PRIMARY KEY (board, folded));
 """
 
+# The highest assignment id of the board when a lot is declared (card 635): its conversations are those born after. 0 for a lot declared before: all of its thread are its own.
+SCHEMA_V23 = "ALTER TABLE board_lots ADD COLUMN born_after INTEGER NOT NULL DEFAULT 0;"
+
 _SEARCHED = ("id", "name")
 
 
@@ -506,20 +509,21 @@ class BoardStore:
 
     def lots(self, board: str) -> list[Lot]:
         """The board's lots in the order of `lot_rank`: the open ones first, each group by version, then the free names."""
-        sql = "SELECT name, goal, state FROM board_lots WHERE board=? ORDER BY rowid"
-        return sorted((Lot(r[0], r[1], r[2]) for r in self._db.execute(sql, (board,))), key=lot_rank)
+        sql = "SELECT name, goal, state, born_after FROM board_lots WHERE board=? ORDER BY rowid"
+        return sorted((Lot(*r) for r in self._db.execute(sql, (board,))), key=lot_rank)
 
     def lot(self, board: str, folded: str) -> Lot | None:
         """The board's lot of this folded name, or None."""
-        r = self._db.execute("SELECT name, goal, state FROM board_lots WHERE board=? AND folded=?", (board, folded)).fetchone()
-        return Lot(r[0], r[1], r[2]) if r else None
+        sql = "SELECT name, goal, state, born_after FROM board_lots WHERE board=? AND folded=?"
+        r = self._db.execute(sql, (board, folded)).fetchone()
+        return Lot(*r) if r else None
 
     def set_lot(self, board: str, folded: str, lot: Lot) -> None:
-        """The board's lot of this folded name set to `lot`: one set again keeps its first spelling."""
+        """The board's lot of this folded name set to `lot`: one set again keeps its first spelling and its `born_after`."""
         self._db.execute(
-            "INSERT INTO board_lots (board, folded, name, goal, state) VALUES (?, ?, ?, ?, ?)"
+            "INSERT INTO board_lots (board, folded, name, goal, state, born_after) VALUES (?, ?, ?, ?, ?, ?)"
             " ON CONFLICT(board, folded) DO UPDATE SET goal=excluded.goal, state=excluded.state",
-            (board, folded, lot.name, lot.goal, lot.state),
+            (board, folded, lot.name, lot.goal, lot.state, lot.born_after),
         )
 
     def drop_lot(self, board: str, folded: str) -> bool:

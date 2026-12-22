@@ -8,7 +8,7 @@ import pytest
 from conftest import seen_of
 from debussy import git as debussy_git
 from debussy.agent import AssignmentTell, Birth, Conversation
-from debussy.board import SetCapacity
+from debussy.board import SetCapacity, SetLot
 from debussy.card import (
     Answer,
     Answers,
@@ -574,3 +574,14 @@ def test_a_confined_conversation_still_sets_a_lot_and_tells_a_message_and_a_thre
         AssignmentTell(name="talk-free", text="x", birth=Birth(role="lead", owner="board:auto", thread="talk", cwd="/w"))
     )
     assert not held_to_its_card(two, "2", Caller("session", other.session), "set state")
+
+
+@pytest.mark.proves("635:C11")
+def test_a_confined_conversation_creates_a_card_and_attaches_it_and_still_moves_it_nowhere(two):
+    caller = boxed(two)
+    two.boards.lot("auto", SetLot(name="1.9.0"))
+    made = two.cards.create(NewCard(title="Trois", board="auto"), caller)
+    two.cards.set(str(made.id), Change.lotted("1.9.0"), caller)
+    assert two.cards.get(str(made.id)).lot.name == "1.9.0"
+    e = refusal(lambda: WRITES["set state"](two, str(made.id), caller))
+    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")

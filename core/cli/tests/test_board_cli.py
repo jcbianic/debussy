@@ -946,13 +946,26 @@ def test_tell_to_a_lot_of_a_board_without_the_post_is_exit_3(world, cli):
     assert cli("board", "tell", "--id", "b", "--lot", "9.9.9", "?").exit_code == 1  # not found
 
 
-@pytest.mark.proves("598:C6")
-def test_tell_to_a_lot_opens_then_resumes_its_conversation(world, cli):
+@pytest.mark.proves("598:C6", "635:C2")
+def test_tell_to_a_lot_opens_resumes_and_with_new_opens_another_conversation(world, cli):
     world.define("b", LOTS)
     cli("board", "lot", "--id", "b", "--name", "1.9.0")
     assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "un").output.startswith("started lot-b run 1")
     assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "deux").output.startswith("queued lot-b")
-    assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "--new", "trois").exit_code == 3  # one conversation a lot
+    assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "--new", "trois").output.startswith("started lot-b.2 run 1")
+
+
+@pytest.mark.proves("635:C11")
+def test_the_steward_of_a_lot_runs_the_commands_its_brief_points_to_and_the_card_is_in_the_lot(world, cli):
+    world.define("b", LOTS.replace('id = "work"\n', 'id = "work"\nhandler = "card-handler"\n', 1))
+    cli("board", "lot", "--id", "b", "--name", "1.9.0")
+    cli("board", "tell", "--id", "b", "--lot", "1.9.0", "bonjour")
+    me = {"DEBUSSY_SESSION_ID": world.sessions.get("lot-b").session.id}
+    assert cli("board", "lot", "--id", "b", "--name", "1.9.0", "--goal", "Livrer", env=me).exit_code == 0
+    assert cli("card", "create", "--board", "b", "--title", "Neuve", "--brief", "à faire", env=me).exit_code == 0
+    assert cli("card", "lot", "--id", "1", "--to", "1.9.0", env=me).exit_code == 0
+    listed = cli("card", "list", "--board", "b", "--lot", "1.9.0", "--json", env=me).output
+    assert [c["title"] for c in json.loads(listed)["cards"]] == ["Neuve"]
 
 
 @pytest.mark.proves("598:C7")

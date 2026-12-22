@@ -31,10 +31,10 @@
         a snag of the frame (board, environment, instance) in the board's journal, signed by the session that met it, with its cause (one
         word) and the card it met it on (never the Director: he tells the steward, who records it); refused: exit 2 for a cause that is
         not one word or a card that is not a number from 1
-    debussy board tell --id ID [--lot L] (--prompt-file F | TEXT…)
+    debussy board tell --id ID [--lot L] [--conversation N | --new] (--prompt-file F | TEXT…)
         say TEXT to the board's steward, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born;
-        with --lot, to the steward of that lot (card 598): the agent of `[lots] steward`, one conversation a lot; exit 1 for a lot the board
-        has not, exit 3 for a board with no such post (NO_LOT_STEWARD) or a lot that landed
+        with --lot, to the steward of that lot (card 598): the agent of `[lots] steward`, in one of the lot's conversations (--new,
+        --conversation: card 635); exit 1 for a lot the board has not or a conversation the lot has not, exit 3 for a board with no such post (NO_LOT_STEWARD) or a lot that landed
     debussy board designate --id ID [--path PATH] [--repository RID] [--json]
         the path of the clone of the board's repository (--repository: its id in the board; default: the default one) on this machine,
         absolute; without --path, none: Debussy's, in the instance's runtime
@@ -499,11 +499,13 @@ def tell(
     prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
     conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
     new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the steward.")] = False,
-    lot: Annotated[str, typer.Option("--lot", help="Speak to the steward of this lot of the board instead (its one conversation).")] = "",
+    lot: Annotated[
+        str, typer.Option("--lot", help="Speak to the steward of this lot of the board instead, in one of its conversations.")
+    ] = "",
     as_json: Json = False,
 ) -> None:
     """Say something to the board's steward, an agent the board owns, in one of its conversations (by default the newest not archived;
-    the first message makes it born); with --lot, to the steward of a lot."""
+    the first message makes it born); with --lot, to the steward of a lot, in one of its own."""
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.boards.tell(_needed(id), body, caller_of(debussy), conversation=conversation, new=new, lot=lot)

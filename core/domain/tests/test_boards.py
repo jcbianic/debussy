@@ -1580,8 +1580,8 @@ def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the
     _ledger_before_the_repository_clones(path)
     ledger = before_the_rekey(path)
     ledger.db.executescript(
-        board_brick.SCHEMA_V21 + board_brick.SCHEMA_V22
-    )  # the groups' kind and labels, and the lots' table, which migrations after the rekey add: Boards reads them
+        board_brick.SCHEMA_V21 + board_brick.SCHEMA_V22 + board_brick.SCHEMA_V23
+    )  # the groups' kind and labels, and the lots' table and its columns, which migrations after the rekey add: Boards reads them
     assert ledger.version == MIGRATIONS.index(ids.SCHEMA_V2)
     assert _rows(ledger, "SELECT board, repository, path FROM board_repository_clones ORDER BY board") == [
         ("a", "", "/srv/a"),

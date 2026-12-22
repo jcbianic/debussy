@@ -5,7 +5,7 @@ import type { BoardConversation } from "../../utils/boardTeam.ts";
 import Talks from "./Talks.vue";
 
 const talk = (name: string, o: Record<string, unknown> = {}, session: Record<string, unknown> | null = {}) =>
-  ({ name, title: "Steward du board Le flux", archived: false, due: false, cost_usd: 0, current: session && { status: "done", pending: 0, title: "", ...session }, ...o }) as unknown as BoardConversation;
+  ({ name, key: name, title: "Steward du board Le flux", archived: false, due: false, cost_usd: 0, current: session && { status: "done", pending: 0, title: "", ...session }, ...o }) as unknown as BoardConversation;
 const base = { conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 } };
 const rows = (r: { findAll: (s: string) => Element[] }) => r.findAll("[data-test=board-talk-row]");
 
@@ -34,7 +34,7 @@ test("a conversation that reached its threshold says it is full", async () => {
 test("choosing a row emits pick, « + Nouvelle conversation » begin", async () => {
   const r = await mount(Talks, { ...base, conversations: [talk("a"), talk("b")], selected: "a" });
   (rows(r)[1]!.querySelector("[data-test=board-talk-pick]") as HTMLElement).click();
-  assert.deepEqual(r.emitted.pick, [["b"]]);
+  assert.deepEqual(r.emitted.pick, [["b"]]);   // its key: here the name
   (r.find("[data-test=board-talk-new]") as HTMLElement).click();
   assert.deepEqual(r.emitted.begin, [[]]);
 });
@@ -128,4 +128,48 @@ test("unfolded by default, the button says so and the rows are drawn", async () 
   const r = await mount(Talks, { ...base, conversations: [talk("a")] });
   assert.equal(rows(r).length, 1);
   assert.equal(r.find("[data-test=board-talks-toggle]")!.getAttribute("aria-expanded"), "true");
+});
+
+test("635:C4 rows are told apart by their key: an archived conversation and an open one of the same name are two rows, one marked, each picked by its own", async () => {
+  const conversations = [talk("lot-b", { key: "assignment:2" }), talk("lot-b", { key: "assignment:1", archived: true, outcome: "done" })];
+  const r = await mount(Talks, { ...base, conversations, selected: "assignment:1", archived: true });
+  assert.deepEqual(rows(r).map((x) => x.getAttribute("aria-current")), [null, "true"]);
+  for (const row of rows(r)) (row.querySelector("[data-test=board-talk-pick]") as HTMLElement).click();
+  assert.deepEqual(r.emitted.pick, [["assignment:2"], ["assignment:1"]]);
+});
+
+test("635:C1 compact: a row is its title, its state as an icon and its cost, with no technical name", async () => {
+  const conversations = [
+    talk("a", { title: "Attend", working: false }, { title: "", awaits: true }), talk("b", { title: "Tourne", working: true }, { title: "", status: "running", awaits: true }),
+    talk("c", { title: "Calme", working: false, cost_usd: 0.5 }), talk("d", { title: "Finie", archived: true, outcome: "done" }, { title: "", awaits: true }),
+  ];
+  const r = await mount(Talks, { ...base, conversations, archived: true, compact: true });
+  const [yours, live, calm, done] = rows(r);
+  assert.equal(yours!.querySelector("small"), null);
+  assert.equal(yours!.querySelector("[data-test=status]"), null);
+  assert.ok(yours!.querySelector(".board-talks__yours"));
+  assert.ok(live!.querySelector(".board-talks__live"));
+  assert.equal(live!.querySelector(".board-talks__yours"), null);
+  assert.equal(calm!.querySelector(".board-talks__yours, .board-talks__live, .board-talks__tag"), null);
+  assert.match(calm!.textContent!, /Calme\s*\$0\.50/);
+  assert.equal(done!.querySelector(".board-talks__yours"), null);
+  assert.ok(done!.querySelector(".board-talks__tag"));
+  assert.equal(yours!.querySelector("[data-test=board-talk-done]")!.getAttribute("aria-label"), "C'est fait Attend");
+  assert.equal(r.find("[data-test=board-talk-new]")!.textContent!.trim(), "Nouvelle");
+});
+
+test("635:C1 compact: the head counts the open ones on the fold button and says « à vous » only when one waits", async () => {
+  const none = await mount(Talks, { ...base, conversations: [talk("a")], tally: { open: 1, yours: 0 }, compact: true });
+  assert.ok(none.find("[data-test=board-talks-toggle] [data-test=board-talks-open]"));
+  assert.equal(none.find("[data-test=board-talks-yours]"), null);
+  const one = await mount(Talks, { ...base, conversations: [talk("a")], tally: { open: 1, yours: 1 }, compact: true });
+  assert.ok(one.find("[data-test=board-talks-yours]"));
+});
+
+test("635:C5 locked: the list is read, with neither « Nouvelle » nor closing, and nothing waits", async () => {
+  const r = await mount(Talks, { ...base, conversations: [talk("a", {}, { awaits: true })], compact: true, locked: true });
+  assert.equal(rows(r).length, 1);
+  assert.equal(r.find("[data-test=board-talk-new]"), null);
+  assert.equal(r.find("[data-test=board-talk-done]"), null);
+  assert.equal(r.find(".board-talks__yours"), null);
 });

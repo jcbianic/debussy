@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from conftest import BOARD, git, touching, write_agent
 from debussy.agent import AssignmentTell, Birth
+from debussy.board import SetLot
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.session import Start, Tell
@@ -43,6 +44,7 @@ TOUCHING = {
 # a period, and why; what a read touches that the stamp does not hold is read again at the latest every 30 s (ADR 0087, D3).
 MARKED = {
     "/boards": "the boards' folder (`unloaded`, its entries stamped), its teams' agents and their names: `agents/` (its entries), `cast.toml` and the personas (`Personas.stamp`), stamped; `library.toml`, `debussy.toml` (root files, stamped) and the core's templates (fixed while it runs)",
+    "/boards/{}/lots/{}/conversations": "a lot's conversations (card 635), from the ledger; the post's agent is named from `agents/` (its entries), the personas and the board's file, stamped, and the core's templates (fixed while it runs)",
     "/instance/upkeep": "the root's files (`debussy.toml`, `library.toml`, `cast.toml`, `mcp.toml`), `agents/`, the personas, the restart's and the update's files, the pause, the draft's worktree (its refs and its base's), all stamped; not stamped, read again within 30 s (2 s before): what the gateway's loops keep in memory (the last update check, the repository's watch), the library's copies under <runtime> the personas and avatars are compared to (moved by their update), the draft's files written and not yet committed (a gesture under way)",
     "/instance/draft": "the draft's two files under <runtime> and its gestures, a git log of its worktree only once the mark moved (its HEAD, its branch's ref and the remote's default branch, `pending`'s base, stamped by the module Git)",
 }
@@ -122,8 +124,10 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
         "b",
         '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\n[[types]]\nid = "card"\nhandler = "card-handler"\n'
         '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "serve"\n'  # a card's server: its state is read from a file, a process and a port
-        '[[repositories]]\nid = "app"\nrepository = "acme/b"\ndefault = true\n[[recipes]]\nid = "serve"\nrun = "true"\n',
+        '[[repositories]]\nid = "app"\nrepository = "acme/b"\ndefault = true\n[[recipes]]\nid = "serve"\nrun = "true"\n'
+        '[lots]\nsteward = "card-handler"\n',  # a lot's conversations: the post's agent is read
     )
+    world.boards.lot("b", SetLot(name="1.0"))
     world.clone("b")
     subprocess.run(
         ["git", "init", "-q", str(demo_folder)], check=True
@@ -151,6 +155,7 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
         "recruits": "card-handler",
         "servers": "app",
         "agents": "card-handler",
+        "lots": "1.0",
     }
     polled = polled_routes()
     assert len(polled) >= 15 and {*TOUCHING, *MARKED} <= polled, sorted({*TOUCHING, *MARKED} - polled)
@@ -189,10 +194,12 @@ def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_n
         "x", BOARD.format(name="Deux"), Caller(kind="session", ref="s")
     )  # a gesture makes the draft's worktree: a read does not
     d = r.world.debussy_for(r.settings)
+    r.world.boards.lot("x", SetLot(name="1.0"))  # a lot, so that its conversations can be asked
+    marked = [url.format("x", "1.0") for url in MARKED]
     with TestClient(create_app(d, sweep_every=0, update_every=0, watch_every=0)) as client:
-        assert all(client.get(url).status_code == 200 for url in MARKED)
+        assert all(client.get(url).status_code == 200 for url in marked)
         settled = d.mark(True)
-        assert all(client.get(url).status_code == 200 for url in MARKED)  # what the first made, the next ones leave as it is
+        assert all(client.get(url).status_code == 200 for url in marked)  # what the first made, the next ones leave as it is
         assert d.mark(True) == settled
         moves = {
             "debussy.toml": lambda: (r.root / "debussy.toml").write_text((r.root / "debussy.toml").read_text() + "# x\n"),

@@ -696,7 +696,7 @@ A display mode of the board's Cards view: one row for each lot (and one for no l
 _Avoid_: Lane (the workflow's), swimlane
 
 **Lot Steward**:
-The post a board declares (`[lots] steward`) for one conversation per lot, opened by the Director's message. It reads cards and attaches them to a lot; it moves no card and sets no lot (ADR 0123 D7). French: *steward de lot*.
+The post a board declares (`[lots] steward`) for a lot's conversations, each opened by the Director. It reads, creates and attaches cards and, the Director agreeing, writes its open lot's goal; it moves no card (ADR 0123 D7). French: *steward de lot*.
 _Avoid_: Release manager, lot agent
 
 **Recap**:

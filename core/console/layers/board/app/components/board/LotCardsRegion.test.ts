@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import { gateway, settle, startEach, tick } from "../../../../../test/composable.ts";
 import LotCardsRegion from "./LotCardsRegion.vue";
 
 startEach(import.meta.url);
@@ -80,4 +80,20 @@ test("598:C2 « Voir sur le board » leads to the board's page filtered by the l
   const { find } = await mount(LotCardsRegion, { board: "flux", lot: "Lot été 2" });
   await settle();
   assert.equal(find("[data-test=lot-on-board]")!.getAttribute("href"), "/boards/flux?lot=Lot+%C3%A9t%C3%A9+2");
+});
+
+test("635:C11 a card that arrived since the last read is marked, none at the first", async () => {
+  let more = false;
+  gateway.on("GET /api/cards/board/flux", () => {
+    const r = read();
+    if (more) r.columns[0]!.states[0]!.cards.push(placed(30, "Neuve"));
+    return r;
+  });
+  const { find, findAll } = await mount(LotCardsRegion, { board: "flux", lot: "1.9.0" });
+  await settle();
+  assert.equal(findAll("a[data-new]").length, 0);
+  more = true;
+  await tick(30_000);
+  assert.deepEqual(findAll("a[data-new]").map((a) => a.getAttribute("href")), ["/cards/30"]);
+  assert.ok(find("a[href='/cards/10']"));
 });

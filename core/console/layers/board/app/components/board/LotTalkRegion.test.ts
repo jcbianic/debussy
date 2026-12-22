@@ -9,7 +9,8 @@ import LotRegion from "./LotRegion.vue";
 
 startEach(import.meta.url);
 
-const talk = (more = {}) => ({ conversations: [{ name: "talk-flux-satie", archived: false, title: "", current: { id: "s1", name: "satie" } }], steward: "satie", steward_name: "Satie", landed: false, ...more });
+const conv = (key: string, name: string, session: string, more = {}) => ({ key, name, archived: false, working: false, outcome: "", title: name, cost_usd: 0.2, current: { id: session, name: "satie", title: "", awaits: false, status: "done", pending: 0 }, ...more });
+const talk = (more = {}) => ({ conversations: [conv("assignment:1", "talk-flux-satie", "s1")], steward: "satie", steward_name: "Satie", landed: false, ...more });
 const serve = (read: () => unknown, lots = [{ name: "1.9.0", goal: "", state: "open", cards: 0 }]) => {
   gateway.on("GET /api/boards/flux/lots/1.9.0/conversations", read);
   gateway.on("POST /api/boards/flux/lots/1.9.0/conversations", { ok: true });
@@ -75,7 +76,7 @@ test("598:R2 the head's gestures land and reopen the lot, and the conversation b
   gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { landed: boolean } }) => { lots = [{ ...lots[0]!, state: body.landed ? "landed" : "open" }]; return { board: "flux", lots }; });
   gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "satie", status: "done", owner: "" }, runs: [], messages: [] });
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
-  const both = defineComponent({ render: () => h("div", [h(LotRegion, { board: "flux", lot: "1.9.0" }), h(LotTalkRegion, { board: "flux", lot: "1.9.0" })]) });
+  const both = defineComponent({ render: () => h("div", [h(LotRegion, { clock: () => 0, board: "flux", lot: "1.9.0" }), h(LotTalkRegion, { board: "flux", lot: "1.9.0" })]) });
   const { find } = await mount(both);
   await settle();
   assert.ok(find("[data-test=lot-talk-composer]"));
@@ -118,4 +119,94 @@ test("637:C5 an unsent first message stays with its lot, and shows in no other",
   assert.equal(other.area.value, "");
   other.unmount();
   assert.equal((await open("a")).area.value, "Où en es-tu ?");
+});
+
+const session = (id: string, said: string) => {
+  gateway.on(`GET /api/sessions/${id}`, { session: { id, name: "satie", status: "done", owner: "" }, runs: [], messages: [] });
+  gateway.on(`GET /api/sessions/${id}/trace`, { runs: [] });
+  return said;
+};
+const rows = (findAll: (s: string) => Element[]) => findAll("[data-test=board-talk-row]");
+const titles = (findAll: (s: string) => Element[]) => rows(findAll).map((r) => r.querySelector(".board-talks__title")!.textContent);
+const marked = (findAll: (s: string) => Element[]) => rows(findAll).filter((r) => r.getAttribute("aria-current")).map((r) => r.querySelector(".board-talks__title")!.textContent);
+const click = async (el: Element | null) => { (el as HTMLElement).click(); await settle(); };
+const sent = () => gateway.to("POST /api/boards/flux/lots/1.9.0/conversations").map((c) => c.body);
+
+test("635:C1 « Nouvelle » then a message opens a second conversation, which is the one chosen; the first stays in the list", async () => {
+  let conversations = [conv("assignment:1", "lot-a", "s1")];
+  const { find, findAll } = await shown(() => talk({ conversations }));
+  gateway.on("POST /api/boards/flux/lots/1.9.0/conversations", () => { conversations = [conv("assignment:2", "lot-b", "s2"), ...conversations]; return { ok: true }; });
+  session("s2", "");
+  await click(find("[data-test=board-talk-new]"));
+  assert.deepEqual(marked(findAll), []);
+  assert.match(find("[data-test=lot-talk]")!.textContent!, /Nouvelle conversation : le premier message la fait naître/);
+  assert.equal(document.activeElement, find("[data-test=lot-talk-composer]"));
+  await write(find, "Autre sujet");
+  assert.deepEqual(sent(), [{ text: "Autre sujet", new: true }]);
+  assert.deepEqual(titles(findAll), ["lot-b", "lot-a"]);
+  assert.deepEqual(marked(findAll), ["lot-b"]);
+});
+
+test("635:C1 a picked conversation is the one written to, by its name", async () => {
+  session("s2", "");
+  const { find, findAll } = await shown(() => talk({ conversations: [conv("assignment:2", "lot-b", "s2"), conv("assignment:1", "lot-a", "s1")] }));
+  await click(rows(findAll)[1]!.querySelector("[data-test=board-talk-pick]"));
+  await write(find, "Ici");
+  assert.deepEqual(sent(), [{ text: "Ici", conversation: "lot-a" }]);
+});
+
+test("635:C3 the conversation from before is in the list, chosen, and its session is the one read", async () => {
+  const { findAll } = await shown(() => talk());
+  assert.deepEqual([titles(findAll), marked(findAll)], [["talk-flux-satie"], ["talk-flux-satie"]]);
+  assert.ok(gateway.to("GET /api/sessions/s1").length > 0);
+});
+
+test("635:C3 with no conversation there is no list", async () => {
+  const { find } = await shown(() => talk({ conversations: [] }));
+  assert.equal(find("[data-test=board-talks]"), null);
+});
+
+test("635:C4 closing the one read takes its row away and shows the next; « Archivées » brings it back, read only, even with its name used again", async () => {
+  let conversations = [conv("assignment:2", "lot-b", "s2", { title: "Deux" }), conv("assignment:1", "lot-a", "s1", { title: "Une" })];
+  session("s2", "");
+  const { find, findAll } = await shown(() => talk({ conversations }));
+  gateway.on("POST /api/assignments/assignment%3A2/close", () => { conversations = [{ ...conversations[0]!, archived: true, outcome: "done" }, conversations[1]!]; return { ok: true }; });
+  await click(rows(findAll)[0]!.querySelector("[data-test=board-talk-done]"));
+  assert.deepEqual(gateway.to("POST /api/assignments/assignment%3A2/close").map((c) => c.body), [{ outcome: "done" }]);
+  assert.deepEqual([titles(findAll), marked(findAll)], [["Une"], ["Une"]]);
+  conversations = [conv("assignment:3", "lot-b", "s3", { title: "Trois" }), ...conversations];
+  session("s3", "");
+  const box = find("[data-test=board-talk-archived]") as HTMLInputElement;
+  box.checked = true;
+  box.dispatchEvent(new Event("change"));
+  await settle();
+  await click(rows(findAll).find((r) => r.textContent!.includes("Deux"))!.querySelector("[data-test=board-talk-pick]"));
+  assert.deepEqual(marked(findAll), ["Deux"]);
+  assert.match(find("[data-test=lot-talk-closed]")!.textContent!, /Conversation close, en lecture/);
+  assert.equal(find("[data-test=lot-talk-composer]"), null);
+  box.checked = false;
+  box.dispatchEvent(new Event("change"));
+  await settle();
+  assert.equal(find("[data-test=lot-talk-closed]"), null);
+  assert.ok(find("[data-test=lot-talk-composer]"));
+});
+
+test("635:C4 a refused closing is said, and the row stays", async () => {
+  const { find, findAll } = await shown(() => talk());
+  gateway.on("POST /api/assignments/assignment%3A1/close", () => { throw gateway.failure(409, "elle travaille", "WORKING"); });
+  await click(rows(findAll)[0]!.querySelector("[data-test=board-talk-dropped]"));
+  assert.match(find("[data-test=lot-talk-error]")!.textContent!, /elle travaille/);
+  assert.equal(rows(findAll).length, 1);
+});
+
+test("635:C5 a landed lot: the list is read, with neither « Nouvelle » nor closing, and Reopen stands where the field was", async () => {
+  session("s2", "");
+  const conversations = [conv("assignment:2", "lot-b", "s2"), conv("assignment:1", "lot-a", "s1")];
+  const { find, findAll } = await shown(() => talk({ conversations }), [{ name: "1.9.0", goal: "", state: "landed", cards: 0 }]);
+  assert.equal(rows(findAll).length, 2);
+  assert.equal(find("[data-test=board-talk-new]"), null);
+  assert.equal(find("[data-test=board-talk-done]"), null);
+  await click(rows(findAll)[1]!.querySelector("[data-test=board-talk-pick]"));
+  assert.ok(find("[data-test=lot-talk-reopen]"));
+  assert.equal(find("[data-test=lot-talk-composer]"), null);
 });

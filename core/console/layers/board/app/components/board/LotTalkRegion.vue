@@ -1,13 +1,20 @@
 <script setup lang="ts">
-// The conversation with a lot's steward, whole (ADR 0104 D3, card 598 T3): given a board and a lot name, it reads who is talked to (`useBoardLotTalk`: the post, the conversation, whether the lot landed, read from the board's lots) and says what the Director writes.
-// Three states, all read: a post declared (the conversation), no post (a notice that names `[lots] steward` and leads to the configuration), a lot landed (the conversation is read, the field gives way to Reopen).
+// The conversations with a lot's steward, whole (ADR 0104 D3, card 598 T3, card 635): given a board and a lot name, it reads who is talked to (`useBoardLotTalk`: the post, the conversations, whether the lot landed, read from the board's lots), lists them and says what the Director writes.
+// Three states, all read: a post declared (the list, once there is one, and the conversation chosen), no post (a notice that names `[lots] steward` and leads to the configuration), a lot landed (everything is read, the field gives way to Reopen).
 const props = defineProps<{ board: string; lot: string; autofocus?: boolean }>();
 const { t } = useI18n();
 const talk = useBoardLotTalk(() => props.board, () => props.lot);
+const unfolded = ref(true);
+const panel = useTemplateRef<HTMLElement>("panel");
+const begin = async () => {
+  talk.begin();
+  await nextTick();
+  panel.value?.querySelector("textarea")?.focus({ preventScroll: true });
+};
 </script>
 
 <template>
-  <section class="lot-talk" data-test="lot-talk" :aria-label="t('board.lotTalk.label')">
+  <section id="lot-talk" ref="panel" class="lot-talk" data-test="lot-talk" :aria-label="t('board.lotTalk.label')">
     <BaseNotice v-if="talk.unknown.value" tone="info" icon="i-lucide-package" data-test="lot-talk-unknown">{{ t('board.lotTalk.unknown', { name: lot }) }}</BaseNotice>
     <BaseEmpty v-else-if="!talk.loaded.value">{{ t('board.lotTalk.reading') }}</BaseEmpty>
     <div v-else-if="!talk.steward.value" class="lot-talk__nopost" data-test="lot-talk-nopost">
@@ -16,15 +23,25 @@ const talk = useBoardLotTalk(() => props.board, () => props.lot);
       <pre>{{ t('board.lotTalk.sample') }}</pre>
       <NuxtLink :to="boardConfigPath(board)">{{ t('board.lotTalk.configure') }}</NuxtLink>
     </div>
-    <SessionConversationRegion
-      v-else class="lot-talk__thread" :session="talk.session.value?.id ?? ''" :send="(text: string) => talk.tell(text)" :owner="`lot:${board}:${lot}`"
-      :composer="{ surface: 'steward', autofocus, dataTest: 'lot-talk-composer', label: t('board.lotTalk.say'), placeholder: t('board.lotTalk.write', { name: talk.stewardName.value }) }"
-    >
-      <p class="lot-talk__to" data-test="lot-talk-to">{{ t('board.talkWith.with') }} <b>{{ talk.stewardName.value }}</b></p>
-      <template #empty><BaseEmpty>{{ talk.landed.value ? t('board.lotTalk.nothing') : t('board.lotTalk.start') }}</BaseEmpty></template>
-      <template v-if="talk.landed.value" #field>
-        <p class="lot-talk__landed" data-test="lot-talk-landed">{{ t('board.lotTalk.landed') }} <button type="button" data-test="lot-talk-reopen" :disabled="talk.busy.value" @click="talk.reopen">{{ t('board.lotPage.reopen') }}</button></p>
-      </template>
-    </SessionConversationRegion>
+    <template v-else>
+      <BoardTalks
+        v-if="talk.conversations.value.length" v-model:archived="talk.archived.value" v-model:unfolded="unfolded" compact :locked="talk.landed.value"
+        :conversations="talk.conversations.value" :selected="talk.selected.value" :fresh="talk.fresh.value" :tally="talk.tally.value"
+        @pick="talk.pick" @begin="begin" @close="talk.close"
+      />
+      <BaseNotice v-if="talk.closing.failure.value" tone="bad" role="alert" data-test="lot-talk-error">{{ talk.closing.failure.value }}</BaseNotice>
+      <SessionConversationRegion
+        class="lot-talk__thread" :owner="`lot:${board}:${lot}`" :session="talk.session.value?.id ?? ''" :send="(text: string) => talk.tell(text)"
+        :composer="{ surface: 'steward', autofocus, dataTest: 'lot-talk-composer', label: t('board.lotTalk.say'), placeholder: t('board.lotTalk.write', { name: talk.stewardName.value }) }"
+      >
+        <template #empty>
+          <BaseEmpty>{{ talk.landed.value ? t('board.lotTalk.nothing') : talk.fresh.value && talk.conversations.value.length ? t('board.lotTalk.fresh') : t('board.lotTalk.start') }}</BaseEmpty>
+        </template>
+        <template v-if="talk.landed.value || talk.closed.value" #field>
+          <p v-if="talk.landed.value" class="lot-talk__landed" data-test="lot-talk-landed"><UIcon name="i-lucide-lock" class="icon-m" />{{ t('board.lotTalk.landed') }} <button type="button" data-test="lot-talk-reopen" :disabled="talk.busy.value" @click="talk.reopen">{{ t('board.lotPage.reopen') }}</button></p>
+          <p v-else class="lot-talk__landed" data-test="lot-talk-closed"><UIcon name="i-lucide-archive" class="icon-m" />{{ t('board.lotTalk.closed') }}</p>
+        </template>
+      </SessionConversationRegion>
+    </template>
   </section>
 </template>

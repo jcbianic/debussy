@@ -1,15 +1,24 @@
 <script setup lang="ts">
 // The cards of a lot by column, then by state (card 598): a list per column, never a second kanban. The domain grouped them; this draws them. A card that waits for the Director
 // and a delivered one are marked from what the read says (`awaited`, `outcome`); the sub-cards of a group sit under their parent, as the column's count counts them; an end
-// state gives its first cards and a link to the board's page of that state under the same lot. Presenter: it is given the columns, nothing read.
+// state gives its first cards and a link to the board's page of that state under the same lot. A card that arrived since the last read is marked, never at the first
+// (card 635). Presenter: it is given the columns, nothing read.
 import type { BoardCards } from "../../utils/boards";
 
 type Column = BoardCards["columns"][number];
 type Placed = Column["states"][number]["cards"][number];
 
-defineProps<{ board: string; lot: string; columns: readonly Column[]; failure: string; read: boolean }>();
+const props = defineProps<{ board: string; lot: string; columns: readonly Column[]; failure: string; read: boolean }>();
 const { t } = useI18n();
 const rank = (c: Placed) => t("board.line.rank", { rank: c.card.id });
+const ids = computed(() => props.columns.flatMap((c) => [...c.states.flatMap((s) => s.cards), ...c.groups.flatMap((g) => g.cards)]).map((p) => p.card.id));
+const arrived = ref(new Set<number>());
+let last: Set<number> | null = null;
+watch(() => [props.read, ids.value] as const, ([read, now]) => {
+  if (last && read) { const fresh = now.filter((id) => !last!.has(id)); if (fresh.length) arrived.value = new Set(fresh); }
+  last = read ? new Set(now) : null;
+}, { immediate: true });
+const mark = (p: Placed) => (arrived.value.has(p.card.id) ? "" : undefined);
 </script>
 
 <template>
@@ -24,7 +33,7 @@ const rank = (c: Placed) => t("board.line.rank", { rank: c.card.id });
           <h4>{{ s.label }} <span class="num">{{ s.total }}</span></h4>
           <ul>
             <li v-for="p in s.cards" :key="p.card.id">
-              <NuxtLink :to="cardPath(p.card)" class="board-lotcards__card" data-test="lot-card">
+              <NuxtLink :to="cardPath(p.card)" class="board-lotcards__card" :data-new="mark(p)" data-test="lot-card">
                 <span class="num">{{ rank(p) }}</span><span class="board-lotcards__title">{{ p.card.title }}</span>
                 <BasePill v-if="p.awaited.length" tone="active">{{ t('board.lotPage.awaits') }}</BasePill>
                 <BasePill v-else-if="p.outcome" tone="ok" outline>{{ t('board.lotPage.delivered') }}</BasePill>
@@ -37,7 +46,7 @@ const rank = (c: Placed) => t("board.line.rank", { rank: c.card.id });
           <h4>{{ t('board.line.rank', { rank: g.parent }) }} <span class="num">{{ g.cards.length }}</span></h4>
           <ul>
             <li v-for="p in g.cards" :key="p.card.id">
-              <NuxtLink :to="cardPath(p.card)" class="board-lotcards__card" data-test="lot-card">
+              <NuxtLink :to="cardPath(p.card)" class="board-lotcards__card" :data-new="mark(p)" data-test="lot-card">
                 <span class="num">{{ rank(p) }}</span><span class="board-lotcards__title">{{ p.card.title }}</span>
                 <BasePill v-if="p.awaited.length" tone="active">{{ t('board.lotPage.awaits') }}</BasePill>
                 <BasePill v-else-if="p.outcome" tone="ok" outline>{{ t('board.lotPage.delivered') }}</BasePill>

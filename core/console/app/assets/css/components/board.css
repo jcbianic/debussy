@@ -1169,7 +1169,14 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lothead__title { flex: 1 1 auto; min-width: 0; margin: 0; font: 500 24px/1.15 var(--sk-font-display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .board-lothead__cards { color: var(--sk-ink3); font-size: 12.5px; }
 .board-lothead__acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.board-lothead__goal { max-width: 80ch; margin: 0; color: var(--sk-ink2); font-size: 14px; }
+.board-lothead__goal { max-width: 80ch; margin: 0; color: var(--sk-ink2); font-size: 14px; text-wrap: pretty; }
+.board-lothead__goal[data-new] { color: var(--sk-ink); border-radius: 4px; }
+/* what the steward just wrote (card 635): the goal, a card that arrived, lit once for two seconds */
+.board-lothead__was { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; color: var(--sk-ink3); font-size: 12px; }
+.board-lothead__was button { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.board-lothead__was p { flex: 0 0 100%; margin: 0; font-size: 13px; }
+.board-lothead [data-new], .board-lotcards [data-new] { animation: lot-new 2.4s cubic-bezier(.2, .8, .2, 1) 1; }
+@keyframes lot-new { 0%, 35% { background: var(--sk-band); box-shadow: 0 0 0 6px var(--sk-band); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 .board-lothead__edit { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
 .board-lothead__field { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--sk-accent); border-radius: 10px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; resize: vertical; }
 .board-lotcards { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -1191,15 +1198,48 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lots__name { color: inherit; text-decoration: none; }
 .board-lots__name:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* The conversation with a lot's steward (card 598, T3): beside the cards above 760 px, below them under it. */
-.lot-talk { display: flex; flex-direction: column; min-height: 320px; padding: 12px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
-.lot-talk__to { margin: 0 0 6px; color: var(--sk-ink3); font-size: 12px; }
+/* The conversations with a lot's steward (card 598 T3, card 635): beside the cards above 760 px, below them under it. */
+.lot-talk { display: flex; flex-direction: column; gap: 8px; min-height: 320px; padding: 12px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); }
 .lot-talk__thread { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.lot-talk .chat, .lot-talk .conversation__start { flex: 1; height: auto; min-height: 0; }
+.lot-talk .conversation__start { justify-content: space-between; }
+.lot-talk .conversation__start .empty { margin: 0; }
+.lot-talk .runnav { margin-bottom: 4px; }
+.lot-talk .runnav__bar { padding: 0; border: 0; background: none; box-shadow: none; }
+.lot-talk .runnav:has(.runnav__step:first-child:disabled):has(.runnav__step:nth-child(3):disabled) { display: none; }   /* one run: nothing to walk; « next » is the 3rd of the bar, not its last: the `end` slot follows it */
+.lot-talk .chat__footer { position: relative; padding: 8px 0 0; background: none; }
+.lot-talk .chat__label { background: var(--sk-docked); }
+.lot-talk .chat__scroll { padding-top: 0; }
+.lot-talk .chat__run { margin-top: 0; }
+.lot-talk .persona { gap: 8px; }
+.lot-talk .persona__face { width: 28px; height: 28px; font-size: 12px; }
 .lot-talk__nopost { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .lot-talk__nopost pre { margin: 0; padding: 8px 10px; border-radius: var(--sk-radius); background: var(--sk-sunk); font: 12px var(--sk-font-mono); }
-.lot-talk__landed { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border-top: 1px solid var(--sk-line); color: var(--sk-ink3); }
+.lot-talk__landed { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 0 0; color: var(--sk-ink3); font-size: 13px; }
+/* the panel holds in the screen: the lot's head and the field are seen together */
+@media (min-width: 761px) { .lot-talk { position: sticky; top: calc(var(--sk-dock-compact) + 12px); height: max(420px, calc(100dvh - 372px)); } }
+@media (max-width: 760px) { .lot-talk { height: calc(100dvh - var(--sk-dock-compact) - var(--sk-fab-clear) - 12px); min-height: 440px; } }
+.lot-talk:has(.lot-talk__nopost) { height: auto; min-height: 0; }
+/* the list: a row a conversation, three in sight */
+.lot-talk .board-talks { flex: none; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }
+.lot-talk .board-talks__head { flex-wrap: nowrap; justify-content: flex-start; gap: 6px; }
+.lot-talk .board-talks__archived { margin-left: auto; font-size: 12px; cursor: pointer; }
+.lot-talk .board-talks__archived input { margin: 0; accent-color: var(--sk-accent); }
+.lot-talk .board-talks__list { max-height: 6.9rem; gap: 2px; }
+.lot-talk .board-talks__row { align-items: center; flex: none; border-radius: 10px; }
+.lot-talk .board-talks__pick { flex-direction: row; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; }
+.lot-talk .board-talks__title { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; }
+.lot-talk .board-talks__row[aria-current] .board-talks__title { font-weight: 600; }
+.lot-talk .board-talks__facts { flex: none; flex-wrap: nowrap; }
+.lot-talk .board-talks__close { padding: 0 4px 0 0; gap: 0; }
+.board-talks__yours { display: inline-flex; color: var(--sk-human); }
+.board-talks__live { width: 9px; height: 9px; margin-right: 2px; border-radius: 50%; background: var(--sk-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 28%, transparent); }
+@media (max-width: 760px) { .lot-talk .board-talks__pick { min-height: 40px; } .lot-talk .board-talks__list { max-height: 8.4rem; } .lot-talk .board-talks__close button { padding: 11px 9px; } }
 .lot-page__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (min-width: 761px) { .lot-page__body { grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); } }
+/* narrow screen: the head's count leads to the conversations, under the cards */
+.board-lothead__talks { display: none; }
+@media (max-width: 760px) { .board-lothead__talks { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border: 1px solid var(--sk-line2); border-radius: 99px; color: inherit; text-decoration: none; } }
 
 /* BoardLaneHead: a lane's head in the board's cards, stuck to the left like a split band's lead (card 597) */
 .lane-head { position: sticky; left: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: fit-content; max-width: calc(100vw - 72px); min-height: 34px; padding: 4px 12px 4px 4px; border-bottom: 1px solid var(--sk-line); }
