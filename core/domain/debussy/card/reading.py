@@ -19,7 +19,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from debussy.agent import AgentPersona, Assignments, AssignmentView
 from debussy.artifact import Artifact, Artifacts
@@ -45,6 +45,8 @@ from debussy.card.views import (
     StateLineView,
     SubCardView,
     TurnsView,
+    UnblockedCard,
+    WaitedCard,
 )
 from debussy.cycle import (
     Blocker,
@@ -176,6 +178,22 @@ def _every_placed(on: CardsOnBoard) -> builtins.list[PlacedCard]:
         *(p for col in on.columns for g in col.groups for p in g.cards),
         *on.strays,
     ]
+
+
+def _waited(part: _Part, facts: Facts) -> list[WaitedCard]:
+    """The cards one of `part`'s waits for, each with its tone, from what was read of the board."""
+    found = []
+    for b in part.cycles.cards.waits(facts):
+        a = part.read.activity.get(b.number)
+        tone: Literal["director", "working", "blocked", "failed"] = "working"
+        if b.gone:
+            tone = "failed"
+        elif a is not None and d.waits_for_the_director(a.word, a.failure):
+            tone = "director"
+        elif a is not None and a.word == "blocked":
+            tone = "blocked"
+        found.append(WaitedCard(id=b.number, state=b.at, tone=tone))
+    return found
 
 
 def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:
@@ -576,7 +594,8 @@ class Reading:
                 total_of[alone] = self._store.counted(board=alone, query=query, ids=only)
         drawn = self._splits_to_draw(boards, cycles, found, ended if not live else {}, query, only)
         every = {b: None if query or only is not None else [c for c in found[b] if c.state not in ended[b]] for b in boards}
-        reads = self.activities([_Slice(b, cycles[b], [*found[b], *drawn[b].beyond], every[b]) for b in boards], whole=True)
+        read_too = self._blockers_beyond(found, drawn)
+        reads = self.activities([_Slice(b, cycles[b], [*found[b], *drawn[b].beyond, *read_too[b]], every[b]) for b in boards], whole=True)
         parts = [_Part(b, cycles[b], found[b], r) for b, r in zip(boards, reads, strict=True)]
         placed = self._placed(parts, receipts, {} if live else self._follows(parts))
         shown: dict[str, CardsOnBoard] = {}
@@ -594,6 +613,18 @@ class Reading:
                 tally.get(b, (0, 0))[1],
             )
         return shown, failed
+
+    def _blockers_beyond(
+        self, found: Mapping[str, Sequence[CardEntry]], drawn: Mapping[str, _Drawn]
+    ) -> dict[str, builtins.list[CardEntry]]:
+        """By board, the cards that block those `found` and are not read with them (a search, a filter or the page's cut leaves them
+        out), not archived: their tone needs what they are doing."""
+        held = {b: {c.id for c in (*found[b], *drawn[b].beyond)} for b in found}
+        with self._lock:
+            links = self._store.blockers_of(c.id for cs in found.values() for c in cs)
+            missing = {n for ns in links.values() for n, _, archived in ns if not archived} - set().union(*held.values())
+            cards = self._store.cards(sorted(missing)) if missing else {}
+        return {b: [c for c in cards.values() if c.board == b] for b in found}
 
     def _on_board(
         self,
@@ -805,6 +836,7 @@ class Reading:
         )
         personas = self.personas(e.actor for c, p in everyone for e in p.read.weighed[d.owner(c.id)] if e.id in asking)
         answered = self._receipts(parts, now) if receipts else {}
+        freed = self._freed(parts)
         found = [c for c, _ in everyone]
         boards, learned, where = self.board_names(p.board for p in parts), self.learned(found), self.asked(found)
         return {
@@ -819,9 +851,31 @@ class Reading:
                 outcome=p.cycles.cards.outcome(c.state),
                 out=self._out(c, p.cycles, measured.get(d.owner(c.id)), p.read.activity[c.id].cost_usd, now, ends),
                 follows=(follows or {}).get(c.id, []),
+                blockers=_waited(p, p.read.facts[c.id]),
+                unblocks=freed.get(c.id, []),
             )
             for c, p in everyone
         }
+
+    def _freed(self, parts: Sequence[_Part]) -> dict[int, builtins.list[UnblockedCard]]:
+        """Of each card found that awaits a verdict, the cards it blocks that the verdict frees: the links of all of them in one read,
+        and the blockers of the cards they block in another."""
+        judged = {c.id: p for p in parts for c in p.found if p.read.awaited[c.id]}
+        with self._lock:
+            downstream = self._store.blocked_by(judged)
+            if not downstream:
+                return {}
+            theirs = self._store.blockers_of(n for ds in downstream.values() for n, _, _ in ds)
+        found: dict[int, builtins.list[UnblockedCard]] = {}
+        for card, ds in downstream.items():
+            p = judged[card]
+            rules = p.cycles.cards
+            for n, state, type in ds:
+                other = Facts(state=state, type=type, blockers=rules.blockers(theirs[n]))
+                still = None if rules.outcome(state) else rules.unblocks(p.read.facts[card], other, card)
+                if still is not None:
+                    found.setdefault(card, []).append(UnblockedCard(id=n, still=[*still]))
+        return found
 
     def _out(self, c: CardEntry, cycles: Cycles, measured: Entry | None, cost: float, now: str, ends: Mapping[int, str | None]) -> int:
         """How many figures of `c` are out of their range: the page's count (`CardDetail.signal`), the tile's and the list's, one rule.

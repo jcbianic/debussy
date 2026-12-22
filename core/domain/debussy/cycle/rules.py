@@ -381,6 +381,14 @@ class CycleRules:
         """The cards that block it and will not arrive (`judge.Cycle.lost`)."""
         return self._cycle.lost(facts)
 
+    def waits(self, facts: d.Facts) -> tuple[d.Blocker, ...]:
+        """The cards it waits for (`judge.Cycle.waits`)."""
+        return self._cycle.waits(facts)
+
+    def unblocks(self, facts: d.Facts, other: d.Facts, card: int) -> tuple[int, ...] | None:
+        """What the verdict `card` awaits frees of a card it blocks (`judge.Cycle.unblocks`)."""
+        return self._cycle.unblocks(facts, other, card)
+
     def blockers(self, cards: Sequence[tuple[int, str, bool]]) -> tuple[d.Blocker, ...]:
         """The cards that block a card as their board reads them, from each one's number, state and whether it is archived."""
         return self._cycle.blockers(cards)

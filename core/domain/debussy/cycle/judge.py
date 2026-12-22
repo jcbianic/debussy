@@ -470,6 +470,46 @@ class Cycle:
         asked = {c.state for g in self.gates(f) for c in g.state.when if isinstance(c, Blocked)}
         return tuple(b.number for b in f.blockers if b.gone and asked.difference(b.reached))
 
+    def waits(self, f: Facts) -> tuple[Blocker, ...]:
+        """The cards that block it and are short of what a state ahead on its path asks of them: what a screen says it waits for (card
+        641). Every later state counts, not only those one step away."""
+        asked = self._blocking(f)
+        return tuple(b for b in f.blockers if asked.difference(b.reached))
+
+    def _frees(self, f: Facts) -> frozenset[str]:
+        """The states the card reaches on the verdicts it awaits alone, in the board's order: from the gate that asks one, up to the
+        next gate of its path that asks another verdict (card 641). So a framing's Go frees nothing a validation still keeps."""
+        t = self.type_of(f)
+        ids = [s.id for s in self.states]
+        verdicts = self.verdicts(t)
+        found: set[str] = set()
+        for x in self.awaited(f):
+            gates = [
+                ids.index(v.state) for v in verdicts if v.decision == x.id and f.state in ids and ids.index(v.state) > ids.index(f.state)
+            ]
+            if not gates:
+                continue
+            gate = min(gates)
+            later = [ids.index(v.state) for v in verdicts if v.decision != x.id and not v.same_as and ids.index(v.state) > gate]
+            found.update(ids[gate : min(later, default=len(ids))])
+        return frozenset(found)
+
+    def unblocks(self, f: Facts, other: Facts, card: int) -> tuple[int, ...] | None:
+        """What the verdict awaited by the card `card` (facts `f`) does to `other`, a card it blocks: None when it frees nothing of it,
+        else the other cards `other` still waits for."""
+        asked = self._blocking(other)
+        mine = next((b for b in other.blockers if b.number == card), None)
+        if mine is None or mine.gone or not (short := asked.difference(mine.reached)) or not short <= self._frees(f):
+            return None
+        return tuple(b.number for b in self.waits(other) if b.number != card)
+
+    def _blocking(self, f: Facts) -> set[str]:
+        """The states the `blockers` conditions ahead of the card on its path ask of the cards that block it."""
+        t = self.type_of(f)
+        ids = [s.id for s in self.states]
+        after = self.states[ids.index(f.state) + 1 :] if f.state in ids else ()
+        return {c.state for s in after if self.on_path(t, s.id) for c in s.when if isinstance(c, Blocked)}
+
     def entry(self, state: str) -> tuple[Need, ...]:
         """What it takes to enter `state`, one `Need` per condition, in the file's words and without a card (none for an unknown
         state or one with no condition). The hand is `_hand`'s, the one rule `_hold` refines for a card."""

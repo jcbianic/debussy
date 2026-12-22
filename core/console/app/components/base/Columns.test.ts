@@ -13,7 +13,7 @@ const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled:
 const placed = (id: number, at: string, awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   held: [],
   card: { tuning: null, pull: "", pull_url: "", id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", board_name: "Flux", brief: "", brief_files: [], learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", requester: "director", director: "", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
-  activity: { ...quiet, ...activity }, awaited, waiting: [], answered: [], outcome: "", out: 0, follows: [], title_provisional: false,
+  activity: { ...quiet, ...activity }, awaited, waiting: [], answered: [], outcome: "", out: 0, follows: [], blockers: [], unblocks: [], title_provisional: false,
 });
 const COLUMNS: CardColumn[] = [
   { id: "todo", label: "À faire", count: 1, groups: [], drain: true, states: [

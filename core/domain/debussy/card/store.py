@@ -426,6 +426,18 @@ class CardStore:
             found.setdefault(int(r[0]), []).append((int(r[1]), str(r[2]), bool(r[3])))
         return found
 
+    def blocked_by(self, blockers: Iterable[int]) -> dict[int, list[tuple[int, str, str]]]:
+        """Of each of `blockers`, the cards not archived it blocks, in order, each with its state and its type (a card that blocks none
+        is left out)."""
+        sql = (
+            "SELECT b.blocker, c.id, c.state, c.type FROM card_block b JOIN cards c ON c.id = b.card AND c.archived_at IS NULL"
+            " WHERE b.blocker IN (SELECT value FROM json_each(?)) ORDER BY c.id"
+        )
+        found: dict[int, list[tuple[int, str, str]]] = {}
+        for r in self._db.execute(sql, (json.dumps(list(blockers)),)):
+            found.setdefault(int(r[0]), []).append((int(r[1]), str(r[2]), str(r[3])))
+        return found
+
     def sub_cards(self, parent: int) -> list[int]:
         """The numbers of the cards born of `parent`'s split, archived ones too, in order."""
         return [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE parent != 0 AND parent=? ORDER BY id", (parent,))]

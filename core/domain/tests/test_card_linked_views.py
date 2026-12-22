@@ -1,0 +1,154 @@
+"""What the screens read of linked cards (card 641): a card's blockers with their tone, and what a verdict frees. Through `Cards`, on an
+in-memory ledger."""
+
+import pytest
+
+from conftest import seen_of
+from debussy.card import Change, Decide, NewCard
+from debussy.kernel.caller import DIRECTOR
+
+BOARD = """
+[board]
+name = "Attente"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "proof"
+label = "La preuve"
+
+[[types.decisions]]
+id = "framing"
+label = "Cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["proof"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "plan"
+label = "Plan"
+when = [{ decision = "framing" }, { blockers = "integrated" }]
+
+[[states]]
+id = "integrated"
+label = "Intégrée"
+when = { decision = "validation" }
+
+[[states]]
+id = "done"
+end = "success"
+
+[[states]]
+id = "closed"
+end = "failure"
+"""
+
+
+@pytest.fixture
+def cards(world, tmp_path):
+    world.define("attente", BOARD)
+    world.tmp = tmp_path
+    return world
+
+
+def new(w, *blocked_by):
+    return w.cards.create(NewCard(title="Une carte", board="attente", blocked_by=list(blocked_by))).id
+
+
+def deposit(w, card, artifact):
+    f = w.tmp / f"{artifact}-{card}.md"
+    f.write_text(artifact)
+    w.cards.deposits.deposit(str(card), artifact, [f], DIRECTOR)
+
+
+def move(w, card, state):
+    w.cards.set(str(card), Change.to_state(state), DIRECTOR)
+
+
+def go(w, card):
+    deposit(w, card, "framing")
+    w.cards.write(str(card), Decide(decision="framing", option="go", note="", seen=seen_of(w.cards, card)), DIRECTOR)
+
+
+def placed(w, card):
+    on = w.cards.reads.on_board("attente")
+    return next(p for c in on.columns for s in c.states for p in s.cards if p.card.id == card)
+
+
+def tones(w, card):
+    return [(b.id, b.state, b.tone) for b in placed(w, card).blockers]
+
+
+@pytest.mark.proves("641:C9")
+def test_a_card_on_its_board_names_the_cards_it_waits_for_each_with_its_tone(cards):
+    to_judge, working = new(cards), new(cards)
+    waiting = new(cards, working)
+    closed, arrived = new(cards), new(cards)
+    deposit(cards, to_judge, "framing")
+    late = new(cards, to_judge, working, waiting, closed, arrived)
+    go(cards, waiting)
+    for _ in range(2):  # its run, then the one its Go wakes: the handler rests, nothing else to do but wait
+        cards.agent.finish(cards.sessions.get(f"card-{waiting}").runs[-1].id)
+        cards.sessions.sweep()
+    move(cards, closed, "closed")
+    move(cards, arrived, "done")
+    assert tones(cards, late) == [
+        (to_judge, "framing", "director"),
+        (working, "framing", "working"),
+        (waiting, "framing", "blocked"),
+        (closed, "closed", "failed"),
+    ]
+    assert tones(cards, to_judge) == []
+
+
+@pytest.mark.proves("641:C9")
+def test_a_filtered_board_still_says_the_tone_of_a_blocker_it_does_not_show(cards):
+    a = new(cards)
+    late = new(cards, a)
+    deposit(cards, a, "framing")
+    on = cards.cards.reads.on_board("attente", only=[late])
+    assert [(b.id, b.tone) for c in on.columns for s in c.states for p in s.cards for b in p.blockers] == [(a, "director")]
+
+
+def validated(w, card):
+    """The card built and its proof deposited: it awaits its validation."""
+    move(w, card, "plan")
+    deposit(w, card, "proof")
+
+
+@pytest.mark.proves("641:C9")
+def test_a_verdict_frees_the_cards_that_wait_for_it_alone_and_the_one_that_frees_the_most_comes_first(cards):
+    one, two = new(cards), new(cards)
+    for c in (one, two):
+        go(cards, c)
+        validated(cards, c)
+    x, y, z = new(cards, one), new(cards, two), new(cards, two)
+    both = new(cards, one, two)
+    assert [(u.id, u.still) for u in placed(cards, two).unblocks] == [(y, []), (z, []), (both, [one])]
+    assert [(u.id, u.still) for u in placed(cards, one).unblocks] == [(x, []), (both, [two])]
+    awaiting = [a for a in cards.cards.reads.awaiting().cards if a.word == "awaits"]
+    assert [(a.card.id, [u.id for u in a.unblocks]) for a in awaiting] == [(two, [y, z, both]), (one, [x, both])]
+    assert cards.cards.reads.awaiting().boards["attente"].verdict == one
+
+
+@pytest.mark.proves("641:C9")
+def test_a_framing_s_go_frees_nothing(cards):
+    a = new(cards)
+    late = new(cards, a)
+    deposit(cards, a, "framing")
+    assert placed(cards, a).awaited and placed(cards, a).unblocks == []
+    assert placed(cards, late).unblocks == []

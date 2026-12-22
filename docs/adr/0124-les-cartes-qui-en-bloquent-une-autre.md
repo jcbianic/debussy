@@ -30,7 +30,8 @@ que ses amonts n'est pas « à l'arrêt ».
 **D5. Deux cartes liées se parlent** (T3), par `card tell`, dans les deux sens, sans autre verbe (amendement des ADR 0047 et 0109).
 
 **D6. La console dit qui attend qui** (T4) : la tuile, la page de la carte (avec la croix qui retire un lien) et les verdicts attendus, où
-seule la « Validation » dit ce qu'elle débloque.
+seule la « Validation » dit ce qu'elle débloque. La brique le calcule : un verdict libère les états qui vont de sa gate au verdict
+suivant du parcours ; les verdicts attendus sont rangés par le nombre de cartes libérées, puis par ancienneté.
 
 ## Écarté
 

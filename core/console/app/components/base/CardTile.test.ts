@@ -25,6 +25,8 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   outcome: "",
   out: 0,
   follows: [],
+  blockers: [],
+  unblocks: [],
   title_provisional: false,
   ...more,
 });
