@@ -3,7 +3,7 @@ import type { CardDetail } from "../../utils/cards";
 
 defineProps<{ gates: CardDetail["gates"] }>();
 const { t } = useI18n();
-const who = computed(() => ({ handler: t("card.gates.who.handler"), children: t("card.gates.who.children"), director: t("card.gates.who.director") }));
+const who = computed(() => ({ handler: t("card.gates.who.handler"), children: t("card.gates.who.children"), blockers: t("card.gates.who.blockers"), director: t("card.gates.who.director") }));
 </script>
 
 <template>

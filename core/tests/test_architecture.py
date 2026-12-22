@@ -699,8 +699,8 @@ INTERFACE = {
         5,
     ),
     "cycle": (
-        58,
-        99,
+        60,  # card 641: `Blocked` and `Blocker`, the `blockers` condition a board's grammar builds and a card's facts carry
+        101,  # card 641: `blockers`, what a card's linked cards are to its board (`Cycle`, `CycleRules`)
     ),
     "timing": (6, 0),
     "library": (
@@ -736,7 +736,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 105,
-    "cli/tests/test_card_cli.py": 2240,  # card 641: `card block`, its refusals by exit code; `create --blocked-by` and both ends on `show`
+    "cli/tests/test_card_cli.py": 2252,  # card 641: `card block`, its refusals by exit code; `create --blocked-by`, both ends and the gate on `show`
     "cli/tests/test_card_clone_cli.py": 166,
     "cli/tests/test_card_recap_cli.py": 49,
     "cli/tests/test_card_recipe_cli.py": 109,

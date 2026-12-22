@@ -340,6 +340,7 @@
   "bf_f1": "<code>{ artifact = \"pr\" }</code>~: un artefact de ce type a été déposé.",
   "bf_f2": "<code>{ decision = \"verdict\" }</code>~: votre dernière réponse est verte et vient après le dernier dépôt de ce qu’elle juge. La carte vous attend dans l’état d’avant, à un <b>point de décision</b>.",
   "bf_f4": "<code>{ children = \"ended\" }</code>~: chaque sous-carte a atteint un état de fin.",
+  "bf_f6": "<code>{ blockers = \"done\" }</code>~: les bloquantes arrivées.",
   "bf_f5": "<code>{ tested = true }</code>~: chaque étape <code>[[test]]</code> du board est passée sur le code de la carte depuis son entrée dans son état.",
   "bf_r1": "Pour lire la pull request avant sa fusion, faites trois modifications.",
   "bf_r_where": "les trois modifications",

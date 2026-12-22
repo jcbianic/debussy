@@ -2238,3 +2238,15 @@ def test_lot_unknown_is_exit_2_and_landed_is_exit_3(world, cli):
     cli("board", "lot", "--id", "self", "--name", "1.8.0", "--landed")
     assert cli("card", "lot", "--id", "1", "--to", "9.9.9").exit_code == 2
     assert cli("card", "lot", "--id", "1", "--to", "1.8.0").exit_code == 3
+
+
+@pytest.mark.proves("641:C4")
+def test_show_names_the_card_that_holds_a_gate(world, cli):
+    world.define(
+        "attente",
+        '[board]\nname = "A"\n[[types]]\nid = "c"\n[[states]]\nid = "todo"\n'
+        '[[states]]\nid = "plan"\nwhen = { blockers = "done" }\n[[states]]\nid = "done"\nend = "success"\n',
+    )
+    cli("card", "create", "--title", "Amont", "--board", "attente")
+    cli("card", "create", "--title", "Aval", "--board", "attente", "--blocked-by", "1")
+    assert "gate plan « plan »: held by other cards: attend 1 (todo)" in cli("card", "show", "--id", "2").output
