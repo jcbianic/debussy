@@ -24,7 +24,6 @@ test("a text of a file's form, once its source is read, is drawn with its margin
   const { find, findAll, emitted } = await stage(FRAMING, 2, { texts: { 5: "# Titre\n\nLe but" }, sources: { 5: { lines: ["# Titre", "", "Le but"] } }, review: { items: [{ artifact: 5, type: "framing", version: 2, line: 3, text: "Préciser", quote: "Le but" }], numbers: [1] } });
   assert.equal(findAll("[data-test=source-add]").length, 0);
   assert.equal(findAll("[data-test=source-n]").length, 0);
-  assert.match(find("[data-test=source-hint]")!.textContent!, /Sélectionnez/, "the page says how to comment");
   assert.equal(find("[data-test=source-tag]")!.textContent, "1", "a pending comment is at the rail: the text keeps its number");
   const title = findAll("[data-view=formatted] [data-test=source-row]")[0]!;
   await select(textIn(title, "Titre"), 0, textIn(title, "Titre"), 5);
@@ -143,11 +142,40 @@ test("500:C2 the slot's quote buffers a comment on the whole of the version's de
 });
 
 test("a text's caption waits for the text: drawn under its « … », it would be pushed off the screen once read", async () => {
+  const txt = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, name: "notes.txt" }] }] };
   for (const texts of [{}, { 5: "…" }] as Record<number, string>[]) {
-    const { find, unmount } = await stage(FRAMING, 2, { texts });
+    const { find, unmount } = await stage(txt, 2, { texts });
     assert.ok(find("figcaption") === null, JSON.stringify(texts));
     unmount();
   }
-  assert.ok((await stage(FRAMING, 2, { texts: { 5: "# Titre" } })).find("figcaption a"));
-  assert.ok((await stage(FRAMING, 2, { sources: { 5: { lines: ["# Titre"] } } })).find("figcaption a"));
+  assert.ok((await stage(txt, 2, { texts: { 5: "# Titre" } })).find("figcaption a"));
+  assert.ok((await stage(txt, 2, { sources: { 5: { lines: ["# Titre"] } } })).find("figcaption a"));
+});
+
+test("627 a formatted markdown alone says its name nowhere: ⓘ has it", async () => {
+  for (const more of [{ texts: { 5: "# Titre" } }, { sources: { 5: { lines: ["# Titre"] } } }]) {
+    const { find, unmount } = await stage(FRAMING, 2, more);
+    assert.ok(find("figcaption") === null, Object.keys(more)[0]);
+    unmount();
+  }
+  assert.ok((await stage(FRAMING, 2, { sources: { 5: { lines: ["# Titre"] } }, view: "source" })).find("figcaption a"), "Source keeps its link");
+});
+
+test("627 of several markdown files each is named once, above its sheet", async () => {
+  const d = FRAMING.versions[1]!.deposits[0]!;
+  const two = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [d, { ...d, id: 7, name: "annexe.md" }] }] };
+  const { findAll } = await stage(two, 2, { sources: { 5: { lines: ["# Un"] }, 7: { lines: ["# Deux"] } } });
+  assert.deepEqual(findAll("figcaption a").map((a) => a.textContent), ["cadrage.md", "annexe.md"]);
+  assert.ok(findAll("figure").every((f) => f.firstElementChild!.tagName === "FIGCAPTION"));
+  assert.equal(findAll(".source__name").length, 0);
+});
+
+test("627 a formatted markdown is one sheet, read line by line or before", async () => {
+  for (const more of [{ texts: { 5: "# Titre" } }, { sources: { 5: { lines: ["# Titre"] } } }]) {
+    const { find, findAll, unmount } = await stage(FRAMING, 2, more);
+    assert.equal(findAll(".card-sheet").length, 1, Object.keys(more)[0]);
+    assert.ok(find(".card-sheet h3, .card-sheet h1, .card-sheet h2"));
+    unmount();
+  }
+  assert.equal((await stage(FRAMING, 2, { sources: { 5: { lines: ["# Titre"] } }, view: "source" })).find(".card-sheet"), null);
 });

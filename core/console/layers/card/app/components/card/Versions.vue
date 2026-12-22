@@ -14,12 +14,9 @@ const pending = computed(() => cardFeedbackByVersion(props.review?.items ?? [], 
 const version = computed(() => props.shelf.versions.find((v) => v.n === current.value));
 const view = defineModel<CardTextView>("view", { default: "formatted" });
 const views = computed(() => (version.value ? cardViewsOf(version.value.deposits, props.shelf.form, props.sources ?? {}) ?? cardViewsOf(version.value.deposits, "", {}) : []) ?? []);
-const LABELS = computed(() => ({ formatted: t("card.artifactPage.formatted"), source: t("card.artifactPage.source"), changes: t("card.artifactPage.changes") }));
-const VIEWS = computed(() => views.value.map((id) => ({ id, label: LABELS.value[id] })));
 const revision = computed(() => version.value?.deposits.map((d) => props.sources?.[d.id]?.revision).find((r) => !!r));
 const chosen = computed(() => cardViewShown(view.value, views.value));
 const page = computed(() => cardArtifactHasPage(props.shelf) && !!version.value?.deposits.some((d) => !d.pruned));
-const state = computed(() => (version.value ? cardVersionState(props.shelf, version.value) : undefined));
 </script>
 
 <template>
@@ -37,22 +34,10 @@ const state = computed(() => (version.value ? cardVersionState(props.shelf, vers
       <CardVersionRow :shelf="shelf" :shown="current" :fresh="fresh" :pending="pending" @show="(n) => emit('show', n)">
         <template #aside>
           <div class="card-version-meta" data-test="card-version-meta">
-            <span v-if="current !== latest" class="card-version-old" data-test="card-version-old">
-              {{ t("card.versions.olderShort") }} · <button type="button" class="card-version-old__latest" data-test="card-version-latest" @click="emit('show', latest)">{{ t("card.versions.latest") }}</button>
-            </span>
-            <span class="card-version-meta__by">{{ t("card.versions.by", { who: version.deposits[0]?.actor_name }) }}</span>
-            <BasePill v-if="version.decision" :tone="version.decision.green ? 'ok' : 'bad'" outline>{{ version.decision.text }}</BasePill>
-            <BasePill v-else-if="state === 'awaited'" tone="warn" outline>{{ t("card.versions.awaited") }}</BasePill>
-            <BaseSegmented v-if="views.length > 1" :model-value="chosen" :options="VIEWS" :label="t('card.versions.view')" @update:model-value="view = $event">
-              <template #option="o">
-                <template v-if="o.id === 'changes' && revision">{{ o.label }} <template v-if="revision.added + revision.removed"><span class="seg-add">+{{ revision.added }}</span> <span class="seg-del">−{{ revision.removed }}</span></template><template v-else>· {{ t("card.artifactPage.changesNone") }}</template></template>
-                <template v-else>{{ o.label }}</template>
-              </template>
-            </BaseSegmented>
+            <CardVersionTools v-model="view" :shelf="shelf" :version="version" :card="card" :views="views" :revision="revision" @latest="emit('show', latest)" />
             <UButton
-              v-if="page" :to="cardArtifactPath({ id: card }, shelf.type, version.n)" size="xs" color="neutral" variant="outline" icon="i-lucide-maximize" :aria-label="t('card.versions.open')" :title="t('card.versions.open')"
-              :data-test="`card-version-open-${version.n}`"
-            ><span class="card-version-meta__label">{{ t("card.versions.open") }}</span></UButton>
+              v-if="page" :to="cardArtifactPath({ id: card }, shelf.type, version.n)" size="xs" color="neutral" variant="outline" icon="i-lucide-maximize" class="card-ico-btn" :aria-label="t('card.versions.open')" :title="t('card.versions.open')"
+              :data-test="`card-version-open-${version.n}`" />
           </div>
         </template>
       </CardVersionRow>

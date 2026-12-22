@@ -620,7 +620,7 @@ test("the fresh versions are given to the open type", async () => {
   const framing = answered({ awaited: [] });
   const { find } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, fresh: [2], reading: { texts: {} } }));
   assert.match(find("[data-test=card-version-tab-2]")!.textContent!, /nouvelle/);
-  assert.ok(find("[data-test=card-version-old]"));
+  assert.ok(find("[data-test=artifact-older]"));
 });
 
 const dagProps = (more = {}) => props({ detail: detail({ groups: [{ label: "Cadrage", types: [DAG] }] }), tab: "plan", ...more });
@@ -842,9 +842,9 @@ test("459 css: in focus a note and a questionnaire keep a reading measure of 76 
 });
 
 test("572:C1 css: the Formatted sheet is 72rem and starts at the page's left edge: no auto margin, the free space goes to the threads' side", () => {
-  const rules = cardCss.split("}").map((r) => r.trim()).filter((r) => r.split("{")[0]!.includes(".source[data-view=\"formatted\"]"));
+  const rules = cardCss.split("}").map((r) => r.trim()).filter((r) => r.split("{")[0]!.includes(".page[data-focus] .card-sheet"));
   assert.match(rules.join(""), /width: min\(100%, 72rem\)/);
-  assert.doesNotMatch(rules.join(""), /margin-inline/, "in no rule, shared or alone");
+  assert.doesNotMatch(rules.join(""), /margin-inline: auto/, "in no rule, shared or alone");
 });
 
 test("523:C1 css: the bar and the panel are one column, the bar as tall as it is and the panel taking the rest; the page scrolls once (the panel), the rail beside it", () => {

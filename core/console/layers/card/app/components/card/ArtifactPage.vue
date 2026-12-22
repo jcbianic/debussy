@@ -10,7 +10,7 @@ import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
 const props = defineProps<{
-  shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
+  shelf: CardShelf; version?: CardVersion; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
   read?: CardSource | null; review?: CardReview; who?: Voice;
 }>();
@@ -34,7 +34,6 @@ const viewing = ref(0);
 const images = computed(() => props.version?.deposits.filter((d) => cardArtifactIsImage(d) && !d.pruned) ?? []);
 const files = computed(() => props.version?.deposits.map((d) => ({ id: String(d.id), label: d.name })) ?? []);
 const several = computed(() => (props.version?.deposits.length ?? 0) > 1 && !whole.value);
-const tools = computed(() => several.value || views.value.length > 1 || !props.latest || !!props.version?.decision);
 const dag = computed(() => (props.shelf.form === "dag" ? props.version?.deposits.at(-1) : undefined));
 const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "…" : ""));
 const target = computed(() => (props.deposit && cardArtifactIsImage(props.deposit) ? images.value[viewing.value] : props.deposit));
@@ -54,16 +53,12 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
     <BaseNotice v-else-if="shelf.form === 'link'" icon="i-lucide-link" data-test="artifact-nolink">{{ t("card.artifactPage.noLink") }}</BaseNotice>
     <template v-else>
       <CardArtifactRecipe v-if="deposit?.recipe" :recipe-label="deposit.recipe_label" :job="deposit.job" :commit="deposit.commit" />
-      <div v-if="tools" class="card-artifact__tools" data-test="artifact-tools">
+      <div class="card-artifact__tools" data-test="artifact-tools">
         <div v-if="several" class="card-artifact__files" data-test="artifact-files">
           <BaseSegmented :model-value="String(deposit?.id)" :options="files" :label="t('card.artifactPage.files')" @update:model-value="emit('file', Number($event))" />
         </div>
         <div class="card-artifact__aside">
-          <span v-if="!latest" class="card-version-old" data-test="artifact-older">
-            {{ t("card.versions.olderShort") }} · <button type="button" class="card-version-old__latest" data-test="artifact-latest" @click="emit('latest')">{{ t("card.versions.latest") }}</button>
-          </span>
-          <BasePill v-if="version.decision" :tone="version.decision.green ? 'ok' : 'bad'" outline data-test="artifact-decision">{{ version.decision.text }}</BasePill>
-          <CardArtifactViews v-if="views.length > 1" v-model="view" :shelf="shelf" :deposit="deposit" :read="read" />
+          <CardVersionTools v-model="view" :shelf="shelf" :version="version" :card="card" :deposit="deposit" :views="views" :revision="read?.revision" @latest="emit('latest')" />
         </div>
       </div>
       <BaseClamp v-if="version.decision?.note"><blockquote class="card-line__note">{{ version.decision.note }}</blockquote></BaseClamp>
@@ -99,7 +94,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         <CardArtifactSource v-if="read && (shown !== 'formatted' || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="read.lines" :queued="review?.items" :review="review" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :revision="shown === 'changes' ? read.revision : undefined" :version="version?.n" :who="who" @formatted="view = 'formatted'"
           @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" @discard="(i) => emit('discardFeedback', i)"
         />
-        <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :text="text" outlined page class="card-doc card-doc--md" />
+        <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :text="text" outlined page class="card-doc card-doc--md card-sheet" />
         <BaseCode v-else class="card-doc" :text="text" :of="deposit.name" />
       </template>
       <BaseNotice v-else icon="i-lucide-info" data-test="artifact-other">{{ t("card.artifactPage.other") }}</BaseNotice>

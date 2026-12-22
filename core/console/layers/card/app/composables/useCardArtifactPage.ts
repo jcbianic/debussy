@@ -18,7 +18,6 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   };
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === type.value));
   const version = computed(() => shelf.value?.versions.find((v) => v.n === n.value));
-  const latest = computed(() => !!version.value && version.value.n === shelf.value?.versions.at(-1)?.n);
   const deposit = computed(() => {
     const f = Number(route.query.f);
     return version.value?.deposits.find((d) => d.id === f) ?? version.value?.deposits[0];
@@ -55,5 +54,5 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const talking = ref(false);
   const authorArchived = ref(false);
   const authorPrefill = computed(() => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name, tongue.value) : ""));
-  return { full, zoning, view, outline, outlineCounts, read: sourced.source, feedback, talking, authorArchived, authorPrefill, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
+  return { full, zoning, view, outline, outlineCounts, read: sourced.source, feedback, talking, authorArchived, authorPrefill, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, deposit, select, texts, crumbs };
 }

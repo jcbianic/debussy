@@ -9,18 +9,16 @@ startEach(import.meta.url);
 
 const card = detail({ groups: [{ label: "Cadrage", types: [FRAMING, PR] }], board_name: "Le Flux" });
 
-test("the version asked for is read from its type's shelf; an older one says so; an unknown one is none", async () => {
+test("the version asked for is read from its type's shelf; an unknown one is none", async () => {
   gateway.on("GET /api/cards/1", card);
   gateway.on("GET /api/cards/1/artifacts/5", "# Cadrage v2");
   const n = ref(2);
   const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), n));
   await settle();
   assert.equal(result.version.value?.n, 2);
-  assert.equal(result.latest.value, true);
   assert.equal(result.deposit.value?.id, 5);
   assert.equal(result.texts.value[5], "# Cadrage v2");
   n.value = 1;
-  assert.equal(result.latest.value, false);
   n.value = 9;
   assert.equal(result.version.value, undefined);
   assert.equal(result.deposit.value, undefined);

@@ -102,7 +102,7 @@
 .page:has(.card-artifact) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
 .page:has(.card-artifact) .page-head { flex: none; }
 .page__main > .card-artifact { flex: 1; min-height: 0; }
-.page:has(.card-artifact) .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.page[data-focus]:has(.card-artifact) .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .card-artifact__tools { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; gap: 6px 12px; min-width: 0; }
 .card-artifact__files { flex: 1 1 240px; min-width: 0; overflow-x: auto; }
 .card-artifact__aside { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-width: 100%; margin-left: auto; color: var(--sk-ink2); font-size: 12.5px; white-space: nowrap; }
@@ -141,12 +141,10 @@
 .source__head { border-radius: var(--sk-radius) var(--sk-radius) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
 .source__name { color: var(--sk-ink); font-size: 12px; font-weight: 600; }
 .source__hint { margin-left: auto; color: var(--sk-ink3); font-size: 12px; }
-/* The Formatted view is a sheet to read, not a file in review: no frame, a quiet line for the head (the name in the interface's face), the same sheet as a
+/* The Formatted view is a sheet to read, not a file in review: no frame, no head, the same sheet as a
    note's page (`.card-doc--md.md--page`). Its right padding is the room of the ✓ ✗ 💬 of an item, which sit beside the column and take none of it. The Source and
    Changes views keep their frame. */
-.source[data-view="formatted"] { container-type: inline-size; padding: 28px;  border: 0; border-radius: 0; background: var(--sk-float); }
-.source[data-view="formatted"] .source__head { gap: 2px 12px; min-height: 44px; padding: 0 0 20px; border: 0; border-radius: 0; background: none; font-size: 12px; }
-.source[data-view="formatted"] .source__name.mono { font-family: var(--sk-font-ui); font-weight: 500; }
+.source[data-view="formatted"] { container-type: inline-size; padding: 24px 28px 28px; border: 0; border-radius: 0; background: none; }
 .source__table { overflow-x: auto; }
 .source__table--md { position: relative; margin-right: 68px; overflow: visible; font: 17px/1.68 var(--sk-font-read); }   /* the units' own margins carry the rhythm (a padding here would stop them merging); the measure of `ch` is the column's */
 .source__table--md .source__row { display: block; }
@@ -309,21 +307,24 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__table--md .source__row[data-pulse] { animation: source-pulse-trait 1.2s ease-out 1; }
 @keyframes source-pulse-trait { from { box-shadow: -11px 0 0 0 var(--sk-float), -20px 0 0 0 var(--sk-accent); } }
 /* The numbers of the pending items (before the text in the Formatted view): floated into the left margin, net width nil, so that they take no line and shorten none. */
-/* A pending item in the margin: its badge takes the tints of `.source__tag` (not its class: in the Formatted view that one floats at -32px); the one lit, with its passage, is ringed. */
+/* A pending item in the margin: its badge takes the tints of `.source__tag` (not its class: in the Formatted view that one floats at -27px); the one lit, with its passage, is ringed. */
 .card-thread__n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-tint-on); font: 600 11px/1 var(--sk-font-ui); }
 .card-thread__n[data-kind="conform"] { background: var(--sk-ok); }
 .card-thread__n[data-kind="adjust"] { background: var(--sk-bad); }
 .card-thread__n[data-kind="strike"] { background: var(--sk-strike); }
 .source__inset .card-thread[data-focus] { border-color: var(--sk-accent); }
+/* One border a thread (card 627): the inset has it, a rule parts its comments, and the ring of the comment pointed at passes to it. */
+.source__table--md .source__inset .card-thread { border: 0; border-radius: 0; background: none; }
+.source__table--md .source__inset > .card-notes { gap: 0; }
+.source__table--md .source__inset > .card-notes > * + * { border-top: 1px solid var(--sk-line); }
+.source__table--md > .source__inset:has(.card-thread[data-focus]) { border-color: var(--sk-accent); }
 .card-thread__struck { text-decoration: line-through; text-decoration-color: var(--sk-strike); color: var(--sk-strike); }
-.source__table--md .source__tag { float: left; margin: 2px 14px 0 -32px; }
-.source__table--md .source__tag + .source__tag { margin-left: -54px; margin-right: 36px; }
-.source__table--md .source__tag + .source__tag + .source__tag { margin-left: -76px; margin-right: 58px; }
-/* The threads (`.source__inset`) of the Formatted view are cards on the column, not bands: under the passage by default, in the margin from 940 px of sheet. In the margin each is level with its passage, `trackCardMarginNotes` writes its `top` and pushes it under the one before; the CSS alone places it under its line until then (its static position), so the server's render never moves text. */
-.source__table--md > .source__inset { max-width: var(--sk-col); margin: 4px 0 1em; padding: 10px 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); transition: border-color .12s, box-shadow .12s; }
+.source__table--md .source__tag { float: left; clear: left; margin: 2px 9px 0 -27px; }   /* in the sheet's padding, one under the other: beyond it the frame clips them */
+/* The threads (`.source__inset`) of the Formatted view are cards on the column, not bands: under the passage by default, in the margin from 988 px of sheet. In the margin each is level with its passage, `trackCardMarginNotes` writes its `top` and pushes it under the one before; the CSS alone places it under its line until then (its static position), so the server's render never moves text. */
+.source__table--md > .source__inset { max-width: var(--sk-col); margin: 4px 0 1em; padding: 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); transition: border-color .12s, box-shadow .12s; }
 .source__table--md > .source__row:hover + .source__inset, .source__table--md > .source__inset:hover { border-color: var(--sk-accent); box-shadow: 0 6px 18px -10px color-mix(in oklab, var(--sk-ink) 40%, transparent); }
 .source__table--md > .source__row:has(+ .source__inset:hover) { box-shadow: -11px 0 0 0 var(--sk-float), -16px 0 0 0 var(--sk-trait); }
-@container (min-width: 940px) {
+@container (min-width: 988px) {
   .source__table--md { margin-right: -20px; }
   .source__table--md > .source__inset { position: absolute; right: 0; left: calc(var(--sk-col) + 136px); min-width: 14rem; max-width: none; margin: 0; }
 }
@@ -339,12 +340,32 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__inset[data-docked] .card-thread__text { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); }
 .source__inset[data-hidden] { visibility: hidden; }
 
-.source__margin-bar { overflow-anchor: none; --sk-col: var(--sk-read-col); position: sticky; top: calc(var(--sk-dock-compact) + 12px); z-index: 2; display: flex; align-items: center; gap: 4px; width: fit-content; height: 32px; margin: 0 0 8px auto; padding: 0 4px 0 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 600 12px var(--sk-font-ui); color: var(--sk-ink2); }
+.source__margin-bar { overflow-anchor: none; --sk-col: var(--sk-read-col); position: sticky; top: calc(var(--sk-dock-compact) + 12px); z-index: 2; display: flex; align-items: center; gap: 4px; width: fit-content; height: 32px; margin: 0 0 8px auto; padding: 0 4px 0 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); font: 17px/1 var(--sk-font-read); color: var(--sk-ink2); }   /* the read font, so that its `--sk-col` is the column's */
+.source__margin-bar > * { font: 600 12px var(--sk-font-ui); }
+.source__margin-count { padding-right: 8px; white-space: nowrap; }
 .source__margin-bar button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--sk-radius); color: var(--sk-ink2); cursor: pointer; }
 .source__margin-bar button:hover:not(:disabled) { background: color-mix(in oklab, var(--sk-ink) 8%, var(--sk-surface)); color: var(--sk-ink); }
 .source__margin-bar button:disabled { opacity: .35; cursor: default; }
 .source__margin-pos { margin-right: auto; padding-right: 8px; white-space: nowrap; }
-@container (min-width: 940px) {
+@container (min-width: 988px) {
   .source__margin-bar { position: absolute; left: calc(28px + var(--sk-col) + 136px); right: 8px; width: auto; min-width: 14rem; margin: 0; }
 }
 .source__inset[data-current] { border-color: var(--sk-accent); }
+
+/* A narrow sheet or a narrow margin (card 627). Words that have no room stay read: clipped, never `display: none`. */
+.source__margin-ico, .source__margin-n { display: none; }
+@container (max-width: 330px) or ((min-width: 988px) and (max-width: 1071px)) {
+  .source__margin-ico, .source__margin-n { display: inline-block; vertical-align: middle; }
+  .source__margin-n { margin-left: 3px; }
+  .source__margin-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* The threads under the text, the bar beside the title; with counts it keeps its own line. */
+@container (min-width: 820px) and (max-width: 987px) { .source__margin-bar:not(:has(.source__margin-count)) { margin-bottom: -32px; } }
+@media (min-height: 700px) and (min-width: 901px) { .card-version__files .source__margin-bar { top: 8px; } }   /* the tab's files scroll in themselves */
+@container (max-width: 780px) {
+  .source__table--md { margin-right: 0; }
+  .source__table--md .source__judge { position: static; height: 0; margin: 0 0 0 1.55em; overflow: hidden; }
+  .source__table--md .source__row:is(:hover, :focus-within, [data-mark], [data-proposal]) .source__judge { height: auto; margin-block: 2px 8px; overflow: visible; }
+}
+@container (max-width: 480px) { .source__table--md .md--page h3 { font-size: 26px; } }
+@media (max-width: 640px) { .source__table--md .source__tag { margin: 2px 3px 0 -21px; } }
