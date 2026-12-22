@@ -42,7 +42,7 @@ GROUP = "debussy.extensions"
 CONSOLE_GROUP = "debussy.console"
 RECORD = ".console.json"  # in `<runtime>/extensions/`: the dot cannot collide with an extension's name
 
-Found = Callable[[], Mapping[str, Callable[[], Any]]]  # what provides extensions: their names, each the loader of its `wire`
+Found = Callable[[], Mapping[str, Callable[[], Any]]]
 
 
 class Extension(View):

@@ -10,11 +10,11 @@ import re
 import secrets
 from collections.abc import Callable
 
-SYMBOLS = "0123456789abcdefghjkmnpqrstvwxyz"  # Crockford's base32, lower case: 32 symbols
-LETTERS = "abcdefghjkmnpqrstvwxyz"  # those of them that are not digits: 22
+SYMBOLS = "0123456789abcdefghjkmnpqrstvwxyz"
+LETTERS = "abcdefghjkmnpqrstvwxyz"
 LENGTH = 6
-FORMAT = re.compile(r"[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}")  # a letter, then five symbols
-KIND = re.compile(r"[a-z]+")  # what an id is of: one word (`board`, `agent`), the caller's
+FORMAT = re.compile(r"[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}")
+KIND = re.compile(r"[a-z]+")
 
 
 def draw(below: Callable[[int], int] = secrets.randbelow) -> str:

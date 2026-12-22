@@ -32,9 +32,9 @@ from typing import Any
 from debussy.git.model import Issue, IssueProject, Pull, is_pull
 from debussy.kernel.errors import DomainError, Kind, not_found, refused
 
-GH = "gh"  # the command line of GitHub, unless the environment names another (DEBUSSY_GH)
+GH = "gh"
 LIMIT = 100
-MERGED_LIMIT = 100000  # `gh pr list` pages itself up to this many: a repository's merged pull requests, all of them
+MERGED_LIMIT = 100000
 TIMEOUT = 30.0
 TTL = 60.0  # seconds what `gh` said is kept in memory
 PULL_FIELDS = "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository,headRefOid"

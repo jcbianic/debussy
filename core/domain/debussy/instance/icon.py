@@ -70,7 +70,7 @@ def with_icon(text: str, icon: str) -> str:
     if start is None:
         raise invalid("BAD_INSTANCE", "pas de table [instance] où écrire l'icône")
     end = next((n for n in range(start + 1, len(lines)) if HEADER.match(lines[n])), len(lines))
-    line = f"icon = {json.dumps(icon)}\n"  # a TOML basic string
+    line = f"icon = {json.dumps(icon)}\n"
     for n in range(start + 1, end):
         if ICON_KEY.match(lines[n]):
             lines[n] = line

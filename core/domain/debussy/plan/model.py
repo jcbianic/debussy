@@ -25,23 +25,23 @@ TRIAGES = ("raw", "unclear", "ready", "dropped", "merged")
 @dataclass(frozen=True)
 class Intake:
     id: int
-    source: str  # `idea`, or `issue:<owner/name>#<n>`
+    source: str
     title: str
     brief: str
     created_at: str
-    created_by: str  # a party's key
+    created_by: str
     board: str = ""
     grp: str = ""
     type: str = ""
     triage: str = "raw"
     reason: str = ""
-    done_by: int | None = None  # the card that did the work of a dropped intake
+    done_by: int | None = None
     merged_into: int | None = None
-    card: int | None = None  # the card it was armed into: only arming writes it
+    card: int | None = None
     horizon: str = ""  # its own, kept only while it has no feature: a feature gives its own (`feature`)
     seq: int = 0
     feature: int | None = None
-    addressee: str = ""  # the login of the Director its card is born in the name of; empty: whoever arms it (card 424)
+    addressee: str = ""  # the login of the Director its card is born in the name of; empty: whoever arms it
 
 
 @dataclass(frozen=True)
@@ -123,7 +123,7 @@ class PlanChange(View):
     brief: str | None = None
     reason: str = ""
     done_by: int | None = None
-    into: str = ""  # the key of the intake it is merged into
+    into: str = ""
     horizon: str = ""
     after: str = ""  # the key of the intake (or feature) it follows in its horizon, `` the first place
     feature: str = ""  # the key of the feature it is attached to, `` none

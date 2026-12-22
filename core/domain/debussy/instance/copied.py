@@ -46,7 +46,7 @@ class Copied[V: View]:
         adr: str,
         draft: Draft | None = None,
     ):
-        self._w = Gestures(draft, instance)  # where a pulled file is written (card 331)
+        self._w = Gestures(draft, instance)
         self._kind, self._name, self._parse, self._view, self._a, self._the = kind, folder, parse, view, a, the
         self._missing, self._bad = f"NO_{kind.upper()}", f"BAD_{kind.upper()}"
         self._lib = upstream.declare(  # what a source offers of the kind is counted there, whoever asks (copied, never pinned in place)

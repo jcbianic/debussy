@@ -22,8 +22,8 @@ from debussy.instance.upkeep import Reloaded
 from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.views import View
 
-LOCK = "align.lock"  # in the runtime's folder: one alignment at a time
-DEFINITION = ("boards", "agents")  # the folders of the definition
+LOCK = "align.lock"
+DEFINITION = ("boards", "agents")
 DEPENDENCIES = ("pyproject.toml", "uv.lock")  # a merge that moves one of them takes the update's path, the pin moved or not
 
 
@@ -35,12 +35,10 @@ class Aligned(View):
     changed: list[str] = Field(default_factory=list)
     pin_before: str | None = None
     pin_after: str | None = None
-    following: Literal["", "asked", "moved"] = (
-        ""  # the pin moved: the update the caller asked or did (`follow`); then nothing is reloaded here
-    )
-    reloaded: Reloaded | None = None  # the pin did not move: what the reload did and found
-    invalid: list[str] = Field(default_factory=list)  # the files of the definition that do not read, each with why: they stay as they were
-    left: list[str] = Field(default_factory=list)  # untracked files outside the definition, which stopped nothing
+    following: Literal["", "asked", "moved"] = ""
+    reloaded: Reloaded | None = None
+    invalid: list[str] = Field(default_factory=list)
+    left: list[str] = Field(default_factory=list)
 
 
 def _in_definition(path: str) -> bool:

@@ -26,9 +26,9 @@ from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import invalid, not_found, refused
 
 KIND = ".md"  # what a document is, for now: others (a diagram, a page) will come by the suffix of their file
-LIMIT = 512 * 1024  # bytes: the most a document read or written may hold
-FOLDER = "documents"  # in the runtime
-MAX_FILES = 500  # the most documents listed under one path
+LIMIT = 512 * 1024
+FOLDER = "documents"
+MAX_FILES = 500
 
 
 @dataclass(frozen=True)
@@ -50,8 +50,6 @@ class Documents:
         self._instance, self._runtime, self._owns, self._repo = instance.resolve() if instance is not None else None, runtime, kept, repo
         self._w = Gestures(draft, self._instance)  # a document of the instance's scope is its definition (ADR 0063, D3)
         self._clock = clock or now
-
-    # ------------------------------------------------------------------------------------------------------------------- reads
 
     def listing(self, id: str) -> DocumentList:
         paths, documents = [], []
@@ -91,8 +89,6 @@ class Documents:
         """What opens a question about the document `path` an owner keeps: its text, as it is now (ADR 0068)."""
         return f"Question sur le document `{path}`, dont voici le texte à l'instant :\n\n````md\n{self.read(id, path).text}\n````"
 
-    # ------------------------------------------------------------------------------------------------------------------ writes
-
     def write(self, id: str, path: str, text: str, caller: Caller) -> DocumentRead:
         if not is_director(caller):
             raise refused(
@@ -114,8 +110,6 @@ class Documents:
         with (folder / f"{id}.jsonl").open("a") as log:
             log.write(json.dumps(entry, ensure_ascii=False) + "\n")
         return self.read(id, path)
-
-    # ------------------------------------------------------------------------------------------------------------------ internals
 
     def _base(self, k: Kept) -> Path | None:
         """The folder `k`'s scope is rooted at: the instance's repository, or the Product's clone."""

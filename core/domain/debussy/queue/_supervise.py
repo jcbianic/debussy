@@ -75,7 +75,7 @@ class Tree:
         for row in rows:
             children.setdefault(row[1], []).append(row)
         found = {row[0] for row in rows if row[2] == self.group}
-        stack = [self.me, *found]  # the descendants of the supervisor and of the group's members, each once
+        stack = [self.me, *found]
         while stack:
             for row in children.get(stack.pop(), []):
                 if row[0] not in found:

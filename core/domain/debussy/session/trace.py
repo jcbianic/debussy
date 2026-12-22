@@ -35,10 +35,10 @@ from debussy.session.views import (
     VerbatimTool,
 )
 
-MCP_TOOL = re.compile(r"mcp__(.*?)__(.*)")  # a tool of an MCP server, as the runtime names it: `mcp__<server>__<tool>`
+MCP_TOOL = re.compile(r"mcp__(.*?)__(.*)")
 NOT_A_KEY = re.compile(r"[^A-Za-z0-9_-]")  # what Claude Code replaces by `_` in a server's name when it names its tools (M4)
 STATUSES = ("connected", "failed", "needs-auth", "pending")  # what an `init` says of a server (M6); any other word reads as `pending`
-DIFF_MAX = 400  # lines of one file's diff kept; the counts stay whole
+DIFF_MAX = 400
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,7 @@ class Call:
     output: str = ""
     ok: bool = True
     skill: str = ""
-    at: str = ""  # when the assistant event that carried it was stamped (the ledger's form); "" when the stream did not say
+    at: str = ""
     input: dict[str, Any] = field(default_factory=dict)
     input_size: int = 0
     input_cut: bool = False
@@ -84,8 +84,8 @@ class Init:
     mode: str = ""
     model: str = ""
     tools: tuple[str, ...] = ()
-    servers: tuple[tuple[str, str], ...] = ()  # (MCP server, status)
-    seen: bool = False  # the `init` event was read
+    servers: tuple[tuple[str, str], ...] = ()
+    seen: bool = False
 
 
 @dataclass(frozen=True)
@@ -98,7 +98,7 @@ class SeenServer:
     ok: int
     ko: int
     given: bool | None
-    tools: tuple[tuple[str, int, int], ...] = ()  # (tool, ok, ko): the server's tools this run called, by their name without the prefix
+    tools: tuple[tuple[str, int, int], ...] = ()
 
 
 @dataclass(frozen=True)

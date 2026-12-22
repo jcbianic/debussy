@@ -50,11 +50,11 @@ from debussy.library.persona import Miscast, Persona, PersonaView, persona_of
 if TYPE_CHECKING:
     from debussy.library.service import Declared, Offer, Upstream
 
-CAST = "cast.toml"  # at the root of the instance
-FOLDER = "personas"  # in the instance: one file each, `<word>.toml`
+CAST = "cast.toml"
+FOLDER = "personas"
 
 
-LIMIT = 64 * 1024  # a persona's file in a source: a name, a face, a text
+LIMIT = 64 * 1024
 WORD_MAX = 32
 
 
@@ -69,9 +69,7 @@ _EVERY = _Every()
 _Views = list[PersonaView]  # `list` is a verb of `Personas`: the types are named here
 _Lines = list[Line]
 _Words = list[str]
-type _Faces = dict[
-    str, tuple[Offer, bytes | None]
-]  # the avatars to write: name -> (what the source offers, image; None: the instance has the file)
+type _Faces = dict[str, tuple[Offer, bytes | None]]
 
 
 def word_of(name: str, taken: Collection[str] = ()) -> str:
@@ -156,17 +154,15 @@ class Personas:
         person reads of agents (`Assignments.agent_names`); `files`: the agents that have a file, from `Assignments.installs`; both given by
         `build.py` and asked when a verb runs, never when this is built."""
         self._up = declared(upstream)
-        self._images = upstream.avatars  # the fonds' avatars: a persona pulled brings its avatar, at the same version
+        self._images = upstream.avatars
         self._avatars = upstream.avatars.kind
         self._root = upstream.file.parent if upstream.file is not None else None
-        self._w = upstream.gestures  # where the verbs write (ADR 0063, D3): the draft, over the instance's repository
-        self._drafting: contextvars.ContextVar[bool] = contextvars.ContextVar(
-            f"drafting-{id(self)}", default=False
-        )  # inside a write: read what the draft holds
+        self._w = upstream.gestures
+        self._drafting: contextvars.ContextVar[bool] = contextvars.ContextVar(f"drafting-{id(self)}", default=False)
         self._home = upstream.home.parent
         self._names = names
         self._files = files or (lambda: _EVERY)
-        self._listed: tuple[tuple[int, int] | None, list[Path]] | None = None  # the files of `personas/`, listed again when it moved
+        self._listed: tuple[tuple[int, int] | None, list[Path]] | None = None
 
     def of(self, ids: Iterable[str]) -> dict[str, Persona | None]:
         cast, _ = self._cast()
@@ -297,8 +293,6 @@ class Personas:
             touched(f"{FOLDER}/{word}.toml")
             self._edit(lambda lines: [p for p in lines if p.name != word])
 
-    # ------------------------------------------------------------------------------------------------------------------ the library
-
     def offered(self) -> _Views:
         """Each persona a plugged source offers, by word, with its name, face and personality read in the copy (what the Director reads
         before a pull: the personality enters an agent's instructions); `pulled` (with its version and `update`) or `own` when the instance has one of that word."""
@@ -309,7 +303,7 @@ class Personas:
             try:
                 p = persona_of(word, tomllib.loads(o.file.read_text()), self._bad(word))
             except DomainError, tomllib.TOMLDecodeError, OSError:
-                continue  # a pull would refuse it
+                continue
             mine = here.get(word)
             found.append(
                 PersonaView(
@@ -384,7 +378,7 @@ class Personas:
         """The file of `word` written over by its source's, the avatar its new face names pulled at that version when the instance lacks it,
         and the line moved. REFUSED `CURRENT` when the source holds no other file, NOT_FOUND `NO_PERSONA` for a word not pulled. The cast is
         not read."""
-        faces: list[Offer] = []  # the avatar written with the file, to say in its own line
+        faces: list[Offer] = []
 
         def write(line: Line, data: bytes) -> None:
             face = self._face(line.source, word, data)
@@ -450,7 +444,7 @@ class Personas:
     def _write_all(self, files: dict[str, bytes], faces: _Faces) -> set[str]:
         """The persona files and the avatars written (an image of None is kept); the avatars written. The caller holds the lock."""
         root = self._writable()
-        with self._w.gesture("persona write", DIRECTOR) as touched:  # joins the verb's gesture
+        with self._w.gesture("persona write", DIRECTOR) as touched:
             if files:
                 (root / FOLDER).mkdir(exist_ok=True)
             for w, data in files.items():

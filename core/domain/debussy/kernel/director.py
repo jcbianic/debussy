@@ -49,7 +49,7 @@ PASSWORD_MIN = 12
 AGE = 24 * 3600  # a badge lasts a day
 INVITATION_AGE = 24 * 3600
 AVATAR_MAX = 512 * 1024
-AVATAR_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}  # content type -> the file's extension
+AVATAR_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
 SCRYPT = (2**15, 8, 1)  # n, r, p: about a tenth of a second, 32 MiB
 FILE = "directors.json"
 
@@ -58,7 +58,7 @@ FILE = "directors.json"
 class Login:
     login: str
     name: str
-    state: str  # invited | active | revoked
+    state: str
     has_avatar: bool
     last: bool = False  # the only active login: `revoke` refuses it, so the edges show that rather than recompute it
 
@@ -70,8 +70,6 @@ class Directors:
     exposed: bool = False  # the hub listens on the local network: the key opens no door, whatever the logins say
     _seen: tuple[int, int, int] | None = field(default=None, init=False, repr=False, compare=False)
     _kept: dict[str, Any] = field(default_factory=dict, init=False, repr=False, compare=False)
-
-    # -- the key
 
     def key(self) -> str:
         """The key: read from the runtime, or made there if it is missing or empty (an empty key opens nothing). Deleted, a new one is
@@ -90,8 +88,6 @@ class Directors:
             with self._locked():
                 pass
         return "login" if self.exposed or self._read()["logins"] else "found"
-
-    # -- the logins
 
     def found(self, login: str, name: str, password: str) -> str:
         """The first login, which renews the key (the one that was printed signs nothing any more): its badge, signed by the new key.
@@ -193,8 +189,6 @@ class Directors:
             login, kept["migrated"] = kept.get("migrated"), None
         return login
 
-    # -- the images
-
     def avatar(self, login: str) -> tuple[bytes, str] | None:
         """A login's image and its content type; None while there is none."""
         if not LOGIN.fullmatch(login):
@@ -225,8 +219,6 @@ class Directors:
         self._known(login)
         for extension in AVATAR_TYPES.values():
             (self.runtime / f"directors.avatar.{login}.{extension}").unlink(missing_ok=True)
-
-    # -- the file
 
     def _known(self, login: str) -> None:
         if login not in self._read()["logins"]:

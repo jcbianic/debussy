@@ -36,10 +36,10 @@ class Note(View):
 
 class UpdateNotes(View):
     running: str
-    since: str  # the version the instance is at: its notes are done
-    until: str  # the version it goes to
+    since: str
+    until: str
     notes: list[Note]
-    partial: str = ""  # what could not be read, said; empty when nothing is missing
+    partial: str = ""
 
 
 def version(v: str) -> str:
@@ -67,8 +67,8 @@ def select(notes: list[Note], since: str, until: str) -> list[Note]:
     return [n for n in notes if key(since) < key(n.version) <= key(until)]
 
 
-FILE = "core/domain/debussy/runtime/notes.toml"  # where the upstream's repository keeps the file
-LIMIT = 1_000_000  # bytes: a notes file is text, never a megabyte
+FILE = "core/domain/debussy/runtime/notes.toml"
+LIMIT = 1_000_000
 
 
 def tag_reader(url: str, cache: Path) -> Callable[[str], str]:

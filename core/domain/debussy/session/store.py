@@ -24,11 +24,10 @@ from debussy.session.model import Event, Listed, Message, ModelUsage, Period, Ru
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
-SAID_MAX = 200  # what `states` keeps of a run's last sentence, on one line
-MIN_PREFIX = 4  # a session is addressed by a unique prefix of its uuid from this many characters
+SAID_MAX = 200
+MIN_PREFIX = 4
 
-# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of these tables is a
-# new constant here and a new entry at the end of that tuple, never an edit of an old one.
+# One entry of `schema.MIGRATIONS` each: a change of these tables is a new constant here and a new entry at the end of that tuple, never an edit of an old one.
 SCHEMA_V1 = """
     CREATE TABLE sessions (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, started_at TEXT NOT NULL,
@@ -65,7 +64,6 @@ SCHEMA_V1 = """
     CREATE INDEX events_session ON events(session_id, id);
 """
 
-# 2. a session's title; a message's sender as the caller who told it (kind and ref: a session by its id), `sender` staying the word shown.
 # The messages already there: the Director; a sender that is the name of exactly one session, that session; any other, the engine.
 SCHEMA_V2 = """
     ALTER TABLE sessions ADD COLUMN title TEXT NOT NULL DEFAULT '';
@@ -76,9 +74,7 @@ SCHEMA_V2 = """
       WHERE sender <> 'director' AND (SELECT COUNT(*) FROM sessions n WHERE n.name = messages.sender) = 1;
 """
 
-# 4. Session names no other brick (ADR 0016): an owner's kind is no longer a list that names them, but any lowercase word; the
-# sessions table is rebuilt for it (SQLite cannot drop a CHECK; the ledger runs a migration with the foreign keys off). A message's
-# `sender` column goes: its sender is `sender_kind` and `sender_ref`, and a name is read when it is shown.
+# Session names no other brick (ADR 0016): an owner's kind is any lowercase word; the sessions table is rebuilt for it (SQLite cannot drop a CHECK; the ledger runs a migration with the foreign keys off).
 SCHEMA_V3 = """
     CREATE TABLE sessions_v3 (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, started_at TEXT NOT NULL,
@@ -104,55 +100,45 @@ SCHEMA_V3 = """
     ALTER TABLE messages DROP COLUMN sender;
 """
 
-# 9. what a run saw of the account's rate limit: the windows Claude Code last reported in its stream, and when they were read.
 SCHEMA_V4 = """
     ALTER TABLE runs ADD COLUMN rate_limits TEXT NOT NULL DEFAULT '';
     ALTER TABLE runs ADD COLUMN rate_limits_at TEXT;
     CREATE INDEX runs_rate_limits_at ON runs(rate_limits_at) WHERE rate_limits_at IS NOT NULL;
 """
 
-# 21. a session's launch arguments: what its starter adds to each run's command line, a JSON list kept and given, never read (ADR 0032).
 SCHEMA_V5 = """
     ALTER TABLE sessions ADD COLUMN args TEXT NOT NULL DEFAULT '';
 """
 
-# 22. a message's attached files: the names the media keeps them under, one per line.
 SCHEMA_V6 = """
     ALTER TABLE messages ADD COLUMN files TEXT NOT NULL DEFAULT '';
 """
 
-# 35. how full a session's context was at the end of its last run that said so: what it held, its model's window, the model served.
 SCHEMA_V7 = """
     ALTER TABLE sessions ADD COLUMN context_used INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE sessions ADD COLUMN context_window INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE sessions ADD COLUMN context_model TEXT NOT NULL DEFAULT '';
 """
 
-# 42. session_ceilings: the caps on this machine's runs, set from the console (one row; no row, or a NULL cap: the environment's).
+# One row; no row, or a NULL cap: the environment's.
 SCHEMA_V8 = """
     CREATE TABLE session_ceilings (id INTEGER PRIMARY KEY CHECK (id = 1), cap INTEGER CHECK (cap BETWEEN 1 AND 99));
 """
 
-# 43. session_ceilings.budget_usd, budget_period: the budget over a sliding period (both NULL, or no row: no budget).
+# Both NULL, or no row: no budget.
 SCHEMA_V9 = """
     ALTER TABLE session_ceilings ADD COLUMN budget_usd REAL CHECK (budget_usd > 0);
     ALTER TABLE session_ceilings ADD COLUMN budget_period TEXT CHECK (budget_period IN ('day', 'week', 'month'));
 """
 
-# 46. a run's cost by model: what each model served of it, written when the run ends and its `result` says it (`modelUsage`).
 SCHEMA_V10 = """
     CREATE TABLE run_models (
       run_id TEXT NOT NULL REFERENCES runs(id), model TEXT NOT NULL, cost_usd REAL NOT NULL,
       input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (run_id, model));
 """
 
-# 59. a run's cost is its own: Claude Code reports a total over the whole session, so what a run costs is that total minus the one its
-# session's last run ended on (`sessions.cost_base_usd`, and per model `session_model_base`). This rewrites every run's cost and every
-# run's cost by model from the cumulative totals kept so far, irreversibly (the old figures are not kept): a series that goes down is a
-# new cumulative, a run with no cost stays as it is. A run still going keeps its base out: it moves at its end. The first run that has
-# models, of a session whose earlier runs have none, read their cost too: its models are scaled to the run's (`model_deltas`).
-# `session_ceilings.recomputed` says that the ledger's costs were recomputed (set only when there was something to recompute); the
-# first read stamps it (`recomputed_at`), for the line of the Director's attention.
+# A run's cost is its own: Claude Code reports a total over the whole session, so a run costs that total minus the one its session's last run ended on (`sessions.cost_base_usd`, per model `session_model_base`). This rewrites every run's cost from the cumulative totals kept so far, irreversibly: a series that goes down is a new cumulative, a run with no cost stays as it is. A run still going keeps its base out: it moves at its end.
+# `session_ceilings.recomputed` says that the ledger's costs were recomputed (set only when there was something to recompute); the first read stamps it (`recomputed_at`), for the line of the Director's attention.
 SCHEMA_V11 = """
     ALTER TABLE sessions ADD COLUMN cost_base_usd REAL NOT NULL DEFAULT 0;
     CREATE TABLE session_model_base (
@@ -209,7 +195,6 @@ SCHEMA_V11 = """
     DROP TABLE cum_run;
 """
 
-# 67. how much of a message's body its start put before the text (the instructions, `lead` characters, then the separator): 0 when none.
 SCHEMA_V12 = """
     ALTER TABLE messages ADD COLUMN lead INTEGER NOT NULL DEFAULT 0;
 """
@@ -220,40 +205,33 @@ SCHEMA_V13 = """
     ALTER TABLE runs ADD COLUMN missing TEXT NOT NULL DEFAULT '';
 """
 
-# 76. the Debussy that launched a run: its version, and the commit it was installed at (`version@commit`); "" for a run of before.
 SCHEMA_V14 = """
     ALTER TABLE runs ADD COLUMN debussy TEXT NOT NULL DEFAULT '';
 """
 
-# 85. the reads that scanned tables which only grow: the live runs (`_LIVE`, the capacity, at each launch and in the pass), a period's
-# spend (the budget's barrier) and a session's messages. `runs_live` holds the few live runs alone; its WHERE is `_LIVE`'s, word for word.
+# Reads that scanned tables which only grow (live runs, a period's spend, a session's messages) go by an index. `runs_live` holds the few live runs alone; its WHERE is `_LIVE`'s, word for word.
 SCHEMA_V15 = """
     CREATE INDEX runs_live ON runs(status) WHERE status IN ('starting', 'running');
     CREATE INDEX runs_started ON runs(started_at, cost_usd);
     CREATE INDEX messages_session ON messages(session_id, id);
 """
 
-# 90. the messages a session sent, read by an index (a brick above shows what its sessions told outside its own). The sender
-# is a caller, `sender_kind` and `sender_ref` (a session by its id), the column `sender` being gone since V3.
 SCHEMA_V16 = """
     CREATE INDEX messages_sender ON messages(sender_kind, sender_ref, id);
 """
 
-# 91. what a session is given to run on (`Kit`, ADR 0090), as JSON, given to each run: it takes the place of `args`, the launch arguments in
-# Claude Code's words, which stay read for the sessions of before and are no longer written.
+# A session's `Kit` (ADR 0090), as JSON, takes the place of `args`, which stay read for the sessions of before and are no longer written.
 SCHEMA_V17 = """
     ALTER TABLE sessions ADD COLUMN kit TEXT NOT NULL DEFAULT '';
 """
 
-# 93. the harness a session runs on, fixed at its birth (`claude`, or `vibe`), and the id that harness gave it when it does not let the
-# session choose its own (`native`, Vibe's), the one a resume goes by (ADR 0090, D5, D6). The sessions of before are Claude Code's.
+# The harness a session runs on, fixed at its birth, and the id that harness gave it when it does not let the session choose (`native`, Vibe's), the one a resume goes by (ADR 0090). The sessions of before are Claude Code's.
 SCHEMA_V18 = """
     ALTER TABLE sessions ADD COLUMN harness TEXT NOT NULL DEFAULT 'claude';
     ALTER TABLE sessions ADD COLUMN native TEXT NOT NULL DEFAULT '';
 """
 
-# 96. run_skills: the skills a run called, `{name: calls}` as Claude Code wrote the names, kept once its stream was read after its end
-# (`{}` when it called none or left no stream); a row says the run is never read again
+# `run_skills`: a row says the run's stream was read and is never read again (`{}` when it called none or left no stream).
 SCHEMA_V19 = """
     CREATE TABLE run_skills (
         run_id TEXT PRIMARY KEY REFERENCES runs(id),
@@ -261,8 +239,7 @@ SCHEMA_V19 = """
     );
 """
 
-# 102. what a run said of each MCP server, kept once it ended (ADR 0098): `runs.servers`, the servers its Kit gave it as a JSON list ('' when the
-# Kit said nothing: the account's), and a row per server seen, `given` 1 or 0 by that list, NULL when there was none. No catch-up (D11).
+# What a run said of each MCP server (ADR 0098): `runs.servers`, the servers its Kit gave it ('' when the Kit said nothing: the account's), and a row per server seen, `given` 1 or 0 by that list, NULL when there was none. No catch-up.
 SCHEMA_V20 = """
     ALTER TABLE runs ADD COLUMN servers TEXT NOT NULL DEFAULT '';
     CREATE TABLE run_servers (
@@ -277,39 +254,32 @@ SCHEMA_V20 = """
     CREATE INDEX run_servers_server ON run_servers(server);
 """
 
-# 105. what each run was given as the agent's text: `runs.instructions`, its fingerprint (NULL not kept: before this migration, or launched by
-# `args`; '' nothing given), `runs.resumed` (1 a `send`, 0 a `launch`, NULL before), and `instructions`, the persona and the text once by fingerprint.
+# `runs.instructions`: the fingerprint of the text a run was given (NULL not kept: before this migration, or launched by `args`; '' nothing given), `runs.resumed` (1 a `send`, 0 a `launch`, NULL before), and `instructions`, the text once by fingerprint.
 SCHEMA_V21 = """
     ALTER TABLE runs ADD COLUMN instructions TEXT;
     ALTER TABLE runs ADD COLUMN resumed INTEGER;
     CREATE TABLE instructions (digest TEXT PRIMARY KEY, persona TEXT NOT NULL, text TEXT NOT NULL);
 """
 
-# 107. what holds a session now: `sessions.hold_code`, `hold_why` and `hold_at`, the last admission of the barriers over a message that waits, written when it
-# changes and effaced at the launch, so that a read does not weigh the barriers again.
+# The last admission of the barriers over a message that waits, written when it changes and effaced at the launch, so that a read does not weigh the barriers again.
 SCHEMA_V22 = """
     ALTER TABLE sessions ADD COLUMN hold_code TEXT NOT NULL DEFAULT '';
     ALTER TABLE sessions ADD COLUMN hold_why TEXT NOT NULL DEFAULT '';
     ALTER TABLE sessions ADD COLUMN hold_at TEXT NOT NULL DEFAULT '';
 """
 
-# 108. `runs.token_hash`: the SHA-256 of the run's token (221-2), which the launch gives the run and the ledger never keeps; unique, so a
-# hash finds one run. NULL for a run of before it, and the index lets any number of them be.
+# `runs.token_hash` is unique, so a hash finds one run; NULL for a run of before it, and the index lets any number of them be.
 SCHEMA_V23 = """
     ALTER TABLE runs ADD COLUMN token_hash TEXT;
     CREATE UNIQUE INDEX runs_token_hash ON runs(token_hash);
 """
 
-# 111. `sessions.runner`: the runner a session is born at, fixed at its birth (ADR 0106): its id, `''` the Hub's; the index counts a
-# runner's sessions without reading the table.
 SCHEMA_V24 = """
     ALTER TABLE sessions ADD COLUMN runner TEXT NOT NULL DEFAULT '';
     CREATE INDEX sessions_runner ON sessions(runner);
 """
 
-# 112. `session_ceilings` per runner (ADR 0106, D5): the table is rebuilt with `runner` as its key, the one row it had (`id = 1`)
-# becoming the Hub's (`''`), recomputed marks included: the recomputed costs are all those of runs of the Hub. `set_by` and `set_at` sign a
-# setting on its own row, for Session writes no Journal.
+# `session_ceilings` per runner (ADR 0106, D5): the table is rebuilt with `runner` as its key, the one row it had becoming the Hub's (`''`), recomputed marks included. `set_by` and `set_at` sign a setting on its own row, for Session writes no Journal.
 SCHEMA_V25 = """
     CREATE TABLE session_ceilings_v2 (
         runner TEXT PRIMARY KEY,
@@ -327,8 +297,7 @@ SCHEMA_V25 = """
     ALTER TABLE session_ceilings_v2 RENAME TO session_ceilings;
 """
 
-# 122. what each run called of each MCP server's tools, kept with its end (ADR 0098, D11): a row per tool, and `runs.tools`, 1 when the run kept
-# this detail (NULL: it ended before, and is counted at the server's level alone). The first run at 1 says where the detail starts. No catch-up.
+# `runs.tools` is 1 when the run kept the per-tool detail (NULL: it ended before, and is counted at the server's level alone). No catch-up (ADR 0098, D11).
 SCHEMA_V26 = """
     CREATE TABLE run_tools (
         run_id TEXT NOT NULL REFERENCES runs(id),
@@ -342,8 +311,7 @@ SCHEMA_V26 = """
     ALTER TABLE runs ADD COLUMN tools INTEGER;
 """
 
-# 133. runs.sleep_cut: 1 when the run's end was the machine's sleep (`model.sleep_cut`, decided once at its settle), 0 for any other, and for
-# the runs of before it (no catch-up: they stay failures). The quota's cut reads on the run alone; the sleep's does not, so it is kept.
+# `runs.sleep_cut`: 1 when the run's end was the machine's sleep, 0 for any other and for the runs of before it (no catch-up: they stay failures). The quota's cut reads on the run alone; the sleep's does not, so it is kept.
 SCHEMA_V27 = """
     ALTER TABLE runs ADD COLUMN sleep_cut INTEGER NOT NULL DEFAULT 0;
 """
@@ -385,7 +353,6 @@ SORTS = {
     "status": "CASE s.status WHEN 'running' THEN 6 WHEN 'starting' THEN 5 WHEN 'held' THEN 4 WHEN 'failed' THEN 3 WHEN 'lost' THEN 2"
     " WHEN 'stopped' THEN 1 ELSE 0 END",
 }
-# What a search looks into: the session's name, id, folder, role, thread, and its owner (the kind, and the name of the session that owns it).
 _SEARCHED = ("s.name", "s.id", "s.cwd", "s.role", "s.thread", "s.owner_kind", "o.name")
 
 
@@ -448,7 +415,7 @@ def _row(obj: DataclassInstance) -> dict[str, Any]:
         value, column = getattr(obj, f.name), _COLUMN.get(f.name, f.name)
         if f.name in _PARTY:
             row[f"{column}_kind"], row[f"{column}_ref"] = value.kind, value.ref
-        elif not (f.name == "id" and value is None):  # a row the ledger numbers
+        elif not (f.name == "id" and value is None):
             row[column] = value
     return row
 
@@ -483,8 +450,6 @@ class SessionStore:
         """One write transaction on the ledger (BEGIN IMMEDIATE): what is read inside is not changed by another process before the
         commit, and everything written is kept whole, or not at all."""
         return self._ledger.transaction()
-
-    # ------------------------------------------------------------------------------------------------------------- sessions
 
     def session(self, key: str) -> SessionEntry | None:
         """One session by uuid, else by name (the one not archived, else the newest that carried it), else by a unique uuid prefix of
@@ -761,7 +726,7 @@ class SessionStore:
     def ceiling_budget(self, runner: str = "") -> tuple[float, Period] | None:
         """The budget that was set for this runner, in dollars over its sliding period, or None: no budget."""
         row = self._db.execute("SELECT budget_usd, budget_period FROM session_ceilings WHERE runner = ?", (runner,)).fetchone()
-        return None if row is None or row[0] is None else (row[0], cast(Period, row[1]))  # one of the periods: the CHECK of the column
+        return None if row is None or row[0] is None else (row[0], cast(Period, row[1]))
 
     def set_ceiling_budget(self, budget: tuple[float, str] | None, runner: str = "", by: str = "", at: str = "") -> None:
         usd, period = budget or (None, None)
@@ -776,8 +741,6 @@ class SessionStore:
         """Who last set this runner's ceilings, and when (`''`, `''`: never)."""
         row = self._db.execute("SELECT set_by, set_at FROM session_ceilings WHERE runner = ?", (runner,)).fetchone()
         return ("", "") if row is None else (row[0], row[1])
-
-    # ----------------------------------------------------------------------------------------------------------------- runs
 
     def runs(self, session: str) -> list[Run]:
         """The runs of a session, oldest first."""
@@ -1008,8 +971,6 @@ class SessionStore:
             found[r["root"]].append((r["session_id"], int(r["n"]), r["started_at"], float(r["cost"])))
         return found
 
-    # ------------------------------------------------------------------------------------------------------------- messages
-
     def add_message(self, m: Message) -> Message:
         """A message, `pending`, last in line for its session. Returns it with its `id`."""
         cur = self._db.execute(*_insert("messages", _row(m)))
@@ -1056,8 +1017,6 @@ class SessionStore:
             f" AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id AND r.status IN {_LIVE}) ORDER BY s.started_at, s.id"
         )
         return [_load(SessionEntry, r) for r in self._db.execute(sql)]
-
-    # ---------------------------------------------------------------------------------------------------------------- trail
 
     def log(self, e: Event) -> None:
         self._db.execute(*_insert("events", _row(e)))

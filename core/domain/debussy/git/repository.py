@@ -34,7 +34,7 @@ from pathlib import Path
 from debussy.git._process import content, git, held
 from debussy.kernel.errors import invalid, not_found
 
-FILE_TIMEOUT = 30.0  # a file at a tag: a question of one blob, bounded
+FILE_TIMEOUT = 30.0
 CLONE_TIMEOUT = 120.0  # a whole copy of a repository, not a question: longer than the launcher's default
 
 
@@ -91,7 +91,7 @@ def refresh(folder: Path, prune: bool = True, remote: str | None = "origin") -> 
     before = _mtime(path)
     args = ["fetch", *(["--prune"] if prune else []), *([remote] if remote else ["--no-auto-maintenance"])]
     with held(folder):
-        if git(*args, folder=folder).ok:  # the process's own 30 s
+        if git(*args, folder=folder).ok:
             return True
     if path is not None and before is not None:  # git empties FETCH_HEAD before it connects: a failed try must not pass for a fetch
         with suppress(OSError):
@@ -123,7 +123,7 @@ def root(folder: Path) -> Path | None:
 
 
 _FULL_SHA = re.compile(r"[0-9a-f]{40}(?![0-9a-f])")
-_ANSWERS: dict[tuple[str, str, object], str] = {}  # (copy, ref, what it was read under) -> the full id; never an empty answer
+_ANSWERS: dict[tuple[str, str, object], str] = {}
 _ANSWERS_MAX = 1000
 
 
@@ -163,7 +163,7 @@ def revision(repo: Path, ref: str = "HEAD") -> str | None:
     else:
         under = ()
     if under is None:
-        return None  # no copy there
+        return None
     key = (str(repo), ref, under)
     if under != () and (known := _ANSWERS.get(key)):
         return known
@@ -176,7 +176,7 @@ def revision(repo: Path, ref: str = "HEAD") -> str | None:
     return found
 
 
-_TAGGED: dict[str, tuple[object, dict[str, str]]] = {}  # copy -> (what its tags were read under, what they said)
+_TAGGED: dict[str, tuple[object, dict[str, str]]] = {}
 
 
 def tagged(repo: Path) -> dict[str, str]:

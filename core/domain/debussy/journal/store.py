@@ -20,9 +20,7 @@ from debussy.journal.model import Entry
 from debussy.kernel.caller import Caller, is_director, pair
 from debussy.kernel.sqlite import Ledger
 
-# The module's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`, never edited once shipped. A
-# line's place is its `id`, one sequence for every owner (AUTOINCREMENT: a place is never given twice); a line is never rewritten nor
-# removed, and the ledger refuses it.
+# One entry of `schema.MIGRATIONS` each, never edited once shipped. A line's place is its `id`, one sequence for every owner (AUTOINCREMENT: a place is never given twice); a line is never rewritten nor removed, and the ledger refuses it.
 SCHEMA_V1 = """
     CREATE TABLE journal (
       id INTEGER PRIMARY KEY AUTOINCREMENT, owner_kind TEXT NOT NULL, owner_ref TEXT NOT NULL, at TEXT NOT NULL,
@@ -36,9 +34,7 @@ SCHEMA_V1 = """
       BEGIN SELECT RAISE(ABORT, 'a line of a journal is never removed'); END;
 """
 
-# A journal goes with the owner that held it, when the owner itself is deleted: the only removal, announced
-# beforehand by a row of `journal_purged` that the same transaction takes back, so that the table is empty outside a purge. The trigger
-# refuses every other deletion as before.
+# A journal goes with the owner that held it when the owner is deleted: the only removal, announced by a row of `journal_purged` that the same transaction takes back, so the table is empty outside a purge. The trigger refuses every other deletion.
 SCHEMA_V2 = """
     CREATE TABLE journal_purged (owner_kind TEXT NOT NULL, owner_ref TEXT NOT NULL, PRIMARY KEY (owner_kind, owner_ref));
     DROP TRIGGER journal_never_removed;
@@ -47,7 +43,6 @@ SCHEMA_V2 = """
       BEGIN SELECT RAISE(ABORT, 'a line of a journal is never removed'); END;
 """
 
-# The lines of some kinds read by an index, at a scope or at every scope, not every line of the table (ADR 0070, D3).
 SCHEMA_V3 = "CREATE INDEX journal_kind ON journal(kind, id);"
 
 

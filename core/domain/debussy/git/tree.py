@@ -31,8 +31,10 @@ from debussy.git.topology import FORMAT, SEP, Topology, WorktreeState, read, sta
 from debussy.git.topology import branch as heading
 from debussy.kernel.clock import instant, stamp
 
-RETIRE_TIMEOUT = 60.0  # one `worktree remove`: a hypothesis (card 554), ten times what a heavy worktree is expected to take; killed, it leaves a half-erased tree
-CLONE_TIMEOUT = 5.0  # a read of a clone's refs that takes longer is not answering
+RETIRE_TIMEOUT = (
+    60.0  # one `worktree remove`: a hypothesis, ten times what a heavy worktree is expected to take; killed, it leaves a half-erased tree
+)
+CLONE_TIMEOUT = 5.0
 BINARY_SNIFF = 8000  # a file with a NUL byte in its first bytes is binary, as git reads it
 
 
@@ -47,18 +49,18 @@ class Change:
 
 @dataclass(frozen=True)
 class Tree:
-    commit: str  # the short id of HEAD
+    commit: str
     dirty: bool  # the tree holds more than that commit: a change not committed, or a file not tracked (counted nowhere)
-    base: str  # the short id of the merge-base with the remote's default branch (`DEFAULT_BRANCHES`); empty when git cannot say (nothing to compare with)
-    changes: tuple[Change, ...]  # against the base, binary files left out; empty when there is no base
-    lines: dict[str, int]  # the lines of each tracked file present in the tree, binary files left out
+    base: str
+    changes: tuple[Change, ...]
+    lines: dict[str, int]
 
 
 def tree(root: Path) -> Tree | None:
     status = git("status", "--porcelain", folder=root)
     tracked = git("ls-files", "-z", folder=root)
     found = ""
-    for name in DEFAULT_BRANCHES:  # the remote's default branch, under the first name this clone has it
+    for name in DEFAULT_BRANCHES:
         merged = git("merge-base", "HEAD", f"origin/{name}", folder=root)
         if merged.ok and (found := merged.out.strip()):
             break
@@ -232,26 +234,26 @@ def _changes(numstat: str) -> tuple[Change, ...]:
 class Incoming:
     """A commit the upstream has and the folder has not."""
 
-    commit: str  # short id
+    commit: str
     subject: str
-    when: str  # UTC stamp
+    when: str
 
 
 @dataclass(frozen=True)
 class Position:
     """Where a folder stands against the branch it follows, read locally: nothing fetched, nothing moved (card 343)."""
 
-    answered: bool = False  # False: no repository there, or git did not answer
-    commit: str = ""  # the short id of HEAD
-    branch: str = ""  # empty when HEAD is detached
-    upstream: str = ""  # `origin/main`; empty when none is followed
-    gone: bool = False  # the followed branch is no longer on the remote
+    answered: bool = False
+    commit: str = ""
+    branch: str = ""
+    upstream: str = ""
+    gone: bool = False
     behind: int = 0
     ahead: int = 0
-    modified: int = 0  # tracked files modified (untracked ones are not counted)
-    incoming: tuple[Incoming, ...] = ()  # the first commits to pull, newest first
-    fetched: str = ""  # the stamp of the last fetch; empty when none
-    pull: str = ""  # the command that pulls, empty when nothing is to pull
+    modified: int = 0
+    incoming: tuple[Incoming, ...] = ()
+    fetched: str = ""
+    pull: str = ""
 
 
 INCOMING = 5

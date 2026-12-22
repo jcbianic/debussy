@@ -12,20 +12,19 @@ from typing import NamedTuple
 
 from debussy.kernel.sqlite import Ledger
 
-# The runtime's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
-# new constant here and a new entry at the end of that tuple, never an edit of an old one.
+# One entry of `schema.MIGRATIONS` each: a change of this table is a new constant here and a new entry at the end of that tuple, never an edit of an old one.
 SCHEMA_V1 = """
     CREATE TABLE instance_mode (id INTEGER PRIMARY KEY CHECK (id = 1), checkout TEXT NOT NULL);
 """
 
-# The Debussy that serves the ledger, one row: where its code lives, what it is, when `init_ledger` said so (ADR 0064, card 77).
+# The Debussy that serves the ledger, one row: where its code lives, what it is, when `init_ledger` said so (ADR 0064).
 SCHEMA_V2 = """
     CREATE TABLE debussy_engine (
         id INTEGER PRIMARY KEY CHECK (id = 1), root TEXT NOT NULL, version TEXT NOT NULL, commit_id TEXT NOT NULL, at TEXT NOT NULL
     );
 """
 
-# The dev mode is gone (ADR 0064 D2, card 190): the instance's mode on this machine is dropped.
+# The dev mode is gone (ADR 0064 D2): the instance's mode on this machine is dropped.
 SCHEMA_V3 = "DROP TABLE instance_mode;"
 
 

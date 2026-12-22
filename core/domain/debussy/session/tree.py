@@ -16,7 +16,7 @@ from debussy.kernel.caller import key, shown
 from debussy.session.model import LIVE, Message, Run, SessionEntry
 from debussy.session.views import Tree, TreeCounts, TreeLink, TreeLinkStep, TreeMessage, TreeNode, TreeRun
 
-MAX_SESSIONS = 200  # a tree is cut beyond this many sessions (`partial`)
+MAX_SESSIONS = 200
 
 
 def assemble(
@@ -42,7 +42,7 @@ def assemble(
     for s in sorted(sessions, key=lambda s: (s.started_at, s.id)):
         if (up := parent[s.id]) in present and s.id != root:
             children.setdefault(up, []).append(s)
-    order: list[tuple[SessionEntry, int]] = []  # depth first
+    order: list[tuple[SessionEntry, int]] = []
     seen: set[str] = set()
 
     def walk(s: SessionEntry, depth: int) -> None:
@@ -54,7 +54,6 @@ def assemble(
 
     for top in (s for s in sessions if s.id == root):
         walk(top, 0)
-    # The links, in the tree's order: one per sub-session whose owner is in the tree.
     ends = [(parent[s.id], s.id) for s, depth in order if depth > 0]
     link_of = {frozenset(pair): i for i, pair in enumerate(ends)}
     run_n = {r.id: r.n for r in runs}

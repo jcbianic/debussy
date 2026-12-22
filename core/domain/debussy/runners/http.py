@@ -20,7 +20,7 @@ from debussy.kernel.errors import DomainError, Kind, refused
 from debussy.runners.model import PROTOCOL
 from debussy.runners.views import Joined, Order, Report, Taken
 
-SLACK = 10.0  # seconds a request may take beyond the wait it asks the door to hold
+SLACK = 10.0
 KIND = {401: Kind.REFUSED, 404: Kind.NOT_FOUND, 409: Kind.REFUSED, 422: Kind.INVALID}
 
 

@@ -30,29 +30,28 @@ type Effort = Literal["", "low", "medium", "high", "xhigh", "max"]  # Claude Cod
 SESSION_STATUSES: tuple[SessionStatus, ...] = get_args(SessionStatus.__value__)
 LIVE: tuple[RunStatus, ...] = ("starting", "running")
 ENDED: tuple[RunStatus, ...] = ("done", "failed", "stopped", "lost")
-# What a read can ask for besides one status: the sessions still going (or about to), and the ones that are over.
 STATUS_GROUPS: dict[str, tuple[SessionStatus, ...]] = {"ongoing": ("held", *LIVE), "ended": ENDED}
 # The owners Session itself knows. Any other kind names something of another brick, given by that brick: Session keeps it as it was
 # given (`<kind>:<ref>`), shows it, filters on it, and never reads into it (ADR 0016).
 OWN_OWNERS = ("director", "session", "external")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
-FILE_MAX = 25 * 1024 * 1024  # a file attached to a message, in bytes
-FILES_MAX = 5  # the files one message carries
+FILE_MAX = 25 * 1024 * 1024
+FILES_MAX = 5
 
 if TYPE_CHECKING:
     from debussy.session.trace import Init
 
 
 CAP_DEFAULT = 4  # the cap of a runner that has none set, and the Hub's when the environment says none
-CAP_MIN, CAP_MAX = 1, 99  # the cap on the runs of the machine, the Director's to set (`session_ceilings`, ADR 0049)
+CAP_MIN, CAP_MAX = 1, 99
 
 
-BUDGET_MIN = 0.01  # the least a budget may be, in dollars: a cent
+BUDGET_MIN = 0.01
 PERIODS = {
     "day": (1, "24 h"),
     "week": (7, "7 j"),
     "month": (30, "30 j"),
-}  # the sliding windows of a budget: days, and how a person reads them
+}
 type Period = Literal["day", "week", "month"]
 
 
@@ -135,7 +134,7 @@ class Run:
     transcript: str | None = None
     stop_reason: str = ""
     rate_limits: str = ""  # the account's rate-limit windows Claude Code last reported in this run, as JSON (`RateWindow`s); "" none
-    rate_limits_at: str | None = None  # when they were read
+    rate_limits_at: str | None = None
     expects: str = ""  # the tools its owner expected of it at launch, as a JSON list; "" none
     missing: str = ""  # those its `init` lacked, as a JSON list: the engine failed it for them; "" none
     debussy: str = ""  # the Debussy that launched it, `version` or `version@commit`; "" for a run of before it was kept
@@ -251,10 +250,10 @@ class RateWindow:
     """A window of the account's rate limit, as Claude Code reports it in a run's stream (`rate_limit_event`): a fact a run saw,
     which Session keeps and never acts on."""
 
-    kind: str  # five_hour, seven_day, seven_day_opus…
-    used: float  # the share of the window used, 0 to 1
+    kind: str
+    used: float
     resets_at: str  # when the window starts again (ISO, UTC); "" when Claude Code does not say
-    status: str  # allowed, allowed_warning, rejected
+    status: str
 
 
 def rate_limits_json(windows: Sequence[RateWindow]) -> str:
@@ -333,11 +332,11 @@ class SessionEntry:
     args: str = (
         ""  # of before the kit: its runs' launch arguments as its starter gave them, a JSON list ("" for none): read, no longer written
     )
-    kit: str = ""  # what it is given to run on (`Kit`), as JSON ("" for none): given to each run, translated by the harness's adapter
-    harness: str = ""  # the CLI of agent it runs on, fixed at its birth (one of the runner's `traits`, ADR 0090, D5)
-    runner: str = ""  # the runner it was born at, fixed at its birth (ADR 0106): its id, `''` the Hub's
+    kit: str = ""
+    harness: str = ""
+    runner: str = ""
     native: str = ""  # the id its harness gave it, when the harness does not let it choose (Vibe): what a resume goes by (D6)
-    context_used: int = 0  # how full its context was at the end of its last run that said so (`filled`), kept for a cheap read
+    context_used: int = 0
     context_window: int = 0
     context_model: str = ""
     cost_base_usd: float = (
@@ -365,7 +364,7 @@ class Working(NamedTuple):
 
     id: str
     name: str
-    owner: str  # its owner as `kernel.caller.key` says it
+    owner: str
     role: str
     status: SessionStatus
     started_at: str
@@ -379,12 +378,12 @@ class Working(NamedTuple):
     failure: str
     cut_at: str
     said: str  # the last sentence of its last run, on one line (`kernel.text.clipped_title`); empty when that run failed for want of a tool
-    heard: str = ""  # who sent the last message delivered to it, as `kernel.caller.key` says (empty: none was)
-    held: str = ""  # the code of the barrier that holds it, from its row (`SessionEntry.hold_code`)
+    heard: str = ""
+    held: str = ""
     held_why: str = ""
     held_at: str = ""
-    run_started_at: str = ""  # when its last run began (empty: it had none)
-    run_ended_at: str | None = None  # when it ended, None while it goes
+    run_started_at: str = ""
+    run_ended_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -395,20 +394,18 @@ class Listed:
     entry: SessionEntry
     runs: int = 0
     pending: int = 0
-    said: bool = False  # its last run ended with something said (a result)
-    pending_since: str = ""  # when its oldest message that waits came (empty: none waits)
-    sub_sessions: int = 0  # its sub-sessions not archived
+    said: bool = False
+    pending_since: str = ""
+    sub_sessions: int = 0
     owner_name: str = ""
     requester_name: str = ""
-    tree_active: int = 0  # the sessions below it in a run now, archived ones too
-    tree_pending: int = 0  # the sessions below it with a message waiting, archived ones too
-    tree_cost: float = 0.0  # what its whole tree cost, itself included
+    tree_active: int = 0
+    tree_pending: int = 0
+    tree_cost: float = 0.0
     failure: str = ""  # the result of its last run when the engine failed it for a tool missing at launch; "" otherwise
-    cut_at: str = ""  # when the quota cut its last run; "" when it did not
-    heard: str = ""  # who sent the last message delivered to it, as `kernel.caller.key` says (empty: none was)
-    last_said: str = (
-        ""  # the last sentence of its last run, one line (`SAID_MAX` characters); empty when that run failed for want of a tool
-    )
+    cut_at: str = ""
+    heard: str = ""
+    last_said: str = ""
 
 
 @dataclass(frozen=True)
@@ -425,7 +422,7 @@ class Message:
     run: str = ""
     delivered_at: str | None = None
     by: Caller = DIRECTOR
-    files: str = ""  # the names the media keeps its attached files under, one per line
+    files: str = ""
     lead: int = 0  # the characters of `body` that are instructions put before the text (then a separator): 0 when none
 
     @property
@@ -484,9 +481,6 @@ class Event:
     run: str = ""
     outcome: str = "ok"
     detail: str = ""
-
-
-# ---------------------------------------------------------------------------------------------------------------- the rules
 
 
 def target(name: str, found: SessionEntry | None, starting: bool) -> SessionEntry | None:
@@ -560,15 +554,15 @@ type Cut = Literal[
     "quota", "sleep", ""
 ]  # why a failed run is a wait and not an end: the quota (ADR 0094, D4), the machine's sleep; "" it is an end
 
-QUOTA_NOTE = "Ton run a été interrompu par le quota, reprends."  # what the pass tells a session it re-arms when the quota reopens
+QUOTA_NOTE = "Ton run a été interrompu par le quota, reprends."
 SLEEP_NOTE = "Ton run a été interrompu par la mise en veille, reprends."
-CUT_NOTES: dict[Cut, str] = {"quota": QUOTA_NOTE, "sleep": SLEEP_NOTE}  # what the pass tells a session it re-arms, by the cut
+CUT_NOTES: dict[Cut, str] = {"quota": QUOTA_NOTE, "sleep": SLEEP_NOTE}
 CUT_SETTLED: dict[Cut, str] = {
     "quota": "coupé par le quota : retenu",
     "sleep": "coupé par la veille : retenu",
-}  # the journal's word, by the cut
+}
 
-SLEEP_SAID = ("your computer went to sleep", "while your computer was asleep")  # what Claude Code says of a sleep, lower-cased
+SLEEP_SAID = ("your computer went to sleep", "while your computer was asleep")
 TIMED_OUT = "request timed out"  # what it says of a timeout: a sleep only if the machine slept during the run
 SLEPT_S = 1  # below this many seconds of sleep measured during a run: noise, not a sleep
 SLEEP_CUTS = 3  # the sleep cuts in a row a session resumes from; the next one is a failure
@@ -639,7 +633,7 @@ def run_cost(total: float, base: float) -> RunCost:
     return RunCost(round(total - base, COST_DIGITS), total)
 
 
-COST_DIGITS = 7  # the digits Claude Code reports a cost with
+COST_DIGITS = 7
 
 
 @dataclass(frozen=True)

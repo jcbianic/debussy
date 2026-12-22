@@ -120,11 +120,11 @@ class Skills:
         holders: Callable[[], Mapping[str, Sequence[str]]] = lambda: {},
         called: Callable[[], Collection[str]] = lambda: (),
     ):
-        self._shared = upstream  # what a source offers, by kind: `offers`
-        self._w = upstream.gestures  # where the verbs write (ADR 0063, D3), and the gesture each is
+        self._shared = upstream
+        self._w = upstream.gestures
         self._own = upstream.file.parent / OWN if upstream.file is not None else None
-        self._held = holders  # the agents that install each skill: what `build.py` gives of the agents
-        self._called = called  # the skills' names that sessions called, as the catalogue says them: what `build.py` gives of the sessions
+        self._held = holders
+        self._called = called
         self._up = upstream.declare(
             "skill",
             check=checked_skill,
@@ -132,11 +132,7 @@ class Skills:
             offered=_scan,
             looks_for=f"skill (aucun {SKILL})",
         )
-        self._pl = upstream.declare(
-            "plugin", check=checked_skill, only="seul le Directeur épingle un plugin (ADR 0093)"
-        )  # offers nothing: a folder is named
-
-    # ------------------------------------------------------------------------------------------------------------------ libraries
+        self._pl = upstream.declare("plugin", check=checked_skill, only="seul le Directeur épingle un plugin (ADR 0093)")
 
     def sources(self, used: bool = False) -> builtins.list[SkillSource]:
         """`used`: each library also says how many of its adopted skills a session called (`used`), read from the port `called`, which reads
@@ -171,8 +167,6 @@ class Skills:
         against. A copy not made yet on this machine is made."""
         self._up.refresh(ref, caller)
         return self.sources()
-
-    # ------------------------------------------------------------------------------------------------------------------ catalogue
 
     def catalogue(self, id: str = "") -> builtins.list[LibrarySkill]:
         """Every skill: the instance's first in the order of their names, each once (the instance's winning over a pin, a pin over a
@@ -229,9 +223,7 @@ class Skills:
         decl = self._handle(found)
         if found.view.state == "pulled" and found.pin is not None:
             folder = decl.at(found.pin) or folder
-        main = (
-            plugin.MANIFEST if found.view.form == "plugin" else SKILL
-        )  # what is read first: the manifest of a plugin, the `SKILL.md` of a skill
+        main = plugin.MANIFEST if found.view.form == "plugin" else SKILL
         text = (folder / main).read_text(errors="replace") if folder is not None and (folder / main).is_file() else ""
         files = (
             sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file() and not _hidden(p.relative_to(folder)))
@@ -242,8 +234,6 @@ class Skills:
         if found.view.update and found.pin is not None:
             diff = decl.changes(found.pin)
         return SkillDetail(skill=found.view, text=text, files=[f for f in files if f not in (SKILL, main)][:FILES], diff=diff)
-
-    # ------------------------------------------------------------------------------------------------------------------ pulled
 
     def pull(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """`names` pulled from the libraries that offer them, at the version their copy holds: `pin` at its head. One pulled already or
@@ -420,8 +410,6 @@ class Skills:
             self._pl.record(line)
         return self._found()[name].view
 
-    # ------------------------------------------------------------------------------------------------------------------ the instance's
-
     def own(self, name: str, caller: Caller) -> None:
         """A skill pulled made the instance's own: its files copied into `skills/<name>/`, to edit; its pin kept, `own = true`, to say
         where it came from. REFUSED (NOT_PULLED) for one not pulled, (EXISTS) when `skills/` holds that name already."""
@@ -487,8 +475,6 @@ class Skills:
         with self._w.gesture(f"skill edit {name}", caller) as touched:
             (self._w.at(found.folder) / SKILL).write_text(text)
             touched(f"{OWN}/{name}/{SKILL}")
-
-    # ------------------------------------------------------------------------------------------------------------------ internal
 
     def _folder_of(self, name: str, own: Mapping[str, Path], pinned: Mapping[str, Line]) -> Path | None:
         """The folder a skill is read from: the instance's, else its pin's, downloaded when it is not on this machine; None when it has

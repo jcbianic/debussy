@@ -20,7 +20,7 @@ from debussy.kernel.clock import instant, now, shifted
 from debussy.kernel.period import BUCKET_S, KEEP_S, SPAN_S, checked_period, slot
 from debussy.kernel.sqlite import Ledger
 
-type Probe = Callable[[str], d.Reading]  # the machine read at an instant
+type Probe = Callable[[str], d.Reading]
 
 
 class Host:

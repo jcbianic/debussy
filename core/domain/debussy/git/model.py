@@ -26,12 +26,12 @@ class Issue:
     title: str
     url: str = ""
     body: str = ""
-    state: str = "open"  # open | closed
+    state: str = "open"
     assignees: tuple[str, ...] = ()
     milestone: str = ""
     labels: tuple[str, ...] = ()
     updated_at: str = ""
-    projects: tuple[IssueProject, ...] = ()  # its places on GitHub Projects
+    projects: tuple[IssueProject, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ class Pull:
     compares (`head`, `base`: names as GitHub says them, empty when it said none), its number, address and text, who wrote it, whether
     it is a draft and whether it comes from a fork (`cross`)."""
 
-    state: str  # open | merged | closed
+    state: str
     title: str = ""
     head: str = ""
     base: str = ""
@@ -50,7 +50,7 @@ class Pull:
     author: str = ""
     draft: bool = False
     cross: bool = False  # from a fork: its head is in another repository
-    sha: str = ""  # the full id of its head's commit, empty when GitHub said none (card 545: a review is published on it)
+    sha: str = ""  # the full id of its head's commit, empty when GitHub said none: a review is published on it
 
 
 def is_pull(url: str) -> bool:

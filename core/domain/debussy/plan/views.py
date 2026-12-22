@@ -45,7 +45,7 @@ class BlockerView(View):
     title: str
     phase: Literal["", "working", "finished", "failed", "archived"] = ""
     holds: bool = True
-    card: int | None = None  # its card, once it has one
+    card: int | None = None
     handoff_type: str = ""  # the type of its card's handoff, empty: none; read for the frontier's blockers alone
     handoff: int = 0  # the version of that handoff a green decision closed, 0: none yet
 
@@ -61,17 +61,17 @@ class IntakeView(View):
     triage: str
     reason: str
     done_by: int | None
-    merged_into: str  # the key of the intake it is merged into, else empty
+    merged_into: str
     card: int | None
     horizon: str  # the effective one: its own, else its feature's
-    feature: str = ""  # the key of the feature it is attached to, else empty
+    feature: str = ""
     addressee: str = ""  # the login of the Director its card will be born in the name of, else empty (a login, never a name: the name is a file outside the ledger)
     created_at: str
     created_by: str
     created_by_name: str
     progress: IntakeProgress | None = None  # its card's state, when it is armed (read from Card, never kept)
     blockers: list[BlockerView] = []  # who blocks it, dropped ones left out, merged ones read as who they joined; computed at each reading
-    blocked: bool = False  # some blocker holds
+    blocked: bool = False
     frontier: bool = False  # ready, no card yet, and nothing holds it: the intakes that arm
 
     @classmethod
@@ -103,10 +103,10 @@ class FeatureView(View):
     title: str
     destination: str
     horizon: str  # the effective one: its own, else its release's
-    release: str = ""  # the key of the release it is filed in, else empty
+    release: str = ""
     progress: FeatureProgress = FeatureProgress()
     intakes: list[IntakeView] = []
-    frontier: list[str] = []  # the keys of its intakes that arm now (`IntakeView.frontier`)
+    frontier: list[str] = []
 
     @classmethod
     def of(
@@ -177,8 +177,8 @@ class PlanView(View):
     cut: Cut
     columns: list[ColumnView]
     rows: list[RowView] = []  # every row the cut declares, even empty, the one for what has none last; empty when the rows are none
-    feature: FeatureView | None = None  # the feature of a cut scoped to one
-    releases: list[ReleaseView] = []  # the releases to deliver, in order, those delivered left out unless reopened
+    feature: FeatureView | None = None
+    releases: list[ReleaseView] = []
     triage: list[IntakeView]
     yours: list[IntakeView] = []  # the frontier's intakes addressed to the caller, whole: computed here, not filtered by the console
     problem: str = ""  # why the plan's file is not read, the last valid definition standing; empty: it reads
@@ -187,7 +187,7 @@ class PlanView(View):
 class NewIdea(View):
     title: str
     brief: str = ""
-    board: str = ""  # the board it is noted on (a portée of one board, card 491): born raw on it; empty: on none
+    board: str = ""  # the board it is noted on (a portée of one board): born raw on it; empty: on none
 
 
 class NewFeature(View):
@@ -197,7 +197,7 @@ class NewFeature(View):
 
 class NewRelease(View):
     name: str
-    date: str = ""  # indicative, `YYYY-MM-DD`, or empty
+    date: str = ""
 
 
 class Changed(View):
@@ -249,7 +249,7 @@ class PlanArming(View):
     queued: int
     full: bool
     paused: bool
-    addressee: str = ""  # the login its card will be born in the name of, empty: whoever arms
+    addressee: str = ""
     addressee_name: str = ""
     runner_name: str = ""  # the name of the addressee's runner, empty: none (the card runs at the Hub)
     absent: str = ""  # why that runner takes no work now, empty when it may: the card is born and waits

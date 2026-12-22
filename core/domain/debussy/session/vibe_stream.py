@@ -50,7 +50,7 @@ class VibeRead:
 
 
 def parse_vibe(lines: Sequence[str], export: dict[str, Any] | None, *, whole: bool = False) -> VibeRead:
-    entries: dict[str, dict[str, Any]] = {}  # by id, in the order first seen; a later version replaces an earlier one
+    entries: dict[str, dict[str, Any]] = {}
     native = ""
     for line in lines:
         try:
@@ -102,7 +102,7 @@ def parse_vibe(lines: Sequence[str], export: dict[str, Any] | None, *, whole: bo
 
 
 def _summary(export: dict[str, Any] | None, says: list[Said]) -> Summary:
-    if export is None:  # the run is going on: nothing is known of its cost yet
+    if export is None:
         return Summary(per_run=True)
     failed = export.get("outcome") not in NOT_ERRORS
     message = str((export.get("error") or {}).get("message") or "")

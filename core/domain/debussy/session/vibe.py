@@ -49,7 +49,7 @@ from debussy.session.vibe_stream import parse_vibe
 from debussy.session.views import Kit
 
 KEY = "MISTRAL_API_KEY"
-INSTRUCTIONS_MAX = 65_536  # what a Vibe profile's `instructions` may hold
+INSTRUCTIONS_MAX = 65_536
 NO_SKILL = "debussy:none"  # a skill name no skill has: `enabled_skills` with an empty list enables all of them
 # Claude Code's tools in Vibe's names (ADR 0090, D4); a tool with no twin is left out (never given, and never denied).
 TOOLS = {
@@ -72,7 +72,7 @@ TOOLS = {
 TRAITS = Traits(
     "vibe",
     "Mistral Vibe",
-    own_id=True,  # its `sessionId`, in the first event of its stream (D6)
+    own_id=True,
     models=False,  # its models are its own aliases: the instance's default, a Claude alias, is never given to it
     unheld=(
         "pattern",
@@ -81,7 +81,7 @@ TRAITS = Traits(
         "relief",
         "plugin",
     ),  # no deny list, `mcp`, `hooks` and `plugins` of the kit ignored, no context fill read (D7, ADR 0118)
-)  # `holds_birth`: not measured, held like Claude Code
+)
 
 
 class VibeLocal:
@@ -121,8 +121,6 @@ class VibeLocal:
     def verbatim(self, ref: Ref) -> RunTrace | None:
         stream = self._runs.file(ref.run, "jsonl")
         return read_whole_run(stream, self._runs.file(ref.run, "out") / "export.json")
-
-    # --------------------------------------------------------------- internal
 
     def _run(self, launch: Launch, *, resume: bool, native: str) -> Ref:
         if why := self.ready(TRAITS.harness):

@@ -30,7 +30,7 @@ from debussy.kernel.instance import Channel, tagged
 from debussy.kernel.views import View
 
 UPSTREAM = "https://github.com/jcbianic/debussy.git"
-RELEASE = re.compile(r"v(\d+\.\d+\.\d+(?:-nightly\.\d+)?)")  # the tag of a published version, or of a nightly
+RELEASE = re.compile(r"v(\d+\.\d+\.\d+(?:-nightly\.\d+)?)")
 # A version as its tag or its package says it; a checkout above its tag (`+2.g0fed43a`) counts as that tag: what it holds above, no tag has.
 NUMBERS = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:(?:-nightly\.|\.dev)(\d+))?(?:\+[0-9a-z.]+)?")
 
@@ -38,12 +38,12 @@ By = Literal["tag"]
 
 
 class UpdateCheck(View):
-    by: By  # what a version is: a published tag vX.Y.Z (the field stays in the contract)
-    channel: Channel  # the tags the instance takes: the published versions (stable), or the nightlies too
+    by: By
+    channel: Channel
     running: str
-    latest: str | None  # the highest version published; None: none yet
-    behind: list[str]  # the versions above the running one, oldest first
-    source: str  # Debussy's repository
+    latest: str | None
+    behind: list[str]
+    source: str
     checked_at: str
 
     @computed_field  # type: ignore[prop-decorator]
@@ -52,7 +52,7 @@ class UpdateCheck(View):
         return not self.behind
 
 
-Look = Callable[[str], UpdateCheck]  # a check, made now, at the time it is given
+Look = Callable[[str], UpdateCheck]
 
 
 def key(v: str) -> tuple[int, ...]:

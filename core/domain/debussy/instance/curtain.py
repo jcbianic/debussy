@@ -36,7 +36,7 @@ _LINE = re.compile(rf'<svg class="([^"<>&]*)" viewBox="([^"<>&]*)" style="([^"<>
 _INT = re.compile(r"\d{1,4}")
 _SECONDS = re.compile(r"(\d{1,2}(?:\.\d{1,3})?)s")
 
-_No = Callable[[str], DomainError]  # a refusal of the line being read
+_No = Callable[[str], DomainError]
 
 
 class Scene:
@@ -49,7 +49,7 @@ class Scene:
 
 
 class CurtainView(View):
-    file: str | None = None  # the path `[instance] curtain` names; None: it names none
+    file: str | None = None
     scene: str | None = None  # the scene as rewritten; None: the lake
     layers: int = 0
     bytes: int = 0

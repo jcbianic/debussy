@@ -116,16 +116,16 @@ class Start(BaseModel):
     """What a session is started with. Given only for a name that does not exist yet (or whose session is archived)."""
 
     cwd: str = ""
-    model: str = ""  # empty: the instance's default model
-    effort: Effort = ""  # empty: Claude's own default
-    role: str = ""  # free text until the Agent brick defines roles
-    title: str = ""  # what the session is for, in a few words, for a human: one line, trimmed, `TITLE_MAX` at most (checked by `tell`)
+    model: str = ""
+    effort: Effort = ""
+    role: str = ""
+    title: str = ""
     thread: str = ""
     owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
-    instructions: str = ""  # what it is told first, before the message, by the tell that starts it (joined with `SEPARATOR`)
+    instructions: str = ""
     harness: str = ""  # the CLI of agent it runs on, for good (ADR 0090, D5): `claude` or `vibe`; empty: `claude`
     runner: str = ""  # the runner it is born at, for good (ADR 0106): its id; empty: the Hub's, where runs happen on this machine
-    kit: Kit | None = None  # what the session is given to run on (ADR 0090): kept, given to each run
+    kit: Kit | None = None
     args: list[
         str
     ] = []  # of before the kit: what a starter added to each run's command line in Claude Code's words; read, no longer written
@@ -178,7 +178,7 @@ class Tell(BaseModel):
     name: str = ""
     text: str = ""
     start: Start | None = None
-    owner: str = ""  # the address by owner and role: both or neither, same words as `Start.owner`
+    owner: str = ""
     role: str = ""
     files: list[Attachment] = []  # kept with the message, which then needs no text; `FILES_MAX` at most, none over `FILE_MAX`
 
@@ -195,12 +195,12 @@ class ToolView(View):
     arg: str = ""
     output: str = ""
     ok: bool = True
-    at: str = ""  # when the call was made (its event's stamp); empty when the stream did not say
-    server: str = ""  # the MCP server it belongs to; empty for a tool of none
-    server_tool: str = ""  # its name within that server
-    input_size: int = 0  # characters of what it was given, whole (its JSON)
+    at: str = ""
+    server: str = ""
+    server_tool: str = ""
+    input_size: int = 0
     input_cut: bool = False  # `arg` does not show all of it
-    output_size: int = 0  # characters of what it answered, whole
+    output_size: int = 0
     output_cut: bool = False  # `output` is only an extract
 
 
@@ -240,10 +240,10 @@ class RunView(View):
     turns: int | None = None
     result: str = ""
     stop_reason: str = ""
-    expects: list[str] = []  # the tools its owner expected of it when it was launched
-    missing: list[str] = []  # those its `init` lacked: why the engine failed it
-    debussy: str = ""  # the Debussy that launched it, `version` or `version@commit`; "" for a run of before it was kept
-    models: list[RunModelView] = []  # its cost by model, the dearest first (`Sessions.get` reads it)
+    expects: list[str] = []
+    missing: list[str] = []
+    debussy: str = ""
+    models: list[RunModelView] = []
     instructions: str | None = None  # the fingerprint of the text it was given; "" none; None not kept
     applied: bool | None = None  # whether the text it was given is the one in force; None when not kept (`Sessions.get` reads it)
     cut: Literal["quota", "sleep", ""] = (
@@ -271,7 +271,7 @@ class RateLimits(View):
     it."""
 
     seen_at: str
-    session: str  # the session of the run that saw them (its id), and its name
+    session: str
     session_name: str
     run: str
     windows: list[RateWindowView]
@@ -294,14 +294,14 @@ class AttachmentView(View):
 class MessageView(View):
     id: int | None
     at: str
-    sender: str  # its key: a session's id, `director`, `engine:sweep`
+    sender: str
     sender_name: str
     body: str
     state: MessageState
     run: str = ""
     files: list[AttachmentView] = []
-    preamble: str = ""  # what its start put before the text (the instructions): part of `body`, shown apart; empty when none
-    text: str = ""  # what was written: `body` without the preamble
+    preamble: str = ""
+    text: str = ""
 
     @classmethod
     def of(cls, m: Message, names: Mapping[str, str]) -> MessageView:
@@ -352,7 +352,7 @@ class TrailLine(View):
     verb: str
     session: str = ""
     run: str = ""
-    outcome: str  # `ok`, `refused`, `failed`, or the status a run settled in
+    outcome: str
     detail: str = ""
 
     @classmethod
@@ -398,14 +398,14 @@ class SessionState:
     failure: str
     cut_at: str
     label: str
-    said: str = ""  # the last sentence of its last run, one line of 200 characters at most
-    awaits: bool = False  # it spoke last (`model.awaits`, as `SessionView.awaits`)
-    heard: str = ""  # who sent the last message delivered to it (`director`, a session's id, `engine`…): whom it speaks to when it awaits
+    said: str = ""
+    awaits: bool = False
+    heard: str = ""
     held: str = ""  # the barrier that holds its messages now (`barriers.Held.code`: CAPACITY, BUDGET, PACE), empty when none does
-    held_why: str = ""  # its reason, in words
-    held_at: str = ""  # the stamp the barrier gave its admission, when it has one (empty when nothing holds it)
-    run_started_at: str = ""  # when its last run began (empty: it had none)
-    run_ended_at: str | None = None  # when that run ended, None while it goes
+    held_why: str = ""
+    held_at: str = ""
+    run_started_at: str = ""
+    run_ended_at: str | None = None
 
     @property
     def live(self) -> bool:
@@ -464,30 +464,28 @@ class SessionView(View):
     cwd: str = ""
     model: str = ""
     effort: Effort = ""
-    harness: str = ""  # the CLI of agent it runs on (`Sessions.harnesses`), fixed at its birth
-    runner: str = ""  # the runner it works at (ADR 0106), fixed at its birth: `''` is the Hub's
+    harness: str = ""
+    runner: str = ""
     cost_usd: float = 0.0
     runs: int = 0
     pending: int = 0
-    awaits: bool = False  # it spoke last: its run ended on something said and nothing is left for it to read (`model.awaits`)
-    pending_since: str = ""  # when its oldest message that waits came (empty: none waits)
-    held: str = ""  # the barrier that holds its messages now (CAPACITY, BUDGET, PACE), empty when none does (`SessionState.held`)
+    awaits: bool = False
+    pending_since: str = ""
+    held: str = ""
     held_why: str = ""
     held_at: str = ""
-    sub_sessions: int = 0  # its sub-sessions not archived
-    tree_active: int = 0  # the sessions below it, at any depth, in a run now (archived ones too)
-    tree_pending: int = 0  # the sessions below it, at any depth, with a message waiting (archived ones too)
-    tree_cost_usd: float = 0.0  # what its whole tree cost, itself included
+    sub_sessions: int = 0
+    tree_active: int = 0
+    tree_pending: int = 0
+    tree_cost_usd: float = 0.0
     archived: bool = False
     archived_reason: str = ""
-    context: ContextView | None = None  # how full its context was at the end of its last run that said so; None before
+    context: ContextView | None = None
     failure: str = ""  # why the engine stopped its last run, a tool missing at launch (its result); "" when it did not
     cut_at: str = ""  # when the quota cut its last run (the session is `held` for it, ADR 0094); "" when it did not
-    heard: str = ""  # who sent the last message delivered to it (`director`, a session's id, `engine`…): whom it speaks to when it awaits
-    said: str = (
-        ""  # the last sentence of its last run, one line of 200 characters at most; "" when that run said nothing or failed for a tool
-    )
-    archived_at: str | None = None  # when it was archived; None while it is not
+    heard: str = ""
+    said: str = ""
+    archived_at: str | None = None
 
     @property
     def live(self) -> bool:
@@ -679,7 +677,7 @@ class TraceStep(View):
     """One step of a run: something it said on the way (`say`), or a tool it called (`tool`, with what it answered)."""
 
     say: str = ""
-    say_size: int = 0  # characters of what it said, whole
+    say_size: int = 0
     say_cut: bool = False  # `say` is only an extract
     tool: ToolView | None = None
 
@@ -735,7 +733,7 @@ class Trace(View):
 
     session: str
     runs: list[TracedRun]
-    cwd: str  # the folder it works in
+    cwd: str
     changes: list[ChangeView] = []
     skills: list[SkillView] = []
     connectors: list[ConnectorView] = []
@@ -745,15 +743,15 @@ class Trace(View):
 
 
 class Capacity(View):
-    runner: str = ""  # the runner these numbers are of: `''`, the Hub's
+    runner: str = ""
     running: int
     cap: int
     waiting: int
     paused: bool = False
-    budget_usd: float | None = None  # the budget over `period`, none when none is set
+    budget_usd: float | None = None
     period: d.Period = "day"
-    spent: float = 0.0  # what the runs started within `period` cost: those that ended (a run says its cost at its end); 0 with no budget
-    budget_held: bool = False  # the BUDGET barrier holds what would start
+    spent: float = 0.0
+    budget_held: bool = False
     pace_held: str = ""  # why the PACE barrier holds what would start, as the brick above said it ("" it holds nothing)
     budget_recomputed: bool = (
         False  # the budget still counts costs that the migration recomputed without the sessions' cumulative (SCHEMA_V11)
@@ -769,13 +767,13 @@ class Ceilings(View):
     cap_source: d.CapSource
     cap_min: int = d.CAP_MIN
     cap_max: int = d.CAP_MAX
-    budget_usd: float | None = None  # dollars over `period` that the BUDGET barrier lets the runs cost; none: no budget
-    period: d.Period = "day"  # the sliding window of the budget: 24 h, 7 d, 30 d
-    spent: float = 0.0  # what the runs started within `period` cost (0 with no budget)
+    budget_usd: float | None = None
+    period: d.Period = "day"
+    spent: float = 0.0
     budget_min: float = d.BUDGET_MIN
-    runner: str = ""  # the runner these ceilings are of: `''`, the Hub's
+    runner: str = ""
     set_by: str = ""  # the login that last set them, `''` the anonymous Director or never
-    set_at: str = ""  # and when
+    set_at: str = ""
 
 
 class SetCeilings(BaseModel):
@@ -788,7 +786,7 @@ class SetCeilings(BaseModel):
     budget_usd: StrictFloat | None = None
     period: str | None = None
     no_budget: bool = False
-    runner: str = ""  # the runner whose ceilings are set: `''`, the Hub's
+    runner: str = ""
 
 
 class Summary(View):
@@ -801,9 +799,9 @@ class Summary(View):
 
 
 class Listing(View):
-    sessions: list[SessionView]  # the page asked for
+    sessions: list[SessionView]
     capacity: Capacity
-    total: int = 0  # how many sessions match, whatever the page
+    total: int = 0
     summary: Summary = Summary()
 
 
@@ -822,7 +820,7 @@ class RunEnded(View):
 
     session: str
     name: str
-    owner: str  # its session's owner, as a key (`assignment:3`)
+    owner: str
     owner_name: str
     role: str
     n: int
@@ -855,7 +853,7 @@ class HarnessView(View):
 class Stopped(View):
     session: str
     name: str
-    killed: str = ""  # the run stopped, if one was going
+    killed: str = ""
 
 
 class Archived(View):
@@ -884,7 +882,7 @@ class TreeNode(View):
 
     id: str
     name: str
-    label: str = ""  # what a person reads of it (its owner's label, else its name); `name` stays its address
+    label: str = ""
     title: str = ""
     role: str = ""
     status: SessionStatus
@@ -895,7 +893,7 @@ class TreeNode(View):
     started_at: str
     ended_at: str | None = None
     cost_usd: float = 0.0
-    tree_cost_usd: float = 0.0  # what this session and everything below it in the tree cost
+    tree_cost_usd: float = 0.0
     runs: list[TreeRun] = []
     link: int | None = None
 
