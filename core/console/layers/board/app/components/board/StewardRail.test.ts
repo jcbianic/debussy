@@ -8,7 +8,7 @@ import StewardRail from "./StewardRail.vue";
 const NOW = Date.parse("2026-01-01T12:00:00Z");
 const session = (id: string, name: string, status = "done") => ({ id, name, status, pending: 0, role: "", archived: false }) as unknown as BoardSteward;
 const conversation = (name: string, born_at: string, archived = false) =>
-  ({ name, title: name, born_at, archived, current: session(`id-${name}`, name, "running") }) as unknown as BoardConversation;
+  ({ name, key: `k-${name}`, title: name, born_at, archived, current: session(`id-${name}`, name, "running") }) as unknown as BoardConversation;
 const detail = (steward: BoardSteward | null) => ({ board: { id: "flux", steward: { function: "board-steward", agents: [] } }, steward }) as unknown as BoardDetail;
 
 const mountRail = (props: { detail: BoardDetail; conversations: BoardConversation[]; now: number; persona?: unknown; folded?: boolean }) => mount(StewardRail, props as never);
@@ -29,7 +29,7 @@ test("the steward leads the rail: its page, its status, then its three most rece
 test("a conversation of the rail asks to be shown, and « Nouvelle conversation » to begin another", async () => {
   const { find, findAll, emitted } = await mountRail( { detail: detail(session("m1", "steward-flux")), conversations: [conversation("steward-flux", "2026-01-01T11:00:00Z")], now: NOW });
   (findAll("[data-test=board-conversation]")[0] as HTMLButtonElement).click();
-  assert.deepEqual(emitted.pick, [["steward-flux"]]);
+  assert.deepEqual(emitted.pick, [["k-steward-flux"]]);
   (find("[data-test=board-conversation-new]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.begin, [[]]);
 });

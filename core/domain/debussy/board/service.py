@@ -608,7 +608,7 @@ class Boards:
             post = _read(b).lots
         except DomainError:
             post = None
-        mine = [a for a in self._lot_conversations(id, there) if not a.archived]
+        mine = self._lot_conversations(id, there)
         known = {a.id: a for a in self._agents.agents().agents} if post else {}
         who = (a.name if post and (a := known.get(post.agent)) else "") or (post.agent if post else "")
         return LotTalk(conversations=mine, steward=post.agent if post else "", steward_name=who, landed=there.state == "landed")

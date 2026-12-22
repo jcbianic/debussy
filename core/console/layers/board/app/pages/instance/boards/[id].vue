@@ -23,7 +23,7 @@ const send = async (text: string, attached: File[]) => { await c.tell(aboutMessa
 const message = ref("");
 const files = ref<File[]>([]);
 const pickState = (id: string) => { selected.value = id; if (narrow.value) talk.open.value = false; };
-const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
+const showTalk = (key: string) => { talk.pick(key); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
 const team = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
 const routined = useBoardRoutines(id, c.data, c.ready);

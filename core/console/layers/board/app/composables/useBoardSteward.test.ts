@@ -8,7 +8,7 @@ startEach(import.meta.url);
 
 const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/persona" && c.path !== "/api/boards");
 
-const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
+const talk = (name: string, id: string, archived = false) => ({ name, key: `k-${id}`, archived, current: { id, name, status: "done" } });
 type Detail = Parameters<typeof useBoardSteward>[0];
 const board = (conversations: ReturnType<typeof talk>[], steward = conversations.find((c) => !c.archived)?.current ?? null): Detail => {
   gateway.on("GET /api/boards/flux/steward", conversations);
@@ -22,11 +22,11 @@ test("the default is the board's steward; picking a conversation shows it and ai
   const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux.2", "s2"), talk("steward-flux", "s1")]), noop));
   result.open.value = true;
   await settle();
-  assert.equal(result.selected.value, "steward-flux.2");
+  assert.equal(result.selected.value, "k-s2");
   assert.equal(result.target.value, undefined);
-  result.pick("steward-flux");
+  result.pick("k-s1");
   await tick(0);
-  assert.deepEqual([result.selected.value, result.target.value, result.session.value?.id, result.shown.value], ["steward-flux", { conversation: "steward-flux" }, "s1", "s1"]);
+  assert.deepEqual([result.selected.value, result.target.value, result.session.value?.id, result.shown.value], ["k-s1", { conversation: "steward-flux" }, "s1", "s1"]);
   result.begin();
   await tick(0);
   assert.deepEqual([result.selected.value, result.target.value, result.session.value, result.shown.value], ["", { new: true }, null, ""]);
@@ -43,7 +43,7 @@ test("a new conversation told is the one shown once born", async () => {
   gateway.on("GET /api/boards/flux/steward", [talk("steward-flux.2", "s2"), talk("steward-flux", "s1")]);
   await result.told();
   assert.equal(result.fresh.value, false);
-  assert.equal(result.selected.value, "steward-flux.2");
+  assert.equal(result.selected.value, "k-s2");
   await unmount();
 });
 
@@ -53,7 +53,7 @@ test("closing a conversation posts its outcome by its key, leaves the one shown,
   const detail = board([{ ...talk("steward-flux", "s1"), key: "assignment:7" } as never]);
   const { result, unmount } = await mountComposable(() => useBoardSteward(detail, async () => { reloaded++; }, true));
   await settle();
-  result.pick("steward-flux");
+  result.pick("assignment:7");
   assert.equal(await result.close("assignment:7", "dropped"), true);
   assert.deepEqual(gateway.to("POST /api/assignments/assignment%3A7/close").map((c) => c.body), [{ outcome: "dropped" }]);
   assert.deepEqual([reloaded, result.target.value], [1, undefined]);
@@ -68,16 +68,16 @@ test("the conversations are walked in the order they are drawn: [ goes to the on
   await settle();
   assert.deepEqual(result.walkable.value.map((c) => c.name), ["steward-flux.3", "steward-flux"]);   // the archived ones are left out unless asked
   result.step(1);   // nothing is shown yet: the first one
-  assert.equal(result.selected.value, "steward-flux.3");
+  assert.equal(result.selected.value, "k-s3");
   result.step(-1);
-  assert.equal(result.selected.value, "steward-flux.3");
+  assert.equal(result.selected.value, "k-s3");
   result.step(1);
-  assert.equal(result.selected.value, "steward-flux");
+  assert.equal(result.selected.value, "k-s1");
   result.step(1);
-  assert.equal(result.selected.value, "steward-flux");
+  assert.equal(result.selected.value, "k-s1");
   result.archived.value = true;
   result.step(-1);
-  assert.equal(result.selected.value, "steward-flux.2");
+  assert.equal(result.selected.value, "k-s2");
   assert.equal(result.target.value?.conversation, "steward-flux.2");
   await unmount();
 });
@@ -87,7 +87,7 @@ test("walking from a new conversation leaves it and shows the first conversation
   await settle();
   result.begin();
   result.step(1);
-  assert.deepEqual([result.fresh.value, result.selected.value], [false, "steward-flux.2"]);
+  assert.deepEqual([result.fresh.value, result.selected.value], [false, "k-s2"]);
   await unmount();
 });
 
@@ -147,7 +147,7 @@ test("a request's handler is the conversation shown in place of the steward's, a
   result.evolution.pick(result.evolution.requests.value[0]!);
   await settle();
   assert.equal(result.shown.value, "s-212");
-  result.pick("steward-flux");
+  result.pick("k-s1");
   await settle();
   assert.deepEqual([result.evolution.mode.value, result.shown.value], ["talk", "s1"]);
   await unmount();
@@ -164,5 +164,15 @@ test("a field started for the steward (the guard asked from the Veille) opens th
   result.open.value = true;
   await tick(0);
   assert.equal(result.prefill.value, "");
+  await unmount();
+});
+
+test("635:C4 an archived conversation whose name is used again is shown by its key; what is said goes to the open one of that name, which is then shown", async () => {
+  const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux", "s2"), talk("steward-flux", "s1", true)]), noop, true));
+  await settle();
+  result.pick("k-s1");
+  assert.deepEqual([result.selected.value, result.session.value?.id, result.target.value], ["k-s1", "s1", { conversation: "steward-flux" }]);
+  await result.told();
+  assert.deepEqual([result.selected.value, result.session.value?.id], ["k-s2", "s2"]);
   await unmount();
 });

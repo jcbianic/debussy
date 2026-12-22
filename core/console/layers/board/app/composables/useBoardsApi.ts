@@ -83,10 +83,10 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   group: (id: string, f: BoardGroupForm) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups`, { method: "PUT", body: toBoardGroupRequest(f) }),
   ungroup: (id: string, group: string) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups/${encodeURIComponent(group)}`, { method: "DELETE" }),
   lot: (id: string, body: Schemas["SetLot"]) => gateway<Schemas["Lots"]>(`${at(id)}/lots`, { method: "PUT", body }),
-  /** The conversation of a lot's steward, not archived, and whether there is a post and the lot landed (card 598): read, nothing deduced. */
+  /** The conversations of a lot's steward, archived ones too, newest first, and whether there is a post and the lot landed (card 598): read, nothing deduced. */
   lotTalk: (id: string, lot: string) => gateway<Schemas["LotTalk"]>(`${at(id)}/lots/${encodeURIComponent(lot)}/conversations`),
-  /** A message from the Director to the steward of a lot, in its one conversation (born at the first). */
-  lotTell: (id: string, lot: string, text: string) => gateway<BoardTold>(`${at(id)}/lots/${encodeURIComponent(lot)}/conversations`, { method: "POST", body: { text } }),
+  /** A message from the Director to the steward of a lot: in the conversation `talk` names, a new one, or (nothing said) the newest, born at the first. */
+  lotTell: (id: string, lot: string, text: string, talk: BoardTalk = {}) => gateway<BoardTold>(`${at(id)}/lots/${encodeURIComponent(lot)}/conversations`, { method: "POST", body: { text, ...talk } }),
   /** One of its lots removed (it must be empty). */
   unlot: (id: string, name: string) => gateway<Schemas["Lots"]>(`${at(id)}/lots/${encodeURIComponent(name)}`, { method: "DELETE" }),
   /** The issues of one of the board's groups (kept a minute by the module Git, anew when `fresh`; a read of its own, never polled), each with the card armed from it. */

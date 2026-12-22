@@ -117,3 +117,19 @@ test("598:R6 a goal refused keeps the field open with the typed text", async () 
   assert.match(text(find("[data-test=lot-error]")), /trop long/);
   assert.equal((find("[data-test=lot-goal-field]") as HTMLTextAreaElement).value, "Trop long");
 });
+
+test("635:C1 the head counts the lot's open conversations, and those that wait, in a link to the panel; with none there is no link", async () => {
+  const conv = (archived: boolean, awaits: boolean) => ({ key: `${archived}${awaits}`, name: "a", archived, current: { awaits } });
+  serve([lot("1.9.0"), lot("2.0.0")]);
+  gateway.on("GET /api/boards/flux/lots/1.9.0/conversations", { conversations: [conv(false, true), conv(false, false), conv(true, true)], steward: "satie", steward_name: "Satie", landed: false });
+  gateway.on("GET /api/boards/flux/lots/2.0.0/conversations", { conversations: [], steward: "satie", steward_name: "Satie", landed: false });
+  const { find } = await mount(LotRegion, { board: "flux", lot: "1.9.0" });
+  await settle();
+  const link = find("[data-test=lot-talks]")!;
+  assert.equal(link.getAttribute("href"), "#lot-talk");
+  assert.equal(link.querySelector("[data-kind=open] .num")!.textContent, "2");
+  assert.equal(link.querySelector("[data-kind=yours] .num")!.textContent, "1");
+  const none = await mount(LotRegion, { board: "flux", lot: "2.0.0" });
+  await settle();
+  assert.equal(none.find("[data-test=lot-talks]"), null);
+});

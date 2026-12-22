@@ -262,6 +262,15 @@ def test_a_former_conversation_still_open_takes_no_message_of_the_new_lot(lots):
     assert len(talks_of(lots)) == 1
 
 
+@pytest.mark.proves("635:C4")
+def test_a_closed_conversation_of_the_lot_is_still_read_with_its_outcome(lots):
+    lots.boards.tell("p", "a", lot="1.9.0")
+    (name,) = talks_of(lots)
+    rest(lots, name)
+    lots.assignments.archive(lots.assignments.get(name).assignment.key, outcome="done")
+    assert [(a.name, a.archived, a.outcome) for a in lots.boards.lot_talk("p", "1.9.0").conversations] == [(name, True, "done")]
+
+
 def test_a_lot_talk_says_the_post_its_agent_and_whether_the_lot_landed(lots):
     talk = lots.boards.lot_talk("p", "1.9.0")
     assert (talk.steward, talk.landed, talk.conversations) == ("gestionnaire", False, [])

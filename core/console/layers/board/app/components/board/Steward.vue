@@ -19,7 +19,7 @@ const message = defineModel<string>("message", { required: true });
 const files = defineModel<File[]>("files", { required: true });
 const archived = defineModel<boolean>("archived", { required: true });
 const emit = defineEmits<{
-  pick: [name: string]; begin: []; close: [key: string, outcome: "done" | "dropped"]; retitled: [];
+  pick: [key: string]; begin: []; close: [key: string, outcome: "done" | "dropped"]; retitled: [];
   unabout: []; pickState: [id: string]; askEvolution: []; pickEvolution: [card: { id: number; title: string; state: string }]; asked: []; leave: [];
 }>();
 const { t } = useI18n();
@@ -35,7 +35,7 @@ const chosen = ref<boolean | null>(null);
 watch(open, (o) => { if (o) chosen.value = null; });
 const drawn = computed(() => boardDrawnConversations(props.conversations, archived.value));
 const unfolded = computed({ get: () => chosen.value ?? (drawn.value.length > 1 && !props.narrow), set: (v) => (chosen.value = v) });
-const head = computed(() => sessionTalkHead(props.conversations.find((c) => c.name === props.selected), props.steward, props.fresh));
+const head = computed(() => sessionTalkHead(props.conversations.find((c) => c.key === props.selected), props.steward, props.fresh));
 const evolving = computed(() => (props.evolution?.available ? props.evolution : undefined));
 const mode = computed(() => evolving.value?.mode ?? "talk");
 const card = computed(() => (mode.value === "card" ? evolving.value?.shown?.card : undefined));

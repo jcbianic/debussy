@@ -4,7 +4,7 @@ import type { BoardConversation } from "../../utils/boardTeam";
 import type { Persona } from "~/utils/persona";
 
 const props = defineProps<{ detail: BoardDetail; conversations: readonly BoardConversation[]; now: number; persona?: Persona | null; folded?: boolean }>();
-defineEmits<{ pick: [name: string]; begin: [] }>();
+defineEmits<{ pick: [key: string]; begin: [] }>();
 const { t } = useI18n();
 const { ago } = useFormat();
 const recent = computed(() => boardRecentConversations(props.conversations));
@@ -26,8 +26,8 @@ const open = ref(!props.folded);
     </p>
     <p v-else class="board-none">{{ t('board.steward.railNone') }}</p>
     <ul v-if="recent.length" class="board-conversations" data-test="board-conversations">
-      <li v-for="c in recent" :key="c.name">
-        <button type="button" class="board-conversation" data-test="board-conversation" @click="$emit('pick', c.name)">
+      <li v-for="c in recent" :key="c.key">
+        <button type="button" class="board-conversation" data-test="board-conversation" @click="$emit('pick', c.key)">
           <span class="board-conversation__name">{{ boardConversationTitle(c) }}</span>
           <span class="board-conversation__facts">
             <BasePill v-if="c.current">{{ c.current.status }}</BasePill>

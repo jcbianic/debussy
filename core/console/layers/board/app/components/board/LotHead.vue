@@ -3,7 +3,7 @@
 // (the field opens in place). A lot the board does not know is a notice, not an error. Presenter: the region acts; what is being confirmed or edited is only this screen's.
 import type { BoardLot } from "../../utils/boardLots";
 
-const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; busy: boolean; failure: string }>();
+const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; busy: boolean; failure: string; talks?: { open: number; yours: number } }>();
 const emit = defineEmits<{ land: [name: string]; reopen: [name: string]; goal: [name: string, goal: string] }>();
 const { t } = useI18n();
 const landing = ref(false);
@@ -24,6 +24,10 @@ const open = computed(() => props.lot?.state === "open");
       <h2 class="board-lothead__title" data-test="lot-name">{{ lot.name }}</h2>
       <BasePill :tone="open ? 'ok' : 'neutral'" outline data-test="lot-state">{{ open ? t('board.lots.state.open') : t('board.lots.state.landed') }}</BasePill>
       <span class="num board-lothead__cards" data-test="lot-count">{{ t('board.lotStrip.cards', { n: lot.cards }, lot.cards) }}</span>
+      <a v-if="talks?.open" class="board-lothead__talks" href="#lot-talk" :aria-label="t('board.lotPage.toTalks')" data-test="lot-talks">
+        <BoardTalkCount kind="open" :n="talks.open" />
+        <BoardTalkCount v-if="talks.yours" kind="yours" :n="talks.yours" />
+      </a>
       <span class="board-lothead__acts">
         <UButton v-if="open" size="sm" color="neutral" variant="outline" :label="t('board.lotPage.goal')" icon="i-lucide-target" :disabled="busy || editing" data-test="lot-goal-edit" @click="edit" />
         <UButton v-if="open" size="sm" :label="t('board.lots.land')" icon="i-lucide-flag" :disabled="busy || landing" data-test="lot-land" @click="landing = true" />

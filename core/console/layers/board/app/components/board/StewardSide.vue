@@ -7,7 +7,7 @@ defineProps<{
 }>();
 const archived = defineModel<boolean>("archived", { required: true });
 const unfolded = defineModel<boolean>("unfolded", { required: true });
-defineEmits<{ pick: [name: string]; begin: []; close: [key: string, outcome: "done" | "dropped"]; pickEvolution: [card: { id: number; title: string; state: string }]; askEvolution: [] }>();
+defineEmits<{ pick: [key: string]; begin: []; close: [key: string, outcome: "done" | "dropped"]; pickEvolution: [card: { id: number; title: string; state: string }]; askEvolution: [] }>();
 </script>
 
 <template>
