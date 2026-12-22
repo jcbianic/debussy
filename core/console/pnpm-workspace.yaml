@@ -4,3 +4,6 @@ allowBuilds:
   vue-demi: false
 # Un paquet publié depuis moins d'un jour n'entre pas dans le lockfile (minutes) : pnpm 11 le refuse par défaut, pnpm 10 le suit ici.
 minimumReleaseAge: 1440
+# Reka UI 2.11.0 keeps the toasts' pause when one is closed under the mouse (card 633); Nuxt UI 4.13.3 still pins it. Remove once Nuxt UI takes 2.12.0 or more.
+overrides:
+  reka-ui: 2.12.0
