@@ -670,7 +670,7 @@ Who worked on a card, with whom, and what they said to each other: its parties (
 _Avoid_: Graph, network
 
 **Own card**:
-The card a session belongs to, through its chain of owners: a session writes on its own card alone (ADR 0047), but for `tell` between a parent card and its sub-cards (ADR 0109). French: *carte propre*.
+The card a session belongs to, through its chain of owners: a session writes on its own card alone (ADR 0047), but for `tell` between a parent card and its sub-cards (ADR 0109) or two linked cards (card 641). French: *carte propre*.
 _Avoid_: Permission, scope, sandbox
 
 **Parent card**:

@@ -2658,8 +2658,11 @@ class Cards:
         return CardDelegations(card=c.id, delegations=lines)
 
     def _kin(self, c: CardEntry, sessions: Iterable[str]) -> builtins.set[str]:
-        """Those of `sessions` that belong to the parent card of `c` or to one of its sub-cards: what a message to them is no signal of (ADR 0109)."""
+        """Those of `sessions` that belong to the parent card of `c`, one of its sub-cards or a card linked to it: what a message to them is no
+        signal of (ADR 0109, card 641)."""
         kin = set()
+        with self._lock:
+            linked = self._linked(c.id)
         for s in sessions:
             try:
                 other, _, _ = self._home(s, named=False)
@@ -2667,9 +2670,13 @@ class Cards:
                 continue
             with self._lock:
                 o = self._store.card(other.card) if other.card else None
-            if o and other.card != c.id and (o.id == c.parent or o.parent == c.id):
+            if o and other.card != c.id and (o.id == c.parent or o.parent == c.id or o.id in linked):
                 kin.add(s)
         return kin
+
+    def _linked(self, card: int) -> builtins.set[int]:
+        """The cards that block `card` and those it blocks, not their own links."""
+        return {o.id for end in self._store.links(card) for o, _ in end}
 
     def _parties(
         self, c: CardEntry, reach: _Reach
@@ -3095,7 +3102,7 @@ class Cards:
 
     def _own(self, key: str, caller: Caller, told: bool = False, *, own: bool = False) -> None:
         """A session whose home is a card writes on that card alone (`model.own_card`): read before the lock, the home reads the sessions.
-        A conversation of a confined thread (`_confined`) writes a card's lot (`own`) or a message (`told`) and nothing else. A message (`told`) also passes between a parent card and its sub-cards, whose parents are read for it."""
+        A conversation of a confined thread (`_confined`) writes a card's lot (`own`) or a message (`told`) and nothing else. A message (`told`) also passes between a parent card and its sub-cards, or two linked cards, read for it."""
         if caller.kind != "session":
             return
         try:
@@ -3112,12 +3119,13 @@ class Cards:
         if self._confined(thread) and not (own or told):
             raise refused("NOT_YOURS", "cette session est une conversation du board : elle n'écrit sur une carte que son lot et un message")
         card = d.key(key)
-        kin = None
+        kin, linked = None, False
         if told and home.card and home.card != card:
             with self._lock:
                 a, b = self._store.card(home.card), self._store.card(card)
+                linked = card in self._linked(home.card)
             kin = (a.parent if a else 0, b.parent if b else 0)
-        d.own_card(home.card, card, kin)
+        d.own_card(home.card, card, kin, linked)
 
     def _home_director(self, caller: Caller) -> str:
         """The Director of the card a session works for (empty: a shared card, a caller that is no session, or a session of no card, as a

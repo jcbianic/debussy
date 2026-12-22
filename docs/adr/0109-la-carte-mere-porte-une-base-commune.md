@@ -74,3 +74,8 @@ captures, toujours comparées à `origin/HEAD` (une carte à part).
 
 Aux tickets T1 à T3 : `test_card_ownership.py` et `test_card_relations.py` (D1), `test_card_branch.py` (D2, D4), le brief de la fille (D3).
 Les pins `INTERFACE` de Card, Git, Chantier, Cycle et Board ne bougent pas.
+
+## Amendement (carte 641) : des sœurs liées se parlent
+
+Deux sous-cartes que `card block` lie directement s’écrivent par `tell` (ADR 0124, D5). Sans lien, le message entre sœurs passe toujours
+par la mère.

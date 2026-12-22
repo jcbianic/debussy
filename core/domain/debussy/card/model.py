@@ -223,12 +223,12 @@ def counts_for(director: str, caller: Caller) -> bool:
     return not (is_director(caller) and caller.ref) or director in (caller.ref, "")
 
 
-def own_card(home: int, card: int, kin: tuple[int, int] | None = None) -> None:
+def own_card(home: int, card: int, kin: tuple[int, int] | None = None, linked: bool = False) -> None:
     """A session whose home is the card `home` writes on that card alone (`home` 0: it belongs to no card, so nothing holds it); any other
     is refused. A message alone (`kin` given: the parent cards of `home` and of `card`, 0 for none) also passes between a parent card and
-    its sub-cards, either way, never between sisters: those go through their parent card (ADR 0109). Declared, never proven (ADR 0018):
-    it guards against a mistake, not against a session that means to leave its card."""
-    if not home or home == card:
+    its sub-cards, either way, never between sisters: those go through their parent card (ADR 0109); and between two cards directly linked
+    (`linked`: one blocks the other, sisters or not; card 641). Declared, never proven (ADR 0018): it guards against a mistake, not against a session that means to leave its card."""
+    if not home or home == card or linked:
         return
     if kin is not None:
         mine, theirs = kin
