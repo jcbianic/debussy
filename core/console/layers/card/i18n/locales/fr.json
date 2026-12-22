@@ -219,6 +219,16 @@
       "field": "Thème de la carte",
       "save": "Enregistrer le thème"
     },
+    "deps": {
+      "title": "Dépendances",
+      "waits": "Attend",
+      "frees": "Débloque",
+      "still": "attend aussi {cards}",
+      "archived": "Archivée",
+      "off": "Retirer le lien avec la carte {card}",
+      "waitsFor": "Attend {cards}",
+      "openCount": "amonts pas encore arrivés"
+    },
     "lot": {
       "page": "Page du lot {name}",
       "title": "Lot",

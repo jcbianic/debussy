@@ -37,6 +37,7 @@ export const useCardsApi = (gateway = useGateway()) => ({
   rename: (id: string, title: string) => gateway<CardView>(`${at(id)}/title`, { method: "POST", body: { title } }),
   setTheme: (id: string, to: string) => gateway<CardView>(`${at(id)}/theme`, { method: "POST", body: { to } }),
   setLot: (id: string, to: string) => gateway<CardView>(`${at(id)}/lot`, { method: "POST", body: { to } }),
+  unblock: (id: string | number, by: number) => gateway<CardView>(`${at(id)}/block`, { method: "POST", body: { by, on: false } }),
   /** The route of the board's Delivered tab: this layer keeps its own relay, calling no other layer's. */
   boardThemes: async (board: string) => (await gateway<Schemas["BoardDelivered"]>(`/api/cards/board/${encodeURIComponent(board)}/delivered`)).themes.map((t) => t.theme).filter(Boolean),
   /** Otherwise the gateway says why (409). */

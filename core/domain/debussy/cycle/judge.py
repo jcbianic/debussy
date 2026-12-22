@@ -476,6 +476,13 @@ class Cycle:
         asked = self._blocking(f)
         return tuple(b for b in f.blockers if asked.difference(b.reached))
 
+    def arrived(self, f: Facts) -> tuple[int, ...]:
+        """The cards blocking it that are where its path asks them to be, at any state of it; on a path that asks nothing of them,
+        those at a success end (card 641)."""
+        asked = self._blocking(f, ahead=False)
+        every = {s.id for s in self.states}
+        return tuple(b.number for b in f.blockers if not b.gone and (asked or every) <= set(b.reached))
+
     def _frees(self, f: Facts) -> frozenset[str]:
         """The states the card reaches on the verdicts it awaits alone, in the board's order: from the gate that asks one, up to the
         next gate of its path that asks another verdict (card 641). So a framing's Go frees nothing a validation still keeps."""
@@ -503,11 +510,13 @@ class Cycle:
             return None
         return tuple(b.number for b in self.waits(other) if b.number != card)
 
-    def _blocking(self, f: Facts) -> set[str]:
-        """The states the `blockers` conditions ahead of the card on its path ask of the cards that block it."""
+    def _blocking(self, f: Facts, *, ahead: bool = True) -> set[str]:
+        """The states the `blockers` conditions of the card's path, those `ahead` of it or all, ask of the cards that block it."""
         t = self.type_of(f)
         ids = [s.id for s in self.states]
         after = self.states[ids.index(f.state) + 1 :] if f.state in ids else ()
+        if not ahead:
+            after = self.states
         return {c.state for s in after if self.on_path(t, s.id) for c in s.when if isinstance(c, Blocked)}
 
     def entry(self, state: str) -> tuple[Need, ...]:

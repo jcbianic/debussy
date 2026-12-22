@@ -385,6 +385,10 @@ class CycleRules:
         """The cards it waits for (`judge.Cycle.waits`)."""
         return self._cycle.waits(facts)
 
+    def arrived(self, facts: d.Facts) -> tuple[int, ...]:
+        """The cards blocking it that are where it asks them to be (`judge.Cycle.arrived`)."""
+        return self._cycle.arrived(facts)
+
     def unblocks(self, facts: d.Facts, other: d.Facts, card: int) -> tuple[int, ...] | None:
         """What the verdict `card` awaits frees of a card it blocks (`judge.Cycle.unblocks`)."""
         return self._cycle.unblocks(facts, other, card)

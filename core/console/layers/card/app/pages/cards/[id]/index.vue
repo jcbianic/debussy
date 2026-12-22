@@ -43,6 +43,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
     </template>
     <template #actions>
       <CardAwaiting :count="awaitingCount" :next="awaitingNext" />
+      <CardWaitPill :blockers="data.blocked_by" @open="asideShow(aside, 'card-rail-dependencies')" />
       <CardState :state="data.card.state" :since="inState || undefined" />
       <BasePill v-if="data.since" outline class="card-head__since" data-test="card-since">{{ t("card.page.since", { time: inState }) }}</BasePill>
       <CardFeedbackRegion :card="id" />
@@ -91,6 +92,11 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
         :wrote="writing.failure.value" :clock="clock" :links="links.states.value" :cost="cost" :timeline="timeline" :talking="talking.busy.value" :talk-failure="talking.failure.value" :talked="talked" :relieving="relieving.busy.value" :relieve-failure="relieving.failure.value"
         @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand" @open="setTab" @decide="band.unfold" @talk="talk" @relieve="relieving.relieve"
       >
+        <template #dependencies>
+          <BaseFold v-if="data.blocked_by.length || data.blocks.length" name="card-rail-dependencies" :title="t('card.deps.title')" icon="i-lucide-link" :count="data.blocked_by.filter((c) => c.tone !== 'arrived').length || undefined" :count-title="t('card.deps.openCount')">
+            <CardDependenciesRegion :card="id" />
+          </BaseFold>
+        </template>
         <template #feedback>
           <CardFeedback :groups="feedback.rows.value" :numbers="feedback.numbers.value" :focus="feedback.focus.value" :who="reviewer" @discard="feedback.discard" @amend="feedback.amend" @focus="feedback.hover" @open="(g, item) => navigateTo(cardFeedbackPath(data!.card, g, item))">
             <template #finish><CardFeedbackRegion :card="String(data.card.id)" shape="block" /></template>

@@ -180,7 +180,6 @@ from debussy.card.views import (
     GapView,
     IssueView,
     JournalLine,
-    LinkedCard,
     LinkState,
     NewCard,
     NewRequest,
@@ -1804,11 +1803,10 @@ class Cards:
         cycles = self._cycle_for(c.board) if c.board else None
         with self._lock:
             follows, followed_by = self._store.follows(c.id)
-            blocked_by, blocks = (
-                [LinkedCard(id=o.id, title=o.title, state=o.state, by_director=by) for o, by in end] for end in self._store.links(c.id)
-            )
+            ends = self._store.links(c.id)
         split = self._split_members(c)
-        read = self._reading.activity(c.board, cycles, [c, *(split[1] if split else [])])
+        read = self._reading.activity(c.board, cycles, [c, *(split[1] if split else []), *(o for end in ends for o, _ in end)])
+        blocked_by, blocks = self._reading.linked(c, cycles, facts, read, ends)
         doing = read.activity[c.id]
         t = cycles.cards.type_of(facts) if cycles else None
         cycle_rules = cycles.cards if cycles and c.archived_at is None else None

@@ -55,6 +55,7 @@ POST   /cards/{id}/prune                         the files of its earlier versio
 GET    /cards/{id}/timeline                     its journal told as time: a phase per state, its time as work, wait and system
 POST   /cards/{id}/title                        {title}  its title becomes `title`, one line (as at its creation); 422 if it is not, 409 if the card is archived
 POST   /cards/{id}/theme                        {to}  its theme becomes `to`, one line of 40 characters at most, empty takes it away (ADR 0111); 422 if it is not, 409 if a session changes the theme the Director gave
+POST   /cards/{id}/block                        {by, on}  it waits for the card `by` of its board, or no more (`on` false, card 641); 409 on a loop, or for a session taking off the Director's link
 POST   /cards/{id}/lot                          {to}  it is carried by the open lot `to` of its board (card 568, ADR 0123), empty takes it away; 422 if its board has no such lot, 409 if the lot has landed or a session changes the lot the Director gave
 POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
@@ -180,6 +181,11 @@ PROTOTYPE = {
 
 class To(BaseModel):
     to: str
+
+
+class Block(BaseModel):
+    by: int
+    on: bool = True
 
 
 class Tidy(BaseModel):
@@ -378,6 +384,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/lot", response_model=CardView)
     def set_card_lot(id: str, body: To, who: Who) -> CardView:
         return bricks().cards.set(id, Change.lotted(body.to), who)
+
+    @r.post("/{id}/block", response_model=CardView)
+    def block_card(id: str, body: Block, who: Who) -> CardView:
+        return bricks().cards.set(id, Change.blocked(str(body.by), on=body.on), who)
 
     @r.post("/{id}/theme", response_model=CardView)
     def set_card_theme(id: str, body: To, who: Who) -> CardView:

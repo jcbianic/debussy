@@ -174,3 +174,36 @@ def test_a_framing_s_go_frees_nothing(cards):
     deposit(cards, a, "framing")
     assert placed(cards, a).awaited and placed(cards, a).unblocks == []
     assert placed(cards, late).unblocks == []
+
+
+def ends(w, card):
+    d = w.cards.get(str(card))
+    return [[(o.id, o.tone, o.label, o.still) for o in end] for end in (d.blocked_by, d.blocks)]
+
+
+@pytest.mark.proves("641:C9")
+def test_a_card_s_page_says_of_each_linked_card_where_it_is_and_what_it_still_waits_for(cards):
+    to_judge, arrived, closed = new(cards), new(cards), new(cards)
+    deposit(cards, to_judge, "framing")
+    card = new(cards, to_judge, arrived, closed)
+    other = new(cards)
+    after, both = new(cards, card), new(cards, card, other)
+    go(cards, arrived)
+    validated(cards, arrived)
+    cards.cards.write(str(arrived), Decide(decision="validation", option="go", note="", seen=seen_of(cards.cards, arrived)), DIRECTOR)
+    move(cards, arrived, "integrated")
+    move(cards, closed, "closed")
+    # what is still waited for first, then what arrived; by number in each
+    assert ends(cards, card) == [
+        [(to_judge, "director", "framing", []), (closed, "failed", "closed", []), (arrived, "arrived", "Intégrée", [])],
+        [(after, "working", "framing", []), (both, "working", "framing", [other])],
+    ]
+
+
+@pytest.mark.proves("641:C9")
+def test_a_board_that_waits_for_nothing_calls_arrived_only_what_reached_a_success_end(world):
+    world.define("libre", BOARD.replace('{ blockers = "integrated" }', '{ decision = "framing" }'))
+    a, b = (world.cards.create(NewCard(title="x", board="libre")).id for _ in range(2))
+    card = world.cards.create(NewCard(title="x", board="libre", blocked_by=[a, b])).id
+    world.cards.set(str(b), Change.to_state("done"), DIRECTOR)
+    assert [(o.id, o.tone) for o in world.cards.get(str(card)).blocked_by] == [(a, "working"), (b, "arrived")]

@@ -72,6 +72,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("POST", "/cards/{id}/title", {"title": "Trois"}, 200, {"id": 1, "title": "Trois"}),
     ("POST", "/cards/{id}/theme", {"to": "nuit"}, 200, {"id": 1}),
     ("POST", "/cards/{id}/lot", {"to": "1.9.0"}, 422, {"code": "LOT"}),
+    ("POST", "/cards/{id}/block", {"by": 1}, 422, {"code": "SELF_BLOCK"}),
     ("POST", "/cards/{id}/type", {"to": "idea"}, 200, {"id": 1}),
     ("POST", "/cards/{id}/archive", {"reason": "en double"}, 200, {"id": 1}),
     ("POST", "/cards/{id}/pause", None, 200, {"id": 1}),

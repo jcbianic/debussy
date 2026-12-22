@@ -426,7 +426,7 @@
 .dep:hover, .dep:focus-visible { border-color: var(--sk-ink3); color: var(--sk-ink); }
 .dep[data-tone="director"] { border-color: color-mix(in oklab, var(--sk-human) 60%, transparent); background: color-mix(in oklab, var(--sk-human) 11%, transparent); }
 .dep[data-tone="director"], .dep[data-tone="director"] b { color: var(--sk-human); }
-.dep[data-tone="working"] > .iconify { color: var(--sk-ok); }
+.dep[data-tone="working"] > .iconify, .dep[data-tone="arrived"] > .iconify { color: var(--sk-ok); }
 .dep[data-tone="failed"] { border-color: color-mix(in oklab, var(--sk-bad) 60%, transparent); }
 .dep[data-tone="failed"], .dep[data-tone="failed"] b { color: var(--sk-bad); }
 .dep[data-partial] { border-style: dashed; }

@@ -40,6 +40,7 @@ from debussy.card.views import (
     CardSplit,
     CardView,
     FollowedCard,
+    LinkedCard,
     PlacedCard,
     SplitGroup,
     StateLineView,
@@ -197,6 +198,31 @@ def _waited(part: _Part, facts: Facts) -> list[WaitedCard]:
         tone: Literal["director", "working", "blocked", "failed", "idle"] = "failed" if b.gone else _tone(a) if a else "idle"
         found.append(WaitedCard(id=b.number, state=b.at, tone=tone))
     return found
+
+
+def _linked(cycles: Cycles, read: _ActivityRead, o: CardEntry, by_director: bool, *, arrived: bool, still: Sequence[int]) -> LinkedCard:
+    """The card `o` at the other end of a link, as a card's page says it."""
+    tone: Literal["director", "working", "blocked", "failed", "arrived"] = "working"
+    a = read.activity[o.id]
+    if o.archived_at or cycles.cards.outcome(o.state) == "failure":
+        tone = "failed"
+    elif arrived:
+        tone = "arrived"
+    elif d.waits_for_the_director(a.word, a.failure):
+        tone = "director"
+    elif a.word == "blocked":
+        tone = "blocked"
+    label = next((x.label for x in cycles.cards.states if x.id == o.state), o.state)
+    return LinkedCard(
+        id=o.id,
+        title=o.title,
+        state=o.state,
+        label=label,
+        archived=o.archived_at is not None,
+        tone=tone,
+        still=list(still),
+        by_director=by_director,
+    )
 
 
 def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:
@@ -1005,6 +1031,30 @@ class Reading:
         if linked is None:
             linked = self.families([c], cycles).get(c.id, UNLINKED)
         return j.facts(c.state, journal, held, c.type, linked.children, talking, linked.blockers)
+
+    def linked(
+        self,
+        c: CardEntry,
+        cycles: Cycles | None,
+        facts: Facts,
+        read: _ActivityRead,
+        ends: tuple[Sequence[tuple[CardEntry, bool]], Sequence[tuple[CardEntry, bool]]],
+    ) -> tuple[builtins.list[LinkedCard], builtins.list[LinkedCard]]:
+        """The two `ends` of `c`'s links as its page says them (card 641): the cards that block it, those still waited for first, then
+        those it blocks, each with what it still waits for but `c`. `read` holds what each is doing."""
+        if cycles is None:
+            return [], []
+        here = set(cycles.cards.arrived(facts))
+        upstream = [_linked(cycles, read, o, by, arrived=o.id in here, still=()) for o, by in ends[0]]
+        with self._lock:
+            theirs = self._store.blockers_of(o.id for o, _ in ends[1])
+        downstream = []
+        for o, by in ends[1]:
+            other = Facts(state=o.state, type=o.type, blockers=cycles.cards.blockers(theirs.get(o.id, ())))
+            done = cycles.cards.outcome(o.state)
+            still = () if done else [b.number for b in cycles.cards.waits(other) if b.number != c.id]
+            downstream.append(_linked(cycles, read, o, by, arrived=done == "success", still=still))
+        return sorted(upstream, key=lambda x: (x.tone == "arrived", x.id)), downstream
 
     def families(
         self,

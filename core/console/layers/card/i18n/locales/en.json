@@ -219,6 +219,16 @@
       "field": "The card's theme",
       "save": "Save the theme"
     },
+    "deps": {
+      "title": "Dependencies",
+      "waits": "Waits for",
+      "frees": "Frees",
+      "still": "also waits for {cards}",
+      "archived": "Archived",
+      "off": "Remove the link with card {card}",
+      "waitsFor": "Waits for {cards}",
+      "openCount": "cards still waited for"
+    },
     "lot": {
       "page": "Page of lot {name}",
       "title": "Lot",

@@ -1274,11 +1274,17 @@ class CardLot(View):
 
 
 class LinkedCard(View):
-    """A card at the other end of a blocking link (card 641): where it stands, and whether the Director posed the link."""
+    """A card at the other end of a blocking link (card 641): where it stands (`label`: what a person reads of its `state`), and whether
+    the Director posed the link. `tone`: `arrived` (waited for no more), else as `WaitedCard.tone`; `still`: of a card blocked, the
+    cards it waits for but this one."""
 
     id: int
     title: str
     state: str = ""
+    label: str = ""
+    archived: bool = False
+    tone: Literal["director", "working", "blocked", "failed", "arrived"] = "working"
+    still: list[int] = []
     by_director: bool
 
 
@@ -1325,7 +1331,7 @@ class CardDetail(View):
     measure: CardMeasure | None = None  # its last measure (ADR 0072); None: never measured, no row at all
     follows: list[int]
     followed_by: list[int]
-    blocked_by: list[LinkedCard]  # the cards that block it, by number
+    blocked_by: list[LinkedCard]  # the cards that block it: those still waited for, then those arrived, by number in each
     blocks: list[LinkedCard]  # the cards it blocks
     contract: ContractView | None = None  # what its framing promises; None: its type declares no contract, or no framing yet
     targets: list[GapView] = []
