@@ -292,9 +292,10 @@ def test_another_card_s_job_explains_nothing(watched):
     assert stalled(watched, c) and stalled(watched, other) is False
 
 
-BLOCKING = WATCHED.replace('[[states]]\nid = "build"\n', '[[states]]\nid = "build"\n\n[[states]]\nid = "plan"\nwhen = [{ blockers = "integrated" }]\n\n[[states]]\nid = "integrated"\n').replace(
-    'end = "success"\n', 'end = "success"\n\n[[states]]\nid = "closed"\nend = "failure"\n'
-)
+BLOCKING = WATCHED.replace(
+    '[[states]]\nid = "build"\n',
+    '[[states]]\nid = "build"\n\n[[states]]\nid = "plan"\nwhen = [{ blockers = "integrated" }]\n\n[[states]]\nid = "integrated"\n',
+).replace('end = "success"\n', 'end = "success"\n\n[[states]]\nid = "closed"\nend = "failure"\n')
 
 
 def blocked(w):
