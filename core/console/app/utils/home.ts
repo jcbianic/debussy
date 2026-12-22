@@ -34,6 +34,9 @@ export interface HomeReads {
   setup?: Component;
 }
 
+/** What the verdict awaited on a card frees (card 641), for its row. */
+const freeing = (a: Awaiting | undefined) => (a?.unblocks?.length ? { unblocks: a.unblocks } : {});
+
 export interface HomeBoard { id: string; name: string; color: string; icon: string }
 export interface HomeGroup { board: HomeBoard; cards: Awaiting[]; late: number }
 
@@ -48,7 +51,7 @@ export function homeBoardLines(lines: readonly Line[], boards: readonly HomeBoar
     .map((line) => ({
       board: known.get(line.board) ?? { id: line.board, name: line.board_name || line.board, color: "", icon: "" },
       line,
-      cards: cards.filter((a) => a.card.board === line.board).sort((x, y) => at(x) - at(y)),
+      cards: cards.filter((a) => a.card.board === line.board),
     }))
     .sort((x, y) => (rank.get(x.board.id) ?? boards.length) - (rank.get(y.board.id) ?? boards.length));
 }
@@ -60,10 +63,10 @@ export function homeGroups(cards: readonly Awaiting[], boards: readonly HomeBoar
   return [...by]
     .map(([id, list]) => ({
       board: known.get(id) ?? { id, name: list[0]!.card.board_name || id || "Sans board", color: "", icon: "" },
-      cards: [...list].sort((x, y) => at(x) - at(y)),
+      cards: list,
       late: list.filter((a) => a.late).length,
     }))
-    .sort((x, y) => at(x.cards[0]!) - at(y.cards[0]!));
+    .sort((x, y) => Math.min(...x.cards.map(at)) - Math.min(...y.cards.map(at)));
 }
 
 export const homeGesture = (a: Pick<Awaiting, "word">, { label }: Tongue): string => label(HOME_GESTURE_WORDS[a.word === "asks" || a.word === "failed" ? a.word : "awaits"]);
@@ -160,7 +163,7 @@ export const THREAD_TYPES: readonly ThreadType[] = ["conversation", "board", "in
 export type ThreadState = Conversation["assignment"]["hand"]["who"];
 export interface HomeStep { at: number; of: number; label: string }
 export type ThreadOutcome = "success" | "failure" | "done" | "dropped";
-export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: ThreadOutcome | ""; said?: string; late?: boolean; word?: string; why?: string; door?: HomeDoor; waiting?: Schemas["WaitingLine"][] }
+export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: ThreadOutcome | ""; said?: string; late?: boolean; word?: string; why?: string; door?: HomeDoor; waiting?: Schemas["WaitingLine"][]; unblocks?: Awaiting["unblocks"]; served?: number }
 export type ThreadAct =
   | { act: "relaunch" | "pull" | "decide" | "cancel" | "opened"; thread: HomeThread }
   | { act: "close"; thread: HomeThread; outcome: "done" | "dropped" }
@@ -174,8 +177,8 @@ export interface HomeHandGroup { key: string; board: HomeBoard | null; rows: Hom
 export function homeHand(threads: readonly HomeThread[], cards: readonly Awaiting[], boards: readonly HomeBoard[], now: number): HomeHandGroup[] {
   const minutes = (a: Awaiting) => Math.max(0, Math.floor((now - at(a)) / 60_000));
   const groups: HomeHandGroup[] = homeGroups(cards, boards).map((g) => ({
-    key: `board:${g.board.id}`, board: g.board, late: g.late, oldest: minutes(g.cards[0]!),
-    rows: g.cards.map((a) => ({ key: `card:${a.card.id}`, type: "card", state: "director", agent: "", title: a.card.title, place: "", since: a.since, minutes: minutes(a), session: "", card: a.card.id, late: a.late, word: a.word, why: a.why, ...(a.waiting?.length ? { waiting: a.waiting } : {}) })),
+    key: `board:${g.board.id}`, board: g.board, late: g.late, oldest: Math.max(...g.cards.map(minutes)),
+    rows: g.cards.map((a) => ({ key: `card:${a.card.id}`, type: "card", state: "director", agent: "", title: a.card.title, place: "", since: a.since, minutes: minutes(a), session: "", card: a.card.id, late: a.late, word: a.word, why: a.why, ...(a.waiting?.length ? { waiting: a.waiting } : {}), ...freeing(a) })),
   }));
   if (threads.length) groups.push({ key: "off", board: null, rows: [...threads], late: threads.filter((t) => t.late).length, oldest: Math.max(...threads.map((t) => t.minutes)) });
   return groups.sort((x, y) => y.oldest - x.oldest);
@@ -237,6 +240,7 @@ export function homeCardThreads(reads: readonly HomeCardRead[], boards: readonly
         step: at < 0 ? null : { at, of: course.length, label: course[at]!.label }, outcome: state === "closed" ? ended || "success" : "",
         ...(waiting.get(c.id)?.length ? { waiting: waiting.get(c.id) } : {}),
         ...(asked.has(c.id) ? { word: asked.get(c.id)!.word, why: asked.get(c.id)!.why, late: asked.get(c.id)!.late } : {}),
+        ...freeing(asked.get(c.id)), ...(asked.get(c.id)?.unblocks?.some((u) => !u.still.length) ? { served: awaiting.indexOf(asked.get(c.id)!) } : {}),
       });
     }
   }
@@ -245,6 +249,9 @@ export function homeCardThreads(reads: readonly HomeCardRead[], boards: readonly
 
 const STATE_RANK: Record<ThreadState, number> = { director: 0, failed: 1, agent: 2, queued: 3, idle: 4, closed: 5 };
 const SCOPE_STATE: Record<HomeFilter, ThreadState> = { hand: "director", agent: "agent", queued: "queued", failed: "failed" };
+
+// A verdict that frees a card comes before the rest of the Director's hand, in the order the brick served them.
+const served = (t: HomeThread) => t.served ?? Number.MAX_SAFE_INTEGER;
 
 export function homeThreadCounts(threads: readonly HomeThread[], cards: number): Record<HomeFilter, number> {
   const n = (s: ThreadState) => threads.filter((t) => t.state === s).length;
@@ -261,7 +268,7 @@ export interface HomeThreadView { rows: HomeThread[]; counts: Record<HomeFilter,
 export function homeThreadView(threads: readonly HomeThread[], scope: HomeScope, types: readonly ThreadType[], held?: readonly string[] | null): HomeThreadView {
   const kept = threads.filter((t) => types.includes(t.type) && (t.state !== "closed" || t.minutes < WEEK));   // a closed thread is kept 7 days; an open one, however old, is still the Director's to see
   const shown = kept.filter((t) => (scope === "" ? t.state !== "closed" || t.minutes < DAY : scope === "closed" ? t.state === "closed" : t.state === SCOPE_STATE[scope]));
-  const sorted = [...shown].sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes));
+  const sorted = [...shown].sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || served(a) - served(b) || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes));
   const rows = held ? [...held.flatMap((key) => threads.filter((t) => t.key === key && types.includes(t.type))), ...sorted.filter((t) => !held.includes(t.key))] : sorted;
   const hiddenClosed = scope === "" ? kept.filter((t) => t.state === "closed" && t.minutes >= DAY).length : 0;
   return { rows, counts: homeThreadCounts(threads, 0), hiddenClosed, typesOff: types.length === 0 };

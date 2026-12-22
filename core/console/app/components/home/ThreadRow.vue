@@ -7,6 +7,7 @@ const replying = computed(() => homeCanReply(props.thread) && (props.composing |
 const { t } = useI18n();
 const { lasting } = useFormat();
 const label = useLabel();
+const tongue = useTongue();
 const ICONS: Record<ThreadState, string> = { director: "i-lucide-hand", agent: "i-lucide-play", queued: "i-lucide-pause", failed: "i-lucide-circle-alert", idle: "i-lucide-moon", closed: "i-lucide-check" };
 const TYPES: Record<ThreadType, string> = { conversation: "i-lucide-message-circle", board: "i-lucide-layout-dashboard", instance: "i-lucide-landmark", learning: "i-lucide-graduation-cap", request: "i-lucide-inbox", card: "i-lucide-square-kanban" };
 const state = computed(() => label(THREAD_STATE_WORDS[props.thread.state]));
@@ -43,6 +44,10 @@ const click = (e: MouseEvent) => {
       <span v-if="ended" class="thread__outcome" aria-hidden="true" data-test="thread-outcome">{{ ended }}</span>
       <span v-if="thread.place" class="thread__place" :title="thread.place" data-test="thread-place"><span>{{ thread.place }}</span></span>
       <span v-if="grouped && thread.why" class="thread__why" :title="thread.why" data-test="thread-why">{{ thread.why }}</span>
+      <span v-if="thread.unblocks?.length" class="thread__frees" :title="tileFrees(thread.unblocks, tongue)" data-test="thread-frees">
+        <UIcon name="i-lucide-lock-open" class="icon-s" /><span>{{ t('shell.tile.frees.label') }}</span>
+        <BaseDep v-for="u in thread.unblocks" :id="u.id" :key="u.id" :to="cardPath(u)" :partial="u.still.length > 0" />
+      </span>
       <button v-if="go" type="button" class="thread__go" data-test="thread-go" @click="emit('page', thread)">{{ go }} →</button>
       <span v-if="grouped && thread.late" class="thread__late" :title="t('shell.home.threads.late')" data-test="thread-late"><UIcon name="i-lucide-alarm-clock" class="icon-s" /></span>
       <time class="thread__age num" :title="t('shell.home.threads.age')" data-test="thread-age">{{ lasting(Math.max(60, thread.minutes * 60)) }}</time>

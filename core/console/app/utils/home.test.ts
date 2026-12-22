@@ -12,18 +12,18 @@ const boards = [
   { id: "site", name: "Site", color: "blue", icon: "globe" },
 ];
 
-test("the cards are grouped by board, each group the longest wait first, the groups ordered by their longest wait", () => {
+test("the cards are grouped by board, each group in the order the brick gave, the groups ordered by their longest wait", () => {
   const groups = homeGroups([
     wait(1, "debussy", "2026-11-17T10:00:00Z"), wait(2, "site", "2026-11-16T08:00:00Z"),
     wait(3, "debussy", "2026-11-15T09:00:00Z"), wait(4, "site", "2026-11-17T09:00:00Z"),
   ], boards);
   assert.deepEqual(groups.map((g) => g.board.id), ["debussy", "site"], "debussy waited since the 15th, site since the 16th");
-  assert.deepEqual(groups.map((g) => g.cards.map((a) => a.card.id)), [[3, 1], [2, 4]]);
+  assert.deepEqual(groups.map((g) => g.cards.map((a) => a.card.id)), [[1, 3], [2, 4]]);
 });
 
-test("the order of the cards the brick gave is not the order of a group: the wait is", () => {
-  const [g] = homeGroups([wait(1, "debussy", "2026-11-17T10:00:00Z", { word: "asks" }), wait(2, "debussy", "2026-11-10T10:00:00Z")], boards);
-  assert.deepEqual(g!.cards.map((a) => a.card.id), [2, 1]);
+test("641:C9 the order of a group is the brick's (the verdict that frees the most first), not the wait", () => {
+  const [g] = homeGroups([wait(1, "debussy", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-10T10:00:00Z")], boards);
+  assert.deepEqual(g!.cards.map((a) => a.card.id), [1, 2]);
 });
 
 test("a group counts the cards the brick says are late, and carries its board's look", () => {
@@ -121,9 +121,9 @@ test("the lines are joined to the look of their board and ordered as the list of
   assert.deepEqual([lines[0]!.board.color, lines[0]!.board.icon, lines[2]!.board.name], ["violet", "rocket", "GHOST"]);
 });
 
-test("a line carries the cards of its board that wait, the longest wait first, and none of another board's", () => {
+test("641:C9 a line carries the cards of its board that wait, in the order the brick gave, and none of another board's", () => {
   const [d] = homeBoardLines([line("debussy", { awaiting: 2 })], boards, [wait(1, "debussy", "2026-11-17T10:00:00Z"), wait(2, "site", "2026-11-10T10:00:00Z"), wait(3, "debussy", "2026-11-15T10:00:00Z")]);
-  assert.deepEqual(d!.cards.map((a) => a.card.id), [3, 1]);
+  assert.deepEqual(d!.cards.map((a) => a.card.id), [1, 3]);
 });
 
 const band = (o: Record<string, unknown> = {}) => homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: false, quota: { level: "ok", reading: { windows: [{ used: 0.62, reset: false }] } } as never, ...o }, FR_TONGUE);
@@ -376,15 +376,36 @@ test("563:C3 each card or thread is in one group: the rows add up to the hand", 
   assert.equal(groups.reduce((n, g) => n + g.rows.length, 0), 4);
 });
 
-test("563:C4 the longest wait comes first in a group, the groups by their longest wait, with the late ones counted", () => {
+test("563:C4 a group keeps the order given and counts its longest wait, the groups by their longest wait, with the late ones counted", () => {
   const groups = hand([
     wait(1, "debussy", "2026-11-27T10:00:00Z", { late: true }), wait(2, "debussy", "2026-11-27T08:00:00Z"),
     wait(3, "site", "2026-11-26T12:00:00Z", { late: true }), wait(4, "site", "2026-11-27T11:00:00Z", { late: true }),
   ]);
   assert.deepEqual(groups.map((g) => g.key), ["board:site", "board:debussy"]);
-  assert.deepEqual(groups.map((g) => g.rows.map((r) => r.card)), [[3, 4], [2, 1]]);
+  assert.deepEqual(groups.map((g) => g.rows.map((r) => r.card)), [[3, 4], [1, 2]]);
   assert.deepEqual(groups.map((g) => [g.late, g.oldest]), [[2, 1440], [1, 240]]);
-  assert.equal(groups[1]!.rows[1]!.late, true);
+  assert.equal(groups[1]!.rows[0]!.late, true);
+});
+
+test("641:C9 a verdict's row says what it frees, in the hand as in a thread of the instance's boards", () => {
+  const unblocks = [{ id: 610, still: [] }];
+  const [g] = hand([{ ...(wait(1, "debussy", "2026-11-27T10:00:00Z") as object), unblocks }]);
+  assert.deepEqual(g!.rows[0]!.unblocks, unblocks);
+  const awaiting = [{ card: { id: 7 }, word: "awaits", since: ago(5), unblocks }] as never;
+  const [t] = homeCardThreads([{ board: "self", failed: false, listing: listing([card(7, "self", "pr", 30)]) }], [SELF] as never, awaiting, TNOW);
+  assert.deepEqual(t!.unblocks, unblocks);
+});
+
+test("641:C9 among the Director's threads, the verdicts that free a card come first, in the order the brick gave", () => {
+  const u = (still: number[] = []) => [{ id: 900, still }];
+  const awaiting = [
+    { card: { id: 2 }, word: "awaits", since: ago(5), unblocks: u() },
+    { card: { id: 3 }, word: "awaits", since: ago(50), unblocks: u() },
+    { card: { id: 4 }, word: "awaits", since: ago(500), unblocks: u([8]) },
+  ] as never;
+  const cards = [1, 2, 3, 4].map((id) => card(id, "self", "pr", id === 1 ? 900 : 30));
+  const threads = homeCardThreads([{ board: "self", failed: false, listing: listing(cards, { 1: { word: "awaits" } }) }], [SELF] as never, awaiting, TNOW);
+  assert.deepEqual(homeThreadView(threads, "hand", ["request"]).rows.map((t) => t.card), [2, 3, 1, 4], "4 frees nothing yet: it waits for 8 too");
 });
 
 test("563:C4 « Hors board » takes its place by the longest wait of its threads", () => {
