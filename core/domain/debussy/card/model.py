@@ -1222,19 +1222,22 @@ def reunited(
 ) -> list[Summons]:
     """What each parent or blocked card alive is told, once, when a gate that reads its linked cards opens (ADR 0069, D7 bis; card 641): to
     its handler, the data and where to read it, no verdict. `mothers`: each with the gates open now that read them (`CycleRules.reunion`:
-    state, label, what it asks); one message per card names them all, keyed by (`state_at`, the states sorted), so a gate that shuts and opens again in the
-    same entry tells nothing again; `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
+    state, label, what it asks); one message per card names those not told yet, the proof (`state_at`, the states told, sorted) keeping every
+    one, so a gate is told once in an entry; `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
     once it resumes)."""
     away = set(aside)
     out: list[Summons] = []
     for mother, gates in sorted(mothers, key=lambda m: m[0].id):
         if not gates or mother.id in away:
             continue
-        ordered = sorted(gates)
-        # a blocker reopened, then back, keeps the key: the gate stays right, the card is not woken twice (accepted limit, card 641)
-        key = (mother.state_at, *(g[0] for g in ordered))
-        if told.get(mother.id) == key:
+        before = told.get(mother.id, ())
+        said = before[1:] if before[:1] == (mother.state_at,) else ()
+        # each gate once per entry, whatever else opens or stops being news: so a blocker reopened, then back, wakes nobody again
+        # (accepted limit, card 641)
+        ordered = sorted(g for g in gates if g[0] not in said)
+        if not ordered:
             continue
+        key = (mother.state_at, *sorted({*said, *(g[0] for g in ordered)}))
         names = " et ".join(f"« {label} »" for _, label, _ in ordered)
         one = len(ordered) == 1
         what = ordered[0][2] if one else " ; ".join(f"« {label} » : {what}" for _, label, what in ordered)
