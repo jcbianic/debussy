@@ -46,6 +46,16 @@ test("560:C1 the region draws the band read under card-<n>, and a click sends th
   unmount();
 });
 
+test("596:V1 the band is drawn while the column is still being read", async () => {
+  serve();
+  gateway.on("GET /api/cards/board/self", () => new Promise(() => {}));   // the column never answers
+  gateway.on("GET /api/cards/awaiting", () => new Promise(() => {}));
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
+  unmount();
+});
+
 test("once the decision is taken the region leads to the first card that waits in the column read before the verdict", async () => {
   serve();
   gateway.on("POST /api/cards/1/decisions", {});

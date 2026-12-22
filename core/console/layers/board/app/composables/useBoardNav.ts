@@ -6,6 +6,6 @@ export function useBoardNav(): ComputedRef<{ items: NavItem[]; apart: NavItem[] 
   const { boards } = useBoardList();
   const api = useBoardsApi();
   const tongue = useTongue();
-  const { data: counts } = usePolledRead("boards-counts", () => api.counts().catch(() => null), { default: () => null });
+  const { data: counts } = browserReads(() => usePolledRead("boards-counts", () => api.counts().catch(() => null), { default: () => null }));   // the counts are read in the browser, and drawn there (RailLink): never the frame (card 596)
   return computed(() => boardNav(boards.value, counts.value, tongue.value));
 }

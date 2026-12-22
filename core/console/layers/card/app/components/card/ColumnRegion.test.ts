@@ -97,3 +97,40 @@ test("497:C3 at the last card card.column.next has no act, and card.column.previ
   assert.equal(typeof acts()["card.column.next"], "function");
   first.unmount();
 });
+
+test("596:C1 the region does not hold its page: before its read answers it draws its place, empty", async () => {
+  serve(7);
+  let answer!: (b: unknown) => void;
+  gateway.on("GET /api/cards/board/debussy", () => new Promise((r) => { answer = r; }));   // the gateway holds the column back
+  const { find, unmount } = await mount(ColumnRegion, { card: "7" });   // it mounts at once: nothing awaits the column
+  await settle();
+  assert.ok(find("[data-test=card-column]"), "the group is drawn, to its width");
+  assert.equal(find("[data-test=card-column-place]"), null, "with no place yet");
+  answer(board);
+  await settle();
+  assert.equal(text(find("[data-test=card-column-place]")), "2 / 3 · En revue", "it fills in place");
+  unmount();
+});
+
+test("596:C2 a card the board puts in no column frees its reserved room once the board is read", async () => {
+  serve(9);   // the board's column holds 6, 7 and 8
+  const { find, unmount } = await mount(ColumnRegion, { card: "9" });
+  await settle();
+  assert.equal(find("[data-test=card-column]"), null);
+  unmount();
+});
+
+test("596:C3 no place is drawn before what awaits is known: its order comes first in the column", async () => {
+  serve(7);
+  let answer!: (b: unknown) => void;
+  gateway.on("GET /api/cards/awaiting", () => new Promise((r) => { answer = r; }));
+  const { find, unmount } = await mount(ColumnRegion, { card: "7" });
+  await settle();
+  const early = find("[data-test=card-column-place]");
+  answer({ cards: [{ card: { id: 8, board: "debussy", title: "Carte 8" }, word: "awaits", since: "2026-11-11T10:00:00Z", late: false, why: "" }], boards: {} });
+  await settle();
+  const late = text(find("[data-test=card-column-place]"));
+  unmount();   // before the asserts: a failure must not leave the polls running
+  assert.ok(!early, "the column alone would give a rank that then moves");
+  assert.equal(late, "3 / 3 · En revue");
+});

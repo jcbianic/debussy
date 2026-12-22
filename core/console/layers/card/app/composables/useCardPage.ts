@@ -4,7 +4,7 @@ export function useCardPage(id: Ref<string>) {
   const route = useRoute();
   const card = useCard(id);
   const { data } = card;
-  const waiting = useCardAwaiting(id, () => data.value?.card.board);
+  const waiting = browserReads(() => useCardAwaiting(id, () => data.value?.card.board));   // the pill arrives after the page, to the right of the title (card 596)
   const journal = useJournal(() => `card:${id.value}`, { changed: () => data.value?.journal.length });
   const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
   const pieces = computed(() => cardCourseRows(data.value ?? { course: [], groups: [] }).flatMap((r) => (r.kind === "piece" && r.version ? [{ type: r.tab, version: r.version }] : [])));

@@ -28,7 +28,7 @@ export const boardNavItems = (boards: readonly Listed[], counts: Readonly<BoardC
     const opens = n === 0 ? b.group !== "" : b.group_rank !== own[n - 1]!.group_rank;   // a group begins here (the brick says which: `group_rank`)
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
       ...(opens && b.group && { heading: b.group }), ...(opens && !b.group && n > 0 && { divider: true }), ...(b.is_self && { tag: boardSelfTag }),
-      ...(paused && { paused }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: t("board.nav.awaiting", { n: waiting }) }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
+      ...(paused && { paused }), ...(b.problem && { framed: true }), ...(!b.problem && !paused && { room: true }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: t("board.nav.awaiting", { n: waiting }) }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
   });
 
 /** « Gérer les boards », the last entry of the Boards section: the page of the instance's boards (asking for one, configuring each). No key of its own;
@@ -45,7 +45,7 @@ export function boardNav(boards: readonly Listed[], counts: Readonly<BoardCounts
   const hidden = own.filter((b) => b.hidden);
   const hint = hidden.length === 0 ? undefined : hidden.length === own.length ? t("board.nav.allHidden") : t("board.nav.hidden", { n: hidden.length });
   return {
-    items: [...boardNavItems(boards, counts ?? null, tongue), { ...BOARDS_NAV, label: t("board.nav.manage"), ...(hint && { hint }) }],
+    items: [...boardNavItems(boards, counts ?? null, tongue), { ...BOARDS_NAV, label: t("board.nav.manage"), ...(hint && { hint, framed: true }) }],
     apart: hidden.map((b) => ({ id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }) })),
   };
 }

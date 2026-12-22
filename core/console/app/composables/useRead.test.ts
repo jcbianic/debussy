@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readRule } from "./useRead.ts";
+import { browserReads, readRule, useRead } from "./useRead.ts";
+import { gateway, nuxt, mountComposable, startEach } from "../../test/composable.ts";
+
+startEach(import.meta.url);
 
 // A request's payload, as Nuxt holds it: the answers read so far, by key, and the reads that failed; and its reads (`reads`), each with
 // the count of its readers, which counts the times it is read again (`executed`).
@@ -90,4 +93,32 @@ test("in the browser, a key left before the tab's last act is read before it is 
   rule.left(tab, "b");
   assert.equal(rule.getCachedData("a", tab, { cause: "initial" }), undefined, "left before the act: read");
   assert.equal(rule.getCachedData("b", tab, { cause: "initial" }), 2, "left after it: drawn at once, read behind");
+});
+
+const read = (key: string) => useRead(key, async () => 1);
+
+test("596:R1 a read begun inside browserReads is not the server's", async () => {
+  gateway.on("GET /x", 1);
+  const { unmount } = await mountComposable(() => {
+    read("outside");
+    browserReads(() => read("inside"));
+    browserReads(() => read("home"), true);
+    browserReads(() => read("off"), false);
+  });
+  assert.notEqual(nuxt.options.get("outside")?.server, false, "a read outside is the server's");
+  assert.equal(nuxt.options.get("inside")?.server, false);
+  assert.notEqual(nuxt.options.get("home")?.server, false, "the page that draws it reads it at the server");
+  assert.equal(nuxt.options.get("off")?.server, false);
+  await unmount();
+});
+
+test("596:R2 browserReads gives the flag back, after a throw and when nested", async () => {
+  const { unmount } = await mountComposable(() => {
+    browserReads(() => { read("a"); browserReads(() => read("b")); read("c"); });
+    assert.throws(() => browserReads(() => { throw new Error("no"); }), /no/);
+    read("d");
+    assert.equal(browserReads(() => 7), 7, "what make returns is returned");
+  });
+  assert.deepEqual(["a", "b", "c", "d"].map((k) => nuxt.options.get(k)?.server === false), [true, true, true, false]);
+  await unmount();
 });
