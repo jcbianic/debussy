@@ -282,6 +282,14 @@
       "retellTitle": "Redire la réponse à {name}"
     },
     "tile": {
+      "follow": {
+        "word": "Suit",
+        "card": "{id} « {title} »",
+        "one": "Suit {card}",
+        "several": "Suit {n} cartes",
+        "seeAll": "Suit {n} cartes : les voir",
+        "archived": "Archivée"
+      },
       "stalledTitle": "Son handler s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
       "stalledTold": "Signalée à {keeper} à {hour}, essai {n}/{tries}",
       "stalledNotYet": "Pas encore signalée",

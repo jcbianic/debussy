@@ -8,6 +8,10 @@ export const QUOTA_RESET: InjectionKey<Readonly<Ref<string>>> = Symbol("quota-re
 /* Provided by a page whose tiles must not move while it is open: a tile drawn without its message, its question, its deposits, its job or its figures out of range does not gain them; they come with the next arrival. */
 export const TILE_STEADY: InjectionKey<Readonly<Ref<boolean>>> = Symbol("tile-steady");
 
+// How a tile leads to the cards its card follows (card 640): the page that says it draws the line, the others do not.
+export const TILE_FOLLOW: InjectionKey<{ to: (card: { id: number }) => string }> = Symbol("tile-follow");
+
+export type FollowedCard = Schemas["FollowedCard"];
 export type CardColumn = Schemas["CardColumn"];
 export type PlacedCard = Schemas["PlacedCard"];
 export type PlacedActivity = Schemas["CardActivity"];
@@ -120,6 +124,25 @@ export function tileWait(a: PlacedActivity, { t }: Tongue): string {
   if (a.waits_for === "delegation") return t("shell.tile.wait.delegation", { on });
   if (a.waits_for === "queue") return on.charAt(0).toUpperCase() + on.slice(1);
   return "";
+}
+
+/** What a tile says of the cards its card follows (`follows`, not empty, in the brick's order): the first, how many more, and their texts. */
+export function tileFollow(follows: readonly FollowedCard[], { t }: Tongue) {
+  const lead = follows[0]!;
+  const state = (f: FollowedCard) => (f.lost === "archived" ? t("shell.tile.follow.archived") : f.state);
+  const say = (f: FollowedCard) => {
+    const named = [t("shell.tile.follow.card", { id: f.id, title: f.title }), state(f)].filter(Boolean).join(" · ");
+    return f.board_name ? `${named} (${f.board_name})` : named;
+  };
+  return {
+    lead,
+    more: follows.length - 1,
+    state,
+    say: (f: FollowedCard) => t("shell.tile.follow.one", { card: say(f) }),
+    tip: t("shell.tile.follow.one", { card: follows.map(say).join("\n") }),
+    head: t("shell.tile.follow.several", { n: follows.length }),
+    seeAll: t("shell.tile.follow.seeAll", { n: follows.length }),
+  };
 }
 
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string };

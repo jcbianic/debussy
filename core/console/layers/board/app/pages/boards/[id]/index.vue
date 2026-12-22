@@ -19,6 +19,7 @@ const lot = ref(boardLot(route.query));
 watch(lot, (name) => router.replace({ query: { ...route.query, lot: undefined, ...boardLotQuery(name) } }));
 const filterLot = (name: string) => { lot.value = lot.value === name ? "" : name; };
 provide(TILE_STEADY, ref(true));
+provide(TILE_FOLLOW, { to: cardPath });
 const b = useBoard(id, search, agent, lot);
 const lotting = b.lotting;
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;

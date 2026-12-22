@@ -39,7 +39,7 @@ const receipts = computed<PlacedCard["answered"]>((before) => keepSame(before, q
 // on one line (`[data-steady]`, base.css), so that its height does not change.
 const steady = inject(TILE_STEADY, ref(false));
 const stay = (live: () => boolean) => { const first = live(); return computed(() => live() && (!steady.value || first)); };
-const hasMessage = stay(() => !!message.value), hasQuestion = stay(() => !!question.value), hasDeposits = stay(() => a.value.deposited.length > 0), hasJob = stay(() => !!job.value), hasOut = stay(() => !!out.value);
+const hasMessage = stay(() => !!message.value), hasQuestion = stay(() => !!question.value), hasDeposits = stay(() => a.value.deposited.length > 0), hasJob = stay(() => !!job.value), hasOut = stay(() => !!out.value), hasFollows = stay(() => props.placed.follows.length > 0);
 const crowded = computed(() => !!props.faces.handler || props.faces.others.length > 0 || props.faces.more.length > 0);
 const names = computed(() => props.faces.more.map((x) => x.name).join(", "));
 const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: x.name }) : x.state ? t("shell.tile.agentTalkState", { name: x.name, state: x.state }) : t("shell.tile.agentTalk", { name: x.name }));
@@ -62,6 +62,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
+        <BaseCardFollow v-if="hasFollows" :follows="placed.follows" folded />
         <slot name="mark" :card="card" />
         <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
         <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active || "" }}</span>
@@ -93,6 +94,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         </button>
       </div>
       <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
+      <BaseCardFollow v-if="hasFollows" :follows="placed.follows" :folded="false" />
       <p v-if="out && hasOut" class="cardtile__out" role="img" :aria-label="out" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ out }}</p>
       <p v-if="message && hasMessage && !hasQuestion" class="cardtile__message" :data-kind="message.kind" :title="steady ? `${message.text} ${message.when}`.trim() : undefined" data-test="board-card-message">
         {{ message.text }}
