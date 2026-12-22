@@ -25,7 +25,7 @@ const icon = (f: FollowedCard) => (f.lost ? "i-lucide-circle-x" : "i-lucide-link
           <div class="followlist">
             <p>{{ said.head }}</p>
             <NuxtLink v-for="f in follows" :key="f.id" :to="follow.to(f)" :data-lost="f.lost || undefined" :title="f.title" :aria-label="said.say(f)">
-              <UIcon :name="icon(f)" class="icon-s" /><b class="num">{{ f.id }}</b><span>{{ f.title }}</span><small>{{ said.state(f) }}</small>
+              <UIcon :name="icon(f)" class="icon-s" /><b class="num">{{ f.id }}</b><span class="followlist__title">{{ f.title }}</span><small>{{ said.state(f) }}</small>
             </NuxtLink>
           </div>
         </template>
