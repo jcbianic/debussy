@@ -59,6 +59,7 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: MessageKey | ""; icon: str
   handed: { label: tk("shell.tile.activities.handed"), icon: "i-lucide-flag", act: "open" },
   unstarted: { label: tk("shell.tile.activities.unstarted"), icon: "i-lucide-play", act: "start" },
   idle: { label: tk("shell.tile.activities.idle"), icon: "i-lucide-pause", act: "relaunch" },
+  blocked: { label: tk("shell.tile.activities.blocked"), icon: "i-lucide-lock", act: "open" },
   manual: { label: tk("shell.tile.activities.manual"), icon: "i-lucide-user", act: "open" },
 };
 /** A card that is done and failed (its board's end state says "failure") is crossed, not checked: an abandoned card is no delivery. */

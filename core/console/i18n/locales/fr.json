@@ -314,7 +314,8 @@
         "unstarted": "Sans handler",
         "idle": "À l'arrêt",
         "manual": "À la main",
-        "handed": "En charge"
+        "handed": "En charge",
+        "blocked": "En attente"
       },
       "say": {
         "pausedWhy": "Gelée : {why}",

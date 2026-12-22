@@ -210,7 +210,7 @@ export interface HomeCardRead { board: string; listing?: CardListing | null; fai
 
 const WORD_STATE: Record<string, ThreadState> = {
   asks: "director", awaits: "director", running: "agent", handed: "agent", queued: "queued", failed: "failed", done: "closed",
-  paused: "idle", unstarted: "idle", idle: "idle", manual: "idle",
+  paused: "idle", unstarted: "idle", idle: "idle", blocked: "idle", manual: "idle",
 };
 
 export function homeCardThreads(reads: readonly HomeCardRead[], boards: readonly HomeCardBoard[], awaiting: readonly Awaiting[], now: number): HomeThread[] {
