@@ -579,7 +579,7 @@ def slots_filled(text: str, values: Mapping[str, str]) -> str:
     return "".join(lines)
 
 
-_SLOT = re.compile(r'(\s*repository\s*=\s*)"\s*"')  # a slot's line: an empty repository
+_SLOT = re.compile(r'(\s*repository\s*=\s*)"\s*"')
 
 
 def team(text: str, recruits: Sequence[str]) -> str:
@@ -591,7 +591,7 @@ def team(text: str, recruits: Sequence[str]) -> str:
 def _board_keys(text: str, changes: Mapping[str, Any]) -> str:
     """The keys of the `[board]` table set to `changes` (a key to its value, written as JSON, which TOML reads as it does; None removes it)."""
     lines = text.splitlines(keepends=True)
-    keys: dict[str, tuple[int, int]] = {}  # each key of the table: its first line, past its last
+    keys: dict[str, tuple[int, int]] = {}
     start = end = quote = None
     key, depth = "", 0  # `depth`: the brackets a value written over several lines has left open
     for n, line in enumerate(lines):
@@ -640,7 +640,7 @@ def _depth(text: str) -> int:
 def starter(name: str) -> str:
     """The definition a new board starts from when none is given: three states, a card going forward or back one step, the last a
     success, a column each, and one card type through them all. Meant to be edited."""
-    q = json.dumps  # a TOML basic string
+    q = json.dumps
     return f"""# Un board de Debussy : ce que veulent dire les états de ses cartes. Son id est le nom de ce fichier.
 [board]
 name = {q(name)}
@@ -730,7 +730,7 @@ KEYS: dict[
         }
     ),
     "board": frozenset({"name", "description", "icon", "color", "self", STEWARD, "recruits", "project", "model", "for", "guide"}),
-    "team": frozenset({"instructions"}),  # `[team.<agent>]`: one table per agent of the board's team
+    "team": frozenset({"instructions"}),
     "states": frozenset(
         {
             "id",
@@ -750,7 +750,7 @@ KEYS: dict[
             "project_status",
         }
     ),
-    "states.sort": frozenset({"activity", "by"}),  # written in a line: `sort = { … }`
+    "states.sort": frozenset({"activity", "by"}),
     "columns": frozenset({"id", "label", "states", "drain"}),
     "types": frozenset({"id", "label", "artifacts", "decisions", "journal", HANDLER_KEY, "states", "from"}),
     "types.artifacts": frozenset(
@@ -776,16 +776,16 @@ KEYS: dict[
         }
     ),
     "types.decisions": frozenset({"id", "label", "on", "options"}),
-    "types.decisions.options": frozenset({"id", "label", "green", "note"}),  # written in a line, in a list
+    "types.decisions.options": frozenset({"id", "label", "green", "note"}),
     "types.journal": frozenset({"id", "label", "by", "answers"}),
-    "post": frozenset({"agents", "threshold", "brief", "tunable"}),  # the long form of a post, written in a line
+    "post": frozenset({"agents", "threshold", "brief", "tunable"}),
     "activity": frozenset({"first", "late"}),
     "artifacts": frozenset({"first"}),
     "watch": frozenset({STEWARD, "pool", "stalled", "silent", "tries"}),
     "lots": frozenset({STEWARD}),
     "split": frozenset({"parent"}),
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
-    "targets.usual.figure": frozenset({"side", "low", "high"}),  # a tracked figure, written in a line: `coverage = { side = "low" }`
+    "targets.usual.figure": frozenset({"side", "low", "high"}),
     "test": frozenset({"id", "run", "cwd", "heavy", "report"}),
     "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when"}),
     "routines.when": frozenset({"quota", "places", "empty"}),
@@ -800,41 +800,39 @@ MERGE_VARIABLES = (
     "number",
     "repository",
     "card",
-)  # the only `{…}` the command of a recipe cited by a link takes (ADR 0099, card 471)
+)  # the only `{…}` the command of a recipe cited by a link takes (ADR 0099)
 PUBLISH_VARIABLES = (
     *MERGE_VARIABLES,
     "review",
-)  # those of the recipe a link cites to publish a review: plus the file of the review (card 545)
-READY_MAX = 30  # minutes: the longest a recipe's server may take to answer
+)  # those of the recipe a link cites to publish a review: plus the file of the review
+READY_MAX = 30
 
 
-_PROJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[1-9][0-9]*")  # `[board] project`: owner/<number>
+_PROJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[1-9][0-9]*")
 
 
 class _Reader:
     """Reads a parsed TOML document as a board, refusing the first thing out of the grammar, with its place (`states[2].from`)."""
 
     def __init__(self, template: bool = False) -> None:
-        self.template = template  # a board template of the Library: its repository slots admitted (ADR 0093, D5 b)
+        self.template = template
         self.state_ids: set[str] = set()
         self.artifact_ids: set[str] = set()
-        self.repository_ids: set[str] = set()  # the ids of the board's `[[repositories]]`, read before its types
-        self.recipes: dict[
-            str, tuple[int, Recipe]
-        ] = {}  # the board's `[[recipes]]` by id, each with its place in the file, read before its types
+        self.repository_ids: set[str] = set()
+        self.recipes: dict[str, tuple[int, Recipe]] = {}
         self.cited_as: dict[str, str] = {}  # the kind that cited each recipe first: a recipe has one use
-        self.cited: set[str] = set()  # the recipes its artifact types have cited
-        self.placed: dict[str, tuple[str, ...]] = {}  # the recruits each state names (`[[states]] recruits`, ADR 0079 amended)
-        self.produced_ids: dict[str, tuple[str, ...]] = {}  # the artifact ids each state says it produces (`[[states]] produces`, card 530)
-        self.statuses: dict[str, str] = {}  # the GitHub project status each state names (`[[states]] project_status`, card 444)
+        self.cited: set[str] = set()
+        self.placed: dict[str, tuple[str, ...]] = {}
+        self.produced_ids: dict[str, tuple[str, ...]] = {}
+        self.statuses: dict[str, str] = {}
         self.served: set[str] = set()  # those of them that a `server` cites: the only ones with a delay to answer in
         self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
         self.decision_ids: set[str] = set()
-        self.paths: dict[str, tuple[Any, Any, str]] = {}  # a type's raw `states` and `from`, and its place, read once the states are
+        self.paths: dict[str, tuple[Any, Any, str]] = {}
 
     def board(self, data: dict[str, Any]) -> Definition:
         for moved in ("artifacts", "decisions"):  # ADR 0021's board-wide keys: a card type's now (ADR 0022)
-            if moved in data and not (moved == "artifacts" and isinstance(data[moved], dict)):  # a table is `[artifacts] first` (card 556)
+            if moved in data and not (moved == "artifacts" and isinstance(data[moved], dict)):
                 raise self.bad(moved, f"se déclare dans un type de carte : [[types]] puis [[types.{moved}]]")
         if "roles" in data or "agents" in data:  # the agents' former forms, before ADR 0042 and before ADR 0067
             raise self.bad(
@@ -1888,8 +1886,6 @@ class _Reader:
         if type in optional:
             raise self.bad(at, f"un artefact optionnel ne peut pas être exigé : {type!r} est optional = true")
         return type
-
-    # ---- the shapes
 
     def bad(self, at: str, why: str) -> Exception:
         return invalid("DEFINITION", f"{at} : {why}" if at else why)

@@ -58,14 +58,14 @@ from debussy.kernel.errors import DomainError, invalid
 from debussy.library import Persona, parse_source
 from debussy.session import Kit
 
-AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
+AGENTS = "agents"
 FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 SERVER = re.compile(
     r"[a-z][a-z0-9-]{0,39}"
 )  # the name of an MCP server: no `_`, so `mcp__<server>__<tool>` is never ambiguous (ADR 0097, D1)
-LINE = ("department",)  # where an agent sits in the organisation
+LINE = ("department",)
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
     "function": "le type d'un poste se lit à la clé qui le déclare (steward, handler…) : retirez la clé",
     "conversation": "tout agent se converse, sans drapeau (ADR 0050, D2) : retirez la clé",
@@ -73,7 +73,7 @@ FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what
     "persona": "la persona sort de l'agent (ADR 0096) : `personas/<mot>.toml` et une ligne de `cast.toml`, `title` et `description` au premier niveau ; `debussy update notes --from 0.2.0` dit comment",
 }
 NAME_MAX = 60
-DESCRIPTION_MAX = 280  # the persona's description, a few lines for the Director
+DESCRIPTION_MAX = 280
 GONE = (
     "requires",
     "persona",
@@ -96,11 +96,9 @@ class Agent:
     instructions: str | None = None
     skills: tuple[str, ...] | None = None
     mcp: tuple[str, ...] | None = (
-        None  # the MCP servers its sessions have, by name, `mcp.toml` defining them (ADR 0097): none written, the account's; `[]`, none. A version
+        None  # the MCP servers its sessions have, by name, `mcp.toml` defining them (ADR 0097): none written, the account's; `[]`, none
     )
-    hooks: tuple[str, ...] | None = (
-        None  # the hooks its sessions have, by name, `hooks.toml` defining them (ADR 0118): never defined here. A version
-    )
+    hooks: tuple[str, ...] | None = None  # the hooks its sessions have, by name, `hooks.toml` defining them (ADR 0118): never defined here
     allowed_tools: tuple[str, ...] | None = None
     disallowed_tools: tuple[str, ...] | None = None
     model: str | None = None
@@ -112,10 +110,10 @@ class Agent:
     requires: tuple[tuple[str, ...], ...] | None = (
         None  # where to look for its skills: blocks of sources, ANDed, each ORed. No version, no kit
     )
-    owns: tuple[Kept, ...] | None = None  # the documents it keeps, alone to write them (ADR 0068)
-    brief: str | None = None  # what its session is told first, before the data of its birth
+    owns: tuple[Kept, ...] | None = None
+    brief: str | None = None
     title: str | None = None  # a short line for the Director, never for the session (not in the kit, not in the version)
-    description: str | None = None  # a few lines for the Director, never for the session
+    description: str | None = None
 
     def persona_text(self, persona: Persona | None = None) -> str:
         """Who plays the agent at this launch (`persona`, the persona of the day, which the file never says): « Tu t'appelles … » then its
@@ -211,7 +209,7 @@ def _tool(name: str) -> str:
     return "Task" if tool == "Agent" else tool
 
 
-COMMAND = re.compile(r"\bdebussy((?: [^`\n]*)?)")  # a command a text cites, up to the end of its line or its code span
+COMMAND = re.compile(r"\bdebussy((?: [^`\n]*)?)")
 
 
 def cited(text: str) -> list[tuple[list[str], list[str]]]:
@@ -245,7 +243,7 @@ def wrong(known: Mapping[str, Sequence[str]], words: Sequence[str], options: Seq
     return f"`debussy {path}` takes no {', '.join(unknown)}" if unknown else ""
 
 
-UNNAMED = "agent sans nom"  # what is read of an agent with neither a persona nor a template
+UNNAMED = "agent sans nom"
 
 
 def shown_names(

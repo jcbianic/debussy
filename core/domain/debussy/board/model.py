@@ -19,27 +19,27 @@ from debussy.card import WORD
 from debussy.cycle import Post
 from debussy.kernel.errors import invalid, not_found
 
-REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")  # a board's repository, owner/name (like the instance's Product)
-LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # an issue group's assignee: a GitHub login, or the one gh runs as
-EVERY = re.compile(r"(\d{1,4})([mhd])")  # a routine's interval: a number, then m (minutes), h (hours) or d (days)
-EVERY_UNIT = {"m": 1, "h": 60, "d": 24 * 60}  # in minutes
-EVERY_MAX = 7 * 24 * 60  # a routine's interval, in minutes: a week at most (a minute at least)
-LEAD_MAX = 90 * 24 * 60  # a lead target (`[targets]`, ADR 0078), in minutes: 90 days at most (a minute at least)
+REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
+EVERY = re.compile(r"(\d{1,4})([mhd])")
+EVERY_UNIT = {"m": 1, "h": 60, "d": 24 * 60}
+EVERY_MAX = 7 * 24 * 60
+LEAD_MAX = 90 * 24 * 60
 ROUTINE_QUOTAS = ("ok", "warn")  # the levels of the account's quota a routine may ask at worst (`bad` would ask for nothing)
-TEST_STEPS_MAX = 30  # the most test steps a board declares (`[[test]]`, ADR 0052)
+TEST_STEPS_MAX = 30
 SHELL_OPERATORS = frozenset(
     {"&&", "||", "|", "|&", ";", "&", ">", ">>", "<", "<<", "2>&1", ">&", "&>", "<&"}
 )  # a step is run without a shell: these are refused
-CAPACITY_MAX = 99  # the most a board's capacity may be (`SetCapacity`), so the most places a routine may ask
-GROUP_KINDS = ("issues", "pulls")  # what a group reads
-ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fermées"}  # an issue group's state, in words
+CAPACITY_MAX = 99
+GROUP_KINDS = ("issues", "pulls")
+ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fermées"}
 LABEL_MAX = 60
-DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
+DESCRIPTION_MAX = 600
 # How a recruit is held to read in a conversation of the board: declared, Bash staying whole (measured 2026-11-19).
 READ_ONLY: Literal["declared", "real"] = "declared"
 STEWARD_ROLE = "board-steward"
-HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it
-ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
+HANDLER_ROLE = "card-handler"
+ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")
 BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, LOT_STEWARD, HANDLER = (
     "board-steward",
     "stage-steward",
@@ -47,15 +47,15 @@ BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, LOT_STEWARD, HANDLER = (
     "lot-steward",
     "handler",
 )
-RELIEVE_AFTER = "steward_relieve_after"  # a stage steward's relief after that many cards entered its state (ADR 0042, D5 amended)
-STEWARD, STEWARD_AFTER = "steward", "steward_after"  # the key of a steward's post at each scope (ADR 0074), and of a stage steward's delay
+RELIEVE_AFTER = "steward_relieve_after"
+STEWARD, STEWARD_AFTER = "steward", "steward_after"
 FUNCTIONS = {
     BOARD_STEWARD: "Board Steward",
     STAGE_STEWARD: "Stage Steward",
     TASK_STEWARD: "Task Steward",
     LOT_STEWARD: "Lot Steward",
     HANDLER: "Handler",
-}  # the posts a board gives, an agent's function among them (ADR 0042), each with the label a person reads
+}
 NAME_AN_AGENT = 'nommez un agent : {key} = "<id>", déclaré dans agents/<id>.toml de l\'instance'
 CORE_KINDS = (
     "created",
@@ -90,12 +90,11 @@ CORE_KINDS = (
     "told",
 )  # the kinds the Card brick writes itself
 
-LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
-TRIES_MAX = 5  # the most `[watch] tries` may be
-POOL_MAX = 20  # the most cards `[watch] pool` may give a task steward
+LATE_MAX = 7 * 24 * 60
+TRIES_MAX = 5
+POOL_MAX = 20
 
-# A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
-# palette of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
+# A board's look, to tell it apart at a glance: its icon, a name of Lucide's, and its colour, a tint every palette of the console defines. Closed lists: a name out of them is refused, not a blank drawn.
 ICONS = (
     *("kanban", "rocket", "package", "truck", "ship", "target", "flag", "trophy", "zap"),
     *("lightbulb", "sparkles", "puzzle", "gem"),
@@ -109,7 +108,7 @@ DEFAULT_ICON = ICONS[0]
 COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "violet", "pink")
 
 
-HANDOVER_MAX = 1500  # how much of the end of its last run a relief that leaves writes as its handover
+HANDOVER_MAX = 1500
 
 
 THREADS = {"steward": "steward", "stage": "steward d'étape {}", "task": "steward de tâche {}", "lot": "steward du lot {}"}
@@ -143,7 +142,7 @@ class IssueGroup:
         ""  # a status on a GitHub Project (its column); empty: none. What the arming dialog first shows: a choice, not a filter of the read
     )
     repository: str = ""
-    kind: str = "issues"  # what it reads: `issues`, or `pulls` (open pull requests that carry all its `labels`; card 442)
+    kind: str = "issues"  # what it reads: `issues`, or `pulls` (open pull requests that carry all its `labels`)
     labels: tuple[str, ...] = ()
 
 

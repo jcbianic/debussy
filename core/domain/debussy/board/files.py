@@ -14,10 +14,10 @@ from pathlib import Path
 from debussy.kernel.errors import invalid
 from debussy.library import Declared, Upstream
 
-FOLDER = "boards"  # in the instance's repository
+FOLDER = "boards"
 SUFFIX = ".toml"
-SOURCE = "boards"  # in a library: `boards/<word>.toml`
-LIMIT = 256 * 1024  # a board's file is some KB
+SOURCE = "boards"
+LIMIT = 256 * 1024
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
 

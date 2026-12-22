@@ -28,9 +28,9 @@ from debussy.kernel.clock import instant
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.session import ServerSeen, SessionView
 
-NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # a session's: the agent's current session bears its name
-NOT_OWNERS = ("engine", "session", "external")  # a caller; one of an agent's own sessions; a session outside Debussy's model
-FINGERPRINT = 12  # the hexadecimal digits a version's fingerprint keeps
+NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+NOT_OWNERS = ("engine", "session", "external")
+FINGERPRINT = 12
 
 
 def parse_owner(text: str) -> Owner:
@@ -99,7 +99,7 @@ class AssignmentEntry:
     model: str = ""
     effort: str = ""
     cwd: str = ""
-    brief: str = ""  # what its first session is told before the first message: what it works on (its role says what it is)
+    brief: str = ""
     args: str = ""  # of before the kit: the words its starter gave a harness (a JSON list): read for those rows, no longer written
     kit: str = ""  # what it was given to run on at its birth (`Kit`), as JSON: the fallback of a launch that cannot work it out again
     agent: str = ""  # the agent it was born of, whole (`Agent.kept`), a JSON object; '' when born before it was kept
@@ -111,7 +111,7 @@ class AssignmentEntry:
     read_only: bool = False  # born read-only (`Birth.read_only`, ADR 0079): every launch of its sessions loses the tools that write
     runner: str = ""  # the runner it was born at, for good (ADR 0106): its sessions work there; empty: the Hub's
     outcome: str = ""  # how it was closed (ADR 0092): '', `done` or `dropped`; read only while it is archived (`AssignmentView`)
-    id: int | None = None  # the ledger's, None before it is added
+    id: int | None = None
 
 
 OUTCOMES = ("done", "dropped")
@@ -130,9 +130,9 @@ class Listed:
 
     entry: AssignmentEntry
     sessions: int = 0
-    live: int = 0  # its sessions not archived
+    live: int = 0
     cost_usd: float = 0.0
-    owner_name: str = ""  # an agent owner's name
+    owner_name: str = ""
 
     @property
     def archived(self) -> bool:
@@ -263,8 +263,8 @@ VERSIONED = (
     "mcp",
     "hooks",
 )  # what makes a version of an agent: its instructions, its brief, its permissions (its MCP servers among them: ADR 0097, D9, its hooks: ADR 0118)
-TEXTS = VERSIONED[:2]  # those that are texts
-PERMISSIONS = VERSIONED[2:]  # the lists among them
+TEXTS = VERSIONED[:2]
+PERMISSIONS = VERSIONED[2:]
 
 
 def fingerprint(agent: str, args: str = "") -> str:
@@ -314,7 +314,7 @@ def _from_claude_code(args: list[str]) -> dict[str, Any]:
 class Version:
     """A version of an agent and the assignments born of it, newest first."""
 
-    number: int  # 1: the first it was born of
+    number: int
     fingerprint: str
     assignments: tuple[Listed, ...]
 
@@ -354,7 +354,7 @@ class Numbered:
     since: str
     assignments: int
     cost_usd: float
-    words: dict[str, Any]  # what makes it (`_versioned`), read from the agent the first of its assignments kept: instructions, permissions
+    words: dict[str, Any]
 
 
 def numbered(lineage: Sequence[tuple[str, str, int, str, float]]) -> list[Numbered]:
@@ -387,7 +387,7 @@ def departments(department: Mapping[str, str], names: Mapping[str, str]) -> list
 
 
 DEFAULT_DAYS = 30  # the window of an agent's costs when none is asked: the last 30 days, a point a day
-BINS = 10  # the most bars of a histogram
+BINS = 10
 
 
 def window(since: str | None, until: str | None, today: str) -> tuple[str, str]:
@@ -565,7 +565,7 @@ WORST_FIRST = (
     "unknown",
     "connected",
     "unread",
-)  # the order a page shows the states in; `undeclared` has its own list
+)
 
 
 @dataclass(frozen=True)
@@ -896,7 +896,7 @@ def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: s
     for id in sorted(states):
         c = states[id]
         for x in (*(c.lines if c.declared is None and not c.unread else ()), *c.leaks):
-            if x.server not in defined and x.server not in named and (x.ok + x.ko > 0 or x.state == "failed"):  # called, or failing
+            if x.server not in defined and x.server not in named and (x.ok + x.ko > 0 or x.state == "failed"):
                 others.setdefault(x.server, []).append((id, x))
     seen = [
         Seen(

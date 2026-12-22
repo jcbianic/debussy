@@ -25,8 +25,8 @@ if TYPE_CHECKING:
     from debussy.card.views import IssueGroupView
 
 BOARD_ID_MAX = 40
-BOARD_ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{BOARD_ID_MAX - 1}}}")  # a board: its file's name, `board:<id>` as an owner
-WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
+BOARD_ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{BOARD_ID_MAX - 1}}}")
+WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
 
 def checked_id(text: str) -> str:

@@ -94,7 +94,7 @@ def _citations(
 ) -> list[CardMark]:
     types = {t.type: t for g in groups for t in g.types}
     words: dict[str, str] = {}
-    named = {k: t for k, t in types.items() if t.cite}  # a type may ask not to be looked for by its words
+    named = {k: t for k, t in types.items() if t.cite}
     for t in named.values():
         words[ARTICLE.sub("", t.label).lower()] = t.type
     words.update({t: t for t in named})  # an id wins over a label that spells like it
@@ -108,7 +108,6 @@ def _citations(
                 continue
             t = types[type_]
             when = instant(b.at if b.message else next((r.ended_at for r in runs if r.n == b.run and r.ended_at), now))
-            # when each version was first deposited
             born = {v.n: min(d.at for d in v.deposits) for v in t.versions if v.deposits}
             latest = max((v.n for v in t.versions), default=0)
             state: Literal["current", "replaced", "absent", "missing"]

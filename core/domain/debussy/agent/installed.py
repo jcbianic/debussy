@@ -100,7 +100,7 @@ class Installed:
             made[:] = change(skills_of(text))
             return made
 
-        with self._w.gesture(f"skill set {id}", DIRECTOR) as touched:  # joins the verb's gesture
+        with self._w.gesture(f"skill set {id}", DIRECTOR) as touched:
             self._files.write(id, {"skills": skills, **(also(self._text(id, drafted=True)) if also else {})})
             touched(f"{AGENTS}/{id}.toml")
         return made

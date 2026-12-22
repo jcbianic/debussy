@@ -259,13 +259,13 @@ class Boards:
             folders_at  # where a board with no clone keeps its conversations' folder, `<id>` in it (ADR 0121; None: the instance's)
         )
         self._groups, self._archive, self._first = groups, archive, first
-        self._seen: tuple[str, ...] | None = None  # the instance's list as `list`, `apply_preset` or `artifacts_first` last read it
+        self._seen: tuple[str, ...] | None = None
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
-        self._upstream = upstream  # the fonds: the avatars a board pulled brings (`upstream.avatars`)
+        self._upstream = upstream
         self._lock = ledger.lock
         self._draft: Draft = draft or InPlace(files.folder.parent if files is not None else Path())
         self._ids = ids or Ids(ledger)
-        self._journals = Journal(ledger)  # its journal: the module's, as the owner `board:<id>` (ADR 0065, D7)
+        self._journals = Journal(ledger)
         self._stewards = StagePass(
             self._lock,
             self._store,
@@ -300,8 +300,6 @@ class Boards:
             lambda board, name, caller: self._end_rotation(board, name, caller),
         )
 
-    # ------------------------------------------------------------------------------------------------------------------ writes
-
     def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> BoardCreated:
         """A board initiated (ADR 0065, D9): its id is emitted now (ADR 0076) and its Board Steward, the agent the board owns, is born in
         the instance's repository, its first conversation told the board to write and the Director's brief. The board exists once its
@@ -332,8 +330,6 @@ class Boards:
             workflow=Workflow.of(x, found, known),
             places=found,
         )
-
-    # ------------------------------------------------------------------------------------------------------------------ the library
 
     def offered(self) -> builtins.list[BoardOffer]:
         """Every board the plugged libraries offer in `boards/`, pulled or not (a read of the copies, never polled)."""
@@ -777,7 +773,7 @@ class Boards:
     ) -> Told:
         """`a`, a relief of one of the board's posts, relieved (ADR 0042, D5): the end of its last run is its handover, written in the
         board's journal signed by its session; a new relief of its name, `birth`'s, is told it, then `text`, then what waited."""
-        assert a.current is not None  # due: it has a current session
+        assert a.current is not None
         said = d.handed_over(self._agents.last_said(a.key))
         with self._lock, self._store.transaction():
             self._write(board, Caller("session", a.current.id), "handover", f"{a.name} : {said}")
@@ -826,7 +822,7 @@ class Boards:
                 continue
             try:
                 done.append((a, self._relieve(b.id, a, birth, "", caller)))
-            except DomainError:  # paused: the next pass relieves it
+            except DomainError:
                 continue
         return done
 
@@ -857,7 +853,7 @@ class Boards:
                 groups = tuple(self._store.groups(b.id))
                 requests = self._requests_of(b.id)
             brief = prompts.brief(b.id, x, groups, requests, self.own()) if x else prompts.repair(b.id, problem)
-            return self._steward_birth(b.id, x, brief, (a.current.title if a.current else "") or a.title)  # the title its steward gave it
+            return self._steward_birth(b.id, x, brief, (a.current.title if a.current else "") or a.title)
         post = post_of(a.thread) if x is not None else None
         if post is None:
             return None
@@ -886,7 +882,7 @@ class Boards:
             raise refused("EXISTS", f"le board {b.id} a déjà un type de carte {type}")
         told = self._tell(b.id, prompts.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller, files=req.files or None)
         with self._lock, self._store.transaction():
-            self._write(b.id, caller, "told", f"un type de carte « {type} » à écrire dans le board")  # not the whole prompt it was told
+            self._write(b.id, caller, "told", f"un type de carte « {type} » à écrire dans le board")
         return told
 
     def designate(self, key: str, path: str, caller: Caller = DIRECTOR, repository: str = "") -> CloneView:
@@ -1213,10 +1209,10 @@ class Boards:
                 x = _read(b)
             except DomainError:
                 continue
-            live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]  # the reliefs at work, no more
+            live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]
             for n, (label, post) in enumerate(x.posts()):
                 duty = _on_duty(b.id, x, label, live)
-                requests = asked.get(b.id, "") if x.steward is not None and n == 0 else ""  # the Board Steward's, the first post
+                requests = asked.get(b.id, "") if x.steward is not None and n == 0 else ""
                 held.append(
                     AgentPost(
                         agent=post.agent,
@@ -1363,7 +1359,7 @@ class Boards:
         of its states, its paused states (the others are resumed), and leaves the rest, the board's pause included. Kept by the ledger,
         the machine's: the file is not rewritten. Returns the board."""
         del caller  # a setting of this machine, not of the instance's history
-        first = self._read_first()  # a file: read with the ledger's lock released
+        first = self._read_first()
         with self._lock, self._store.transaction():
             b = self._need(key)
             known = () if _problem(b.definition) else _parsed(b.definition).presets
@@ -1610,8 +1606,6 @@ class Boards:
             written = written or files is self._files
         return written
 
-    # ------------------------------------------------------------------------------------------------------------------- reads
-
     def get(self, key: str) -> BoardDetail:
         """A board as the ledger keeps it, with its clone and the tally of its steward's conversations: cheap enough to poll; its file is `file`'s, its journal the module Journal's."""
         with self._lock:
@@ -1666,7 +1660,7 @@ class Boards:
                     self._one_self(b.id, _parsed(text))
             except DomainError as e:
                 problem = e.why
-        if text == b.definition:  # a problem: the active definition no longer reads
+        if text == b.definition:
             return FileView(path=path, status="same", problem=problem, text=text)
         return FileView(path=path, status="invalid" if problem else "changed", problem=problem, text=text)
 
@@ -1918,8 +1912,6 @@ class Boards:
         folder = self._folders / board
         folder.mkdir(parents=True, exist_ok=True)
         return str(folder)
-
-    # --------------------------------------------------------------------------------------------------------------- internals
 
     def _need(self, key: str) -> BoardEntry:
         b = self._store.board(d.key(key))
@@ -2226,7 +2218,7 @@ def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[As
     return [a for a in assignments if a.thread == "steward"]
 
 
-STAGE_TALK = "stage-talk:"  # the thread of the conversation a stage steward holds with the board's steward, apart from the post's own
+STAGE_TALK = "stage-talk:"
 
 
 class _Persona(Protocol):
@@ -2286,8 +2278,8 @@ _ROLES: dict[str, Role] = {
     "incident": "flags",
     "rotation": "closes",
 }
-CAUSE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")  # an incident's cause: one word
-CARD = re.compile(r"[1-9][0-9]*")  # the card an incident was met on
+CAUSE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+CARD = re.compile(r"[1-9][0-9]*")
 
 
 class _Reader:

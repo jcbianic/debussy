@@ -153,13 +153,13 @@ from debussy.kernel.views import UsualRangeView
 OFF_BOARD = (
     "off-board",
     "Hors du board",
-)  # the id and the label of the stage of the states a card went to that its board no longer declares
+)
 
 WEIGHED: tuple[EntryKind, ...] = ("artifact", "comment", "decision", "demand", "reply", "state", "told")
 PROTOTYPE_ANSWER = "prototype-answer"  # a kind its type declares, which `_interactive` reads like a reply: a board's page must weigh it too
 
 
-ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, which gives it its icon (ADR 0070)
+ROLES: Mapping[str, Role] = {
     "created": "opens",
     "state": "moves",
     "type": "edits",
@@ -184,17 +184,17 @@ ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, whi
     "branch": "edits",
     "walk": "keeps",  # never `judges`: that sets a verdict's pill and the episode's type
 }
-TRACES = ("artifact", "progress")  # the kinds of line that are traces: a deposit, a word on where the card is
+TRACES = ("artifact", "progress")
 
 
-TITLED: tuple[EntryKind, ...] = ("created", "renamed")  # the lines that give a card its title: the last one is the title's
+TITLED: tuple[EntryKind, ...] = ("created", "renamed")
 
 
-CHOSEN_AT_ARMING = "choisi à l'armement"  # what the birth line of a card says when its state was chosen, not its type's (card 473)
-GATE = ("decision", "state", "artifact", "demand", "reply")  # the core's kinds of line that change what a decision is taken on (ADR 0102)
+CHOSEN_AT_ARMING = "choisi à l'armement"
+GATE = ("decision", "state", "artifact", "demand", "reply")
 
 
-FREE = "free:"  # the prefix of a free deposit's type (card 340, ADR 0021): a word no declared type can carry, `WORD` forbids the colon
+FREE = "free:"  # the prefix of a free deposit's type: a word no declared type can carry, `WORD` forbids the colon
 
 
 def walked(lines: Iterable[Entry]) -> list[str]:
@@ -272,18 +272,15 @@ class Words:
     types: Sequence[ArtifactTypeView] = ()
     decisions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     kinds: Mapping[str, str] = field(default_factory=dict)
-    answers: Mapping[str, str] = field(default_factory=dict)  # the kinds of line that answer another, by the kind they answer
-    ends: Mapping[str, str] = field(default_factory=dict)  # how a card ends at each state that ends one
-    director_asks: frozenset[str] = frozenset()  # the kinds of line the Director may answer: a line of one waits on him until answered
+    answers: Mapping[str, str] = field(default_factory=dict)
+    ends: Mapping[str, str] = field(default_factory=dict)
+    director_asks: frozenset[str] = frozenset()
 
-    recipes: Mapping[str, str] = field(default_factory=dict)  # the board's recipes now, id to label
+    recipes: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def artifacts(self) -> dict[str, str]:
         return {t.id: t.label for t in self.types}
-
-
-# ---------------------------------------------------------------------------------------------------------------- the lines
 
 
 def deposit(card: int, at: str, actor: Caller, name: str, type: str, state: str, made: Mapping[str, str] = {}) -> Entry:
@@ -411,7 +408,7 @@ def commented(
         data["comment"] = text
         words = ", ".join(w for w in (LINE_MARKS.get(mark or "", ""), text) if w)
         text = f"{name}:{span(line, end)}{_on(excerpt, nth)} : {words}"
-    elif name:  # the artifact as a whole (a capture has no name here: its text stays as it is)
+    elif name:
         data["comment"] = text
         text = f"{name} : {text}"
     return Entry(owner(card), at, actor, "comment", text, data=data, state=state)
@@ -435,7 +432,7 @@ def source_lines(text: str) -> list[str]:
     return text.splitlines()
 
 
-LINE_MARKS = {"conform": "validée", "adjust": "invalidée"}  # a mark on a line of a text; on a capture they read `mark_said`'s
+LINE_MARKS = {"conform": "validée", "adjust": "invalidée"}
 
 
 def line_said(
@@ -529,7 +526,7 @@ def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> En
     data |= {"suite": m.suite, "reference": str(m.reference) if m.reference is not None else ""}
     if m.usual:  # the ranges at that moment, frozen; a line written before them has no key
         data["usual"] = json.dumps({k: [r.low, r.high, r.n] for k, r in m.usual.items()}, separators=(",", ":"), sort_keys=True)
-    if m.structure is not None:  # a line written before card 310, or from a report without it, has no key
+    if m.structure is not None:  # a line written before `structure` was kept, or from a report without it, has no key
         data["structure"] = json.dumps(ms.structure_data(m.structure), separators=(",", ":"), sort_keys=True)
     return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
 
@@ -552,10 +549,12 @@ def measurement(e: Entry) -> ms.Measure:
         json.loads(x.get("deltas", "{}")),  # a line written before the reference has none
         tuple((p, n, lines) for p, n, lines in json.loads(x.get("hot", "[]"))),
         float(x.get("hot_share", "0")),
-        "fast" if x.get("suite") == "fast" else "full" if x.get("suite") == "full" else "",  # before card 259: no suite, "" (not recorded)
+        "fast" if x.get("suite") == "fast" else "full" if x.get("suite") == "full" else "",  # before it: no suite, "" (not recorded)
         int(x["reference"]) if x.get("reference") else None,
-        {k: UsualRange(low, high, n) for k, (low, high, n) in json.loads(x.get("usual", "{}")).items()},  # none before card 261
-        ms.read_structure(json.loads(x["structure"])) if x.get("structure") else None,  # none before card 310
+        {
+            k: UsualRange(low, high, n) for k, (low, high, n) in json.loads(x.get("usual", "{}")).items()
+        },  # none for a line written before `usual` was kept
+        ms.read_structure(json.loads(x["structure"])) if x.get("structure") else None,  # none before `structure` was kept
     )
 
 
@@ -587,9 +586,9 @@ def measure_rows(m: ms.Measure, targets: Targets | None = None) -> list[MeasureR
     for metric, (card, repo) in ms.REPORTED.items():
         rows[metric] = MeasureRow(metric=metric, card=_reported(m, metric, card), repo=_reported(m, metric, repo))
     rows["structure"] = MeasureRow(metric="structure", card=_moved(m))  # a move against the merge-base: no reference, no repo reading
-    if times := _timed(m):  # the durations the CLI took ride on the tests' row, after the counts
+    if times := _timed(m):
         rows["tests"].repo = [*(rows["tests"].repo or []), *times]
-    for metric, row in rows.items():  # then the delta of each figure shown against the reference, the card's own reading
+    for metric, row in rows.items():
         if found := [f for f in row.repo or [] if f"{metric}.{f.name}" in m.deltas or f.name in m.deltas]:
             row.card = [*(row.card or []), *(MeasureFigure(name=f"{f.name}_delta", value=_delta(m, metric, f.name)) for f in found)]
     for metric, head in ms.heads(m).items():
@@ -599,7 +598,7 @@ def measure_rows(m: ms.Measure, targets: Targets | None = None) -> list[MeasureR
             rows[name].usual = UsualRangeView(low=r.low, high=r.high, n=r.n)
     for row in rows.values():
         row.state = "absent" if row.reads == "absent" else "plain"
-    for name, row in rows.items():  # the figure against its range: Cycle says where it stands, the view copies
+    for name, row in rows.items():
         if targets is not None and (read := targets.read(name, row.head, m.usual.get(name))):
             row.out, row.delta, row.side, row.source = read.out, read.delta, read.side, read.source
             row.state = "out" if read.status == "out" else "in" if read.status == "within" else "short"
@@ -669,7 +668,7 @@ def tracked(
     named = UsualView(name=u.name, side=u.side, low=u.low, high=u.high, suite=suite)  # type: ignore[arg-type]
     if u.name not in ms.METRICS:
         return named
-    gave = [c.id for c, line in same if u.name in ms.figures(measurement(line))]  # the most recent first
+    gave = [c.id for c, line in same if u.name in ms.figures(measurement(line))]
     fixed = u.low is not None or u.high is not None
     counted = set(
         gave if fixed else gave[: learned.n] if learned else ()
@@ -804,7 +803,7 @@ def reviews(
         x = e.data
         if "on_pull" in x and on.get(x["path"], 0) != named(int(x["on_pull"])):
             continue
-        if "line" not in x:  # a comment on the file: whole while the file is in the diff
+        if "line" not in x:
             found[x["path"]].append(
                 DiffComment(
                     line=0,
@@ -870,9 +869,6 @@ def review_message(branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) 
     lines = [f"Revue, branche {branch} ({commit}) :"]
     lines += [f"- `{_where(s)}`{_removed(s)}{' (le fichier)' if s.line == 0 else ''} : {text}" for s, text in spots]
     return "\n".join(lines)
-
-
-# ---------------------------------------------------------------------------------------------------------------- the reads
 
 
 def told(card: int, at: str, actor: Caller, text: str, files: int = 0, state: str = "") -> Entry:
@@ -954,7 +950,7 @@ def awaits(
     deposits, decisions, demands, tested, moved, _ = fold(())
     placed: list[Line] = []
     seen: list[Entry] = []
-    at = 0  # the place of the last interactive deposit or answer so far
+    at = 0
     feedback: dict[str, tuple[int, ...]] = {}
     for e in lines:
         seen.append(e)
@@ -966,7 +962,7 @@ def awaits(
                 moved = mv or moved
                 deposits.update(d)
                 for kind in d:
-                    feedback.pop(kind, None)  # a new deposit answers the feedback on the one before
+                    feedback.pop(kind, None)
                 decisions.update(c)
                 demands.update(m)
             placed.append(Line(e.id, e.kind, answered(e)))
@@ -1026,7 +1022,7 @@ def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits:
         if waits:
             open_.append(type)
     # The answers invalidate the pieces deposited before them: a verdict is asked only on pieces deposited after the last answer. A
-    # questionnaire deposited with nothing to ask (each question answered, as `_asks` says) invalidates nothing (card 546).
+    # questionnaire deposited with nothing to ask (each question answered, as `_asks` says) invalidates nothing.
     asking = [n for n, a in flagged.items() if _asks(a, chosen[n])]
     return max([*asking, *replies], default=0), tuple(open_)
 
@@ -1055,14 +1051,10 @@ class Notes:
 
     replies: Mapping[int, Mapping[str, AnswerView]]
     comments: Mapping[int, list[CommentView]]
-    states: Mapping[int, Mapping[str, NodeState]] = field(default_factory=dict)  # the boxes of the last dag of each type, by its place
-    follow: Mapping[int, Mapping[str, tuple[Sequence[CommentView], str, int]]] = field(
-        default_factory=dict
-    )  # each of those boxes: its comments, how far its last send went, the version that took it
-    made: Mapping[int, Mapping[str, str]] = field(
-        default_factory=dict
-    )  # what the line of a deposit a recipe made says: recipe, job, commit
-    before: Mapping[int, list[Earlier]] = field(default_factory=dict)  # a text with proposals: its earlier versions' files, by its place
+    states: Mapping[int, Mapping[str, NodeState]] = field(default_factory=dict)
+    follow: Mapping[int, Mapping[str, tuple[Sequence[CommentView], str, int]]] = field(default_factory=dict)
+    made: Mapping[int, Mapping[str, str]] = field(default_factory=dict)
+    before: Mapping[int, list[Earlier]] = field(default_factory=dict)
 
 
 def _mark(data: Mapping[str, str]) -> Mark | None:
@@ -1397,7 +1389,7 @@ def course(
         option = next((o.label for o in x.decision.options if o.id == c.option), c.option)
         return CourseDecision(status="taken", option=c.option, option_label=option, green=c.green, **base)  # type: ignore[arg-type]
 
-    first: dict[str, str] = {}  # the state of the card at the first deposit of each type
+    first: dict[str, str] = {}
     for e in found:
         if e.kind == "artifact":
             first.setdefault(e.data.get("type", ""), e.state)
@@ -1627,7 +1619,7 @@ def _file(e: Entry, label: str, row: Artifact | None) -> FileRef:
     kind = mimetypes.guess_type(row.name)[0] or ""
     image = not video_named(row.name) and (
         bool(row.deposit.shot) or (not row.deposit.url and kind.startswith("image/"))
-    )  # a capture is an image unless it is a clip (card 507)
+    )  # a capture is an image unless it is a clip
     return FileRef(name=row.name, label=label, image=image)
 
 
@@ -1706,16 +1698,14 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         type = cycles.cards.type_of(read.facts)
     played = [*read.owned, *read.below]
     active = sum(s.status in ("starting", "running") for s in played) + sum(s.tree_active for s in played)
-    sub_waiting = sum(s.tree_pending for s in played) + sum(s.pending > 0 for s in read.below)  # sub-sessions with a message waiting
+    sub_waiting = sum(s.tree_pending for s in played) + sum(s.pending > 0 for s in read.below)
     held_links = {n for n, a in read.held.items() if a.deposit.url}
     counts = Counter(e.data["type"] for e in read.journal if e.kind == "artifact" and e.id not in held_links)
-    counts.update(
-        t for t, _ in {(a.deposit.type, address(a.deposit.url)) for a in read.held.values() if a.deposit.url}
-    )  # a link: an address
+    counts.update(t for t, _ in {(a.deposit.type, address(a.deposit.url)) for a in read.held.values() if a.deposit.url})
     waiting = handler is not None and handler.status not in ("starting", "running") and handler.pending > 0
     works = Works(
         handled=type is not None and type.handler is not None,
-        handler_status="held" if waiting else handler.status if handler is not None else "",  # a message waits for a place
+        handler_status="held" if waiting else handler.status if handler is not None else "",
         started_at=handler.started_at if handler is not None else "",
         ended_at=(handler.ended_at or "") if handler is not None else "",
         active=active,

@@ -17,10 +17,7 @@ from debussy.artifact.model import Artifact, content, held
 from debussy.kernel.caller import Caller, pair
 from debussy.kernel.sqlite import Ledger
 
-# The module's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`, never edited once shipped.
-# What every form shares, and what is ordered or grouped on, are columns; what one form alone carries is `content` (JSON). Neither the
-# form (read from its declarant at each reading, ADR 0045 D8) nor a version (computed) is kept. No number of its own: an artifact is
-# known by its owner and its place, which every reference already names.
+# One entry of `schema.MIGRATIONS` each, never edited once shipped. What every form shares is a column, what one form alone carries is `content` (JSON); no number of its own: an artifact is known by its owner and its place.
 SCHEMA_V1 = """
     CREATE TABLE artifacts (
       owner_kind TEXT NOT NULL, owner_ref TEXT NOT NULL, place INTEGER NOT NULL, at TEXT NOT NULL,

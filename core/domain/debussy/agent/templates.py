@@ -47,8 +47,8 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import FILE, SHORT, Declared, Line, Offer, SkillNeed, Upstream
 
 PACKAGE = Path(__file__).parent / "templates"
-FOLDER = "agents"  # in a source: `agents/<word>.toml`
-LIMIT = 256 * 1024  # a file of an agent is some KB
+FOLDER = "agents"
+LIMIT = 256 * 1024
 COMMANDS = "cli-commands.json"  # in the runtime: the commands the CLI has, written by `debussy start` ({"thing show": ["--id", …], …})
 UNKNOWN = "non vérifiée : la liste des commandes de la CLI manque, relancez debussy start"
 
@@ -97,7 +97,7 @@ class Templates:
         draft: Draft | None = None,
     ):
         self._agents, self._ids, self._source = agents, ids, source or PACKAGE
-        self._w = Gestures(draft, agents.parent if agents is not None else None)  # where a pulled agent is written (ADR 0063, D3)
+        self._w = Gestures(draft, agents.parent if agents is not None else None)
         self._runtime = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         self._folder = folder or Folder(agents)
         self._skills, self._faces = skills, faces

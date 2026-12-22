@@ -38,7 +38,7 @@ RACY_NS = 2_000_000_000  # what changed less than this ago is read again: the fi
 class Folder:
     def __init__(self, path: Path | None, runtime: Path | None = None, written: Callable[[Path], Path] = lambda path: path):
         self._path = path
-        self._written = written  # where a write goes: the draft's copy of `path` (the same folder when there is no draft)
+        self._written = written
         self._runtime = runtime
         self._stems: tuple[int, list[str]] | None = None
         self._read: dict[tuple[str, Callable[[Path, str], Any]], tuple[tuple[int, int], Any, BaseException | None]] = {}
@@ -159,7 +159,7 @@ class Referents:
         self._emitted: set[str] = set()  # the ids known emitted: the registry never forgets one, so they are asked once
         self._one_read: contextvars.ContextVar[list[dict[str, str | None]] | None] = contextvars.ContextVar(
             f"origins-{id(self)}", default=None
-        )  # `reading`
+        )
 
     def issue(self) -> str:
         """A new id for an agent, emitted (ADR 0076) and in the registry from now: drawn again while it is a file of the instance's

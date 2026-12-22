@@ -27,7 +27,7 @@ from debussy.kernel.sqlite import Settled
 from debussy.session import Attachment, Told
 from debussy.worksite import Worksites
 
-MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
+MAX_DELEGATION_DEPTH = 8
 ASIDE = "carte en pause : ce message est gardé et sera dit à son handler à la reprise"
 
 
@@ -57,8 +57,8 @@ class Pass:
         self._journals, self._cycle_for, self._wake, self._gaps = journals, cycle_for, wake, gaps
         self._mothers, self._owing = mothers, owing
         self._clock = clock
-        self._media = Media(media)  # where the files of a card's brief are (ADR 0080)
-        self._worksite = worksite  # where each card works, its folder and its work folders (ADR 0075, 0083)
+        self._media = Media(media)
+        self._worksite = worksite
         self._settled = Settled(mark)  # every decision of `run` reads the ledger alone, its refusals aside (ADR 0087, D7)
 
     def start(self, c: CardEntry, rules: Rules, caller: Caller) -> bool:
@@ -120,7 +120,6 @@ class Pass:
             if (current := assignments[f"card:{c.id}"].current()) is None:
                 waiting.append(c.id)
             elif current.busy or current.pending or any(s.busy for s in below.get(f"card:{c.id}", ())):
-                # a run, a barrier, a sub-session or a delegation at work or waiting, a message to be read; otherwise it rests, consumes nothing
                 active.append(c.id)
         return d.Turns(capacity, tuple(active), tuple(waiting), paused)
 
@@ -162,7 +161,7 @@ class Pass:
         worksite, a board with no repository, a folder that cannot be made) the board's workdir, as before. The third is the runner the
         folder was opened at (empty: the Hub's): opened by an order that is written before the handler's first message (ADR 0106)."""
         clones = self._boards.repositories(c.board) if c.board else []
-        # the card's bench, with or without a worksite: a pointer, never its cwd (card 296)
+        # the card's bench, with or without a worksite: a pointer, never its cwd
         bench = d.bench_brief(self._worksite.bench(str(c.id)))
         place = self._worksite.open(str(c.id), [r.id for r in clones])
         if place is None:
@@ -273,7 +272,7 @@ class Pass:
             self.reunions(board, engine("sweep"))
             busy = {*turns.active, *turns.waiting}
             self.owings(board, cycles, [c for id, c in cards.items() if id not in busy], engine("sweep"))
-        self.follows(None, engine("sweep"))  # once, off any board: the followed card may have none (card 531)
+        self.follows(None, engine("sweep"))  # once, off any board: the followed card may have none
         self._settled.ran(at)
         return Released(started=started)
 
@@ -318,14 +317,14 @@ class Pass:
             told = self._store.told("wake", (c.id for c in live))
             aside = self._store.paused(c.id for c in live)
             brought = self._store.told("clamped", (c.id for c in live))
-        entered = [c for c in live if brought.get(c.id) != (c.state, c.state_at)]  # a mother brought back there did not enter it (card 573)
+        entered = [c for c in live if brought.get(c.id) != (c.state, c.state_at)]  # a mother brought back there did not enter it
         self.deliver(woken(board, entered, told, lambda state: self._wake(board, state), aside), caller)
 
     def reunions(self, board: str, caller: Caller) -> None:
         """Each parent card alive is told to its handler once per gate that reads its sub-cards and opens (ADR 0069, D7 bis): the data
         and where to read it. A message, never a barrier; one put aside is told by a later pass, once it resumes. Idempotent: the pass, a
         move, an archiving and a decision on a sub-card ask it. The mothers are first brought back into their bounds (`clamp`)."""
-        self.clamp(board, caller)  # the mothers are read where they stand now
+        self.clamp(board, caller)
         try:
             cycles = self._cycle_for(board)
         except DomainError:

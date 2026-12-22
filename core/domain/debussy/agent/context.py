@@ -12,7 +12,7 @@ from pathlib import Path
 
 NAMES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
 DEPTH = 5
-LIMIT = 200_000  # bytes read of one file
+LIMIT = 200_000
 IMPORT = re.compile(r"(?<![\w`@/])@([\w][\w./-]*)")
 
 

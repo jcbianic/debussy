@@ -17,25 +17,24 @@ from debussy.artifact import ArtifactType
 from debussy.kernel.clock import instant, seconds, shifted
 from debussy.kernel.usual import UsualRange, usual_range
 
-OTHERS = "Autres artefacts"  # the group of the artifacts no state asks for, when the others are filed by stage
-DIRECTOR_ONLY = "director"  # a journal kind's `by`: the Director only
-SESSION_ONLY = "session"  # a journal kind's `by`: a session only
+OTHERS = "Autres artefacts"
+DIRECTOR_ONLY = "director"
+SESSION_ONLY = "session"
 AWAITS, FAILED = (
     "awaits",
     "failed",
 )  # what `[activity] first` says comes first: "awaits" is « à toi » (a card that asks or awaits), ADR 0023
-STOPPED = ("idle", "failed", "unstarted")  # the activities of a card whose handler stopped without a word, a watch's matter (ADR 0046)
+STOPPED = ("idle", "failed", "unstarted")
 WATCH_TRIES = 2  # the times a card stalled is told to a task steward before the Director is asked, when `[watch]` says no `tries`
 WATCH_POOL = 5  # the cards a task steward keeps when the board's `[watch]` says no `pool`
 
-# the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "handed", "unstarted", "idle", "manual"]
 DIRECTOR_WORDS: tuple[ActivityWord, ...] = (
     "asks",
     "awaits",
 )  # the activities of a card that waits for the Director (ADR 0023), in the order he reads them: an answer before a verdict
 
-OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
+OUTCOMES = ("success", "failure")
 
 
 @dataclass(frozen=True)
@@ -57,9 +56,6 @@ class Sort:
         if self.by != "entered":
             return group, False, 0.0, -number
         return (group, True, 0.0, -number) if not entered else (group, False, -instant(entered).timestamp(), -number)
-
-
-# ------------------------------------------------------------------------------------------------------------------ conditions
 
 
 @dataclass(frozen=True)
@@ -163,9 +159,9 @@ class Facts:
     state: str = ""
     deposits: dict[str, int] = field(default_factory=dict)
     decisions: dict[str, tuple[str, int]] = field(default_factory=dict)
-    demands: dict[str, Demand] = field(default_factory=dict)  # the last demand for each state, by the state (`Demanded`)
-    wishes: dict[str, int] = field(default_factory=dict)  # for each type, the place of the last wish that names it (no step, no gate)
-    type: str = ""  # its card type; empty: the board's first
+    demands: dict[str, Demand] = field(default_factory=dict)
+    wishes: dict[str, int] = field(default_factory=dict)
+    type: str = ""
     lines: tuple[Line, ...] = ()
     interactive_at: int = 0  # the place of the last interactive deposit that asks something, or answer (0: none); a verdict is asked on pieces deposited after it
     feedback: dict[str, tuple[int, ...]] = field(
@@ -174,8 +170,8 @@ class Facts:
     talking: bool = (
         False  # the Director said something to the card's handler that it has not yet taken in (`journal.talking`): it suspends the verdict
     )
-    unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
-    children: tuple[Child, ...] = ()  # its sub-cards not archived, in order
+    unresolved: tuple[str, ...] = ()
+    children: tuple[Child, ...] = ()
     tested: int = 0  # the place of the last `measured` line whose tree was clean (0: none), which `Tested` compares with `moved`
     moved: int = 0  # the place of the last `state` line (0: none): a verdict taken not green is asked again after it
 
@@ -235,9 +231,6 @@ def fold(
     return deposits, decisions, demands, tested, moved, wishes
 
 
-# ------------------------------------------------------------------------------------------------------------------ the board
-
-
 @dataclass(frozen=True)
 class Post:
     """A post the board gives (ADR 0042, D3, amended): its kind (read from the key that declares it), its brief, and the one agent who holds it:
@@ -246,7 +239,7 @@ class Post:
     function: str
     agent: str
     threshold: int = 0  # its own threshold, in percent of its sessions' window (ADR 0042, D6); 0: none, its model's or the instance's
-    brief: str = ""  # the work to do at this post, told first to each agent an assignment of it gives (ADR 0067); empty: none
+    brief: str = ""
     tunable: bool = (
         False  # a card type's handler post only: its cards may be created with a tuning, a harness, a model, an effort (ADR 0115)
     )
@@ -256,23 +249,23 @@ class Post:
 class State:
     id: str
     label: str
-    sources: tuple[str, ...] | None = None  # `from`: the states a card may come from; None: any
-    when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
-    end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
-    fold: bool = False  # the console shows its cards folded to a line by default
-    steward: Post | None = None  # its Stage Steward's post, the agents told each card that enters it (ADR 0040, 0042); None: none
+    sources: tuple[str, ...] | None = None
+    when: tuple[Condition, ...] = ()
+    end: str = ""
+    fold: bool = False
+    steward: Post | None = None
     steward_after: int = (
         0  # minutes a card must have stayed in the state before its stage steward is told (ADR 0040, D3 amended); 0: on entry
     )
-    demandable: tuple[str, ...] = ()  # the artifact types the Director may demand for the entry into it (ADR 0044, D4); none: none
-    sort: Sort = Sort()  # the order of the cards the board shows at it (card 84); the default: newest first
+    demandable: tuple[str, ...] = ()
+    sort: Sort = Sort()  # the order of the cards the board shows at it; the default: newest first
     steward_relieve_after: int = (
         0  # cards entered since its birth after which its stage steward is relieved (ADR 0042, D5 amended); 0: none
     )
 
 
 type Side = Literal["high", "low", "both"]
-SIDES: tuple[Side, ...] = get_args(Side.__value__)  # the sides a tracked figure may be watched on
+SIDES: tuple[Side, ...] = get_args(Side.__value__)
 
 
 @dataclass(frozen=True)
@@ -286,7 +279,7 @@ class Usual:
     high: float | None = None
 
 
-USUAL_LAST = 30  # the most recent values a usual range is learned from
+USUAL_LAST = 30
 
 
 @dataclass(frozen=True)
@@ -438,7 +431,7 @@ class Column:
     id: str
     label: str
     states: tuple[str, ...]
-    drain: bool = False  # the console draws the time it would take to empty it (card 175)
+    drain: bool = False
 
 
 def brief(a: ArtifactType) -> str:
@@ -450,8 +443,8 @@ def brief(a: ArtifactType) -> str:
 class Option:
     id: str
     label: str
-    green: bool = False  # it opens the condition on its decision
-    note: bool = False  # it is taken with a note
+    green: bool = False
+    note: bool = False
 
 
 @dataclass(frozen=True)
@@ -470,7 +463,7 @@ class JournalKind:
     id: str
     label: str
     by: str = ""  # DIRECTOR_ONLY, SESSION_ONLY, or "": either
-    answers: str = ""  # the kind of its type it answers: its lines name the line they answer; empty: it answers none
+    answers: str = ""
 
 
 @dataclass(frozen=True)
@@ -483,7 +476,7 @@ class CardType:
     artifacts: tuple[ArtifactType, ...] = ()
     decisions: tuple[Decision, ...] = ()
     journal: tuple[JournalKind, ...] = ()
-    handler: Post | None = None  # the post of its cards' handlers; None: none
+    handler: Post | None = None
     states: tuple[str, ...] = ()  # its path; empty: every state (a card off its type, moved by the board alone)
     sources: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (state, from) its own; the others keep the board's, kept to its path
 
@@ -583,11 +576,11 @@ class Doing:
     word: ActivityWord
     since: str
     late: bool = False
-    stalled: bool = False  # its handler stopped without a word for longer than its board's watch allows (ADR 0046, D2)
+    stalled: bool = False
     waits_for: str = field(
         default="", compare=False
     )  # who it waits for: `director`, `handler`, `queue`, `stage`, `job` or `delegation`; empty: nothing is identified (`CycleRules.doing`)
-    waits_on: str = field(default="", compare=False)  # what it waits for, in words
+    waits_on: str = field(default="", compare=False)
     waits_at: str = field(
         default="", compare=False
     )  # since when, when what it waits for dates itself (a barrier's verdict, a message in line); empty: it does not
@@ -646,9 +639,6 @@ class Activity:
             since = w.since
         since = works.paused if word == "paused" else since
         return Doing(word, since, word in DIRECTOR_WORDS and bool(self.late) and minutes(since, now) >= self.late)
-
-
-# ------------------------------------------------------------------------------------------------------------------ the rules
 
 
 def activity(

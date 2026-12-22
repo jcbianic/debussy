@@ -67,14 +67,14 @@ class Answer:
 @dataclass(frozen=True)
 class Status:
     logged_in: bool
-    method: str = ""  # how the CLI is authenticated (claude.ai, api_key…)
-    provider: str = ""  # who serves the model
+    method: str = ""
+    provider: str = ""
     email: str = ""
     organization: str = ""
     plan: str = ""
     expires_at: str = ""
-    hint: str = ""  # the last characters of the key, when the login is a key
-    source: str = ""  # where the login comes from (`.env`…)
+    hint: str = ""
+    source: str = ""
 
 
 @dataclass(frozen=True)

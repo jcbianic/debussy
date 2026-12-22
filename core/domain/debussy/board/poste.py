@@ -14,7 +14,7 @@ from functools import lru_cache
 
 NAME = "poste"
 ID_MAX = 40  # the longest id of a board, `card.BOARD_ID_MAX` (this module is pure and leans on none)
-ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # what an id of a board is, `card.BOARD_ID`
+ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")
 
 TEXT = """[board]
 name = "Requêtes"
@@ -66,7 +66,7 @@ states = ["fait", "sans-suite"]
 """
 
 ENTRY = "cadrage"  # where a request is born and reopened: entering it wakes the post
-MODELS = {NAME: TEXT}  # by the name a file gives to `model`
+MODELS = {NAME: TEXT}
 OWN = ("name", "description", "icon", "color")  # what a file that takes a model still says: its look; the rest is the model's
 
 

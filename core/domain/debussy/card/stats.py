@@ -64,7 +64,7 @@ def tally(cards: Sequence[Seen], runs: Sequence[tuple[str, float]], now: str) ->
     )
 
 
-HISTORY = 30  # the cards a type's history keeps
+HISTORY = 30
 
 
 @dataclass(frozen=True)
@@ -168,7 +168,7 @@ def stays(cards: Sequence[Sequence[Span]], states: Sequence[str], targets: Mappi
     last span of a card is not one), counted in the window where it ends: [now - 30 d, now) or the 30 days before. A return is an
     entry into a state the card had a span in already, whenever. The net time is the span's, the p90 the nearest rank."""
     since, before = shifted(now, -MONTH), shifted(now, -2 * MONTH)
-    found: dict[str, list[tuple[Span, bool, bool]]] = {s: [] for s in states}  # (phase, in the current window, a return)
+    found: dict[str, list[tuple[Span, bool, bool]]] = {s: [] for s in states}
     for phases in cards:
         seen: set[str] = set()
         for p in phases[:-1]:

@@ -16,8 +16,8 @@ from typing import Literal
 from debussy.agent import model as d
 from debussy.agent.identity import AGENTS
 
-SHOWN = 100  # the assignments a brief lists at most, newest first: the others are read through `debussy agent show`
-type Among = Literal["version", "last", "all"]  # its version now, the last ones, all of them
+SHOWN = 100
+type Among = Literal["version", "last", "all"]
 
 AMONG = {
     "version": "les affectations nées de sa version d'aujourd'hui",

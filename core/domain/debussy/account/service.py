@@ -78,7 +78,7 @@ WAITS = {
     "redirect": "collez l'adresse où la page de connexion a mené",
     "code": "collez le code que la page de connexion affiche",
 }
-LIVE = ("starting", "running")  # the statuses of a session with a live run
+LIVE = ("starting", "running")
 
 
 class Accounts:
@@ -101,10 +101,10 @@ class Accounts:
         self._server, self._env_local = server, env_local
         self._main = providers[0].about.harness
         self._quotas = quotas[self._main]  # the main one's: what the expected account, the pace and the barriers are about
-        self._names = {h.harness: h.name for h in sessions.harnesses()}  # what a person calls each harness's CLI: Session's word
+        self._names = {h.harness: h.name for h in sessions.harnesses()}
         self._logins = threading.Lock()  # one login under way per harness, handed its secret once
         self._cancelled: dict[str, int] = {}  # by `mcp:<server>`: the cancels so far, which a `connect` declaring meanwhile compares
-        self._pending: dict[str, tuple[Prompt, Login]] = {}  # by harness, or `mcp:<server>`
+        self._pending: dict[str, tuple[Prompt, Login]] = {}
 
     def show(self, harness: str = "") -> Account:
         harness, provider = self._provider(harness)
@@ -227,7 +227,7 @@ class Accounts:
         with self._logins:
             if self._cancelled.get(key, 0) != cancelled:
                 raise invalid("CANCELLED", f"la connexion de {name} a été interrompue avant son adresse")
-            self._drop(key)  # one that began meanwhile is replaced, as a second `connect` replaces the first
+            self._drop(key)
             prompt = provider.connect(name)
             login = Login(url=prompt.url, started_at=self._clock(), wants=prompt.wants)
             self._pending[key] = (prompt, login)
@@ -306,7 +306,7 @@ class Accounts:
         """The quota and the expected account against the one last seen, from the ledger alone: the console reads it again and again."""
         harness, quotas = self._metered(harness)
         if not self._added(harness):
-            return Quota()  # a provider not added has no quota
+            return Quota()
         q = quotas.read()
         if harness != self._main:
             return q.model_copy(update={"pacing": None})
@@ -338,7 +338,7 @@ class Accounts:
     def probe(self, force: bool = False, harness: str = "") -> Quota:
         harness, quotas = self._metered(harness)
         if not self._added(harness):
-            return Quota()  # nothing is measured for a provider not added
+            return Quota()
         quotas.probe(force)
         if harness != self._main:
             return self.quota(harness)
@@ -352,7 +352,7 @@ class Accounts:
         """The engine's pass: Claude Code asked who is logged in when it is due (`model.look_due`), and the newest reading kept."""
         self._seed()
         if not self._added(self._main):
-            return QuotaSampled()  # no provider, nothing to ask and nothing to read
+            return QuotaSampled()
         self._looked()
         q = self.quota()
         if q.pacing and q.pacing.mode == "target" and probe_due(q, self._clock()) and self._sessions.capacity().waiting:
@@ -360,8 +360,6 @@ class Accounts:
         elif q.closed is not None and not q.closed.until and probe_due(q, self._clock()):
             self._quotas.probe()  # closed with no end known: the only way out is to read it again, once per STALE_S (ADR 0094)
         return self._quotas.sample()
-
-    # ------------------------------------------------------------------------------------------------------------------ internals
 
     def _provider(self, harness: str) -> tuple[str, Provider]:
         """The harness a verb names ("": the main one) and the provider of its account."""

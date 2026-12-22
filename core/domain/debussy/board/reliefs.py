@@ -43,8 +43,8 @@ def at_work(seats: Sequence[Seat]) -> list[str]:
     return list(dict.fromkeys(a.role for a in seats if _working(a)))
 
 
-LINE_MAX = 4000  # the reason of a relief: a line of a journal, a few paragraphs at most (the size Card gives a line)
-HANDLED = 20  # how many cards a steward's list of those it handled keeps
+LINE_MAX = 4000
+HANDLED = 20
 
 
 def task_outcome(said: str, current: str | None, asked: bool) -> Literal["lifted", "raised", "ongoing"]:

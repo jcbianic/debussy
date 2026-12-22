@@ -47,14 +47,14 @@ from debussy.kernel.errors import invalid, not_found
 
 API = "https://api.mistral.ai/v1"  # `DEBUSSY_MISTRAL_API` replaces it (the tests, the e2e: a played Mistral)
 API_TIMEOUT = 5.0
-PERCENT = 100.0  # `usage_percentage` is 0 to 100 (observed, card 286 T1): the one place the unit is held
+PERCENT = 100.0  # `usage_percentage` is 0 to 100 (observed): the one place the unit is held
 HTTP_FORBIDDEN = 403
 CONSOLE_URL = "https://console.mistral.ai/api-keys"
 VAR = "MISTRAL_API_KEY"
 TIMEOUT = 60.0  # a turn of the model, not a local command
-SETUP = ("--setup",)  # Vibe's own sign-in screen: the browser, then the key into `<VIBE_HOME>/.env`
+SETUP = ("--setup",)
 NO_KEYRING = "VIBE_TEST_DISABLE_KEYRING"  # a test variable of Vibe, and the only way to keep its key out of the Mac's keychain
-VALID = re.compile(r"[^\s'\"#\\]{1,200}")  # one word a line of a `.env` holds as it is
+VALID = re.compile(r"[^\s'\"#\\]{1,200}")
 HINT_FROM = 12  # a key shorter than this is not hinted at: four characters would be a third of it
 CACHE = "whoami_cache.json"  # what Vibe keeps of /whoami, an entry per key: its hash (sha256, 32 hex characters), the `payload.plan_type`
 CACHE_HASH = 32
@@ -230,8 +230,6 @@ class Vibe:
             raise ValueError("la réponse n'est pas un objet")
         return body
 
-    # ------------------------------------------------------------------------------------------------------------------ the key
-
     def _plan(self, key: str, folder: Path | None = None) -> str:
         """The plan Vibe cached for this key, `plan_type` as it wrote it (`chat`: the subscription, `api`, `mistral_code`), or "": a file
         read, no call to Mistral. Its entry is under the key's hash, and its age does not count: the type of a key does not change."""
@@ -264,7 +262,7 @@ class KeyPrompt:
             raise invalid("KEY", "ce n'est pas une clé : un seul mot, sans espace, guillemet ni #")
         self._vibe._write(key)
         try:
-            with tempfile.TemporaryDirectory(prefix="debussy-vibe-login-") as empty:  # the run's folder: nothing in it to read
+            with tempfile.TemporaryDirectory(prefix="debussy-vibe-login-") as empty:
                 tried = self._vibe.probe(Path(empty))
         except BaseException:
             self._vibe._write(None)

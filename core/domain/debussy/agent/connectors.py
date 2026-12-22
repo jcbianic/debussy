@@ -32,7 +32,7 @@ from debussy.kernel.instance import LOCAL
 from debussy.kernel.work import CONTEXT
 from debussy.session import McpServer
 
-FILE = "mcp.toml"  # at the root of the instance
+FILE = "mcp.toml"
 VARIABLE = re.compile(r"[A-Z_][A-Z0-9_]*")
 HEADER_NAME = re.compile(r"[A-Za-z0-9-]+")
 VARIABLE_USE = re.compile(r"\$\{([A-Z_][A-Z0-9_]*)\}")

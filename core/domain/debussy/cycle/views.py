@@ -18,8 +18,8 @@ class PostView(View):
 
     function: str
     agent: str
-    agent_name: str = ""  # its name, what a person reads: the brick that knows the agents says it (`PostView.named`); its id until then
-    tunable: bool = False  # a card type's handler post: its cards are created with a tuning, a harness, a model, an effort (ADR 0115)
+    agent_name: str = ""
+    tunable: bool = False
 
     @classmethod
     def of(cls, p: d.Post) -> PostView:
@@ -34,13 +34,13 @@ class PostView(View):
 class StateView(View):
     id: str
     label: str
-    start: bool = False  # where a card of the board is born
+    start: bool = False
     sources: list[str] | None = None  # `from`: the states a card may come from; None: any
-    when: str = ""  # what it takes to enter, in words; empty: nothing
-    end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
-    fold: bool = False  # the console shows its cards folded to a line by default
-    steward: PostView | None = None  # its Stage Steward's post (ADR 0040, 0042); None: none
-    demandable: list[str] = []  # the artifact types the Director may demand for entering it (ADR 0044, D4); empty: none
+    when: str = ""
+    end: Literal["", "success", "failure"] = ""
+    fold: bool = False
+    steward: PostView | None = None
+    demandable: list[str] = []
 
     @classmethod
     def of(cls, s: d.State, x: judge.Cycle) -> StateView:
@@ -105,7 +105,7 @@ class ColumnView(View):
     id: str
     label: str
     states: list[str]
-    drain: bool = False  # the column shows the time it would take to empty it (card 175)
+    drain: bool = False
 
     @classmethod
     def of(cls, c: d.Column) -> ColumnView:
@@ -125,29 +125,29 @@ class ArtifactGateView(View):
 class ArtifactTypeView(View):
     id: str
     label: str
-    group: str = ""  # the category the console files it under; empty: none
-    form: str = "file"  # file, questionnaire, link or captures
-    optional: bool = False  # a card may never carry it: its page shows it from the first deposit
-    interactive: str = "never"  # never, optional or always: whether a deposit of it suspends the verdict until it is answered
-    description: str = ""  # what it must hold; empty: the board says nothing
+    group: str = ""
+    form: str = "file"
+    optional: bool = False
+    interactive: str = "never"
+    description: str = ""
     axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
     default: dict[str, str] = {}  # captures: the value a capture takes on an axis when it names none; an axis left out: its first value
-    skill: str = ""  # the recipe: the skill that knows how to produce and deposit this type (empty: none)
+    skill: str = ""
     run: list[str] = []  # server, or the recipe of captures or a file: the command its launch runs, split; empty for any other form
     cwd: str = ""  # server or its recipe: the folder of the repository it runs in; empty: the root
     repository: str = ""  # server or its recipe: the id of the board's repository it runs in; empty: the default one
-    recipe: str = ""  # the id of the recipe it takes its command from (ADR 0099); empty: none
-    publish: str = ""  # link: the id of the recipe that publishes a review on its pull request (card 545); empty: none
-    publish_run: list[str] = []  # link, from that recipe: the command, split
+    recipe: str = ""
+    publish: str = ""
+    publish_run: list[str] = []
     ready: int = 0  # server: the seconds its launch has to answer; 0: the default
     contract: str = ""  # file: the title of the section where its markdown writes the contract's criteria; empty: it carries none
-    plan: bool = False  # file: its markdown holds the `toml contract` block whose tickets carry the contract's criteria (card 311)
-    findings: bool = False  # file: its markdown is the review, whose `[Rn: Cn]` markers are findings (card 309)
-    walkthrough: bool = False  # file: its markdown is the walkthrough, read as steps (card 457)
+    plan: bool = False  # file: its markdown holds the `toml contract` block whose tickets carry the contract's criteria
+    findings: bool = False  # file: its markdown is the review, whose `[Rn: Cn]` markers are findings
+    walkthrough: bool = False  # file: its markdown is the walkthrough, read as steps
     cite: bool = True  # false: only its address cites it in the thread of a card
-    handoff: bool = False  # file, link or captures: the handoff of the card's type, what the team that follows receives (card 424)
-    index: int = 0  # its rank among its type's `[[types.artifacts]]` in the file (the served order is `staged`'s)
-    gates: list[ArtifactGateView] = []  # the gates of its type's path that ask it; empty: nothing does
+    handoff: bool = False  # file, link or captures: the handoff of the card's type, what the team that follows receives
+    index: int = 0
+    gates: list[ArtifactGateView] = []
 
     @classmethod
     def of(cls, a: ArtifactType, index: int = 0, gates: Sequence[judge.ArtifactGate] = ()) -> ArtifactTypeView:
@@ -183,8 +183,8 @@ class ArtifactTypeView(View):
 class OptionView(View):
     id: str
     label: str
-    green: bool = False  # it opens the condition on its decision
-    note: bool = False  # it is taken with a note
+    green: bool = False
+    note: bool = False
 
 
 class DecisionView(View):
@@ -317,7 +317,7 @@ class CardTypeView(View):
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
     handler: PostView | None = None
-    births: list[BirthView] = []  # where a card armed from a pull request may be born, each with what it still owes
+    births: list[BirthView] = []
 
     @classmethod
     def of(cls, t: d.CardType, x: judge.Cycle) -> CardTypeView:
@@ -356,7 +356,7 @@ class Asked(View):
     label: str
     required: list[str]
     optional: list[str]
-    briefs: list[str] = []  # what each type asked that has a description must hold, a line each: « Label » : description
+    briefs: list[str] = []
 
 
 class DemandedView(View):
@@ -371,4 +371,4 @@ class DemandedView(View):
     deposited: bool
     missing: bool
     always: bool
-    description: str = ""  # what the type must hold (its board's)
+    description: str = ""

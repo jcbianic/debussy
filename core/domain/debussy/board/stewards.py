@@ -359,12 +359,12 @@ class StewardsRead:
         seen = cards.reads.signals(board, stops=guarded, archived=any(m.state for m in declared)) if cards is not None else None
         every = seen.cards if seen else []
         live = [c for c in every if not c.archived]
-        owned = self._agents.owned_by([f"board:{board}", *(owner(c.id) for c in live)])  # the steward's and the handlers': one read
+        owned = self._agents.owned_by([f"board:{board}", *(owner(c.id) for c in live)])
         working = at_work([a for o in owned.values() for a in o.assignments])
         if not declared:
             return Stewards(board=board, at_work=working)
         theirs: dict[str, list[AssignmentView]] = {}
-        for a in owned[f"board:{board}"].assignments:  # the newest first
+        for a in owned[f"board:{board}"].assignments:
             if (post := post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
         hold = self._holding(board)
@@ -381,7 +381,7 @@ class StewardsRead:
         lines = self._journals.last([owner(c.id) for c in unfinished if c.id in kept], ("watch",)) if kept else {}
         signals = self._journals.last([owner(c.id) for c in live], ("watch",)) if guarded else {}
         moves = self._journals.of_each([owner(c) for c in stage_keys], ("state",))
-        ended = self._journals.of_each([f"board:{board}"], ("rotation",))[f"board:{board}"]  # read once: the rotations' ends
+        ended = self._journals.of_each([f"board:{board}"], ("rotation",))[f"board:{board}"]
         rotations = {e.data["keeper"]: e.at for e in ended if "keeper" in e.data}  # the last wins: lines come in order
         keeping: dict[str, list[WatchedCard]] = {}
         for c in sorted((c for c in unfinished if c.id in kept), key=lambda c: c.id):
@@ -400,7 +400,7 @@ class StewardsRead:
             )
         current = {s.card: s.since for s in stops}
         now = self._clock()  # what is due is judged as the pass judges it (`TaskPass.watch`): its instant passed
-        keeps = {w.id for ws in keeping.values() for w in ws if not w.asks}  # kept, its stop not yet the Director's
+        keeps = {w.id for ws in keeping.values() for w in ws if not w.asks}
         known = self._agents.agent_names({m.post.agent for m in declared})
         out = []
         for m in declared:
@@ -409,7 +409,7 @@ class StewardsRead:
                 told = [
                     (c, c.state_at, shifted(c.state_at, m.after * 60), stage_keys.get(c.id) == (c.state, c.state_at))
                     for c in live
-                    if c.state == m.state and not c.clamped  # a mother brought back there is announced to none (card 573)
+                    if c.state == m.state and not c.clamped  # a mother brought back there is announced to none
                 ]
                 found = [StewardCard(card=c.id, title=c.title, since=since, at=at, told=t) for c, since, at, t in told]
             else:
@@ -425,7 +425,7 @@ class StewardsRead:
                     for s in stops
                 ]
             found.sort(key=lambda x: (not x.told, x.since if x.told else x.at, x.card))
-            handled: list[Handled] = []  # a stage steward's cards are under its reliefs
+            handled: list[Handled] = []
             held: tuple[list[Relief], int] = ([], 0)
             if m.state:
                 held = self._reliefs(

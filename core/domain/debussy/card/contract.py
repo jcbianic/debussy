@@ -115,7 +115,7 @@ def _open(validating: bool) -> Literal["promised", "unproven"]:
     return "unproven" if validating else "promised"
 
 
-# The state of a row is its worst box, then contested (a finding) first of all (card 309, D7): a hole never hides behind a green box.
+# The state of a row is its worst box, then contested (a finding) first of all: a hole never hides behind a green box.
 WORST = ("contested", "unproven", "unmeasured", "promised", "to_see", "verified")
 
 
@@ -303,7 +303,7 @@ def grid(
         off=off,
         outside=_outside(tickets, measure.structure) if measure is not None and measure.structure is not None else [],
         structure={x: states.count(x) for x in ("verified", "promised", "unproven", "unmeasured") if x in states}
-        if any(x != "promised" for x in states)  # nothing measured, nothing judged: no count
+        if any(x != "promised" for x in states)
         else {},
     )
 

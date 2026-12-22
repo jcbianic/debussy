@@ -69,7 +69,7 @@ class Claude:
         the same value the launch's 0600 file holds."""
         entry = server.config(values)
         folder = self._login_folder()
-        self._run("mcp", "remove", name, "--scope", "local", cwd=folder)  # absent is fine
+        self._run("mcp", "remove", name, "--scope", "local", cwd=folder)
         headers = [x for k, v in entry.get("headers", {}).items() for x in ("--header", f"{k}: {v}")]
         said = self._run("mcp", "add", "--scope", "local", "--transport", server.transport, name, server.url, *headers, cwd=folder)
         if said.code != 0:  # what Claude Code said may repeat a value, reformatted: only the verb and the code are told

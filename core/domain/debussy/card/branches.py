@@ -23,35 +23,33 @@ from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
 
 Source = Literal["declared", "pull", "parent", "default"]
-_STRENGTH: tuple[Source, ...] = ("declared", "pull", "parent", "default")  # the strongest first
+_STRENGTH: tuple[Source, ...] = ("declared", "pull", "parent", "default")
 
 
 @dataclass(frozen=True)
 class Want:
-    repository: str  # the repository's id, empty when the board declares none
-    name: str  # its GitHub name, `owner/name`, empty when the instance has no repository
-    prefix: str  # what leads its files' paths: empty for the default repository's
+    repository: str
+    name: str
+    prefix: str
     clone: str
     head: Ref
     base: Ref
     head_from: Source
     base_from: Source
-    pull: str = ""  # the address of the pull request deposited for this repository, which gave a field or should have
-    pull_state: str = ""  # what GitHub said of it (open, merged, closed); empty: nothing
-    artifact: int = 0  # the deposit of the pull request read, 0 when none
-    pull_title: str = ""  # what GitHub said of it: its title and its base branch, empty when it said nothing
+    pull: str = ""
+    pull_state: str = ""
+    artifact: int = 0
+    pull_title: str = ""
     pull_base: str = ""
     chosen: bool = False  # read on a pull request the Director chose, not on the last one
-    options: tuple[
-        tuple[int, str, Pull | None], ...
-    ] = ()  # every pull request of the repository, `(artifact, address, what GitHub said)`, when it has two or more
+    options: tuple[tuple[int, str, Pull | None], ...] = ()
 
 
 def pulls_of(deposits: Sequence[tuple[int, str]], repositories: Mapping[str, str]) -> dict[str, list[tuple[int, str]]]:
     """Every pull request of each repository: `deposits` `(artifact, address)` oldest first, `repositories` its id to its GitHub name (`owner/name`);
     a pull request is the repository's whose name its address says, one per address, at the place of its last deposit, in deposit order."""
     by_name = {name.casefold(): repo for repo, name in repositories.items() if name}
-    last = {url: n for n, url in deposits}  # the last deposit of each address
+    last = {url: n for n, url in deposits}
     out: dict[str, list[tuple[int, str]]] = {}
     for n, url in deposits:
         if (p := pulled(url)) and p[0] in by_name and last[url] == n:

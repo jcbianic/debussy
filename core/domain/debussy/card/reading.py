@@ -177,9 +177,9 @@ class _Reach:
     spends: list[d.Spend]
     sessions: list[SessionView]
     owners: list[str]
-    direct: list[SessionView]  # the sessions given to the card by hand
-    assigned: list[tuple[int, AssignmentView, list[SessionView]]]  # each assignment, its depth and its sessions
-    own: _OwnWork  # what the card has through its own assignments (depth 0)
+    direct: list[SessionView]
+    assigned: list[tuple[int, AssignmentView, list[SessionView]]]
+    own: _OwnWork
 
 
 class _OwnWork(Protocol):
@@ -274,13 +274,13 @@ class Reading:
         # the sessions given by hand, its assignments', its delegations'; the lines of a read whole count the work of their population too
         wide = [*owners, *(d.owner(c.id) for line in lines_of for c in line.values())] if whole else owners
         reach = self._agents.reach(list(dict.fromkeys(wide)), MAX_DELEGATION_DEPTH)
-        delegated = {o: x.below() for o, x in reach.items()}  # in no session's tree
+        delegated = {o: x.below() for o, x in reach.items()}
         owned = {o: sorted([*reach[o].direct, *reach[o].sessions], key=lambda s: s.started_at, reverse=True) for o in owners}
         known = {s.id: c.id for c in everyone for s in [*owned[d.owner(c.id)], *delegated[d.owner(c.id)]]}
-        jobs = self._jobs(known)  # the queue, read with the lock released
-        agent_names = self._agents.agent_names({s.role for o in owners for s in [*owned[o], *delegated[o]] if s.role})  # once
+        jobs = self._jobs(known)
+        agent_names = self._agents.agent_names({s.role for o in owners for s in [*owned[o], *delegated[o]] if s.role})
         costs = self.costs(everyone, {c.id: self._own_cost(owned[d.owner(c.id)], delegated[d.owner(c.id)]) for c in everyone})
-        lined = self._lined(slices, lines_of) if whole and len(slices) > 1 else None  # one board reads its own
+        lined = self._lined(slices, lines_of) if whole and len(slices) > 1 else None
         now = self._clock()
         found = []
         for x, rules, hold, cards, line in zip(slices, rules_of, holds, cards_of, lines_of, strict=True):
@@ -402,7 +402,7 @@ class Reading:
             turns = counted(group, capacity, halted)
         turn = {c.id: turns.rank(c.id) for c in cards if c.id in live}
         paused: dict[int, bool] = {}
-        if not whole and all(turn.values()):  # each waits for the board's place: no line of a state to read
+        if not whole and all(turn.values()):
             return turns, None, turn, paused
         capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
         if lined is not None:
@@ -410,7 +410,7 @@ class Reading:
             mothers = {c.id: every[c.id] for c in population if c.id in every} if capacities or pauses else {}
         else:
             resumed = self._pass.resumptions([c for c in population if c.state in capacities or c.state in pauses])
-            with self._lock:  # read only where there is a line to draw
+            with self._lock:
                 mothers = self._store.children(c.id for c in population) if capacities or pauses else {}
         lines = self._pass.lines(capacities, pauses, population, aside, resumed, mothers)
         for c in cards:
@@ -496,7 +496,7 @@ class Reading:
         """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
         activity is `done`), read among the cards in progress without placing the ended ones, which only grow. One read of the agents'
         names (`Assignments.naming`), whatever the number of cards: a caller that reads many boards opens it around them all."""
-        with self._agents.naming():  # one board: its tables are asked of by its id, not read whole
+        with self._agents.naming():
             return self._read_boards([board], query, only, agent, live, receipts, lot=lot)[0][board]
 
     def surveying(self, boards: int) -> AbstractContextManager[None]:
@@ -538,19 +538,17 @@ class Reading:
         boards = [b for b in boards if b in cycles]
         if not boards:
             return {}, failed
-        alone = boards[0] if len(boards) == 1 else ""  # the filters name one board
+        alone = boards[0] if len(boards) == 1 else ""
         only = self.only(alone, only, agent, lot) if alone else None
         ended = {b: [s.id for s in cycles[b].cards.states if cycles[b].cards.outcome(s.id)] for b in boards}
         found: dict[str, builtins.list[CardEntry]] = {b: [] for b in boards}
         totals: dict[str, int] = {}
         by_lot: dict[str, dict[str, int]] = {}
         with self._lock:
-            for c in self._store.listed(board=boards, query=query, ids=only, outside=ended):  # the cards in progress, all of them
+            for c in self._store.listed(board=boards, query=query, ids=only, outside=ended):
                 found[c.board].append(c)
             if not live:
-                for state in ended[
-                    alone
-                ]:  # the first of each end state's order (all of them when the caller names the cards), and its count
+                for state in ended[alone]:
                     cut = 0 if named else self._ended_shown
                     found[alone] += self._store.listed(
                         board=alone, state=state, query=query, ids=only, limit=cut, by=cycles[alone].cards.sort(state).by
@@ -564,9 +562,7 @@ class Reading:
                 total_of[alone] = self._store.counted(board=alone, query=query, ids=only)
         drawn = self._splits_to_draw(boards, cycles, found, ended if not live else {}, query, only)
         every = {b: None if query or only is not None else [c for c in found[b] if c.state not in ended[b]] for b in boards}
-        reads = self.activities(
-            [_Slice(b, cycles[b], [*found[b], *drawn[b].beyond], every[b]) for b in boards], whole=True
-        )  # once, a split drawn or not
+        reads = self.activities([_Slice(b, cycles[b], [*found[b], *drawn[b].beyond], every[b]) for b in boards], whole=True)
         placed = self._placed([_Part(b, cycles[b], found[b], r) for b, r in zip(boards, reads, strict=True)], receipts)
         shown: dict[str, CardsOnBoard] = {}
         for b, read in zip(boards, reads, strict=True):
@@ -605,7 +601,7 @@ class Reading:
         for c in found:
             if cycles.cards.on_path(facts[c.id]) and c.id not in together and c.id not in mothers:
                 at.setdefault(c.state, []).append(placed[c.id])
-        for state, cards in at.items():  # each state's own order (card 84); none declared: the highest number first
+        for state, cards in at.items():  # each state's own order; none declared: the highest number first
             cards.sort(key=partial(_ranked, cycles.cards.sort(state)))
         grouped_at = Counter(state for state, _ in together.values())
         parents = sorted({p for _, p in together.values()} | set(mothers))
@@ -755,7 +751,7 @@ class Reading:
             ends = self._ends([(c, p.cycles) for c, p in everyone])
         now = self._clock()
         asking = {w.id for c, p in everyone for w in _for_the_director(p.read.asked[c.id])}
-        names = self.names(  # the requesters' and the authors of the questions: one read
+        names = self.names(
             [*(c.requester for c, _ in everyone), *(e.actor for c, p in everyone for e in p.read.weighed[d.owner(c.id)] if e.id in asking)]
         )
         personas = self.personas(e.actor for c, p in everyone for e in p.read.weighed[d.owner(c.id)] if e.id in asking)
@@ -1126,9 +1122,9 @@ class Reading:
             return {}
         with self._lock:
             found = self._sessions.find(owners=owners, archived=None)
-        reached = self._agents.reach(owners, MAX_DELEGATION_DEPTH)  # the structure: depth, order
+        reached = self._agents.reach(owners, MAX_DELEGATION_DEPTH)
         parents = {p: None for o in owners for p in (o, *dict.fromkeys(r.key for r in reached[o].assignments))}
-        owned = self._agents.owned_by(builtins.list(parents))  # whose assignments and sessions are read, in full, at once
+        owned = self._agents.owned_by(builtins.list(parents))
         out = {}
         for owner in owners:
             direct = [s for s in found if s.owner == owner]
