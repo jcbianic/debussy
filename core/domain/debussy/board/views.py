@@ -439,7 +439,6 @@ class BoardView(View):
     watch: WatchView | None = None
     tests: list[TestStepView] = []
     targets: list[TargetView] = []
-    split_parent: str = ""  # the type a split gives its card (`[split] parent`, ADR 0069); empty: it keeps its own
     repositories: list[
         RepositoryView
     ] = []  # its file's, the default one marked; the instance's Product alone (id `product`) when its file names none
@@ -575,7 +574,6 @@ class BoardView(View):
                 *(TargetView(measure="lead", on=on, value=v) for on, v in x.targets.lead),
                 *(TargetView(measure="stay", on=on, value=v) for on, v in x.targets.stay),
             ],
-            split_parent=x.cards.parent,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             bounded=x.recruits is not None,
             project=x.project,

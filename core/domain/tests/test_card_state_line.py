@@ -182,8 +182,6 @@ id = "done"
 end = "success"
 when = { children = "ended" }
 
-[split]
-parent = "large"
 """
 
 

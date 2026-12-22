@@ -41,7 +41,6 @@ another brick, an extension):
     cards.set("12", Change.archived(reason="en double"), caller)    # archived: out of the lists and off its board, kept (`on=False`: back, at its state);
     cards.set("12", Change.following("7"))   # card 12 follows card 7: its handler is told each passage of 7, once (`on=False`: no more, card 531)
     cards.set("12", Change.aside(reason="le temps de réfléchir"))   # put aside by the Director alone, soft (`on=False`: back by its number, ADR 0059)
-    cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 20 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
     cards.servers.switch("12", "app", True); cards.servers.read("12", "app")    # a card's server launched (False: stopped), the Director's; read (ADR 0097)
     cards.merges.publish("12", 40, caller)         the Director's unpublished comments on lines of the diff published on the pull request of the deposit 40, one review (card 545)
     cards.merges.merge("12", 40, caller)           # the pull request of the deposit 40 merged with the recipe its type cites, the Director's (card 471)
@@ -228,9 +227,7 @@ from debussy.card.views import (
     ServersView,
     ServerView,
     SessionHome,
-    Split,
     StateLineView,
-    SubCard,
     Timeline,
     TimelineRow,
     TimeSplit,
@@ -405,9 +402,7 @@ __all__ = [
     "ServerView",
     "ServersView",
     "SessionHome",
-    "Split",
     "StateLineView",
-    "SubCard",
     "TimeSplit",
     "Timeline",
     "TimelineRow",

@@ -864,11 +864,11 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_recap_cli.py": 49,
     "cli/tests/test_card_recipe_cli.py": 109,
     "cli/tests/test_card_request_cli.py": 27,
-    "cli/tests/test_card_split_cli.py": 88,
+    "cli/tests/test_card_split_cli.py": 57,  # card 642: the verb gone, what `card show` says of the link
     "cli/tests/test_checkout.py": 685,  # the full track's third lane
     "cli/tests/test_cli.py": 1480,  # + a start keeps the console to itself while it prepares it, and no longer once it serves ; one line more: `start` is loaded before `init_ledger` is patched, or a later test of the worker meets the patch
     "cli/tests/test_cli_root.py": 183,  # a command's tree is built once, the relevé naming it too, kept by what it is built from, its help option by the root's names
-    "cli/tests/test_contract_cli.py": 268,  # card 663 (T1): + the contract case of `board rename-lot` (exit 1, an unknown lot); card 642: + the contract case of `card parent` ; card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
+    "cli/tests/test_contract_cli.py": 267,  # card 642: `card split` gone; card 663 (T1): + the contract case of `board rename-lot` (exit 1, an unknown lot); card 642: + the contract case of `card parent` ; card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 389,  # card 642: the topic `questions` says a written question holds nothing
     "cli/tests/test_host_cli.py": 67,

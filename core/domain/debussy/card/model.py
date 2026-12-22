@@ -124,7 +124,7 @@ class CardEntry:
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
     pull: str = ""  # the pull request it takes up, `owner/name#42`, fixed at creation; empty: none
     routine: str = ""  # the routine of its board it was opened by (ADR 0041), fixed at creation; empty: none
-    parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
+    parent: int = 0  # its parent card, when it is a sub-card (ADR 0069, 0125); 0: none
     brief_files: str = ""  # the names its media keeps the files of its brief under, one per line (ADR 0080), fixed at birth
     learns: str = ""  # the agent it makes learn (ADR 0042, D8), the id, fixed at birth; empty: none
     asked_from: str = (
@@ -164,7 +164,6 @@ ANCHOR_MAX = 2000
 DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, D6): a decision is the Director's, an agent asks for it.
 # A permission handed to Claude Code at an assignment's birth, never a word to the agent: the whole verb, its options in any order.
 REVIEW_MAX = 100
-MAX_SUB_CARDS = 20  # a card is cut into 2 to this many sub-cards, one level (ADR 0069, amended 2026-11-23)
 COMMENT_MAX = 100
 
 
