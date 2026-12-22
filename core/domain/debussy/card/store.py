@@ -639,10 +639,13 @@ class CardStore:
         followed = self.cards(r["b_id"] for r in rows)
         return [(_card(r), followed[r["b_id"]], _position(r["told"])) for r in rows]
 
-    def block(self, card: int, blocker: int, by_director: bool, at: str) -> bool:
-        """The link posed; False: it was there, and keeps who posed it first."""
+    def block(self, card: int, blocker: int, by_director: bool, at: str) -> str:
+        """The link posed (`posed`), or an agent's made the Director's (`taken`); empty: nothing to change."""
         sql = "INSERT INTO card_block (card, blocker, by_director, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING"
-        return self._db.execute(sql, (card, blocker, by_director, at)).rowcount > 0
+        if self._db.execute(sql, (card, blocker, by_director, at)).rowcount > 0:
+            return "posed"
+        sql = "UPDATE card_block SET by_director=1 WHERE card=? AND blocker=? AND ? AND NOT by_director"
+        return "taken" if self._db.execute(sql, (card, blocker, by_director)).rowcount > 0 else ""
 
     def unblock(self, card: int, blocker: int) -> bool:
         """The link taken off; False: there was none."""

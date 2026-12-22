@@ -154,3 +154,18 @@ def test_purging_a_board_takes_its_links_with_it(cards):
     block(cards, d, c)
     cards.cards.purge("suivi")
     assert [tuple(r) for r in cards.ledger.db.execute("SELECT card, blocker FROM card_block")] == [(d, c)]
+
+
+@pytest.mark.proves("641:C3")
+def test_a_link_an_agent_posed_becomes_the_directors_when_he_poses_it_again(cards):
+    a, b = new(cards), new(cards)
+    me = handler_of(cards, b)
+    block(cards, b, a, me)
+    block(cards, b, a)
+    block(cards, b, a)
+    block(cards, b, a, me)
+    assert refused(lambda: block(cards, b, a, me, on=False)) == (Kind.REFUSED, "DIRECTOR_LINK")
+    assert lines(cards, b) == [(me.ref, f"attend la carte {a}"), ("director", f"attend la carte {a} : le lien est désormais au Directeur")]
+    assert [m.body for m in cards.sessions.get(f"card-{b}").messages if "Directeur" in m.body and m.body.startswith("Le lien ")] == [
+        f"Le lien de ta carte {b} « Une carte » vers la carte {a} est désormais au Directeur : `debussy card show --id {b}`."
+    ]
