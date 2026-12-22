@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // A tooltip made when it may be needed: a tooltip of Nuxt UI is a dozen components even closed, and the sidebar and the rail have one an entry. What it
-// wraps, one element, is drawn alone until a pointer enters it or the keyboard reaches it. `off`: it says nothing, and is never made. `disabled`: it says
-// nothing for now, and what it wraps stays the same element.
+// wraps, one element, is drawn alone until a pointer enters it or the keyboard reaches it. `off`: it says nothing, and is never made, but is drawn the same:
+// an entry's key, read by the browser alone, may come before the page hydrates. `disabled`: it says nothing for now, and what it wraps stays the same element.
 import { cloneVNode, Comment, type VNode } from "vue";
 
-defineProps<{ text: string; off?: boolean; disabled?: boolean; kbds?: string[]; content?: { side?: "top" | "right" | "bottom" | "left" } }>();
+const props = defineProps<{ text: string; off?: boolean; disabled?: boolean; kbds?: string[]; content?: { side?: "top" | "right" | "bottom" | "left" } }>();
 const slots = defineSlots<{ default: () => VNode[] }>();
 const made = ref(false);
 
@@ -20,11 +20,10 @@ const reach = async (e: FocusEvent) => {
   const anew = at?.children[place];
   (anew?.matches(el.tagName) ? anew as HTMLElement : anew?.querySelector<HTMLElement>(el.tagName))?.focus();
 };
-const Alone = () => { const [one] = slots.default().filter((v) => v.type !== Comment); return one && cloneVNode(one, { onPointerenter: point, onFocus: reach }); };
+const Alone = () => { const [one] = slots.default().filter((v) => v.type !== Comment); return one && (props.off ? one : cloneVNode(one, { onPointerenter: point, onFocus: reach })); };
 </script>
 
 <template>
-  <slot v-if="off" />
-  <UTooltip v-else-if="made" :text="text" :kbds="kbds" :content="content" :disabled="disabled"><slot /></UTooltip>
+  <UTooltip v-if="made && !off" :text="text" :kbds="kbds" :content="content" :disabled="disabled"><slot /></UTooltip>
   <Alone v-else />
 </template>

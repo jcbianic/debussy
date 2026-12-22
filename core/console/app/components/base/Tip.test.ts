@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { h, nextTick } from "vue";
+import { createSSRApp, h, nextTick } from "vue";
+import { renderToString } from "vue/server-renderer";
 import { mount } from "../../../test/mount.ts";
 import Tip from "./Tip.vue";
 
@@ -53,4 +54,17 @@ test("off, it is never made; disabled, it says nothing and what it wraps stays t
   const link = find("[data-in]");
   await set({ disabled: true });
   assert.deepEqual([find("[data-tip]")!.hasAttribute("data-disabled"), find("[data-in]") === link], [true, true]);
+});
+
+test("a key that comes before the page hydrates changes nothing of what the server drew: off or not, it is drawn the same", async () => {
+  const page = (off: boolean) => createSSRApp({ render: () => h("p", [h(Tip, { text: "Compte", off }, wrapped)]) });
+  const el = document.createElement("div");
+  el.innerHTML = await renderToString(page(true));
+  const link = el.querySelector("[data-in]"), said: unknown[] = [], { warn, error } = console;
+  console.warn = console.error = (...a: unknown[]) => { said.push(a[0]); };
+  const app = page(false);
+  try { app.mount(el); await nextTick(); } finally { Object.assign(console, { warn, error }); }
+  assert.deepEqual(said.filter((x) => String(x).includes("ydration")), []);
+  assert.ok(el.querySelector("[data-in]") === link, "the server's own element");
+  app.unmount();
 });
