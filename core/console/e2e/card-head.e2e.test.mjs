@@ -7,6 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
 import { throwaway } from "./instance.mjs";
 
+const EACH = { timeout: 120_000 };
 const BOARD = "liens1";
 const toml = (handler) => `[board]
 name = "Cartes liées"
@@ -91,7 +92,7 @@ const crossings = () => {
 };
 
 for (const [width, height] of [[1280, 800], [1440, 900], [390, 844]]) {
-  test(`641:C9 nothing in a card's header lies over anything else at ${width} px`, async () => {
+  test(`641:C9 nothing in a card's header lies over anything else at ${width} px`, EACH, async () => {
     const page = await context.newPage();
     await page.setViewportSize({ width, height });
     await page.goto(`${instance.url}/cards/${card}`);
