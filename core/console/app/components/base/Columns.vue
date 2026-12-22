@@ -36,8 +36,6 @@ const pinnedIn = (s: { cards: PlacedCard[] }) => s.cards.filter(isOwed).length;
 const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.tone ?? "family";
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean]; foldSplit: [parent: number, to: boolean]; keeper: [card: number, by: string]; decide: [card: number]; agent: [id: string]; reply: [card: number, reply: AskReply]; retell: [card: number, line: number] }>();
 const isFolded = (p: PlacedCard, byState = false) => tileFolded(props.folds, p.card, byState || tileFar(p));
-/** A state's cards, those whose blockers all wait too after the others. */
-const nearFirst = (cards: PlacedCard[]) => [...cards].sort((a, b) => Number(tileFar(a)) - Number(tileFar(b)));
 const stateOf = (col: CardColumn, p: PlacedCard) => col.states.find((s) => s.state === p.card.state);
 const drawn = computed(() => [...props.columns.flatMap((c) => [...c.states.flatMap((s) => s.cards), ...c.groups.flatMap((g) => g.cards)]), ...props.strays]);
 const faces = computed<Record<number, TileFaces>>((before) => keepSame(before, Object.fromEntries(drawn.value.map((p) => [p.card.id, tileFaces(p.activity, props.agents, props.presence, props.sessionTo)]))));
@@ -100,7 +98,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
           <span v-else-if="s.end && s.total > 0" class="num columns__state-total" :data-test="`board-state-total-${s.state}`">{{ s.total }}</span>
           <slot v-if="!lane && col.states.length > 1" name="limit" :state="s.state" />
         </div>
-        <BaseCardTile v-for="p in nearFirst(s.cards.filter((c) => !isOwed(c)))" :key="p.card.id" :placed="p" :state="s.label" :clock="clock" :busy="busy" :folded="isFolded(p, s.fold)"
+        <BaseCardTile v-for="p in s.cards.filter((c) => !isOwed(c))" :key="p.card.id" :placed="p" :state="s.label" :clock="clock" :busy="busy" :folded="isFolded(p, s.fold)"
                       :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseCardTile>
         <p v-if="pinnedIn(s) > 0" class="columns__state-empty" data-test="board-pinned-trace">{{ t('shell.columns.pinnedHere', { n: pinnedIn(s) }) }}</p>

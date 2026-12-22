@@ -4,7 +4,7 @@ import type { CardColumn, PlacedCard } from "./tile.ts";
 import type { CardSplit, SplitGroup } from "./split.ts";
 import { columnOrder, columnDrawing } from "./columnOrder.ts";
 
-const placed = (id: number, lot = "", st = "s"): PlacedCard => ({ card: { id, title: `Carte ${id}`, state: st, board: "b", lot }, unblocks: [] as PlacedCard["unblocks"] } as PlacedCard);
+const placed = (id: number, lot = "", st = "s"): PlacedCard => ({ card: { id, title: `Carte ${id}`, state: st, board: "b", lot }, activity: {}, blockers: [] as PlacedCard["blockers"], unblocks: [] as PlacedCard["unblocks"] } as PlacedCard);
 /** States and groups whose cards carry the lots given (card number → lot); no lot by default. Each test builds its own. */
 const lotted = (lots: Record<number, string> = {}) => ({
   state: (id: string, ids: number[], extra = {}) => ({ state: id, label: id, start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: ids.map((i) => placed(i, lots[i] ?? "", id)), ...extra }),
@@ -66,3 +66,9 @@ test("the order of the board does not depend on a lane", () => {
   assert.deepEqual(ids(columnOrder(board, "work", [])), [1, 2]);
 });
 
+
+test("641:C9 the card page walks a state as the board draws it: the cards whose blockers all wait too come last", () => {
+  const board = { columns: [col("work", [state("a", [1, 2])])], splits: [] };
+  Object.assign(board.columns[0]!.states[0]!.cards[0]!, { activity: { word: "blocked" }, blockers: [{ id: 9, state: "a", tone: "blocked" }] });
+  assert.deepEqual(ids(columnOrder(board, "work", [])), [2, 1]);
+});
