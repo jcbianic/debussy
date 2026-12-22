@@ -21,11 +21,11 @@ const choose = (e: MouseEvent) => {
         <span v-if="!folded" class="rail__who"><b data-test="brand-name">{{ brand.name }}</b><small>{{ brand.by }}</small></span>
       </NuxtLink>
       <button v-if="narrow" type="button" class="rail__fold" :aria-label="t('shell.sidebar.closeNavigation')" @click="$emit('close')"><UIcon name="i-lucide-x" class="icon-l" /></button>
-      <UTooltip v-else :text="folded ? t('shell.sidebar.unfold') : t('shell.sidebar.fold')" :content="{ side: 'right' }" :kbds="foldKeys">
+      <BaseTip v-else :text="folded ? t('shell.sidebar.unfold') : t('shell.sidebar.fold')" :content="{ side: 'right' }" :kbds="foldKeys">
         <button type="button" class="rail__fold" :aria-label="folded ? t('shell.sidebar.unfold') : t('shell.sidebar.fold')" :aria-expanded="!folded" @click="$emit('toggle')">
           <UIcon :name="folded ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'" class="icon-l" />
         </button>
-      </UTooltip>
+      </BaseTip>
     </div>
 
     <nav class="rail__nav" :aria-label="t('shell.sidebar.navigation')">

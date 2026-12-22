@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextTick } from "vue";
 import { mount } from "../../../test/mount.ts";
 import RailLink from "./RailLink.vue";
 
@@ -13,7 +14,7 @@ test("it shows the label, its hint, the tag and the badge; folded, the icon, the
   assert.equal(find("[data-test=nav-instance-tag]")!.textContent, "dev");
   assert.equal(a.getAttribute("aria-current"), null);
   await set({ collapsed: true, path: "/instance" });
-  assert.equal(a.getAttribute("aria-current"), "page");
+  assert.equal(find("[data-test=nav-instance]")!.getAttribute("aria-current"), "page");
   assert.equal(find("[data-test=nav-instance-hint]"), null);
   assert.equal(find("[data-test=nav-instance-tag]")!.textContent, "dev");
 });
@@ -51,12 +52,15 @@ test("a tint draws the icon on a tile of that colour; without one, the icon alon
 
 test("its tooltip says the shortcut that goes to it, folded or not; unfolded and without one, there is no tooltip", async () => {
   const { find, set } = await mount(RailLink, { item: { ...item, keys: ["g i"] }, path: "/", collapsed: true });
+  const enter = async () => { find("[data-test=nav-instance]")!.dispatchEvent(new Event("pointerenter")); await nextTick(); };
+  await enter();   // made when a pointer enters the entry (`BaseTip`)
   assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "G I");
   await set({ collapsed: false });
-  assert.equal(find("[data-kbds]")!.getAttribute("data-disabled"), null);
+  assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "G I");
   await set({ item: { ...item, keys: [] } });
-  assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "");
-  assert.equal(find("[data-kbds]")!.getAttribute("data-disabled"), "");
+  await enter();
+  assert.equal(find("[data-tip]"), null);
+  assert.ok(find("[data-test=nav-instance]"), "the entry is drawn all the same");
 });
 
 test("a paused entry is dimmed and offers to resume, saying which; folded, it is dimmed with no button", async () => {

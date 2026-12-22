@@ -8,7 +8,7 @@ const broken = ref(new Set<string>());
 
 <template>
   <div class="rail__row" :data-paused="item.paused || undefined">
-  <UTooltip :text="item.paused ? t('shell.link.paused', { label: item.label }) : item.label" :kbds="kbds(item.keys?.[0])" :content="{ side: 'right' }" :disabled="!collapsed && !item.keys?.length && !item.paused">
+  <BaseTip :text="item.paused ? t('shell.link.paused', { label: item.label }) : item.label" :kbds="kbds(item.keys?.[0])" :content="{ side: 'right' }" :off="!collapsed && !item.keys?.length && !item.paused">
     <NuxtLink :to="item.to" class="rail__link" :aria-current="isCurrent(item, path) ? 'page' : undefined" :data-test="`nav-${item.id}`">
       <img v-if="item.image && !broken.has(item.image)" :src="item.image" alt="" class="rail__img" @error="broken.add(item.image)">
       <BaseMark v-else-if="item.tint" :icon="item.icon" :tint="item.tint" :data-test="`nav-${item.id}-mark`" />
@@ -22,7 +22,7 @@ const broken = ref(new Set<string>());
       <span v-if="item.tag" class="rail__chip" :data-test="`nav-${item.id}-tag`">{{ item.tag }}</span>
       <ClientOnly><span v-if="item.badge" class="rail__badge" :data-tone="item.badgeTone" :data-test="`nav-${item.id}-badge`"><span aria-hidden="true">{{ item.badge }}</span><span class="sr-only">{{ item.badgeLabel ?? item.hint ?? item.badge }}</span></span></ClientOnly>
     </NuxtLink>
-  </UTooltip>
+  </BaseTip>
   <button v-if="item.paused && !collapsed" type="button" class="rail__resume" :aria-label="t('shell.link.resume', { label: item.label })" :data-test="`nav-${item.id}-resume`" @click="$emit('resume', item.id)"><UIcon name="i-lucide-play" class="icon-s" /></button>
   </div>
 </template>
