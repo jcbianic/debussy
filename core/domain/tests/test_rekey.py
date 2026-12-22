@@ -299,6 +299,7 @@ WITHOUT_ID = {
     "card_pause": "since reason held",
     "card_follow": "told",  # born after the rekey: a position of the followed card (its state, its stamps), never a board or an agent id
     "card_told": "kind key",
+    "card_block": "at",  # a stamp: the link cites its two cards by number (card 641)
     "board_watch": "board watcher",  # born after the rekey: it took over `card_watch`, which the rekey emptied; the board is an id already emitted
     "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files learns asked_from director theme tuning pull lot",  # pull: a pull request's reference `owner/name#42`, born after the rekey, citing no board nor agent; theme: a short name of the product, born after the rekey and citing no board nor agent; lot: the name of a lot of its board, born after the rekey and citing no board nor agent; # learns, asked_from: emitted ids, born after the rekey: none was ever old; director: a login, no id
     "debussy_engine": "root version commit_id at",  # the Debussy that serves the ledger: a path, a version, a commit
