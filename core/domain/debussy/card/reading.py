@@ -180,18 +180,21 @@ def _every_placed(on: CardsOnBoard) -> builtins.list[PlacedCard]:
     ]
 
 
+def _tone(a: CardActivity) -> Literal["director", "working", "blocked", "idle"]:
+    """The tone of a linked card still to arrive, from what it is doing: `working` only while it runs."""
+    if d.waits_for_the_director(a.word, a.failure):
+        return "director"
+    if a.word == "blocked":
+        return "blocked"
+    return "working" if a.word == "running" else "idle"
+
+
 def _waited(part: _Part, facts: Facts) -> list[WaitedCard]:
     """The cards one of `part`'s waits for, each with its tone, from what was read of the board."""
     found = []
     for b in part.cycles.cards.waits(facts):
         a = part.read.activity.get(b.number)
-        tone: Literal["director", "working", "blocked", "failed"] = "working"
-        if b.gone:
-            tone = "failed"
-        elif a is not None and d.waits_for_the_director(a.word, a.failure):
-            tone = "director"
-        elif a is not None and a.word == "blocked":
-            tone = "blocked"
+        tone: Literal["director", "working", "blocked", "failed", "idle"] = "failed" if b.gone else _tone(a) if a else "idle"
         found.append(WaitedCard(id=b.number, state=b.at, tone=tone))
     return found
 

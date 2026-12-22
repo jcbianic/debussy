@@ -116,6 +116,27 @@ def test_a_card_on_its_board_names_the_cards_it_waits_for_each_with_its_tone(car
     assert placed(cards, late).arrived == 1
 
 
+def rest(w, card):
+    """Its runs end, and its handler's with them: nothing works on the card."""
+    for _ in range(2):
+        w.agent.finish(w.sessions.get(f"card-{card}").runs[-1].id)
+        w.sessions.sweep()
+
+
+@pytest.mark.proves("641:C9")
+def test_a_blocker_nobody_works_on_is_said_idle(cards):
+    stopped, frozen, failed = new(cards), new(cards), new(cards)
+    late = new(cards, stopped, frozen, failed)
+    rest(cards, stopped)
+    cards.cards.set(str(frozen), Change.aside(), DIRECTOR)
+    cards.agent.finish(cards.sessions.get(f"card-{failed}").runs[-1].id, rc=1, error=True)
+    cards.sessions.sweep()
+    words = [cards.cards.get(str(c)).activity.word for c in (stopped, frozen, failed)]
+    assert words == ["idle", "paused", "failed"]
+    idle = [(stopped, "idle"), (frozen, "idle"), (failed, "idle")]
+    assert [(i, t) for i, _, t in tones(cards, late)] == idle
+
+
 @pytest.mark.proves("641:C9")
 def test_a_filtered_board_still_says_the_tone_of_a_blocker_it_does_not_show(cards):
     a = new(cards)
