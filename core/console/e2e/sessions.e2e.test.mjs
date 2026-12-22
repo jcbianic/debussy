@@ -1487,7 +1487,8 @@ test("the table is paged by the gateway, and the page, the search and the size l
 test("the header says on every page which Debussy runs and that a newer one is published; its popover checks, and leads to the instance's page", EACH, async () => {
   await page.goto(`${BASE}/observability/cards`);   // nobody checked: the gateway did, on its own, at start
   const pill = page.locator("[data-test=update-pill]");
-  await pill.waitFor();
+  // The header is read in the browser (card 596): the pill says the version first, and what is published once the check is read.
+  await page.locator('[data-test=update-pill][aria-label$="99.0.0 disponible"]').waitFor();
   assert.equal(await pill.getAttribute("aria-label"), `Debussy ${RUNNING} : Debussy 99.0.0 disponible`);
   assert.equal(await pill.getAttribute("data-tone"), "warn");
   await pill.click();
@@ -3805,10 +3806,11 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*steward/);
-  // The header's pill, on a page loaded cold with subjects: the server drew the steward, and the browser hydrated onto it.
+  // The header's pill, on a page loaded cold with subjects, is read in the browser (card 596): « Instance » before the subjects are read, « Claude » before the persona is.
   await page.reload();
   const steward = page.locator("[data-test=steward-name]");
   await steward.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
+  await page.waitForFunction(() => !["Instance", "Claude"].includes(document.querySelector("[data-test=steward-name]")?.textContent.trim()));
   assert.notEqual((await steward.textContent())?.trim(), "Claude");
 });
 

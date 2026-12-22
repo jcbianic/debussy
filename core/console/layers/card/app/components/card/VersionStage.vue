@@ -54,7 +54,8 @@ const quote = (text: string) => emit("buffer", { artifact: props.version.deposit
             <BaseDiff v-else-if="cardArtifactIsDiff(d)" :lines="(texts[d.id] ?? '…').split('\n')" />
             <BaseCode v-else class="card-doc" :text="texts[d.id] ?? '…'" :of="d.name" />
           </template>
-          <figcaption><a :href="cardArtifactUrl(card, d.id)" target="_blank" rel="noopener" class="card-link">{{ d.name }}</a></figcaption>
+          <!-- A text's name waits for its text: drawn under « … », it is pushed away when the text arrives (a layout shift, 532:C1). -->
+          <figcaption v-if="shelf.form === 'prototype' || !cardArtifactIsText(d) || (texts[d.id] ?? '…') !== '…'"><a :href="cardArtifactUrl(card, d.id)" target="_blank" rel="noopener" class="card-link">{{ d.name }}</a></figcaption>
         </figure>
       </template>
     </div>

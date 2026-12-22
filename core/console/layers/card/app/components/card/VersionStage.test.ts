@@ -141,3 +141,9 @@ test("500:C2 the slot's quote buffers a comment on the whole of the version's de
   quote("Cannot bind");
   assert.deepEqual(emitted.buffer?.[0]?.[0], { artifact: 20, text: "Cannot bind", type: "app", version: 1 });
 });
+
+test("the name of a text file comes once the text is read: drawn under « … », it is pushed away when the text arrives", async () => {
+  for (const texts of [{}, { 5: "…" }]) assert.ok((await stage(FRAMING, 2, { texts })).find("figcaption") === null);
+  const { find } = await stage(FRAMING, 2, { texts: { 5: "# Titre" } });
+  assert.ok(find("figcaption a"));
+});
