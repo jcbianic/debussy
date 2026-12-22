@@ -5057,7 +5057,7 @@ test("a type with two versions shows one at a time: a chip chooses it, the addre
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
-test("the page of an artifact is one line of header (the meta, the title kept for the page's name) and one line of tools, and the document begins under them", EACH, async () => {
+test("the page of an artifact is one line of header (the version's tools, the title kept for the page's name) and no row under it, and the document begins under it", EACH, async () => {
   const id = await prototypeCard("Une note en deux versions, en pleine page");
   for (const [i, text] of ["Premier jet.", "Second jet."].entries()) {
     const note = join(tmp, `ligne-${i}.md`);
@@ -5071,17 +5071,19 @@ test("the page of an artifact is one line of header (the meta, the title kept fo
     await page.locator("[data-test=artifact-page] .md", { hasText: "Premier jet." }).waitFor();
     const head = await page.locator(".page-head").boundingBox();
     assert.deepEqual([head.y, head.height], [52, 56], "the header is the compact line, against the bar");
-    const meta = page.locator(".page-head [data-test=artifact-meta]");
-    assert.ok((await meta.innerText()).trim().length > 0, "the meta (who, when) is in view");
-    assert.ok((await meta.boundingBox()).height < 56, "the meta is on the line");
+    const info = page.locator(".page-head [data-test=artifact-info]");
+    assert.ok((await info.boundingBox()).height < 56, "ⓘ is on the line");
+    await info.click();
+    assert.match(await page.locator("[data-test=artifact-info-panel]").innerText(), /\d\d:\d\d[\s\S]*ligne-0\.md/, "ⓘ says who, when and the file");
+    await page.keyboard.press("Escape");
     const title = page.locator("h1.page-title");
     assert.match(await title.textContent(), /version 1/);
     assert.ok((await title.boundingBox()).width <= 1, "and is out of sight");
-    assert.equal(await page.locator("[data-test=artifact-tools]").count(), 1);
-    assert.equal(await page.locator("[data-test=artifact-older]").count(), 1);
+    assert.equal(await page.locator("[data-test=artifact-tools]:visible").count(), 0, "an older version too has no row under the bar");
+    assert.equal(await page.locator("[data-test=artifact-older]:visible").count(), 1);
     const doc = await page.locator("[data-test=artifact-page] .md").first().boundingBox();
     assert.ok(doc.y <= 230, `the document begins ${doc.y}px from the top`);   // 180 before the text's own head, then the sheet's 28 px of padding
-    await page.click("[data-test=artifact-latest]");
+    await page.click(".page-head [data-test=artifact-latest]");
     await page.waitForURL(`**/cards/${id}/artifacts/notes/2`);
     await page.locator("[data-test=artifact-page] .md", { hasText: "Second jet." }).waitFor();
     assert.equal(await page.locator("[data-test=artifact-older]").count(), 0);
@@ -7659,12 +7661,12 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
   await page.unroute("**/artifacts/*/source");
   errors.splice(aborted).forEach((e) => assert.match(e, /ERR_FAILED .*\/artifacts\/\d+\/source\)/));
   assert.deepEqual(seen.framing.offsets, seen.notes.offsets, `commentable ${JSON.stringify(seen.framing.offsets)} / note ${JSON.stringify(seen.notes.offsets)}`);
-  // in the Formatted view, no frame of a code review: no border to the sheet, a name in the interface's face
+  // in the Formatted view, no frame of a code review: no border to the sheet, no header
   await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
   await hydrated();
-  const frame = await page.locator("[data-view=formatted]").evaluate((e) => ({ border: getComputedStyle(e).borderTopWidth, name: getComputedStyle(e.querySelector(".source__name")).fontFamily }));
+  const frame = await page.locator("[data-view=formatted]").evaluate((e) => ({ border: getComputedStyle(e).borderTopWidth, head: e.querySelectorAll(".source__head").length }));
   assert.equal(frame.border, "0px");
-  assert.doesNotMatch(frame.name, /mono/i);
+  assert.equal(frame.head, 0, "no header over the text");
   // hovering a point shows 👍 👎 💬 and moves no text
   const item = page.locator("[data-view=formatted] [data-test=source-row][data-item]").first();
   const judge = item.locator(".source__judge");
@@ -7817,7 +7819,7 @@ test("543:C2 the bar « Fil k sur N » heads the visible part of the margin at a
   for (const width of [1440, 1920]) {
     const { settle, said } = await threadsCard(`Fil à fil ${width}`, width);
     await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
-    assert.match(await said(), /^(10 fils · › pour le premier|Fil \d+ sur 10)$/);
+    assert.match(await said(), /^(10 fils|Fil \d+ sur 10)$/);
     for (const part of [0, 0.25, 0.5, 0.75, 1]) {
       await page.evaluate((p) => window.__scroll.fraction(p), part);
       await settle();
@@ -8095,7 +8097,7 @@ test("537:C1 C2 C8 the selection bar sits under the end of the selection, in a p
     await under("choisisse le milieu");
     const bullet = await page.locator("[data-view=formatted] [data-from=\"12\"]").boundingBox();
     const sheet = await page.locator("[data-view=formatted]").boundingBox();
-    assert.ok(bullet.y - sheet.y > 400 || (await page.evaluate(() => document.querySelector("[data-view=formatted] [data-from=\"12\"]").offsetTop)) > 400, "the bullet is far from the top of the sheet");
+    assert.ok(bullet.y - sheet.y > 300, "the bullet is far from the top of the sheet");
     await under("numéro 8 du plan");
     await page.setViewportSize({ width: 1600, height: 900 });
   }
@@ -8174,7 +8176,7 @@ test("462 the header of an artifact's page, in focus, is one line: who and when,
   await page.locator(".page-head [data-test=review-finish]").waitFor();
   const head = await page.locator(".page-head").boundingBox();
   assert.ok(head.height <= 64, `the header is one line: ${head.height}px`);
-  for (const sel of ["[data-test=artifact-meta]", "[data-test=card-bar-tabs]", "[data-test=card-bar-pos]", "[data-test=artifact-views]:visible", "[data-test=card-bar-review]", "[data-test=card-bar-unfold]", "[data-test=review-finish]"]) {
+  for (const sel of ["[data-test=artifact-info]", "[data-test=card-bar-tabs]", "[data-test=card-bar-pos]", "[data-test=artifact-views]:visible", "[data-test=card-bar-review]", "[data-test=card-bar-unfold]", "[data-test=review-finish]"]) {
     const box = await page.locator(`.page-head ${sel}`).first().boundingBox();
     assert.ok(box, `${sel} is in the header`);
     assert.ok(box.y >= head.y - 1 && box.y + box.height <= head.y + head.height + 1, `${sel} is on the header's line: ${JSON.stringify([box, head])}`);
@@ -8194,6 +8196,24 @@ test("462 the header of an artifact's page, in focus, is one line: who and when,
     const [end, act, line] = await Promise.all([".page-head [data-test=card-bar-unfold]", ".page-head [data-test=review-finish]", ".page-head"].map((sel) => page.locator(sel).first().boundingBox()));
     assert.ok(end.x + end.width <= act.x + 1 || end.y >= act.y + act.height - 1 || act.y >= end.y + end.height - 1, `at ${width}px « Déplier » runs over « Terminer la revue »: ${JSON.stringify([end, act])}`);
     assert.ok(act.x + act.width <= line.x + line.width + 1, `at ${width}px the act leaves the header`);
+  }
+  // an older version with its verdict: the header's line carries both, and nothing leaves it
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD.replace('[[states]]', '[[types.decisions]]\nid = "verdict"\nlabel = "Verdict de cadrage"\non = ["framing"]\noptions = [{ id = "go", label = "Go", green = true }]\n[[states]]') + '[[states]]\nid = "framed"\nlabel = "Cadrée"\nwhen = { decision = "verdict" }\n[[states]]\nid = "after"\nlabel = "Ensuite"\n');
+  for (let i = 0; i < 100 && !(await (await gateway(`/boards/notes`)).text()).includes("Verdict de cadrage"); i++) await new Promise((r) => setTimeout(r, 200));
+  const seen = String(JSON.parse(debussy("card", "show", "--id", String(id), "--json").stdout).seen);
+  const decided = debussy("card", "decide", "--id", String(id), "--seen", seen, "--decision", "verdict", "--option", "go");
+  assert.equal(decided.status, 0, decided.stderr);
+  writeFileSync(path, "# Cadrage\n\nUn autre para\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  await page.locator(".page-head [data-test=artifact-older]").waitFor();
+  await page.locator(".page-head [data-test=artifact-decision]").waitFor();
+  for (const width of [1000, 1150, 1300]) {
+    await page.setViewportSize({ width, height: 900 });
+    const line = await page.locator(".page-head").boundingBox();
+    for (const sel of ["artifact-older", "artifact-decision", "artifact-info", "card-bar-unfold"]) {
+      const box = await page.locator(`.page-head [data-test=${sel}]`).boundingBox();
+      assert.ok(box.x >= line.x - 1 && box.x + box.width <= line.x + line.width + 1, `at ${width}px ${sel} leaves the header: ${JSON.stringify([box, line])}`);
+    }
   }
   // the card's own page, in focus on an artifact, keeps its header on one line between 900 and 1100 px (its bar is above its panel, not in its header)
   await page.setViewportSize({ width: 1000, height: 900 });
@@ -8316,23 +8336,27 @@ test("a framing with [Pn] proposals counts them: ✓ lowers « à trancher », �
   for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un cadrage à trancher par repères", board: "notes" }) })).json();
   const path = join(tmp, "cadrage.md");
-  writeFileSync(path, "# Cadrage\n\n- [P1] une seule liste\n- [P2] pas de courriel\n- [P3] un export\n\nUn mot libre.\n");
+  writeFileSync(path, "# Cadrage\n\n- [P1] une seule liste\n- [P2] pas de courriel\n- [P3] un export\n\nUn mot libre.\n" + "\nEncore un paragraphe.\n".repeat(40));
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
   await hydrated();
   const tally = page.locator("[data-test=source-tally]");
-  assert.match(await tally.innerText(), /3.*3/);
+  assert.equal(await tally.innerText(), "3 à trancher");
+  // the bar follows the reading: it is still in view at the foot of the text
+  await page.locator("[data-view=formatted] [data-test=source-row]").last().scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => { const r = document.querySelector("[data-test=margin-bar]").getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; });
+  await page.locator("[data-view=formatted] [data-test=source-row]").first().scrollIntoViewIfNeeded();
   const row = (from) => page.locator(`[data-view=formatted] [data-test=source-row][data-from="${from}"]`);
   await row(3).locator("[data-test=proposal-conform]").click();
   await unfoldRail();
   await page.locator("[data-test=card-buffered]").waitFor();
-  assert.match(await tally.innerText(), /3.*2/);
+  assert.equal(await tally.innerText(), "2 à trancher");
   assert.equal(await row(3).getAttribute("data-proposal"), "conform");
   await row(4).locator("[data-test=proposal-adjust]").click();
   await page.locator("[data-test=review-form-armed]").waitFor();
   await page.press("[data-test=source-composer] textarea", "Escape");
-  await page.waitForFunction(() => /3\D+1\D/.test(document.querySelector("[data-test=source-tally]")?.textContent ?? ""));
+  await page.waitForFunction(() => document.querySelector("[data-test=source-tally]")?.textContent?.trim() === "1 à trancher");
   await page.click(".page-head [data-test=review-finish]");
   await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
   await page.locator("[data-test=card-buffer-none]").waitFor();
@@ -8345,7 +8369,7 @@ test("a framing with [Pn] proposals counts them: ✓ lowers « à trancher », �
   assert.match(proposals, /"id":\s*"P3"[^}]*"mark":\s*null/);
   await page.reload();
   await hydrated();
-  assert.match(await tally.innerText(), /3.*1/, "the marks sent settle their proposals once the page is read again");
+  assert.equal(await tally.innerText(), "1 à trancher", "the marks sent settle their proposals once the page is read again");
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
