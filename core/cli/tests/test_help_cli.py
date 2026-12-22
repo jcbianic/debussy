@@ -141,8 +141,10 @@ def test_each_topic_gives_each_gesture_a_sentence_and_a_command_that_carries_the
     assert not any("--id <" in g.run for g in topic.gestures), "a gesture on a card or a board takes the marks"
 
 
+@pytest.mark.proves("642:C1")
 def test_the_questions_artifacts_and_delegate_topics_hold_their_gestures():
     topics = helps.topics()
+    assert "A question written in another piece holds nothing: the verdict can be taken without its answer." in topics["questions"].summary
     runs = {n: [g.run for g in topics[n].gestures] for n in ("questions", "artifacts", "delegate")}
     assert "debussy card write --id {card} --kind question <text>" in runs["questions"]
     assert any("--commit" in r for r in runs["artifacts"]) and "captures" in topics["artifacts"].words

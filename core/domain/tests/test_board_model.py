@@ -1727,6 +1727,14 @@ def test_the_questionnaire_grammar_says_only_what_the_deposit_checks():
     assert not any(w in text for w in ("se suffisent", "ta relecture", "Aucun renvoi", "ne renvoie pas à `background`"))
 
 
+@pytest.mark.proves("642:C1")
+def test_the_questionnaire_grammar_says_a_question_written_elsewhere_holds_nothing():
+    assert (
+        "Une question écrite dans une autre pièce (un cadrage, un plan) ne suspend rien : le verdict peut être pris sans sa réponse."
+        in prompts.QUESTIONNAIRE
+    )
+
+
 @pytest.mark.proves("456:C3")
 def test_the_prototype_captures_and_server_grammars_keep_their_behaviour_and_say_no_method():
     assert "un seul message attend" in prompts.PROTOTYPE.lower() and "le dernier remplace" in prompts.PROTOTYPE

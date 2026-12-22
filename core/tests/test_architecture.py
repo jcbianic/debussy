@@ -749,7 +749,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_cli_root.py": 161,  # the exit freezes the heap; a command's tree is built once, the relevé naming it too
     "cli/tests/test_contract_cli.py": 266,  # card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
-    "cli/tests/test_help_cli.py": 387,
+    "cli/tests/test_help_cli.py": 389,  # card 642: the topic `questions` says a written question holds nothing
     "cli/tests/test_host_cli.py": 67,
     "cli/tests/test_instance_agents_cli.py": 205,
     "cli/tests/test_instance_align_cli.py": 151,
