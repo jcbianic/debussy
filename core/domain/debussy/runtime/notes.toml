@@ -112,3 +112,12 @@ Un board qui déclarait `[[types.journal]] id = "block"` est maintenant refusé 
 
 Geste : dans `boards/<id>.toml`, renomme ce genre (par exemple `blocage`), et renomme-le aussi dans les `answers` et les états qui le citent. Vérifie avec `debussy board list` : le board se lit sans refus.
 '''
+
+[[note]]
+version = "0.3.0-nightly.8"
+title = "Le genre de journal `parent` est réservé au core (carte 642)"
+text = '''
+Un board qui déclarait `[[types.journal]] id = "parent"` est maintenant refusé : `parent` est le genre que le core écrit quand une carte est rattachée à une autre ou détachée (`debussy card parent`).
+
+Geste : dans `boards/<id>.toml`, renomme ce genre (par exemple `tutelle`), et renomme-le aussi dans les `answers` et les états qui le citent. Vérifie avec `debussy board list` : le board se lit sans refus.
+'''

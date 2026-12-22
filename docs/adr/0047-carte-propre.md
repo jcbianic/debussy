@@ -47,3 +47,8 @@ l'autre (un owner de session n'a pas de `:`) et s'arrête sur tout le reste, san
 
 `tell`, sans `--line`, passe aussi entre deux cartes **directement** liées par `card block` (ADR 0124, D5), dans les deux sens, même une fois
 le blocage levé, et entre sœurs quand elles sont liées. Ni un voisin de voisin, ni un lien retiré, ni un autre verbe.
+
+## Amendement (carte 642) : la mère pose le lien de ses sous-cartes
+
+`card parent` écrit la fiche et le journal de la fille. Il passe au handler de la fille, et aussi à celui de la mère actuelle et de la mère
+visée (ADR 0125, D2). Aucun autre verbe ne passe de la mère à la fille, `tell` excepté.

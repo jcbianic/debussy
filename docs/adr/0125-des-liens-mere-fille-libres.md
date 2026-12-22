@@ -1,7 +1,8 @@
 # ADR 0125 — Des liens mère-fille libres, et une mère que seul son handler déplace
 
 **Statut** : proposé (2026-12-22). Carte 642 de l'instance medicis. Architecte : Farrenc. Précédents : ADR 0047, ADR 0069, ADR 0102,
-ADR 0109, ADR 0124. Construit par tranches : D1 ci-dessous l'est, D2 à D4 ne le sont pas encore.
+ADR 0109, ADR 0124. Construit par tranches : D1 ci-dessous l'est, et de D2 le
+geste `card parent` avec ses refus ; le reste ne l'est pas encore.
 
 ## Le problème
 

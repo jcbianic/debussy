@@ -71,6 +71,11 @@
         Director any card, and a link the Director posed is his alone to take off; exit 3 for a link that would close a loop, exit 2
         for a card blocked by itself or by a card of another board. A link an agent posed becomes the Director's when he poses it again. `card show` says `blocked by M …`
         and `blocks N …`, and whose link is the Director's
+    debussy card parent --id N (--to M | --off) [--json]
+        card N becomes a sub-card of card M of its board, or changes its parent card (card 642), at any state, on one level; --off detaches
+        it. The handlers of N, of its parent card and of M may, the board's steward and the Director any card; a link the Director posed is
+        his alone to change (exit 3). Exit 3 too for a second level or a loop with a block; exit 2 for a card its own parent or of another
+        board. The journal keeps the old one and says who
     debussy card follow --id N --on M [--off] [--json]
         card N follows card M (card 531): its handler is told, once, each passage of M (`La carte M « … » est passée de X à Y`), and its
         archiving; a message, never a barrier. Its own handler may subscribe it, the Director any card; exit 2 for a card that follows itself
@@ -1154,6 +1159,27 @@ def follow_card(
         debussy.cards.set(_needed(id), Change.following(str(other), on=not off), caller_of(debussy)),
         as_json,
         lambda c: f"{c.id} no longer follows {other}" if off else f"{c.id} follows {other}",
+    )
+
+
+@app.command("parent")
+@guarded
+def parent_card(
+    id: Id = "",
+    to: Annotated[int, typer.Option("--to", help="Its parent card, by its number.")] = 0,
+    off: Annotated[bool, typer.Option("--off", help="Detach it.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Make a card a sub-card of another of its board, or change its parent card; `--off` detaches it. The journal keeps the old one
+    and says who; both handlers are told."""
+    debussy = wiring.debussy()
+    if bool(to) == off:
+        raise invalid("ID", "give --to or --off, not both")
+    mother = "" if off else str(_wanted(to, "--to"))
+    output(
+        debussy.cards.set(_needed(id), Change.parented(mother, on=not off), caller_of(debussy)),
+        as_json,
+        lambda c: f"{c.id} has no parent card" if off else f"{c.id} is a sub-card of {mother}",
     )
 
 

@@ -738,7 +738,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 105,
-    "cli/tests/test_card_cli.py": 2252,  # card 641: `card block`, its refusals by exit code; `create --blocked-by`, both ends and the gate on `show`
+    "cli/tests/test_card_cli.py": 2267,  # card 642: `card parent`, attach, detach and one of `--to`/`--off` ; card 641: `card block`, its refusals by exit code; `create --blocked-by`, both ends and the gate on `show`
     "cli/tests/test_card_clone_cli.py": 166,
     "cli/tests/test_card_recap_cli.py": 49,
     "cli/tests/test_card_recipe_cli.py": 109,
@@ -747,7 +747,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_checkout.py": 679,
     "cli/tests/test_cli.py": 1461,  # card 455: `update apply` ends on `update notes`, direct and with a start running
     "cli/tests/test_cli_root.py": 161,  # the exit freezes the heap; a command's tree is built once, the relevé naming it too
-    "cli/tests/test_contract_cli.py": 266,  # card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
+    "cli/tests/test_contract_cli.py": 267,  # card 642: + the contract case of `card parent` ; card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 389,  # card 642: the topic `questions` says a written question holds nothing
     "cli/tests/test_host_cli.py": 67,
