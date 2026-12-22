@@ -633,8 +633,10 @@ class Cards:
             if now.board:
                 self._pass.announce(now.board, caller)
                 self._pass.wakes(now.board, caller)
-                if now.parent:
-                    # any open gate that reads the sub-cards (`children`, ADR 0069 D7 bis) is told, not only the last to end
+                with self._lock:
+                    blocks = self._store.links(now.id)[1]
+                if now.parent or blocks:
+                    # any open gate that reads the linked cards (`children`, ADR 0069 D7 bis; `blockers`, card 641) is told, not only the last
                     self._pass.reunions(now.board, caller)
                 self._boards.entered_state(now.board, caller)  # then Board's: the stage steward of the state, or the archivist
             self._pass.follows(now.id, caller)  # then whoever follows the card, on a board or not
@@ -2355,18 +2357,39 @@ class Cards:
         return self._reading.live_gaps(cards, cycles)
 
     def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]:
-        """The live parent cards of the board (not at an end, with a sub-card not archived), each with the gates open now that read its
-        sub-cards (`CycleRules.reunion`): the families read in one place (`Reading.families`), the mothers' journals in one read."""
+        """The live cards of the board (not at an end) with a sub-card not archived or a card that blocks them, each with the gates open now
+        that read those (`CycleRules.reunion`); a gate that reads no sub-card only when the blockers opened it (`_opened`). The links read
+        in one place (`Reading.families`), the journals of these cards in one read."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
             family = self._reading.families(live, cycles)
-            mothers = [c for c in live if c.id in family and family[c.id].children]
+            mothers = [c for c in live if c.id in family]
             owners = [d.owner(c.id) for c in mothers]
             weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed)) if owners else {}
             held = self._artifacts.of_each(owners) if owners else {}
-        found = [(c, self._reading.facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)) for c in mothers]
-        return [(c, gates) for c, f in found if (gates := cycles.cards.reunion(f))]
+        out = []
+        for c in mothers:
+            facts = self._reading.facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)
+            gates = [(s, label, what) for s, label, what, named in cycles.cards.reunion(facts) if self._opened(c, facts, named, cycles)]
+            if gates:
+                out.append((c, gates))
+        return out
+
+    def _opened(self, c: CardEntry, facts: Facts, named: Sequence[str], cycles: Cycles) -> bool:
+        """Whether an open gate of `c` is to be told: always for one that reads its sub-cards (`named` empty), else only when the cards
+        that block it arrived after its last own line (`arrived_since`)."""
+        if not named:
+            return True
+        owner = d.owner(c.id)
+        with self._lock:
+            own = self._journals.of_each([owner], ("state", "decision", "reply", "artifact", "block"))[owner]
+            theirs = self._journals.of_each([d.owner(b.number) for b in facts.blockers], ("state",))
+
+        def lifts(x: str) -> Callable[[str], bool]:
+            return lambda state: x in cycles.cards.blockers([(0, state)])[0].reached
+
+        return any(d.arrived_since(own, theirs.values(), lifts(x)) for x in named)
 
     def _owing(
         self, board: str, cycles: Cycles, cards: Sequence[CardEntry]

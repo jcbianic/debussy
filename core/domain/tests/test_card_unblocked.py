@@ -1,0 +1,136 @@
+"""A card is woken once when its last blocker opens its gate (card 641). Through `Cards`, on an in-memory ledger."""
+
+import pytest
+
+from conftest import seen_of
+from debussy.card import Change, Decide, NewCard
+from debussy.kernel.caller import DIRECTOR
+
+BOARD = """
+[board]
+name = "Attente"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.decisions]]
+id = "framing"
+label = "Cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "plan"
+label = "Plan"
+when = [{ decision = "framing" }, { blockers = "integrated" }]
+
+[[states]]
+id = "integrated"
+label = "Intégrée"
+
+[[states]]
+id = "delivered"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[states]]
+id = "closed"
+end = "failure"
+"""
+
+
+@pytest.fixture
+def cards(world, tmp_path):
+    world.define("attente", BOARD)
+    world.tmp = tmp_path
+    return world
+
+
+def new(w, *blocked_by):
+    return w.cards.create(NewCard(title="Une carte", board="attente", blocked_by=list(blocked_by))).id
+
+
+def go(w, card):
+    """The card's framing deposited and the Director's Go on it."""
+    f = w.tmp / f"framing-{card}.md"
+    f.write_text("cadrage")
+    w.cards.deposits.deposit(str(card), "framing", [f], DIRECTOR)
+    w.cards.write(str(card), Decide(decision="framing", option="go", note="", seen=seen_of(w.cards, card)), DIRECTOR)
+
+
+def move(w, card, state):
+    w.cards.set(str(card), Change.to_state(state), DIRECTOR)
+
+
+def woke(w, card):
+    return [m.body for m in w.sessions.get(f"card-{card}").messages if "est ouverte" in m.body]
+
+
+@pytest.mark.proves("641:C5")
+def test_with_two_blockers_the_handler_is_told_once_when_the_second_arrives(cards):
+    a, b = new(cards), new(cards)
+    late = new(cards, a, b)
+    go(cards, late)
+    move(cards, a, "integrated")
+    assert woke(cards, late) == []
+    move(cards, b, "integrated")
+    assert woke(cards, late) == [
+        f"La gate « Plan » de ta carte {late} « Une carte » est ouverte : les cartes qui la bloquent à « Intégrée ». "
+        f"Relis-la : `debussy card show --id {late}`."
+    ]
+    move(cards, a, "delivered")
+    move(cards, b, "done")
+    cards.cards.sweep()
+    assert len(woke(cards, late)) == 1
+
+
+@pytest.mark.proves("641:C5")
+def test_a_blocker_that_ends_in_success_without_passing_by_the_named_state_opens_the_gate(cards):
+    a = new(cards)
+    late = new(cards, a)
+    go(cards, late)
+    move(cards, a, "done")
+    assert len(woke(cards, late)) == 1
+
+
+@pytest.mark.proves("641:C5")
+def test_a_go_given_after_the_blocker_arrived_is_not_followed_by_a_message(cards):
+    a = new(cards)
+    late = new(cards, a)
+    move(cards, a, "integrated")
+    go(cards, late)
+    move(cards, a, "delivered")
+    cards.cards.sweep()
+    assert woke(cards, late) == []
+
+
+def test_taking_off_the_link_that_held_the_gate_tells_nothing_of_the_gate(cards):
+    a, b = new(cards), new(cards)
+    late = new(cards, a, b)
+    go(cards, late)
+    move(cards, a, "integrated")
+    cards.cards.set(str(late), Change.blocked(str(b), on=False), DIRECTOR)
+    cards.cards.sweep()
+    assert woke(cards, late) == []
+
+
+@pytest.mark.proves("641:C10")
+def test_a_board_that_does_not_read_blockers_tells_nothing(world, tmp_path):
+    world.tmp = tmp_path
+    world.define("attente", BOARD.replace(', { blockers = "integrated" }', ""))
+    a = new(world)
+    late = new(world, a)
+    go(world, late)
+    move(world, a, "integrated")
+    world.cards.sweep()
+    assert woke(world, late) == []

@@ -446,9 +446,14 @@ class Cycle:
         return any(self._reads_children(s) for s in self._ahead(t, state))
 
     def reunion(self, f: Facts) -> tuple[State, ...]:
-        """The states ahead of the card whose gate is open and whose `when` reads the sub-cards (`ChildrenEnded`, `ChildrenDecided`): what
-        a mother is told when her sub-cards open one (ADR 0069, D7 bis). Read on `gates`, the one reading (ADR 0108, D4)."""
-        return tuple(g.state for g in self.gates(f) if not g.holds and self._reads_children(g.state))
+        """The states ahead of the card whose gate is open and whose `when` reads the cards linked to it: its sub-cards (`ChildrenEnded`,
+        `ChildrenDecided`; ADR 0069, D7 bis), or the cards that block it, when some do (`Blocked`, card 641). Read on `gates`, the one
+        reading (ADR 0108, D4)."""
+        return tuple(
+            g.state
+            for g in self.gates(f)
+            if not g.holds and (self._reads_children(g.state) or (f.blockers and any(isinstance(c, Blocked) for c in g.state.when)))
+        )
 
     def entry(self, state: str) -> tuple[Need, ...]:
         """What it takes to enter `state`, one `Need` per condition, in the file's words and without a card (none for an unknown

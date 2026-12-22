@@ -108,12 +108,16 @@ class CycleRules:
             for g in self._cycle.gates(facts)
         ]
 
-    def reunion(self, facts: d.Facts) -> list[tuple[str, str, str]]:
-        """The gates open now that read the sub-cards (`judge.Cycle.reunion`), each as its state, its label and what it asks of them."""
-        return [
-            (s.id, s.label, " et ".join(self._cycle.describe(c) for c in s.when if isinstance(c, d.ChildrenEnded | d.ChildrenDecided)))
-            for s in self._cycle.reunion(facts)
-        ]
+    def reunion(self, facts: d.Facts) -> list[tuple[str, str, str, tuple[str, ...]]]:
+        """The gates open now that read the linked cards (`judge.Cycle.reunion`), each as its state, its label, what it asks of them and,
+        for a gate that reads no sub-card, the states it asks of the cards that block the card."""
+        found = []
+        for s in self._cycle.reunion(facts):
+            kids = [c for c in s.when if isinstance(c, d.ChildrenEnded | d.ChildrenDecided)]
+            blocked = [c for c in s.when if isinstance(c, d.Blocked) and facts.blockers]
+            what = " et ".join(self._cycle.describe(c) for c in s.when if c in kids or c in blocked)
+            found.append((s.id, s.label, what, () if kids else tuple(c.state for c in blocked)))
+        return found
 
     def clamp(self, facts: d.Facts) -> str:
         """The state a mother is brought back to when she stands outside the bounds of her sub-cards at work (`judge.Cycle._clamp`, card
