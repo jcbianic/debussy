@@ -19,3 +19,6 @@ export const boardLotNamed = (lots: readonly BoardLot[], name: string): BoardLot
   const key = foldLot(name);
   return key ? lots.find((l) => foldLot(l.name) === key) : undefined;
 };
+
+/** The id of the button that opens a lot's conversation on the board (card 637): the focus comes back to it. */
+export const boardLotTalkId = (lot: string) => `board-lot-talk-${lot}`;

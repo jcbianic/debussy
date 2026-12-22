@@ -9628,6 +9628,104 @@ test("the conversation of a board's steward, of an agent and a session page open
   assert.deepEqual(errors.slice(before).filter((e) => /Hydration/.test(e)), [], "no hydration mismatch on the steward's, the agent's and the session's conversation");
 });
 
+test("637: a lot's steward is talked to from the board, by chip and by lane, and the board stays as it was left", EACH, async () => {
+  const steward = agentNamed("Satie");
+  const board = await boardNamed("Couloirs", () => `${LIVRAISON.replace('name = "Livraison"\n', 'name = "Couloirs"\n')}\n[lots]\nsteward = "${steward}"\n`);
+  for (const name of ["Lot A", "Lot B"]) assert.equal(debussy("board", "lot", "--id", board, "--name", name).status, 0);
+  const { id } = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte du premier lot", board }) })).json();
+  const carried = debussy("card", "lot", "--id", String(id), "--to", "Lot A");
+  assert.equal(carried.status, 0, carried.stderr);
+  const panel = page.locator("[data-test=lot-panel]");
+  const field = panel.locator("[data-test=lot-talk-composer]");
+  const button = (name) => page.getByRole("button", { name: `Parler au steward du lot ${name}`, exact: true });
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName);
+  try {
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await page.goto(`${BASE}/boards/${board}`);
+    await hydrated();
+
+    // In columns, the empty lot: written to, then found again on its page, the board unfiltered.
+    await button("Lot B").click();
+    await field.waitFor();
+    await page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA");
+    await field.fill("Prépare ce lot.");
+    await field.press("Control+Enter");
+    await panel.locator("[data-test=chat]").getByText("Prépare ce lot.").first().waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("lot"), null);
+    await panel.locator("[data-test=lot-panel-page]").click();
+    await page.locator("[data-test=lot-talk] [data-test=chat]").getByText("Prépare ce lot.").first().waitFor();
+
+    // By lanes: opened, walked with `]`, closed with Escape, the folds and the scroll as they were.
+    await page.goto(`${BASE}/boards/${board}?q=carte`);   // a filter set: it stays
+    await hydrated();
+    await page.locator("[data-test=board-by-lot]").click();
+    await button("Lot A").waitFor();
+    assert.equal(await page.locator("[data-test=board-lotstrip] [data-test=talk-button]").count(), 0);
+    const state = () => page.evaluate(() => JSON.stringify({ folds: [...document.querySelectorAll("[data-test=lane-fold]")].map((b) => b.getAttribute("aria-expanded")), x: window.scrollX, y: window.scrollY, columns: document.querySelector(".columns")?.scrollLeft, url: location.href }));
+    const before = await state();
+    await button("Lot A").click();
+    await field.waitFor();
+    assert.equal(await button("Lot A").getAttribute("aria-expanded"), "true");
+    await panel.locator("[data-test=lot-panel-head]").click();   // out of the field: `]` is a command
+    await page.keyboard.press("]");
+    await panel.locator(".lot-panel__name", { hasText: "Lot B" }).waitFor();
+    await panel.locator("[data-test=chat]").getByText("Prépare ce lot.").first().waitFor();
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-637-lanes-panel.png") });   // for a demo, not a check
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "detached" });
+    assert.equal(await focused(), "Parler au steward du lot Lot A");
+    assert.equal(await state(), before);
+
+    // Escape from the field closes it too.
+    await button("Lot A").click();
+    await page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA");
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "detached" });
+    assert.equal(await focused(), "Parler au steward du lot Lot A");
+
+    // A popover of the board takes Escape alone: the panel stays.
+    await button("Lot A").click();
+    await field.waitFor();
+    await page.locator("[data-test=board-lotpick]").first().click();
+    await page.getByRole("menu").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("menu").waitFor({ state: "detached" });
+    await atRest();
+    assert.equal(await panel.count(), 1, "Escape closed the menu and the panel with it");
+
+    // A landed lot has no field: the panel takes the focus, and keeps it through Reopen.
+    assert.equal(debussy("board", "lot", "--id", board, "--name", "Lot A", "--landed").status, 0);
+    for (const reopen of [false, true]) {
+      await page.goto(`${BASE}/boards/${board}`);
+      await hydrated();
+      await button("Lot A").click();
+      await panel.locator("[data-test=lot-talk-landed]").waitFor();
+      if (reopen) {
+        await panel.locator("[data-test=lot-talk-reopen]").click();
+        await field.waitFor();
+        await atRest();
+      }
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "detached" });
+      assert.equal(await focused(), "Parler au steward du lot Lot A");
+    }
+
+    // On a phone, a drawer over the board.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${BASE}/boards/${board}`);
+    await hydrated();
+    await button("Lot A").click();
+    await page.locator("[role=dialog] [data-test=lot-panel]").waitFor();
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-637-phone-drawer.png") });   // for a demo, not a check
+    await page.locator("[data-test=lot-panel-close]").click();
+    await panel.waitFor({ state: "detached" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Parler au steward du lot Lot A");
+  } finally {
+    await page.evaluate(() => { for (const c of document.cookie.split(";")) if (c.trim().startsWith("board-by-lot-")) document.cookie = `${c.split("=")[0].trim()}=; max-age=0; path=/`; }).catch(() => {});
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);

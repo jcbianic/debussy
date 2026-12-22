@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { BoardLot, BoardLotForm } from "../../utils/boardLots";
 
-const props = defineProps<{ board: string; lots: readonly BoardLot[]; busy: boolean; failure: string; to: string }>();
+const props = defineProps<{ board: string; lots: readonly BoardLot[]; busy: boolean; failure: string; to: string; talking?: string }>();
 const { t } = useI18n();
 const form = defineModel<BoardLotForm>("form", { required: true });
 const lot = defineModel<string>("lot", { default: "" });
-const emit = defineEmits<{ set: [] }>();
+const emit = defineEmits<{ set: []; talk: [lot: string] }>();
 const adding = ref(false);
 // the open lots, and the one shown when it has landed or the board does not know it: its chip is pressed, so its cross lifts the filter
 const opened = computed(() => {
@@ -30,6 +30,7 @@ watch(() => props.busy, (now, was) => { if (was && !now && !form.value.name) add
     <template v-if="opened.length">
       <span v-for="l in opened" :key="l.name" class="board-lotstrip__item">
         <button type="button" class="board-lotstrip__chip" :aria-pressed="lot === l.name" :title="l.goal || undefined" data-test="board-lotchip" @click="pick(l.name)">{{ l.name }} <small v-if="l.cards !== null">{{ l.cards }}</small></button>
+        <BoardLotTalkButton v-if="talking !== undefined" :lot="l.name" :open="talking === l.name" @talk="$emit('talk', $event)" />
         <NuxtLink v-if="lot === l.name" :to="boardLotPath(board, l.name)" class="board-lotstrip__open" :aria-label="t('board.lotStrip.open', { name: l.name })" :title="t('board.lotStrip.open', { name: l.name })" data-test="board-lotchip-open"><UIcon name="i-lucide-arrow-up-right" class="icon-s" /></NuxtLink>
       </span>
       <button v-if="lot" type="button" class="board-lotstrip__clear" data-test="board-lotstrip-clear" @click="lot = ''"><UIcon name="i-lucide-x" class="icon-s" />{{ t('board.lotStrip.all') }}</button>
