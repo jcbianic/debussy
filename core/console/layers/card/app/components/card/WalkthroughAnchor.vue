@@ -5,7 +5,8 @@ import type { CardWalkthroughAnchor } from "../../utils/cardWalkthrough";
 import type { CardRangeEdge } from "../../utils/cardReview";
 import type { CardReviewComment } from "../../utils/cards";
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const props = defineProps<{ anchor: CardWalkthroughAnchor; commit?: string; open?: readonly number[]; rank?: number; linked?: boolean; flash?: boolean; queue?: readonly CardReviewComment[] }>();
 const emit = defineEmits<{ unfold: [part: number]; hover: [on: boolean]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
 type Spot = { line: number; side: "new" | "old" };
@@ -15,7 +16,7 @@ const endOf = (c: { line: number; end_line?: number | null; side: string }): Spo
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.anchor.hunk, c, endOf(c));
 const sent = computed(() => props.anchor.comments.filter((c) => !c.outdated && whole(c)));
 const queued = computed(() => (props.queue ?? []).flatMap((c, index) => (c.path === props.anchor.path && !c.pull && c.line > 0 && whole(c) ? [{ ...c, index }] : [])));
-const span = computed(() => (props.anchor.end > props.anchor.line ? `${props.anchor.line}–${props.anchor.end}` : `${props.anchor.line}`));
+const span = computed(() => cardWalkLines(props.anchor, i18n));
 // The whole hunk is coloured at once, so that a docstring opened above the rows shown colours them right.
 const tokens = computed(() => cardDiffTokens(props.anchor.hunk, props.anchor.path));
 const marks = computed(() => (range.value ? cardRangeEdges(props.anchor.hunk, range.value) : []));

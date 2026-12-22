@@ -159,46 +159,173 @@ test("527:C4 a validation moves the card's journal and not the diff: the diff is
   await unmount();
 });
 
-const twoFiles = () => {
+// The page as the composable reads it: the bar in its scroller, the two steps, the four anchors of the first one and the end mark, each placed by `top`.
+function page(tops: Record<string, number> = {}) {
+  tops = { "etape-2": 2000, "etape-1-ancre-2": 400, "etape-1-ancre-3": 600, "etape-1-ancre-4": 800, ...tops };   // at rest, only the first anchor has reached the line
+  const holder = document.createElement("div");
+  holder.style.overflowY = "auto";
+  holder.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+  const scrolled: string[] = [];
+  const put = (id: string, cls = "") => {
+    const el = document.createElement("section");
+    el.id = id;
+    el.className = cls;
+    el.getBoundingClientRect = () => ({ top: tops[id || cls] ?? 0, bottom: 0, height: 0 }) as DOMRect;
+    el.scrollIntoView = (() => { scrolled.push(id); }) as never;
+    holder.append(el);
+    return el;
+  };
+  put("", "card-walk__bar");
+  ["etape-1", "etape-2", ...[1, 2, 3, 4].map((j) => `etape-1-ancre-${j}`)].forEach((id) => put(id));
+  put("", "card-walk__end");
+  document.body.append(holder);
+  const watchers: { cb: (e: unknown[]) => void; seen: Element[] }[] = [];
+  class Fake { seen: Element[] = []; cb: (e: unknown[]) => void; constructor(cb: (e: unknown[]) => void) { this.cb = cb; watchers.push(this); } observe(el: Element) {
+    if (!this.seen.length) queueMicrotask(() => this.cb(this.seen.map((target) => ({ target, isIntersecting: false }))));   // as a browser: a first report of every target
+    this.seen.push(el);
+  } disconnect() { watchers.splice(watchers.indexOf(this), 1); } }
+  (globalThis as Record<string, unknown>).IntersectionObserver = Fake;
+  return {
+    scrolled, tops,
+    scroll: (y: number) => { holder.scrollTop = y; holder.dispatchEvent(new Event("scroll")); },
+    /** The observer of the anchors reports: each is then placed by where it is. */
+    report: () => { const w = watchers.findLast((x) => x.seen.some((e) => e.id === "etape-1-ancre-2"))!; w.cb([{ target: w.seen[0], isIntersecting: false }]); },
+    end: () => { watchers.filter((x) => x.seen.some((e) => e.className === "card-walk__end")).forEach((w) => w.cb([{ isIntersecting: true }])); return watchers.some((x) => x.seen.some((e) => e.className === "card-walk__end")); },
+    remove: () => { delete (globalThis as Record<string, unknown>).IntersectionObserver; holder.remove(); },
+  };
+}
+
+// The first step holds four anchors: three in notes.md, one in core/tri.py.
+const fourPieces = (steps = 2) => {
   const v = WALKTHROUGH.versions[0]!;
   const d = v.deposits[0]!;
-  const steps = [{ ...d.steps![0]!, anchors: [{ path: "notes.md", side: "new", line: 1, end: 2, legend: "" }, { path: "core/tri.py", side: "new", line: 4, end: 5, legend: "" }] }, ...d.steps!.slice(1)];
-  gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [{ ...WALKTHROUGH, versions: [{ ...v, deposits: [{ ...d, steps }] }] }] }] }));
+  const at = (path: string, line: number) => ({ path, side: "new", line, end: line, legend: "" });
+  const all = [{ ...d.steps![0]!, anchors: [at("notes.md", 1), at("notes.md", 2), at("notes.md", 1), at("core/tri.py", 4)] }, d.steps![1]!].slice(0, steps);
+  gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [{ ...WALKTHROUGH, versions: [{ ...v, deposits: [{ ...d, steps: all }] }] }] }] }));
   gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
 };
-
-test("527:C3 j and k go to the next and the previous file of the step read, by its first anchor, and the file read follows", async () => {
-  twoFiles();
-  const anchors = ["etape-1-ancre-1", "etape-1-ancre-2"].map((id) => { const a = document.createElement("section"); a.id = id; document.body.append(a); return a; });
-  const scrolled: string[] = [];
-  anchors.forEach((a) => { a.scrollIntoView = (() => { scrolled.push(a.id); }) as never; });
-  const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+const walking = async (steps = 2) => {
+  fourPieces(steps);
+  const m = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
   await settle();
-  assert.equal(result.file.value, 0);
-  assert.equal(acts()["card.diff.previous"], undefined, "none on the first file");
-  acts()["card.diff.next"]!();
-  assert.deepEqual(scrolled, ["etape-1-ancre-2"]);
-  result.goFile(0);
-  assert.deepEqual(scrolled, ["etape-1-ancre-2", "etape-1-ancre-1"]);
+  return m;
+};
+
+test("624:C2 go(step, anchor) brings that anchor under the bar and signals it, in a step that is not the one read too", async () => {
+  const dom = page();
+  const { result, unmount } = await walking();
+  result.go(0, 2);
+  await settle();
+  assert.deepEqual(dom.scrolled, ["etape-1-ancre-3"]);
+  assert.deepEqual([result.at.value, result.anchor.value, result.flash.value], [0, 2, 2]);
+  result.go(1);
+  await settle();
+  assert.deepEqual([result.at.value, result.anchor.value, result.flash.value], [1, 0, -1]);
+  result.go(0, 1);
+  await settle();
+  assert.equal(dom.scrolled.at(-1), "etape-1-ancre-2", "from the second step, the first one's anchor");
+  assert.deepEqual([result.at.value, result.anchor.value, result.flash.value], [0, 1, 1]);
   await unmount();
-  anchors.forEach((a) => a.remove());
-  assert.equal(acts()["card.diff.next"], undefined, "none once the tab is shut");
+  dom.remove();
 });
 
-test("527:C3 the file read is that of the anchor the reading line reached", async () => {
-  twoFiles();
-  const els = ["etape-1", "etape-1-ancre-1", "etape-1-ancre-2"].map((id) => { const a = document.createElement("section"); a.id = id; document.body.append(a); return a; });
-  const watchers: { cb: (e: unknown[]) => void; seen: Element[] }[] = [];
-  class Fake { seen: Element[] = []; cb: (e: unknown[]) => void; constructor(cb: (e: unknown[]) => void) { this.cb = cb; watchers.push(this); } observe(el: Element) { this.seen.push(el); } disconnect() {} }
-  (globalThis as Record<string, unknown>).IntersectionObserver = Fake;
-  try {
-    const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
-    await settle();
-    const heads = watchers.find((w) => w.seen.some((e) => e.id === "etape-1-ancre-2"))!;
-    heads.cb([{ target: els[2]!, isIntersecting: false, boundingClientRect: { top: -5 } }]);
-    assert.equal(result.file.value, 1);
-    await unmount();
-  } finally { delete (globalThis as Record<string, unknown>).IntersectionObserver; els.forEach((a) => a.remove()); }
+test("624:C3 the anchor read is the one the reading line reached", async () => {
+  const dom = page({ "etape-1-ancre-2": -5 });
+  const { result, unmount } = await walking();
+  dom.report();
+  assert.equal(result.anchor.value, 1);
+  await unmount();
+  dom.remove();
+});
+
+test("624:C6 the anchor gone to stays read while the page has not scrolled further, then the reading takes over", async () => {
+  const dom = page({ "etape-1-ancre-2": 400, "etape-1-ancre-3": 600, "etape-1-ancre-4": 800 });
+  const { result, unmount } = await walking();
+  result.go(0, 3);
+  dom.report();
+  dom.scroll(0);
+  assert.equal(result.anchor.value, 3, "a scroll to where the jump landed");
+  dom.scroll(40);
+  assert.equal(result.anchor.value, 0);
+  await unmount();
+  dom.remove();
+});
+
+test("624:C6 once the page scrolls on, the reading is taken from where the anchors are then, not from before the jump", async () => {
+  const dom = page({ "etape-1-ancre-2": 400, "etape-1-ancre-3": 600, "etape-1-ancre-4": 800 });
+  const { result, unmount } = await walking();
+  result.go(0, 3);
+  await settle();
+  Object.assign(dom.tops, { "etape-1-ancre-2": -300, "etape-1-ancre-3": -100, "etape-1-ancre-4": 200 });   // the jump carried two heads past the line, and nothing told it
+  dom.scroll(40);
+  await settle();
+  assert.equal(result.anchor.value, 2);
+  await unmount();
+  dom.remove();
+});
+
+test("624:C6 at the end of the page the last anchor of the last step is the one read, and not of a step before", async () => {
+  const dom = page({ "etape-1-ancre-2": 400, "etape-1-ancre-3": 600, "etape-1-ancre-4": 800 });
+  const two = await walking();
+  assert.equal(dom.end(), true, "the steps watch the end mark");
+  dom.report();
+  assert.equal(two.result.anchor.value, 0, "the end mark says nothing of the anchors of the first of two steps");
+  await two.unmount();
+  const one = await walking(1);
+  dom.report();
+  dom.end();
+  assert.equal(one.result.anchor.value, 3);
+  await one.unmount();
+  dom.remove();
+});
+
+test("624:C4 ⇧J and ⇧K walk the pieces, ⇧K going back to the head of the one scrolled into first", async () => {
+  const dom = page();
+  const { result, unmount } = await walking();
+  acts()["card.diff.hunkNext"]!();
+  acts()["card.diff.hunkNext"]!();
+  assert.deepEqual(dom.scrolled, ["etape-1-ancre-2", "etape-1-ancre-3"]);
+  dom.tops["etape-1-ancre-3"] = -50;
+  dom.scroll(300);
+  await settle();
+  acts()["card.diff.hunkPrevious"]!();
+  assert.equal(dom.scrolled.at(-1), "etape-1-ancre-3");
+  dom.tops["etape-1-ancre-3"] = 0;
+  acts()["card.diff.hunkPrevious"]!();
+  assert.equal(dom.scrolled.at(-1), "etape-1-ancre-2");
+  assert.equal(result.anchor.value, 1);
+  await unmount();
+  dom.remove();
+  assert.equal(acts()["card.diff.hunkNext"], undefined, "none once the tab is shut");
+});
+
+test("624:C5 after → the first piece, still far under the why, is gone to by ⇧J and j before any is skipped; after a jump to it they move on", async () => {
+  const dom = page({ "etape-1-ancre-1": 600 });
+  const { unmount } = await walking();
+  acts()["card.diff.hunkNext"]!();
+  assert.equal(dom.scrolled.at(-1), "etape-1-ancre-1");
+  acts()["card.diff.hunkNext"]!();
+  assert.equal(dom.scrolled.at(-1), "etape-1-ancre-2", "a jump that could not bring it under the bar does not hold the key back");
+  await unmount();
+  const again = await walking();
+  acts()["card.diff.next"]!();
+  assert.equal(dom.scrolled.at(-1), "etape-1-ancre-1");
+  await again.unmount();
+  dom.remove();
+});
+
+test("624:C4 a jump is forgotten when the version read changes", async () => {
+  const dom = page();
+  fourPieces();
+  const n = ref(1);
+  const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => n.value));
+  await settle();
+  result.go(0, 3);
+  n.value = 2;
+  await settle();
+  assert.equal(result.anchor.value, 0);
+  await unmount();
+  dom.remove();
 });
 
 async function marginsWith(parent: { top: number; scroll: boolean } | null, bar: { top: string; at: number; height: number }) {

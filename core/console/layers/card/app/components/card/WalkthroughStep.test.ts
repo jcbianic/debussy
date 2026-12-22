@@ -72,7 +72,7 @@ test("527:C3 the files are a numbered list: the number, the path, the + and −,
 test("527:C3 a click on a file asks to go to it", async () => {
   const { find, emitted } = await mount(WalkthroughStep, props(1));
   (find("[data-test=walk-file] a") as HTMLElement).click();
-  assert.deepEqual(emitted.file, [[0]]);
+  assert.deepEqual(emitted.go, [[0]]);
 });
 
 test("527:C3 the hover of a file lights the file on the other side, and the reverse", async () => {
@@ -114,12 +114,68 @@ test("527:C4 a validated step says so in its header", async () => {
   assert.match(find("[data-test=walk-validated]")!.textContent!, /Validée/);
 });
 
-test("527:C6 the legend of an anchor is drawn under its file in the list, and nothing without one", async () => {
-  const base = steps()[0]!;
-  const legended = { ...base, files: base.files.map((f, k) => ({ ...f, legends: k === 0 ? ["Le verrou saute ici."] : [] })) };
-  const { findAll } = await mount(WalkthroughStep, { ...props(0), step: legended });
-  const files = findAll("[data-test=walk-file]");
-  assert.match(files[0]!.querySelector("[data-test=walk-legend]")!.textContent!, /Le verrou saute ici\./);
-  assert.equal(files.slice(1).some((f) => f.querySelector("[data-test=walk-legend]")), false);
-  assert.equal((await mount(WalkthroughStep, props(0))).findAll("[data-test=walk-legend]").length, 0);
+const anchor = (path: string, line: number, legend = "", end = line, side = "new") => ({ path, side, line, end, legend });
+const pieces = (outdated: CardDiff["outdated"] = []) => cardWalkthrough({ ...dep, steps: [{ ...dep.steps![0]!, anchors: [anchor("core/tri.py", 4, "Le verrou saute.", 5), anchor("notes.md", 1, "Une note."), anchor("core/tri.py", 5), anchor("core/tri.py", 4, "", 4, "old")] }] }, { card: 42, branch: "b", files: CHANGES, sources: [], outdated } as CardDiff).steps[0]!;
+const many = (more: Record<string, unknown> = {}, outdated: CardDiff["outdated"] = []) => ({ step: pieces(outdated), at: 0, of: 1, open: [], commit: "abc1234def", ...more });
+const text = (e: Element) => e.textContent!.replace(/\s+/g, " ").trim();
+
+test("624:C1 a file of several anchors lists each of them, by its lines and its legend; a file of one stays as it was", async () => {
+  const { findAll, emitted } = await mount(WalkthroughStep, many());
+  const [tri, notes] = findAll("[data-test=walk-file]");
+  const links = [...tri!.querySelectorAll("[data-test=walk-chunk]")];
+  assert.deepEqual(links.map(text), ["4–5Le verrou saute.", "5", "4 avant"]);
+  assert.deepEqual(links.map((l) => [l.id, l.getAttribute("href")!.split("#")[1]]), [["etape-1-lien-1", "etape-1-ancre-1"], ["etape-1-lien-3", "etape-1-ancre-3"], ["etape-1-lien-4", "etape-1-ancre-4"]]);
+  assert.deepEqual(links.map((l) => l.parentElement!.hasAttribute("data-legend")), [true, false, false]);
+  assert.equal(notes!.querySelector("[data-test=walk-chunk]"), null);
+  assert.equal(text(notes!.querySelector("[data-test=walk-legend]")!), "Une note.");
+  assert.equal(tri!.querySelector("[data-test=walk-legend]"), null, "its legends are its anchors'");
+  (links[1] as HTMLElement).click();
+  assert.deepEqual(emitted.go, [[2]]);
+});
+
+test("624:C3 one link only is the current place, the anchor's or the single file's, and its file is read", async () => {
+  const { findAll, set } = await mount(WalkthroughStep, many({ reading: 2 }));
+  const current = () => findAll("[aria-current=location]").map((e) => e.id);
+  const read = () => findAll("[data-test=walk-file]").map((f) => f.hasAttribute("data-reading"));
+  assert.deepEqual(current(), ["etape-1-lien-3"]);
+  assert.deepEqual(read(), [true, false]);
+  await set({ reading: 1 });
+  assert.deepEqual(current(), ["etape-1-lien-2"]);
+  assert.deepEqual(read(), [false, true]);
+  await set({ reading: undefined });
+  assert.deepEqual(current(), []);
+});
+
+test("624:C3 the anchor read changing draws no anchor again", async () => {
+  const { set, updates } = await mount(WalkthroughStep, many({ reading: 0 }));
+  updates();
+  await set({ reading: 2 });
+  assert.equal(updates().WalkthroughAnchor, undefined);
+});
+
+test("624:C1 the hover of an anchor in the list lights it alone, of its file all of them", async () => {
+  const { findAll } = await mount(WalkthroughStep, many());
+  const lit = () => findAll("[data-test=walk-anchor]").map((e) => e.hasAttribute("data-linked"));
+  const over = async (el: Element, type = "mouseenter") => { el.dispatchEvent(new Event(type)); await Promise.resolve(); await Promise.resolve(); };
+  const file = findAll("[data-test=walk-file]")[0]!;
+  const second = file.querySelectorAll("[data-test=walk-chunk]")[1]!.parentElement!;
+  await over(file);
+  assert.deepEqual(lit(), [true, false, true, true]);
+  await over(second);
+  assert.deepEqual(lit(), [false, false, true, false]);
+  await over(second, "mouseleave");
+  assert.deepEqual(lit(), [true, false, true, true]);
+});
+
+test("624:C7 an outdated anchor stays a link, marked, and its notice stays on the diff's side", async () => {
+  const { findAll, find } = await mount(WalkthroughStep, many({}, [{ artifact: 21, step: 1, anchor: 3 }]));
+  const links = findAll("[data-test=walk-chunk]");
+  assert.deepEqual(links.map((l) => l.getAttribute("data-state")), [null, "outdated", null]);
+  assert.equal(links[1]!.getAttribute("title"), "Lignes changées depuis le dépôt");
+  assert.match(find("#etape-1-ancre-3 [data-test=walk-anchor-outdated]")!.textContent!, /Lignes changées depuis le dépôt/);
+});
+
+test("624:C1 the header of an anchor names its lines as the list does", async () => {
+  const { findAll } = await mount(WalkthroughStep, many());
+  assert.deepEqual(findAll("[data-test=walk-anchor-lines]").map(text), [":4–5", ":1", ":5", ":4 avant"]);
 });

@@ -85,6 +85,9 @@ On le lance avec \`asyncio.create_subprocess_exec\` : la boucle sert les autres 
 
 > [!WARNING] \`proc.kill()\` sans \`await proc.wait()\` : le processus reste zombie jusqu'à sa collecte. Acceptable ici (rare, court) ; à trancher si vous préférez l'attendre.
 
+${F}diff git/github.py:2-5
+${F}
+
 ${F}diff git/github.py:8-10
 ${F}
 
@@ -110,6 +113,9 @@ On lit le registre sous le verrou, puis on attend GitHub une fois le verrou rend
 
 ${F}diff card/service.py:2-5
 ${F}
+
+${F}diff card/service.py:5
+${F}
 `;
 
 let instance, browser, folder;
@@ -121,6 +127,48 @@ after(stopAll);
 async function until(what, ask) {
   for (let i = 0; i < 150; i++) { const r = ask(); if (r.status === 0) return r; await new Promise((done) => setTimeout(done, 200)); }
   throw new Error(`${what} never answered: ${ask().stderr}`);
+}
+
+const current = (page, id) => page.waitForFunction((want) => [...document.querySelectorAll("[aria-current=location]")].map((e) => e.id).join() === want, id, { timeout: 5000 });
+const underTheBar = (page, id) => page.waitForFunction((anchor) => Math.abs(document.getElementById(anchor).getBoundingClientRect().top - document.querySelector(".card-walk__bar").getBoundingClientRect().bottom) < 2, id, { timeout: 5000 });
+
+async function walkThePieces(page) {
+  await page.locator("#etape-1-lien-3").click();
+  await underTheBar(page, "etape-1-ancre-3");
+  await current(page, "etape-1-lien-3");
+  await page.keyboard.press("Shift+K");
+  await current(page, "etape-1-lien-2");
+  await page.keyboard.press("Shift+K");
+  await current(page, "etape-1-lien-1");
+  for (const j of [2, 3, 4, 5]) {
+    await page.keyboard.press("Shift+J");
+    await current(page, `etape-1-lien-${j}`);
+  }
+  await page.keyboard.press("Shift+J");
+  await current(page, "etape-1-lien-5");   // stops at the step's last
+  await page.keyboard.press("k");
+  await current(page, "etape-1-lien-4");
+  await page.keyboard.press("ArrowRight");
+  await current(page, "etape-2-lien-1");
+  await page.keyboard.press("Shift+J");
+  await current(page, "etape-2-lien-2");
+  // By the wheel, to the bottom of the page: the last piece is the one lit.
+  await page.locator(".card-walk__bar").hover();
+  await page.mouse.wheel(0, -20_000);
+  await current(page, "etape-1-lien-1");
+  await page.locator("[data-test=walk-diffs]").first().hover();
+  await page.mouse.wheel(0, 20_000);
+  await current(page, "etape-2-lien-2");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator("#etape-1-ancre-5 [data-test=walk-row]").first().waitFor();
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await page.locator("#etape-1-lien-2").click();
+  await underTheBar(page, "etape-1-ancre-2");
+  await current(page, "etape-1-lien-2");
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.locator("[data-test=walk-file]").nth(2).locator("a").first().click();
+  await current(page, "etape-1-lien-5");
 }
 
 test("the visit of a card: its first step read, then a step gone stale", { timeout: 300_000 }, async () => {
@@ -169,7 +217,7 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
   });
 
   // The story stays beside the third file's diff: a click on the third file of the list brings its diff under the bar; the file lit follows.
-  await page.waitForFunction(() => document.getElementById("etape-1-ancre-4")?.getBoundingClientRect().height > 400);   // the rows of the long diffs are drawn: the click aims at their place
+  await page.waitForFunction(() => document.getElementById("etape-1-ancre-5")?.getBoundingClientRect().height > 400);   // the rows of the long diffs are drawn: the click aims at their place
   await page.locator("[data-test=walk-file]").nth(2).locator("a").click();
   await page.waitForTimeout(1500);
   await page.waitForFunction(() => document.querySelectorAll("[data-test=walk-file]")[2]?.hasAttribute("data-reading"), null, { timeout: 5000 });
@@ -182,6 +230,9 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
     description: "La visite au troisième fichier de l'étape 1, l'explication collée à gauche",
     expect: "L'explication, la liste des fichiers et « Valider l'étape » restent sous la barre ; le troisième fichier est surligné dans la liste.",
   });
+
+  // The pieces of a file (card 624): a click brings one under the bar, ⇧J and ⇧K walk them all, the last one lights even too short to reach the bar. Only where the page lists them (the page before does not).
+  if (await page.locator("[data-test=walk-chunk]").count()) await walkThePieces(page);
 
   // A fold of unchanged lines opens on a click, only where the page has such folds (the page before has none).
   const fold = page.locator("[data-test=walk-fold]").first();
