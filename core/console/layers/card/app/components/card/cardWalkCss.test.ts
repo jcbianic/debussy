@@ -105,8 +105,8 @@ test("624 the place is a text from 720px, a button back to the list under it; a 
 test("624 a loaded step: the why and the list scroll each in its zone, the list bounded, in two columns and on a panel tall enough only", () => {
   const tall = css.match(/@container card-walk \(min-width:\s*720px\)\s*\{\s*@container \(min-height:\s*520px\)\s*\{([\s\S]*?)\n {2}\}\n\}/)?.[1];
   assert.ok(tall, "both conditions");
-  assert.match(tall!, /\.card-walk__story\s*\{\s*overflow:\s*hidden/);
-  assert.match(tall!, /\.card-walk__said\s*\{[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);
+  assert.doesNotMatch(tall!, /overflow(-y)?:\s*hidden/, "what does not fit is scrolled to, never cut");
+  assert.match(tall!, /\.card-walk__said\s*\{[^}]*min-height:\s*96px;[^}]*overflow-y:\s*auto/, "the why keeps a few lines");
   assert.match(tall!, /\.card-walk__files\s*\{[^}]*max-height:\s*48cqh;[^}]*overflow-y:\s*auto/);
   assert.equal(css.match(/48cqh/g)!.length, 1, "nowhere else");
   for (const fade of ["start", "end", "both"]) assert.match(tall!, new RegExp(`\\[data-fade="${fade}"\\]\\s*\\{\\s*mask-image`));

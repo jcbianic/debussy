@@ -8,19 +8,21 @@ export function trackCardWalkStory(story: () => HTMLElement | null | undefined, 
     }
   };
   const scrolls = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY === "auto";
-  const keep = () => {
-    const on = story()?.querySelector<HTMLElement>("[aria-current=location]");
-    const file = on?.closest<HTMLElement>(".card-walk__files > li");
-    if (!on || !file) return;
-    let zone = file.parentElement!;
-    if (!scrolls(zone)) {   // a panel too low: the whole story scrolls, and it stays on the why at the step's first anchor
-      zone = story()!;
-      if (!reading() || !scrolls(zone)) return;
-    }
+  // Scrolls `zone` until the anchor's link is in it.
+  const bring = (zone: HTMLElement, on: HTMLElement, file: HTMLElement) => {
     const b = zone.getBoundingClientRect(), r = on.getBoundingClientRect(), head = file.querySelector("a")!.getBoundingClientRect(), gap = 32;
     if (r.bottom > b.bottom - gap) zone.scrollTop += r.bottom - b.bottom + gap;
     // Back up: the head of its file comes too, where both fit.
     else if (Math.min(head.top, r.top) < b.top + gap) zone.scrollTop -= b.top - (r.bottom - head.top > b.height - 2 * gap ? r.top : head.top) + gap;
+  };
+  const keep = () => {
+    const on = story()?.querySelector<HTMLElement>("[aria-current=location]");
+    const file = on?.closest<HTMLElement>(".card-walk__files > li");
+    if (!on || !file) return;
+    const list = file.parentElement!, whole = story()!;
+    if (scrolls(list)) bring(list, on, file);
+    // Then the story, where it scrolls (a panel too low, or a column that does not hold it all): it stays on the why at the step's first anchor.
+    if (reading() && scrolls(whole)) bring(whole, on, file);
   };
   const follow = () => { keep(); fade(); };
   let resized: ResizeObserver | undefined;

@@ -107,7 +107,7 @@ ${F}python git/github.py:1-3
 import asyncio
 ${F}
 
-## La reprise et ses essais, ligne à ligne
+## La reprise et ses essais, ligne à ligne : les délais attendus avant d'abandonner la lecture d'une PR
 
 Les délais de reprise et les valeurs attendues se lisent un à un : douze morceaux dans deux fichiers.
 
@@ -176,6 +176,22 @@ async function readTheLoadedStep(page) {
   await page.keyboard.press("Shift+K");
   await current(page, "etape-2-lien-11");
   await inSight(page, "[data-test=walk-story]");
+  await page.setViewportSize({ width: 1400, height: 900 });
+  // Its long title and the « Validée » pill on a panel barely tall enough for the zones: the column does not hold it all, so it scrolls, and the why keeps its lines.
+  await page.keyboard.press("v");
+  await page.locator("#etape-2 [data-test=walk-validated]").waitFor();
+  await page.setViewportSize({ width: 1400, height: 730 });
+  await page.keyboard.press("Shift+K");
+  await current(page, "etape-2-lien-10");
+  await inSight(page, "[data-test=walk-story]");
+  const column = await page.locator("#etape-2 [data-test=walk-story]").evaluate((story) => {
+    const said = story.querySelector(".card-walk__said"), over = story.scrollHeight - story.clientHeight;
+    story.scrollTop = story.scrollHeight;
+    return { over, why: said.clientHeight, all: said.scrollHeight, cut: story.querySelector("[data-test=walk-actions]").getBoundingClientRect().bottom - story.getBoundingClientRect().bottom };
+  });
+  assert.ok(column.over > 0, `the case is played: the column overflows (${column.over})`);
+  assert.ok(column.why >= Math.min(96, column.all), `the why keeps its lines (${column.why})`);
+  assert.ok(column.cut <= 1, `« Valider l'étape » is reached by scrolling (${column.cut} px cut)`);
   await page.setViewportSize({ width: 1400, height: 900 });
 }
 

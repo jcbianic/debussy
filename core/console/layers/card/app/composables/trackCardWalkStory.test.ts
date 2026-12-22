@@ -34,7 +34,7 @@ async function story(tall: boolean) {
   const [first, second] = findAll(".card-walk__chunk") as HTMLElement[];
   for (const a of [first!, second!]) a.scrollIntoView = () => { scrolled.push(a); };
   const read = async (j: number | undefined) => { reading.value = j; await nextTick(); await nextTick(); };
-  return { zone, said, list, first: first!, second: second!, head, scrolled, read };
+  return { zone, whole, said, list, first: first!, second: second!, head, scrolled, read };
 }
 
 test("624 the anchor read out of the list's window scrolls the list to it, one in sight does not, and nothing else moves", async () => {
@@ -70,4 +70,18 @@ test("624 each zone says where it goes on: below, above, both", async () => {
   assert.equal(await at(100), "both");
   assert.equal(await at(400), "start");
   assert.equal(said.getAttribute("data-fade"), null, "it all holds");
+});
+
+test("624 where the column does not hold it all, it scrolls too, to the anchor the list brought", async () => {
+  const { zone, whole, first, second, read } = await story(true);
+  whole.style.overflowY = "auto";
+  sized(whole, 300, 340);
+  box(whole, 0, 300);
+  box(first, 150, 20);
+  await read(0);
+  assert.equal(whole.scrollTop, 0, "at the step's first anchor it stays on the why");
+  box(second, 400, 20);
+  await read(1);
+  assert.equal(zone.scrollTop, 152);
+  assert.equal(whole.scrollTop, 152, "400 + 20 - 300, plus the gap");
 });
