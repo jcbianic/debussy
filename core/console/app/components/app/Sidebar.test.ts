@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextTick } from "vue";
 import { mount } from "../../../test/mount.ts";
 import { HOME_NAV } from "../../utils/nav.ts";
 import Sidebar from "./Sidebar.vue";
@@ -34,8 +33,6 @@ test("folded, the logo alone, with its tag", async () => {
 
 test("the fold's tooltip says the shortcut the keymap binds to it", async () => {
   const { find } = await mount(Sidebar, props({ name: "Démo", logo: null, by: "Debussy" }, { foldKeys: ["meta", "b"] }));
-  find(".rail__fold")!.dispatchEvent(new Event("pointerenter"));   // made when a pointer enters the button (`BaseTip`)
-  await nextTick();
   assert.equal(find(".rail__brand [data-kbds]")!.getAttribute("data-kbds"), "meta b");
 });
 
