@@ -1047,7 +1047,7 @@ class Reading:
         here = set(cycles.cards.arrived(facts))
         upstream = [_linked(cycles, read, o, by, arrived=o.id in here, still=()) for o, by in ends[0]]
         with self._lock:
-            theirs = self._store.blockers_of(o.id for o, _ in ends[1])
+            theirs = self._store.blockers_of(o.id for o, _ in ends[1]) if ends[1] else {}
         downstream = []
         for o, by in ends[1]:
             other = Facts(state=o.state, type=o.type, blockers=cycles.cards.blockers(theirs.get(o.id, ())))
