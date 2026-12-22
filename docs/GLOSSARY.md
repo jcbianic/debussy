@@ -629,8 +629,7 @@ _Avoid_: Delay, blocked
 
 **Activity**:
 What a card is doing now, in one word the core computes and never keeps (*running*, *queued*, *asks*, *awaits*, *handed*, *failed*,
-*idle*, *blocked*, *paused*, *done*…); it is not a state. *blocked*: at rest, only the cards that block it hold its next gate; it is
-not *stalled*. The cards that ask or await make the « À vous ». French: *activité*.
+*idle*, *blocked*, *paused*, *done*…); it is not a state. The cards that ask or await make the « À vous ». French: *activité*.
 _Avoid_: Status, state, health
 
 **Progress**:
