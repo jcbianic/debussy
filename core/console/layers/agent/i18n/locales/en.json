@@ -725,6 +725,7 @@
         "attached": "{server} attached to {agent} · next mission",
         "detached": "{server} detached from {agent} · next mission",
         "undo": "Undo",
+        "undone": "Change undone.",
         "backTitle": "Back to the account's connectors",
         "backNamed": "Its mcp key is removed: its sessions will receive the account's connectors, and {names} is no longer named. Effective at the next mission. | Its mcp key is removed: its sessions will receive the account's connectors, and {names} are no longer named. Effective at the next mission.",
         "backNothing": "Its mcp key is removed: its sessions will receive the account's connectors, and nothing is named any more. Effective at the next mission.",
