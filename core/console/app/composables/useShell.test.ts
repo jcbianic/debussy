@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { useWindowWidth, asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim } from "./useShell.ts";
+import { useWindowWidth, asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim, useCrumbName, useCrumbNames, useCrumbs, useCrumbTrail } from "./useShell.ts";
 import { nuxt } from "../../test/nuxt.ts";
 import { mountComposable, startEach, tick, settle } from "../../test/composable.ts";
 
@@ -114,4 +114,28 @@ test("532 the window's width is written at the mount, once a burst of resizes ha
     await tick(250);
     assert.equal(written(), 1440, "the layout is gone: nothing is written");
   } finally { Object.defineProperty(window, "innerWidth", { configurable: true, value: was }); }
+});
+
+test("a page names its crumb and its trail at once at a navigation, and only once mounted when it hydrates: the header hydrates onto what the server drew", async () => {
+  for (const hydrating of [false, true]) {
+    nuxt.states.clear();
+    nuxt.hydrating = hydrating;
+    const name = ref("Flux");
+    let atSetup: unknown[] = [];
+    const { unmount } = await mountComposable(() => {
+      useCrumbName("tm00bd", name);
+      useCrumbs(() => [{ label: name.value }]);
+      atSetup = [useCrumbNames().value.tm00bd, useCrumbTrail().value?.crumbs[0]!.label];
+    });
+    assert.deepEqual(atSetup, hydrating ? [undefined, undefined] : ["Flux", "Flux"]);
+    await tick(0);
+    assert.deepEqual([useCrumbNames().value.tm00bd, useCrumbTrail().value?.crumbs[0]!.label], ["Flux", "Flux"]);
+    name.value = "Flot";
+    await settle();
+    assert.equal(useCrumbNames().value.tm00bd, "Flot", "and it follows the name");
+    await unmount();
+    name.value = "Rien";
+    await settle();
+    assert.equal(useCrumbNames().value.tm00bd, "Flot", "until the page leaves");
+  }
 });

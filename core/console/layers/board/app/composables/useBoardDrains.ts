@@ -7,6 +7,7 @@ export function useBoardDrains(id: Ref<string>, wanted: () => boolean, after: Pr
   const drains = ref<BoardDrain[]>([]);
   const reading = useAct();
   const read = ref("");
+  if (import.meta.server) return { drains, reading };   // the payload would not carry what it read: the browser would hydrate onto a mark it does not have, and read again
   let left = false;
   onScopeDispose(() => { left = true; });
   watch([id, wanted], ([board, asked]) => {
