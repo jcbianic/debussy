@@ -17,7 +17,7 @@ const talk = useBoardLotTalk(() => props.board, () => props.lot);
       <NuxtLink :to="boardConfigPath(board)">{{ t('board.lotTalk.configure') }}</NuxtLink>
     </div>
     <SessionConversationRegion
-      v-else class="lot-talk__thread" :session="talk.session.value?.id ?? ''" :send="(text: string) => talk.tell(text)"
+      v-else class="lot-talk__thread" :session="talk.session.value?.id ?? ''" :send="(text: string) => talk.tell(text)" :owner="`lot:${board}:${lot}`"
       :composer="{ surface: 'steward', dataTest: 'lot-talk-composer', label: t('board.lotTalk.say'), placeholder: t('board.lotTalk.write', { name: talk.stewardName.value }) }"
     >
       <p class="lot-talk__to" data-test="lot-talk-to">{{ t('board.talkWith.with') }} <b>{{ talk.stewardName.value }}</b></p>

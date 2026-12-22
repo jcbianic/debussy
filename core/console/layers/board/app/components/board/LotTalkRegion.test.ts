@@ -100,3 +100,22 @@ test("598:R5 a lot the board does not know is a notice in the conversation, not 
   assert.ok(find("[data-test=lot-talk-unknown]"));
   assert.equal(find("[data-test=lot-talk-composer]"), null);
 });
+
+test("637:C5 an unsent first message stays with its lot, and shows in no other", async () => {
+  for (const name of ["a", "b"]) gateway.on(`GET /api/boards/flux/lots/${name}/conversations`, talk({ conversations: [] }));
+  gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots: ["a", "b"].map((name) => ({ name, goal: "", state: "open", cards: 0 })) }, clones: [] }));
+  const open = async (lot: string) => {
+    const m = await mount(LotTalkRegion, { board: "flux", lot });
+    await settle();
+    return { ...m, area: m.find("[data-test=lot-talk-composer]") as HTMLTextAreaElement };
+  };
+  const first = await open("a");
+  first.area.value = "Où en es-tu ?";
+  first.area.dispatchEvent(new Event("input"));
+  await settle();
+  first.unmount();
+  const other = await open("b");
+  assert.equal(other.area.value, "");
+  other.unmount();
+  assert.equal((await open("a")).area.value, "Où en es-tu ?");
+});
