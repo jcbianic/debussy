@@ -32,3 +32,10 @@ test("a landed lot with no tile on the page has no lane; an open lot whose cards
   const board = { columns: [col("work", [state("a", [1])]), col("end", [state("z", [], { end: "done", total: 5, lots: { "2.0": 3, "0.9": 2 } })])] };
   assert.deepEqual(boardLanes(board, LOTS, []).map((l) => l.lot), ["1.0", "2.0"]);
 });
+
+test("636:C2 the lanes keep the order the lots are given in, never sorted again, no lot last", () => {
+  const { state } = kit({ 1: "1.10", 2: "Zed", 3: "2.0", 4: "0.9", 5: "0.8" });
+  const board = { columns: [col("work", [state("a", [1, 2, 3, 4, 5, 6])])] };
+  const given = [...["2.0", "Zed", "1.10"].map((name) => ({ name, state: "open" })), ...["0.9", "0.8"].map((name) => ({ name, state: "landed" }))];
+  assert.deepEqual(boardLanes(board, given, []).map((l) => l.lot), ["2.0", "Zed", "1.10", "0.9", "0.8", ""]);
+});

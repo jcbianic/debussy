@@ -55,6 +55,15 @@ def test_a_card_takes_an_open_lot_of_its_board(lots):
     assert lots.boards.get("lots").board.lots[0].cards == 1
 
 
+@pytest.mark.proves("636:C2", "636:C6")
+def test_the_lots_a_card_is_offered_read_by_version_and_the_others_keep_their_goal_and_cards(lots):
+    lots.cards.set("1", Change.lotted("1.9.0"))
+    lots.boards.lot("lots", SetLot(name="1.8.5"))
+    assert lots.cards.get("1").lots == ["1.8.5", "1.9.0"]
+    (_, was, _) = lots.boards.get("lots").board.lots
+    assert (was.name, was.goal, was.cards) == ("1.9.0", "Met en avant les exercices", 1)
+
+
 @pytest.mark.proves("568:C8")
 def test_an_unknown_lot_another_board_s_or_a_landed_one_is_refused(lots):
     assert refusal(lambda: lots.cards.set("1", Change.lotted("1.7.0"))) == (Kind.INVALID, "LOT")

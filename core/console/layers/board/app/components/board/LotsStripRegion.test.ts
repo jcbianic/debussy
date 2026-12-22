@@ -46,3 +46,20 @@ test("584:C2 a refusal (422) shows its why under the form, and the form stays", 
   assert.match(find("[data-test=board-lotstrip-error]")!.textContent!, /ne peut pas contenir/);
   assert.ok(find("[data-test=board-lotstrip-form]"));
 });
+
+test("636:C3 a lot added takes its place after the read, the landed lot filtered on staying last", async () => {
+  // the lots as the gateway orders them
+  const landed = lot("1.8.1", "landed");
+  let lots = [lot("1.8.2"), lot("1.8.123"), lot("1.9.0"), landed];
+  gateway.on("GET /api/boards/flux", () => detail(lots));
+  gateway.on("PUT /api/boards/flux/lots", () => { lots = [lot("1.8.2"), lot("1.8.3"), lot("1.8.123"), lot("1.9.0"), landed]; return { board: "flux", lots }; });
+  const { find, findAll } = await mount(LotsStripRegion, { board: "flux", lot: "1.8.1" });
+  await settle();
+  const chips = () => findAll("[data-test=board-lotchip]").map((c) => c.textContent!.replace(/\s+/g, " ").trim().split(" ")[0]);
+  assert.deepEqual(chips(), ["1.8.2", "1.8.123", "1.9.0", "1.8.1"]);
+  await open(find);
+  await type(find, "board-lot-name", "1.8.3");
+  (find("[data-test=board-lot-set]") as HTMLButtonElement).click();
+  await settle();
+  assert.deepEqual(chips(), ["1.8.2", "1.8.3", "1.8.123", "1.9.0", "1.8.1"]);
+});

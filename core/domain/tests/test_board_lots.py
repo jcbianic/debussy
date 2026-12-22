@@ -98,11 +98,65 @@ def test_a_session_may_declare_a_lot_but_not_land_one_as_it_is_born(board):
     assert [x.name for x in board.boards.get("p").board.lots] == ["1.9.0"]
 
 
-def test_the_open_lots_come_first_then_by_creation(board):
-    for n in ("a", "b", "c"):
+def names(lots):
+    return [x.name for x in lots]
+
+
+def declare(board, *lots):
+    for n in lots:
         board.boards.lot("p", SetLot(name=n))
-    board.boards.lot("p", SetLot(name="a", landed=True))
-    assert [(x.name, x.state) for x in board.boards.get("p").board.lots] == [("b", "open"), ("c", "open"), ("a", "landed")]
+
+
+@pytest.mark.proves("636:C1")
+def test_the_lots_read_by_version_not_by_creation(board):
+    declare(board, "1.9.0", "1.8.123", "1.8.1")
+    answered = board.boards.lot("p", SetLot(name="1.8.2"))
+    (listed,) = (b for b in board.boards.list().boards if b.id == "p")
+    reads = (answered.lots, board.boards.get("p").board.lots, listed.lots, board.boards.lots("p"))
+    assert [names(x) for x in reads] == [["1.8.1", "1.8.2", "1.8.123", "1.9.0"]] * 4
+
+
+@pytest.mark.proves("636:C4")
+def test_a_landed_lot_goes_after_the_open_ones_by_version_and_comes_back_once_reopened(board):
+    declare(board, "1.9.0", "1.8.2", "1.8.1")
+    board.boards.lot("p", SetLot(name="1.8.1", landed=True))
+    assert names(board.boards.get("p").board.lots) == ["1.8.2", "1.9.0", "1.8.1"]
+    board.boards.lot("p", SetLot(name="1.8.2", landed=True))
+    assert names(board.boards.get("p").board.lots) == ["1.9.0", "1.8.1", "1.8.2"]
+    board.boards.lot("p", SetLot(name="1.8.1", landed=False))
+    assert names(board.boards.get("p").board.lots) == ["1.8.1", "1.9.0", "1.8.2"]
+
+
+@pytest.mark.proves("636:C5")
+def test_versions_come_first_a_pre_release_before_its_release_then_the_free_names(board):
+    declare(board, "Sprint 10", "1.10.0", "v1.9.1", "1.9.0", "Sprint 2", "1.9.0-nightly.10", "1.9", "1.9.0-nightly.2")
+    assert names(board.boards.lots("p")) == [
+        "1.9",
+        "1.9.0-nightly.2",
+        "1.9.0-nightly.10",
+        "1.9.0",
+        "v1.9.1",
+        "1.10.0",
+        "Sprint 2",
+        "Sprint 10",
+    ]
+
+
+@pytest.mark.proves("636:C5")
+@pytest.mark.parametrize(
+    ("created", "read"),
+    [
+        (["v1.9.0", "1.9.0"], ["v1.9.0", "1.9.0"]),  # equal ranks: the first set stays first
+        (["1.9.0", "v1.9.0"], ["1.9.0", "v1.9.0"]),
+        (["Zoé", "Été"], ["Été", "Zoé"]),
+        (["Sprint 2-bis", "Sprint 2"], ["Sprint 2", "Sprint 2-bis"]),  # a dash in a free name is no pre-release
+        (["1.9.0-2", "1.9.0"], ["1.9.0", "1.9.0-2"]),  # a dash before a number neither
+        (["❷", "2"], ["2", "❷"]),  # a digit that is no number is a letter like another
+    ],
+)
+def test_the_limits_of_the_order(board, created, read):
+    declare(board, *created)
+    assert names(board.boards.lots("p")) == read
 
 
 @pytest.mark.proves("568:C4")
