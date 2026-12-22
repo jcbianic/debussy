@@ -118,7 +118,7 @@ const evolution = computed(() => ({
 }));
 const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true, () => data.value?.board.name ?? "");
 // The drain of the columns that ask for it, asked once everything the page reads has answered (the stays replay every journal): none when no column asks.
-const drained = useBoardDrains(id, () => columns.value.some((c) => c.drain), Promise.all([b.whole, recruited.ready, veille.ready]));
+const drained = useBoardDrains(id, () => columns.value.some((c) => c.drain), Promise.all([b.whole, readAnswered(recruited.ready), readAnswered(veille.ready)]));
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
 const recruitedFace = computed(() => boardFaceOf(recruited.recruits.value, recruited.agent.value) ?? null);
 const stewardFace = computed(() => (head.value ? boardFaceOf(recruited.recruits.value, head.value) : undefined));

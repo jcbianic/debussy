@@ -6,6 +6,7 @@
 // draws its header with the first answer, a page that asks the same key afterwards (the upkeep, the instance, the steward) writes a
 // second into the payload, and when the gateway moved in between (a run that ended, a restart) the header hydrates onto other text.
 import type { AsyncDataOptions, NuxtApp } from "#app";
+import type { Ref } from "vue";
 
 type Cause = "initial" | "refresh:hook" | "refresh:manual" | "watch";
 
@@ -89,6 +90,27 @@ export function useRead<T, D = undefined>(key: MaybeRefOrGetter<string>, fetch: 
   const read = useAsyncData(key, fetch, { ...given, ...(inBrowser ? { server: false } : {}), dedupe: RULE.dedupe, getCachedData: RULE.cached(o) as (k: string, app: NuxtApp, ctx: { cause: Cause }) => T | undefined });
   if (import.meta.client && getCurrentScope()) forget(key);
   return read;
+}
+
+/** The read behind each `ready`, for `readAnswered`. */
+const behind = new WeakMap<Promise<unknown>, Ref<string>>();
+
+/** A reader's `ready`: its thenable, its read remembered. */
+export function readReady(read: PromiseLike<unknown> & { status: Ref<string> }): Promise<undefined> {
+  const ready = Promise.resolve(read.then(() => undefined));
+  behind.set(ready, read.status);
+  return ready;
+}
+
+/** Resolves once the read behind a `ready` (of `readReady`) has answered what it has under way. `ready` does not say it of a page seen
+ *  again: drawn on the key's kept answer, it resolves at once, and the key is read again behind it (`sameInRequest`), in a microtask
+ *  queued before this one is waited for. */
+export function readAnswered(ready: Promise<unknown>): Promise<void> {
+  return ready.then(() => new Promise<void>((done) => {
+    const status = behind.get(ready);
+    if (status?.value !== "pending") return done();
+    const stop = watch(status, (now) => { if (now !== "pending") { stop(); done(); } });
+  }));
 }
 
 /** When the reader's scope ends, or its key changes, the key it held is `left`: a tick later, as Nuxt's purge, once Nuxt counted it off

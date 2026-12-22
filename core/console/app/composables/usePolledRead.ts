@@ -23,7 +23,7 @@ export function usePolledRead<T, D = undefined>(
   const when = o.when;
   const polled = () => (isNotFound(error.value) || (when && !when(data.value)) ? Promise.resolve() : refresh());
   usePolling(polled, { key: () => toValue(key), ms: o.ms, during: o.during, outside: o.outside });
-  const ready = asyncData.then(() => undefined);
+  const ready = readReady(asyncData);
   if (import.meta.server) { const app = useNuxtApp(); begun.set(app, [...(begun.get(app) ?? []), ready]); }
   return { data, error, refresh, ready };
 }

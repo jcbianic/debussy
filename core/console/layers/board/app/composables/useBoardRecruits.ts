@@ -58,5 +58,5 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
     await reload();
     born();
   };
-  return { reload, recruits, adding, options, added, written, warned, recruiting, toggle, recruit, dismiss, ready: recruited.then(() => undefined), open, agent, tab, talk, title, context, fresh, conversations, selected, session, show, pick, begin, tell };
+  return { reload, recruits, adding, options, added, written, warned, recruiting, toggle, recruit, dismiss, ready: readReady(recruited), open, agent, tab, talk, title, context, fresh, conversations, selected, session, show, pick, begin, tell };
 }

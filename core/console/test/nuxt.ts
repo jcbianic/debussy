@@ -54,6 +54,8 @@ export const nuxt = {
   /** The options each key was last read with (`server`, `dedupe`…): what a test asks to see of a read's declaration. */
   options: new Map<string, { server?: boolean; dedupe?: string }>(),
   refreshed: [] as string[][],
+  /** A tab that keeps its answers (`readRule`, useRead.ts): a new reader of a key already answered draws it, its first read over at once, and reads it again behind. */
+  kept: false,
   reloads: 0,
   buildId: "build-1",
   url: "http://127.0.0.1:3000/",
@@ -61,7 +63,7 @@ export const nuxt = {
 
 export function reset() {
   gateway.routes.clear(); gateway.calls.length = 0;
-  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.reloads = 0; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.kept = false; nuxt.reloads = 0; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
 }
 
 export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
@@ -112,7 +114,9 @@ export function useAsyncData<T, D = undefined>(
   }
   // As Nuxt does at first, for a read of the browser's (`server: false`): a key being read by another component is not read again by this one.
   const held = entry();
-  const first = o.immediate === false ? Promise.resolve() : o.server === false && held.reading ? held.reading.then(sync) : refresh();
+  const seen = nuxt.kept && o.immediate !== false && held.data.value !== undefined;
+  if (seen) { status.value = "success"; queueMicrotask(() => void refresh()); }
+  const first = o.immediate === false || seen ? Promise.resolve() : o.server === false && held.reading ? held.reading.then(sync) : refresh();
   // As Nuxt does, a key that changes is read at once by a reader that read at once at setup, or when the old key held data or was being
   // read; else its read is `idle`.
   watch([...(o.watch ?? []), () => toValue(key)], (now, before) => {

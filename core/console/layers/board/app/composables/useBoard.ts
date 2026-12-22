@@ -92,8 +92,9 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([awaited(), routined.ready]).then(() => undefined);
-  /** Once every read it starts has answered, the figures too: what a read that may come last waits for. */
-  const whole = Promise.all([ready, statted.ready]).then(() => undefined);
+  /** Once every read it starts has answered, the figures too, those a page seen again reads behind its kept answers included (`ready` does
+   *  not wait for them): what a read that may come last waits for. */
+  const whole = Promise.all([detail, cards, waited, owed, routined, statted].map((read) => readAnswered(read.ready))).then(() => undefined);
   return {
     ready, whole, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
