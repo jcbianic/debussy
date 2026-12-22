@@ -2267,10 +2267,10 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
   await page.locator("[data-test=board-grid-file]").waitFor();
-  assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 14);
+  assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 13);
   assert.equal(await page.locator("[data-test=board-grid-elsewhere] a[data-test^=board-tile-]").count(), 3);
-  assert.equal(await page.locator("[data-test=board-toc] a").count(), 17);
-  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /14 sections · \d+ réglées · \d+ par défaut/);
+  assert.equal(await page.locator("[data-test=board-toc] a").count(), 16);
+  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /13 sections · \d+ réglées · \d+ par défaut/);
   assert.equal(await page.locator("[data-test=board-toc]").evaluate((n) => getComputedStyle(n).opacity), "0");
   assert.ok(await page.locator("[data-grammar='[[states]]'][data-declared=true]").count() > 0);
   await page.click("[data-test=board-settings-all]");
@@ -10007,7 +10007,6 @@ const RICHE = (watcher) => [
   '[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "build"\nlabel = "Chantier"\nfrom = ["todo"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo", "build"]\nend = "success"\nwhen = { children = "ended" }',
   '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types]]\nid = "large"\nlabel = "Grande"',
   `[watch]\nsteward = "${watcher}"\nstalled = "30m"\npool = 3`,
-  '[split]\nparent = "large"',
   '[targets]\ncost = { carte = 8 }\nstay = { build = "15m" }',
   '[[routines]]\nid = "hygiene"\nlabel = "Hygiène"\nevery = "30m"\ntitle = "Hygiène de l\'architecture, une routine au titre bien long"\n[routines.when]\nquota = "ok"\nplaces = 1',
   '[[presets]]\nid = "calme"\nlabel = "Calme"\ncapacity = 1\n[presets.states]\nbuild = 1',

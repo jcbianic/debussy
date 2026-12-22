@@ -48,7 +48,7 @@ test("a file not read yet is not an alarm", () => {
 });
 
 const detail = (more = {}, board = {}) => ({
-  board: { post: false, problem: "", states: [{ id: "todo" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], lots: [], watch: null, tests: [], targets: [], split_parent: "", is_self: false, ...board },
+  board: { post: false, problem: "", states: [{ id: "todo" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], lots: [], watch: null, tests: [], targets: [], is_self: false, ...board },
   clones: [],
   ...more,
 }) as unknown as Parameters<typeof boardSettings>[0];
@@ -68,7 +68,6 @@ test("the family of a place is read in one function, whatever the form of the pl
   assert.equal(of("targets.stay.landing"), "targets");
   assert.equal(of("test[0]"), "test");
   assert.equal(of("watch.pool"), "watch");
-  assert.equal(of("split.parent"), "split");
   assert.equal(of("nothing.here"), null);
 });
 
@@ -79,7 +78,7 @@ test("the line of a setting is the one of its place, 0 when the file does not de
 });
 
 test("the families come in the order of the file, then the two read across", () => {
-  assert.deepEqual(boardSettings(detail(), {}, [], []).map((f) => f.id), ["board", "repositories", "recipes", "states", "columns", "types", "artifacts", "activity", "watch", "split", "targets", "routines", "presets", "test", "posts", "groups", "lots"]);
+  assert.deepEqual(boardSettings(detail(), {}, [], []).map((f) => f.id), ["board", "repositories", "recipes", "states", "columns", "types", "artifacts", "activity", "watch", "targets", "routines", "presets", "test", "posts", "groups", "lots"]);
 });
 
 test("a table with a place is set, with its entries counted from the places; the others are by default", () => {
@@ -186,10 +185,10 @@ test("without places, a list is counted from the view", () => {
   assert.deepEqual([fam(list, "states").count, fam(list, "routines").count], [2, 1]);
 });
 
-test("without places, the families the view carries as a table or a value are counted from it too: tests, targets, the split, the activity", () => {
-  const list = boardSettings(detail({}, { tests: [{}, {}], targets: [{}], split_parent: "epic", watch: { pool: 5, stalled: 30, steward: { agent_name: "m" } } }), null, [], []);
-  assert.deepEqual(["test", "targets", "split", "activity", "watch"].map((id) => fam(list, id).count), [2, 1, 1, 1, 1]);
-  assert.deepEqual(["test", "targets", "split"].map((id) => fam(boardSettings(detail(), null, [], []), id).count), [0, 0, 0]);
+test("without places, the families the view carries as a table or a value are counted from it too: tests, targets, the activity", () => {
+  const list = boardSettings(detail({}, { tests: [{}, {}], targets: [{}], watch: { pool: 5, stalled: 30, steward: { agent_name: "m" } } }), null, [], []);
+  assert.deepEqual(["test", "targets", "activity", "watch"].map((id) => fam(list, id).count), [2, 1, 1, 1]);
+  assert.deepEqual(["test", "targets"].map((id) => fam(boardSettings(detail(), null, [], []), id).count), [0, 0]);
 });
 
 // What a tile says at a glance: a figure with its unit, and short facts; never the bare count of tables (« Identité 1 »).
@@ -211,7 +210,6 @@ test("a family the file does not declare has a dash for a figure, and no fact", 
   const list = boardSettings(detail(), { board: 1 }, [], []);
   assert.deepEqual(figure(fam(list, "targets")), ["—", undefined, undefined]);
   assert.deepEqual(figure(fam(list, "activity")), ["—", undefined, undefined]);
-  assert.deepEqual(fam(list, "split").facts, []);
 });
 
 test("a family that is not checked has a dash for a figure too", () => {
@@ -249,7 +247,7 @@ test("a problem on an artifact makes the family Artefacts bad and leaves Types u
 
 test("the tally counts the families of the file alone: those set, those by default, those to look at", () => {
   const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }, { issues: [{}] }), { "states[0]": 4, "targets": 8, "repositories[0]": 9 }, [{ posts: [{ function: "handler", post: "Idée" }] }] as never, []);
-  assert.deepEqual(boardTally(list), { families: 14, set: 4, default: 10 });
+  assert.deepEqual(boardTally(list), { families: 13, set: 4, default: 9 });
 });
 
 test("the alerts of every family are listed in the order of the families, each with its family and its status", () => {
