@@ -7908,7 +7908,7 @@ test("462:C7 462:C8 an annotated passage carries a rule in the margin, one colou
     const rows = ["7", "8"].map((n) => document.querySelector(`[data-view=formatted] [data-from="${n}"]`));
     return { insets: insets.map(box), rows: rows.map(box), column: box(document.querySelector("[data-view=formatted] p")), position: insets.map((e) => getComputedStyle(e).position) };
   });
-  await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].filter((e) => e.style.top && e.querySelector("[data-test=source-note-sent]")).length === 2);   // counted: « every » of none is true, and the text comes after the page
   const wide = await place();
   // one of each other state, waiting: 👍, 👎, a deletion and a comment. Marking never moves the text: the boxes of the texts, before and after
   const texts = () => Promise.all([5, 6, 9, 10].map((n) => row(n).locator("li").first().evaluate((e) => { const r = e.getBoundingClientRect(), o = e.closest("[data-view=formatted]").getBoundingClientRect(); return { x: r.x - o.x, y: r.y - o.y, width: r.width, height: r.height }; })));
