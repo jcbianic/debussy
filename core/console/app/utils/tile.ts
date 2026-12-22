@@ -5,7 +5,7 @@ import { tk, type MessageKey } from "./i18n.ts";
 
 export const QUOTA_RESET: InjectionKey<Readonly<Ref<string>>> = Symbol("quota-reset");
 
-/* Provided by a page whose tiles must not move while it is open: a tile drawn without its message, its question, its deposits, its job or its figures out of range does not gain them; they come with the next arrival. */
+/* Provided by a page whose tiles must not move while it is open: a tile drawn without its message, its question, its deposits, its job, its figures out of range or the cards it follows does not gain them; they come with the next arrival. */
 export const TILE_STEADY: InjectionKey<Readonly<Ref<boolean>>> = Symbol("tile-steady");
 
 // How a tile leads to the cards its card follows (card 640): the page that says it draws the line, the others do not.

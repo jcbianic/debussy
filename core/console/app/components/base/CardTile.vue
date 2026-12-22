@@ -35,7 +35,7 @@ const question = computed(() => (a.value.word === "asks" ? props.placed.waiting[
 const receiptNow = computed(() => receiptAt(props.placed.answered, props.clock()));   // moves only when a receipt's lost_at or until comes
 const receipts = computed<PlacedCard["answered"]>((before) => keepSame(before, question.value ? [] : props.placed.answered.filter((r) => !receiptView(r, receiptNow.value).hidden)));
 // A page that says `steady` (TILE_STEADY: the board) does not let a drawn tile grow while it is open: a block the tile came without (its message,
-// question, deposits, job, figures out of range) is not added, and comes with the next arrival; a text that changes in place stays live, its message
+// question, deposits, job, figures out of range, cards followed) is not added, and comes with the next arrival; a text that changes in place stays live, its message
 // on one line (`[data-steady]`, base.css), so that its height does not change.
 const steady = inject(TILE_STEADY, ref(false));
 const stay = (live: () => boolean) => { const first = live(); return computed(() => live() && (!steady.value || first)); };
