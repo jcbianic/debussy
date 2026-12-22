@@ -2387,8 +2387,8 @@ class Cards:
 
     def _opened(self, c: CardEntry, facts: Facts, named: Sequence[str], cycles: Cycles) -> str | None:
         """Whether an open gate of `c` is to be told (None: not): always for one that reads its sub-cards (`named` empty), else only when
-        the cards that block it arrived after its last own line (`arrived_since`). What it answers marks the gate told: after a link posed
-        on a card already made, that link's line, so a gate it closed again is told again."""
+        the cards that block it arrived after its last own line (`arrived_since`). What it answers marks the gate told: the line of the last
+        link posed on the card, at its birth or later (`""` without one), so a gate a later link closed again is told again."""
         if not named:
             return ""
         owner = d.owner(c.id)
