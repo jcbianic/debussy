@@ -880,9 +880,7 @@ progress is counted in intakes. It is not a parent card. French: *feature*, *des
 _Avoid_: Epic, theme, parent card, project
 
 **Dependency**:
-An intake, or a card, **blocked by** another; it closes no cycle. Between intakes, the blocked one may not be armed until its blocker ended
-in success: it holds the arming only, never a born card. Between cards of one board, declared on the card that waits (`card block`, ADR
-0124): a link the Director posed is his alone to take off. French: *dépendance*, *bloquée par*.
+An intake, or a card, **blocked by** another, never in a loop. An intake is not armed until its blocker ended in success, which touches no born card; a card declares its blockers, all of its board (ADR 0124). French: *dépendance*, *bloquée par*.
 _Avoid_: Link, prerequisite, relation (a card's)
 
 **Frontier**:
