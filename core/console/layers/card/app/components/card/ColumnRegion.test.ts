@@ -11,7 +11,7 @@ const ColumnRegion = defineComponent({ props: ["card"], render() { return h(Susp
 
 startEach(import.meta.url);
 
-const placed = (id: number) => ({ card: { id, title: `Carte ${id}`, state: "review", board: "debussy" } });
+const placed = (id: number) => ({ card: { id, title: `Carte ${id}`, state: "review", board: "debussy" }, unblocks: [] });
 const board = { board: "debussy", strays: [], splits: [], columns: [
   { id: "review", label: "En revue", count: 3, groups: [], drain: false, states: [{ state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(6), placed(7), placed(8)] }] },
 ] };

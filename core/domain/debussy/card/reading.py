@@ -851,7 +851,8 @@ class Reading:
                 outcome=p.cycles.cards.outcome(c.state),
                 out=self._out(c, p.cycles, measured.get(d.owner(c.id)), p.read.activity[c.id].cost_usd, now, ends),
                 follows=(follows or {}).get(c.id, []),
-                blockers=_waited(p, p.read.facts[c.id]),
+                blockers=(waited := _waited(p, p.read.facts[c.id])),
+                arrived=len(p.read.facts[c.id].blockers) - len(waited),
                 unblocks=freed.get(c.id, []),
             )
             for c, p in everyone

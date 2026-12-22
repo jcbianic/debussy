@@ -184,6 +184,21 @@ export function tileStalledTip(watch: TileWatch | null | undefined, { t }: Tongu
   return `${t("shell.tile.stalledTitle")} ${watch && hour ? t("shell.tile.stalledTold", { keeper: watch.keeper, hour, n: watch.n, tries: watch.tries }) : t("shell.tile.stalledNotYet")}`;
 }
 
+/** The cards it waits for, said on its tile: while it waits for them alone, or when one of them will not arrive (card 641). */
+export const tileWaits = (p: PlacedCard): PlacedCard["blockers"] =>
+  p.activity.word === "blocked" || p.blockers.some((b) => b.tone === "failed") ? p.blockers : [];
+
+/** Nothing it waits for moves: all of them wait too, so its tile is folded unless the Director opens it. */
+export const tileFar = (p: PlacedCard): boolean => p.activity.word === "blocked" && p.blockers.length > 0 && p.blockers.every((b) => b.tone === "blocked");
+
+export function tileFrees(unblocks: PlacedCard["unblocks"], { t }: Tongue): string {
+  const freed = unblocks.filter((u) => !u.still.length).map((u) => u.id);
+  return [
+    ...(freed.length ? [t("shell.tile.frees.all", { cards: freed.join(", ") })] : []),
+    ...unblocks.filter((u) => u.still.length).map((u) => t("shell.tile.frees.still", { card: u.id, others: u.still.join(", ") })),
+  ].join(" ; ");
+}
+
 export const columnsNeed = (columns: number): number => (columns > 0 ? columns * 220 + (columns - 1) * 14 : 0);
 
 export type TileFolds = { dense: boolean; splits: Record<number, boolean>; cards: Record<number, boolean> };

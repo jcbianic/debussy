@@ -1638,6 +1638,7 @@ class PlacedCard(View):
     out: int = 0
     follows: list[FollowedCard] = []
     blockers: list[WaitedCard] = []  # the cards it waits for, by number
+    arrived: int = 0  # the cards that block it and it no longer waits for
     unblocks: list[UnblockedCard] = []  # what the verdict it awaits frees, by number
 
 

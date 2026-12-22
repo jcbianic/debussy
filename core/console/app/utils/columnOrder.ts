@@ -30,7 +30,10 @@ export function columnDrawing(board: Drawn, column: string, owed: readonly numbe
     return { ...s, cards, grouped: s.grouped ? grouped : 0, total: s.end ? s.lots[lot] ?? 0 : s.total };
   });
   const isOwed = (p: PlacedCard) => owed.includes(p.card.id);
-  return { pinned: [...halos.flatMap((g) => g.cards), ...states.flatMap((s) => s.cards)].filter(isOwed), halos, states };
+  const pinned = [...halos.flatMap((g) => g.cards), ...states.flatMap((s) => s.cards)].filter(isOwed);
+  // A verdict that frees cards is read first: `owed` comes in the brick's order (card 641). Without links, the column's order stays.
+  if (pinned.some((p) => p.unblocks.length)) pinned.sort((a, b) => owed.indexOf(a.card.id) - owed.indexOf(b.card.id));
+  return { pinned, halos, states };
 }
 
 export function columnOrder(board: Drawn, column: string, owed: readonly number[]): PlacedCard[] {
