@@ -28,6 +28,8 @@ const focusOn = async (test: string) => { await nextTick(); root.value?.querySel
 const ask = (gesture: Gesture) => { asking.value = gesture; void focusOn(`lot-${gesture}-cancel`); };
 const cancel = () => { const back = asking.value; if (!back) return; asking.value = ""; void focusOn(`lot-${back}`); };
 watch(() => props.name, () => { asking.value = ""; sent.value = ""; });
+// Put away elsewhere while the question is shown: there is nothing left to confirm.
+watch(() => props.lot?.state, (state) => { if (state !== "open") asking.value = ""; });
 const editing = ref(false);
 const draft = ref("");
 const edit = () => { draft.value = props.lot?.goal ?? ""; editing.value = true; };

@@ -58,7 +58,7 @@ test("647 a name already taken is not declared, which would rewrite the old lot'
   const { find, set, emitted } = await mount(Lots, props({ form: { name: " 1.8.0 ", goal: "" } }));
   const send = find("[data-test=board-lot-set]") as HTMLButtonElement;
   assert.equal(send.disabled, true);
-  assert.match(find("[data-test=board-lot-taken]")!.textContent!, /1\.8\.0 existe déjà \(atterri\), choisissez un autre nom/);
+  assert.match(find("[data-test=board-lot-taken]")!.textContent!, /1\.8\.0 existe déjà \(atterri\) : rouvrez-le pour réutiliser ce nom, ou choisissez-en un autre/);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.equal(emitted.set, undefined);
   await set({ form: EMPTY });

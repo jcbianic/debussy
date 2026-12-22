@@ -30,7 +30,7 @@ test("584:C7 with no open lot, the invitation stands in place of the chips", asy
 });
 
 test("584:C3 a taken name (folded) sends nothing and says so; a landed one asks for another name", async () => {
-  for (const [name, said] of [["1.9.0", /1\.9\.0 existe déjà \(ouvert, 3 cartes\)/], ["1.8.0", /1\.8\.0 existe déjà \(atterri\), choisissez un autre nom/]] as const) {
+  for (const [name, said] of [["1.9.0", /1\.9\.0 existe déjà \(ouvert, 3 cartes\)/], ["1.8.0", /1\.8\.0 existe déjà \(atterri\) : rouvrez-le pour réutiliser ce nom, ou choisissez-en un autre/]] as const) {
     const { find, emitted } = await mount(LotsStrip, props({ form: { name, goal: "" } }));
     (find("[data-test=board-lotstrip-add]") as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 0));
@@ -121,6 +121,6 @@ test("647:C7 a name taken by an abandoned lot says « abandonné », never « at
   (find("[data-test=board-lotstrip-add]") as HTMLButtonElement).click();
   await new Promise((r) => setTimeout(r, 0));
   const said = find("[data-test=board-lotstrip-taken]")!.textContent!;
-  assert.match(said, /1\.7\.0 existe déjà \(abandonné\), choisissez un autre nom/);
+  assert.match(said, /1\.7\.0 existe déjà \(abandonné\) : rouvrez-le pour réutiliser ce nom, ou choisissez-en un autre/);
   assert.doesNotMatch(said, /atterri/);
 });

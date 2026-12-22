@@ -227,3 +227,19 @@ test("647:C5 while a goal is being saved, the confirmation cannot be sent", asyn
   await click(find, "lot-goal-save");
   assert.equal((find("[data-test=lot-abandon-confirm]") as HTMLButtonElement).disabled, true);
 });
+
+test("647:C5 a lot put away elsewhere while the confirmation is shown closes it, and nothing is sent", async () => {
+  for (const [ask, state] of [["lot-land", "abandoned"], ["lot-abandon", "landed"]] as const) {
+    serve([lot("1.9.0")]);
+    const { find, unmount } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
+    await settle();
+    await click(find, ask);
+    lots = [lot("1.9.0", state)];
+    await tick(30_000);
+    const [asked, reopen] = [find(`[data-test=${ask}-ask]`), find("[data-test=lot-reopen]")];
+    unmount();   // before the assertions: a failure would leave the region polling, and the run hanging
+    assert.equal(!!asked, false);
+    assert.ok(reopen);
+    assert.deepEqual(puts(), []);
+  }
+});
