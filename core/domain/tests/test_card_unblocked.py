@@ -3,7 +3,7 @@
 import pytest
 
 from conftest import seen_of
-from debussy.card import Change, Decide, NewCard
+from debussy.card import Change, Decide, NewCard, Split, SubCard
 from debussy.kernel.caller import DIRECTOR
 
 BOARD = """
@@ -190,3 +190,46 @@ def test_a_board_that_does_not_read_blockers_says_nothing_of_a_lost_one(world, t
     archive(world, a)
     world.cards.sweep()
     assert lost(world, late) == []
+
+
+BUILD = '[[states]]\nid = "build"\nlabel = "Build"\nwhen = { children = "ended" }\n\n'
+BOTH = BOARD.replace('[[states]]\nid = "integrated"', BUILD + '[[states]]\nid = "integrated"')
+
+
+@pytest.fixture
+def both(world, tmp_path):
+    """A parent card of one sub-card, blocked by a card: a gate reads its sub-cards, another its blocker."""
+    world.define("attente", BOTH)
+    world.tmp = tmp_path
+    world.blocker = new(world)
+    world.mother = new(world, world.blocker)
+    go(world, world.mother)
+    world.kid = world.cards.split(str(world.mother), Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))
+    return world
+
+
+def end_the_sub_cards(w):
+    for k in w.kid:
+        move(w, k.id, "done")
+
+
+def told_of(w, gate):
+    said = (m.body for m in w.sessions.get(f"card-{w.mother}").messages)
+    return [b for b in said if "ouverte" in b and f"« {gate} »" in b]
+
+
+def test_the_gate_of_the_sub_cards_is_told_once_when_the_blockers_gate_opens_after_it(both):
+    end_the_sub_cards(both)
+    move(both, both.blocker, "integrated")
+    both.cards.sweep()
+    assert (len(told_of(both, "Build")), len(told_of(both, "Plan"))) == (1, 1)
+
+
+def test_the_gate_of_the_sub_cards_is_not_told_again_when_the_blockers_gate_is_no_longer_news(both):
+    move(both, both.blocker, "integrated")
+    end_the_sub_cards(both)
+    f = both.tmp / "again.md"
+    f.write_text("cadrage, repris")
+    both.cards.deposits.deposit(str(both.mother), "framing", [f], DIRECTOR)
+    both.cards.sweep()
+    assert len(told_of(both, "Build")) == 1
