@@ -481,7 +481,7 @@ class Cycle:
         those at a success end (card 641)."""
         asked = self._blocking(f, ahead=False)
         every = {s.id for s in self.states}
-        return tuple(b.number for b in f.blockers if not b.gone and (asked or every) <= set(b.reached))
+        return tuple(b.number for b in f.blockers if (asked or every) <= set(b.reached))
 
     def _frees(self, f: Facts) -> frozenset[str]:
         """The states the card reaches on the verdicts it awaits alone, in the board's order: from the gate that asks one, up to the

@@ -206,10 +206,10 @@ def _linked(
     """The card `o` at the other end of a link, as a card's page says it."""
     tone: Literal["director", "working", "blocked", "failed", "arrived"] = "working"
     a = read.activity[o.id]
-    if o.archived_at or cycles.cards.outcome(o.state) == "failure":
-        tone = "failed"
-    elif arrived:
+    if arrived:  # delivered, then archived, is delivered still: red says it will not arrive
         tone = "arrived"
+    elif o.archived_at or cycles.cards.outcome(o.state) == "failure":
+        tone = "failed"
     elif d.waits_for_the_director(a.word, a.failure):
         tone = "director"
     elif a.word == "blocked":

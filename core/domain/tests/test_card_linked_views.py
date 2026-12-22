@@ -201,6 +201,18 @@ def test_a_card_s_page_says_of_each_linked_card_where_it_is_and_what_it_still_wa
 
 
 @pytest.mark.proves("641:C9")
+def test_a_linked_card_delivered_then_archived_stays_arrived_at_both_ends(cards):
+    a = new(cards)
+    card = new(cards, a)
+    after = new(cards, card)
+    for c in (a, after):
+        move(cards, c, "done")
+        cards.cards.set(str(c), Change.archived(on=True, reason="rangée"), DIRECTOR)
+    assert [[(o[0], o[1]) for o in end] for end in ends(cards, card)] == [[(a, "arrived")], [(after, "arrived")]]
+    assert placed(cards, card).arrived == 1
+
+
+@pytest.mark.proves("641:C9")
 def test_a_board_that_waits_for_nothing_calls_arrived_only_what_reached_a_success_end(world):
     world.define("libre", BOARD.replace('{ blockers = "integrated" }', '{ decision = "framing" }'))
     a, b = (world.cards.create(NewCard(title="x", board="libre")).id for _ in range(2))
