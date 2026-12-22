@@ -61,6 +61,7 @@
     },
     "late": false,
     "since": "2026-11-19T10:00:00Z",
+    "unblocks": [],
     "waiting": [
      {
       "actor": "id-0099",
@@ -119,6 +120,7 @@
     },
     "late": false,
     "since": "2026-11-19T10:00:00Z",
+    "unblocks": [],
     "waiting": [
      {
       "actor": "id-0099",
@@ -177,6 +179,7 @@
     },
     "late": false,
     "since": "2026-11-19T10:00:00Z",
+    "unblocks": [],
     "waiting": [
      {
       "actor": "id-0099",
@@ -235,6 +238,7 @@
     },
     "late": false,
     "since": "2026-11-19T10:00:00Z",
+    "unblocks": [],
     "waiting": [],
     "why": "",
     "word": "awaits"
@@ -272,6 +276,7 @@
     },
     "late": false,
     "since": "2026-11-19T10:00:00Z",
+    "unblocks": [],
     "waiting": [],
     "why": "",
     "word": "awaits"
@@ -309,6 +314,7 @@
     },
     "late": false,
     "since": "2026-11-19T10:00:00Z",
+    "unblocks": [],
     "waiting": [],
     "why": "",
     "word": "awaits"
@@ -444,6 +450,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -506,6 +513,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         },
         {
@@ -562,6 +570,7 @@
            ]
           }
          ],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -597,6 +606,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         },
         {
@@ -630,6 +640,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -701,6 +712,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": [
           {
            "actor": "id-0099",
@@ -796,6 +808,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -858,6 +871,7 @@
          "out": 0,
          "outcome": "success",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         }
        ],
@@ -934,6 +948,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -996,6 +1011,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         },
         {
@@ -1052,6 +1068,7 @@
            ]
           }
          ],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -1087,6 +1104,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         },
         {
@@ -1120,6 +1138,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -1191,6 +1210,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": [
           {
            "actor": "id-0099",
@@ -1286,6 +1306,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -1348,6 +1369,7 @@
          "out": 0,
          "outcome": "success",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         }
        ],
@@ -1424,6 +1446,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -1486,6 +1509,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         },
         {
@@ -1542,6 +1566,7 @@
            ]
           }
          ],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -1577,6 +1602,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         },
         {
@@ -1610,6 +1636,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -1681,6 +1708,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": [
           {
            "actor": "id-0099",
@@ -1813,6 +1841,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -1875,6 +1904,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         },
         {
@@ -1908,6 +1938,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -1970,6 +2001,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         },
         {
@@ -2003,6 +2035,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -2065,6 +2098,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         }
        ],
@@ -2108,6 +2142,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -2170,6 +2205,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         },
         {
@@ -2226,6 +2262,7 @@
            ]
           }
          ],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -2261,6 +2298,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": []
         },
         {
@@ -2294,6 +2332,7 @@
          },
          "answered": [],
          "awaited": [],
+         "blockers": [],
          "card": {
           "archived_at": null,
           "asked_from": "",
@@ -2365,6 +2404,7 @@
          "out": 0,
          "outcome": "",
          "title_provisional": false,
+         "unblocks": [],
          "waiting": [
           {
            "actor": "id-0099",
