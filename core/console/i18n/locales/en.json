@@ -288,7 +288,8 @@
         "one": "Follows {card}",
         "several": "Follows {n} cards",
         "seeAll": "Follows {n} cards: see them",
-        "archived": "Archived"
+        "archived": "Archived",
+        "openPage": "Open its page"
       },
       "stalledTitle": "Its handler has stopped without a word for longer than the board's watch allows.",
       "stalledTold": "Reported to {keeper} at {hour}, try {n}/{tries}",

@@ -288,7 +288,8 @@
         "one": "Suit {card}",
         "several": "Suit {n} cartes",
         "seeAll": "Suit {n} cartes : les voir",
-        "archived": "Archivée"
+        "archived": "Archivée",
+        "openPage": "Ouvrir sa page"
       },
       "stalledTitle": "Son handler s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
       "stalledTold": "Signalée à {keeper} à {hour}, essai {n}/{tries}",

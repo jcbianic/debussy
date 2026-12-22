@@ -9,7 +9,13 @@ export const QUOTA_RESET: InjectionKey<Readonly<Ref<string>>> = Symbol("quota-re
 export const TILE_STEADY: InjectionKey<Readonly<Ref<boolean>>> = Symbol("tile-steady");
 
 // How a tile leads to the cards its card follows (card 640): the page that says it draws the line, the others do not.
-export const TILE_FOLLOW: InjectionKey<{ to: (card: { id: number }) => string }> = Symbol("tile-follow");
+export type TileFollow = {
+  to: (card: { id: number }) => string;
+  shown: (id: number) => boolean;   // drawn on this page, a folded lane included
+  spot: (id: number) => void;
+  lit: Readonly<Ref<number>>;       // the card standing out, 0: none
+};
+export const TILE_FOLLOW: InjectionKey<TileFollow> = Symbol("tile-follow");
 
 export type FollowedCard = Schemas["FollowedCard"];
 export type CardColumn = Schemas["CardColumn"];
