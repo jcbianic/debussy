@@ -722,6 +722,7 @@
         "themeBare": "a retiré le thème de la carte",
         "lot": "a mis la carte dans le lot « {text} »",
         "lotBare": "a sorti la carte de son lot",
+        "parent": "a mis à jour le lien à la carte mère : {text}",
         "split": "a découpé la carte en sous-cartes : {text}",
         "archived": "a archivé la carte : {text}",
         "archivedBare": "a archivé la carte",

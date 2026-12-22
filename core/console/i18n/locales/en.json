@@ -722,6 +722,7 @@
         "themeBare": "took the theme off the card",
         "lot": "put the card in the lot « {text} »",
         "lotBare": "took the card out of its lot",
+        "parent": "updated the link to the parent card: {text}",
         "split": "cut the card into sub-cards: {text}",
         "archived": "archived the card: {text}",
         "archivedBare": "archived the card",

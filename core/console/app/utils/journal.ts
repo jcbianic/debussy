@@ -73,6 +73,7 @@ export function journalLineText(l: Said, tongue: Tongue): string {
   if (l.kind === "renamed") return t("shell.journal.line.renamed", { text });
   if (l.kind === "theme") return text ? t("shell.journal.line.theme", { text }) : t("shell.journal.line.themeBare");
   if (l.kind === "lot") return text ? t("shell.journal.line.lot", { text }) : t("shell.journal.line.lotBare");
+  if (l.kind === "parent") return t("shell.journal.line.parent", { text });
   if (l.kind === "split") return t("shell.journal.line.split", { text: text.split(" : ").pop() });
   if (l.kind === "archived") return text ? t("shell.journal.line.archived", { text }) : t("shell.journal.line.archivedBare");
   if (l.kind === "unarchived") return text ? t("shell.journal.line.unarchived", { text }) : t("shell.journal.line.unarchivedBare");

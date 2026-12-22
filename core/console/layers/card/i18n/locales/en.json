@@ -74,7 +74,7 @@
       "timeline": "Timeline"
     },
     "split": {
-      "title": "Split",
+      "title": "Sub-cards",
       "count": "{done}/{total} done",
       "waiting": "{n} waits for a Director | {n} wait for a Director",
       "follows": "Follows its sub-cards"
