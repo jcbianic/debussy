@@ -1171,7 +1171,7 @@ def parent_card(
     as_json: Json = False,
 ) -> None:
     """Make a card a sub-card of another of its board, or change its parent card; `--off` detaches it. The journal keeps the old one
-    and says who."""
+    and says who; both handlers are told."""
     debussy = wiring.debussy()
     if bool(to) == off:
         raise invalid("ID", "give --to or --off, not both")

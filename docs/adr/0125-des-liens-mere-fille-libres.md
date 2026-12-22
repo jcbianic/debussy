@@ -2,7 +2,7 @@
 
 **Statut** : proposé (2026-12-22). Carte 642 de l'instance medicis. Architecte : Farrenc. Précédents : ADR 0047, ADR 0069, ADR 0102,
 ADR 0109, ADR 0124. Construit par tranches : D1 ci-dessous l'est, et de D2 le
-geste `card parent` avec ses refus ; le reste ne l'est pas encore.
+geste `card parent` avec ses refus et ses messages ; le reste ne l'est pas encore.
 
 ## Le problème
 
@@ -24,7 +24,10 @@ geste ; la fille et les mères concernées sont prévenues, jamais l'auteur.
 
 **D3. `card split` et `[split]` disparaissent.** Le core garde le lien, pas la règle qui l'entourait.
 
-**D4. Attendre ses sous-cartes reste une règle du board** (`children`), comme le réveil de la mère.
+**D4. Attendre ses sous-cartes reste une règle du board** (`children`), comme le réveil de la mère. Une gate ne se dit qu'une fois par entrée dans un
+état : rattacher une sous-carte oublie ce qui a été dit des gates qui lisent les sous-cartes, et d'elles seules (celles des amonts
+restent dites, carte 641). Rattacher et détacher redemandent les réunions. Une mère à qui on retire sa seule
+sous-carte n'en attend plus aucune : elle reçoit « détachée », pas l'annonce d'une gate.
 
 ## Ce qui reste de l'ADR 0069
 

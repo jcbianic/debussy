@@ -1238,7 +1238,7 @@ def reunited(
     """What each parent or blocked card alive is told, once, when a gate that reads its linked cards opens (ADR 0069, D7 bis; card 641): to
     its handler, the data and where to read it, no verdict. `mothers`: each with the gates open now that read them (`CycleRules.reunion`:
     state, label, what it asks); one message per card names those not told yet, the proof (`state_at`, each state told with its `_opened` mark, sorted) keeping every
-    one, so a gate is told once in an entry; `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
+    one, so a gate is told once in an entry (a new sub-card makes those of the sub-cards news again, card 642); `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
     once it resumes)."""
     away = set(aside)
     out: list[Summons] = []
