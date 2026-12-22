@@ -42,3 +42,8 @@ du core) ; les masters (board, instance, stage master), dont `home` n'est pas un
 **D6. `home` ne plante plus sur un owner qu'il ne lit pas.** Sa remontée s'arrêtait sur une liste de genres connus ; une session posée
 directement sous `instance:<id>` faisait `not_found` et aurait bloqué un master. Elle ne remonte plus que d'une session à
 l'autre (un owner de session n'a pas de `:`) et s'arrête sur tout le reste, sans nommer aucune brique.
+
+## Amendement (carte 641) : deux cartes liées se parlent
+
+`tell`, sans `--line`, passe aussi entre deux cartes **directement** liées par `card block` (ADR 0124, D5), dans les deux sens, même une fois
+le blocage levé, et entre sœurs quand elles sont liées. Ni un voisin de voisin, ni un lien retiré, ni un autre verbe.

@@ -548,6 +548,75 @@ def test_a_message_within_a_split_is_no_lateral_signal_in_the_card_s_relations(c
         assert sum(e.lateral for e in cut.cards.relations(str(n)).exchanges) == 0
 
 
+# Two cards linked by `card block` write to each other by `tell`, and by nothing else (card 641).
+
+
+@pytest.fixture
+def linked(two):
+    """Card 2 is blocked by card 1, card 3 by card 2; card 4 has no link."""
+    for title in ("Trois", "Quatre"):
+        two.cards.create(NewCard(title=title, board="auto"))
+    two.cards.set("2", Change.blocked("1"), DIRECTOR)
+    two.cards.set("3", Change.blocked("2"), DIRECTOR)
+    return two
+
+
+@pytest.mark.proves("641:C8")
+def test_two_linked_cards_tell_each_other_both_ways_even_once_the_blocker_has_arrived(world):
+    world.define("livraison", LANDING)
+    for title in ("Amont", "Aval"):
+        world.cards.create(NewCard(title=title, board="livraison"))
+    world.cards.set("2", Change.blocked("1"), DIRECTOR)
+    blocker, blocked = session_of(world, 1), session_of(world, 2)
+    assert world.cards.tell("2", "Voici le champ.", blocker).outcome
+    assert world.cards.tell("1", "Il me faut un champ.", blocked).outcome
+    world.cards.set("1", Change.to_state("done"), DIRECTOR)
+    assert world.cards.tell("1", "Merci.", blocked).outcome
+    assert world.cards.tell("2", "De rien.", blocker).outcome
+
+
+@pytest.mark.proves("641:C8")
+@pytest.mark.parametrize(("home", "card"), [(1, 4), (4, 1), (1, 3), (3, 1)])
+def test_a_card_tells_no_card_it_has_no_direct_link_with(linked, home, card):
+    e = refusal(lambda: linked.cards.tell(str(card), "Salut.", session_of(linked, home)))
+    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
+
+
+@pytest.mark.proves("641:C8")
+def test_a_card_tells_no_card_whose_link_was_taken_off(linked):
+    linked.cards.set("2", Change.blocked("1", on=False), DIRECTOR)
+    assert refusal(lambda: linked.cards.tell("1", "Salut.", session_of(linked, 2))).code == "NOT_YOURS"
+
+
+@pytest.mark.proves("641:C8")
+def test_two_sisters_that_are_linked_tell_each_other(cut):
+    cut.cards.set("4", Change.blocked("3"), DIRECTOR)
+    assert cut.cards.tell("4", "Voici.", session_of(cut, 3)).outcome
+    assert cut.cards.tell("3", "Reçu.", session_of(cut, 4)).outcome
+
+
+@pytest.mark.proves("641:C8")
+@pytest.mark.parametrize("verb", [v for v in WRITES if v != "tell"])
+@pytest.mark.parametrize(("home", "card"), [(1, 2), (2, 1)])
+def test_every_write_but_tell_stays_refused_between_two_linked_cards(linked, verb, home, card):
+    before = linked.journal.page(f"card:{card}").model_dump()
+    e = refusal(lambda: WRITES[verb](linked, str(card), session_of(linked, home)))
+    assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR_ONLY" if verb in DIRECTORS else "NOT_YOURS")
+    assert linked.journal.page(f"card:{card}").model_dump() == before
+
+
+@pytest.mark.proves("641:C8")
+def test_a_retold_answer_stays_refused_between_two_linked_cards(linked):
+    assert refusal(lambda: linked.cards.tell("2", "Encore.", session_of(linked, 1), line=1)).code == "NOT_YOURS"
+
+
+def test_a_message_between_linked_cards_is_no_lateral_signal_in_the_card_s_relations(linked):
+    linked.cards.tell("2", "Voici.", session_of(linked, 1))
+    linked.cards.tell("1", "Reçu.", session_of(linked, 2))
+    for n in (1, 2):
+        assert sum(e.lateral for e in linked.cards.relations(str(n)).exchanges) == 0
+
+
 def boxed(w, thread="boxed"):
     """A session of a conversation born with `thread` for the board `auto`, and the rule that says that thread is confined."""
     w.confining = lambda t: t == "boxed"
