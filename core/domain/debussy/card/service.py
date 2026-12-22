@@ -129,7 +129,7 @@ from debussy.card.journal import Words
 from debussy.card.merges import Merges
 from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, GitHub, Job, Known, Lent, Reply
 from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
-from debussy.card.reading import _busy, _every_placed, _Reach
+from debussy.card.reading import UNLINKED, _busy, _every_placed, _Reach
 from debussy.card.reads import BoardReads
 from debussy.card.servers import Servers
 from debussy.card.store import CardStore
@@ -2361,7 +2361,7 @@ class Cards:
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
             family = self._reading.families(live, cycles)
-            mothers = [c for c in live if c.id in family]
+            mothers = [c for c in live if c.id in family and family[c.id].children]
             owners = [d.owner(c.id) for c in mothers]
             weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed)) if owners else {}
             held = self._artifacts.of_each(owners) if owners else {}
@@ -2383,7 +2383,7 @@ class Cards:
             family = self._reading.families(cards, cycles, weighed)
         owes: dict[int, builtins.list[tuple[str, str, int]]] = {}
         for c in cards:
-            facts = self._reading.facts(c, weighed[owners[c.id]], held[owners[c.id]], family.get(c.id, ()), cycles)
+            facts = self._reading.facts(c, weighed[owners[c.id]], held[owners[c.id]], family.get(c.id, UNLINKED), cycles)
             if owed := [o for o in cycles.cards.owed(facts) if o[2]]:
                 owes[c.id] = owed
         if not owes:

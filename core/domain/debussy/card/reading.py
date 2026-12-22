@@ -63,6 +63,18 @@ from debussy.session import Sessions, SessionView, TreeNode
 
 
 @dataclass(frozen=True)
+class Linked:
+    """The cards linked to a card (card 641): its sub-cards not archived as its board reads them, and the cards that block it, each with
+    its number, its state and whether it is archived."""
+
+    children: tuple[Child, ...] = ()
+    blockers: tuple[tuple[int, str, bool], ...] = ()
+
+
+UNLINKED = Linked()
+
+
+@dataclass(frozen=True)
 class _ActivityRead:
     """What the cards read are doing (`Cards._read_activity`), the one reading of activity: their activity, the facts, the weighed lines
     and the decisions that wait that it was made from, when each last said where it is, and the board's lines of state.
@@ -294,7 +306,7 @@ class Reading:
                     c,
                     weighed[d.owner(c.id)],
                     held[d.owner(c.id)],
-                    families.get(c.id, ()),
+                    families.get(c.id, UNLINKED),
                     rules,
                     j.talking(weighed[d.owner(c.id)], reach[d.owner(c.id)].current(), reach[d.owner(c.id)].below()),
                 )
@@ -887,29 +899,30 @@ class Reading:
         c: CardEntry,
         journal: Iterable[Entry],
         held: Mapping[int, Artifact],
-        family: Sequence[Child] | None = None,
+        linked: Linked | None = None,
         cycles: Cycles | None = None,
         talking: bool = False,
     ) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal (what its deposits
-        hold: `held`), and its sub-cards not archived as the board reads them (`family`: read by the caller who holds them already; else
+        hold: `held`), and its sub-cards not archived as the board reads them (`linked`: read by the caller who holds them already; else
         read here, `families`, the one place that reads them)."""
-        if family is None:
-            family = self.families([c], cycles).get(c.id, ())
-        return j.facts(c.state, journal, held, c.type, tuple(family), talking)
+        if linked is None:
+            linked = self.families([c], cycles).get(c.id, UNLINKED)
+        return j.facts(c.state, journal, held, c.type, linked.children, talking)
 
     def families(
         self,
         cards: Iterable[CardEntry],
         cycles: Cycles | Mapping[str, Cycles] | None = None,
         known: Mapping[str, Sequence[Entry]] | None = None,
-    ) -> dict[int, tuple[Child, ...]]:
-        """The sub-cards not archived of each of `cards` as its board reads them (`Cycle.children`), in one place: a read of the
-        sub-cards' states, then one read of the journals (artifacts and decisions) of those still at work, an end state needing only
-        its state. `cycles`: the one cycle of the board, when the caller holds it; `known`: journals already read, by owner. A card with
-        none is left out. `cycles` may be each board's own, by board."""
+    ) -> dict[int, Linked]:
+        """The cards linked to each of `cards`, in one place: its sub-cards not archived as its board reads them (`Cycle.children`) and
+        the cards that block it. A read of the links, a read of the sub-cards' states, then one read of the journals (artifacts and
+        decisions) of those still at work, an end state needing only its state. `cycles`: the one cycle of the board, when the caller
+        holds it; `known`: journals already read, by owner. A card with neither is left out. `cycles` may be each board's own, by board."""
         mine = [c for c in cards if c.board]
         sub = self._store.sub_states(c.id for c in mine) if mine else {}
+        blockers = self._store.blockers_of(c.id for c in mine) if mine else {}
         read = {
             c.id: (cycles.get(c.board) if isinstance(cycles, Mapping) else cycles) or self._cycle_for(c.board) for c in mine if c.id in sub
         }
@@ -917,12 +930,13 @@ class Reading:
         lines = {o: v for o, v in (known or {}).items() if o in work}
         if unread := [o for o in work if o not in lines]:
             lines |= self._journals.of_each(unread, ("artifact", "decision"))
-        found: dict[int, tuple[Child, ...]] = {}
+        found: dict[int, Linked] = {}
         for c in mine:
+            kids: tuple[Child, ...] = ()
             if c.id in sub:
-                found[c.id] = read[c.id].cards.children(
-                    [(n, j.facts(state, lines.get(d.owner(n), ()), {}, type)) for n, state, type in sub[c.id]]
-                )
+                kids = read[c.id].cards.children([(n, j.facts(state, lines.get(d.owner(n), ()), {}, type)) for n, state, type in sub[c.id]])
+            if kids or c.id in blockers:
+                found[c.id] = Linked(kids, tuple(blockers.get(c.id, ())))
         return found
 
     def figures(
