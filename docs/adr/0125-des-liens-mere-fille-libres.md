@@ -1,8 +1,8 @@
 # ADR 0125 — Des liens mère-fille libres, et une mère que seul son handler déplace
 
 **Statut** : proposé (2026-12-22). Carte 642 de l'instance medicis. Architecte : Farrenc. Précédents : ADR 0047, ADR 0069, ADR 0102,
-ADR 0109, ADR 0124. Construit par tranches : D1 ci-dessous l'est, et de D2 le
-geste `card parent` avec ses refus et ses messages ; le reste ne l'est pas encore.
+ADR 0109, ADR 0124. Construit par tranches : D1 et D2 ci-dessous
+le sont, D4 aussi ; D3 ne l'est pas encore.
 
 ## Le problème
 
@@ -20,7 +20,8 @@ dans la file de son état comme toute carte, et le stage steward de cet état en
 **D2. Le lien se pose, se change et se retire à tout état** (`card parent --id <fille> --to <mère> | --off`, et `card create --parent`),
 sans nombre imposé, sur un même board et un seul niveau, sans boucle avec un blocage (ADR 0124). Le peuvent : le handler de la fille, de la
 mère actuelle ou de la mère visée, le steward et le Directeur. Posé par le Directeur, lui seul le change. Le journal de la fille dit chaque
-geste ; la fille et les mères concernées sont prévenues, jamais l'auteur.
+geste ; la fille et les mères concernées sont prévenues, jamais l'auteur. Née fille, la carte prend le Directeur de sa mère (ADR 0102) et
+reçoit sa mère dans son premier message ; la naître revient au handler de la mère, au steward et au Directeur.
 
 **D3. `card split` et `[split]` disparaissent.** Le core garde le lien, pas la règle qui l'entourait.
 

@@ -1,8 +1,9 @@
 """card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
 
-    debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--harness H] [--model M] [--effort E] [--blocked-by N …] [--ask TYPE[:optional] … [--for S]] [--json]
+    debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--harness H] [--model M] [--effort E] [--blocked-by N …] [--parent M] [--ask TYPE[:optional] … [--for S]] [--json]
         a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --harness, --model, --effort: the tuning of its handler for this card alone, fixed at creation (ADR 0115); exit 2 on a type that does not offer it or a value that does not hold, 3 for a harness that cannot launch (its reason is printed), and says in the journal what the harness does not hold. --blocked-by (repeatable): a card of its board that blocks it (see `card block`);
-        a link refused, no card is born. --ask:
+        a link refused, no card is born. --parent: a card of its board it is born a sub-card of (see `card parent`), with that card's Director; its handler, the board's steward
+        and the Director may; a link refused, no card is born. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card request TEXT [--from ORIGIN] [--json]
         a request for an evolution (ADR 0101): a card of the instance's own board, TEXT its brief, its handler started. ORIGIN says where it is
@@ -258,11 +259,11 @@ def line(c: CardView) -> str:
     )
 
 
-def split_lines(s: CardSplit, card: int) -> list[str]:
+def split_lines(s: CardSplit, card: int, by_director: bool = False) -> list[str]:
     """A card's split as `card show` tells it (ADR 0069): the parent card says how many sub-cards ended and how many await the Director,
     then a line per sub-card; a sub-card says its parent card."""
     if card != s.parent:
-        return [f"Parent: {s.parent} « {s.title} »"]
+        return [f"Parent: {s.parent} « {s.title} »" + (", posed by the Director" if by_director else "")]
     waiting = f", {s.waiting} {'awaits' if s.waiting == 1 else 'await'} the Director" if s.waiting else ""
     return [
         f"Sub-cards: {s.done} of {s.total} ended{waiting}",
@@ -438,6 +439,7 @@ def create(
     blocked_by: Annotated[
         list[int] | None, typer.Option("--blocked-by", help="A card of its board that blocks it, by its number (repeatable).")
     ] = None,
+    parent: Annotated[int, typer.Option("--parent", help="The card of its board it is born a sub-card of, by its number.")] = 0,
     ask: AskTypes = None,
     to: AskFor = "",
     as_json: Json = False,
@@ -456,6 +458,7 @@ def create(
             "ask": asked(ask, to),
             "tuning": tuning,
             "blocked_by": blocked_by or [],
+            "parent": parent,
         }
     )
     debussy = wiring.debussy()
@@ -609,7 +612,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         if d.targets:
             lines.append(target_line(d))
         if d.split:
-            lines += split_lines(d.split, c.id)
+            lines += split_lines(d.split, c.id, d.parent_by_director)
         if d.outcome:
             lines.append(f"finished: {d.outcome}")
         if d.stray:
