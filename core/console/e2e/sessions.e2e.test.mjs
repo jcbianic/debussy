@@ -1497,8 +1497,7 @@ test("the table is paged by the gateway, and the page, the search and the size l
 test("the header says on every page which Debussy runs and that a newer one is published; its popover checks, and leads to the instance's page", EACH, async () => {
   await page.goto(`${BASE}/observability/cards`);   // nobody checked: the gateway did, on its own, at start
   const pill = page.locator("[data-test=update-pill]");
-  // The header is read in the browser (card 596): the pill says the version first, and what is published once the check is read.
-  await page.locator('[data-test=update-pill][aria-label$="99.0.0 disponible"]').waitFor();
+  await page.locator("[data-test=update-pill][data-tone=warn]").waitFor();   // the browser draws the pill, then reads what is published
   assert.equal(await pill.getAttribute("aria-label"), `Debussy ${RUNNING} : Debussy 99.0.0 disponible`);
   assert.equal(await pill.getAttribute("data-tone"), "warn");
   await pill.click();
@@ -3816,12 +3815,11 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*steward/);
-  // The header's pill, on a page loaded cold with subjects, is read in the browser (card 596): « Instance » before the subjects are read, « Claude » before the persona is.
+  // The header's pill, on a page loaded cold with subjects: the browser reads the steward after its first draw (ADR 0104 D1).
   await page.reload();
   const steward = page.locator("[data-test=steward-name]");
   await steward.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
-  await page.waitForFunction(() => !["Instance", "Claude"].includes(document.querySelector("[data-test=steward-name]")?.textContent.trim()));
-  assert.notEqual((await steward.textContent())?.trim(), "Claude");
+  await page.waitForFunction(() => document.querySelector("[data-test=steward-name]").textContent.trim() !== "Claude");
 });
 
 test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", EACH, async () => {
@@ -7908,7 +7906,7 @@ test("462:C7 462:C8 an annotated passage carries a rule in the margin, one colou
     const rows = ["7", "8"].map((n) => document.querySelector(`[data-view=formatted] [data-from="${n}"]`));
     return { insets: insets.map(box), rows: rows.map(box), column: box(document.querySelector("[data-view=formatted] p")), position: insets.map((e) => getComputedStyle(e).position) };
   });
-  await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].filter((e) => e.style.top && e.querySelector("[data-test=source-note-sent]")).length === 2);   // counted: « every » of none is true, and the text comes after the page
+  await page.waitForFunction(() => { const sent = [...document.querySelectorAll("[data-view=formatted] .source__inset")].filter((e) => e.querySelector("[data-test=source-note-sent]")); return sent.length === 2 && sent.every((e) => e.style.top); });   // both: `every` holds on none, before the document is drawn
   const wide = await place();
   // one of each other state, waiting: 👍, 👎, a deletion and a comment. Marking never moves the text: the boxes of the texts, before and after
   const texts = () => Promise.all([5, 6, 9, 10].map((n) => row(n).locator("li").first().evaluate((e) => { const r = e.getBoundingClientRect(), o = e.closest("[data-view=formatted]").getBoundingClientRect(); return { x: r.x - o.x, y: r.y - o.y, width: r.width, height: r.height }; })));

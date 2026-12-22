@@ -70,17 +70,16 @@ before(async () => {
   assert.equal(instance.debussy("card", "artifact", "--id", String(withPlan), "--type", "plan", "--file", plan).status, 0, "the plan is not deposited");
   browser = await chromium.launch();
   // The handler of each has said something (a message not read, which a card opens on) and its run is over: one that ends while a screen is measured grows the rail (« En cours » → « À l'arrêt »).
-  for (const id of [withoutPlan, withPlan, third]) for (let i = 0; i < 150 && !await handlerAtRest(id); i++) await settle(200);
+  for (const id of [withoutPlan, withPlan, third]) for (let i = 0; i < 150 && (await handlerOf(id)).status !== "done"; i++) await settle(200);
 }, { timeout: 900_000 });
 after(stopAll);
 
-async function handlerAtRest(id) {
+async function handlerOf(id) {
   const context = await browser.newContext();
   try {
     await instance.signIn(context);
     const read = await context.request.get(`${instance.url}/api/cards/${id}`);
-    const handler = read.ok() ? (await read.json()).handler : null;
-    return handler?.runs > 0 && handler.status === "done";
+    return (read.ok() && (await read.json()).handler) || {};
   } finally { await context.close(); }
 }
 const hydrated = (page) => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
@@ -265,7 +264,7 @@ for (const mode of ["direct", "nav"]) {
       await page.locator("[data-test=card-panel]").waitFor();
       await settle(2000);
       const opened = await page.evaluate(() => window.__opened);
-      const runs = await handlerRuns(withPlan);
+      const runs = (await handlerOf(withPlan)).runs ?? 0;
       t.diagnostic(`${mode}: the handler has run ${runs} time(s); the card shows « Échange » (true) or an artifact (false): ${JSON.stringify(opened)}`);
       assert.ok(Number(runs) >= 1, "the fixture is not at rest: the handler has not spoken, so the card has no message to read");
       assert.ok(opened.length <= 1, `the tab changed after the first draw: ${JSON.stringify(opened)}`);
