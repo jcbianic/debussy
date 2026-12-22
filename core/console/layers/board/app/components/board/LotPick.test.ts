@@ -42,3 +42,10 @@ test("584:C7 with no open lot and no lot carried, the trigger is not drawn", asy
   const open = await mount(LotPick, props());
   assert.match(open.find("[data-test=board-lotpick]")!.getAttribute("aria-label")!, /12/);
 });
+
+test("647:C7 an abandoned lot the card carries is said « abandonné », never « atterri », and is not offered", async () => {
+  const lots = [...LOTS, { name: "1.7.0", goal: "", state: "abandoned", cards: 1 }];
+  const { findAll } = await mount(LotPick, props({ lot: "1.7.0", lots }));
+  assert.ok(items(findAll).includes("1.7.0 · abandonné"));
+  assert.ok(!items(findAll).join().includes("atterri"));
+});

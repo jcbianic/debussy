@@ -10,7 +10,7 @@ type CardsAtState = Schemas["CardsAtState"];
 type Drawn = { columns: CardColumn[]; splits: CardSplit[] };
 
 /** A lane of the board drawn by lot (card 597): `lot` "" is no lot; `count` is the lane's cards (`boardLanes`), `owed` those pinned in it. */
-export type Lane = { lot: string; landed: boolean; count: number; owed: number; folded: boolean };
+export type Lane = { lot: string; state: Schemas["LotView"]["state"]; count: number; owed: number; folded: boolean };
 
 /** How BaseColumns draws a column: the cards owed to the Director pinned at its head (its halos', in the bands' rows, then its states'), its halos in the bands' rows, and its states.
  * With a `lot` (a lane, card 597) only that lot's cards stay: a halo left empty goes, its `here` counted again, and an end state's `total` is the lot's. */

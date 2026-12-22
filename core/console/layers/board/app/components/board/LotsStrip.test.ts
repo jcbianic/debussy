@@ -30,7 +30,7 @@ test("584:C7 with no open lot, the invitation stands in place of the chips", asy
 });
 
 test("584:C3 a taken name (folded) sends nothing and says so; a landed one asks for another name", async () => {
-  for (const [name, said] of [["1.9.0", /1\.9\.0 existe déjà \(ouvert, 3 cartes\)/], ["1.8.0", /1\.8\.0 a atterri, choisissez un autre nom/]] as const) {
+  for (const [name, said] of [["1.9.0", /1\.9\.0 existe déjà \(ouvert, 3 cartes\)/], ["1.8.0", /1\.8\.0 existe déjà \(atterri\), choisissez un autre nom/]] as const) {
     const { find, emitted } = await mount(LotsStrip, props({ form: { name, goal: "" } }));
     (find("[data-test=board-lotstrip-add]") as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 0));
@@ -113,4 +113,14 @@ test("637:C4 in columns, each chip has its button, the lot of no card too; it ta
 test("637:C4 by lanes (no `talking`), the strip has no button", async () => {
   const { findAll } = await mount(LotsStrip, props());
   assert.equal(findAll("[data-test=talk-button]").length, 0);
+});
+
+test("647:C7 a name taken by an abandoned lot says « abandonné », never « atterri »", async () => {
+  const lots = [{ name: "1.7.0", goal: "", state: "abandoned", cards: 1 }];
+  const { find } = await mount(LotsStrip, props({ lots, form: { name: "1.7.0", goal: "" } }));
+  (find("[data-test=board-lotstrip-add]") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  const said = find("[data-test=board-lotstrip-taken]")!.textContent!;
+  assert.match(said, /1\.7\.0 existe déjà \(abandonné\), choisissez un autre nom/);
+  assert.doesNotMatch(said, /atterri/);
 });

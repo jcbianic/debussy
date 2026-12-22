@@ -7,7 +7,7 @@ startEach(import.meta.url);
 
 const placed = (id: number, lot: string, state = "todo") => ({ card: { id, lot, state } });
 const column = (...cards: ReturnType<typeof placed>[]) => ({ id: "c", label: "c", count: cards.length, groups: [], drain: false, states: [{ state: "todo", label: "c", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards }] });
-const LOTS = [{ name: "1.0", state: "open", goal: "", cards: 1 }, { name: "0.9", state: "landed", goal: "", cards: 1 }];
+const LOTS: { name: string; state: "open" | "landed" | "abandoned"; goal: string; cards: number }[] = [{ name: "1.0", state: "open", goal: "", cards: 1 }, { name: "0.9", state: "landed", goal: "", cards: 1 }];
 const board = () => ({ columns: [column(placed(1, "1.0"), placed(2, "0.9"), placed(3, ""))], splits: [] });
 const open = (lots: typeof LOTS | null = LOTS, narrowed = false, id = "flux") => mountComposable(() => useBoardLanes(id, () => board() as never, () => lots ?? undefined, () => [], () => narrowed));
 
@@ -44,5 +44,12 @@ test("a board that offers no lots has no mode, whatever was kept", async () => {
   result.toggle();
   assert.equal(result.byLot.value, undefined);
   assert.equal(result.lanes.value, undefined);
+  await unmount();
+});
+
+test("647:C7 the lane of an abandoned lot is folded by default", async () => {
+  const { result, unmount } = await open([LOTS[0]!, { ...LOTS[1]!, state: "abandoned" }], false, "abandoned");
+  result.toggle();
+  assert.deepEqual(result.lanes.value!.map((l) => l.folded), [false, true, false]);
   await unmount();
 });

@@ -7,6 +7,7 @@ import type { BoardLot } from "../../utils/boardLots";
 const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; busy: boolean; failure: string; clock: () => number; talks?: { open: number; yours: number } }>();
 const emit = defineEmits<{ land: [name: string]; abandon: [name: string]; reopen: [name: string]; goal: [name: string, goal: string] }>();
 const { t } = useI18n();
+const label = useLabel();
 const { hour } = useFormat();
 const changed = ref<{ name: string; at: string; former: string } | null>(null);
 const unfolded = ref(false);
@@ -57,7 +58,7 @@ const open = computed(() => props.lot?.state === "open");
   <header v-if="lot" ref="root" class="board-lothead" data-test="board-lothead" @keydown.esc="cancel">
     <div class="board-lothead__row">
       <h2 class="board-lothead__title" data-test="lot-name">{{ lot.name }}</h2>
-      <BasePill :tone="open ? 'ok' : 'neutral'" outline data-test="lot-state">{{ boardLotWord(lot.state, { t }) }}</BasePill>
+      <BasePill :tone="open ? 'ok' : 'neutral'" outline data-test="lot-state">{{ boardLotWord(lot.state, { label }) }}</BasePill>
       <span class="num board-lothead__cards" data-test="lot-count">{{ t('board.lotStrip.cards', { n: lot.cards }, lot.cards) }}</span>
       <a v-if="talks?.open" class="board-lothead__talks" href="#lot-talk" :aria-label="t('board.lotPage.toTalks')" data-test="lot-talks">
         <BoardTalkCount kind="open" :n="talks.open" />

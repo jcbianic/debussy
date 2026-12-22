@@ -37,7 +37,7 @@ export function journalOwner(l: Pick<JournalLine, "owner">): { kind: string; ref
 type Said = Pick<JournalLine, "kind" | "text"> & Partial<Pick<JournalLine, "state_label" | "label" | "owner" | "note" | "about">>;
 
 const BOARD_LOT: Record<string, MessageKey> = {
-  created: tk("shell.journal.line.boardLot.created"), goal: tk("shell.journal.line.boardLot.goal"), landed: tk("shell.journal.line.boardLot.landed"),
+  created: tk("shell.journal.line.boardLot.created"), goal: tk("shell.journal.line.boardLot.goal"), landed: tk("shell.journal.line.boardLot.landed"), abandoned: tk("shell.journal.line.boardLot.abandoned"),
   opened: tk("shell.journal.line.boardLot.opened"), removed: tk("shell.journal.line.boardLot.removed"),
 };
 

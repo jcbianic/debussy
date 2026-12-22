@@ -234,7 +234,8 @@
       "title": "Lot",
       "none": "Sans lot",
       "field": "Lot de la carte",
-      "landed": "{name} · atterri"
+      "landed": "{name} · atterri",
+      "abandoned": "{name} · abandonné"
     },
     "rename": {
       "field": "Titre de la carte",

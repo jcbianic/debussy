@@ -3,11 +3,12 @@ import type { BoardLot, BoardLotForm } from "../../utils/boardLots";
 
 const props = defineProps<{ board: string; lots: readonly BoardLot[]; busy: boolean; failure: string; to: string; talking?: string }>();
 const { t } = useI18n();
+const label = useLabel();
 const form = defineModel<BoardLotForm>("form", { required: true });
 const lot = defineModel<string>("lot", { default: "" });
 const emit = defineEmits<{ set: []; talk: [lot: string] }>();
 const adding = ref(false);
-// the open lots, and the one shown when it has landed or the board does not know it: its chip is pressed, so its cross lifts the filter
+// the open lots, and the one shown when it is put away or the board does not know it: its chip is pressed, so its cross lifts the filter
 const opened = computed(() => {
   const open = props.lots.filter((l) => l.state === "open");
   if (!lot.value || open.some((l) => l.name === lot.value)) return open;
@@ -18,7 +19,7 @@ const taken = computed(() => boardLotNamed(props.lots, form.value.name));
 const takenText = computed(() => {
   const l = taken.value;
   if (!l) return "";
-  return l.state === "open" ? t("board.lotStrip.taken", { name: l.name, cards: t("board.lotStrip.cards", { n: l.cards }, l.cards) }) : t("board.lotStrip.takenLanded", { name: l.name });
+  return l.state === "open" ? t("board.lotStrip.taken", { name: l.name, cards: t("board.lotStrip.cards", { n: l.cards }, l.cards) }) : t("board.lotStrip.takenLanded", { name: l.name, state: boardLotWord(l.state, { label }) });
 });
 const submit = () => { if (form.value.name.trim() && !taken.value) emit("set"); };
 watch(() => props.busy, (now, was) => { if (was && !now && !form.value.name) adding.value = false; });

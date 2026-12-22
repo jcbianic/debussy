@@ -316,3 +316,7 @@ test("the day is the UTC one, whatever the machine's zone", () => {
   assert.equal(journalUtcDay(Date.parse("2026-11-09T23:59:59Z")), "2026-11-09");
   assert.equal(journalUtcDay(Date.parse("2026-11-10T00:00:00Z")), "2026-11-10");
 });
+
+test("647:C9 the line of an abandoned lot says so, never « a rouvert »", () => {
+  assert.equal(journalLineText({ owner: "board:flux", kind: "lot", text: "1.9.0", note: "abandoned" }, FR_TONGUE), "a abandonné le lot 1.9.0");
+});

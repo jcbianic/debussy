@@ -234,7 +234,8 @@
       "title": "Lot",
       "none": "No lot",
       "field": "The card's lot",
-      "landed": "{name} · landed"
+      "landed": "{name} · landed",
+      "abandoned": "{name} · abandoned"
     },
     "rename": {
       "field": "Card title",

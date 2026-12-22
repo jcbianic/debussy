@@ -4,6 +4,7 @@ import type { BoardLot, BoardLotForm } from "../../utils/boardLots";
 
 defineProps<{ board: string; lots: readonly BoardLot[]; busy: boolean; failure: string }>();
 const { t } = useI18n();
+const label = useLabel();
 const form = defineModel<BoardLotForm>("form", { required: true });
 defineEmits<{ set: []; land: [name: string]; remove: [name: string] }>();
 const columns = computed<TableColumn[]>(() => [{ id: "name", label: t("board.lots.col.name") }, { id: "goal", label: t("board.lots.col.goal") }, { id: "cards", label: t("board.lots.col.cards"), align: "end" }, { id: "state", label: t("board.lots.col.state") }, { id: "actions", label: "", align: "end" }]);
@@ -22,7 +23,7 @@ watch(() => form.value.name, (n) => { if (!n) changing.value = false; });
       <template #cell-name="{ row }"><NuxtLink :to="boardLotPath(board, row.name)" class="board-lots__name" data-test="board-lot-open"><b>{{ row.name }}</b></NuxtLink></template>
       <template #cell-goal="{ row }">{{ row.goal }}</template>
       <template #cell-cards="{ row }"><span data-test="board-lot-cards">{{ row.cards }}</span></template>
-      <template #cell-state="{ row }"><span :class="row.state === 'open' ? 'board-lots__open' : 'board-lots__landed'">{{ row.state === 'open' ? t('board.lots.state.open') : t('board.lots.state.landed') }}</span></template>
+      <template #cell-state="{ row }"><span :class="row.state === 'open' ? 'board-lots__open' : 'board-lots__landed'">{{ boardLotWord(row.state, { label }) }}</span></template>
       <template #cell-actions="{ row }">
         <span v-if="row.state === 'open'" class="board-lots__actions">
           <button type="button" data-test="board-lot-goal" @click="form = boardLotForm(row); changing = true; adding = true">{{ t('board.lots.goal') }}</button>

@@ -76,3 +76,10 @@ test("598:C1 the name of each row, landed ones too, is a link to the lot's page"
   assert.deepEqual(findAll("a[data-test=board-lot-open]").map((a) => a.getAttribute("href")), ["/boards/flux/lots/1.9.0", "/boards/flux/lots/1.10.0", "/boards/flux/lots/1.8.0"]);
   assert.equal(findAll("a[data-test=board-lot-open]")[0]!.textContent!.trim(), "1.9.0");
 });
+
+test("647:C7 the configuration says « abandonné » for an abandoned lot, never « atterri »", async () => {
+  const { find } = await mount(Lots, { board: "flux", lots: [{ name: "1.7.0", goal: "", state: "abandoned", cards: 1 }], busy: false, failure: "", form: { name: "", goal: "" } });
+  const row = find("[data-test=board-lot-1\\.7\\.0]")!.textContent!;
+  assert.match(row, /abandonné/);
+  assert.doesNotMatch(row, /atterri/);
+});

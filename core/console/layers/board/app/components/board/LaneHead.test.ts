@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import LaneHead from "./LaneHead.vue";
 
-const lane = (more = {}) => ({ lot: "1.9.0", landed: false, count: 7, owed: 0, folded: false, ...more });
+const lane = (more = {}) => ({ lot: "1.9.0", state: "open", count: 7, owed: 0, folded: false, ...more });
 const lot = { name: "1.9.0", goal: "Livrer le board en couloirs", state: "open", cards: 7 };
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 
@@ -22,7 +22,7 @@ test("the lane of no lot is named so, with no goal of a lot", async () => {
 });
 
 test("a landed lot says so", async () => {
-  const { find } = await mount(LaneHead, { lane: lane({ landed: true }), lot: { ...lot, state: "landed" } });
+  const { find } = await mount(LaneHead, { lane: lane({ state: "landed" }), lot: { ...lot, state: "landed" } });
   assert.ok(find("[data-test=lane-landed]"));
   assert.equal((await mount(LaneHead, { lane: lane(), lot })).find("[data-test=lane-landed]"), null);
 });
@@ -54,4 +54,10 @@ test("637:C8 the button's name cites the lot, and aria-expanded follows the pane
   assert.ok(button.id);
   await set({ talking: true });
   assert.equal(button.getAttribute("aria-expanded"), "true");
+});
+
+test("647:C7 an abandoned lot says « abandonné », never « atterri »", async () => {
+  const { find } = await mount(LaneHead, { lane: lane({ state: "abandoned" }), lot: { ...lot, state: "abandoned" } });
+  assert.equal(text(find("[data-test=lane-landed]")), "abandonné");
+  assert.doesNotMatch(find(".lane-head")!.textContent!, /atterri/);
 });

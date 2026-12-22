@@ -8,7 +8,7 @@ export interface BoardLotForm { name: string; goal: string }
 
 /** The word of a lot's state (card 647), said here alone: a state the gateway adds and this table lacks fails the typecheck. */
 const WORDS: Record<BoardLot["state"], ReturnType<typeof tk>> = { open: tk("board.lots.state.open"), landed: tk("board.lots.state.landed"), abandoned: tk("board.lots.state.abandoned") };
-export const boardLotWord = (state: BoardLot["state"], { t }: Pick<Tongue, "t">): string => t(WORDS[state]);
+export const boardLotWord = (state: BoardLot["state"], { label }: Pick<Tongue, "label">): string => label(WORDS[state]);
 
 export const emptyBoardLot = (): BoardLotForm => ({ name: "", goal: "" });
 export const boardLotForm = (l: Pick<BoardLot, "name" | "goal">): BoardLotForm => ({ name: l.name, goal: l.goal });

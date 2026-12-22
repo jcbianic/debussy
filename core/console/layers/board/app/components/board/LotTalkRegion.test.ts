@@ -210,3 +210,11 @@ test("635:C5 a landed lot: the list is read, with neither « Nouvelle » nor clo
   assert.ok(find("[data-test=lot-talk-reopen]"));
   assert.equal(find("[data-test=lot-talk-composer]"), null);
 });
+
+test("647:C7 an abandoned lot's conversation is read, says « abandonné », never « atterri », and offers Reopen", async () => {
+  const { find } = await shown(() => talk(), [{ name: "1.9.0", goal: "", state: "abandoned", cards: 0 }]);
+  assert.equal(find("[data-test=lot-talk-composer]"), null);
+  assert.match(find("[data-test=lot-talk-landed]")!.textContent!, /Lot abandonné : conversation en lecture\./);
+  assert.doesNotMatch(find("[data-test=lot-talk]")!.textContent!, /atterri/);
+  assert.ok(find("[data-test=lot-talk-reopen]"));
+});
