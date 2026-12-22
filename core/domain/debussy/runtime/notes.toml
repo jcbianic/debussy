@@ -103,3 +103,12 @@ Le board est refusé (`split.parent`) quand le type de ses cartes mères ne pass
 
 Geste : dans `boards/<id>.toml`, élargis le chemin (`states`) du type de la mère à tous les états que parcourent les autres types, et ses `from` pour qu'un état qui lit les sous-cartes (`when = { children = "ended" }`) soit à un pas depuis chacun. Le refus nomme l'état qui manque. Vérifie avec `debussy board list` : le board se lit sans refus.
 '''
+
+[[note]]
+version = "0.3.0-nightly.8"
+title = "Le genre de journal `block` est réservé au core (carte 641)"
+text = '''
+Un board qui déclarait `[[types.journal]] id = "block"` est maintenant refusé : `block` est le genre que le core écrit quand une carte en attend une autre (`debussy card block`).
+
+Geste : dans `boards/<id>.toml`, renomme ce genre (par exemple `blocage`), et renomme-le aussi dans les `answers` et les états qui le citent. Vérifie avec `debussy board list` : le board se lit sans refus.
+'''
