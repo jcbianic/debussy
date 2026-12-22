@@ -169,3 +169,39 @@ def test_a_link_an_agent_posed_becomes_the_directors_when_he_poses_it_again(card
     assert [m.body for m in cards.sessions.get(f"card-{b}").messages if "Directeur" in m.body and m.body.startswith("Le lien ")] == [
         f"Le lien de ta carte {b} « Une carte » vers la carte {a} est désormais au Directeur : `debussy card show --id {b}`."
     ]
+
+
+def links(w, card):
+    d = w.cards.get(str(card))
+    return [(x.id, x.title, x.state, x.by_director) for x in d.blocked_by], [(x.id, x.by_director) for x in d.blocks]
+
+
+@pytest.mark.proves("641:C1")
+def test_a_card_born_with_two_blockers_lists_them_and_each_of_them_lists_it(cards):
+    a, b = new(cards), new(cards)
+    steward = Caller("session", cards.boards.tell("suivi", "Bonjour").session)
+    born = cards.cards.create(NewCard(title="Aval", board="suivi", blocked_by=[b, a, b]), steward).id
+    assert links(cards, born) == ([(a, "Une carte", "framing", False), (b, "Une carte", "framing", False)], [])
+    assert links(cards, a) == ([], [(born, False)])
+    assert links(cards, b) == ([], [(born, False)])
+    assert lines(cards, born) == [(steward.ref, f"attend la carte {b}"), (steward.ref, f"attend la carte {a}")]
+
+
+def test_a_card_the_director_creates_with_a_blocker_holds_his_link(cards):
+    a = new(cards)
+    born = cards.cards.create(NewCard(title="Aval", board="suivi", blocked_by=[a])).id
+    assert links(cards, born)[0] == [(a, "Une carte", "framing", True)]
+
+
+def test_a_refused_link_creates_no_card(cards):
+    a, far = new(cards), new(cards, "libre")
+    for board, blockers, code in (
+        ("suivi", [a, far], "OTHER_BOARD"),
+        ("suivi", [a, 99], "UNKNOWN"),
+        ("", [a], "NO_BOARD"),
+        ("suivi", [far + 1], "SELF_BLOCK"),
+    ):
+        req = NewCard(title="Aval", board=board, blocked_by=blockers)
+        assert refused(lambda req=req: cards.cards.create(req))[1] == code
+    assert [tuple(r) for r in cards.ledger.db.execute("SELECT count(*) FROM cards")] == [(2,)]
+    assert links(cards, a) == ([], [])

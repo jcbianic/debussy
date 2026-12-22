@@ -55,7 +55,9 @@ Une dépendance ne règle que le moment d'armer et ne touche jamais une carte n�
 lecture : les bloqueurs d'une entrée sont les siens plus ceux des entrées fusionnées en elle, ramenés à l'entrée qui reste. Le graphe
 résolu est sans cycle, vérifié dans la transaction à `blocked_by` comme à `merged`. Une entrée écartée sort du graphe à la lecture :
 annuler l'écart ou la fusion rétablit tout. `blocked_by` est refusé sur une entrée armée, écartée ou fusionnée. Un bloqueur en échec ne
-libère rien (la raison dit « son bloqueur a échoué »). La **frontière** (les entrées prêtes dont tous les bloqueurs sont finis) se
+libère rien (la raison dit « son bloqueur a échoué »).
+Amendement (carte 641, ADR 0124) : **D6 reste le blocage des entrées**, qui ne règle que l'armement ; une carte née a désormais le sien,
+déclaré dans Card, que Plan ne lit ni n'écrit. La **frontière** (les entrées prêtes dont tous les bloqueurs sont finis) se
 calcule, jamais ne se garde.
 
 **D7. La release (T3).** Un jalon nommé du plan, en ordre, qui contient des features ; sa date est indicative. *Prête* se calcule : chaque

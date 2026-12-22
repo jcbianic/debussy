@@ -2176,6 +2176,19 @@ def test_block_and_off_say_who_waits_for_whom(world, cli):
     assert cli("card", "block", "--id", "2").exit_code == 2
 
 
+@pytest.mark.proves("641:C1")
+def test_create_blocked_by_and_show_list_both_ends_of_the_links(world, cli):
+    world.add_board("self", "draft")
+    for title in ("Sept", "Douze"):
+        cli("card", "create", "--title", title, "--board", "self")
+    r = cli("card", "create", "--title", "Aval", "--board", "self", "--blocked-by", "1", "--blocked-by", "2")
+    assert r.exit_code == 0, r.output
+    shown = cli("card", "show", "--id", "3").output.splitlines()
+    assert "blocked by 1 « Sept » (draft), posed by the Director" in shown
+    assert "blocked by 2 « Douze » (draft), posed by the Director" in shown
+    assert "blocks 3 « Aval » (draft), posed by the Director" in cli("card", "show", "--id", "1").output.splitlines()
+
+
 def test_536_card_demand_anytime_reads_each_ask_optional_and_writes_the_note(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "Un souhait", "--board", "auto")

@@ -97,6 +97,7 @@ class NewCard(BaseModel, Born["CardView"]):
         None  # the harness, the model and the effort its handler's agent works with, for this card (ADR 0115); only a type that exposes it takes one
     )
     director: str = ""  # the login the card is born in the name of; empty: the caller's rule; a session may not fix it
+    blocked_by: list[int] = []  # the cards of its board that block it (card 641): a link refused, no card is born
 
 
 class NewRequest(BaseModel, Born["Requested"]):
@@ -1272,6 +1273,15 @@ class CardLot(View):
     state: str
 
 
+class LinkedCard(View):
+    """A card at the other end of a blocking link (card 641): where it stands, and whether the Director posed the link."""
+
+    id: int
+    title: str
+    state: str = ""
+    by_director: bool
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     handler's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -1315,6 +1325,8 @@ class CardDetail(View):
     measure: CardMeasure | None = None  # its last measure (ADR 0072); None: never measured, no row at all
     follows: list[int]
     followed_by: list[int]
+    blocked_by: list[LinkedCard]  # the cards that block it, by number
+    blocks: list[LinkedCard]  # the cards it blocks
     contract: ContractView | None = None  # what its framing promises; None: its type declares no contract, or no framing yet
     targets: list[GapView] = []
     signal: RangeSignal = RangeSignal()

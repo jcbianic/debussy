@@ -65,6 +65,7 @@ class Newborn:
     branch: tuple[str, str, str] | None = None
     state: str = ""
     warning: str = ""
+    blocked_by: Sequence[int] = ()
 
 
 def permitted(birth: Born[object], caller: Caller) -> None:
@@ -100,7 +101,8 @@ def plain(req: NewCard, caller: Caller, tuned: Tuned | None = None) -> Newborn:
         director=req.director.strip(),
         tuning=kept.model_dump_json(exclude_defaults=True) if kept else "",
     )
-    return Newborn(entry, req.type, req.ask, derived, req.files, warning=unheld(tuned) if tuned else "")
+    warning = unheld(tuned) if tuned else ""
+    return Newborn(entry, req.type, req.ask, derived, req.files, warning=warning, blocked_by=req.blocked_by)
 
 
 def unheld(tuned: Tuned) -> str:

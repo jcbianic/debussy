@@ -667,6 +667,14 @@ class CardStore:
         sql = "SELECT 1 FROM card_block WHERE card=? AND blocker=? AND by_director"
         return self._db.execute(sql, (card, blocker)).fetchone() is not None
 
+    def links(self, card: int) -> tuple[list[tuple[CardEntry, bool]], list[tuple[CardEntry, bool]]]:
+        """The cards that block `card`, and those it blocks, by number, each with whether the Director posed the link."""
+        ends = []
+        for near, far in (("card", "blocker"), ("blocker", "card")):
+            sql = f"SELECT c.*, b.by_director FROM card_block b JOIN cards c ON c.id = b.{far} WHERE b.{near}=? ORDER BY c.id"
+            ends.append([(_card(r), bool(r["by_director"])) for r in self._db.execute(sql, (card,))])
+        return ends[0], ends[1]
+
     def waits_on(self, card: int, other: int) -> bool:
         """Whether `card` waits on `other`, directly or through others: a card waits on those that block it, a parent card on its
         sub-cards. `card` waits on itself."""

@@ -180,6 +180,7 @@ from debussy.card.views import (
     GapView,
     IssueView,
     JournalLine,
+    LinkedCard,
     LinkState,
     NewCard,
     NewRequest,
@@ -1798,6 +1799,9 @@ class Cards:
         cycles = self._cycle_for(c.board) if c.board else None
         with self._lock:
             follows, followed_by = self._store.follows(c.id)
+            blocked_by, blocks = (
+                [LinkedCard(id=o.id, title=o.title, state=o.state, by_director=by) for o, by in end] for end in self._store.links(c.id)
+            )
         split = self._split_members(c)
         read = self._reading.activity(c.board, cycles, [c, *(split[1] if split else [])])
         doing = read.activity[c.id]
@@ -1823,6 +1827,8 @@ class Cards:
         return CardDetail(
             follows=follows,
             followed_by=followed_by,
+            blocked_by=blocked_by,
+            blocks=blocks,
             contract=ct.grid(
                 c.id,
                 held,
@@ -2968,6 +2974,7 @@ class Cards:
                 warning=new.warning,
                 branch=new.branch,
                 enter=new.state,
+                blocked_by=new.blocked_by,
             )
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
@@ -2985,9 +2992,10 @@ class Cards:
         warning: str = "",
         branch: tuple[str, str, str] | None = None,
         enter: str = "",
+        blocked_by: Sequence[int] = (),
     ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
-        born at the state its type is born in (another is refused); armed from an issue or a pull request, refused if it armed a card not archived. `branch`: the repository, head and base it declares at birth.
+        born at the state its type is born in (another is refused); armed from an issue or a pull request, refused if it armed a card not archived. `branch`: the repository, head and base it declares at birth; `blocked_by`: the cards that block it, each link held to `_link`.
         The journal says who created it (`text`, else its title or its routine) and its first state, then what is asked for its next
         step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. `files`: kept in its media, as Session keeps those of a message, and named on the card (ADR 0080). Its board's cycles, for the handler the caller starts once the transaction is kept."""
         cycles = None
@@ -3015,6 +3023,7 @@ class Cards:
             c = replace(c, state=enter or t.birth, type=t.id)
         at = self._clock()
         c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
+        linked = [b for b in blocked_by if self._link(c, b, caller, at)]
         if files:
             kept = [self._media.write(c.id, f.name, f.data) for f in files]
             self._store.keep_files(c.id, kept)
@@ -3027,6 +3036,9 @@ class Cards:
         if c.state:
             chosen = {"chosen": next(b.label for b in t.births if b.state == c.state)} if enter and enter != t.birth else {}
             self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state, data=chosen))
+        for other in linked:
+            data = {"card": str(other), "on": "yes"}
+            self._journals.write(Entry(d.owner(c.id), at, caller, "block", f"attend la carte {other}", state=c.state, data=data))
         if branch is not None:  # a card that takes up a pull request declares its head and base: its diff shows the pull request at birth
             self._journals.write(j.branch_declared(c.id, at, caller, *branch, c.state))
         if warning:  # what the harness of its tuning does not hold: the core says it, not the Director
