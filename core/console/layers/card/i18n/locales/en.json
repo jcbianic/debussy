@@ -761,7 +761,7 @@
       "strike": "Delete",
       "strikeSel": "Propose deleting the selection",
       "bar": "Thread {k} of {n}",
-      "toSettle": "{n} to decide",
+      "toSettle": "{n} to settle",
       "barCount": "{n} thread | {n} threads",
       "barPrev": "Previous thread",
       "barNext": "Next thread",

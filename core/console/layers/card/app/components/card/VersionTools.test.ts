@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { FRAMING } from "../../../test/fixtures.ts";
+import { FRAMING, SERVER } from "../../../test/fixtures.ts";
 import VersionTools from "./VersionTools.vue";
 
 const props = (more = {}) => ({ shelf: FRAMING, version: FRAMING.versions[1]!, card: 1, views: ["formatted", "source"], ...more });
@@ -68,4 +68,14 @@ test("627 ⓘ links no file when the page shows another than the one it was hand
   assert.equal(await linked("captures", "a.png"), null);
   assert.equal(await linked("dag", "a.toml"), null);
   assert.equal(await linked("markdown", "a.png"), null, "the viewer steps through the images by itself");
+});
+
+test("627 a server is deposited with no file: ⓘ links none", async () => {
+  const { find } = await mount(VersionTools, props({ shelf: SERVER, version: SERVER.versions[0]!, views: [] }));
+  assert.match(flat(find("[data-test=artifact-info-panel]")), /card-1/);
+  assert.ok(find("[data-test=artifact-info-panel] a") === null, "no dead link");
+});
+
+test("627 ⓘ is a square icon, the size of its neighbours", async () => {
+  assert.ok((await mount(VersionTools, props())).find("[data-test=artifact-info]")!.classList.contains("card-ico-btn"));
 });

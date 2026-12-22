@@ -18,12 +18,14 @@ const counts = (r: CardRevision) => (r.added + r.removed ? `+${r.added} −${r.r
 const hint = (id: CardTextView) => (id === "changes" && props.revision ? `${LABELS.value[id]} ${counts(props.revision)}` : LABELS.value[id]);
 const options = computed(() => props.views.map((id) => ({ id, label: LABELS.value[id], hint: hint(id), icon: ICONS[id] })));
 const made = computed(() => props.deposit ?? props.version.deposits[0]);
+// A server is deposited with no file (the route answers not found), and a prototype is opened by its own frame.
+const NO_RAW_FILE = ["server", "prototype", "link"];
 // Of several files, only the one the page's selector names is sure to be the one shown: a whole form draws them all, or its last, and the images have their own steps.
 const file = computed(() => {
   const only = props.version.deposits.length === 1;
   const picked = !!props.deposit && !CARD_WHOLE_FORMS.includes(props.shelf.form) && !cardArtifactIsImage(props.deposit);
   const d = only ? props.version.deposits[0] : picked ? props.deposit : undefined;
-  return d && !d.pruned && props.shelf.form !== "prototype" ? d : undefined;
+  return d && !d.pruned && !NO_RAW_FILE.includes(props.shelf.form) ? d : undefined;
 });
 const commit = computed(() => (props.version.commit || made.value?.commit || "").slice(0, 7));
 const gestures = computed(() => shown.value === "formatted" && cardLineCommentable(props.shelf.form) && (props.deposit ? [props.deposit] : props.version.deposits).some((d) => !d.pruned && cardArtifactIsMarkdown(d)));
@@ -41,7 +43,7 @@ const gestures = computed(() => shown.value === "formatted" && cardLineCommentab
     </template>
   </BaseSegmented>
   <UPopover :content="{ side: 'bottom', align: 'end' }">
-    <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-info" class="ico-btn" :aria-label="t('card.versions.info')" :title="t('card.versions.info')" data-test="artifact-info" />
+    <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-info" class="card-ico-btn" :aria-label="t('card.versions.info')" :title="t('card.versions.info')" data-test="artifact-info" />
     <template #content>
       <dl class="card-info" data-test="artifact-info-panel">
         <template v-if="made">

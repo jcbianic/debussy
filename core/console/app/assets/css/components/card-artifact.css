@@ -141,7 +141,7 @@
 .source__head { border-radius: var(--sk-radius) var(--sk-radius) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
 .source__name { color: var(--sk-ink); font-size: 12px; font-weight: 600; }
 .source__hint { margin-left: auto; color: var(--sk-ink3); font-size: 12px; }
-/* The Formatted view is a sheet to read, not a file in review: no frame, a quiet line for the head (the name in the interface's face), the same sheet as a
+/* The Formatted view is a sheet to read, not a file in review: no frame, no head, the same sheet as a
    note's page (`.card-doc--md.md--page`). Its right padding is the room of the ✓ ✗ 💬 of an item, which sit beside the column and take none of it. The Source and
    Changes views keep their frame. */
 .source[data-view="formatted"] { container-type: inline-size; padding: 24px 28px 28px; border: 0; border-radius: 0; background: none; }
@@ -307,7 +307,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__table--md .source__row[data-pulse] { animation: source-pulse-trait 1.2s ease-out 1; }
 @keyframes source-pulse-trait { from { box-shadow: -11px 0 0 0 var(--sk-float), -20px 0 0 0 var(--sk-accent); } }
 /* The numbers of the pending items (before the text in the Formatted view): floated into the left margin, net width nil, so that they take no line and shorten none. */
-/* A pending item in the margin: its badge takes the tints of `.source__tag` (not its class: in the Formatted view that one floats at -32px); the one lit, with its passage, is ringed. */
+/* A pending item in the margin: its badge takes the tints of `.source__tag` (not its class: in the Formatted view that one floats at -27px); the one lit, with its passage, is ringed. */
 .card-thread__n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-tint-on); font: 600 11px/1 var(--sk-font-ui); }
 .card-thread__n[data-kind="conform"] { background: var(--sk-ok); }
 .card-thread__n[data-kind="adjust"] { background: var(--sk-bad); }

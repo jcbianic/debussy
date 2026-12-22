@@ -8050,6 +8050,47 @@ test("462:C7 462:C8 an annotated passage carries a rule in the margin, one colou
 
 const LONG_PLAN = `# Cadrage\n\nUn paragraphe de plan, assez long pour qu'on en choisisse le milieu.\n\n${Array.from({ length: 14 }, (_, i) => `- puce numéro ${i + 1} du plan à annoter`).join("\n")}\n`;
 
+test("627 the row of versions never runs out, at any width, with an older version, its verdict and the counts of Changements", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD.replace('[[states]]', '[[types.decisions]]\nid = "verdict"\nlabel = "Verdict de cadrage"\non = ["framing"]\noptions = [{ id = "revise", label = "Réviser", green = true }]\n[[states]]') + '[[states]]\nid = "framed"\nlabel = "Cadrée"\nwhen = { decision = "verdict" }\n[[states]]\nid = "after"\nlabel = "Ensuite"\n');
+  for (let i = 0; i < 100 && !(await (await gateway(`/boards/notes`)).text()).includes("Verdict de cadrage"); i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une rangée pleine", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  const deposit = (lines) => {
+    writeFileSync(path, `# Cadrage\n\n${lines.join("\n\n")}\n`);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  };
+  const said = (word, n) => Array.from({ length: n }, (_, i) => `${word} ${i + 1}.`);
+  deposit(said("Ancien", 45));
+  deposit(said("Nouveau", 120));
+  const seen = String(JSON.parse(debussy("card", "show", "--id", String(id), "--json").stdout).seen);
+  const decided = debussy("card", "decide", "--id", String(id), "--seen", seen, "--decision", "verdict", "--option", "revise");
+  assert.equal(decided.status, 0, decided.stderr);
+  deposit(said("Dernier", 3));
+  await page.setViewportSize({ width: 1600, height: 900 });
+  try {
+    await page.goto(`${BASE}/boards/notes/cards/${id}?vue=framing&v=2`);
+    await hydrated();
+    for (const sel of ["artifact-older", "artifact-decision", "artifact-views"]) await page.locator(`.card-version-line [data-test=${sel}]`).waitFor();
+    assert.match(await page.locator(".card-version-line [data-test=artifact-views]").textContent(), /\+\d{2,}.*−\d{2}/);
+    const out = await page.evaluate(async () => {
+      const line = document.querySelector(".card-version-line");
+      const over = [];
+      for (let width = 340; width <= 900; width += 1) {
+        line.style.width = `${width}px`;
+        await new Promise((r) => requestAnimationFrame(r));
+        const right = line.getBoundingClientRect().right;
+        const by = Math.max(...[...line.querySelectorAll("button, a, .pill, .card-version-old")].filter((e) => !e.closest(".card-version-row") && e.getBoundingClientRect().width > 1).map((e) => e.getBoundingClientRect().right - right));
+        if (by > 1) over.push([width, Math.round(by)]);
+      }
+      line.style.width = "";
+      return over;
+    });
+    assert.deepEqual(out, [], `[row width, px out]: ${JSON.stringify(out)}`);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
 test("627 one surface under the text of a markdown, its threads with one border, and nothing running out, from 390 to 1676 px, in the card's tab and on the artifact's page", EACH, async () => {
   writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
   for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));

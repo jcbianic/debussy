@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Its header is one line (`head="line"`); the title stays in the h1 for the page's name, out of sight. It alone reads (useCardArtifactPage); ArtifactPage presents.
+// Its header is one line (`head="line"`); the title stays in the h1 for the page's name, out of sight in focus, shown when the page is unfolded. It alone reads (useCardArtifactPage); ArtifactPage presents.
 definePageMeta({ wide: true, crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_ARTIFACT_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
