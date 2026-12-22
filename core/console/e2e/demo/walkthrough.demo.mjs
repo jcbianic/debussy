@@ -73,6 +73,8 @@ const RETRY_WORK = `def delays():\n${LONG("delay")}`;
 const TEST_WORK = `def test_pr_state():\n${LONG("expected")}`;
 
 const F = "```";
+// The loaded step (card 624): twelve pieces in two files, each with a legend long enough for the list to outgrow its half of the panel.
+const PIECES = ["git/retry.py", "tests/test_github.py"].flatMap((path) => [3, 11, 19, 27, 35, 43].map((line) => `${F}diff ${path}:${line} : la valeur de la ligne ${line}, à comparer avec ce que la reprise attend avant d'abandonner\n${F}`)).join("\n\n");
 const VISIT = `# Lire l'état d'une PR sans bloquer la passerelle
 
 Deux changements pour que la console cesse d'attendre GitHub : l'appel devient asynchrone, et la carte ne tient plus son verrou pendant qu'elle l'attend.
@@ -105,6 +107,12 @@ ${F}python git/github.py:1-3
 import asyncio
 ${F}
 
+## La reprise et ses essais, ligne à ligne
+
+Les délais de reprise et les valeurs attendues se lisent un à un : douze morceaux dans deux fichiers.
+
+${PIECES}
+
 ## La carte lit GitHub hors verrou
 
 Une lecture qui touche le réseau se fait verrou relâché. Avant, \`Cards.trace\` tenait le verrou de la brique pendant l'appel : une écriture sur une autre carte attendait jusqu'à 3 s.
@@ -132,6 +140,45 @@ async function until(what, ask) {
 const current = (page, id) => page.waitForFunction((want) => [...document.querySelectorAll("[aria-current=location]")].map((e) => e.id).join() === want, id, { timeout: 5000 });
 const underTheBar = (page, id) => page.waitForFunction((anchor) => Math.abs(document.getElementById(anchor).getBoundingClientRect().top - document.querySelector(".card-walk__bar").getBoundingClientRect().bottom) < 2, id, { timeout: 5000 });
 
+// The anchor read and « Valider l'étape » stay on screen, in the zone that scrolls: the list, or the whole story in a panel too low.
+const inSight = (page, zone) => page.waitForFunction((zone) => {
+  const on = document.querySelector("#etape-2 [aria-current=location]"), box = document.querySelector(`#etape-2 ${zone}`);
+  const a = on.getBoundingClientRect(), b = box.getBoundingClientRect();
+  return box.scrollTop > 0 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+}, zone, { timeout: 5000 });
+
+async function readTheLoadedStep(page) {
+  const walkTo = async (from, to) => {
+    for (let j = from; j <= to; j++) {
+      await page.keyboard.press("Shift+J");
+      await current(page, `etape-2-lien-${j}`);
+    }
+    await inSight(page, ".card-walk__files");
+  };
+  // Amid the step: the story holds under the bar, and the list alone has scrolled.
+  await walkTo(2, 8);
+  const bar = await page.locator(".card-walk__bar").boundingBox();
+  const story = await page.locator("#etape-2 [data-test=walk-story]").boundingBox();
+  assert.ok(Math.abs(story.y - (bar.y + bar.height + 12)) < 2, `the why stays (story ${story.y}, bar ${bar.y + bar.height})`);
+  assert.equal(await page.locator("#etape-2 .card-walk__files").getAttribute("data-fade"), "both", "it goes on above and below");
+  await demoShot(page, {
+    key: "walkthrough-loaded",
+    description: "Une étape chargée : douze morceaux dans deux fichiers, au huitième",
+    expect: "Le pourquoi reste en haut ; la liste a défilé seule jusqu'au morceau allumé, fondue en haut et en bas ; « Valider l'étape » est à l'écran.",
+  });
+  // At its last anchor the step ends and takes its story along: the anchor read and « Valider » are still there.
+  await walkTo(9, 12);
+  const seen = await page.locator("#etape-2 [data-test=walk-seen]").boundingBox();
+  assert.ok(seen.y + seen.height <= page.viewportSize().height, `« Valider l'étape » stays on screen (${seen.y})`);
+  // A panel too low (under 520px; the card keeps its panel from a window of 700px): the whole story scrolls, as before.
+  await page.setViewportSize({ width: 1400, height: 700 });
+  assert.ok(await page.locator(".card-panel").evaluate((el) => el.clientHeight < 520), "the panel is under the threshold");
+  await page.keyboard.press("Shift+K");
+  await current(page, "etape-2-lien-11");
+  await inSight(page, "[data-test=walk-story]");
+  await page.setViewportSize({ width: 1400, height: 900 });
+}
+
 async function walkThePieces(page) {
   await page.locator("#etape-1-lien-3").click();
   await underTheBar(page, "etape-1-ancre-3");
@@ -150,15 +197,18 @@ async function walkThePieces(page) {
   await current(page, "etape-1-lien-4");
   await page.keyboard.press("ArrowRight");
   await current(page, "etape-2-lien-1");
+  if (await page.locator("[data-test=walk-said]").count()) await readTheLoadedStep(page);
+  await page.keyboard.press("ArrowRight");
+  await current(page, "etape-3-lien-1");
   await page.keyboard.press("Shift+J");
-  await current(page, "etape-2-lien-2");
+  await current(page, "etape-3-lien-2");
   // By the wheel, to the bottom of the page: the last piece is the one lit.
   await page.locator(".card-walk__bar").hover();
   await page.mouse.wheel(0, -20_000);
   await current(page, "etape-1-lien-1");
   await page.locator("[data-test=walk-diffs]").first().hover();
   await page.mouse.wheel(0, 20_000);
-  await current(page, "etape-2-lien-2");
+  await current(page, "etape-3-lien-2");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await page.locator("#etape-1-ancre-5 [data-test=walk-row]").first().waitFor();
@@ -238,7 +288,7 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
   const bar = await page.locator(".card-walk__bar").boundingBox();
   const story = await page.locator("[data-test=walk-story]").first().boundingBox();
   assert.ok(Math.abs(story.y - (bar.y + bar.height + 12)) < 2, `the story sticks under the bar (story ${story.y}, bar ${bar.y + bar.height})`);
-  assert.match(await page.locator("[data-test=walk-bar-rank]").innerText(), /1\s*\/\s*2/, "still the first step");
+  assert.match(await page.locator("[data-test=walk-bar-rank]").innerText(), /1\s*\/\s*3/, "still the first step");
   await demoShot(page, {
     key: "walkthrough-sticky",
     description: "La visite au troisième fichier de l'étape 1, l'explication collée à gauche",
@@ -258,6 +308,7 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
   await page.goto(address);
   await page.locator("[data-test=walk-step]").first().waitFor();
   await hydrated();
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.locator("[data-test=walk-outdated]").first().waitFor();
   assert.match(await page.locator("[data-test=walk-why]", { hasText: "verrou relâché" }).first().innerText(), /verrou relâché/);

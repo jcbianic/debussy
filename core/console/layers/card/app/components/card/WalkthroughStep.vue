@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// `reading` is the anchor read; the list names each anchor of a file that has several. The story is above the diff under the container's width. « Valider l'étape » is a button, not an input: a click on an input would take the keys `v`, ← and →. An outdated step keeps all of it but the rows of the anchors that moved, which are a notice. Presents only. `v-memo`: the slot forwarded to the anchors would otherwise draw them all again at each anchor read.
+// `reading` is the anchor read; the list names each anchor of a file that has several. The story is above the diff under the container's width; beside it, its why and its list scroll each in its zone (`trackCardWalkStory`). « Valider l'étape » is a button, not an input: a click on an input would take the keys `v`, ← and →. An outdated step keeps all of it but the rows of the anchors that moved, which are a notice. Presents only. `v-memo`: the slot forwarded to the anchors would otherwise draw them all again at each anchor read.
 import type { CardWalkStep } from "../../utils/cardWalkthrough";
 import type { CardReviewComment } from "../../utils/cards";
 
@@ -8,6 +8,8 @@ const tongue = useTongue();
 const route = useRoute();
 const props = defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; reading?: number; flash?: number; marking?: boolean; queue?: readonly CardReviewComment[] }>();
 const hover = ref<readonly number[]>([]);   // the anchors lit
+const story = ref<HTMLElement>();
+trackCardWalkStory(() => story.value, () => props.reading);
 const rankOf = (j: number, step: CardWalkStep) => step.files.find((f) => f.anchors.includes(j))!.rank;
 const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number]; mark: [on: boolean]; next: []; go: [anchor: number]; list: [anchor: number]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
 // One array an anchor, kept while no band opens: a new one at each render would draw every anchor again at each anchor read.
@@ -21,7 +23,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
 
 <template>
   <article :id="cardWalkStepId(at)" class="card-walk__step" :data-outdated="step.outdated || undefined" data-test="walk-step">
-    <div class="card-walk__story" data-test="walk-story">
+    <div ref="story" class="card-walk__story" data-test="walk-story">
       <header class="card-walk__head">
         <span class="num" data-test="walk-step-rank">{{ t("card.walkthrough.rank", { at: pad(at + 1), of: pad(of) }) }}</span>
         <h3 data-test="walk-step-title">{{ step.title }}</h3>
@@ -29,11 +31,13 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
         <BasePill v-if="step.outdated" tone="warn" data-test="walk-outdated">{{ t("card.walkthrough.outdated") }}</BasePill>
         <BasePill v-if="step.validated" tone="ok" data-test="walk-validated">{{ t("card.walkthrough.validated") }}</BasePill>
       </header>
-      <div class="card-walk__why" data-test="walk-why"><BaseMarkdown :text="step.why" /><slot name="ask" on="why" /></div>
-      <aside v-if="step.attention" class="card-walk__heed" data-test="walk-attention">
-        <UIcon name="i-lucide-triangle-alert" aria-hidden="true" />
-        <div><b>{{ t("card.walkthrough.attention") }}</b><BaseMarkdown :text="step.attention" /></div>
-      </aside>
+      <div class="card-walk__said" data-test="walk-said">
+        <div class="card-walk__why" data-test="walk-why"><BaseMarkdown :text="step.why" /><slot name="ask" on="why" /></div>
+        <aside v-if="step.attention" class="card-walk__heed" data-test="walk-attention">
+          <UIcon name="i-lucide-triangle-alert" aria-hidden="true" />
+          <div><b>{{ t("card.walkthrough.attention") }}</b><BaseMarkdown :text="step.attention" /></div>
+        </aside>
+      </div>
       <ol v-if="step.files.length" class="card-walk__files" :aria-label="t('card.walkthrough.anchors')">
         <li v-for="f in step.files" :key="f.path" :data-reading="f.anchors.includes(reading!) || undefined" :data-linked="f.anchors.some((j) => hover.includes(j)) || undefined" data-test="walk-file" @mouseenter="hover = f.anchors" @mouseleave="hover = []">
           <NuxtLink :id="f.anchors.length === 1 ? cardWalkLinkId(at, f.anchors[0]!) : undefined" :to="address(at, f.anchors[0]!)" :aria-current="f.anchors.length === 1 && reading === f.anchors[0] ? 'location' : undefined" replace @click.prevent="emit('go', f.anchors[0]!)">
