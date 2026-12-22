@@ -1220,9 +1220,9 @@ def reunited(
     told: Mapping[int, tuple[str, ...]],
     aside: Iterable[int],
 ) -> list[Summons]:
-    """What each parent card alive is told, once, when a gate that reads its sub-cards opens (ADR 0069, D7 bis): to its handler, the data
-    and where to read it, no verdict. `mothers`: each with the gates open now that read them (`CycleRules.reunion`: state, label, what
-    it asks); one message per mother names them all, keyed by (`state_at`, the states sorted), so a gate that shuts and opens again in the
+    """What each parent or blocked card alive is told, once, when a gate that reads its linked cards opens (ADR 0069, D7 bis; card 641): to
+    its handler, the data and where to read it, no verdict. `mothers`: each with the gates open now that read them (`CycleRules.reunion`:
+    state, label, what it asks); one message per card names them all, keyed by (`state_at`, the states sorted), so a gate that shuts and opens again in the
     same entry tells nothing again; `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
     once it resumes)."""
     away = set(aside)
@@ -1231,6 +1231,7 @@ def reunited(
         if not gates or mother.id in away:
             continue
         ordered = sorted(gates)
+        # a blocker reopened, then back, keeps the key: the gate stays right, the card is not woken twice (accepted limit, card 641)
         key = (mother.state_at, *(g[0] for g in ordered))
         if told.get(mother.id) == key:
             continue
@@ -1243,6 +1244,22 @@ def reunited(
         )
         out.append(Summons(mother, text, Proof("children", key)))
     return out
+
+
+def arrived_since(own: Iterable[Entry], theirs: Iterable[Sequence[Entry]], lifts: Callable[[str], bool]) -> bool:
+    """Whether the cards that block a card opened its gate (card 641): one of them arrived after the card's last own line, `own`. `theirs`:
+    the `state` lines of each, in order; it arrived at the first of the last run of states that `lifts`. So a Go given, or a link taken off,
+    once they had arrived tells nothing."""
+    last = max((e.id or 0 for e in own), default=0)
+    for lines in theirs:
+        arrived = 0
+        for e in reversed(lines):
+            if not lifts(e.text):
+                break
+            arrived = e.id or 0
+        if arrived > last:
+            return True
+    return False
 
 
 def owed_key(c: CardEntry, pieces: Sequence[tuple[str, str, int]]) -> tuple[str, ...]:
