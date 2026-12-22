@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { PlacedCard, CardColumn } from "../../../../app/utils/tile.ts";
 import { cardColumnPlace, cardColumnShown, cardColumnSuite } from "./cardColumn.ts";
 
-const placed = (id: number): PlacedCard => ({ card: { id, title: `Carte ${id}`, state: "s", board: "flux" }, unblocks: [] as PlacedCard["unblocks"] } as PlacedCard);
+const placed = (id: number): PlacedCard => ({ card: { id, title: `Carte ${id}`, state: "s", board: "flux" }, activity: {}, blockers: [] as PlacedCard["blockers"], unblocks: [] as PlacedCard["unblocks"] } as PlacedCard);
 const state = (id: string, ids: number[]) => ({ state: id, label: id, start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: ids.map(placed) });
 const col = (id: string, label: string, states: ReturnType<typeof state>[]): CardColumn => ({ id, label, count: 0, groups: [], drain: false, states } as CardColumn);
 const read = (columns: CardColumn[]) => ({ board: "flux", columns, splits: [] });

@@ -754,6 +754,8 @@ test("641:C9 a folded card that waits says by a lock the first card it waits for
   const sign = find("[data-test=board-card-signals] [data-test=board-card-waits]")!;
   assert.equal(text(sign), "9 +1");
   assert.equal(sign.getAttribute("title"), "Attend 9 (Cadrage), 10 (Plan)");
+  const lost = await mount(CardTile, props(placed({ word: "idle" }, { blockers: [waited(9, "Fermée", "failed")] }), { folded: true }));
+  assert.ok(lost.find('[data-test=board-card-signals] [aria-label="À l\'arrêt"]'), "it keeps its own state beside the lock");
 });
 
 test("641:C9 a card that awaits its verdict says what it frees, dashed with a lock for a card that waits for another too", async () => {
