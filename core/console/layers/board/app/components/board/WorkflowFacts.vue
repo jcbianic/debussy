@@ -33,7 +33,7 @@ const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-
             <li class="gate-list__by" data-test="board-gate-hand"><UIcon :name="HAND[g.hand].icon" class="icon-s" />{{ g.hand === 'director' ? t('board.flowFacts.gate.by.director') : g.hand === 'handler' ? t('board.flowFacts.gate.by.handler') : g.hand === 'blockers' ? t('board.flowFacts.gate.by.blockers') : t('board.flowFacts.gate.by.children') }}</li>
             <li v-for="(r, i) in g.rows" :key="`${g.hand}${i}`" :data-k="r.kind" :data-same="r.same ? '' : undefined" data-test="board-gate-row">
               <span v-if="r.kind === 'decision'" class="dir" :data-same="r.same ? '' : undefined"><BasePersonaFace :voice="director" size="m" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
-              <span v-else class="gdisc" :data-k="r.kind"><UIcon :name="r.kind === 'children' ? 'i-lucide-layers' : r.kind === 'blockers' ? 'i-lucide-lock' : r.kind === 'tested' ? 'i-lucide-check-check' : (FLOW_FORM_ICONS[r.form] ?? FLOW_FORM_ICONS.file)" /></span>
+              <span v-else class="gdisc" :data-k="r.kind"><UIcon :name="r.kind === 'children' ? 'i-lucide-layers' : r.kind === 'blockers' ? 'i-lucide-lock' : r.kind === 'tested' ? 'i-lucide-check-check' : (FLOW_FORM_ICONS[r.form] ?? FLOW_FORM_ICONS.file!)" /></span>
               <span>
                 <b v-if="r.kind === 'decision'">{{ t('board.flowFacts.gate.decision', { label: r.label, option: r.option }) }}</b>
                 <b v-else-if="r.kind === 'demand'">{{ t('board.flowFacts.gate.demand', { label: r.label }) }}</b>
@@ -58,7 +58,7 @@ const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-
           <template v-if="made.length">
             <ul class="gate-list">
               <li v-for="p in made" :key="p.id" data-test="board-made-row">
-                <span class="gdisc"><UIcon :name="FLOW_FORM_ICONS[p.form] ?? FLOW_FORM_ICONS.file" /></span>
+                <span class="gdisc"><UIcon :name="FLOW_FORM_ICONS[p.form] ?? FLOW_FORM_ICONS.file!" /></span>
                 <span><b>{{ p.label }}</b><code>{{ p.id }}</code></span>
               </li>
             </ul>
