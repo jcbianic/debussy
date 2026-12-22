@@ -42,8 +42,8 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
       </BaseMeta>
     </template>
     <template #actions>
-      <CardAwaiting :count="awaitingCount" :next="awaitingNext" />
       <CardWaitPill :blockers="data.blocked_by" @open="asideShow(aside, 'card-rail-dependencies')" />
+      <CardAwaiting :count="awaitingCount" :next="awaitingNext" />
       <CardState :state="data.card.state" :since="inState || undefined" />
       <BasePill v-if="data.since" outline class="card-head__since" data-test="card-since">{{ t("card.page.since", { time: inState }) }}</BasePill>
       <CardFeedbackRegion :card="id" />
