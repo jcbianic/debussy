@@ -200,7 +200,9 @@ def _waited(part: _Part, facts: Facts) -> list[WaitedCard]:
     return found
 
 
-def _linked(cycles: Cycles, read: _ActivityRead, o: CardEntry, by_director: bool, *, arrived: bool, still: Sequence[int]) -> LinkedCard:
+def _linked(
+    cycles: Cycles, read: _ActivityRead, o: CardEntry, by_director: bool, *, arrived: bool, still: Sequence[int] = (), waited: bool = False
+) -> LinkedCard:
     """The card `o` at the other end of a link, as a card's page says it."""
     tone: Literal["director", "working", "blocked", "failed", "arrived"] = "working"
     a = read.activity[o.id]
@@ -221,6 +223,7 @@ def _linked(cycles: Cycles, read: _ActivityRead, o: CardEntry, by_director: bool
         archived=o.archived_at is not None,
         tone=tone,
         still=list(still),
+        waited=waited,
         by_director=by_director,
     )
 
@@ -1045,7 +1048,8 @@ class Reading:
         if cycles is None:
             return [], []
         here = set(cycles.cards.arrived(facts))
-        upstream = [_linked(cycles, read, o, by, arrived=o.id in here, still=()) for o, by in ends[0]]
+        held = set() if cycles.cards.outcome(c.state) else {b.number for b in cycles.cards.waits(facts)}
+        upstream = [_linked(cycles, read, o, by, arrived=o.id in here, waited=o.id in held) for o, by in ends[0]]
         with self._lock:
             theirs = self._store.blockers_of(o.id for o, _ in ends[1]) if ends[1] else {}
         downstream = []

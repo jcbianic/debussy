@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import WaitPill from "./WaitPill.vue";
 
-const up = (id: number, tone: string, label = "À valider") => ({ id, title: "t", state: "validation", label, archived: false, tone, still: [], by_director: false });
+const up = (id: number, tone: string, label = "À valider") => ({ id, title: "t", state: "validation", label, archived: false, tone, still: [], waited: tone !== "arrived", by_director: false });
 
 test("641:C9 the header names the first card still waited for and how many more, and asks for the panel", async () => {
   let asked = 0;

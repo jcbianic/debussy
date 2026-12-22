@@ -207,3 +207,16 @@ def test_a_board_that_waits_for_nothing_calls_arrived_only_what_reached_a_succes
     card = world.cards.create(NewCard(title="x", board="libre", blocked_by=[a, b])).id
     world.cards.set(str(b), Change.to_state("done"), DIRECTOR)
     assert [(o.id, o.tone) for o in world.cards.get(str(card)).blocked_by] == [(a, "working"), (b, "arrived")]
+
+
+@pytest.mark.proves("641:C9")
+def test_a_card_s_page_says_it_waits_for_a_linked_card_only_while_its_path_holds_it(cards):
+    a = new(cards)
+    late = new(cards, a)
+
+    def waited():
+        return [o.id for o in cards.cards.get(str(late)).blocked_by if o.waited]
+
+    assert waited() == [a]
+    move(cards, late, "closed")
+    assert waited() == []

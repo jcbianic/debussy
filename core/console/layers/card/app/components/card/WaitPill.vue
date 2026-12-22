@@ -5,7 +5,7 @@ import type { CardDetail } from "../../utils/cards";
 const props = defineProps<{ blockers: CardDetail["blocked_by"] }>();
 defineEmits<{ open: [] }>();
 const { t } = useI18n();
-const waited = computed(() => props.blockers.filter((c) => c.tone !== "arrived"));
+const waited = computed(() => props.blockers.filter((c) => c.waited));
 const said = computed(() => t("card.deps.waitsFor", { cards: waited.value.map((c) => `${c.id} (${c.archived ? t("card.deps.archived") : c.label})`).join(", ") }));
 </script>
 

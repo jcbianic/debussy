@@ -8,7 +8,7 @@ import DependenciesRegion from "./DependenciesRegion.vue";
 startEach(import.meta.url);
 
 type Linked = ReturnType<typeof detail>["blocked_by"][number];
-const linked = (id: number, more: Partial<Linked> = {}): Linked => ({ id, title: `Carte ${id}`, state: "validation", label: "À valider", archived: false, tone: "director", still: [], by_director: false, ...more });
+const linked = (id: number, more: Partial<Linked> = {}): Linked => ({ id, title: `Carte ${id}`, state: "validation", label: "À valider", archived: false, tone: "director", still: [], waited: true, by_director: false, ...more });
 const links = () => detail({
   blocked_by: [linked(609), linked(605, { tone: "arrived", label: "Intégrée" })],
   blocks: [linked(621, { tone: "blocked", label: "Cadrage", still: [610] })],

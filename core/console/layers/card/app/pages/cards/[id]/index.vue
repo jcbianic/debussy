@@ -93,7 +93,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
         @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand" @open="setTab" @decide="band.unfold" @talk="talk" @relieve="relieving.relieve"
       >
         <template #dependencies>
-          <BaseFold v-if="data.blocked_by.length || data.blocks.length" name="card-rail-dependencies" :title="t('card.deps.title')" icon="i-lucide-link" :count="data.blocked_by.filter((c) => c.tone !== 'arrived').length || undefined" :count-title="t('card.deps.openCount')">
+          <BaseFold v-if="data.blocked_by.length || data.blocks.length" name="card-rail-dependencies" :title="t('card.deps.title')" icon="i-lucide-link" :count="data.blocked_by.filter((c) => c.waited).length || undefined" :count-title="t('card.deps.openCount')">
             <CardDependenciesRegion :card="id" />
           </BaseFold>
         </template>

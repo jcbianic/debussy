@@ -1276,7 +1276,7 @@ class CardLot(View):
 class LinkedCard(View):
     """A card at the other end of a blocking link (card 641): where it stands (`label`: what a person reads of its `state`), and whether
     the Director posed the link. `tone`: `arrived` (waited for no more), else as `WaitedCard.tone`; `still`: of a card blocked, the
-    cards it waits for but this one."""
+    cards it waits for but this one. `waited`: of a card that blocks, whether this one is held for it (none once at an end)."""
 
     id: int
     title: str
@@ -1285,6 +1285,7 @@ class LinkedCard(View):
     archived: bool = False
     tone: Literal["director", "working", "blocked", "failed", "arrived"] = "working"
     still: list[int] = []
+    waited: bool = False
     by_director: bool
 
 
