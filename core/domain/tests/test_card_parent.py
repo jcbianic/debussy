@@ -351,7 +351,9 @@ def test_the_parent_card_is_told_of_a_sub_card_born_unless_it_is_its_author(card
     assert not heard(cards, mother)
     child = born(cards, mother)
     show = f"`debussy card show --id {mother}`."
-    assert heard(cards, mother) == [f"La carte {child} « Une fille » est désormais une sous-carte de ta carte {mother} « Une carte » : {show}"]
+    assert heard(cards, mother) == [
+        f"La carte {child} « Une fille » est désormais une sous-carte de ta carte {mother} « Une carte » : {show}"
+    ]
     assert not any("désormais" in m for m in heard(cards, child))  # its first message alone
 
 
