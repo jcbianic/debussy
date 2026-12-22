@@ -538,7 +538,7 @@ const hosted = async (more: Record<string, unknown> = {}) => {
 test("focus() puts the caret at the end of the text", async () => {
   const { api, area, done } = await hosted();
   api.focus();
-  assert.equal(document.activeElement, area);
+  assert.ok(document.activeElement === area);
   assert.equal(area.selectionStart, 10);
   assert.equal(area.selectionEnd, 10);
   done();
@@ -552,4 +552,58 @@ test("an aria-describedby given joins the hint's", async () => {
   assert.equal(ids.length, 2);
   assert.equal(document.getElementById(ids[1]!)?.getAttribute("data-test"), "composer-hint");
   done();
+});
+
+const named = (name: string) => new File(["x"], name, { type: "image/png" });
+
+test("628:C2 628:C4 a long name keeps its last 12 signs apart, and is whole in the text and the title", async () => {
+  const long = "Capture d’écran 2026-12-22 à 11.42.07.png";
+  const { findAll } = await mount(Composer, props([named(long), named(long.normalize("NFD"))]));
+  for (const chip of findAll("[data-test=chip]")) {
+    assert.equal(chip.querySelector(".composer__file-end")?.textContent, "11.42.07.png");
+    assert.equal(chip.querySelector(".composer__file-name")?.textContent, long);
+    assert.equal(chip.getAttribute("title")?.normalize("NFC"), long);
+  }
+});
+
+test("628:C3 628:C5 the cross removes its own file and leaves the others as they were; the press keeps the focus and the click stays inside", async () => {
+  const three = [named("a.png"), named("compte_rendu_atelier_pastilles_version_finale.pdf"), named("c.png")];
+  const { findAll, emitted } = await mount(Composer, props(three));
+  const cross = findAll("[data-test=chip-remove]")[1] as HTMLButtonElement;
+  assert.equal(cross.type, "button");
+  const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  cross.dispatchEvent(press);
+  assert.equal(press.defaultPrevented, true);
+  let outside = 0;
+  const count = () => { outside++; };
+  document.addEventListener("click", count);
+  cross.click();
+  document.removeEventListener("click", count);
+  assert.equal(outside, 0);
+  const [left] = emitted["update:files"]![0] as [File[]];
+  assert.equal(left.length, 2);
+  assert.equal(left[0], three[0]);
+  assert.equal(left[1], three[2]);
+  assert.equal(left[1]!.name, "c.png");
+});
+
+test("628:C3 at the keyboard, a removal hands the focus to the next cross, else the previous, else the field", async () => {
+  const [a, b, c] = [named("a.png"), named("b.png"), named("c.png")];
+  // As a v-model does: the list comes back while the event is being emitted.
+  const bound = { ...props([a, b, c]), "onUpdate:files": (left: File[]) => { void m.set({ files: left }); } };
+  const m = await mount(Composer, bound);
+  const { find, findAll } = m;
+  const removeAt = async (i: number) => {
+    const cross = findAll("[data-test=chip-remove]")[i] as HTMLElement;
+    cross.focus();
+    cross.click();
+    await new Promise((r) => setTimeout(r));
+  };
+  await removeAt(1);
+  assert.ok(document.activeElement === findAll("[data-test=chip-remove]")[1]);
+  assert.equal(document.activeElement?.getAttribute("aria-label"), "Retirer c.png");
+  await removeAt(1);
+  assert.ok(document.activeElement === findAll("[data-test=chip-remove]")[0]);
+  await removeAt(0);
+  assert.ok(document.activeElement === find("textarea"));
 });
