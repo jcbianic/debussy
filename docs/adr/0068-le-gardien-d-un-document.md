@@ -2,6 +2,8 @@
 
 **Amendé par la carte 420** : le premier message d'une session ne liste plus les chemins gardés par les autres, il renvoie à `debussy agent documents` (voir la note sous D5).
 
+**Amendé le 2026-12-22** : la consigne sur les documents vient après le brief de la naissance, plus avant (voir la seconde note sous D5).
+
 **Amendé par l'ADR 0116 (D4)** : les documents gardés vont à un module à côté, propriétaire opaque ; `converse` perd `about`.
 
 **Statut** : accepté (2026-11-17), carte 28 (volet B de la carte 24), avec le Directeur. Le cadrage (artefact 586) proposait deux modes de
@@ -36,6 +38,9 @@ system. Les documents dérivent, et deux agents se contredisent en les modifiant
    > l'équipe de l'appelant (ADR 0079 : titulaires et `recruits`), groupés par agent ; `--owner <kind>:<ref>` en choisit une autre. C'est
    > `--owner` et non `--board`, parce que la brique Agent ne nomme aucune brique au-dessus (ADR 0016). `conflict()` reste global : un
    > chemin n'a qu'un gardien dans toute l'instance. Le bloc « Documents que tu gardes » du gardien ne change pas.
+
+   > **Note (2026-12-22)** : un premier message dit d'abord qui est l'agent et ce qu'il doit faire. Son ordre est : le brief de l'agent,
+   > le brief de sa naissance, la consigne sur les documents, la ligne vers `debussy help`. Le contenu de la consigne ne change pas.
 6. **Hors de cette carte** : le refus mécanique (l'outil d'écriture, de lecture, de recherche, le shell, qui refusent un chemin gardé).
    Un `strict` n'est pas étanche tant qu'il n'est pas fait ; c'est la carte suivante, plus lourde pour `repo:` dont les fichiers sont dans
    le clone.
