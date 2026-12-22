@@ -103,7 +103,7 @@ button.card-walk__at { display: none; }
 @container card-walk (min-width: 720px) {
   @container (min-height: 520px) {
     .card-walk__story > * { flex: none; }
-    .card-walk__files { flex: 0 1 auto; max-height: 48cqh; overflow-y: auto; }
+    .card-walk__files { flex: 0 1 auto; min-height: var(--sk-walk-list-min, 0px); max-height: 48cqh; overflow-y: auto; }
     .card-walk__files > li { flex: none; }
     .card-walk__files[data-fade="end"] { mask-image: linear-gradient(var(--sk-ink) calc(100% - 28px), transparent); }
     .card-walk__files[data-fade="start"] { mask-image: linear-gradient(transparent, var(--sk-ink) 28px); }

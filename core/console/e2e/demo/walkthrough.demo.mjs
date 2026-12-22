@@ -176,6 +176,11 @@ async function readTheLoadedStep(page) {
   await page.keyboard.press("Shift+K");
   await current(page, "etape-2-lien-11");
   await inSight(page, "[data-test=walk-story]");
+  // The list keeps all its height there: the buttons stay under its last anchor, on this step and on the first.
+  for (const step of [1, 2]) {
+    const under = await page.locator(`#etape-${step}`).evaluate((el) => el.querySelector("[data-test=walk-actions]").getBoundingClientRect().top - [...el.querySelectorAll(".card-walk__files li")].at(-1).getBoundingClientRect().bottom);
+    assert.ok(under >= -1, `the buttons are clear of the anchors, step ${step} (${under} px)`);
+  }
   await page.setViewportSize({ width: 1400, height: 900 });
   // Its long title and the « Validée » pill on a panel barely tall enough for the zones: the column does not hold it all, so it scrolls, and the why keeps its lines.
   await page.keyboard.press("v");

@@ -6,7 +6,7 @@ export function trackCardWalkStory(story: () => HTMLElement | null | undefined, 
   const fit = () => {
     const el = list();
     if (!el) return;
-    el.style.minHeight = `${Math.min(el.scrollHeight, 120)}px`;
+    el.style.setProperty("--sk-walk-list-min", `${Math.min(el.scrollHeight, 120)}px`);   // read by the sheet where the list scrolls, only there
     const edges = scrollEdges({ scrollLeft: el.scrollTop, clientWidth: el.clientHeight, scrollWidth: el.scrollHeight });   // the same measure, vertically
     if (edges) el.dataset.fade = edges; else delete el.dataset.fade;
   };

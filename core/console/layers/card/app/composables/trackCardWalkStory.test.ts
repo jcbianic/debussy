@@ -73,10 +73,12 @@ test("624 the list says where it goes on: below, above, both", async () => {
 test("624 the list keeps a useful height as it gives way, no more than what it holds", async () => {
   const { list, read } = await story(true);
   await read(0);
-  assert.equal(list.style.minHeight, "120px");
+  const min = () => list.style.getPropertyValue("--sk-walk-list-min");
+  assert.equal(min(), "120px");
+  assert.equal(list.style.minHeight, "", "the sheet alone says where it applies");
   sized(list, 40, 40);
   await read(1);
-  assert.equal(list.style.minHeight, "40px");
+  assert.equal(min(), "40px");
 });
 
 test("624 back at the step's first anchor, a scrolled column returns to the why and the point of attention", async () => {

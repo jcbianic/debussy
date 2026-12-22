@@ -108,6 +108,8 @@ test("624 a loaded step: the list alone gives way, bounded and scrolling, in two
   assert.doesNotMatch(tall!, /overflow(-y)?:\s*hidden/, "what does not fit is scrolled to, never cut");
   assert.match(tall!, /\.card-walk__story > \*\s*\{\s*flex:\s*none/, "the why and the point of attention never shrink");
   assert.match(tall!, /\.card-walk__files\s*\{[^}]*flex:\s*0 1 auto;[^}]*max-height:\s*48cqh;[^}]*overflow-y:\s*auto/, "the list gives way first");
+  assert.match(tall!, /\.card-walk__files\s*\{[^}]*min-height:\s*var\(--sk-walk-list-min,\s*0px\)/);
+  assert.equal(css.match(/--sk-walk-list-min/g)!.length, 1, "no minimum where the list does not scroll: it would spill over the buttons");
   assert.equal(css.match(/48cqh/g)!.length, 1, "nowhere else");
   for (const fade of ["start", "end", "both"]) assert.match(tall!, new RegExp(`\\[data-fade="${fade}"\\]\\s*\\{\\s*mask-image`));
 });
