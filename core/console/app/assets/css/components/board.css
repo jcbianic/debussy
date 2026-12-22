@@ -1206,7 +1206,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .lot-talk .conversation__start .empty { margin: 0; }
 .lot-talk .runnav { margin-bottom: 4px; }
 .lot-talk .runnav__bar { padding: 0; border: 0; background: none; box-shadow: none; }
-.lot-talk .runnav:has(.runnav__step:first-child:disabled):has(.runnav__step:last-child:disabled) { display: none; }   /* one run: nothing to walk */
+.lot-talk .runnav:has(.runnav__step:first-child:disabled):has(.runnav__step:nth-child(3):disabled) { display: none; }   /* one run: nothing to walk; « next » is the 3rd of the bar, not its last: the `end` slot follows it */
 .lot-talk .chat__footer { position: relative; padding: 8px 0 0; background: none; }
 .lot-talk .chat__label { background: var(--sk-docked); }
 .lot-talk .chat__scroll { padding-top: 0; }
