@@ -2918,6 +2918,14 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=composer]", { has: page.locator("[data-test=card-tell]") }).dispatchEvent("drop", { dataTransfer: dropped });
   await page.locator("[data-test=chip]", { hasText: "glisse.txt" }).waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-chip.png") });   // for a demo, not a check
+  {   // 628:C6: the touch size holds from 900 px down, where the conversation's buttons are 44 px
+    await page.setViewportSize({ width: 800, height: 900 });
+    await atRest();
+    const [chip] = await chips(page.locator("[data-test=composer]", { has: page.locator("[data-test=card-tell]") }));
+    assert.deepEqual([chip.height, chip.cross, chip.held, chip.whole], [32, [44, 44], true, true], `800 px: ${JSON.stringify(chip)}`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-chip-800.png") });   // for a demo, not a check
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
   await page.getByRole("button", { name: "Dire au handler" }).click();
   await page.locator("[data-test=file-link]", { hasText: "glisse.txt" }).waitFor();
   assert.equal(await page.locator("[data-test=chip]").count(), 0, "sent: the chip is gone");
@@ -5533,6 +5541,20 @@ test("470:C5 470:C6 a card born of a routine carries ↻ on its tile and its pag
   assert.equal(await section.count(), 1);
 });
 
+// The chips waiting in a composer (card 628), as they are drawn: each height, its cross, and whether the strip or the chip cuts anything.
+const chips = (composer) => composer.evaluate((el) => {
+  const strip = el.querySelector(".composer__files").getBoundingClientRect();
+  return [...el.querySelectorAll("[data-test=chip]")].map((chip) => {
+    const box = chip.getBoundingClientRect(), cross = chip.querySelector("[data-test=chip-remove]").getBoundingClientRect(), icon = chip.querySelector("[data-test=chip-remove] > *").getBoundingClientRect(), name = chip.querySelector(".composer__file-name")?.getBoundingClientRect();
+    const start = chip.querySelector(".composer__file-start");
+    return {
+      height: Math.round(box.height), cross: [Math.round(cross.width), Math.round(cross.height)], cut: !!start && start.scrollWidth > start.clientWidth,
+      held: !!name && name.right <= icon.left + 1 && icon.right <= box.right && icon.left >= box.left,   // the name, then the drawn cross, inside the chip (its touch zone may overhang)
+      whole: cross.top >= strip.top - 0.5 && cross.bottom <= strip.bottom + 0.5,
+    };
+  });
+});
+
 // A board whose steps ask what the Director demanded (`demandable`, ADR 0044): its verdict opens « Construction », which
 // also waits for what the card was created with; « À valider » waits for what the verdict asked.
 const DEMANDES = `
@@ -5727,6 +5749,79 @@ test("the verdict band, layout B: one row when wide, two at about 740 px, three 
   await page.locator("[data-test=journal] li", { hasText: "a décidé : Verdict de cadrage : Réviser" }).waitFor();
   assert.equal(await page.locator("[data-test=journal] li", { hasText: "Abandonner" }).count(), 0);
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
+test("628:C1 628:C2 628:C3 628:C6 628:C7 files with long names wait on one line each, their cross at the right, in a resting decision note and in a new card", EACH, async () => {
+  writeFileSync(join(instance, "boards", "demandes.toml"), DEMANDES);
+  for (let i = 0; i < 100 && (await gateway(`/boards/demandes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des pièces au nom long", board: "demandes" }) })).json();
+  const framing = join(tmp, "pastilles-cadrage.md");
+  writeFileSync(framing, "# Le cadrage\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", framing).status, 0);
+  const names = ["maquette-pastille.png", "Capture d’écran 2026-12-22 à 11.42.07.png", "compte_rendu_atelier_pastilles_version_finale.pdf"];
+  const files = names.map((name) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from("x") }));
+  const shots = async (where) => {
+    if (!process.env.E2E_SHOTS) return;
+    for (const mode of ["light", "dark"]) {
+      await page.evaluate((m) => { document.documentElement.classList.toggle("dark", m === "dark"); document.documentElement.classList.toggle("light", m === "light"); }, mode);
+      await atRest();
+      await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-628-${where}-${page.viewportSize().width}-${mode}.png`) });
+    }
+  };
+  const drawn = async (composer, where, height, cross) => {
+    await atRest();
+    const got = await chips(composer);
+    assert.deepEqual(got.map((c) => [c.height, c.cross[0], c.cross[1]]), names.map(() => [height, cross, cross]), `${where}: ${JSON.stringify(got)}`);
+    assert.deepEqual(got.map((c) => c.cut), [false, true, true], `${where}: only the long names are cut`);
+    assert.ok(got.every((c) => c.held && c.whole), `${where}: each cross is whole, at the right of its name: ${JSON.stringify(got)}`);
+    await shots(where);
+  };
+  try {
+    const [badge, ...value] = cookie.split("=");
+    await page.context().addCookies([{ name: badge, value: value.join("="), url: BASE, httpOnly: true }]);   // the badge, for a browser that has none (run alone)
+    const before = errors.length;
+    await page.goto(`${BASE}/boards/demandes/cards/${id}`);
+    await hydrated();
+    const band = page.locator("[data-test=card-decisions]");
+    const note = page.locator("[data-test=composer]", { has: page.locator("[data-test=card-note-framing]") });
+    await page.locator("[data-test=card-note-framing]").fill("La note reste visible.");
+    await page.locator("[data-test=card-note-framing]").blur();
+    await note.locator("[data-test=picker]").setInputFiles(files);
+    const seen = () => note.evaluate((el) => {
+      const card = el.querySelector(".composer__card").getBoundingClientRect(), text = el.querySelector("textarea").getBoundingClientRect();
+      return text.height >= 30 && text.bottom <= card.bottom + 0.5;
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await drawn(note, "note", 32, 44);
+    assert.ok(await seen(), "390 px: the written note is seen under the files");
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await drawn(note, "note", 28, 24);
+    assert.ok(await seen(), "1200 px: the written note is seen under the files");
+    const open = await band.getAttribute("data-open");
+    for (let left = names.length - 1; left >= 0; left--) {
+      const cross = note.locator("[data-test=chip-remove]").first();
+      await cross.scrollIntoViewIfNeeded();
+      const box = await cross.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await atRest();
+      await page.mouse.up();
+      await atRest();
+      assert.equal(await note.locator("[data-test=chip]").count(), left, "one click removes one file");
+      assert.equal(await band.getAttribute("data-open"), open, "the click on a cross neither folds nor unfolds the band");
+    }
+    await page.goto(`${BASE}/boards/demandes`);
+    await hydrated();
+    await page.click("[data-test=board-new-card]");
+    const form = page.locator("[role=dialog] [data-test=composer]");
+    await form.locator("[data-test=picker]").setInputFiles(files);
+    await drawn(form, "new-card", 28, 24);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await drawn(form, "new-card", 32, 44);
+    assert.equal(errors.length, before, errors.slice(before).join("\n"));
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
 });
 
 // (A page that keeps the scroll-driven header: a board's. A card's header is a line from its first render, `head="line"`: it never flips.)

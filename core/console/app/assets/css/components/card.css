@@ -409,7 +409,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-decision__note .composer { position: relative; gap: 0; }
 .card-decision__note .composer__card { box-sizing: border-box; padding: 0 2px 0 8px; }
 .card-decision__note .composer__icon { height: 34px; }
-.card-decision__note .composer:not(:focus-within) .composer__card { max-height: 36px; overflow: hidden; }   /* at rest: 36px, border included, whatever the wrapper of the area adds */
+.card-decision__note .composer:not(:focus-within) .composer__card:not(:has(.composer__files)) { max-height: 36px; overflow: hidden; }   /* at rest without a file: 36px, border included, whatever the wrapper of the area adds */
 .card-decision__note .composer__area, .card-decision__note .composer__area textarea { display: block; }
 .card-decision__note .composer[data-mode="form"] .composer__area textarea { min-height: 0; padding: 7px 4px; line-height: 20px; }
 .card-decision__note .composer[data-mode="form"]:not(:focus-within) .composer__area textarea { max-height: 34px; overflow: hidden; }

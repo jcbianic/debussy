@@ -13,6 +13,18 @@ const picker = ref<HTMLInputElement | null>(null);
 const add = (more: Iterable<File> | null | undefined) => { if (files.value && more) files.value = [...files.value, ...more]; };
 const onPick = (e: Event) => { const input = e.target as HTMLInputElement; add(input.files); input.value = ""; };
 const onPaste = (e: ClipboardEvent) => { const pasted = [...(e.clipboardData?.files ?? [])]; if (files.value && pasted.length) { e.preventDefault(); add(pasted); } };
+// NFC: macOS writes an accent as a sign of its own.
+const cut = (name: string) => { const signs = [...name.normalize("NFC")]; return { start: signs.slice(0, -12).join(""), end: signs.slice(-12).join("") }; };
+// A cross reached by the keyboard hands the focus on: to the next one, else the previous, else the field.
+const remove = async (i: number, e: MouseEvent) => {
+  const held = document.activeElement === e.currentTarget;
+  files.value = files.value?.filter((_, j) => j !== i);
+  if (!held) return;
+  await nextTick();
+  const crosses = root.value?.querySelectorAll<HTMLElement>(".composer__file-remove") ?? [];
+  const next = crosses[Math.min(i, crosses.length - 1)];
+  if (next) next.focus(); else focus();
+};
 const over = ref(false);
 const onDrop = (e: DragEvent) => { over.value = false; if (files.value) add(e.dataTransfer?.files); };
 const canSend = computed(() => props.optional || !!text.value.trim() || !!files.value?.length);
@@ -127,10 +139,10 @@ const onKeydown = (e: KeyboardEvent) => {
     <BaseNotice v-if="reason" :tone="going ? 'warn' : 'bad'" data-test="reword-why">{{ reason }}</BaseNotice>
     <div ref="card" class="composer__card">
       <div v-if="files?.length" class="composer__files">
-        <BasePill v-for="(f, i) in files" :key="i" outline data-test="chip">
-          {{ f.name }}
-          <UButton size="xs" color="neutral" variant="link" icon="i-lucide-x" :aria-label="t('shell.composer.remove', { name: f.name })" data-test="chip-remove" @click="files = files.filter((_, j) => j !== i)" />
-        </BasePill>
+        <span v-for="(f, i) in files" :key="i" class="composer__file" :title="f.name" data-test="chip">
+          <span class="composer__file-name"><span class="composer__file-start">{{ cut(f.name).start }}</span><span class="composer__file-end">{{ cut(f.name).end }}</span></span>
+          <button type="button" class="composer__file-remove" :aria-label="t('shell.composer.remove', { name: f.name })" data-test="chip-remove" @mousedown.prevent @click.stop="remove(i, $event)"><UIcon name="i-lucide-x" class="icon-s" /></button>
+        </span>
       </div>
       <div class="composer__row">
         <template v-if="files">
