@@ -37,3 +37,5 @@ avant le Go et le type des mères (`[split] parent`).
 - La colonne d'une mère ne dit plus où en est l'ensemble : la barre de ses sous-cartes le montre, et son handler la déplace.
 - Une mère occupe une place dans un état à capacité limitée ; ses sous-cartes peuvent attendre derrière elle. C'est le choix de son handler.
 - Changer de mère change la base du diff d'une sous-carte sans PR ni branche déclarée (ADR 0109). Accepté.
+- À l'installation, une mère que l'ancienne règle avait ramenée à un état y prend sa place dans la file sans que son handler l'ait choisi,
+  et le premier passage peut l'annoncer une fois au stage steward ou au réveil de cet état. Accepté : son handler la déplace.
