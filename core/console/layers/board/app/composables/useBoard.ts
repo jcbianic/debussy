@@ -8,7 +8,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
   const owed = usePolledRead(() => `board-awaiting-${id.value}`, () => api.awaiting(id.value), { watch: [id] });
   // Its figures change slowly and cost an aggregate of the ledger: a read of their own on a slow tick, not the cards' tick, not `refresh`;
-  // in the browser, asked once what the page awaits has answered: each read costs the gateway Python compute, and concurrent reads add up (the GIL): they would hold the page back.
+  // in the browser, asked once what the page awaits has answered: the gateway serves the reads of the ledger one by one, with a second
+  // beside one that takes over 100 ms (`lanes.py`), so a read asked here would delay those the page waits for.
   const awaited = () => Promise.all([detail.ready, cards.ready, waited.ready, owed.ready]);
   const statted = usePolledRead(() => `board-stats-${id.value}`, async () => { if (!import.meta.server) await awaited(); return api.stats(id.value); }, { watch: [id], ms: 60_000 });
   const stats = computed<BoardStats | null>(() => statted.data.value ?? null);
@@ -91,8 +92,10 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([awaited(), routined.ready]).then(() => undefined);
+  /** Once every read it starts has answered, the figures too: what a read that may come last waits for. */
+  const whole = Promise.all([ready, statted.ready]).then(() => undefined);
   return {
-    ready, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, whole, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

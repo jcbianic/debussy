@@ -24,3 +24,8 @@ test("532 the board page awaits its geometry's reads on the client too, and the 
     assert.ok(!always?.includes(read), `${read} must not hold the browser's draw`);
   }
 });
+
+test("638:C3 the board page asks for the drains after every read it draws from", () => {
+  const drained = lines.find((l) => l.startsWith("const drained = useBoardDrains("));
+  for (const read of ["b.whole", "recruited.ready", "veille.ready"]) assert.ok(drained?.includes(read), `the drains wait for ${read}`);
+});

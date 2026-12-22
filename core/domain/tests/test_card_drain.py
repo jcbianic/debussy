@@ -4,6 +4,7 @@ Through the interface, on an in-memory ledger, the clock held still. The read is
 
 import itertools
 import time
+from collections import Counter
 
 import pytest
 
@@ -84,7 +85,9 @@ def move(w, n, to, when):
 
 
 def drains(w, now=NOW):
-    w.at = now
+    asks = vars(w).setdefault("asks", Counter())  # `stays` says its answer again for an hour: each ask made at `now` is one further
+    asks[now] += 1
+    w.at = shifted(now, (asks[now] - 1) * 3601)
     return {d.column: d for d in w.cards.reads.stays("d").drains}
 
 

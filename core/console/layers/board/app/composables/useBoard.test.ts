@@ -46,6 +46,25 @@ test("the figures are asked once the reads the page awaits have answered: they h
   await unmount();
 });
 
+test("638:C3 the page is whole once the figures, asked after its reads, have answered too", async () => {
+  let answer!: (v: unknown) => void;
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
+  gateway.on("GET /api/cards/board/b1", cards(1));
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [], paused: false });
+  gateway.on("GET /api/cards/awaiting", { cards: [], boards: {} });
+  gateway.on("GET /api/cards/board/b1/stats", () => new Promise((ok) => { answer = ok; }));
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  let whole = false;
+  void result.whole.then(() => { whole = true; });
+  await settle();
+  assert.equal(whole, false);
+  answer({ board: "b1", running: 0 });
+  await settle();
+  assert.equal(whole, true);
+  await unmount();
+});
+
 test("a board with a watch reads nothing of its stewards: what watches it is the Veille's read", async () => {
   gateway.on("GET /api/boards/b1/stewards", { board: "b1", stewards: [], at_work: [] });
   const { result, unmount } = await open();
