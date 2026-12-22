@@ -194,7 +194,7 @@ test("a file with no margin has no « + » in either view: its numbers are read,
   }
 });
 
-test("the Formatted view has no gutter and its own hint; the Source view keeps its numbers, its « + » and its hint", async () => {
+test("the Formatted view has no gutter and no hint; the Source view keeps its numbers, its « + » and its hint", async () => {
   const lines = await mount(ArtifactSource, of({ lines: MD }));
   const doc = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
   assert.deepEqual(lines.findAll("[data-test=source-n]").map((n) => n.textContent!.trim()), ["1", "2", "3", "4", "5", "6", "7"]);
@@ -204,7 +204,7 @@ test("the Formatted view has no gutter and its own hint; the Source view keeps i
   assert.equal(doc.find(".source__n"), null);
   assert.deepEqual(blocks(doc.findAll).map((b) => [b.getAttribute("data-from"), b.getAttribute("data-to")]), [["1", "1"], ["3", "4"], ["6", "6"], ["7", "7"]]);
   assert.equal(lines.find("[data-test=source-hint]")!.textContent, "Survolez et cliquez sur + · Maj+clic ou glisser pour une plage · ou sélectionnez un passage");
-  assert.equal(doc.find("[data-test=source-hint]")!.textContent, "Survolez une puce : ✓ ✗ 💬 · ou sélectionnez un passage");
+  assert.equal(doc.find("[data-test=source-hint]"), null);
   assert.equal(doc.find("[data-test=source-row] h3")!.textContent, "Cadrage");
   assert.equal(doc.findAll("[data-test=source-row] ul li").length, 2);
   assert.equal((lines.find("[data-test=source]") as HTMLElement).style.getPropertyValue("--sk-source-digits"), "3");
@@ -354,7 +354,7 @@ test("Escape, or a selection that ends, takes the button away", async () => {
 });
 
 test("a selection outside the table, or in a thread, offers nothing, and neither does a file with no margin", async () => {
-  const outside = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  const outside = await mount(ArtifactSource, of({ lines: SEL }));
   await select(outside.find(".source__name")!.firstChild!, 0, outside.find(".source__name")!.firstChild!, 3);
   assert.equal(ask(outside.find), null);
   const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [{ ...sent, line: 4, anchor: "graphe." }] };
@@ -593,11 +593,11 @@ test("329:C4 a mark already sent tints its line, and without a [Pn] there is no 
 test("329:C5 only [Pn] is counted: ✓ on a plain bullet leaves the tally, ✓ on the proposal settles it", async () => {
   const deposit = { ...FRAMING.versions[1]!.deposits[0]!, proposals: [{ id: "P1", line: 1, text: "x", mark: null }] };
   const { find, findAll, hit } = await page(bulleted(["- [P1] x", "- y"], { deposit }));
-  assert.equal(find("[data-test=source-tally]")!.textContent, "1 proposition · 1 à trancher");
+  assert.equal(find("[data-test=source-tally]")!.textContent, "1 à trancher");
   await hit(gesture(group(findAll, 2), "conform"));
-  assert.equal(find("[data-test=source-tally]")!.textContent, "1 proposition · 1 à trancher");
+  assert.equal(find("[data-test=source-tally]")!.textContent, "1 à trancher");
   await hit(gesture(group(findAll, 1), "conform"));
-  assert.equal(find("[data-test=source-tally]")!.textContent, "1 proposition · 0 à trancher");
+  assert.equal(find("[data-test=source-tally]")!.textContent, "0 à trancher");
 });
 
 test("329:C6 the gestures sit outside the text, reachable by Tab, and a selection of the whole line still says its line", async () => {
@@ -617,11 +617,6 @@ test("329:C7 the item that follows a fenced block is still a bullet with its ges
   assert.deepEqual(ends.slice(-3), [["8", "13"], ["14", "14"], ["16", "16"]]);
   for (const from of [8, 14]) assert.ok(gesture(group(findAll, from), "talk"), `the item at ${from} has its group`);
   assert.equal(gesture(group(findAll, 16), "talk"), null, "a paragraph has none");
-});
-
-test("329:C1 the hint names the bullets only when the text has some", async () => {
-  const bare = await mount(ArtifactSource, bulleted(["# T", "", "Un para."]));
-  assert.equal(bare.find("[data-test=source-hint]")!.textContent, "Sélectionnez un passage pour le commenter");
 });
 
 test("329:C11 ✗ pressed on the bullet whose field holds a draft arms it and keeps the draft, in the same field", async () => {
@@ -1117,4 +1112,15 @@ test("543:C4 the text gives the page its stepping act in the Formatted view with
   assert.equal(typeof given.at(-1), "function");
   withThread.unmount();
   assert.equal(given.at(-1), null);
+});
+
+test("627 the Formatted view has no header; the Source view keeps its own", async () => {
+  assert.equal((await mount(ArtifactSource, of({ formatted: true }))).find(".source__head"), null);
+  assert.ok((await mount(ArtifactSource, of())).find(".source__head .source__name"));
+});
+
+test("627 in the Formatted view, proposals with no thread still have their bar, with the counts", async () => {
+  const { find } = await mount(ArtifactSource, proposed({ formatted: true }));
+  assert.equal(find("[data-test=margin-bar] [data-test=source-tally]")!.textContent, "3 à trancher");
+  assert.equal(find("[data-test=margin-bar-next]"), null);
 });

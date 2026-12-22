@@ -14,6 +14,10 @@ const viewOf = (d: CardArtifact) => cardViewShown(props.view, cardViews(cardArti
 // A caption drawn under a text not yet read would be pushed off the screen by it: it appears with the text.
 const unread = (d: CardArtifact) => props.shelf.form !== "prototype" && cardArtifactIsText(d) && !commentable(d) && (props.texts[d.id] ?? "…") === "…";
 
+// A formatted markdown says its name nowhere (ⓘ has it), but above its sheet when the version has several files.
+const formatted = (d: CardArtifact) => !d.pruned && cardArtifactIsMarkdown(d) && viewOf(d) === "formatted";
+const named = (d: CardArtifact) => formatted(d) && props.version.deposits.length > 1;
+
 const viewing = ref<number | undefined>(undefined);
 const images = computed<CardArtifact[]>(() => props.version.deposits.filter(cardArtifactIsImage));
 const decision = computed(() => props.version.decision);
@@ -41,6 +45,7 @@ const quote = (text: string) => emit("buffer", { artifact: props.version.deposit
           <figcaption>{{ t("card.artifactPage.pruned", { name: d.name }) }}</figcaption>
         </figure>
         <figure v-else class="card-file" :data-wide="cardArtifactIsText(d) || cardArtifactIsVideo(d) || shelf.form === 'prototype' || undefined">
+          <figcaption v-if="named(d)"><a :href="cardArtifactUrl(card, d.id)" target="_blank" rel="noopener" class="card-link">{{ d.name }}</a></figcaption>
           <button v-if="cardArtifactIsImage(d)" type="button" class="card-file__open" :aria-label="t('card.versions.enlarge')" data-test="card-image-open" @click="viewing = images.indexOf(d)">
             <img :src="cardArtifactUrl(card, d.id)" :alt="d.name" :data-svg="cardArtifactIsSvg(d) || undefined" loading="lazy">
           </button>
@@ -56,7 +61,7 @@ const quote = (text: string) => emit("buffer", { artifact: props.version.deposit
             <BaseDiff v-else-if="cardArtifactIsDiff(d)" :lines="(texts[d.id] ?? '…').split('\n')" />
             <BaseCode v-else class="card-doc" :text="texts[d.id] ?? '…'" :of="d.name" />
           </template>
-          <figcaption v-if="!unread(d)"><a :href="cardArtifactUrl(card, d.id)" target="_blank" rel="noopener" class="card-link">{{ d.name }}</a></figcaption>
+          <figcaption v-if="!formatted(d) && !unread(d)"><a :href="cardArtifactUrl(card, d.id)" target="_blank" rel="noopener" class="card-link">{{ d.name }}</a></figcaption>
         </figure>
       </template>
     </div>

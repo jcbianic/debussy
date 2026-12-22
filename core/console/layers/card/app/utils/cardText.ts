@@ -10,8 +10,6 @@ export type CardUnit = { from: number; to: number };
 export const cardTextUnits = (lines: readonly string[], formatted: boolean): CardUnit[] =>
   formatted ? markdownUnits(parseMarkdown(lines.join("\n"))).map(({ from, to }) => ({ from, to })) : lines.map((_, i) => ({ from: i + 1, to: i + 1 }));
 
-export const cardTextHasItems = (lines: readonly string[]): boolean => parseMarkdown(lines.join("\n")).some((b) => b.kind === "list");
-
 /** A blank line goes to the next unit; past the last, the last one. */
 export const cardUnitAt = (units: readonly CardUnit[], line: number): number => {
   const i = units.findIndex((u) => u.to >= line);

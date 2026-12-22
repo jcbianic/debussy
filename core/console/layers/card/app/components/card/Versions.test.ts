@@ -66,6 +66,7 @@ test("415:C7 the buffer loses nothing from one view to another", async () => {
   for (const view of ["formatted", "source", "changes", "source"]) {
     await set({ view });
     assert.match(find("[data-test=source-waiting]")!.textContent!, /1 en attente/, view);
+    assert.ok(find("[data-test=source-waiting]")!.closest(view === "formatted" ? ".source__margin-bar" : ".source__head"), view);
   }
 });
 
@@ -76,15 +77,19 @@ test("a version with no markdown has no Formaté / Source", async () => {
   assert.ok((await mount(Versions, { shelf: txt, card: 1, texts: {} })).find(".segmented") === null);
 });
 
-test("the row says who deposited, the decision or that one is awaited, and leads to the version's page, all in one group of the row", async () => {
+test("627 the row says the decision or that one is awaited, the author is in ⓘ, and leads to the version's page, all in one group of the row", async () => {
   const { find } = await mount(Versions, { shelf: FRAMING, card: 1, board: "self", texts: {}, shown: 1 });
   const meta = find("[data-test=card-version-meta]")!;
   assert.ok(meta.closest(".card-version-line") && meta.closest("[data-test=card-version-row]") === null);
-  assert.match(meta.textContent!, /par card-1.*Verdict de cadrage : Réviser/);
-  assert.doesNotMatch(meta.textContent!, /\d{1,2}:\d{2}|nov/, "no date: the chip has it");
+  assert.match(meta.textContent!, /Verdict de cadrage : Réviser/);
+  assert.match(find("[data-test=artifact-info-panel]")!.textContent!, /card-1/);
+  const row = meta.cloneNode(true) as Element;
+  row.querySelector("[data-test=artifact-info-panel]")!.remove();
+  assert.doesNotMatch(row.textContent!, /card-1|\d{1,2}:\d{2}|nov/, "no author and no date in the row");
   const open = find("[data-test=card-version-open-1]")!;
   assert.equal(open.getAttribute("href"), "/cards/1/artifacts/framing/1");
   assert.equal(open.getAttribute("aria-label"), "Ouvrir en pleine page");
+  assert.equal(open.textContent!.trim(), "", "its icon alone");
   assert.ok(meta.contains(open));
   const awaiting = await mount(Versions, { shelf: DEMO, card: 1, texts: {} });
   assert.match(awaiting.find("[data-test=card-version-meta]")!.textContent!, /décision attendue/);
@@ -124,14 +129,14 @@ test("a link address deposited again shows once, by its latest deposit", async (
 
 test("an older version says « ancienne » in the row, and « Voir la dernière » shows the newest", async () => {
   const { find, emitted, set } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, shown: 1 });
-  const old = find("[data-test=card-version-old]")!;
+  const old = find("[data-test=artifact-older]")!;
   assert.match(old.textContent!, /ancienne/);
   assert.ok(old.closest(".card-version-line") && find("[data-test=card-version-row]")!.contains(old) === false, "in the row, beside the chips");
   assert.ok(find(".notice") === null, "no full-width notice");
-  (find("[data-test=card-version-latest]") as HTMLElement).click();
+  (find("[data-test=artifact-latest]") as HTMLElement).click();
   assert.deepEqual(emitted.show, [[2]]);
   await set({ shown: 2 });
-  assert.ok(find("[data-test=card-version-old]") === null, "no warning on the newest");
+  assert.ok(find("[data-test=artifact-older]") === null, "no warning on the newest");
 });
 
 test("a version that arrives is told new and the warning appears, with the version shown and its prototype frame untouched", async () => {
@@ -140,11 +145,11 @@ test("a version that arrives is told new and the warning appears, with the versi
   const proto = { ...DEMO, type: "maquette", form: "prototype" as const, versions: [v1] };
   const { find, findAll, set } = await mount(Versions, { shelf: proto, card: 1, texts: {}, shown: 1, fresh: [] });
   const frame = find("iframe");
-  assert.ok(frame && find("[data-test=card-version-old]") === null);
+  assert.ok(frame && find("[data-test=artifact-older]") === null);
   await set({ shelf: { ...proto, versions: [v1, { ...v1, n: 2, deposits: [{ ...dep, id: 22 }] }] }, fresh: [2] });
   assert.equal(find("iframe"), frame, "the same node: the prototype does not reload");
   assert.match(findAll("[role=tab]")[0]!.textContent!, /nouvelle/);
-  assert.ok(find("[data-test=card-version-old]"));
+  assert.ok(find("[data-test=artifact-older]"));
 });
 
 test("415:C10 the chips count the review's items by version, of this type", async () => {

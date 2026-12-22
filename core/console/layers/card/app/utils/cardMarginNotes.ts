@@ -64,7 +64,7 @@ export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly Mar
     if (now !== current) { current = now; said(now); }
     const currentItem = now < 0 ? -1 : info.findIndex((x) => x.fil === list[now]);
     const bar = root.querySelector<HTMLElement>(":scope > .source__margin-bar");
-    const barred = !!bar && info.length > 0 && getComputedStyle(bar).position === "absolute";
+    const barred = !!bar && getComputedStyle(bar).position === "absolute";
     const slots = cardMarginLayout(items, { top, bottom }, { bar: barred ? BAR : 0, row: ROW, gap: GAP, max: MAX, current: currentItem });
     if (bar) { const px = barred ? `${table.offsetTop + top}px` : ""; if (bar.style.top !== px) bar.style.top = px; }
     info.forEach(({ n }, i) => {
@@ -86,6 +86,7 @@ export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly Mar
   const watch = () => { resize.disconnect(); resize.observe(table); table.querySelectorAll(":scope > .source__inset").forEach((n) => resize.observe(n)); };
   const mutation = new MutationObserver(() => { watch(); soon(); });
   mutation.observe(table, { childList: true });
+  mutation.observe(root, { childList: true });   // the bar appears with the first count or thread
   document.addEventListener("scroll", soon, { capture: true, passive: true });   // the window's and the page's own scroller's: a scroll does not bubble
   window.addEventListener("resize", resized, { passive: true });
   watch();

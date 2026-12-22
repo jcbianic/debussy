@@ -620,7 +620,7 @@ test("the fresh versions are given to the open type", async () => {
   const framing = answered({ awaited: [] });
   const { find } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, fresh: [2], reading: { texts: {} } }));
   assert.match(find("[data-test=card-version-tab-2]")!.textContent!, /nouvelle/);
-  assert.ok(find("[data-test=card-version-old]"));
+  assert.ok(find("[data-test=artifact-older]"));
 });
 
 const dagProps = (more = {}) => props({ detail: detail({ groups: [{ label: "Cadrage", types: [DAG] }] }), tab: "plan", ...more });

@@ -7,7 +7,7 @@ import ArtifactPage from "./ArtifactPage.vue";
 
 const of = (shelf: typeof FRAMING, n: number, more = {}) => {
   const version = shelf.versions.find((v) => v.n === n)!;
-  return { shelf, version, latest: n === shelf.versions.at(-1)!.n, deposit: version.deposits[0], card: 1, texts: {}, ...more };
+  return { shelf, version, deposit: version.deposits[0], card: 1, texts: {}, ...more };
 };
 
 test("draws the text of a version: a markdown formatted unless its source is asked for", async () => {
@@ -39,18 +39,19 @@ test("one line of tools carries the files, the « ancienne » notice, the decisi
   assert.ok(!row.contains(find("blockquote")), "the note is under the row");
 });
 
-test("a version of one file has no file selector, and the row is left out when it has nothing to hold", async () => {
+test("a version of one file has no file selector, and its row still holds ⓘ", async () => {
   const one = await mount(ArtifactPage, of(FRAMING, 2, { texts: { 5: "# v2" } }));
   assert.ok(one.find("[data-test=artifact-files]") === null);
   assert.ok(one.find("[data-test=artifact-tools] .segmented") !== null);
   const image = await mount(ArtifactPage, of({ ...DEMO, versions: [{ ...DEMO.versions[0]!, deposits: [DEMO.versions[0]!.deposits[0]!] }] }, 1));
-  assert.ok(image.find("[data-test=artifact-tools]") === null);
+  assert.ok(image.find("[data-test=artifact-tools] [data-test=artifact-info]") !== null);
+  assert.ok(image.find("[data-test=artifact-tools] [data-test=artifact-files]") === null);
 });
 
 test("a link has no page, and a version that does not exist says so", async () => {
   const link = await mount(ArtifactPage, of(PR, 1));
   assert.match(link.find("[data-test=artifact-nolink]")!.textContent!, /lien n'a pas de page/);
-  const none = await mount(ArtifactPage, { shelf: FRAMING, latest: false, card: 1, texts: {} });
+  const none = await mount(ArtifactPage, { shelf: FRAMING, card: 1, texts: {} });
   assert.match(none.find("[data-test=artifact-missing]")!.textContent!, /Cette version n'existe pas/);
 });
 

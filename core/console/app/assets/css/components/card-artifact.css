@@ -102,7 +102,7 @@
 .page:has(.card-artifact) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
 .page:has(.card-artifact) .page-head { flex: none; }
 .page__main > .card-artifact { flex: 1; min-height: 0; }
-.page:has(.card-artifact) .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.page[data-focus]:has(.card-artifact) .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .card-artifact__tools { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; gap: 6px 12px; min-width: 0; }
 .card-artifact__files { flex: 1 1 240px; min-width: 0; overflow-x: auto; }
 .card-artifact__aside { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-width: 100%; margin-left: auto; color: var(--sk-ink2); font-size: 12.5px; white-space: nowrap; }
@@ -340,6 +340,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__inset[data-hidden] { visibility: hidden; }
 
 .source__margin-bar { overflow-anchor: none; --sk-col: var(--sk-read-col); position: sticky; top: calc(var(--sk-dock-compact) + 12px); z-index: 2; display: flex; align-items: center; gap: 4px; width: fit-content; height: 32px; margin: 0 0 8px auto; padding: 0 4px 0 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 600 12px var(--sk-font-ui); color: var(--sk-ink2); }
+.source__margin-count { padding-right: 8px; white-space: nowrap; }
 .source__margin-bar button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--sk-radius); color: var(--sk-ink2); cursor: pointer; }
 .source__margin-bar button:hover:not(:disabled) { background: color-mix(in oklab, var(--sk-ink) 8%, var(--sk-surface)); color: var(--sk-ink); }
 .source__margin-bar button:disabled { opacity: .35; cursor: default; }

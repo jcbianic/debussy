@@ -45,7 +45,6 @@ const tally = computed(() => cardProposalsTally(standing.value));
 const proposalAt = computed(() => new Map(standing.value.map((s) => [s.line, s])));
 const lineMarks = computed(() => cardLineMarks(live.value, mine.value, props.deposit.id));
 const itemOf = (x: { unit: { block: { kind: string } } }) => marks.value && !!props.formatted && x.unit.block.kind === "list";
-const hasItems = computed(() => !!props.formatted && marks.value && cardTextHasItems(props.lines));
 const markOf = (u: CardUnit) => { if (proposalAt.value.has(u.from)) return undefined; const m = lineMarks.value.get(u.from); return m ? (m.pending ?? m.mark ?? undefined) : undefined; };
 const stateOf = (u: CardUnit) => { const s = proposalAt.value.get(u.from); return s ? (s.pending ?? s.mark ?? "open") : undefined; };
 const carryOf = (u: CardUnit) => proposalAt.value.get(u.from);
@@ -330,16 +329,16 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
 
 <template>
   <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : changing ? 'changes' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="formatted ? undefined : { '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @mouseover="hover" @animationend="pulsing = null" @click="dockClick" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
-    <header class="source__head">
+    <header v-if="!formatted" class="source__head">
       <UIcon name="i-lucide-file-text" class="icon-s" />
       <b class="source__name mono">{{ deposit.name }}</b>
       <span v-if="mine.length" class="card-thread__pending" data-test="source-waiting">{{ t("card.source.waiting", { n: mine.length }, mine.length) }}</span>
       <small v-if="tally.total" class="source__tally" data-test="source-tally">{{ t("card.source.tally", { total: tally.total, open: tally.open }, tally.total) }}</small>
       <button v-if="folds && changing" type="button" class="source__all" data-test="source-fold-all" @click="foldAll">{{ everything ? t("card.source.foldAll") : t("card.source.unfoldAll") }}</button>
       <small v-if="changing && revision" class="source__hint" data-test="source-head-changes"><b>{{ t("card.source.changesHead", { from: revision.against, to: version }) }}</b> · {{ t("card.source.changesHelp") }}</small>
-      <small v-else-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
+      <small v-else-if="margin" class="source__hint" data-test="source-hint">{{ t("card.source.hint") }}</small>
     </header>
-    <CardMarginBar v-if="formatted && fils.length" :current="current" :count="fils.length" @step="stepThread" />
+    <CardMarginBar v-if="formatted && (fils.length || mine.length || tally.total)" :current="current" :count="fils.length" :waiting="mine.length" :tally="tally" @step="stepThread" />
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined page class="source__table source__table--md" role="table">
       <template #unit="x">
         <CardTextUnit :unit="x" :margin="margin" :numbered="false" :on="{ range: inRange(x) && !drafted, noted: annotated(x), pulse: pulses(x) }" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
