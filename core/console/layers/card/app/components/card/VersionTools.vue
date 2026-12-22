@@ -13,7 +13,10 @@ const awaited = computed(() => !props.version.decision && cardVersionState(props
 const shown = computed(() => cardViewShown(view.value, props.views));
 const LABELS = computed(() => ({ formatted: t("card.artifactPage.formatted"), source: t("card.artifactPage.source"), changes: t("card.artifactPage.changes") }));
 const ICONS = { formatted: "i-lucide-book-open", source: "i-lucide-code", changes: "i-lucide-file-diff" };
-const options = computed(() => props.views.map((id) => ({ id, label: LABELS.value[id], hint: LABELS.value[id], icon: ICONS[id] })));
+// In a narrow row Changements is its icon alone: its counts stay in its hint.
+const counts = (r: CardRevision) => (r.added + r.removed ? `+${r.added} −${r.removed}` : `· ${t("card.artifactPage.changesNone")}`);
+const hint = (id: CardTextView) => (id === "changes" && props.revision ? `${LABELS.value[id]} ${counts(props.revision)}` : LABELS.value[id]);
+const options = computed(() => props.views.map((id) => ({ id, label: LABELS.value[id], hint: hint(id), icon: ICONS[id] })));
 const made = computed(() => props.deposit ?? props.version.deposits[0]);
 const file = computed(() => {
   const d = props.deposit ?? (props.version.deposits.length === 1 ? props.version.deposits[0] : undefined);

@@ -145,8 +145,6 @@
    note's page (`.card-doc--md.md--page`). Its right padding is the room of the ✓ ✗ 💬 of an item, which sit beside the column and take none of it. The Source and
    Changes views keep their frame. */
 .source[data-view="formatted"] { container-type: inline-size; padding: 28px;  border: 0; border-radius: 0; background: var(--sk-float); }
-.source[data-view="formatted"] .source__head { gap: 2px 12px; min-height: 44px; padding: 0 0 20px; border: 0; border-radius: 0; background: none; font-size: 12px; }
-.source[data-view="formatted"] .source__name.mono { font-family: var(--sk-font-ui); font-weight: 500; }
 .source__table { overflow-x: auto; }
 .source__table--md { position: relative; margin-right: 68px; overflow: visible; font: 17px/1.68 var(--sk-font-read); }   /* the units' own margins carry the rhythm (a padding here would stop them merging); the measure of `ch` is the column's */
 .source__table--md .source__row { display: block; }

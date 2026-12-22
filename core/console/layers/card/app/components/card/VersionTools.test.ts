@@ -34,6 +34,7 @@ test("627 a markdown offers its views, a choice is the model's, and Changements 
   assert.deepEqual(emitted["update:modelValue"], [["source"]]);
   const changed = await mount(VersionTools, props({ views: ["formatted", "source", "changes"], revision: { against: 1, added: 1, removed: 1, rows: [] } }));
   assert.equal(labels(changed.findAll)[2], "Changements +1 −1");
+  assert.equal(changed.findAll("[data-test=artifact-views] button")[2]!.getAttribute("title"), "Changements +1 −1", "its counts stay when the words go");
   assert.equal((await mount(VersionTools, props({ views: [] }))).find("[data-test=artifact-views]"), null);
 });
 
