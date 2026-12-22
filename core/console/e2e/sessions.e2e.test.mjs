@@ -112,6 +112,11 @@ before(async () => {
   key = readFileSync(join(tmp, "runtime", "director.key"), "utf8").trim();   // made by `debussy start`, before the gateway
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: "jc", password: "un mot de passe" }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
+  // The gateway's first pass registers the instance's board, a while after `/health` answers; a page that asked for it earlier says « not found » for good.
+  for (let i = 0; (await gateway(`/boards/${SELF}`)).status !== 200; i++) {
+    assert.ok(i < 300, `the board ${SELF} was never registered`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   // The browser's own full screen resizes a headless window to a screen of its own and then refuses to be resized, for every test after: the viewer's full screen is
@@ -188,9 +193,14 @@ const unfoldRail = async () => {
   await page.locator("[data-test=aside-fold][aria-expanded=true]").waitFor();
 };
 const openFold = async (title) => {
-  const rail = page.locator("[data-test=aside-fold][aria-expanded=false]");
-  if (await rail.count()) await rail.click({ timeout: 2000 }).catch(() => {});   // just after a navigation, the page left may still show its own, folded
+  await hydrated();
   const head = page.locator(".fold__head", { hasText: title }).first();
+  await head.waitFor({ state: "attached" });   // the page that holds the section is there: the rail is its own, not that of the page left
+  const folded = page.locator("[data-test=aside-fold][aria-expanded=false]");
+  if (await folded.count()) {   // below 1100 px there is no such button
+    await folded.click();
+    await page.locator("[data-test=aside-fold][aria-expanded=true]").waitFor();
+  }
   if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
 };
 
@@ -3176,8 +3186,8 @@ test("above 1100 px an icon of the folded rail opens its section alone, on a car
     await page.goto(`${BASE}/boards/livraison/cards/${id}`);
     await folded();
     await distinct("card");
-    const running = icons.filter({ has: page.locator("[data-kind=awaits]") });
-    await running.waitFor();
+    const running = gutter.getByRole("button", { name: /^En cours/ });   // by name: « Conversations » awaits too once the card's agent has handed back
+    await running.locator("[data-kind=awaits]").waitFor({ state: "attached" });
     assert.equal(await running.getAttribute("aria-label"), "En cours · t'attend");
     const main = await mainBox();
     const settings = (await names()).findIndex((n) => n.startsWith("Réglages"));

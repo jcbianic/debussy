@@ -89,6 +89,8 @@ class Copies:
     def _make(self, name: str, folder: Path, fetched: Path, failed: Path, held: IO[str]) -> None:
         """The first clone (which says when it was read: it has fetched); the lock released at the end, a failure marked."""
         with held:
+            if folder.is_dir():  # made between `of`'s look and its lock: a second clone would fail onto it, then erase it
+                return
             try:
                 shutil.rmtree(folder.with_name(f".{folder.name}.tmp"), ignore_errors=True)  # an orphan: its lock is ours
                 git.clone(self._url_of(name), folder, whole=True)
