@@ -8049,6 +8049,76 @@ test("462:C7 462:C8 an annotated passage carries a rule in the margin, one colou
 
 const LONG_PLAN = `# Cadrage\n\nUn paragraphe de plan, assez long pour qu'on en choisisse le milieu.\n\n${Array.from({ length: 14 }, (_, i) => `- puce numéro ${i + 1} du plan à annoter`).join("\n")}\n`;
 
+test("627 one surface under the text of a markdown, its threads with one border, and nothing running out, from 390 to 1676 px, in the card's tab and on the artifact's page", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une seule surface sous le texte", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  const items = Array.from({ length: 12 }, (_, i) => `- le point numéro ${i + 1} du cadrage, assez long pour remplir la colonne de texte et passer à la ligne`);
+  const proposals = Array.from({ length: 10 }, (_, i) => `- [P${i + 1}] une proposition à trancher`);
+  writeFileSync(path, `# Cadrage\n\n${items.join("\n")}\n\n## Propositions\n\n${proposals.join("\n")}\n` + "\nEncore un paragraphe.\n".repeat(30));
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  const before = errors.length;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  try {
+    const full = `${BASE}/boards/notes/cards/${id}/artifacts/framing/1`;
+    await page.goto(full);
+    await hydrated();
+    const rows = page.locator("[data-view=formatted] [data-test=source-row][data-item]");
+    for (let i = 0; i < 12; i++) {
+      await rows.nth(i).hover();
+      await rows.nth(i).locator("[data-test=source-talk]").click();
+      await page.fill("[data-test=source-composer] textarea", `à reprendre ${i + 1}`);
+      await page.click("[data-test=review-form-add]");
+    }
+    await page.waitForFunction(() => document.querySelectorAll("[data-view=formatted] [data-test=source-note-queued]").length === 12);
+    const measure = () => page.evaluate(() => {
+      const sheet = document.querySelector("[data-view=formatted]");
+      const box = sheet.closest(".card-version-stage, .card-artifact");
+      const bar = sheet.querySelector("[data-test=margin-bar]");
+      const b = bar.getBoundingClientRect(), s = sheet.getBoundingClientRect();
+      const sideways = [...document.querySelectorAll("*")].filter((e) => /^(auto|scroll)$/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1 && e.contains(sheet)).map((e) => e.className);
+      return {
+        sheet: getComputedStyle(sheet).backgroundColor, box: getComputedStyle(box).backgroundColor, float: getComputedStyle(box).getPropertyValue("--sk-float").trim(),
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth, sideways,
+        inner: Math.round(sheet.clientWidth - parseFloat(getComputedStyle(sheet).paddingLeft) - parseFloat(getComputedStyle(sheet).paddingRight)),
+        barOut: Math.round(Math.max(...[...bar.querySelectorAll("*")].map((e) => e.getBoundingClientRect().right - (e.getBoundingClientRect().width > 1 ? b.right : 1e6)), b.right - s.right)),
+        judgeOut: Math.round(Math.max(...[...sheet.querySelectorAll(".source__judge button")].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().right - s.right), 0)),
+      };
+    });
+    for (const url of [full, `${BASE}/boards/notes/cards/${id}?vue=framing`]) {
+      await page.goto(url);
+      await hydrated();
+      await page.waitForFunction(() => document.querySelectorAll("[data-view=formatted] [data-test=source-note-queued]").length === 12);
+      const said = () => page.locator("[data-view=formatted] [data-test=margin-bar-pos]").innerText();
+      for (let k = 0; k < 30 && !/10 sur 12/.test(await said()); k++) {
+        const [at] = (await said()).match(/\d+/);
+        await page.click(Number(at) > 10 && /sur/.test(await said()) ? "[data-test=margin-bar-prev]" : "[data-test=margin-bar-next]");
+        await page.waitForTimeout(50);
+      }
+      assert.match(await said(), /10 sur 12/);
+      for (const width of [1676, 1500, 1440, 1360, 1324, 1300, 1280, 1244, 1240, 1200, 1100, 1000, 900, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForTimeout(150);
+        const m = await measure();
+        const at = `${url.includes("?") ? "tab" : "page"} at ${width}: ${JSON.stringify(m)}`;
+        if (process.env.E2E_MEASURE) console.log(`MEASURE ${at}`);
+        assert.equal(m.sheet, "rgba(0, 0, 0, 0)", `the sheet is transparent, ${at}`);
+        assert.notEqual(m.box, "rgba(0, 0, 0, 0)", `its frame has the reading ground, ${at}`);
+        assert.ok(m.page <= 0 && m.sideways.length === 0, `nothing scrolls sideways, ${at}`);
+        assert.ok(m.barOut <= 0, `the bar holds what it says, ${at}`);
+        assert.ok(m.judgeOut <= 0, `the gestures stay in the sheet, ${at}`);
+        if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `627-${url.includes("?") ? "tab" : "page"}-${width}.png`) });
+      }
+      await page.setViewportSize({ width: 1600, height: 900 });
+    }
+  } finally {
+    await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" });
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 test("537:C1 C2 C8 the selection bar sits under the end of the selection, in a paragraph and in a bullet in the middle of the document, on the artifact's page and in the card's tab", EACH, async () => {
   writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
   for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));

@@ -328,7 +328,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
 </script>
 
 <template>
-  <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : changing ? 'changes' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="formatted ? undefined : { '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @mouseover="hover" @animationend="pulsing = null" @click="dockClick" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
+  <section ref="root" class="source" :class="{ 'source--margin': margin, 'card-sheet': formatted }" data-test="source" :data-view="formatted ? 'formatted' : changing ? 'changes' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="formatted ? undefined : { '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @mouseover="hover" @animationend="pulsing = null" @click="dockClick" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
     <header v-if="!formatted" class="source__head">
       <UIcon name="i-lucide-file-text" class="icon-s" />
       <b class="source__name mono">{{ deposit.name }}</b>

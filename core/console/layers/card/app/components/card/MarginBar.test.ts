@@ -34,14 +34,15 @@ test("543:C4 the buttons say step, forward and back", async () => {
 });
 test("627 the bar says what is to decide and what waits, the whole sentence on hover, before the thread", async () => {
   const { find, findAll } = await mount(MarginBar, { current: 3, count: 10, waiting: 2, tally: { total: 3, open: 1 } });
-  assert.equal(text(find("[data-test=source-tally]")), "1 à trancher");
+  assert.equal(text(find("[data-test=source-tally] .source__margin-word")), "1 à trancher");
   assert.equal(find("[data-test=source-tally]")!.getAttribute("title"), "3 propositions · 1 à trancher");
-  assert.equal(text(find("[data-test=source-waiting]")), "2 en attente");
+  assert.equal(text(find("[data-test=source-waiting] .source__margin-word")), "2 en attente");
+  assert.deepEqual(findAll(".source__margin-n").map((e) => text(e)), ["1", "2"], "where the words have no room, an icon and the number stand for them");
   assert.deepEqual(findAll("[data-test=source-tally], [data-test=source-waiting], [data-test=margin-bar-pos]").map((e) => e.getAttribute("data-test")), ["source-tally", "source-waiting", "margin-bar-pos"]);
 });
 test("627 a count and no thread: the counts alone, with no ‹ ›", async () => {
   const { find } = await mount(MarginBar, { current: -1, count: 0, waiting: 1, tally: { total: 0, open: 0 } });
-  assert.equal(text(find("[data-test=source-waiting]")), "1 en attente");
+  assert.equal(text(find("[data-test=source-waiting] .source__margin-word")), "1 en attente");
   assert.equal(find("[data-test=source-tally]"), null);
   assert.equal(find("[data-test=margin-bar-pos]"), null);
   assert.equal(find("[data-test=margin-bar-prev]"), null);

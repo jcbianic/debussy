@@ -593,11 +593,11 @@ test("329:C4 a mark already sent tints its line, and without a [Pn] there is no 
 test("329:C5 only [Pn] is counted: ✓ on a plain bullet leaves the tally, ✓ on the proposal settles it", async () => {
   const deposit = { ...FRAMING.versions[1]!.deposits[0]!, proposals: [{ id: "P1", line: 1, text: "x", mark: null }] };
   const { find, findAll, hit } = await page(bulleted(["- [P1] x", "- y"], { deposit }));
-  assert.equal(find("[data-test=source-tally]")!.textContent, "1 à trancher");
+  assert.equal(find("[data-test=source-tally] .source__margin-word")!.textContent, "1 à trancher");
   await hit(gesture(group(findAll, 2), "conform"));
-  assert.equal(find("[data-test=source-tally]")!.textContent, "1 à trancher");
+  assert.equal(find("[data-test=source-tally] .source__margin-word")!.textContent, "1 à trancher");
   await hit(gesture(group(findAll, 1), "conform"));
-  assert.equal(find("[data-test=source-tally]")!.textContent, "0 à trancher");
+  assert.equal(find("[data-test=source-tally] .source__margin-word")!.textContent, "0 à trancher");
 });
 
 test("329:C6 the gestures sit outside the text, reachable by Tab, and a selection of the whole line still says its line", async () => {
@@ -1121,6 +1121,6 @@ test("627 the Formatted view has no header; the Source view keeps its own", asyn
 
 test("627 in the Formatted view, proposals with no thread still have their bar, with the counts", async () => {
   const { find } = await mount(ArtifactSource, proposed({ formatted: true }));
-  assert.equal(find("[data-test=margin-bar] [data-test=source-tally]")!.textContent, "3 à trancher");
+  assert.equal(find("[data-test=margin-bar] [data-test=source-tally] .source__margin-word")!.textContent, "3 à trancher");
   assert.equal(find("[data-test=margin-bar-next]"), null);
 });

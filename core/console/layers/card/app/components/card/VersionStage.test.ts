@@ -169,3 +169,13 @@ test("627 of several markdown files each is named once, above its sheet", async 
   assert.ok(findAll("figure").every((f) => f.firstElementChild!.tagName === "FIGCAPTION"));
   assert.equal(findAll(".source__name").length, 0);
 });
+
+test("627 a formatted markdown is one sheet, read line by line or before", async () => {
+  for (const more of [{ texts: { 5: "# Titre" } }, { sources: { 5: { lines: ["# Titre"] } } }]) {
+    const { find, findAll, unmount } = await stage(FRAMING, 2, more);
+    assert.equal(findAll(".card-sheet").length, 1, Object.keys(more)[0]);
+    assert.ok(find(".card-sheet h3, .card-sheet h1, .card-sheet h2"));
+    unmount();
+  }
+  assert.equal((await stage(FRAMING, 2, { sources: { 5: { lines: ["# Titre"] } }, view: "source" })).find(".card-sheet"), null);
+});

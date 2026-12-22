@@ -11,8 +11,12 @@ const tip = (label: string, keys: string) => (keys ? `${label} (${keys})` : labe
 
 <template>
   <div class="source__margin-bar" role="group" :aria-label="t('card.source.barLabel')" data-test="margin-bar">
-    <span v-if="tally?.total" class="source__margin-count" :title="t('card.source.tally', { total: tally.total, open: tally.open }, tally.total)" data-test="source-tally">{{ t("card.source.toSettle", { n: tally.open }) }}</span>
-    <span v-if="waiting" class="source__margin-count card-thread__pending" data-test="source-waiting">{{ t("card.source.waiting", { n: waiting }, waiting) }}</span>
+    <span v-if="tally?.total" class="source__margin-count" :title="t('card.source.tally', { total: tally.total, open: tally.open }, tally.total)" data-test="source-tally">
+      <UIcon name="i-lucide-gavel" class="source__margin-ico" aria-hidden="true" /><b class="source__margin-n num" aria-hidden="true">{{ tally.open }}</b><span class="source__margin-word">{{ t("card.source.toSettle", { n: tally.open }) }}</span>
+    </span>
+    <span v-if="waiting" class="source__margin-count card-thread__pending" :title="t('card.source.waiting', { n: waiting }, waiting)" data-test="source-waiting">
+      <UIcon name="i-lucide-clock" class="source__margin-ico" aria-hidden="true" /><b class="source__margin-n num" aria-hidden="true">{{ waiting }}</b><span class="source__margin-word">{{ t("card.source.waiting", { n: waiting }, waiting) }}</span>
+    </span>
     <template v-if="count">
       <span class="source__margin-pos" aria-live="polite" data-test="margin-bar-pos">{{ current < 0 ? t("card.source.barCount", { n: count }, count) : t("card.source.bar", { k: current + 1, n: count }) }}</span>
       <button type="button" :disabled="current <= 0" :aria-label="t('card.source.barPrev')" :title="tip(t('card.source.barPrev'), prevKeys)" data-test="margin-bar-prev" @click="emit('step', -1)"><UIcon name="i-lucide-chevron-left" /></button>

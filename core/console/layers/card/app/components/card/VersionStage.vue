@@ -57,7 +57,7 @@ const quote = (text: string) => emit("buffer", { artifact: props.version.deposit
               @formatted="emit('update:view', 'formatted')"
               @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version.n })" @discard="(i) => emit('discardFeedback', i)"
             />
-            <BaseMarkdown v-else-if="cardArtifactIsMarkdown(d) && viewOf(d) === 'formatted'" :text="texts[d.id] ?? '…'" page class="card-doc card-doc--md" />
+            <BaseMarkdown v-else-if="cardArtifactIsMarkdown(d) && viewOf(d) === 'formatted'" :text="texts[d.id] ?? '…'" page class="card-doc card-doc--md card-sheet" />
             <BaseDiff v-else-if="cardArtifactIsDiff(d)" :lines="(texts[d.id] ?? '…').split('\n')" />
             <BaseCode v-else class="card-doc" :text="texts[d.id] ?? '…'" :of="d.name" />
           </template>
