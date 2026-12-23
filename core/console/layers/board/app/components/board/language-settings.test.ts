@@ -34,7 +34,7 @@ test("the tiles, the contents and the sections say their labels, statuses and de
 test("the banner counts the families in English", async () => {
   await inLanguage("en", async () => {
     const { find } = await mount(SettingsHealth, { health: health(), updated: "", busy: false, tally: { families: 13, set: 4, default: 9 } });
-    assert.match(text(find, "[data-test=board-health-tally]"), /13 families · 4 set · 9 by default/);
+    assert.match(text(find, "[data-test=board-health-tally]"), /13 sections · 4 set · 9 by default/);
   });
 });
 
