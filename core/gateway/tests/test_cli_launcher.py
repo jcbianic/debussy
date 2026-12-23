@@ -188,7 +188,7 @@ def test_a_stream_cut_before_the_exit_is_exit_1_with_its_reason(tmp_path):
             pass
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Cut)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
     try:
         code, out, err = Launcher(tmp_path, server.server_address[1]).run("x", token="tok")
     finally:
@@ -278,7 +278,7 @@ def test_the_launcher_ignores_an_http_proxy(gate):
             pass
 
     proxy = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
-    threading.Thread(target=proxy.serve_forever, daemon=True).start()
+    threading.Thread(target=proxy.serve_forever, args=(0.02,), daemon=True).start()
     try:
         url = f"http://127.0.0.1:{proxy.server_address[1]}"
         code, _, err = launcher.run("exit", "7", token=token, env={"HTTP_PROXY": url, "http_proxy": url, "ALL_PROXY": url})
@@ -317,7 +317,7 @@ def a_door(tmp_path, tls: bool):
         context.load_cert_chain(cert, key)
         server.socket = context.wrap_socket(server.socket, server_side=True)
         fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).hexdigest()
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
     return server, f"{'https' if tls else 'http'}://127.0.0.1:{server.server_address[1]}", fingerprint
 
 
