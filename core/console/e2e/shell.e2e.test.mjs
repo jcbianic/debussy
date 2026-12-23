@@ -36,6 +36,14 @@ when = [{ decision = "framing" }]
 id = "done"
 label = "Livrée"
 end = "success"
+[[columns]]
+id = "work"
+label = "Travail"
+states = ["framing", "plan"]
+[[columns]]
+id = "over"
+label = "Fini"
+states = ["done"]
 `;
 
 let instance, browser, context, card;
