@@ -1906,7 +1906,7 @@ class Cards:
         asking = {w.id for w in asked}
         working = handler is not None and handler.status in ("starting", "running")
         labels = {x.id: x.label for x in cycles.cards.states} if cycles else {}
-        figures = self._reading.figures(c, cycles, doing.cost_usd, now)
+        figures = j.figures(c, read.judged[c.id], cycles, doing.cost_usd, read.at)
         last = _last_measured(journal)
         measure = j.card_measure(last, cycles.cards.targets if cycles else None) if last else None
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)
@@ -2346,11 +2346,10 @@ class Cards:
                             board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, routine=routine, by=by
                         )
                     )
-            outs = self._reading.outs(whole)
+            shown.activity, outs = self._reading.doing(found, whole)
             shown.outs = {c.id: outs[c.id] for c in found if outs.get(c.id)}
             shown.out = sum(1 for n in outs.values() if n)
             shown.has_out = shown.out > 0
-            shown.activity = self._reading.doing(found)
         return shown
 
     def search(self, text: str, limit: int = 8) -> FoundCards:

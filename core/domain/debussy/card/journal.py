@@ -133,6 +133,7 @@ from debussy.cycle import (
     DecisionView,
     Facts,
     Gap,
+    HeldView,
     Line,
     StageShape,
     Targets,
@@ -895,11 +896,20 @@ def told(card: int, at: str, actor: Caller, text: str, files: int = 0, state: st
     return Entry(owner(card), at, actor, "told", text.strip() or f"{files} fichier(s) joint(s)", state=state)
 
 
+def told_at(lines: Iterable[Entry]) -> str:
+    """When the Director last told the card's handler something (`told`); empty: never."""
+    return max((e.at for e in lines if e.kind == "told"), default="")
+
+
 def talking(lines: Iterable[Entry], handler: Lent | None, below: Sequence[Lent] = ()) -> bool:
-    """Whether the Director's last message to the card's handler is not yet taken in: it works (a run goes, or starts), a message waits
-    for it or for one of its delegations, or, a card put aside having kept the message, no run ended since it was told (`told`: the
-    time before the sending, so that a run that fails at once ends after it). No message, or no handler: no discussion."""
-    last = max((e.at for e in lines if e.kind == "told"), default="")
+    """Whether the Director's last message to the card's handler is not yet taken in (`in_discussion`), read from the card's lines."""
+    return in_discussion(told_at(lines), handler, below)
+
+
+def in_discussion(last: str, handler: Lent | None, below: Sequence[Lent] = ()) -> bool:
+    """Whether the Director's last message to the card's handler, told at `last`, is not yet taken in: it works (a run goes, or starts), a
+    message waits for it or for one of its delegations, or, a card put aside having kept the message, no run ended since it was told
+    (`told`: the time before the sending, so that a run that fails at once ends after it). No message, or no handler: no discussion."""
     if not last or handler is None:
         return False
     if any(s.status in ("starting", "running") or s.pending for s in (handler, *below)):
@@ -1670,22 +1680,131 @@ def _seconds(start: str, end: str) -> int:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ActivityFacts:
-    """What `Cards._read_activity` gathers for one card, a record and no interface: `journal` holds at least its deposits, decisions and the
-    lines that wait, `held` what its deposits hold, `facts` are read from them, `awaited` and `asked` what the board says it awaits and
-    is asked (kept, `_placed` shows them too), `said` its last progress. `owned`, `handler`, `below`: its sessions, the one that handles it, the
-    sessions of the delegations under its assignments (in no session's tree: they count as work); `agent`, `agent_names`: the handler's agent
-    and what a person reads of each agent at work; `jobs` its live jobs; `cost` its one figure; `missed` the figures judged over their
-    target. `turn` its rank in the line, `queued_paused` whether its state's pause holds it, `aside` since when and why the Director put it
-    aside (ADR 0059). `spoke` when it last said where it is (ADR 0046); `kept`, `told`: the task steward that keeps it and the key of what
-    it was last told for the watch; `stage` the stage steward that has it in hand."""
+class Judged:
+    """What a card's journal and its deposits say of it, as its board judges them (`judged`): all that its activity and its tile take of
+    them, and nothing that moves without them (its sessions, its place in line, the time that passes).
 
-    journal: Sequence[Entry]
-    held: Mapping[int, Artifact]
+    facts, awaited, held     what its board reads of it, the decisions it awaits, those asked and not receivable
+    asked, asking, opened    the lines that wait for the Director's answer, as its board says them and as they were written; the places of
+                             the questionnaires with a question open
+    handled, deposited       whether its type gives it a handler; what it carries, and what was demanded of it, by type
+    at, told, said, spoke    the stamps of the lines its activity is dated by, by their place; when the Director last told its handler
+                             something; its last progress; when it last said where it is (ADR 0046), on a board that watches its cards
+    answers, provisional     the answers told to whoever asked; whether its title is still the one derived from its brief
+    measure, ended, stay     its last measure, read against the ranges of its board; when it entered the end it rests in, delivered;
+                             where its stay stands, once above its target (`overstays`)"""
+
     facts: Facts
     awaited: Sequence[DecisionView] = ()
+    held: Sequence[HeldView] = ()
     asked: Sequence[WaitingView] = ()
+    asking: Sequence[Entry] = ()
+    opened: Sequence[int] = ()
+    handled: bool = False
+    deposited: Sequence[DepositCount] = ()
+    at: Mapping[int, str] = field(default_factory=dict)
+    told: str = ""
     said: Entry | None = None
+    spoke: str = ""
+    answers: Sequence[Entry] = ()
+    provisional: bool = False
+    measure: CardMeasure | None = None
+    ended: str = ""
+    stay: tl.Stay | None = None
+
+
+def judged(
+    c: CardEntry,
+    facts: Facts,
+    lines: Sequence[Entry],
+    held: Mapping[int, Artifact],
+    cycles: Cycles | None = None,
+    *,
+    said: Entry | None = None,
+    spoke: str = "",
+    titled: Entry | None = None,
+    measured: Entry | None = None,
+    stay: tl.Stay | None = None,
+) -> Judged:
+    """`c` judged by its board's `cycles` (None: it is on none) on its `facts`, the `lines` they were read from and what its deposits hold
+    (`held`). An archived card awaits nothing and was demanded nothing. `said`, `titled`, `measured`: its last line of progress, of a title
+    and of a measure; `spoke`, `stay`: read by the caller."""
+    rules = cycles.cards if cycles is not None else None
+    live = rules if c.archived_at is None else None
+    type = rules.type_of(facts) if rules else None
+    asked = [w for w in live.waiting(facts) if w.answerable] if live else []
+    opened = unanswered(lines, held, facts.deposits.values()) if live else []
+    links = {n for n, a in held.items() if a.deposit.url}
+    counts = Counter(e.data["type"] for e in lines if e.kind == "artifact" and e.id not in links)
+    counts.update(t for t, _ in {(a.deposit.type, address(a.deposit.url)) for a in held.values() if a.deposit.url})
+    pending = live.pending(facts) if live else {}
+    dated = {*facts.deposits.values(), *(x.id for x in facts.lines if x.to), *(w.id for w in asked), *opened}
+    delivered = live is not None and live.outcome(facts.state) == "success"
+    return Judged(
+        facts=facts,
+        awaited=live.awaited(facts) if live else [],
+        held=live.held(facts) if live else [],
+        asked=asked,
+        asking=[e for e in lines if e.id in {w.id for w in asked}] if asked else [],
+        opened=opened,
+        handled=type is not None and type.handler is not None,
+        deposited=[
+            DepositCount(id=a.id, label=a.label, count=counts[a.id], asked=pending.get(a.id, ""))
+            for a in (type.artifacts if type else [])
+            if counts[a.id] or a.id in pending
+        ],
+        at={e.id: e.at for e in lines if e.id in dated},
+        told=told_at(lines),
+        said=said,
+        spoke=spoke,
+        answers=[e for e in lines if e.id is not None and e.data.get("for")],
+        provisional=provisional(titled),
+        measure=card_measure(measured, rules.targets) if rules and measured else None,
+        ended=tl.ended_at(lines, live.outcome) if live and delivered else "",
+        stay=stay,
+    )
+
+
+def overstays(c: CardEntry, cycles: Cycles | None, now: str) -> bool:
+    """Whether the card has been in its state for longer than its board aims at (ADR 0078), the wait for the Director and its pauses
+    counted: its net time is then what is set against the target."""
+    if cycles is None or c.archived_at is not None or (limit := dict(cycles.cards.targets.stay).get(c.state)) is None:
+        return False
+    return not cycles.cards.outcome(c.state) and _stayed(c, now) > limit
+
+
+def _stayed(c: CardEntry, now: str) -> int:
+    return round(clock.seconds(c.state_at or c.created_at, now))
+
+
+def figures(c: CardEntry, read: Judged, cycles: Cycles | None, cost: float, now: str) -> tuple[Gap, ...]:
+    """The targets of `c`'s board that apply to it, read at `now` (ADR 0078): the one definition of its three figures. Its cost is
+    `cost`; its lead runs from its birth to now while it is under way, to its entry into the end it rests in when it has succeeded, and
+    none when it failed; its stay, under way alone, is the time in its state, and, once that is above the target, its net time
+    (`timeline.Stay.net`): waiting for a place counts. None when no target applies, or off the board (archived)."""
+    if cycles is None or c.archived_at is not None or not (targets := cycles.cards.targets):
+        return ()
+    outcome = cycles.cards.outcome(c.state)
+    lead = None if outcome == "failure" else round(clock.seconds(c.created_at, (read.ended or c.state_at) if outcome else now))
+    stay = None if outcome else read.stay.net(now) if read.stay else _stayed(c, now)
+    return targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
+
+
+def out(c: CardEntry, read: Judged, cycles: Cycles | None, cost: float, now: str) -> list[ms.Tracked]:
+    """The figures of `c` out of their range, by name: what its page counts (`signal`), for its tile and a listing."""
+    return outside(read.measure, figures(c, read, cycles, cost, now))
+
+
+@dataclass(frozen=True, kw_only=True)
+class ActivityFacts:
+    """What `Reading` gathers for one card, a record and no interface: `judged` what its journal and its deposits say of it. `owned`,
+    `handler`, `below`: its sessions, the one that handles it, the sessions of the delegations under its assignments (in no session's tree:
+    they count as work); `agent`, `agent_names`: the handler's agent and what a person reads of each agent at work; `jobs` its live jobs;
+    `cost` its one figure; `missed` the figures judged over their target. `turn` its rank in the line, `queued_paused` whether its state's
+    pause holds it, `aside` since when and why the Director put it aside (ADR 0059). `kept`, `told`: the task steward that keeps it and the
+    key of what it was last told for the watch; `stage` the stage steward that has it in hand."""
+
+    judged: Judged
     owned: Sequence[Lent] = ()
     handler: Lent | None = None
     below: Sequence[Lent] = ()
@@ -1697,7 +1816,6 @@ class ActivityFacts:
     turn: int = 0
     queued_paused: bool = False
     aside: tuple[str, str] | None = None
-    spoke: str = ""
     kept: str = ""
     told: tuple[str, ...] | None = None
     stage: str = ""
@@ -1736,18 +1854,13 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
     """What the card is doing now (ADR 0023): what is its own (its type's handler, its sessions and their trees, its journal's stamps, its
     progress) given to its board's `cycles`, which weigh it (`cycles.cards.doing`: its end states, what it awaits from the Director, how the
     board weighs its activity); None: on no board. `read.kept`, `read.told`: `kept_by` says who keeps the stop under way, once told."""
-    handler, type = read.handler, None
-    if cycles is not None:
-        type = cycles.cards.type_of(read.facts)
+    handler, seen = read.handler, read.judged
     played = [*read.owned, *read.below]
     active = sum(s.status in ("starting", "running") for s in played) + sum(s.tree_active for s in played)
     sub_waiting = sum(s.tree_pending for s in played) + sum(s.pending > 0 for s in read.below)
-    held_links = {n for n, a in read.held.items() if a.deposit.url}
-    counts = Counter(e.data["type"] for e in read.journal if e.kind == "artifact" and e.id not in held_links)
-    counts.update(t for t, _ in {(a.deposit.type, address(a.deposit.url)) for a in read.held.values() if a.deposit.url})
     waiting = handler is not None and handler.status not in ("starting", "running") and handler.pending > 0
     works = Works(
-        handled=type is not None and type.handler is not None,
+        handled=seen.handled,
         handler_status="held" if waiting else handler.status if handler is not None else "",
         started_at=handler.started_at if handler is not None else "",
         ended_at=(handler.ended_at or "") if handler is not None else "",
@@ -1758,21 +1871,19 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         waits=tuple(_waits(read)),
         handed=bool(read.stage),
     )
-    opened = unanswered(read.journal, read.held, read.facts.deposits.values()) if cycles is not None and c.archived_at is None else []
     doing = (cycles if cycles is not None else Cycles.none()).cards.doing(
-        read.facts,
-        read.awaited,
-        read.asked,
+        seen.facts,
+        seen.awaited,
+        seen.asked,
         works,
-        at={e.id: e.at for e in read.journal if e.id is not None},
+        at=seen.at,
         entered=c.state_at or c.created_at,
         now=now,
-        spoke=read.spoke,
-        opened=opened,
+        spoke=seen.spoke,
+        opened=seen.opened,
         session=handler.name if handler is not None else f"card-{c.id}",
-        told=max((e.at for e in read.journal if e.kind == "told"), default=""),
+        told=seen.told,
     )
-    pending = cycles.cards.pending(read.facts) if cycles is not None and type is not None and c.archived_at is None else {}
     kept = read.kept if doing.stalled and stop_told(read.told, doing.since) else ""
     return CardActivity(
         word=doing.word,
@@ -1791,13 +1902,9 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         at_work=[AgentAtWork(agent=a, agent_name=read.agent_names.get(a, a), session=i) for a, i in agents_at_work(played, read.agent)],
         participants=[AgentAtWork(agent=a, agent_name=read.agent_names.get(a, a), session=i) for a, i in participants(played, read.agent)],
         cost_usd=round(read.cost, 6),
-        deposited=[
-            DepositCount(id=a.id, label=a.label, count=counts[a.id], asked=pending.get(a.id, ""))
-            for a in (type.artifacts if type else [])
-            if counts[a.id] or a.id in pending
-        ],
-        progress=read.said.text if read.said is not None else "",
-        progress_at=read.said.at if read.said is not None else "",
+        deposited=list(seen.deposited),
+        progress=seen.said.text if seen.said is not None else "",
+        progress_at=seen.said.at if seen.said is not None else "",
         turn=read.turn,
         paused=read.queued_paused,
         paused_since=read.aside[0] if read.aside else "",

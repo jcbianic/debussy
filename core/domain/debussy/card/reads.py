@@ -44,7 +44,6 @@ from debussy.card.views import (
     BoardSignals,
     BoardStats,
     BoardStays,
-    CardActivity,
     CardCounts,
     CardsOnBoard,
     ColumnDrain,
@@ -70,7 +69,6 @@ from debussy.card.views import (
 from debussy.cycle import (
     DIRECTOR_WORDS,
     Cycles,
-    Facts,
     Reading,
     Targets,
 )
@@ -545,23 +543,28 @@ class BoardReads:
                 for id, title, state, at, type, away in self._store.heads(board, archived=archived)
             ]
             aside = self._store.paused(c.id for c in every if not c.archived)
-            live = self._store.listed(board=board) if gaps else []  # their figures are read from the cards themselves
             moves = self._journals.of_each([d.owner(c) for c in asked], ("state",)) if asked else {}
         cycles = self._cycle_for(board) if stops or gaps else None
-        watching = stops and cycles is not None and cycles.cards.watched
-        unfinished, activities, spoke, facts = self._unfinished(board, cycles) if watching and cycles is not None else ([], {}, {}, {})
+        stopped: builtins.list[Stop] = []
+        asking: builtins.list[int] = []
+        gapped: builtins.list[SignalGap] = []
+        if cycles is not None and ((watching := stops and cycles.cards.watched) or (gaps and cycles.cards.targets)):
+            unfinished, read = self._unfinished(board, cycles)  # one reading of activity for the stops and the figures
+            if watching:
+                stopped = [
+                    Stop(card=c.id, since=since, at=at, silent=silent, waits_for=for_, waits_on=on)
+                    for c, since, at, silent, for_, on in self._signalled(cycles, unfinished, read)
+                ]
+                asking = [c.id for c in unfinished if read.activity[c.id].word == "asks"]
+            if gaps:
+                gapped = self._gaps_of(cycles, unfinished, read, aside)
         return BoardSignals(
             cards=every,
             aside=sorted(aside),
             entered={c: [e.text for e in moves[d.owner(c)]] for c in asked},
-            stops=[
-                Stop(card=c.id, since=since, at=at, silent=silent, waits_for=for_, waits_on=on)
-                for c, since, at, silent, for_, on in self._signalled(cycles, unfinished, activities, spoke, facts)
-            ]
-            if watching and cycles is not None
-            else [],
-            asking=[c.id for c in unfinished if activities[c.id].word == "asks"],
-            gaps=self._gaps_of(board, cycles, live, aside) if gaps and cycles is not None else [],
+            stops=stopped,
+            asking=asking,
+            gaps=gapped,
         )
 
     def lotted(self, board: str) -> dict[str, int]:
@@ -646,47 +649,37 @@ class BoardReads:
             out[column] = min(x for x in (own, whole) if x) if own or whole else 0
         return out
 
-    def _unfinished(
-        self, board: str, cycles: Cycles
-    ) -> tuple[builtins.list[CardEntry], dict[int, CardActivity], dict[int, str], dict[int, Facts]]:
-        """The live cards of the board (not at an end), each with its activity, and when each last said where it is: read for them alone,
-        whatever the page of the board shows."""
+    def _unfinished(self, board: str, cycles: Cycles) -> tuple[builtins.list[CardEntry], rd._ActivityRead]:
+        """The live cards of the board (not at an end) and what each is doing: read for them alone, whatever the page of the board shows."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
-        read = self._reading.activity(board, cycles, live)
-        return live, {c.id: read.activity[c.id] for c in live}, read.spoke, read.facts
+        return live, self._reading.activity(board, cycles, live)
 
     def _signalled(
-        self,
-        cycles: Cycles,
-        live: builtins.list[CardEntry],
-        activities: dict[int, CardActivity],
-        spoke: dict[int, str],
-        facts: dict[int, Facts],
+        self, cycles: Cycles, live: builtins.list[CardEntry], read: rd._ActivityRead
     ) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         with self._lock:
             last = {d.number(e): e.at for e in self._journals.last([d.owner(c.id) for c in live], None).values()}
         out: builtins.list[tuple[CardEntry, str, str, bool, str, str]] = []
         for c in live:
-            a = activities[c.id]
-            if at := cycles.cards.stalls_at(facts[c.id], a.word, a.since, spoke.get(c.id, "")):
+            a, seen = read.activity[c.id], read.judged[c.id]
+            if at := cycles.cards.stalls_at(seen.facts, a.word, a.since, seen.spoke):
                 out.append((c, a.since, at, False, a.waits_for, a.waits_text))
             elif at := cycles.cards.silences_at(a.word, last.get(c.id, "")):
                 out.append((c, last[c.id], at, True, a.waits_for, a.waits_text))
         return out
 
-    def _gaps_of(self, board: str, cycles: Cycles, live: Sequence[CardEntry], aside: Iterable[int]) -> builtins.list[SignalGap]:
-        """The figures of the cards alive (not at an end state, not put aside) of the board, read against its targets, none without: what the
-        pass tells the Board Steward (ADR 0078)."""
-        if not cycles.cards.targets:
-            return []
-        ends, away = {s.id for s in cycles.cards.states if s.end}, set(aside)
-        found = self._reading.live_gaps([c for c in live if c.state not in ends and c.id not in away], cycles)
+    @staticmethod
+    def _gaps_of(cycles: Cycles, live: Sequence[CardEntry], read: rd._ActivityRead, aside: Iterable[int]) -> builtins.list[SignalGap]:
+        """The figures of the live cards of the board not put aside, read against its targets, none without: what the pass tells the Board
+        Steward (ADR 0078)."""
+        away = set(aside)
         return [
             SignalGap(card=c.id, measure=g.measure, state=g.state, value=g.value, target=g.target, over=g.over)
-            for c, figures in found
-            for g in figures
+            for c in live
+            if c.id not in away
+            for g in j.figures(c, read.judged[c.id], cycles, read.activity[c.id].cost_usd, read.at)
         ]
 
     def _lines(self, caller: Caller, now: str) -> builtins.list[BoardLine]:

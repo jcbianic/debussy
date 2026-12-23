@@ -288,7 +288,9 @@ class AssignmentStore:
             "SELECT id, role, owner_kind, owner_ref, thread, title, read_only FROM assignments WHERE id IN (SELECT value FROM json_each(?))",
             (given,),
         )
-        return {id: WorksFor(role, Owner(kind, ref), thread, title, bool(read_only)) for id, role, kind, ref, thread, title, read_only in rows}
+        return {
+            id: WorksFor(role, Owner(kind, ref), thread, title, bool(read_only)) for id, role, kind, ref, thread, title, read_only in rows
+        }
 
     def above(self, ids: Sequence[int]) -> dict[int, tuple[str, Owner]]:
         """For each of these assignments that another owns: the role of the one just above it, and the owner the climb ends at, the first
