@@ -705,7 +705,7 @@ async function spotted(corner: "itself" | "hidden", more = {}) {
   const el = tile.find("article") as HTMLElement;
   el.scrollIntoView = (o) => { scrolled.push(o); };
   document.elementFromPoint = () => (corner === "itself" ? el : document.body);
-  return { lit, scrolled, el, title: tile.find(".cardtile__title") };
+  return { lit, scrolled, el, title: tile.find(".cardtile__title"), unmount: tile.unmount };
 }
 
 test("640:C9 the tile whose card is lit stands out and takes the focus on its title, without a scroll when it is entire on screen", async () => {
@@ -752,6 +752,23 @@ test("640:C9 once the scroll is over, a tile it left off screen is brought back 
   assert.equal(scrolled.length, times);
   lit.value = 0;
   await nextTick();
+});
+
+test("640:C9 a ring out before the scroll is over leaves the tile to arrive, until another card is lit, the reader scrolls or it leaves", async () => {
+  const at = async (after: (lit: { value: number }, unmount: () => void) => unknown) => {
+    const { lit, scrolled, unmount } = await spotted("hidden");
+    lit.value = 12;
+    await nextTick();
+    lit.value = 0;   // a slow page: its frames come late, the ring's end does not
+    await nextTick();
+    await after(lit, unmount);
+    await frames(12);
+    return scrolled.map((x) => (x as ScrollIntoViewOptions).behavior);
+  };
+  assert.deepEqual(await at(() => {}), ["smooth", "instant"]);
+  assert.deepEqual(await at((lit) => { lit.value = 13; }), ["smooth"]);
+  for (const own of ["wheel", "touchmove", "pointerdown", "keydown"]) assert.deepEqual(await at(() => window.dispatchEvent(new Event(own))), ["smooth"], own);
+  assert.deepEqual(await at((_, unmount) => unmount()), ["smooth"]);
 });
 
 const waited = (id: number, state: string, tone: PlacedCard["blockers"][number]["tone"]) => ({ id, state, tone });
