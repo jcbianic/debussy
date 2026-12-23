@@ -9764,6 +9764,11 @@ test("the console shows no emitted id: no page of the Director's reads one of th
       assert.ok(!at, `${path} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 400), at.index + 120).replace(/\s+/g, " ")} »`);
     }
   }
+  // An agent nothing names says so, in its title and in the browser's tab.
+  await page.goto(`${BASE}/agents/${anonyme}`);
+  await hydrated();
+  await page.getByRole("heading", { level: 1, name: "agent sans nom" }).waitFor();
+  assert.match(await page.title(), /^(\(\d+\) )?agent sans nom/);
   // The card's trail names its board (its header says its number and its type), and the star of its relations keeps its room (its panel stacks under it when the page's width is
   // short) and says its centre's agent once: the label already begins with it.
   await page.goto(`${BASE}/cards/${quaiCard.id}?vue=echange&lecture=relations`);
