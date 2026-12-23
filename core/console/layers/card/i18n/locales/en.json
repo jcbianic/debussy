@@ -42,8 +42,8 @@
       "group": "Column {label}",
       "previous": "Previous card in the column",
       "next": "Next card in the column",
-      "previousTitle": "Previous: {n} · {title}",
-      "nextTitle": "Next: {n} · {title}",
+      "previousTitle": "Previous: #{n} · {title}",
+      "nextTitle": "Next: #{n} · {title}",
       "first": "First card in the column {label}",
       "last": "Last card in the column {label}"
     },

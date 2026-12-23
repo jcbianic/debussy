@@ -42,8 +42,8 @@
       "group": "Colonne {label}",
       "previous": "Carte précédente de la colonne",
       "next": "Carte suivante de la colonne",
-      "previousTitle": "Précédente : {n} · {title}",
-      "nextTitle": "Suivante : {n} · {title}",
+      "previousTitle": "Précédente : n° {n} · {title}",
+      "nextTitle": "Suivante : n° {n} · {title}",
       "first": "Première carte de la colonne {label}",
       "last": "Dernière carte de la colonne {label}"
     },

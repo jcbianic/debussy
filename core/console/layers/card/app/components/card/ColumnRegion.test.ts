@@ -40,6 +40,17 @@ test("a click on ‹ opens the previous card", async () => {
   unmount();
 });
 
+test("the tooltips of ‹ and › name the neighbour by its number, never its place, and show the key as one (UX 115)", async () => {
+  serve(7);
+  const { find, unmount } = await mount(ColumnRegion, { card: "7" });
+  await settle();
+  const tip = (id: string) => find(`[data-test=card-column-${id}]`)!.closest("[data-kbds]")!;
+  assert.equal(tip("previous").getAttribute("data-tip"), "Précédente : n° 6 · Carte 6");
+  assert.equal(tip("next").getAttribute("data-tip"), "Suivante : n° 8 · Carte 8");
+  assert.doesNotMatch(tip("previous").getAttribute("data-tip")!, /[({]/);
+  unmount();
+});
+
 test("497:C3 on the last card › is off and goes nowhere", async () => {
   serve(8);
   const { find, unmount } = await mount(ColumnRegion, { card: "8" });
