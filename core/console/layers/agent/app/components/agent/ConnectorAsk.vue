@@ -9,5 +9,5 @@ const to = computed(() => instanceStewardPath(props.listing));
 </script>
 
 <template>
-  <span data-test="connector-ask"><NuxtLink v-if="to" :to="to">{{ t("agent.connector.catalogue.ask") }}</NuxtLink><template v-else>{{ t("agent.connector.catalogue.ask") }}</template> <code class="agent-title">{{ FILE }}</code></span>
+  <span data-test="connector-ask"><NuxtLink v-if="to" :to="to" class="link-button">{{ t("agent.connector.catalogue.ask") }}</NuxtLink><template v-else>{{ t("agent.connector.catalogue.ask") }}</template> <code class="agent-title">{{ FILE }}</code></span>
 </template>

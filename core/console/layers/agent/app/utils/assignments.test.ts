@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   agentPlace,
   AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, organisationPath, agentTab, agentTabQuery, agentVersion, lineDiff, listChange, agentTabs, costWindow, costWindowQuery,
-  emptyLearning, instanceStewardPath, toCostsQuery, toLearningRequest, type AgentTab,
+  emptyLearning, instanceStewardPath, toCostsQuery, toLearningRequest, type AgentListing, type AgentTab,
 } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -55,7 +55,7 @@ test("the skills the instance does not hold are said apart from those the agent 
 });
 
 test("the page of the agent that keeps the instance is its post's holder's, none when nobody holds it", () => {
-  const places = (fn: string) => ({ places: [{ scope: "instance", name: "", agents: [{ agent: "k7m2qx", posts: [{ post: "", function: fn }], recruit: false }] }] });
+  const places = (fn: string) => ({ places: [{ scope: "instance", name: "", agents: [{ agent: "k7m2qx", posts: [{ post: "", function: fn }], recruit: false }] }] }) as unknown as AgentListing;
   assert.equal(instanceStewardPath(places("instance-steward")), "/agents/k7m2qx");
   assert.equal(instanceStewardPath(places("handler")), "");
   assert.equal(instanceStewardPath(null), "");

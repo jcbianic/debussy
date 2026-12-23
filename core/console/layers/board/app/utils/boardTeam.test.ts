@@ -55,7 +55,7 @@ test("393:C3 a recruit's face says its title after its name, and nothing more wi
 
 test("a recruit's subtitle is its posts, or its department when it holds none, or nothing; the brick's order is kept", () => {
   assert.equal(boardRecruitSub({ posts: [{ function: "f", post: "A" }, { function: "f", post: "B" }], department: "Tech" }, FR_TONGUE), "A, B");
-  assert.equal(boardRecruitSub({ posts: [{ function: "handler", post: "work" }] }, tongueOf("en")), "Handles “work” cards");
+  assert.equal(boardRecruitSub({ posts: [{ function: "handler", post: "work" }], department: "" }, tongueOf("en")), "Handles “work” cards");
   assert.equal(boardRecruitSub({ posts: [], department: "Design" }, FR_TONGUE), "Design");
   assert.equal(boardRecruitSub({ posts: [], department: "" }, FR_TONGUE), "");
   const team = ["farrenc", "ravel", "chopin", "cage", "bach", "satie", "lucie", "faure"].map((a) => recruit(a));

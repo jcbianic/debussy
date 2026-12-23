@@ -151,6 +151,7 @@ def test_the_agent_view_lists_its_missing_skills(world, library):
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     assert world.assignments.agent("lead").agent.skills_missing == ["pr", "gone"]
+    assert [a.skills_missing for a in world.assignments.agents().agents if a.id == "lead"] == [["pr", "gone"]]  # what the Agents page flags
 
 
 def test_without_a_library_a_session_is_launched_as_before(world):

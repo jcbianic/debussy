@@ -9711,7 +9711,8 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   // A board, a card and two agents of one name, all asked for by their names: the system emits their ids (ADR 0076).
   const [verdi, autreVerdi] = [agentNamed("Verdi"), agentNamed("Verdi")];
   const anonyme = agentNamed("Anonyme");
-  writeFileSync(join(instance, "agents", `${anonyme}.toml`), 'model = "opus"\n');   // an agent with no persona, no role and no template: nothing names it, and its id must not stand for it
+  writeFileSync(join(instance, "agents", `${anonyme}.toml`), 'model = "opus"\n');
+  writeFileSync(join(instance, "cast.toml"), readFileSync(join(instance, "cast.toml"), "utf8").split("\n").filter((l) => !l.includes(anonyme)).join("\n"));   // an agent with no persona, no role and no template: nothing names it, and its id must not stand for it
   const garde = await boardNamed("Garde", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Garde"\nrecruits = ["${verdi}"]\n`));
   const made = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte sous garde", board: garde, brief: "Livre." }) })).json();
   // A card at work, as the page of a card and of a session show it: its handler, and the stage steward of the state it entered (their

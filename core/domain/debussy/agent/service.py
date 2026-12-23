@@ -866,8 +866,10 @@ class Assignments:
         posts = list(self._posts())
         named = self._referents(posts)
         known = self._organisation({*held, *named.values()})
+        wanted = {id: mine.skills or () for id, (mine, _) in known.declared.items() if mine is not None and mine.skills}
+        has = self._upstream.skills.installable() if wanted else set()  # one reading for the whole listing
         return AgentListing(
-            agents=[known.view(id, *held.get(id, (0, 0.0))) for id in known.declared],
+            agents=[known.view(id, *held.get(id, (0, 0.0)), [n for n in wanted.get(id, ()) if n not in has]) for id in known.declared],
             departments=[DepartmentView(department=name, agents=ids) for name, ids in d.departments(known.department, known.names)],
             places=Place.places([p.model_copy(update={"agent": named[p.agent]}) for p in posts], list(self._recruits()), self._labels),
         )
@@ -1082,8 +1084,8 @@ class Assignments:
         return self._upstream.skills.plugins(agent.skills or ()) if agent is not None and agent.skills else []
 
     def _missing(self, agent: Agent | None) -> list[str]:
-        """The skills `agent` installs that the instance does not hold (`Skills.needs`: not `here`). Read for an agent's page alone,
-        with the lock released: a listing, which the console polls, touches no file."""
+        """The skills `agent` installs that the instance does not hold (`Skills.needs`: not `here`). Read for an agent's page
+        alone, with the lock released: the listing, which the console polls, asks once for all its agents (`Skills.installable`)."""
         return [n.name for n in self._upstream.skills.needs(agent.skills or ()) if n.state != "here"] if agent is not None else []
 
     def agent(self, id: str) -> AgentDetail:
