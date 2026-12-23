@@ -50,6 +50,10 @@ ne fusionne jamais : un arbre modifié ou des commits divergents arrêtent l'ali
 > verrou ont bougé, prend le chemin de la mise à jour vers la version épinglée, sans ré-épingler ni commiter. Une fusion vaut accord
 > de mise à jour, redémarrage compris (décision 3 de la carte). L'attention qui signalerait un alignement arrêté n'est pas construite.*
 
+> *Amendement du 2026-12-23 (carte 652) : `align` se demande aussi depuis la console (`POST /instance/align`, le Directeur ou une
+> session). Sans `follow`, il demande la mise à jour au `debussy start` qui tourne, et refuse avant d'écrire s'il n'y en a pas
+> (`NO_TAKER`). Il n'écrit l'issue d'une publication que lorsqu'il en termine une.*
+
 **D6. Revenir en arrière est une mise à jour vers un tag plus ancien du canal, et le registre revient avec.** Avant chaque mise à jour,
 le runtime copie le registre ; revenir le restaure. Ce qui s'est passé sur la version quittée est perdu : une perte bornée au temps
 passé sur le nightly cassé, et la seule façon de revenir sur un code plus ancien que les migrations du registre.

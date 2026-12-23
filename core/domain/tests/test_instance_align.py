@@ -6,6 +6,7 @@ import pytest
 from conftest import BOARD, PYPROJECT, TOML
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
+from debussy.runtime import Cycle
 
 
 def never(version):  # the caller's `follow` of an alignment where the pin does not move
@@ -65,7 +66,7 @@ def test_a_root_on_another_branch_is_not_aligned(instance_repo):
     assert e.value.kind is Kind.REFUSED and "elsewhere" in e.value.why
 
 
-@pytest.mark.proves("331:C3")
+@pytest.mark.proves("331:C3", "652:C3")
 def test_a_board_the_remote_changed_is_the_root_and_the_boards_definition_and_is_named(instance_repo):
     r = instance_repo
     r.land({"boards/x.toml": BOARD.format(name="Deux")}, "two")
@@ -138,3 +139,41 @@ def test_a_change_of_pyproject_alone_without_a_pin_move_is_followed_too(instance
 
     done = align(r, follow)
     assert asked == ["0.0.1"] and done.following == "asked"
+
+
+@pytest.mark.proves("652:C4")
+@pytest.mark.parametrize(
+    ("landed", "target"),
+    [({"pyproject.toml": PYPROJECT.format(pin="0.0.2")}, "0.0.2"), ({"uv.lock": "version = 1\n"}, "0.0.1")],
+    ids=["pin", "lock"],
+)
+def test_without_a_follow_the_update_is_asked_of_the_start_that_runs(instance_repo, landed, target):
+    r = instance_repo
+    r.land(landed, "moved")
+    done = r.world.keeper(r.settings).align(DIRECTOR)
+    phase = Cycle(r.state).phase()
+    assert done.following == "asked" and (phase.state, phase.kind, phase.target) == ("asked", "update", target)
+
+
+@pytest.mark.proves("652:C5")
+def test_each_cause_of_a_blocked_alignment_has_its_own_line(instance_repo):
+    r = instance_repo
+    r.land({"debussy.toml": TOML + "# hi\n"}, "two")
+    head = r.head()
+    (r.root / "boards" / "x.toml").write_text("local")
+    (r.root / "boards" / "y.toml").write_text("new")
+    with pytest.raises(DomainError) as e:
+        r.world.keeper(r.settings).align(DIRECTOR)
+    lines = e.value.why.splitlines()[1:]
+    assert e.value.code == "ALIGN_BLOCKED" and r.head() == head
+    assert [line.count("boards/x.toml") for line in lines] == [1, 0] and "boards/y.toml" in lines[1]
+
+
+@pytest.mark.proves("652:C6")
+def test_a_remote_that_does_not_answer_refuses_and_leaves_the_root(instance_repo):
+    r = instance_repo
+    head = r.head()
+    r.remote.rename(r.remote.with_name("moved.git"))
+    with pytest.raises(DomainError) as e:
+        r.world.keeper(r.settings).align(DIRECTOR)
+    assert e.value.code == "ALIGN_FETCH" and r.head() == head

@@ -90,6 +90,9 @@ PR, lire son issue) est dit dans son fichier, tiré d'un gabarit (ADR 0017 A12),
 (`Position.pull`) et la transmet comme une donnée ; la console la copie sans la composer, et aucune chaîne hors du module ne la nomme.
 Les deux gardes restent sans exception.
 
+*Amendé par la carte 652 :* quand le dossier de l'instance est seulement en retard, la console le tire elle-même. Elle demande `align`
+(ADR 0064, D5), jamais la commande affichée. Celle-ci reste à copier, comme recours : divergence, autre branche, alignement refusé.
+
 - `test_the_core_runs_git_only_in_its_module` : hors du module Git, ni le domaine, ni la CLI, ni la passerelle ne nomment `"git"`,
   `"gh"`, `".git"`, une commande shell `"git …"` ou une bibliothèque git ; la console ne lance aucun processus et n'importe aucune
   bibliothèque git.

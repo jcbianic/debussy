@@ -87,7 +87,7 @@ def align(
     with _one_at_a_time(runtime):
         stands = git.standing(root)
         if why := blockers(stands):
-            raise refused("ALIGN_BLOCKED", "la racine ne peut pas être alignée : " + " ; ".join(why))
+            raise refused("ALIGN_BLOCKED", "la racine ne peut pas être alignée :\n" + " ;\n".join(why))
         before = pin()
         if not git.refresh(root, prune=False):
             raise refused("ALIGN_FETCH", "le distant ne répond pas : la racine reste où elle est")

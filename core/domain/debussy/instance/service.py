@@ -518,15 +518,23 @@ class Keeper:
     def orphans(self) -> list[Orphan]:
         return self._upkeep.orphans()
 
-    def align(self, caller: Caller, follow: Callable[[str], Literal["asked", "moved"]]) -> Aligned:
+    def align(self, caller: Caller, follow: Callable[[str], Literal["asked", "moved"]] | None = None) -> Aligned:
         """The instance's root brought up to its remote and what the new definition says taken up (ADR 0064 D5, card 331): open to the Director
         and to a session (the lander). REFUSED `ALIGN_BLOCKED` (the root is not in a state to be aligned, each cause named), `ALIGN_BUSY`,
         `ALIGN_FETCH`, `NO_REPOSITORY`. When the pin moved, `follow(version)` is the caller's: it asks the `debussy start` that runs for the update, or
-        does it here; nothing is reloaded then, the restart does it. The draft's outcome speaks of publications alone (card 652): an alignment
+        does it here; with none, the update is asked of that `start`, and REFUSED `NO_TAKER` comes before anything is written when it is gone;
+        nothing is reloaded then, the restart does it. The draft's outcome speaks of publications alone (card 652): an alignment
         writes it only to settle the publication an earlier refusal was waiting on, which stays named."""
+        if follow is None:
+            self._taken()
+            follow = self._asks
         waiting = self._draft.outcome() if self._draft is not None else None
         kept = waiting if waiting is not None and waiting.state == "align_refused" else None
         return self._aligned(follow, git.Published(kept.url, kept.title) if kept else None)
+
+    def _asks(self, version: str) -> Literal["asked"]:
+        self._runtime.update(version, agreed=True)  # the merge was the agreement
+        return "asked"
 
     def _aligned(self, follow: Callable[[str], Literal["asked", "moved"]], merged: git.Published | None) -> Aligned:
         i = self._need()
@@ -662,7 +670,7 @@ class Keeper:
         if self._draft is None:
             self._ask_update(moved.after, others, before)
             try:
-                (follow or (lambda v: self._runtime.update(v, agreed=True)))(moved.after)
+                (follow or self._asks)(moved.after)
             except Exception as e:
                 self._update_failed(e)
                 raise

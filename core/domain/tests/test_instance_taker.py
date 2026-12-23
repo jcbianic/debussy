@@ -65,6 +65,17 @@ def test_with_a_live_start_or_none_named_the_three_pass(drafted_repo, pid):
     assert Cycle(r.state).phase().state == "asked"
 
 
+@pytest.mark.proves("652:C6")
+def test_an_alignment_that_asks_is_refused_when_start_is_dead_before_the_root_moves(instance_repo):
+    r = instance_repo
+    r.land({"uv.lock": "version = 1\n"}, "lock")
+    r.world.start_alive = False
+    head, keeper = r.head(), r.world.keeper(named(r))
+    refused_as_no_taker(lambda: keeper.align(DIRECTOR))
+    assert r.head() == head
+    assert keeper.align(DIRECTOR, lambda version: "moved").following == "moved"  # the CLI's own follow needs no `start`
+
+
 def kinds(keeper):
     return [a.kind for a in keeper.state().attention]
 

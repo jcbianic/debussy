@@ -277,6 +277,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("PUT", "/director/avatar", None, 409, {"code": "NO_DIRECTORS"}),
     ("DELETE", "/director/avatar", None, 409, {"code": "NO_DIRECTORS"}),
     ("GET", "/instance", None, 200, {"instance": None}),
+    ("POST", "/instance/align", None, 404, {"code": "NO_INSTANCE"}),
     ("GET", "/instance/artifacts", None, 200, {"first": [], "problem": ""}),
     ("GET", "/instance/conversations", None, 200, {"conversations": []}),
     ("GET", "/instance/curtain", None, 200, {"layers": 0}),
