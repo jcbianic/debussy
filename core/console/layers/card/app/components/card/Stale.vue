@@ -15,7 +15,7 @@ const { shortTime } = useFormat();
     <div>
       <p data-test="card-stale-line"><b>{{ stale.line.actor_name }}</b> {{ journalLineText(stale.line, tongue) }} {{ t("card.stale.at", { time: shortTime(stale.line.at) }) }} {{ t("card.stale.since") }}</p>
       <small>
-        <span><UIcon name="i-lucide-send-off" class="icon-s" />{{ t("card.stale.nothingSent") }}</span>
+        <span><UIcon name="i-lucide-message-square-off" class="icon-s" />{{ t("card.stale.nothingSent") }}</span>
         <span><UIcon name="i-lucide-pen" class="icon-s" />{{ t("card.stale.noteKept") }}</span>
         <span data-test="card-stale-seen"><UIcon name="i-lucide-eye" class="icon-s" />#{{ stale.from }} → #{{ stale.to }}</span>
       </small>
