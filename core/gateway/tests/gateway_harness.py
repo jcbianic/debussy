@@ -7,6 +7,9 @@ JSON, a refusal gets its status), not what a brick does: that is the bricks' own
 import asyncio
 import contextlib
 import contextvars
+import fcntl
+import json
+import warnings
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -132,7 +135,16 @@ def demo_folder(tmp_path: Path) -> Path:
 
 
 @pytest.fixture(scope="session")
-def contract() -> dict[str, Any]:
-    """The gateway's OpenAPI document (`debussy_gateway.openapi`, the console's types' source), built once for a worker: it costs a
-    second or more, and the tests that read it only read it."""
-    return openapi.document()
+def contract(pytestconfig: pytest.Config, tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """The gateway's OpenAPI document (`debussy_gateway.openapi`, the console's types' source), drawn once for the workers of a run, a warning
+    an error: it costs a second or more and 50 MB, and the tests that read it only read it."""
+    folder = tmp_path_factory.getbasetemp()
+    if hasattr(pytestconfig, "workerinput"):  # a worker of xdist: its folder is in the run's
+        folder = folder.parent
+    with (folder / "contract.json").open("a+") as kept, warnings.catch_warnings():
+        fcntl.flock(kept, fcntl.LOCK_EX)  # the first that asks for it draws it, the next ones wait for it
+        kept.seek(0)
+        if not (text := kept.read()):
+            warnings.simplefilter("error")
+            kept.write(text := json.dumps(openapi.document()))
+    return cast(dict[str, Any], json.loads(text))

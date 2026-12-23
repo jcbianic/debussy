@@ -2,7 +2,6 @@ import os
 import re
 import subprocess
 import time
-import warnings
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +13,6 @@ from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.schema import MIGRATIONS
 from debussy.session import Kit, LaunchTerms, SessionLimits, Start, Tell
-from debussy_gateway import openapi
 from debussy_gateway.app import create_app
 
 
@@ -439,12 +437,10 @@ def test_every_view_the_gateway_answers_with_says_every_field_is_there(contract)
     assert "owner" not in schemas["Start"].get("required", [])
 
 
-def test_the_contract_is_drawn_without_a_warning():
-    # A view builds on first use (kernel.views); FastAPI's adapter of one taken as a request body too, outside FastAPI's filter.
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        doc = openapi.document()
-    assert {"NewIdea", "TakeIssue"} <= doc["components"]["schemas"].keys()  # views the gateway takes as request bodies
+def test_the_contract_is_drawn_without_a_warning(contract):
+    # A view builds on first use (kernel.views); FastAPI's adapter of one taken as a request body too, outside FastAPI's filter: a warning
+    # fails the drawing of `contract`.
+    assert {"NewIdea", "TakeIssue"} <= contract["components"]["schemas"].keys()  # views the gateway takes as request bodies
 
 
 def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(gateway, world, caplog):

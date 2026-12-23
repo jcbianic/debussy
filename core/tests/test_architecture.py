@@ -832,7 +832,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_timing_cli.py": 214,
     "cli/tests/test_update_installed.py": 248,
     "cli/tests/test_update_notes_cli.py": 25,
-    "gateway/tests/gateway_harness.py": 138,  # `Asked`: a gateway without a door is asked in the test's own thread
+    "gateway/tests/gateway_harness.py": 150,  # `Asked`: a gateway without a door is asked in the test's own thread; the contract drawn once a run, a warning an error
     "gateway/tests/test_account_gateway.py": 108,
     "gateway/tests/test_account_vibe_gateway.py": 59,
     "gateway/tests/test_account_vibe_quota_gateway.py": 55,
@@ -846,7 +846,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_contract_gateway.py": 402,  # card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
     "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
-    "gateway/tests/test_gateway.py": 732,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log
+    "gateway/tests/test_gateway.py": 728,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log
     "gateway/tests/test_host_gateway.py": 20,
     "gateway/tests/test_hub_http.py": 151,
     "gateway/tests/test_instance_draft_gateway.py": 82,
