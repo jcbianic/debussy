@@ -71,9 +71,10 @@ test("contradiction: the brick says p90_over false for a p90 above the target, n
   assert.equal(r.p90.title, "");
 });
 
-test("the Director's wait is a percentage, titled with the raw median", () => {
+test("the Director's wait is written with the raw median it is a share of, not in a title alone", () => {
   const w = row().wait;
-  assert.equal(w.text, "40 %");
+  assert.equal(w.text, "2 h 13 min · 40 %");
+  assert.equal(row({ raw_median_s: 403_200, wait_share: 1 }).wait.text, "4 j 16 h · 100 %");
   assert.match(w.title, /40 % d'un séjour brut médian de 2 h 13/);
 });
 

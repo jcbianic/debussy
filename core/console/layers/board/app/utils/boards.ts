@@ -63,6 +63,8 @@ export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
 export const boardLotPath = (board: string, lot: string) => `${boardPath(board)}/lots/${encodeURIComponent(lot)}`;
 
 /** A board's configuration (its definition, the sessions that configure it): a page of the instance, under the list of its boards. */
+/** The targets of a board, on the page of its definition. */
+export const boardTargetsPath = (id: string): string => `${boardConfigPath(id)}#targets`;
 export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComponent(id)}`;
 
 export const BOARD_LIST_PATH = "/instance/boards";

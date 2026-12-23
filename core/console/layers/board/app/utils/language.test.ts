@@ -58,7 +58,7 @@ test("what a deletion takes says its cards at 0, 1 and 2, in both languages", ()
 });
 
 test("a board's facts are worded in English: its costs, its delivery, its failure rate", () => {
-  const stats = { cost_24h_usd: 1, cost_7d_usd: 2.5, cost_usd: 10, budget_per_card_usd: null, delivery_median_s: 3060, failure_rate: 0.25, delivered: 3, failed: 1, running: 2 } as BoardStats;
+  const stats = { cost_24h_usd: 1, cost_7d_usd: 2.5, cost_usd: 10, budget_per_card_usd: null, delivery_median_s: 3060, failure_rate: 0.25, ended_30d: 4, failed_30d: 1, delivered: 3, failed: 1, running: 2 } as BoardStats;
   assert.deepEqual(boardStatsFacts(stats, en).map((f) => [f.label, f.value]), [
     ["Cost 24 h", "$1.00"], ["Cost 7 d", "$2.50"], ["Total cost", "$10.00"], ["Per finished card", "—"], ["Median delivery (30 d)", "51 min"], ["Failure rate (30 d)", "25%"],
     ["Succeeded", 3], ["Failed", 1], ["Running", 2],

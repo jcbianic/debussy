@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import type { BoardDetail } from "../../utils/boards.ts";
 import Rail from "./Rail.vue";
 
@@ -109,4 +110,14 @@ test("on its definition's page the folds are the prototype's, in its order, fold
 test("on the board's own page the definition fold stays open, as before", async () => {
   const { find } = await mount(Rail, { detail: detail() });
   assert.equal(find("[data-test=board-rail-definition]")!.hasAttribute("data-open"), true);
+});
+
+test("in English, the threshold of a late card reads as one, never as a lead time", async () => {
+  const late = detail();
+  late.board.activity.late = 60;
+  await inLanguage("en", async () => {
+    const facts = (await mount(Rail, { detail: late })).find("[data-test=board-facts]")!;
+    const at = [...facts.querySelectorAll("dt")].find((dt) => dt.textContent === "Late after")!;
+    assert.equal(`${at.textContent} ${at.nextElementSibling!.textContent}`, "Late after 60 min waiting for the Director");
+  });
 });
