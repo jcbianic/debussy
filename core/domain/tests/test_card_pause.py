@@ -278,6 +278,18 @@ def test_the_cost_of_a_card_is_the_ledger_s_whatever_the_pause(aside):
     assert aside.cards.cost(str(c)) == before
 
 
+def test_the_cards_put_aside_are_listed_alone_those_done_or_archived_left_out(aside):
+    plain, held, latest, done, gone = (new(aside) for _ in range(5))
+    aside.cards.set(str(done), Change.to_state("done"))
+    for c in (held, latest, done, gone):
+        aside.cards.set(str(c), Change.aside())
+    aside.cards.set(str(gone), Change.archived())
+    first, page = aside.cards.list(paused=True, limit=1), aside.cards.list(paused=True, activity=True)
+    assert ([c.id for c in first.cards], first.total) == ([latest], 2)
+    assert {c.id: page.activity[c.id].word for c in page.cards} == {latest: "paused", held: "paused"}
+    assert plain in [c.id for c in aside.cards.list().cards]
+
+
 def test_archiving_keeps_the_pause_and_unarchiving_gives_it_back(aside):
     c = new(aside)
     aside.cards.set(str(c), Change.aside(reason="plus tard"))

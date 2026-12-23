@@ -906,7 +906,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_changes_gateway.py": 112,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop while the ledger's lock is free, in a thread while held
     "gateway/tests/test_cli_gateway.py": 222,  # the folder of the files a run sent is thrown away once its command is over
     "gateway/tests/test_cli_launcher.py": 372,
-    "gateway/tests/test_contract_gateway.py": 403,  # card 663: + the case of POST /boards/{id}/lots/{lot}/rename; card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
+    "gateway/tests/test_contract_gateway.py": 404,  # + the case of GET /cards?paused=true, the filter « Gelées » of the cards' page, which the console no longer computes; card 663: + the case of POST /boards/{id}/lots/{lot}/rename; card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
     "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 733,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log

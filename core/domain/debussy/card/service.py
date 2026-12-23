@@ -2272,6 +2272,7 @@ class Cards:
         asked_from: str = "",
         routine: str = "",
         open: bool = False,
+        paused: bool = False,
         limit: int = 0,
         offset: int = 0,
         activity: bool = False,
@@ -2282,7 +2283,8 @@ class Cards:
         counts, which asks for a board; `asked_from`: only the requests asked from that place, a key (ADR 0101), refused (ORIGIN) when its form is wrong;
         `lot`: only the cards that carry that lot of the `board` (BOARD without one);
         `routine`: only the cards that routine of the `board` opened, which asks for a board (BOARD), a routine the file no longer declares still lists its cards;
-        `open`: only the cards neither archived nor at an end state of their board, what `_is_open` says; it reads every matching card before it paginates). A page:
+        `open`: only the cards neither archived nor at an end state of their board, what `_is_open` says; it reads every matching card before it paginates;
+        `paused`: of the open ones, only those the Director put aside, whose activity says `paused`). A page:
         `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page. With `activity`, what each card
         of the page is doing (`CardListing.activity`), read as its board reads it (`on_board`); an archived card, one without a board
         or whose board no longer reads has none."""
@@ -2308,9 +2310,17 @@ class Cards:
                 pass
         whole: Sequence[CardEntry] | None = None
         with self._lock:
-            if open:  # the end states are the boards', so the page is cut here, after the cards that are open are known
+            if open or paused:  # the end states are the boards', so the page is cut here, after the cards that are open are known
                 every = self._store.listed(
-                    board=board, state=state, query=query, archived=False, ids=ids, asked_from=asked_from, routine=routine, by=by
+                    board=board,
+                    state=state,
+                    query=query,
+                    archived=False,
+                    ids=ids,
+                    asked_from=asked_from,
+                    routine=routine,
+                    paused=paused,
+                    by=by,
                 )
                 read: dict[str, Cycles | None] = {}  # each board's cycles once, not each card's
                 every = [c for c in every if self._is_open(c, read)]

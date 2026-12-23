@@ -311,9 +311,12 @@ def _where(
     ids: Iterable[int] | None = None,
     asked_from: str = "",
     routine: str = "",
+    paused: bool = False,
 ) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
+    if paused:
+        terms.append("id IN (SELECT card_id FROM card_pause)")
     if ids is not None:  # none named is none, not all
         terms.append("id IN (SELECT value FROM json_each(?))")
         args.append(json.dumps(sorted(set(ids))))
@@ -545,14 +548,16 @@ class CardStore:
         ids: Iterable[int] | None = None,
         asked_from: str = "",
         routine: str = "",
+        paused: bool = False,
         limit: int = 0,
         offset: int = 0,
         by: Literal["newest", "entered"] = "newest",
     ) -> list[CardEntry]:
         """The cards, newest first; `archived` False (the default) or True keeps only the cards not archived or the archived ones, None
-        all of them; `state`, one or several (none named: no card); `outside`, the states to leave out; `ids`, only these numbers (None: any); `by` "entered", the last entry into
+        all of them; `state`, one or several (none named: no card); `outside`, the states to leave out; `ids`, only these numbers (None: any);
+        `paused`, only those put aside; `by` "entered", the last entry into
         the state first, the cards with no date last, the highest number first among equals (`Sort.key`'s order, within one group)."""
-        where, args = _where(board, state, query, archived, outside, ids, asked_from, routine)
+        where, args = _where(board, state, query, archived, outside, ids, asked_from, routine, paused)
         page = " LIMIT ? OFFSET ?" if limit or offset else ""
         args += [limit or -1, offset] if page else []
         order = "state_at = '', state_at DESC, id DESC" if by == "entered" else "id DESC"

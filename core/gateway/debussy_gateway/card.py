@@ -1,10 +1,11 @@
 """card: the Card brick over HTTP. Each route parses, calls `Cards`, returns its view; the director is the caller.
 
-GET    /cards?board=&state=&q=&agent=&lot=&asked_from=&routine=&open=&archived=&all=&limit=&offset=
+GET    /cards?board=&state=&q=&agent=&lot=&asked_from=&routine=&open=&paused=&archived=&all=&limit=&offset=
                                                  a page of cards not archived (archived: the archived ones only; all: every card),
                                                  newest first (limit: 50, at most 200), and how many match (agent: the cards it serves on the
                                                  board, 422 BOARD without one; lot: the cards that lot of the board carries, 422 BOARD without one; asked_from: the requests asked from that place, a key, 422 ORIGIN
-                                                 for a wrong form; routine: the cards that routine of the board opened, 422 BOARD without one; open: neither archived nor at an end state of their board)
+                                                 for a wrong form; routine: the cards that routine of the board opened, 422 BOARD without one; open: neither archived nor at an end state of their board; paused: of
+                                                 those, the ones the Director put aside)
 GET    /cards/search?q=&limit=                  the cards that match `q` (a number, `99` or `#99`, words of the title or the brief; case and accents ignored), every
                                                  board: the exact number first, the archived last, `limit` of them (8, from 1 to 50; 422 beyond); no `q`: the
                                                  latest not archived; the ledger alone, never a brief (the palette's and the mentions' read)
@@ -226,6 +227,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         asked_from: str = "",
         routine: str = "",
         open: bool = False,
+        paused: bool = False,
         archived: bool = False,
         all: bool = False,
         limit: int = Query(50, ge=0, le=200),
@@ -240,6 +242,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
             asked_from=asked_from,
             routine=routine,
             open=open,
+            paused=paused,
             archived=None if all else archived,
             limit=limit,
             offset=offset,
