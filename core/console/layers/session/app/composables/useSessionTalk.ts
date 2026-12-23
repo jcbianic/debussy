@@ -11,19 +11,19 @@ export function useSessionTalk(session: () => string, o: { send: () => ((text: s
   const keyed = () => session() || `new:${o.owner() ?? alone}`;
   const drafts = useState<Record<string, string>>("session-drafts", () => ({}));
   const attached = useState<Record<string, File[]>>("session-draft-files", () => ({}));
-  const text = computed({ get: () => drafts.value[keyed()] ?? "", set: (v: string) => { drafts.value = { ...drafts.value, [keyed()]: v }; } });
-  const files = computed({
-    get: () => (o.files() ? attached.value[keyed()] ?? [] : undefined),
-    set: (v: File[] | undefined) => { attached.value = { ...attached.value, [keyed()]: v ?? [] }; },
+  const field = (key: () => string) => ({
+    text: computed({ get: () => drafts.value[key()] ?? "", set: (v: string) => { drafts.value = { ...drafts.value, [key()]: v }; } }),
+    files: computed({
+      get: () => (o.files() ? attached.value[key()] ?? [] : undefined),
+      set: (v: File[] | undefined) => { attached.value = { ...attached.value, [key()]: v ?? [] }; },
+    }),
   });
+  const { text, files } = field(keyed);
 
   const submit = () => sending.run(async () => {
-    const [id, sent, send] = [keyed(), files.value ?? [], o.send()];
-    if (!text.value.trim() && !sent.length) return;
-    if (send) await send(text.value, sent);
-    else await api.tell(id, text.value, await Promise.all(sent.map(toUpload)));
-    drafts.value = { ...drafts.value, [id]: "" };
-    attached.value = { ...attached.value, [id]: [] };
+    if (!text.value.trim() && !files.value?.length) return;
+    const [id, send] = [keyed(), o.send()];   // the reader may be on another session when the send is refused: the draft is this one's
+    await sendSessionDraft(field(() => id), send ?? (async (said, sent) => api.tell(id, said, await Promise.all(sent.map(toUpload)))));
     await conversation.refresh();
   });
   const retitle = (title: string) => annotating.run(async () => {

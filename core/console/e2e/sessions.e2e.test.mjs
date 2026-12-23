@@ -7366,12 +7366,21 @@ test("on a 560 px window the send button of the session page and of the board st
   const converse = async (field, thread, what) => {
     posts = 0;
     sent.length = 0;
-    for (let i = 1; i <= 6; i++) {
-      await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
-      await field.press("Enter");
-      await thread.getByText(`${what} ${i} :`).first().waitFor();
-      assert.equal(await field.inputValue(), "", `${what}: Enter leaves the text in the area`);
-    }
+    // The first answer is held until its message is drawn: the thread is read again by the change stream, whatever the send does (ADR 0087).
+    let answer;
+    const drawn = new Promise((r) => { answer = r; });
+    const late = async (route) => { if (route.request().method() !== "POST") return route.fallback(); const response = await route.fetch(); await drawn; await route.fulfill({ response }); };
+    await page.route("**/api/**", late);
+    try {
+      for (let i = 1; i <= 6; i++) {
+        await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
+        await field.locator("xpath=ancestor::form").locator("button[type=submit]:enabled").waitFor();   // Enter sends nothing while the message before still goes
+        await field.press("Enter");
+        await thread.getByText(`${what} ${i} :`).first().waitFor();
+        assert.equal(await field.inputValue(), "", `${what}: Enter leaves the text in the area`);
+        answer();
+      }
+    } finally { answer(); await page.unroute("**/api/**", late); }
     await inView(field, `${what}, long thread`);
     await page.locator(".chat__scroll").first().evaluate((e) => { e.scrollTop = 0; });
     const down = page.locator(".chat__down");
@@ -7399,6 +7408,7 @@ test("on a 560 px window the send button of the session page and of the board st
       await field.fill("Un message refusé.");
       await field.press("Enter");
       await field.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
+      assert.equal(await field.inputValue(), "Un message refusé.", `${what}: a refused message comes back in the area`);
       await inView(field, `${what}, failure`);
     } finally { await page.unroute("**/api/**", refuse); }
   };
