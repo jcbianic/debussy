@@ -492,7 +492,8 @@ const watchFrames = (target) => target.addInitScript(() => {
   window.__frames = [];
   window.__watch = () => {
     const scene = !!document.querySelector("[data-test=curtain]"), title = !!document.querySelector("h1.page-title");
-    window.__frames.push({ scene, title });
+    const rising = [...document.querySelectorAll("[data-test=curtain] .curtain__layer--rise")].some((e) => e.getAnimations().some((a) => a.playState === "running"));
+    window.__frames.push({ scene, title, rising });
     requestAnimationFrame(window.__watch);
   };
 });
@@ -618,7 +619,7 @@ test("the door in a browser that never signed in shows the lake", EACH, async ()
   });
 });
 
-test("the door gives way to the lake over the page asked for: the scene fades over it, no frame is bare, and the scene ends detached", EACH, async () => {
+test("the door gives way to the lake over the page asked for: the scene fades over it, no frame is bare, the moon does not rise again, and the scene ends detached", EACH, async () => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const door = await context.newPage();
   try {
@@ -626,6 +627,9 @@ test("the door gives way to the lake over the page asked for: the scene fades ov
     await door.goto(`${BASE}/login?then=%2Fobservability%2Fsessions`);
     await door.locator("[data-test=director-door]").waitFor();
     await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    const rising = () => [...document.querySelectorAll("[data-test=curtain] .curtain__layer--rise")].some((e) => e.getAnimations().some((a) => a.playState === "running"));
+    await door.waitForFunction(rising);
+    await door.waitForFunction(`!(${rising})()`);   // the door's moon is up
     await door.fill("[data-test=director-login]", "jc");
     await door.fill("[data-test=director-password]", "un mot de passe");
     await door.evaluate(() => { window.__frames = []; window.__watch(); });
@@ -634,11 +638,13 @@ test("the door gives way to the lake over the page asked for: the scene fades ov
     await door.locator("h1.page-title").waitFor();
     await door.locator("[data-test=director-door]").waitFor({ state: "detached", timeout: 5_000 });
     await door.locator("[data-test=hub-resume]").waitFor();
+    await door.waitForTimeout(500);   // past the instance's name, which writes the drawing again
     await door.keyboard.press("Escape");
     await door.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
     const frames = await door.evaluate(() => window.__frames);
     assert.ok(frames.every((f) => f.scene || f.title), `a frame had neither the scene nor the title: ${JSON.stringify(frames)}`);
     assert.ok(frames.some((f) => f.scene && f.title), "the scene faded over the page already drawn");
+    assert.equal(frames.filter((f) => f.rising).length, 0, "the moon rose again");
   } finally {
     await context.close();
   }
