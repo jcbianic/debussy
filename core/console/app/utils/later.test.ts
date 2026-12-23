@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { createSSRApp, defineComponent, h, nextTick, ref, type App, type Component } from "vue";
 import { renderToString } from "vue/server-renderer";
@@ -8,12 +8,6 @@ import { mount } from "../../test/mount.ts";
 // What is seen is said by the test. The browser's idle turn is Vue's own stand-in where there is no `requestIdleCallback` (happy-dom, Safari): a timer of 1 ms.
 let seen: (() => void)[] = [], app: App | undefined;
 const idle = () => new Promise((r) => setTimeout(r, 10));
-beforeEach(() => {
-  seen = [];
-  Object.assign(globalThis, {
-    IntersectionObserver: class { on = true; constructor(cb: (e: { isIntersecting: boolean }[]) => void) { seen.push(() => { if (this.on) cb([{ isIntersecting: true }]); }); } observe() { /* the test says when */ } disconnect() { this.on = false; } },
-  });
-});
 afterEach(() => { app?.unmount(); app = undefined; delete (globalThis as Record<string, unknown>).IntersectionObserver; document.body.innerHTML = ""; });
 
 let setups = 0;
@@ -25,6 +19,11 @@ const Tile = defineComponent({
 
 /** The page the server drew, hydrated: `n` its tile's number. */
 async function hydrated(component: Component) {
+  // Set by the test that hydrates, never by a root `beforeEach`: without isolation that one runs before every test of the process, the other files' too.
+  seen = [];
+  Object.assign(globalThis, {
+    IntersectionObserver: class { on = true; constructor(cb: (e: { isIntersecting: boolean }[]) => void) { seen.push(() => { if (this.on) cb([{ isIntersecting: true }]); }); } observe() { /* the test says when */ } disconnect() { this.on = false; } },
+  });
   const n = ref(1), picked: number[] = [];
   const page = () => createSSRApp({ render: () => h("main", [h(component, { n: n.value, onPick: (x: number) => picked.push(x) })]) });
   const el = document.createElement("div");
