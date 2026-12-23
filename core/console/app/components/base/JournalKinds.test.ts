@@ -5,7 +5,7 @@ import JournalKinds from "./JournalKinds.vue";
 
 test("a journal's lines are all shown or the incidents alone: the choice is the list of kinds kept, empty for all", async () => {
   const { find, findAll, emitted } = await mount(JournalKinds, { modelValue: [] });
-  assert.deepEqual(findAll("option").map((o) => o.textContent), ["Tout", "Incidents"]);
+  assert.deepEqual(findAll("option").map((o) => o.textContent), ["Tout", "Incidents", "Changements d'état", "Verdicts"]);
   const select = find("[data-test=journal-kinds]") as HTMLSelectElement;
   assert.equal(select.value, "");
   select.value = "incidents";

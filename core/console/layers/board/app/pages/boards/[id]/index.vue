@@ -203,7 +203,7 @@ useCrumbName(id, () => shown.value?.name);
         <BaseJournalToday v-if="digest" :digest="digest" :day="today" :clock="clock" :owner-to="ownerTo" />
         <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :clock="clock" @day="goTo" />
         <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
-                     :empty="kinds.length ? $t('board.page.incidentsEmpty') : $t('board.page.journalEmpty')" @older="older">
+                     :empty="kinds.length ? $t('shell.journal.kinds.none') : $t('board.page.journalEmpty')" @older="older">
           <template #filters><BoardJournalState v-model="at" :states="data.board.states" /><BaseJournalKinds v-model="kinds" /></template>
         </BaseJournal>
       </template>
@@ -282,7 +282,7 @@ useCrumbName(id, () => shown.value?.name);
       <BoardRail :detail="data" />
       <BaseFold v-if="tab !== 'journal'" v-model:open="journalOpen" name="board-page-journal" :title="$t('board.page.journal')" icon="i-lucide-scroll-text">
         <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
-                     :empty="kinds.length ? $t('board.page.incidentsEmpty') : $t('board.page.railEmpty')" @older="older">
+                     :empty="kinds.length ? $t('shell.journal.kinds.none') : $t('board.page.railEmpty')" @older="older">
           <template #filters><BoardJournalState v-model="at" :states="data.board.states" /><BaseJournalKinds v-model="kinds" /></template>
         </BaseJournal>
       </BaseFold>

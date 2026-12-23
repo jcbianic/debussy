@@ -638,7 +638,10 @@
       "kinds": {
         "label": "Genres du journal",
         "all": "Tout",
-        "incidents": "Incidents"
+        "incidents": "Incidents",
+        "states": "Changements d'état",
+        "verdicts": "Verdicts",
+        "none": "Aucune ligne de ce genre."
       },
       "today": "Aujourd'hui",
       "line": {
@@ -749,7 +752,9 @@
         "waiting": "vous attend maintenant | vous attendent maintenant",
         "nobody": "personne ne vous attend",
         "waitsToday": "· aujourd'hui, {n} attente, la plus longue {duration} | · aujourd'hui, {n} attentes, la plus longue {duration}",
-        "sinceWhen": "depuis {duration}"
+        "sinceWhen": "depuis {duration}",
+        "onBoard": "{ref} · {board}",
+        "others": "et {n} autre | et {n} autres"
       }
     },
     "split": {

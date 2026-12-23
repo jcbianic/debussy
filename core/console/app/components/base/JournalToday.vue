@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import type { JournalDigest, JournalOwnerRef } from "~/utils/journal";
+import type { JournalDigest, JournalFilter } from "~/utils/journal";
 
-const props = defineProps<{ digest: JournalDigest; day: string; clock: () => number; ownerTo?: (owner: string) => string }>();
+const props = defineProps<{ digest: JournalDigest; day: string; clock: () => number; ownerTo?: (owner: string) => string; titled?: boolean; moreTo?: (what: JournalFilter | "waiting") => string }>();   // `titled`: the page mixes boards, so a card is named by its title; `moreTo`: where the rest of a line is, which keeps it to `SHOWN` chips
+const SHOWN = 6;
 const { t } = useI18n();
 const tongue = useTongue();
 const today = computed(() => journalToday(props.digest, props.day));
 const { zone } = useFormat();
-const chip = (o: JournalOwnerRef) => (o.owner.startsWith("card:") ? t("shell.journal.cardRef", { id: o.owner.slice(5) }) : o.name || o.owner.split(":").slice(1).join(":"));
 const since = (iso: string) => journalDuration(Math.max(0, (props.clock() - Date.parse(iso)) / 1000), tongue.value);
+const boxes = computed(() => {
+  const cut = <T,>(all: T[]) => ({ shown: props.moreTo ? all.slice(0, SHOWN) : all, rest: props.moreTo ? Math.max(0, all.length - SHOWN) : 0 });
+  const { moved, green, notGreen, delivered, closed, waiting } = today.value;
+  return { moved: cut(moved), verdicts: cut([...green.map((of) => ({ of, tone: "ok" as const })), ...notGreen.map((of) => ({ of, tone: "bad" as const }))]), ended: cut([...delivered, ...closed]), waiting: cut(waiting) };
+});
 /** What the glance says of time, from the page's clock, drawn again only when it changes: the day's name, and how long each wait has lasted. */
 const title = computed(() => dayLabel(props.day, props.clock(), zone.value, tongue.value));
 const sinceTexts = computed<Record<string, string>>((before) => keepSame(before, Object.fromEntries(today.value.waiting.map((w) => [w.since, since(w.since)]))));
@@ -22,26 +27,21 @@ const sinceTexts = computed<Record<string, string>>((before) => keepSame(before,
     </header>
     <div data-test="journal-today-moved">
       <b class="num">{{ today.moved.length }}</b><span>{{ t('shell.journal.glance.moved', { n: today.moved.length }) }}</span>
-      <p><template v-for="o in today.moved" :key="o.owner"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name">{{ chip(o) }}</NuxtLink><span v-else :title="o.name">{{ chip(o) }}</span></template></p>
+      <p><BaseJournalChip v-for="o in boxes.moved.shown" :key="o.owner" :of="o" :to="ownerTo?.(o.owner)" :titled="titled" /><NuxtLink v-if="boxes.moved.rest" :to="moreTo!('states')" class="journal-today__rest" data-test="journal-today-rest">{{ t('shell.journal.glance.others', { n: boxes.moved.rest }) }}</NuxtLink></p>
     </div>
     <div data-test="journal-today-verdicts">
       <b class="num">{{ today.green.length + today.notGreen.length }}</b><span>{{ t('shell.journal.glance.verdicts', { verdicts: t('shell.journal.glance.verdict', { n: today.green.length + today.notGreen.length }), green: t('shell.journal.glance.green', { n: today.green.length }), sent: t('shell.journal.glance.sentBack', { n: today.notGreen.length }) }) }}</span>
-      <p>
-        <template v-for="o in today.green" :key="`g${o.owner}`"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name" data-tone="ok">{{ chip(o) }}</NuxtLink><span v-else :title="o.name" data-tone="ok">{{ chip(o) }}</span></template>
-        <template v-for="o in today.notGreen" :key="`b${o.owner}`"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name" data-tone="bad">{{ chip(o) }}</NuxtLink><span v-else :title="o.name" data-tone="bad">{{ chip(o) }}</span></template>
-      </p>
+      <p><BaseJournalChip v-for="v in boxes.verdicts.shown" :key="`${v.tone}${v.of.owner}`" :of="v.of" :to="ownerTo?.(v.of.owner)" :titled="titled" :tone="v.tone" /><NuxtLink v-if="boxes.verdicts.rest" :to="moreTo!('verdicts')" class="journal-today__rest" data-test="journal-today-rest">{{ t('shell.journal.glance.others', { n: boxes.verdicts.rest }) }}</NuxtLink></p>
     </div>
     <div data-test="journal-today-ended">
       <b class="num">{{ today.delivered.length + today.closed.length }}</b><span>{{ t('shell.journal.glance.ended', { delivered: t('shell.journal.delivered', { n: today.delivered.length }), closed: t('shell.journal.closed', { n: today.closed.length }) }) }}</span>
-      <p>
-        <template v-for="o in [...today.delivered, ...today.closed]" :key="o.owner"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name">{{ chip(o) }}</NuxtLink><span v-else :title="o.name">{{ chip(o) }}</span></template>
-      </p>
+      <p><BaseJournalChip v-for="o in boxes.ended.shown" :key="o.owner" :of="o" :to="ownerTo?.(o.owner)" :titled="titled" /><NuxtLink v-if="boxes.ended.rest" :to="moreTo!('states')" class="journal-today__rest" data-test="journal-today-rest">{{ t('shell.journal.glance.others', { n: boxes.ended.rest }) }}</NuxtLink></p>
     </div>
     <div class="journal-today__wait" data-test="journal-today-waiting" :data-empty="today.waiting.length ? undefined : 'true'">
       <b class="num">{{ today.waiting.length }}</b>
       <span v-if="today.waiting.length">{{ t('shell.journal.glance.waiting', { n: today.waiting.length }) }}<template v-if="today.waits"> {{ t('shell.journal.glance.waitsToday', { n: today.waits, duration: journalDuration(today.longest, tongue) }) }}</template></span>
       <span v-else>{{ t('shell.journal.glance.nobody') }}<template v-if="today.waits"> {{ t('shell.journal.glance.waitsToday', { n: today.waits, duration: journalDuration(today.longest, tongue) }) }}</template></span>
-      <p><template v-for="w in today.waiting" :key="`${w.owner}${w.since}`"><NuxtLink v-if="ownerTo?.(w.owner)" :to="ownerTo(w.owner)" :title="`${w.name} : ${w.what.join(', ')}`" data-tone="wait">{{ chip(w) }} <small>{{ t('shell.journal.glance.sinceWhen', { duration: sinceTexts[w.since] }) }}</small></NuxtLink><span v-else :title="`${w.name} : ${w.what.join(', ')}`" data-tone="wait">{{ chip(w) }} <small>{{ t('shell.journal.glance.sinceWhen', { duration: sinceTexts[w.since] }) }}</small></span></template></p>
+      <p><BaseJournalChip v-for="w in boxes.waiting.shown" :key="`${w.owner}${w.since}`" :of="w" :to="ownerTo?.(w.owner)" :titled="titled" tone="wait" :what="w.what.join(', ')" :since="sinceTexts[w.since]" /><NuxtLink v-if="boxes.waiting.rest" :to="moreTo!('waiting')" class="journal-today__rest" data-test="journal-today-rest">{{ t('shell.journal.glance.others', { n: boxes.waiting.rest }) }}</NuxtLink></p>
     </div>
     </div>
   </section>

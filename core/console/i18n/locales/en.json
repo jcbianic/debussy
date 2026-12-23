@@ -638,7 +638,10 @@
       "kinds": {
         "label": "Journal kinds",
         "all": "All",
-        "incidents": "Incidents"
+        "incidents": "Incidents",
+        "states": "State changes",
+        "verdicts": "Verdicts",
+        "none": "No line of this kind."
       },
       "today": "Today",
       "line": {
@@ -749,7 +752,9 @@
         "waiting": "waits for you now | wait for you now",
         "nobody": "nobody waits for you",
         "waitsToday": "· today, {n} wait, the longest {duration} | · today, {n} waits, the longest {duration}",
-        "sinceWhen": "for {duration}"
+        "sinceWhen": "for {duration}",
+        "onBoard": "{ref} · {board}",
+        "others": "and {n} other | and {n} others"
       }
     },
     "split": {

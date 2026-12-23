@@ -39,6 +39,7 @@ class Tickets:
                 owner=e.owner,
                 owner_name=f"Ticket {e.owner.partition(':')[2]}",
                 parent="shelf:a",
+                parent_name="Shelf A",
                 kind=e.kind,
                 text=e.text,
                 weight="trace" if e.kind == "note" else "fact",
@@ -251,4 +252,5 @@ def test_the_owners_are_those_a_day_or_a_wait_cites_and_each_carries_its_waits(l
     tickets.said = [wait]
     digest = journal.digest("*", days=1)
     assert {o.owner: o.waits for o in digest.owners} == {"ticket:1": [], "ticket:3": [wait]}
+    assert {(o.parent, o.parent_name) for o in digest.owners} == {("shelf:a", "Shelf A")}
     assert "course" not in digest.owners[0].model_dump()

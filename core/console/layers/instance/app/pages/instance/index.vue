@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AttentionAct } from "../../utils/instance";
-import type { JournalAttachment, JournalLine } from "~/utils/journal";
+import type { JournalAttachment, JournalFilter, JournalLine } from "~/utils/journal";
 
 definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance") }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
@@ -10,7 +10,12 @@ const { repository } = useInstanceRepository();
 const avatar = useInstanceAvatar();
 const keys = useInstanceShortcuts();
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;
-const kinds = ref<readonly string[]>([]);
+const route = useRoute();
+const kinds = computed<readonly string[]>({   // in the address, so that the day's glance can lead to the journal narrowed
+  get: () => { const f = journalFilter(route.query.journal); return f ? JOURNAL_FILTERS[f] : []; },
+  set: (kept) => { void navigateTo({ query: { ...route.query, journal: journalFilterOf(kept) || undefined }, hash: route.hash }, { replace: true }); },
+});
+const moreTo = (what: JournalFilter | "waiting") => (what === "waiting" ? "/" : `/instance?journal=${what}#instance-journal`);   // what waits for the Director is Home's whole list
 const journal = browserReads(() => useJournal(() => "*", { poll: true, kinds: () => kinds.value }));   // up to 500 lines, the last of the page: read once the rest is there
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const journalLink = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : boardPath(journalOwner(l).ref));
@@ -92,10 +97,10 @@ const { copy } = useNotify();
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
           <section class="instance-panel instance-panel--wide" data-test="instance-journal">
             <header class="instance-panel__head"><h2>{{ t("instance.journal") }}</h2></header>
-            <BaseJournalToday v-if="digest" :digest="digest" :day="today" :clock="clock" :owner-to="ownerTo" />
+            <BaseJournalToday v-if="digest" :digest="digest" :day="today" :clock="clock" :owner-to="ownerTo" titled :more-to="moreTo" />
             <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :clock="clock" @day="goTo" />
-            <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="fileTo" :attachment-to="attachmentTo"
-                         :empty="kinds.length ? t('instance.incidentsEmpty') : t('instance.empty')" @older="older">
+            <BaseJournal id="instance-journal" v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="fileTo" :attachment-to="attachmentTo"
+                         :empty="kinds.length ? t('shell.journal.kinds.none') : t('instance.empty')" @older="older">
               <template #filters><BaseJournalKinds v-model="kinds" /></template>
             </BaseJournal>
           </section>

@@ -1841,7 +1841,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.selectOption("[data-test=board-journal-state]", "on-hold");
   await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length === 0);
   assert.ok(asked.some((q) => q.get("state") === "on-hold" && q.getAll("kind").join() === "incident"), "the state and the kind combine");
-  await journal.getByText("Aucun incident sur ce board.").waitFor();
+  await journal.getByText("Aucune ligne de ce genre.").waitFor();
   await page.selectOption("[data-test=board-journal-state]", "");
   await page.selectOption("[data-test=journal-kinds]", "");
   await page.waitForFunction((n) => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length >= n, all);

@@ -2,8 +2,8 @@
 const kinds = defineModel<readonly string[]>({ required: true });
 const { t } = useI18n();
 const choice = computed({
-  get: () => (kinds.value.length ? "incidents" : ""),
-  set: (v: string) => { kinds.value = v === "incidents" ? JOURNAL_INCIDENTS : []; },
+  get: () => journalFilterOf(kinds.value),
+  set: (v) => { kinds.value = v ? JOURNAL_FILTERS[v] : []; },
 });
 </script>
 
@@ -11,5 +11,7 @@ const choice = computed({
   <select v-model="choice" class="journal-kinds" :aria-label="t('shell.journal.kinds.label')" data-test="journal-kinds">
     <option value="">{{ t('shell.journal.kinds.all') }}</option>
     <option value="incidents">{{ t('shell.journal.kinds.incidents') }}</option>
+    <option value="states">{{ t('shell.journal.kinds.states') }}</option>
+    <option value="verdicts">{{ t('shell.journal.kinds.verdicts') }}</option>
   </select>
 </template>

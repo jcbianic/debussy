@@ -168,7 +168,7 @@ def test_a_journal_is_read_at_every_scope(ship):
     ship.cards.set(b, Change.to_state("todo"))
     page = ship.journal.page(f"card:{a}")
     assert lines(page) == [(1, "created", "A", ""), (1, "state", "todo", "todo"), (1, "state", "build", "build")]
-    assert {x.parent for x in page.lines} == {"board:ship"}
+    assert {(x.parent, x.parent_name) for x in page.lines} == {("board:ship", ship.boards.rules("ship").name)}
     assert card_ids(ship.journal.page("board:ship")) == {1, 2}
     assert lines(ship.journal.page("board:ship", state="build")) == [(1, "state", "build", "build"), (2, "state", "build", "build")]
     assert lines(ship.journal.page("board:ship", state="todo"))[-1] == (2, "state", "todo", "todo")
