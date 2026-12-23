@@ -833,6 +833,21 @@ def test_a_group_s_members_are_read_from_proc_by_their_state_whatever_their_name
     assert runs(g, tmp_path / "missing")  # no /proc (macOS): the group being there is all that is known
 
 
+def test_a_group_whose_leader_runs_is_told_by_it_alone(tmp_path, monkeypatch):
+    g = os.getpgrp()
+    (tmp_path / str(g)).mkdir()
+    leader = tmp_path / str(g) / "stat"
+    leader.write_text(f"{g} (sh) S 1 {g} 0")
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "listdir", None)  # no other process is looked for
+        assert runs(g, tmp_path)
+    leader.write_text(f"{g} (sh) Z 1 {g} 0")
+    assert not runs(g, tmp_path)
+    (tmp_path / "7").mkdir()
+    (tmp_path / "7" / "stat").write_text(f"7 (left) S 1 {g} 0")
+    assert runs(g, tmp_path)  # what its leader left behind still runs
+
+
 def test_a_group_reaped_while_proc_is_read_does_not_run(tmp_path, monkeypatch):
     there = iter([None, ProcessLookupError()])  # there when asked, gone once its members were looked for
 
