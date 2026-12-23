@@ -10434,6 +10434,7 @@ test("663:C1 a lot is renamed from its page: the address, the title, the crumbs 
   const board = await boardNamed("Rebaptême", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Rebaptême"\n'));
   assert.equal(debussy("board", "lot", "--id", board, "--name", "1.9.0").status, 0);
   const lotAt = (name) => `${BASE}/boards/${board}/lots/${name}`;
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // run alone, no test before opened the door
   await page.goto(`${BASE}/boards/${board}`);
   await hydrated();
   await page.locator("[data-test=board-lotstrip]").getByRole("button", { name: /^1\.9\.0/ }).click();
