@@ -81,6 +81,24 @@ test("a message sent is told, the draft cleared and the session read again; a re
   await unmount();
 });
 
+test("the page's field empties as the message leaves, before the send is answered, and what is written meanwhile stays", async () => {
+  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  let answer!: (v: unknown) => void;
+  gateway.on("POST /api/sessions/s1/messages", () => new Promise((r) => { answer = r; }));
+  const { result, unmount } = await open();
+  result.draft.value = "bonjour";
+  const going = result.send();
+  await settle();
+  assert.equal(result.sending.busy.value, true);
+  assert.equal(result.draft.value, "");
+  result.draft.value = "et aussi";
+  answer({ ok: true });
+  assert.equal(await going, true);
+  assert.equal(result.draft.value, "et aussi");
+  await unmount();
+});
+
 test("each act has its own failure: another act succeeding does not show, nor clear, the failure of the first", async () => {
   gateway.on("GET /api/sessions/s1", detail("running", [run(1, "running")]));
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
