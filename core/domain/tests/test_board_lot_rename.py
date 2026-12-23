@@ -131,6 +131,23 @@ def test_a_conversation_due_starts_from_its_former_brief_and_is_told_the_name_ag
     assert PREFACE.format("1.10.0") not in told(board, "1.10.0")
 
 
+@pytest.mark.proves("663:C7")
+def test_a_session_born_of_a_relief_after_the_renaming_is_briefed_with_the_new_name(board):
+    """A message sent while the steward works, whose run then fills its context: the session that takes it over is born after the send."""
+    told(board, "1.9.0")
+    board.boards.rename_lot("p", "1.9.0", "1.10.0")
+    board.boards.tell("p", "Un", lot="1.10.0")
+    board.boards.tell("p", "Deux", lot="1.10.0")  # the run is going: it waits
+    launched = len(board.agent.launches)
+    rest(board, talks(board, "1.10.0")[0], used=900_000)
+    board.debussy.sweep()
+
+    (launch,) = board.agent.launches[launched:]
+    prompt = launch[0].prompt
+    assert "debussy card list --board p --lot 1.10.0" in prompt and "Deux" in prompt
+    assert "1.9.0" not in prompt
+
+
 @pytest.mark.proves("663:C1", "663:C2")
 def test_the_goal_the_state_the_cards_and_the_conversations_follow_the_name(board):
     for title in ("Une", "Archivée"):

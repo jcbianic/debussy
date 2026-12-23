@@ -600,7 +600,7 @@ class Boards:
             owner=f"board:{id}",
             title=opening_title(text) or clipped_title(f"Steward du lot {there.name}"),
             cwd=self._folder_of(id),  # the board's folder, not its clone: it reads cards, not code
-            brief="\n\n".join(p for p in (x.lots.brief, prompts.lot(id, x, there.name)) if p),
+            brief="\n\n".join(p for p in (x.lots.brief, prompts.lot(id, x.name, there.name)) if p),
             threshold=x.lots.threshold,
             thread=f"lot:{there.name}",
         )
@@ -613,8 +613,8 @@ class Boards:
         return told, there.name
 
     def _briefed_otherwise(self, board: str, talk: AssignmentView, lot: str) -> bool:
-        """Whether the session that will read the next message of `talk` may know the lot by another name than `lot`: one due starts again
-        from the brief its assignment was born with; else what it was last told under is what the board's journal says."""
+        """Whether the session that will read the next message of `talk` may know the lot by another name than `lot`: one due starts a new
+        session, told the name again; else what it was last told under is what the board's journal says."""
         if talk.due or talk.current is None:
             return True
         with self._lock:
@@ -1539,7 +1539,13 @@ class Boards:
                 # in this order: first the conversations a removed lot of the new name left are set aside (no lot's name has a `/`,
                 # so none takes them back), then this lot's own follow it
                 self._agents.rethread(f"board:{id}", f"lot:{to}", f"lot:{to}/retiré")
-                self._agents.rethread(f"board:{id}", f"lot:{there.name}", f"lot:{to}", after=there.born_after)
+                self._agents.rethread(
+                    f"board:{id}",
+                    f"lot:{there.name}",
+                    f"lot:{to}",
+                    after=there.born_after,
+                    rebrief=lambda brief: prompts.relotted(brief, id, b.name, to),  # a session born later starts from it
+                )
                 self._write(id, caller, "lot", f"{there.name} → {to}", {"act": "renamed"})
         return self._lot_views(b, self._carried(id))
 

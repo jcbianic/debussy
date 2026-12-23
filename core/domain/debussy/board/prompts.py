@@ -162,12 +162,15 @@ def talk(id: str, d: Definition, clone: str) -> str:
     )
 
 
-def lot(id: str, d: Definition, lot: str) -> str:
+LOT_HEADING = "## Conversation sur le lot « "
+
+
+def lot(id: str, board: str, lot: str) -> str:
     """What the steward of a lot is told first (card 598, ADR 0123 D7), after its post's own brief: whom it speaks to, the lot and its
     board, and where to read the rest. Data and pointers: what it does and leaves alone is its agent's instructions (ADR 0017, A12)."""
     return "\n".join(
         [
-            f"## Conversation sur le lot « {lot} » du board « {d.name} » (`{id}`)",
+            f"{LOT_HEADING}{lot} » du board « {board} » (`{id}`)",
             "",
             "Tu parles au Directeur, depuis la page de ce lot : ce n'est pas le travail d'une carte.",
             "",
@@ -177,6 +180,13 @@ def lot(id: str, d: Definition, lot: str) -> str:
             f'Créer une carte : `debussy card create --board {id} --title "…" --brief "…"`, puis la rattacher : `debussy card lot --id <n> --to {shlex.quote(lot)}`.',
         ]
     )
+
+
+def relotted(brief: str, id: str, board: str, name: str) -> str:
+    """The brief of a lot's conversation once the lot takes `name` (card 663): what `lot` wrote at its end is written again, what
+    precedes it (the post's own brief) is kept."""
+    head, found, _ = brief.rpartition(LOT_HEADING)
+    return head + lot(id, board, name) if found else brief
 
 
 def lot_name(lot: str) -> str:

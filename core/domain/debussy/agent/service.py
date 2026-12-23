@@ -577,15 +577,15 @@ class Assignments:
         )
         return self._tell(AssignmentTell(name=name, text=text, birth=birth, files=list(files)), caller)
 
-    def rethread(self, owner: str, was: str, to: str, after: int = 0) -> int:
+    def rethread(self, owner: str, was: str, to: str, after: int = 0, rebrief: Callable[[str], str] | None = None) -> int:
         """The assignments of `owner` born with the thread `was`, of an id above `after`, hold `to` from now: how many. A thread is an opaque
-        word to Agent. Written in the transaction the caller holds open (a brick above that renames what a thread says), never in one of its
+        word to Agent. `rebrief` rewrites the brief each was born with, which every later session of theirs is told. Written in the transaction the caller holds open (a brick above that renames what a thread says), never in one of its
         own: it refuses outside one."""
         parsed = self._owner(owner)
         with self._lock:
             if not self._store.in_transaction():
                 raise RuntimeError("threads are renamed in their caller's transaction")
-            return self._store.rethread(parsed, was, to, after)
+            return self._store.rethread(parsed, was, to, after, rebrief)
 
     def merge(self, source: str, into: str, caller: Caller = DIRECTOR, apply: bool = False) -> AgentMerge:
         """The agent `source` merged into `into`: the open assignments of `source` that hold a thread, and the discussions

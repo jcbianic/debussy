@@ -32,7 +32,7 @@ const focusOn = async (test: string) => { await nextTick(); root.value?.querySel
 const ask = (gesture: Gesture) => { asking.value = gesture; void focusOn(`lot-${gesture}-cancel`); };
 const cancel = () => { const back = asking.value; if (!back) return; asking.value = ""; void focusOn(`lot-${back}`); };
 const renaming = ref(false);
-// The rename's failure is said under its field, not a second time below the head; another gesture takes the notice back.
+// The rename's failure is said under its field, not a second time below the head; another gesture sent takes the notice back.
 const renamed = ref(false);
 // The name just given is lit once, as a goal that moved is.
 const given = ref("");
@@ -41,8 +41,8 @@ const rename = (to: string) => { if (props.lot) { renamed.value = true; given.va
 watch(() => props.name, () => { asking.value = ""; sent.value = ""; editing.value = false; saving.value = false; if (!props.busy) renaming.value = false; });
 // Put away elsewhere while the question is shown: there is nothing left to confirm.
 watch(() => props.lot?.state, (state) => { if (state !== "open") asking.value = ""; });
-const edit = () => { renamed.value = false; draft.value = props.lot?.goal ?? ""; editing.value = true; };
-const save = () => { if (props.lot) { saving.value = true; emit("goal", props.lot.name, draft.value); } };
+const edit = () => { draft.value = props.lot?.goal ?? ""; editing.value = true; };
+const save = () => { if (props.lot) { renamed.value = false; saving.value = true; emit("goal", props.lot.name, draft.value); } };
 // The field closes once the save has succeeded; a refusal keeps it, and the text typed, open.
 watch(() => props.busy, (busy) => { if (!busy && saving.value) { saving.value = false; if (!props.failure) editing.value = false; } });
 const confirm = () => {

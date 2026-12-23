@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
@@ -483,11 +483,15 @@ class AssignmentStore:
         self._db.execute("UPDATE assignments SET thread = ? WHERE thread = ?", (f"about:{into}", f"about:{source}"))
         return ids
 
-    def rethread(self, owner: Owner, was: str, to: str, after: int) -> int:
+    def rethread(self, owner: Owner, was: str, to: str, after: int, rebrief: Callable[[str], str] | None) -> int:
         """The assignments of `owner` born with the thread `was`, of an id above `after`, now hold `to`: how many. In the transaction
-        the caller holds open."""
-        sql = "UPDATE assignments SET thread = ? WHERE owner_kind = ? AND owner_ref = ? AND thread = ? AND id > ?"
-        return self._db.execute(sql, (to, owner.kind, owner.ref, was, after)).rowcount
+        the caller holds open. Their brief is rewritten by `rebrief`, when given."""
+        where = "owner_kind = ? AND owner_ref = ? AND thread = ? AND id > ?"
+        of = (owner.kind, owner.ref, was, after)
+        if rebrief is not None:
+            for id, brief in self._db.execute(f"SELECT id, brief FROM assignments WHERE {where}", of).fetchall():
+                self._db.execute("UPDATE assignments SET brief = ? WHERE id = ?", (rebrief(brief), id))
+        return self._db.execute(f"UPDATE assignments SET thread = ? WHERE {where}", (to, *of)).rowcount
 
     def roles(self) -> list[str]:
         """The agents some assignment plays, by id."""

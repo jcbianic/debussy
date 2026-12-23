@@ -410,5 +410,7 @@ test("663:C5 a name taken meanwhile is refused once, under the field, the text k
   assert.equal(button(m, "lot-rename-save").disabled, true);
   await press(input, "Escape");
   assert.equal(m.find("[data-test=lot-error]"), null);
+  await click(m.find, "lot-goal-edit");
+  assert.equal(!!m.find("[data-test=lot-error]"), false, "the refusal left behind does not come back");
   assert.deepEqual(went, []);
 });
