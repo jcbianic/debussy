@@ -455,7 +455,7 @@ def test_once_without_a_bench_is_not_found(tmp_path):
 @pytest.mark.slow
 def test_once_ends_the_group_past_its_delay_and_says_so(tmp_path):
     started = time.monotonic()
-    ran = benched(tmp_path).once("7", ["sh", "-c", "sleep 5"], within=0.5)
+    ran = benched(tmp_path).once("7", ["sh", "-c", "sleep 5"], within=0.05)
     assert ran.timed_out and time.monotonic() - started < 4
 
 
