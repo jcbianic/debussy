@@ -8,7 +8,7 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const { busy, failure, run } = useAct();
   const scope = computed(() => toValue(cut).boards);   // the boards the page is limited to (none: all): the plan keeps their intakes and those without a board
   const { ready: planReady, plan, error, refresh } = usePlanRead(() => planTriageCut(toValue(cut)));
-  const boardsRead = usePolledRead("boards:", () => api.boards());   // the key of the shell's own list, one read for both; the boards' files: read again when the gateway's mark moves
+  const boardsRead = usePlanBoards();
   // The issues are GitHub's: read once when the page opens (in the browser, so that the page is not held by it) and again only when asked,
   // never on a tick: not a polled read. `fresh` is what the next read asks of GitHub, given back to false once asked.
   let fresh = false;
@@ -22,8 +22,8 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const ready = Promise.all([planReady, boardsRead.ready]).then(() => undefined);
 
   const intakes = computed<PlanIntake[]>(() => plan.value?.triage ?? []);
-  const boards = computed<PlanBoard[]>(() => planBoards(boardsRead.data.value));
-  const scopes = computed(() => planScopes(boardsRead.data.value));
+  const boards = computed<PlanBoard[]>(() => planBoards(boardsRead.listing.value));
+  const scopes = computed(() => planScopes(boardsRead.listing.value));
   const front = useState<string>("plan:front", () => "");
   const form = useState<PlanForm>("plan:form", () => ({ board: "", type: "", brief: "" }));
   const dropping = useState("plan:dropping", () => false);

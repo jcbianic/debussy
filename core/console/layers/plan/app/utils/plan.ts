@@ -57,6 +57,12 @@ export interface PlanBoard { id: string; name: string; types: { id: string; labe
 export const planBoards = (listing: Pick<Schemas["BoardListing"], "boards"> | undefined): PlanBoard[] =>
   (listing?.boards ?? []).filter((b) => !b.problem && !b.post).map((b) => ({ id: b.id, name: b.name, types: b.types.map((t) => ({ id: t.id, label: t.label })) }));
 
+export type PlanLooks = Readonly<Record<string, { icon: string; color: string }>>;
+
+/** Each board's icon and colour by its id: what its mark is drawn from beside its name. */
+export const planLooks = (listing: Pick<Schemas["BoardListing"], "boards"> | undefined): PlanLooks =>
+  Object.fromEntries((listing?.boards ?? []).map((b) => [b.id, { icon: `i-lucide-${b.icon}`, color: b.color }]));
+
 export interface PlanForm { board: string; type: string; brief: string }
 
 /** The form an intake starts with: its own board, type and brief when it has them, else the first board of the scope that can take a card, else the first board, and its first type. */

@@ -8,7 +8,7 @@ startEach(import.meta.url);
 
 const blocker = (title: string, handoff: number) => ({ key: "intake:1", title, phase: "finished", holds: false, card: 212, handoff_type: handoff ? "remise" : "", handoff });
 const intake = (n: number, title: string, more: Record<string, unknown> = {}) =>
-  ({ key: `intake:${n}`, source: "idea", title, brief: "", board: "backend", group: "", type: "api", triage: "ready", reason: "", done_by: null, merged_into: "", card: null, horizon: "now", feature: "feature:1", addressee: "boris", created_at: "2026-12-01T10:00:00Z", created_by: "director", created_by_name: "director", frontier: true, ...more });
+  ({ key: `intake:${n}`, source: "idea", title, brief: "", board: "k7m2qx", board_name: "Backend", group: "", type: "api", triage: "ready", reason: "", done_by: null, merged_into: "", card: null, horizon: "now", feature: "feature:1", addressee: "boris", created_at: "2026-12-01T10:00:00Z", created_by: "director", created_by_name: "director", frontier: true, ...more });
 const feature = { key: "feature:1", title: "Écran Paiement", destination: "", horizon: "now", release: "", progress: {}, intakes: [], frontier: [] };
 
 const API = intake(2, "API paiement", { blockers: [blocker("Maquette paiement", 3), { ...blocker("Parcours d'erreur", 0), key: "intake:4" }] });
@@ -27,7 +27,8 @@ test("424:C4 it lists the intakes the brick says are yours, with their feature, 
   const text = rows[0]!.textContent ?? "";
   assert.match(text, /API paiement/);
   assert.match(text, /Écran Paiement/);
-  assert.match(text, /backend/);
+  assert.match(text, /Backend/);
+  assert.doesNotMatch(text, /k7m2qx/);
   assert.match(text, /Maquette paiement/);
   assert.match(text, /remise v3/);
   assert.match(text, /Parcours d'erreur/);

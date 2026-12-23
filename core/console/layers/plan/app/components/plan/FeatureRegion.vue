@@ -2,7 +2,8 @@
 const props = defineProps<{ featureKey: string }>();
 const { t } = useI18n();
 const view = usePlanFeature(() => props.featureKey);
-const { feature, intakes, missing } = view;
+const { copy } = useNotify();
+const { feature, intakes, looks, missing } = view;
 const frontier = computed(() => intakes.value.filter((i) => feature.value?.frontier?.includes(i.key)));   // what the plan says arms now, never recomputed here
 const candidates = computed(() => intakes.value.filter((i) => i.card === null && !i.progress).map((i) => ({ key: i.key, title: i.title })));
 const arming = ref("");
@@ -36,7 +37,7 @@ const road = `${planPath()}?vue=route`;
       <h3 class="plan-list__group">{{ t("plan.feature.intakes") }}<span>{{ intakes.length }}</span></h3>
       <p v-if="!intakes.length" class="plan-road__hint" data-test="plan-feature-none">{{ t("plan.feature.none") }}</p>
       <div class="plan-featureview__intakes">
-        <PlanTile v-for="i in intakes" :key="i.key" :intake="i" :horizons="[]" :horizon="i.horizon" :candidates="candidates.filter((c) => c.key !== i.key)" @arm="arming = $event" @block="(key: string, by: string[]) => void view.block(key, by)" />
+        <PlanTile v-for="i in intakes" :key="i.key" :intake="i" :horizons="[]" :horizon="i.horizon" :looks="looks" :candidates="candidates.filter((c) => c.key !== i.key)" @arm="arming = $event" @copy="copy" @block="(key: string, by: string[]) => void view.block(key, by)" />
       </div>
       <PlanIntakeRegion v-if="arming" :intake-key="arming" :title="intakes.find((i) => i.key === arming)?.title" @close="arming = ''; void view.refresh()" />
     </template>

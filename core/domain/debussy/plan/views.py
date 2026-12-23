@@ -56,6 +56,7 @@ class IntakeView(View):
     title: str
     brief: str
     board: str
+    board_name: str = ""  # what a person reads of `board` (ADR 0076); empty: none, or a board the ledger no longer has
     group: str
     type: str
     triage: str
@@ -75,9 +76,9 @@ class IntakeView(View):
     frontier: bool = False  # ready, no card yet, and nothing holds it: the intakes that arm
 
     @classmethod
-    def of(cls, i: Intake, progress: IntakeProgress | None = None, horizon: str | None = None) -> IntakeView:
+    def of(cls, i: Intake, progress: IntakeProgress | None = None, horizon: str | None = None, board_name: str = "") -> IntakeView:
         return cls(
-            key=intake_key(i.id), source=i.source, title=i.title, brief=i.brief, board=i.board, group=i.grp, type=i.type, triage=i.triage,
+            key=intake_key(i.id), source=i.source, title=i.title, brief=i.brief, board=i.board, board_name=board_name, group=i.grp, type=i.type, triage=i.triage,
             reason=i.reason, done_by=i.done_by, merged_into=intake_key(i.merged_into) if i.merged_into is not None else "", card=i.card,
             horizon=i.horizon if horizon is None else horizon, feature=feature_key(i.feature) if i.feature is not None else "",
             addressee=i.addressee, created_at=i.created_at, created_by=i.created_by, created_by_name=name_of(i.created_by),
@@ -226,6 +227,7 @@ class PlanIssue(View):
     body: str
     url: str
     board: str
+    board_name: str
     group: str
     card: int | None
 

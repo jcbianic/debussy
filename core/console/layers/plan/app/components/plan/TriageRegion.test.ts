@@ -87,7 +87,7 @@ test("a refusal of the plan is told, and the intake stays", async () => {
   assert.equal(findAll("[data-test=plan-intake]").length, 1);
 });
 
-const gh = (n: number, title: string) => ({ source: `acme/produit#${n}`, number: n, title, body: "Un corps", url: "", board: "b1", group: "backlog", card: null });
+const gh = (n: number, title: string) => ({ source: `acme/produit#${n}`, number: n, title, body: "Un corps", url: "", board: "b1", board_name: "Debussy", group: "backlog", card: null });
 
 test("the issues the groups offer are listed apart from the ideas, and taking one brings it in front as an intake", async () => {
   const live = serve([idea(1, "Une idée")]);
@@ -97,7 +97,7 @@ test("the issues the groups offer are listed apart from the ideas, and taking on
   const { find, findAll } = await region();
   const row = find("[data-test=plan-issue]")!;
   assert.match(row.textContent ?? "", /Le tableau/);
-  assert.match(row.textContent ?? "", /#12/);
+  assert.match(row.textContent ?? "", /#12 · Debussy/);
   (find("[data-test=plan-issue-take]") as HTMLButtonElement).click();
   await settle();
   assert.equal(findAll("[data-test=plan-issue]").length, 0);

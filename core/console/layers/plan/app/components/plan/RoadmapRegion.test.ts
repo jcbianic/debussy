@@ -141,3 +141,11 @@ test("491:C4 limited to boards, the road asks them, the releases' region too, an
   assert.ok(asked.length >= 1 && asked.every((b) => b === "b1,b2"), JSON.stringify(asked));
   for (const a of [...findAll("[data-test=plan-cut]"), ...findAll("[data-test=plan-axis]")]) assert.match(a.getAttribute("href") ?? "", /board=b1%2Cb2/);
 });
+
+test("a tile's board carries the mark of the board's own file, and its id is copied, never read", async () => {
+  gateway.on("GET /api/boards", { boards: [{ id: "fnmcdm", name: "Boutique", icon: "store", color: "teal", problem: "", post: false, types: [] }] });
+  serve([{ ...intake(1, "Premier", "now"), board: "fnmcdm", board_name: "Boutique" } as ReturnType<typeof intake>]);
+  const { find } = await region();
+  assert.equal(find("[data-test=plan-tile-board] .mark")!.getAttribute("data-tint"), "teal");
+  assert.doesNotMatch(find("[data-test=plan-road]")!.textContent ?? "", /fnmcdm/);
+});

@@ -16,7 +16,7 @@ const { t } = useI18n();
     <ul class="plan-issues__list">
       <li v-for="i in issues" :key="i.source" class="plan-issue" data-test="plan-issue">
         <span class="plan-issue__title">{{ i.title }}</span>
-        <span class="plan-issue__ref">#{{ i.number }} · {{ i.board }}</span>
+        <span class="plan-issue__ref">#{{ i.number }} · {{ i.board_name }}</span>
         <UButton size="xs" color="neutral" variant="outline" :label="t('plan.issues.take')" :disabled="busy" data-test="plan-issue-take" @click="$emit('take', i)" />
       </li>
     </ul>

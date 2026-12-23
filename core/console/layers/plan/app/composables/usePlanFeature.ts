@@ -1,7 +1,9 @@
 export function usePlanFeature(key: MaybeRefOrGetter<string>) {
   const api = usePlanApi();
   const cut = () => ({ columns: "horizon", rows: "none", scope: toValue(key), boards: [] });
-  const { ready, data, error, refresh } = usePolledRead(() => `plan:${toValue(key)}`, () => api.read(cut()));
+  const { ready: planReady, data, error, refresh } = usePolledRead(() => `plan:${toValue(key)}`, () => api.read(cut()));
+  const boards = usePlanBoards();
+  const ready = Promise.all([planReady, boards.ready]).then(() => undefined);
 
   const feature = computed(() => data.value?.feature ?? null);
   const intakes = computed(() => feature.value?.intakes ?? []);
@@ -14,5 +16,5 @@ export function usePlanFeature(key: MaybeRefOrGetter<string>) {
     if (!done) failed(label(tk("plan.feature.blockRefused")), failure.value);
     return done;
   };
-  return { ready, error, feature, intakes, missing, refresh, block, busy };
+  return { ready, error, feature, intakes, looks: boards.looks, missing, refresh, block, busy };
 }

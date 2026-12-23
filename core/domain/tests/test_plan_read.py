@@ -100,3 +100,11 @@ def test_the_plan_reads_the_boards_names_from_the_ledger_whatever_their_number_a
     # the boards' ids and names, which a cut is checked against and its rows are named by, are Board's: no card is read (before: every
     # working board's reading of its cards in progress, 179 statements for the bench's nine boards, ~80 ms a read of the sidebar's badge)
     assert statements(1) == statements(10)
+
+
+def test_an_intake_carries_the_name_of_its_board_beside_its_id_in_every_view(world):
+    world.add_board("fnmcdm", "todo", "done", name="Boutique")
+    made = world.plans.create(NewIdea(title="A", board="fnmcdm"), DIRECTOR)
+    free = world.plans.create(NewIdea(title="B"), DIRECTOR)
+    assert [(i.board, i.board_name) for i in (made, free)] == [("fnmcdm", "Boutique"), ("", "")]
+    assert {i.key: i.board_name for i in world.plans.read(Cut()).triage} == {made.key: "Boutique", free.key: ""}

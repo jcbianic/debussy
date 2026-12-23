@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { PlanRelease, PlanView } from "../../utils/plan";
+import type { PlanLooks, PlanRelease, PlanView } from "../../utils/plan";
 
-const props = withDefaults(defineProps<{ columns: PlanView["columns"]; rows?: NonNullable<PlanView["rows"]>; by?: string; axis?: string; releases?: Pick<PlanRelease, "key" | "name">[] }>(), { rows: () => [], by: "none", axis: "horizon", releases: () => [] });
-const emit = defineEmits<{ place: [key: string, horizon: string, after: string]; arm: [key: string]; file: [feature: string, release: string] }>();
+const props = withDefaults(defineProps<{ columns: PlanView["columns"]; rows?: NonNullable<PlanView["rows"]>; by?: string; axis?: string; releases?: Pick<PlanRelease, "key" | "name">[]; looks?: PlanLooks }>(), { rows: () => [], by: "none", axis: "horizon", releases: () => [], looks: () => ({}) });
+const emit = defineEmits<{ place: [key: string, horizon: string, after: string]; arm: [key: string]; file: [feature: string, release: string]; copy: [id: string] }>();
 const tongue = useTongue();
 const { t } = useI18n();
 const horizons = computed(() => (props.axis === "release" ? [] : props.columns.filter((c) => !c.live).map((c) => ({ key: c.key, label: planHorizonWord(tongue.value, c.key) }))));
@@ -31,7 +31,7 @@ const drop = (e: DragEvent, column: string) => {
           <p v-if="c.live" class="plan-column__note" data-test="plan-column-note">{{ t("plan.live") }}</p>
           <template v-for="tile in tilesOf(c, r.key)" :key="planTileKey(tile)">
             <PlanFeature v-if="tile.feature" :feature="tile.feature" />
-            <PlanTile v-else-if="tile.intake" :intake="tile.intake" :horizons="horizons" :horizon="c.key" @place="place" @arm="emit('arm', $event)" />
+            <PlanTile v-else-if="tile.intake" :intake="tile.intake" :horizons="horizons" :horizon="c.key" :looks="looks" @place="place" @arm="emit('arm', $event)" @copy="emit('copy', $event)" />
           </template>
         </section>
       </div>

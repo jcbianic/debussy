@@ -80,6 +80,15 @@ class Plan:
         Card is not wired."""
         return [(b.id, b.name) for b in self._boards.working()] if self._boards is not None and self._cards is not None else []
 
+    def _names(self, intakes: Iterable[m.Intake]) -> dict[str, str]:
+        """The name of each board these intakes are on, by its id: one read of the ledger for all of them."""
+        boards = {i.board for i in intakes if i.board}
+        named = self._boards.named(f"board:{b}" for b in boards) if self._boards is not None and boards else {}
+        return {b: named.get(f"board:{b}", "") for b in boards}
+
+    def _shown(self, i: m.Intake) -> IntakeView:
+        return IntakeView.of(i, board_name=self._names([i]).get(i.board, ""))
+
     def _on_boards(self, boards: Iterable[str], code: str) -> None:
         """INVALID `code` unless every one of `boards` is a board of the instance."""
         have = {b for b, _ in self._lines()}
@@ -107,7 +116,7 @@ class Plan:
                 for x in read.issues:
                     found.setdefault(x.issue.ref, PlanIssue(
                         source=x.issue.ref, number=x.issue.number, title=x.issue.title, body=x.issue.body, url=x.issue.url,
-                        board=board.id, group=group.id, card=x.card,
+                        board=board.id, board_name=board.name, group=group.id, card=x.card,
                     ))  # fmt: skip
         return PlanIssues(
             issues=[i for i in found.values() if f"issue:{i.source}" not in known], failure="; ".join(dict.fromkeys(failures))
@@ -124,13 +133,13 @@ class Plan:
         source = f"issue:{x.issue.ref}"
         with self._lock, self._store.transaction():
             if (had := next((i for i in self._store.all() if i.source == source), None)) is not None:
-                return IntakeView.of(had)
+                return self._shown(had)
             made = m.Intake(
                 id=0, source=source, title=x.issue.title.splitlines()[0][:TITLE_MAX] if x.issue.title.strip() else x.issue.ref,
                 brief=x.issue.body.strip(), created_at=self._clock(), created_by=caller_key(caller), board=read.board, grp=read.group.id,
                 seq=self._store.next_seq(),
             )  # fmt: skip
-            return IntakeView.of(self._found(self._store.add(made)))
+            return self._shown(self._found(self._store.add(made)))
 
     def arm(self, key: str, caller: Caller) -> CardView:
         """A ready intake born as a card, by Card's common creation: `NewCard` for an idea, `Arm` for an issue. Once: an intake that has its
@@ -363,7 +372,8 @@ class Plan:
             raise not_found("NOT_FOUND", f"pas de feature {cut.scope!r}")
         alive = [i for i in intakes if i.triage not in ("dropped", "merged")]
         seen = self._progress(alive)
-        views = {i.id: IntakeView.of(i, seen.get(i.id), _own(i, by_id)) for i in alive}
+        names = self._names(alive)
+        views = {i.id: IntakeView.of(i, seen.get(i.id), _own(i, by_id), names.get(i.board, "")) for i in alive}
         armed = {n for n, v in views.items() if v.progress is not None or v.card is not None}
         for n, blockers in self._blocking(blocks, intakes, alive, seen).items():
             blocked = any(b.holds for b in blockers)
@@ -494,13 +504,13 @@ class Plan:
                 id=0, source="idea", board=new.board, title=title, brief=new.brief.strip(), created_at=self._clock(), created_by=caller_key(caller),
                 seq=self._store.next_seq(),
             )  # fmt: skip
-            return IntakeView.of(self._found(self._store.add(made)))
+            return self._shown(self._found(self._store.add(made)))
 
     def set(self, key: str, change: m.PlanChange, caller: Caller) -> Changed:
         if change.kind in ("blocked", "triaged", "dropped", "merged", "addressed") and not key.startswith(("feature:", "release:")):
             self._unarmed(
                 key
-            )  # an armed intake is read from its card: dropping, merging or sorting it again would take it out of « En cours »
+            )  # an armed intake is read from its card: dropping, merging or sorting it again would take it out of the live column
         if change.kind == "addressed":  # the logins and their avatars are files: read before the ledger's lock is taken, as `arm` does
             change = change.model_copy(update={"addressee": self._addressee(change.addressee)})
         with self._lock, self._store.transaction():

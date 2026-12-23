@@ -7,7 +7,9 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
   const { said } = useNotify();
   const tongue = useTongue();
   const { busy, failure, run } = useAct();
-  const { ready, plan: data, error, refresh } = usePlanRead(cut);
+  const { ready: planReady, plan: data, error, refresh } = usePlanRead(cut);
+  const boards = usePlanBoards();
+  const ready = Promise.all([planReady, boards.ready]).then(() => undefined);
 
   const columns = computed(() => data.value?.columns ?? []);
   const rows = computed(() => data.value?.rows ?? []);
@@ -56,5 +58,5 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
     return done;
   }
 
-  return { ready, error, columns, rows, releases, problem, empty, busy, failure, place, file, refresh };
+  return { ready, error, columns, rows, releases, looks: boards.looks, problem, empty, busy, failure, place, file, refresh };
 }

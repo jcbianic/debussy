@@ -4,7 +4,8 @@ import type { PlanCut } from "../../utils/planAddress";
 const props = defineProps<{ cut: PlanCut }>();
 const { t } = useI18n();
 const road = usePlanRoadmap(() => props.cut);
-const { columns, rows, releases, problem, empty, busy, failure } = road;
+const { copy } = useNotify();
+const { columns, rows, releases, looks, problem, empty, busy, failure } = road;
 const tongue = useTongue();
 const cuts = computed(() => planRows(tongue.value, props.cut));
 const axes = computed(() => planColumns(tongue.value, props.cut));
@@ -24,7 +25,7 @@ const arming = ref("");
         <NuxtLink v-for="a in axes" :key="a.id" :to="a.to" class="plan-cut" :aria-current="a.active ? 'true' : undefined" data-test="plan-axis">{{ a.label }}</NuxtLink>
       </nav>
       <PlanReleaseRegion v-if="cut.columns === 'release'" :boards="cut.boards" />
-      <PlanGrid :columns="columns" :rows="rows" :by="cut.rows" :axis="cut.columns" :releases="releases" @place="road.place" @file="road.file" @arm="arming = $event" />
+      <PlanGrid :columns="columns" :rows="rows" :by="cut.rows" :axis="cut.columns" :releases="releases" :looks="looks" @copy="copy" @place="road.place" @file="road.file" @arm="arming = $event" />
       <PlanIntakeRegion v-if="arming" :intake-key="arming" @close="arming = ''; void road.refresh()" />
     </template>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="plan-failure">{{ failure }}</BaseNotice>
