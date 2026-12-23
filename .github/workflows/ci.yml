@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 jobs:
-  lane: # one runner per lane of the fast track: `debussy test --lane` says what each runs
+  lane: # one runner per lane of the fast track: `debussy test --lane` says what each runs; the python lane needs no Node, nor a package of the console's
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -54,9 +54,11 @@ jobs:
           enable-cache: true
           cache-dependency-glob: core/uv.lock
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: matrix.lane == 'console'
         with:
           version: 12.21.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.lane == 'console'
         with:
           node-version: 26
           cache: pnpm
@@ -110,12 +112,13 @@ jobs:
           node-version: 26
           cache: pnpm
           cache-dependency-path: core/console/pnpm-lock.yaml
-      - name: Console dependencies, Chromium and WebKit
+      - name: Console dependencies # the lane `python` too: its report measures the console's complexity, with ESLint
+        working-directory: core/console
+        run: pnpm install --frozen-lockfile
+      - name: Chromium and WebKit
         if: matrix.lane != 'python'
         working-directory: core/console
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium webkit
+        run: pnpm exec playwright install --with-deps chromium webkit
       - name: Lane
         working-directory: core
         run: uv run debussy test --lane ${{ matrix.lane }}

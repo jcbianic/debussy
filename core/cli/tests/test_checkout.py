@@ -105,7 +105,7 @@ def test_the_steps_of_the_board_come_before_debussys_own_which_come_before_none(
         checkout.Step("a", ("make",), root / "core", True),
         checkout.Step("report", ("make", "report"), root / "core", False, root / "core" / "out" / "report.json"),
     ]
-    assert [s.id for s in checkout.steps_for([], root) or []][:2] == ["install", "ruff"]
+    assert [s.id for s in checkout.steps_for([], root) or []][:2] == ["ruff", "format"]
     assert checkout.steps_for([], tmp_path / "elsewhere") is None
 
 
@@ -163,11 +163,11 @@ def test_default_steps_refuses_a_lane_its_track_does_not_have(tmp_path):
             checkout.default_steps(root, True, lane)  # type: ignore[arg-type]
 
 
-def test_install_opens_every_lane_and_the_whole_track_when_node_modules_is_missing(tmp_path):
+def test_install_opens_the_consoles_steps_when_node_modules_is_missing_and_the_python_lane_installs_nothing(tmp_path):
     root = debussy_checkout(tmp_path)
-    for lane in (None, *checkout.lanes(False)):
-        steps = checkout.default_steps(root, False, lane)
-        assert steps[0].id == "install" and [s.id for s in steps].count("install") == 1
+    whole, python, *others = (checkout.default_steps(root, False, lane) for lane in (None, *checkout.lanes(False)))
+    assert all([s.id for s in steps].index("install") == 0 and [s.id for s in steps].count("install") == 1 for steps in others)
+    assert "install" not in [s.id for s in python] and [s.id for s in whole].index("install") == len(python)
 
 
 def test_a_lane_lists_its_steps_alone(world, cli, terminal, repo):
@@ -211,7 +211,7 @@ def test_the_ci_runs_every_lane_and_its_fast_check_is_green_only_when_every_lane
     lane, fast = ci.split("\n  lane:")[1].split("\n  fast:")[0], ci.split("\n  fast:")[1].split("\n  full:")[0]
     assert f"lane: [{', '.join(checkout.lanes(True))}]" in lane  # another lane in default_steps breaks this
     assert "matrix.lane" in lane.split("concurrency:")[1].split("steps:")[0]  # or the two legs of a pull request cancel each other
-    assert "uv run debussy test --fast --lane ${{ matrix.lane }}" in lane
+    assert "uv run debussy test --fast --lane ${{ matrix.lane }}" in lane and lane.count("if: matrix.lane == 'console'") == 2  # pnpm, Node
     assert "needs: lane" in fast and "if: always()" in fast  # a skipped job counts as passed for a required check
     assert 'test "$LANES" = success' in fast and "needs.lane.result" in fast
     full = ci.split("\n  full:")[1]

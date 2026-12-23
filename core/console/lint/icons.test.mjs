@@ -1,7 +1,8 @@
 // Every `i-lucide-*` name the console's sources write is in the collection it ships: Nuxt Icon draws an unknown one blank, and nothing else says so.
-// The names a board's file may give (`i-lucide-${board.icon}`) are the domain's closed list, held by core/tests/test_board_look.py.
+// The names a board's file may give (`i-lucide-${board.icon}`) are the domain's closed list (`debussy.board.ICONS`), read here as the gateway serves it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { sources } from "./catalogues.mjs";
 
@@ -16,6 +17,13 @@ test("every Lucide icon the console, its layers, the extensions and the probe na
   const files = sources();
   assert.ok(files.some(({ text }) => text.includes("i-lucide-")), "the sources are read");
   assert.deepEqual(unknown(files), []);
+});
+
+test("every icon a board may take is one the console ships", () => {
+  const types = readFileSync(new URL("../app/utils/gateway.gen.ts", import.meta.url), "utf8"); // generated from the domain's code by `pnpm gen:gateway`, before the tests
+  const offered = [...(types.match(/\* Icons\n\s*\* @default \[([^\]]*)\]/)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map(([, name]) => name);
+  assert.ok(offered.includes("kanban"), "the list is read: a board's default icon is in it");
+  assert.deepEqual(offered.filter((name) => !(name in lucide.icons)), []);
 });
 
 test("an unknown name is reported with its file, in a template and in a script; an icon, an alias and a board's own icon pass", () => {
