@@ -2,6 +2,7 @@ import atexit
 import contextlib
 import dataclasses
 import functools
+import gc
 import itertools
 import json
 import os
@@ -59,6 +60,9 @@ from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
 from debussy.worksite import Worksites
 from debussy_gateway.lanes import in_lane
+
+# What stands at the exit goes with the process, as in `debussy` (`debussy_cli.app.main`): the interpreter would walk it once more first.
+atexit.register(gc.freeze)
 
 # The Director's password is hashed 32 times lighter in the tests (about 3 ms, not 100): a hash keeps its cost, which `opens` reads back.
 director.SCRYPT = (2**10, 8, 1)
@@ -469,6 +473,19 @@ def touching() -> Iterator[list[str]]:
         yield TOUCHED[-1]
     finally:
         TOUCHED.pop()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_collection() -> Iterator[None]:
+    """The tests collected are half a million objects that live as long as the process: the collector, which would walk them again and again
+    while they are made, then at each of its full rounds, is off until they stand and never sees them after."""
+    gc.freeze()
+    gc.disable()
+    collected = yield
+    gc.collect()  # what pytest let go: 200 000 objects more
+    gc.freeze()
+    gc.enable()
+    return collected
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:

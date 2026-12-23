@@ -1,6 +1,7 @@
-"""What a process of the suite does before its tests (`core/conftest.py`): the test modules of a fresh checkout rewritten once for a run,
-not once in each of its workers."""
+"""What a process of the suite does before its first test (`core/conftest.py`): the test modules of a fresh checkout rewritten once for a run,
+not once in each of its workers, and the tests collected left out of the collector's rounds."""
 
+import gc
 import os
 import sys
 from pathlib import Path
@@ -74,3 +75,7 @@ def test_a_run_of_one_process_and_one_that_writes_no_bytecode_rewrite_nothing_ah
     monkeypatch.setattr(sys, "dont_write_bytecode", True)
     starts(pytestconfig, tmp_path, worker={"workerid": "gw0", "workercount": 1})
     assert not any(map(kept, modules))
+
+
+def test_the_collector_sees_nothing_of_what_stood_once_the_tests_were_collected(request):
+    assert gc.isenabled() and not any(it is request.node for it in gc.get_objects())
