@@ -343,9 +343,10 @@ test("the Instance Steward's entry goes to the instance's sessions, names its co
 });
 
 test("the steward is named by its persona then its role, and before any subject what is said is of it, never of the instance (UX 99)", () => {
-  const satie = { name: "Satie", title: "Instance Steward" };
+  const satie = { id: "a1", name: "Satie", title: "Instance Steward" };
   assert.equal(stewardNamed(satie, FR_TONGUE), "Satie · Instance Steward");
-  assert.equal(stewardNamed({ name: "Satie", title: "" }, FR_TONGUE), "Satie · Instance Steward");
+  assert.equal(stewardNamed({ ...satie, title: "" }, FR_TONGUE), "Satie · Instance Steward");
+  assert.equal(stewardNamed({ id: "instance-steward", name: "instance-steward", title: "" }, FR_TONGUE), "Instance Steward", "an id is no name");
   assert.equal(stewardNamed(null, FR_TONGUE), "Instance Steward");
   assert.equal(stewardText([], FR_TONGUE), "pas encore de conversation");
   assert.equal(stewardSaid(satie, [], FR_TONGUE), "Satie (Instance Steward) : pas encore de conversation");

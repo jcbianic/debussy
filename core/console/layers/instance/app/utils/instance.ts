@@ -304,20 +304,23 @@ export function stewardWork(sessions: readonly InstanceSession[]): { running: nu
   };
 }
 
-type StewardAgent = Pick<Persona, "name" | "title">;
+type StewardAgent = Pick<Persona, "id" | "name" | "title">;
+/** Its name, when it has one: with no persona it is named by its id, or by its role, and the role alone is said. */
+const stewardOwn = (a: StewardAgent | null, role: string) => (a && a.name !== role && a.name !== a.id ? a.name : "");
 const stewardRole = (a: StewardAgent | null, { t }: Tongue) => a?.title || t("instance.steward");
 
 /** The instance's steward as the header and the sidebar name it, born or not: its persona, then its role (« Satie · Instance Steward »), as /agents does. */
 export function stewardNamed(a: StewardAgent | null, tongue: Tongue): string {
   const role = stewardRole(a, tongue);
-  return a && a.name !== role ? `${a.name} · ${role}` : role;
+  return [stewardOwn(a, role), role].filter(Boolean).join(" · ");
 }
 
 /** What the pill says whole, to a pointer and to a screen reader: the agent, never the instance, then where it stands. */
 export function stewardSaid(a: StewardAgent | null, sessions: readonly InstanceSession[], tongue: Tongue): string {
   const role = stewardRole(a, tongue);
+  const own = stewardOwn(a, role);
   const { t } = tongue;
-  return t("instance.stewardPill.said", { who: a && a.name !== role ? `${a.name} (${role})` : role, text: stewardText(sessions, tongue) });
+  return t("instance.stewardPill.said", { who: own ? `${own} (${role})` : role, text: stewardText(sessions, tongue) });
 }
 
 /** Where the steward stands: no conversation yet, what is at work, or that it rests. */
