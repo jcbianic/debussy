@@ -142,20 +142,20 @@ def demand_told(text: str) -> str:
 
 
 def gates_opened(before: Sequence[GateView], after: Sequence[GateView]) -> str:
-    """The line that says which gates a write opened: those open after it that were not before. A fact, not an order."""
+    """The line that says which steps a write opened, by their labels: those open after it that were not before. A fact, not an order."""
     was = {g.state for g in before if g.open}
-    states = [g.state for g in after if g.open and g.state not in was]
-    if not states:
-        return "Elle n'ouvre aucune gate."
-    if len(states) == 1:
-        return f"Elle ouvre la gate de {states[0]}."
-    return f"Elle ouvre les gates de {', '.join(states[:-1])} et {states[-1]}."
+    steps = [g.label for g in after if g.open and g.state not in was]
+    if not steps:
+        return "Elle n'ouvre aucune étape."
+    if len(steps) == 1:
+        return f"Elle ouvre l'étape {steps[0]}."
+    return f"Elle ouvre les étapes {', '.join(steps[:-1])} et {steps[-1]}."
 
 
 def decision_told(
     taken: str, green: bool, note: str, asked: str = "", before: Sequence[GateView] = (), after: Sequence[GateView] = ()
 ) -> str:
-    """What the card's handler is told of a decision: the decision and its option in words, whether it is green, its note, the gates it
+    """What the card's handler is told of a decision: the decision and its option in words, whether it is green, its note, the steps it
     opened (`gates_opened`, from the card's gates before and after it) and the demand written with it (`asked`, its line; empty: none)."""
     text = f"Décision, {taken}" + (" (verte)" if green else "") + "."
     text += f"\nNote : {note}" if note else ""

@@ -3,7 +3,8 @@
 is full or paused, a barrier holds its handler), each with its reason, its place in line and since when;
 computed once in the brick, whatever the search of the board's page. Through the interface, on an in-memory ledger."""
 
-from conftest import seen_of
+from conftest import seen_of, write_agent
+from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity, SetPause
 from debussy.card import Change, Decide, NewCard, Split, SubCard, Write
 from debussy.cycle import DIRECTOR_WORDS
@@ -423,3 +424,20 @@ def test_what_waits_is_every_card_in_progress_even_when_many_newer_ones_have_end
     assert shown == set(old)
     assert {x.card for x in world.cards.reads.waiting("wait").cards} == set(old)
     assert {x.card for x in world.cards.reads.awaiting("wait").cards} <= set(old)
+
+
+def test_a_card_that_waits_for_a_delegation_says_so_as_data_with_no_sentence_and_no_id_in_a_text(world):
+    world.define("wait", WAIT)
+    write_agent(world.folder.parent / "agents", "sh4b0a", persona='name = "Vivaldi"\n')
+    c = new(world)
+    world.agent.finish(world.sessions.get(f"card-{c}").runs[-1].id)
+    world.sessions.sweep()
+    key = world.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
+    world.assignments.tell(AssignmentTell(name="icones", text="x", birth=Birth(role="sh4b0a", owner=key)))
+    session = world.sessions.get("icones").session
+    a = world.cards.get(str(c)).activity
+    assert a.waits_for == "delegation"
+    assert [x.model_dump(exclude_defaults=True) for x in a.waits_on] == [
+        {"verb": "report", "agent": "sh4b0a", "agent_name": "Vivaldi", "session": session.id}
+        | ({"label": session.title} if session.title else {})
+    ]

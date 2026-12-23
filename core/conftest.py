@@ -661,6 +661,7 @@ class World:
             runners=self.runners,
             terms=lambda owner, role: self.terms_of(owner, role),
             labels=lambda owners: self.assignments.labels(owners),
+            directors=lambda: {f"director:{x.login}": x.name for x in self.logins},
             media=self.folder.parent / "runtime" / "media" / "sessions",
             roots={"runtime": self.folder.parent / "runtime"},
             cap=cap,

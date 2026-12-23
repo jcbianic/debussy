@@ -284,8 +284,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.create(body, who)
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
-    def cards_on_board(board: str, query: str = "", agent: str = "", lot: str = "") -> CardsOnBoard:
-        return bricks().cards.reads.on_board(board, query, agent=agent, lot=lot)
+    def cards_on_board(board: str, who: Who, query: str = "", agent: str = "", lot: str = "") -> CardsOnBoard:
+        return bricks().cards.reads.on_board(board, query, agent=agent, lot=lot, caller=who)
 
     @r.get("/counts", response_model=CardCounts)
     def card_counts(who: Who) -> CardCounts:
@@ -324,8 +324,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.reads.trend(board)
 
     @r.get("/board/{board}/waiting", response_model=WaitingCards)
-    def waiting_cards(board: str) -> WaitingCards:
-        return bricks().cards.reads.waiting(board)
+    def waiting_cards(board: str, who: Who) -> WaitingCards:
+        return bricks().cards.reads.waiting(board, who)
 
     @r.get("/board/{board}/issues", response_model=ArmableIssues)
     def armable_issues(board: str, group: str = "", fresh: bool = Query(False)) -> ArmableIssues:
@@ -344,8 +344,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.home(session)
 
     @r.get("/{id}", response_model=CardDetail)
-    def get_card(id: str) -> CardDetail:
-        return bricks().cards.get(id)
+    def get_card(id: str, who: Who) -> CardDetail:
+        return bricks().cards.get(id, who)
 
     @r.get("/{id}/diff", response_model=CardDiff)
     def diff(id: str, pull: int = 0) -> CardDiff:

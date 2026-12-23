@@ -1095,7 +1095,7 @@ class Assignments:
             lineage = self._store.lineage(id)
             talked = self._store.listed(role=id, thread="talk", archived=None)
             sessions = self._sessions.find(owners=[_own(a) for a in talked], archived=None) if talked else []
-            asked = [a.entry.requester.ref for a in talked if a.entry.requester.kind == "session"]
+            asked = [key(a.entry.requester) for a in talked]
             given = self._store.counted(given_by=id)
             received = self._store.counted(role=id, delegation=True)
             names = self._sessions.names(asked) if asked else {}
@@ -1436,7 +1436,7 @@ class Assignments:
             total = self._store.counted(archived=None, **where)
             number = d.numbering(born) if among != "given" and found else {}
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
-            asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
+            asked = [key(a.entry.requester) for a in found]
             names = self._sessions.names(asked) if asked else {}
         of: dict[str, list[SessionView]] = {}
         for s in sessions:
@@ -1672,7 +1672,7 @@ class Assignments:
             found = self._store.listed(owner=o, role=role, thread=thread, archived=archived, limit=limit, offset=offset)
             total = self._store.counted(owner=o, role=role, thread=thread, archived=archived)
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
-            asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
+            asked = [key(a.entry.requester) for a in found]
             names = self._sessions.names(asked) if asked else {}
         of: dict[str, list[SessionView]] = {}
         for s in sessions:
@@ -1682,8 +1682,8 @@ class Assignments:
         return AssignmentListing(assignments=self._named(views) if named else views, total=total)
 
     def names(self, ids: Iterable[str]) -> dict[str, str]:
-        """The name of each of these session ids (`Sessions.names`), for a brick above that names no Session and shows a party signed
-        by a session (`kernel.caller.shown`)."""
+        """What a person reads of each of these parties, by key (`Sessions.names`), for a brick above that names no Session and shows a
+        party (`kernel.caller.shown`)."""
         return self._sessions.names(ids)
 
     def labels(self, owners: Sequence[str]) -> dict[str, str]:
@@ -1747,7 +1747,7 @@ class Assignments:
         with self._lock:
             found = self._store.listed(owners=list(read.values()), archived=archived) if read else []
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
-            asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
+            asked = [key(a.entry.requester) for a in found]
             names = self._sessions.names(asked) if asked else {}
         of: dict[str, list[SessionView]] = {}
         for s in sessions:
@@ -2313,7 +2313,7 @@ class Assignments:
 
     def _view(self, a: Listed) -> AssignmentView:
         r = a.entry.requester
-        names = self._sessions.names([r.ref]) if r.kind == "session" else {}
+        names = self._sessions.names([key(r)])
         return self._shown(a, names, self._sessions.held(_own(a), a.entry.role), self.agent_names([a.entry.role]))
 
     def _owner_names(self, owners: Iterable[str]) -> dict[str, str]:

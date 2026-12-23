@@ -99,6 +99,7 @@ class _Doing:
     id: int
     title: str
     director: str
+    director_name: str
     word: str
     failure: str
     since: str
@@ -111,7 +112,10 @@ class _Doing:
     def of(p: PlacedCard) -> _Doing:
         a = p.activity
         shown = d.waits_for_the_director(a.word, a.failure) or bool(p.answered)
-        return _Doing(p.card.id, p.card.title, p.card.director, a.word, a.failure, a.since, a.late, a.paused, a.turn, p if shown else None)
+        c = p.card
+        return _Doing(
+            c.id, c.title, c.director, c.director_name, a.word, a.failure, a.since, a.late, a.paused, a.turn, p if shown else None
+        )  # fmt: skip
 
 
 _STAYS_KEPT_S = 3600  # how long `stays` says its answer again
@@ -217,16 +221,34 @@ class BoardReads:
         self._stayed: dict[str, BoardStays] = {}  # each board's last `stays`
         self._staying = threading.Lock()  # one computation for those who ask at once
 
-    def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "", lot: str = "") -> CardsOnBoard:
+    def on_board(
+        self,
+        board: str,
+        query: str = "",
+        only: Sequence[int] | None = None,
+        agent: str = "",
+        lot: str = "",
+        caller: Caller = DIRECTOR,
+    ) -> CardsOnBoard:
         """A board's cards not archived (all those in progress, and the first `ENDED_SHOWN` of each end state in its order, which `total` counts; `only` names the cards wanted, those of the board among them, none cut), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
         are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
         the ledger alone: the console polls it, and asks `waiting` and `awaiting` with it: the board read whole holds the cards in
         progress they read, so it is given to them (`_offered`) rather than read again. `query` keeps only the cards whose title, brief or number it matches (`total` counts them);
-        `agent`, only the cards that agent serves (`only` narrowed to what `served` says, before the query and the count); `lot`, only the cards that carry it (its name as the board spells it), met with the agent's."""
-        if query or only is not None or agent or lot:
-            return self._reading.board(board, query, only, agent, receipts=True, lot=lot)
+        `agent`, only the cards that agent serves (`only` narrowed to what `served` says, before the query and the count); `lot`, only the cards that carry it (its name as the board spells it), met with the agent's.
+        Each says whether it counts for the caller (`for_reader`, `model.counts_for`)."""
+        on = (
+            self._reading.board(board, query, only, agent, receipts=True, lot=lot)
+            if query or only is not None or agent or lot
+            else self._whole(board)
+        )
+        for p in _every_placed(on):
+            p.for_reader = d.counts_for(p.card.director, caller)
+        return on
+
+    def _whole(self, board: str) -> CardsOnBoard:
+        """A board read whole, what it holds in progress given to `waiting` and `awaiting` when none has it (`_offered`)."""
         mine = self._offered(board)
         try:
             on = self._reading.board(board, receipts=True)
@@ -418,12 +440,13 @@ class BoardReads:
 
         return BoardReleases(board=board, tags=list(found.tags), cards={c.id: release(c.id) for c in won}, answered=True, read_at=at)
 
-    def waiting(self, board: str) -> WaitingCards:
+    def waiting(self, board: str, caller: Caller = DIRECTOR) -> WaitingCards:
         """What waits on the board, every card in progress, not archived: what waits for the Director first (`asks`, then `awaits`,
         the longest wait first, as `awaiting` lists them; none on a paused board, `paused` says so), then what the machine holds, a card
         whose activity is `queued` or `unstarted`, each with its reason: the board's queue (`capacity`, or `paused` when the board is),
         a full or paused state's line, a barrier of Session on its handler, or a start the next pass gives it. Read by `on_board`
-        without a search, so the board page's search never narrows it. The console polls it: the board's reading in progress, shared
+        without a search, so the board page's search never narrows it. Each says whose it is (`director`) and whether it counts for the
+        caller (`for_reader`): what waits for the caller comes before what waits for another Director. The console polls it: the board's reading in progress, shared
         with `lines` and `awaiting` (`_in_progress`), is said again while the ledger has not moved, for at most `AWAITING_AGE_S`."""
         read, failed = self._in_progress([board])
         if board in failed:
@@ -432,6 +455,13 @@ class BoardReads:
         paused = self._boards.paused(board)
         full = on.queue
         theirs = [] if paused else _yours(on)
+
+        def said(x: _Doing, reason: WaitReason, rank: int = 0, late: bool = False) -> WaitingCard:
+            return WaitingCard(
+                card=x.id, title=x.title, reason=reason, rank=rank, since=x.since, late=late,
+                director=x.director, director_name=x.director_name, for_reader=d.counts_for(x.director, caller),
+            )  # fmt: skip
+
         waits: builtins.list[WaitingCard] = []
         for x in on.cards:
             if x.word not in ("queued", "unstarted"):
@@ -445,13 +475,10 @@ class BoardReads:
                 reason = "state"
             else:
                 reason = "start" if x.word == "unstarted" else "barrier"
-            waits.append(WaitingCard(card=x.id, title=x.title, reason=reason, rank=x.turn, since=x.since))
+            waits.append(said(x, reason, x.turn))
         held = sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
-        director = [
-            WaitingCard(card=x.id, title=x.title, reason=x.word, since=x.since, late=x.late)  # type: ignore[arg-type]
-            for x in theirs
-        ]
-        return WaitingCards(board=board, cards=[*director, *held], paused=paused)
+        director = [said(x, x.word, late=x.late) for x in theirs]  # type: ignore[arg-type]
+        return WaitingCards(board=board, cards=[*sorted(director, key=lambda w: not w.for_reader), *held], paused=paused)
 
     def lines(self, caller: Caller = DIRECTOR) -> BoardLines:
         """Each working board on one line (`BoardLine`), by board id (the console orders them as it orders its boards): a post's board and the instance's own
@@ -643,9 +670,9 @@ class BoardReads:
         for c in live:
             a = activities[c.id]
             if at := cycles.cards.stalls_at(facts[c.id], a.word, a.since, spoke.get(c.id, "")):
-                out.append((c, a.since, at, False, a.waits_for, a.waits_on))
+                out.append((c, a.since, at, False, a.waits_for, a.waits_text))
             elif at := cycles.cards.silences_at(a.word, last.get(c.id, "")):
-                out.append((c, last[c.id], at, True, a.waits_for, a.waits_on))
+                out.append((c, last[c.id], at, True, a.waits_for, a.waits_text))
         return out
 
     def _gaps_of(self, board: str, cycles: Cycles, live: Sequence[CardEntry], aside: Iterable[int]) -> builtins.list[SignalGap]:

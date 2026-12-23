@@ -230,36 +230,32 @@ class CycleRules:
         opened: Sequence[int],
         session: str,
         works: d.Works,
-    ) -> tuple[str, str, str]:
-        """Who a card waits for and what, read from what the board already knows (empty: nothing is identified): the Director, for a
+    ) -> tuple[str, tuple[d.WaitedOn, ...], str]:
+        """Who a card waits for and what (`WaitedOn`), read from what the board already knows (empty: nothing is identified): the Director, for a
         line he may answer, a questionnaire or a decision he alone takes; the queue, for a session that waits its place (`session`: its
         name, or what the card says of what waits (`works.wait`); its handler, once it rests, for the pieces it still owes
         (`judge.Cycle._owed`). A card in line by its rank (`works.turn`) waits for its own session's place."""
         wait = works.wait
         lines = [w.id for w in asked if w.answerable]
         if word == "asks":
-            return "director", f"réponse à la question {lines[0]}" if lines else f"réponse au questionnaire {opened[0]}", ""
+            asked_ = d.WaitedOn(verb="answer", n=lines[0]) if lines else d.WaitedOn(verb="form", n=opened[0])
+            return "director", (asked_,), ""
         if word == "awaits" and awaited:
-            return "director", awaited[0].label, ""
+            return "director", (d.WaitedOn(verb="decide", label=awaited[0].label),), ""
         if word == "running":
-            return (wait.who, wait.what, "") if wait else ("", "", "")
+            return (wait.who, (wait.on,), "") if wait else ("", (), "")
         if word == "queued":
             if wait and wait.who == "queue":
-                return "queue", wait.what, wait.since
+                return "queue", (wait.on,), wait.since
             if works.turn or not (wait or works.sub_waiting):
-                return "queue", f"session {session}", ""
-            return (wait.who, wait.what, "") if wait else ("queue", f"message à une sous-session de {session}, attend une place", "")
+                return "queue", (d.WaitedOn(verb="run", label=session),), ""
+            return (wait.who, (wait.on,), "") if wait else ("queue", (d.WaitedOn(verb="below", label=session),), "")
         if word == "handed":
-            return "stage", f"stage steward de l'état {facts.state}", ""
-        if word == "idle" and (owed := self._cycle._owed(facts)):
-            return (
-                "handler",
-                ", ".join(x.words for x in owed),
-                "",
-            )
-        if word == "idle" and (back := self._cycle._returned(facts)):
-            return "handler", back, ""
-        return "", "", ""
+            state = next((x.label for x in self.states if x.id == facts.state), facts.state)
+            return "stage", (d.WaitedOn(verb="stage", label=state),), ""
+        if word == "idle" and (on := tuple(x.on for x in self._cycle._owed(facts)) or self._cycle._returned(facts)):
+            return "handler", on, ""
+        return "", (), ""
 
     def silences_at(self, word: str, last: str) -> str:
         """The instant a card doing `word` is silent by the board's watch (`d.Watch.silences_at`); empty without a watch, or when it

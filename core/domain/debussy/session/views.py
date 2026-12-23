@@ -406,6 +406,7 @@ class SessionState:
     held_at: str = ""
     run_started_at: str = ""
     run_ended_at: str | None = None
+    title: str = ""
 
     @property
     def live(self) -> bool:
@@ -444,6 +445,7 @@ class SessionState:
             held_at=x.held_at,
             run_started_at=x.run_started_at,
             run_ended_at=x.run_ended_at,
+            title=x.title,
         )
 
 

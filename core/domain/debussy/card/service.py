@@ -974,7 +974,7 @@ class Cards:
         for c, cycles in born:
             if cycles is not None:
                 self._hand(c, rules, cycles, caller)
-        return [self._reading.card(c, self._reading.names([caller])) for c, _ in born]
+        return [self._reading.card(c, self._reading.names([caller, *rd.parties([c])])) for c, _ in born]
 
     def served(self, board: str) -> dict[str, tuple[builtins.list[int], bool]]:
         """What each agent serves on the board (card 42): the cards neither archived nor at an end state that it handles (its
@@ -1856,11 +1856,12 @@ class Cards:
         last = self._journals.last([d.owner(c.id)])
         return last[d.owner(c.id)].at if last else c.state_at
 
-    def get(self, key: str) -> CardDetail:
+    def get(self, key: str, caller: Caller = DIRECTOR) -> CardDetail:
+        """A card whole; `for_reader` says whether it counts for the caller (`model.counts_for`)."""
         with self._agents.naming():  # its activity, its journal and its agents name them on one `stat` of their files
-            return self._detail(key)
+            return self._detail(key, caller)
 
-    def _detail(self, key: str) -> CardDetail:
+    def _detail(self, key: str, caller: Caller) -> CardDetail:
         with self._lock:
             c = self._need(key)
             journal, held = self._reading.journal(c.id)
@@ -1880,7 +1881,7 @@ class Cards:
         doing = read.activity[c.id]
         t = cycles.cards.type_of(facts) if cycles else None
         cycle_rules = cycles.cards if cycles and c.archived_at is None else None
-        names = self._reading.names([c.requester, *(e.actor for e in journal)])
+        names = self._reading.names([*rd.parties([c]), *(e.actor for e in journal)])
         words, now = self._words([c], {c.board: cycles} if cycles else {}), self._clock()
         w = words.get((c.board, c.type), Words())
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
@@ -1911,7 +1912,8 @@ class Cards:
                 j.measurement(last) if last else None,
                 cycles is not None and cycles.cards.validating(facts),
             ),
-            card=self._reading.card(c, names),
+            card=self._reading.card(c, names, self._reading.words({c.board: cycles})),
+            for_reader=d.counts_for(c.director, caller),
             lot=carried,
             lots=[x.name for x in on_board if x.state == "open"] if c.archived_at is None else [],
             title_provisional=j.provisional(j.titled(journal)),
@@ -2311,11 +2313,11 @@ class Cards:
                 total = self._store.counted(
                     board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, routine=routine
                 )
-            names, boards = self._reading.names(c.requester for c in found), self._reading.board_names([*(c.board for c in found), board])
+            names, boards = self._reading.names(rd.parties(found)), self._reading.words(dict.fromkeys([*(c.board for c in found), board]))
         learned, asked = self._reading.learned(found), self._reading.asked(found)
         shown = CardListing(cards=[self._reading.card(c, names, boards, learned, asked) for c in found], total=total)
         if board:
-            shown.board_name, shown.state_label = boards[board], label
+            shown.board_name, shown.state_label = boards[board].name, label
         if activity:
             if whole is None:
                 with self._lock:
@@ -3099,7 +3101,7 @@ class Cards:
         if new.parent and mother:  # its handler is told; the sub-card's own first message gives it its parent card
             _, (card, text) = d.linked_told(c, None, mother)
             self._tells(card, text, caller)
-        return self._reading.card(c, self._reading.names([caller]))
+        return self._reading.card(c, self._reading.names([caller, *rd.parties([c])]))
 
     def _born(
         self,
@@ -3244,7 +3246,7 @@ class Cards:
         return c.director if c else ""
 
     def _view(self, c: CardEntry) -> CardView:
-        return self._reading.card(c, self._reading.names([c.requester]))
+        return self._reading.card(c, self._reading.names(rd.parties([c])))
 
     def _is_open(self, c: CardEntry, read: dict[str, Cycles | None] | None = None) -> bool:
         """Whether a card is open: not archived, and not at an end state of its board (one that does not read counts as open). `read`:

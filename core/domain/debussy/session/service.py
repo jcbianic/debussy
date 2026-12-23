@@ -57,7 +57,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from debussy.kernel.caller import DIRECTOR, Bearer, Caller, Owner, engine, shown
+from debussy.kernel.caller import DIRECTOR, Bearer, Caller, Owner, engine, is_director, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -180,6 +180,7 @@ class Sessions:
         pace: Callable[[str], str] = lambda runner: "",
         terms: TermsFor | None = None,
         labels: LabelsFor | None = None,
+        directors: Callable[[], Mapping[str, str]] = dict,
         clock: Callable[[], str] = now,
         new_id: Callable[[], str] = new_id,
         runners: Runners | None = None,
@@ -189,6 +190,7 @@ class Sessions:
         self._roots = {k: os.path.abspath(v) for k, v in (roots or {}).items()}
         self._terms = terms
         self._say = labels
+        self._directors = directors
         self._model, self._cap, self._cap_from_env, self._paused, self._pace, self._clock, self._new_id = (
             model,
             cap,
@@ -380,7 +382,7 @@ class Sessions:
             shown = d.in_force(runs, self._traits(x.entry.harness).holds_birth)
             given = shown[-1] if shown else d.NOT_KEPT
             persona, text = self._store.instructions(given.digest)
-        names = self._read(named)
+        names = self._read(named, (party_key(m.by) for m in messages))
         seen: list[StepView] = []
         if steps and runs:
             last = runs[-1]
@@ -456,7 +458,7 @@ class Sessions:
             cursor = found[-1][0] if found else after
             found = [x for x in found if not d.cut(x[1])]
             named = self._store.names(s.owner.ref for _, _, s in found if s.owner.kind == "session")
-        names = self._read(named)
+        names = self._read(named, (party_key(s.owner) for _, _, s in found))
         runs = [
             RunEnded(
                 session=s.id,
@@ -481,7 +483,7 @@ class Sessions:
             s = self._need(key)
             events = self._store.events(s.id, limit)
             named = self._store.names(e.actor.ref for e in events if e.actor.kind == "session")
-        names = self._read(named)
+        names = self._read(named, (party_key(e.actor) for e in events))
         return [TrailLine.of(e, names) for e in events]
 
     def trace(self, key: str, runs: Collection[str] | None = None) -> Trace:
@@ -508,7 +510,7 @@ class Sessions:
                 raise not_found("NOT_FOUND", f"pas de run {run} dans la session {key!r}")
             messages = self._store.messages(s.id) if step is None else []
             named = self._store.names(m.by.ref for m in messages if m.by.kind == "session")
-        names = self._read(named)
+        names = self._read(named, (party_key(m.by) for m in messages))
         told = {r.id: [MessageView.of(m, names) for m in messages if m.run == r.id] for r in kept}
         return tr.verbatim(s.id, [(r, self._runner.verbatim(self._ref(r, s)), told[r.id]) for r in kept], step)
 
@@ -768,12 +770,16 @@ class Sessions:
         return RateLimits(seen_at=r.rate_limits_at, session=s.id, session_name=name, run=r.id, windows=windows)
 
     def names(self, ids: Iterable[str]) -> dict[str, str]:
-        """What a person reads of each of these session ids, for a brick above that shows a party (`kernel.caller.shown`): the label its
-        owner gives (`labels`, at the wiring), else its name. The name stays its address. An id that answers to no session is left out
-        (it is then shown as it is). The owners are asked once the lock is released."""
-        with self._lock:
-            named = self._store.names(ids)
-        return self._read(named)
+        """What a person reads of each of these parties, by its key, for a brick above that shows one (`kernel.caller.shown`): a session's
+        id, the label its owner gives (`labels`, at the wiring), else its name, which stays its address; a named Director's key
+        (`director:<login>`), their display name (`directors`, at the wiring). A key that answers to neither is left out (it is then
+        shown as it is). The owners are asked once the lock is released."""
+        keys = {*ids}
+        named: dict[str, tuple[str, str]] = {}
+        if sessions := [k for k in keys if ":" not in k and not is_director(k)]:
+            with self._lock:
+                named = self._store.names(sessions)
+        return self._read(named, keys)
 
     def sent(self, ids: Iterable[str]) -> builtins.list[SentView]:
         """The messages these sessions told, in the ledger's order, each with the session it went to and its name: a read of the ledger,
@@ -787,10 +793,13 @@ class Sessions:
         with self._lock:
             return self._store.runs_of(sorted(set(roots)))
 
-    def _read(self, named: Mapping[str, tuple[str, str]]) -> dict[str, str]:
-        """`named` (id to name and owner's key) as a person reads it: the owner's label when it gives one, else the name. Lock released."""
+    def _read(self, named: Mapping[str, tuple[str, str]], keys: Iterable[str] = ()) -> dict[str, str]:
+        """`named` (id to name and owner's key) as a person reads it: the owner's label when it gives one, else the name; and the display name
+        of each named Director among `keys`. Lock released."""
         said = self._labels(o for _, o in named.values())
-        return {id: said.get(o, n) for id, (n, o) in named.items()}
+        people = {k for k in keys if is_director(k)} - {party_key(DIRECTOR)}
+        known = self._directors() if people else {}
+        return {**{id: said.get(o, n) for id, (n, o) in named.items()}, **{k: known[k] for k in people if k in known}}
 
     def _labels(self, owners: Iterable[str]) -> Mapping[str, str]:
         """The labels the owners give (`labels`), none without a seam; read with the lock released, before anything that shows a party."""
@@ -820,7 +829,7 @@ class Sessions:
             )
             named = {**self._store.names(who), **{x.id: (x.name, party_key(x.owner)) for x in found}}
             kept = [m for m in said if m.session in ids]
-        names = self._read(named)
+        names = self._read(named, (*(party_key(x.owner) for x in found), *(party_key(m.by) for m in kept)))
         return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial, under=under)
 
     def trees(self, keys: Iterable[str]) -> dict[str, Tree]:
@@ -834,7 +843,7 @@ class Sessions:
                 **self._store.names(who),
                 **{x.id: (x.name, party_key(x.owner)) for found, _ in families.values() for x in found},
             }
-        names = self._read(named)
+        names = self._read(named, (party_key(x.owner) for found, _ in families.values() for x in found))
         return {
             root: tree.assemble(root, root, found[: tree.MAX_SESSIONS], runs, [], names, partial=len(found) > tree.MAX_SESSIONS)
             for root, (found, runs) in families.items()

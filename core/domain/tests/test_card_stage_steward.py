@@ -240,7 +240,7 @@ def test_a_card_told_to_its_stage_steward_is_handed_and_says_who_has_it(world):
     world.cards.set(c, Change.to_state("landing"))
     a = seen(world, c)
     assert (a.word, a.kept_by, a.waits_for) == ("handed", "stage-flux-landing", "stage")
-    assert "landing" in a.waits_on
+    assert "landing" in a.waits_text
 
 
 def test_a_handed_card_is_not_stalled_nor_unsaid_and_wakes_no_task_steward(world):

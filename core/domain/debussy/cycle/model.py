@@ -16,6 +16,7 @@ from typing import ClassVar, Literal, Protocol, get_args
 from debussy.artifact import ArtifactType
 from debussy.kernel.clock import instant, seconds, shifted
 from debussy.kernel.usual import UsualRange, usual_range
+from debussy.kernel.views import View
 
 OTHERS = "Autres artefacts"
 DIRECTOR_ONLY = "director"
@@ -552,14 +553,69 @@ class Waiting:
         return kinds.pop() if len(kinds) == 1 else ""
 
 
+class WaitedOn(View):
+    """One thing a card waits for, as data: the console writes it in its reader's language, `words` in French for an agent. By `verb`:
+
+    answer, form      the Director's answer to the line, to the questionnaire `n`
+    decide            the decision `label`
+    deposit, redeposit   the piece `label`, absent, or deposited before what `why` says: the answers, his feedback, the verdict `verdict`
+    move              the handler's move after the decision `label`, taken `verdict`
+    report            the report of `agent` (`agent_name`), from its `session`, whose mission is `label`
+    place             a place for a message to the `session` named `label` (of `agent`, when it is a delegation's); `below`: to one of its sub-sessions
+    run               a place for the run of the session named `label`
+    barrier           what a barrier of Session says, `label`: its words, as they are
+    job               the job `n` of the queue, its command `label`: `place` in line, 0 when it runs
+    stage             the stage steward of the state `label`"""
+
+    verb: Literal["answer", "form", "decide", "deposit", "redeposit", "move", "report", "place", "below", "run", "barrier", "job", "stage"]
+    label: str = ""
+    n: int = 0
+    place: int = 0
+    why: Literal["", "answers", "feedback", "verdict"] = ""
+    verdict: str = ""
+    agent: str = ""
+    agent_name: str = ""
+    session: str = ""
+
+    @property
+    def words(self) -> str:
+        """What an agent and the CLI read of it."""
+        match self.verb:
+            case "answer":
+                return f"réponse à la question {self.n}"
+            case "form":
+                return f"réponse au questionnaire {self.n}"
+            case "deposit":
+                return f"déposer « {self.label} »"
+            case "redeposit":
+                before = {"answers": "aux réponses", "feedback": "aux retours du Directeur"}.get(self.why, f"au verdict « {self.verdict} »")
+                return f"redéposer « {self.label} » (antérieur {before})"
+            case "move":
+                return f"verdict « {self.label} » : {self.verdict}"
+            case "report":
+                return f"rapport de {self.agent_name or self.agent} (session {self.session})"
+            case "place":
+                return f"message à {self.label}, attend une place"
+            case "below":
+                return f"message à une sous-session de {self.label}, attend une place"
+            case "run":
+                return f"session {self.label}"
+            case "job":
+                return f"{self.n} « {self.label} », " + (f"en file n° {self.place}" if self.place else "en cours")
+            case "stage":
+                return f"stage steward de l'état {self.label}"
+            case _:
+                return self.label
+
+
 @dataclass(frozen=True)
 class Wait:
     """What moves for a card outside its handler's run, and that the card tells its cycle (card 50): `who` it waits for (`job`, a
-    `delegation` at work, or the `queue`: a message that waits a place), `what` in words, `since` when (a stamp: queued, started, the
+    `delegation` at work, or the `queue`: a message that waits a place), `on` what, `since` when (a stamp: queued, started, the
     message's arrival) and whether it `going` on (false: it waits its place)."""
 
     who: Literal["job", "delegation", "queue"]
-    what: str
+    on: WaitedOn
     since: str
     going: bool = False
 
@@ -606,7 +662,7 @@ class Doing:
     waits_for: str = field(
         default="", compare=False
     )  # who it waits for: `director`, `handler`, `queue`, `stage`, `job` or `delegation`; empty: nothing is identified (`CycleRules.doing`)
-    waits_on: str = field(default="", compare=False)
+    waits_on: tuple[WaitedOn, ...] = field(default=(), compare=False)
     waits_at: str = field(
         default="", compare=False
     )  # since when, when what it waits for dates itself (a barrier's verdict, a message in line); empty: it does not

@@ -352,7 +352,7 @@ def test_a_decision_awaited_once_its_artifacts_are_there_opens_the_state_it_guar
         True,
         "director",
     )
-    assert auto.sessions.get("card-1").messages[-1].body == "Décision, Verdict de cadrage : Go (verte).\nElle ouvre la gate de build."
+    assert auto.sessions.get("card-1").messages[-1].body == "Décision, Verdict de cadrage : Go (verte).\nElle ouvre l'étape build."
     d = auto.cards.get(c)
     assert d.awaited == [] and d.moves[0].refused == "" and [x.text for x in d.decisions] == ["Verdict de cadrage : Go"]
     assert auto.cards.set(c, Change.to_state("build"), HANDLER).state == "build"
@@ -367,7 +367,7 @@ def test_a_decision_that_is_not_green_moves_nothing_and_its_note_goes_to_the_han
     assert auto.cards.get(c).card.state == "framing" and auto.cards.get(c).awaited == []
     told = auto.sessions.get("card-1").messages[-1].body
     assert told == (
-        "Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Trop large : une page seulement.\nElle n'ouvre aucune gate."
+        "Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Trop large : une page seulement.\nElle n'ouvre aucune étape."
     )
     deposit(auto, c, "framing", tmp_path)
     assert [x.id for x in auto.cards.get(c).awaited] == ["framing"]
@@ -566,7 +566,7 @@ def test_a_green_decision_says_green_before_the_full_stop(auto, tmp_path):
     c = new(auto)
     deposit(auto, c, "framing", tmp_path)
     decide(auto, c, "framing", "go")
-    assert last(auto) == "Décision, Verdict de cadrage : Go (verte).\nElle ouvre la gate de build."
+    assert last(auto) == "Décision, Verdict de cadrage : Go (verte).\nElle ouvre l'étape build."
 
 
 def test_a_decision_with_a_demand_carries_its_line_without_an_order(asking, tmp_path):
@@ -579,7 +579,7 @@ def test_a_decision_with_a_demand_carries_its_line_without_an_order(asking, tmp_
     )
     body = last(asking)
     assert body.startswith(
-        "Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Encore.\nElle n'ouvre aucune gate.\nDemande, pour « "
+        "Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Encore.\nElle n'ouvre aucune étape.\nDemande, pour « "
     )
     assert body.endswith("« La démo » (obligatoire).")
     assert "dépose-les" not in body and "Relis-la" not in body
@@ -591,7 +591,7 @@ def test_a_green_decision_whose_demand_holds_the_gate_it_would_open_opens_none(a
     c = new(asking)
     deposit(asking, c, "framing", tmp_path)
     asking.cards.write(c, Decide(seen=seen_of(asking.cards, c), decision="framing", option="go", ask=Ask(required=["demo"])))
-    assert last(asking).startswith("Décision, Verdict de cadrage : Go (verte).\nElle n'ouvre aucune gate.\nDemande, pour « ")
+    assert last(asking).startswith("Décision, Verdict de cadrage : Go (verte).\nElle n'ouvre aucune étape.\nDemande, pour « ")
 
 
 def test_a_demand_alone_reaches_the_handler_as_its_line(asking):
@@ -798,7 +798,7 @@ def test_a_verdict_sent_back_is_in_the_handlers_hand_until_the_card_comes_back(r
     decide(returns, c, "validation", "fix", "Une note.")
     rest(returns)
     a = returns.cards.get(c).activity
-    assert (a.word, a.waits_for, a.waits_on) == ("idle", "handler", "redéposer « La démo » (antérieur au verdict « Corriger »)")
+    assert (a.word, a.waits_for, a.waits_text) == ("idle", "handler", "redéposer « La démo » (antérieur au verdict « Corriger »)")
     assert returns.cards.reads.awaiting().cards == []
     returns.cards.set(c, Change.to_state("build"))
     returns.cards.set(c, Change.to_state("validation"))
@@ -965,7 +965,23 @@ def test_a_verdict_sent_back_with_no_demo_still_names_the_handler_on_the_resting
     decide(returns, c, "validation", "fix", "Une note.")
     rest(returns)
     a = returns.cards.get(c).activity
-    assert (a.word, a.waits_for, a.waits_on) == ("idle", "handler", "verdict « Validation » : Corriger")
+    assert (a.word, a.waits_for, a.waits_text) == ("idle", "handler", "verdict « Validation » : Corriger")
     returns.cards.set(c, Change.to_state("build"))
     returns.cards.set(c, Change.to_state("validation"))
     assert returns.cards.get(c).activity.word == "awaits"
+
+
+def test_a_decision_says_the_steps_it_opens_by_their_labels(world, tmp_path):
+    """Two steps the same verdict opens: a person reads « En cours » and « Construction », never `ongoing` nor `build` (UX 103)."""
+    two = '[[states]]\nid = "ongoing"\nlabel = "En cours"\nfrom = ["framing"]\nwhen = { decision = "framing" }\n\n'
+    build = '[[states]]\nid = "build"\n'
+    world.define(
+        "auto",
+        AUTO.replace(build, two + build + 'label = "Construction"\n').replace(
+            'from = ["framing", "review"]', 'from = ["framing", "ongoing"]'
+        ),
+    )
+    c = new(world)
+    deposit(world, c, "framing", tmp_path)
+    decide(world, c, "framing", "go")
+    assert last(world) == "Décision, Verdict de cadrage : Go (verte).\nElle ouvre les étapes En cours et Construction."

@@ -2054,12 +2054,12 @@ class Boards:
         return self._journals.write(Entry(f"board:{board}", self._clock(), caller, kind, text, data=data or {}))
 
     def _actors(self, lines: builtins.list[Entry]) -> dict[str, str]:
-        """The names of the sessions that signed these lines of the journal, which it shows by their names."""
-        return self._agents.names(x.actor.ref for x in lines if x.actor.kind == "session")
+        """The names of those who signed these lines of the journal, which it shows by their names."""
+        return self._agents.names(party_key(x.actor) for x in lines)
 
     def _names(self, *boards: BoardEntry) -> dict[str, str]:
-        """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""
-        return self._agents.names(b.requester.ref for b in boards if b.requester.kind == "session")
+        """The names of those who asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""
+        return self._agents.names(party_key(b.requester) for b in boards)
 
     def _drafted(self) -> BoardFiles:
         """The files a verb writes (and the Director's editor reads): the draft's. The pass reads the root's `_folder()`: what runs is what was

@@ -37,6 +37,7 @@
      "board_name": "Tableau",
      "created_at": "2026-11-19T10:00:00Z",
      "director": "",
+     "director_name": "",
      "id": 1,
      "issue": "",
      "issue_url": "",
@@ -51,10 +52,12 @@
      "routine": "",
      "state": "framing",
      "state_at": "2026-11-19T10:00:00Z",
+     "state_label": "framing",
      "theme": "",
      "title": "Question calm",
      "tuning": null,
      "type": "idea",
+     "type_label": "Idée",
      "updated_at": "2026-11-19T10:00:00Z"
     },
     "late": false,
@@ -94,6 +97,7 @@
      "board_name": "Tableau",
      "created_at": "2026-11-19T10:00:00Z",
      "director": "",
+     "director_name": "",
      "id": 7,
      "issue": "",
      "issue_url": "",
@@ -108,10 +112,12 @@
      "routine": "",
      "state": "framing",
      "state_at": "2026-11-19T10:00:00Z",
+     "state_label": "framing",
      "theme": "",
      "title": "Question split",
      "tuning": null,
      "type": "idea",
+     "type_label": "Idée",
      "updated_at": "2026-11-19T10:00:00Z"
     },
     "late": false,
@@ -151,6 +157,7 @@
      "board_name": "Tableau",
      "created_at": "2026-11-19T10:00:00Z",
      "director": "",
+     "director_name": "",
      "id": 10,
      "issue": "",
      "issue_url": "",
@@ -165,10 +172,12 @@
      "routine": "",
      "state": "framing",
      "state_at": "2026-11-19T10:00:00Z",
+     "state_label": "framing",
      "theme": "",
      "title": "Question line",
      "tuning": null,
      "type": "idea",
+     "type_label": "Idée",
      "updated_at": "2026-11-19T10:00:00Z"
     },
     "late": false,
@@ -208,6 +217,7 @@
      "board_name": "Tableau",
      "created_at": "2026-11-19T10:00:00Z",
      "director": "",
+     "director_name": "",
      "id": 2,
      "issue": "",
      "issue_url": "",
@@ -222,10 +232,12 @@
      "routine": "",
      "state": "framing",
      "state_at": "2026-11-19T10:00:00Z",
+     "state_label": "framing",
      "theme": "",
      "title": "Verdict calm",
      "tuning": null,
      "type": "idea",
+     "type_label": "Idée",
      "updated_at": "2026-11-19T10:00:00Z"
     },
     "late": false,
@@ -244,6 +256,7 @@
      "board_name": "Tableau",
      "created_at": "2026-11-19T10:00:00Z",
      "director": "",
+     "director_name": "",
      "id": 8,
      "issue": "",
      "issue_url": "",
@@ -258,10 +271,12 @@
      "routine": "",
      "state": "framing",
      "state_at": "2026-11-19T10:00:00Z",
+     "state_label": "framing",
      "theme": "",
      "title": "Verdict split",
      "tuning": null,
      "type": "idea",
+     "type_label": "Idée",
      "updated_at": "2026-11-19T10:00:00Z"
     },
     "late": false,
@@ -280,6 +295,7 @@
      "board_name": "Tableau",
      "created_at": "2026-11-19T10:00:00Z",
      "director": "",
+     "director_name": "",
      "id": 11,
      "issue": "",
      "issue_url": "",
@@ -294,10 +310,12 @@
      "routine": "",
      "state": "framing",
      "state_at": "2026-11-19T10:00:00Z",
+     "state_label": "framing",
      "theme": "",
      "title": "Verdict line",
      "tuning": null,
      "type": "idea",
+     "type_label": "Idée",
      "updated_at": "2026-11-19T10:00:00Z"
     },
     "late": false,
@@ -433,12 +451,12 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "",
-          "waits_on": "",
+          "waits_on": [],
           "word": "running"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -448,6 +466,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 3,
           "issue": "",
           "issue_url": "",
@@ -462,13 +481,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Travail calm",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -536,10 +558,23 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "director",
-          "waits_on": "Verdict de cadrage",
+          "waits_on": [
+           {
+            "agent": "",
+            "agent_name": "",
+            "label": "Verdict de cadrage",
+            "n": 0,
+            "place": 0,
+            "session": "",
+            "verb": "decide",
+            "verdict": "",
+            "why": ""
+           }
+          ],
           "word": "awaits"
          },
          "answered": [],
+         "arrived": 0,
          "awaited": [
           {
            "id": "framing",
@@ -557,7 +592,6 @@
            ]
           }
          ],
-         "arrived": 0,
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -567,6 +601,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 2,
           "issue": "",
           "issue_url": "",
@@ -581,13 +616,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Verdict calm",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [],
          "out": 0,
          "outcome": "",
@@ -621,12 +659,24 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "director",
-          "waits_on": "réponse à la question 12",
+          "waits_on": [
+           {
+            "agent": "",
+            "agent_name": "",
+            "label": "",
+            "n": 12,
+            "place": 0,
+            "session": "",
+            "verb": "answer",
+            "verdict": "",
+            "why": ""
+           }
+          ],
           "word": "asks"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -636,6 +686,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 1,
           "issue": "",
           "issue_url": "",
@@ -650,13 +701,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Question calm",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -788,12 +842,12 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "",
-          "waits_on": "",
+          "waits_on": [],
           "word": "done"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -803,6 +857,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 14,
           "issue": "",
           "issue_url": "",
@@ -817,13 +872,16 @@
           "routine": "",
           "state": "done",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "done",
           "theme": "",
           "title": "Livrée calm",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -930,12 +988,12 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "",
-          "waits_on": "",
+          "waits_on": [],
           "word": "running"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -945,6 +1003,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 12,
           "issue": "",
           "issue_url": "",
@@ -959,13 +1018,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Travail line",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -1033,10 +1095,23 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "director",
-          "waits_on": "Verdict de cadrage",
+          "waits_on": [
+           {
+            "agent": "",
+            "agent_name": "",
+            "label": "Verdict de cadrage",
+            "n": 0,
+            "place": 0,
+            "session": "",
+            "verb": "decide",
+            "verdict": "",
+            "why": ""
+           }
+          ],
           "word": "awaits"
          },
          "answered": [],
+         "arrived": 0,
          "awaited": [
           {
            "id": "framing",
@@ -1054,7 +1129,6 @@
            ]
           }
          ],
-         "arrived": 0,
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -1064,6 +1138,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 11,
           "issue": "",
           "issue_url": "",
@@ -1078,13 +1153,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Verdict line",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [],
          "out": 0,
          "outcome": "",
@@ -1118,12 +1196,24 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "director",
-          "waits_on": "réponse à la question 36",
+          "waits_on": [
+           {
+            "agent": "",
+            "agent_name": "",
+            "label": "",
+            "n": 36,
+            "place": 0,
+            "session": "",
+            "verb": "answer",
+            "verdict": "",
+            "why": ""
+           }
+          ],
           "word": "asks"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -1133,6 +1223,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 10,
           "issue": "",
           "issue_url": "",
@@ -1147,13 +1238,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Question line",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -1285,12 +1379,12 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "",
-          "waits_on": "",
+          "waits_on": [],
           "word": "done"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -1300,6 +1394,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 15,
           "issue": "",
           "issue_url": "",
@@ -1314,13 +1409,16 @@
           "routine": "",
           "state": "done",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "done",
           "theme": "",
           "title": "Livrée line",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -1427,12 +1525,12 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "",
-          "waits_on": "",
+          "waits_on": [],
           "word": "running"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -1442,6 +1540,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 6,
           "issue": "",
           "issue_url": "",
@@ -1456,13 +1555,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Travail paused",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -1530,10 +1632,23 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "director",
-          "waits_on": "Verdict de cadrage",
+          "waits_on": [
+           {
+            "agent": "",
+            "agent_name": "",
+            "label": "Verdict de cadrage",
+            "n": 0,
+            "place": 0,
+            "session": "",
+            "verb": "decide",
+            "verdict": "",
+            "why": ""
+           }
+          ],
           "word": "awaits"
          },
          "answered": [],
+         "arrived": 0,
          "awaited": [
           {
            "id": "framing",
@@ -1551,7 +1666,6 @@
            ]
           }
          ],
-         "arrived": 0,
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -1561,6 +1675,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 5,
           "issue": "",
           "issue_url": "",
@@ -1575,13 +1690,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Verdict paused",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [],
          "out": 0,
          "outcome": "",
@@ -1615,12 +1733,24 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "director",
-          "waits_on": "réponse à la question 20",
+          "waits_on": [
+           {
+            "agent": "",
+            "agent_name": "",
+            "label": "",
+            "n": 20,
+            "place": 0,
+            "session": "",
+            "verb": "answer",
+            "verdict": "",
+            "why": ""
+           }
+          ],
           "word": "asks"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -1630,6 +1760,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 4,
           "issue": "",
           "issue_url": "",
@@ -1644,13 +1775,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Question paused",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -1822,12 +1956,12 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "",
-          "waits_on": "",
+          "waits_on": [],
           "word": "running"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -1837,6 +1971,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 16,
           "issue": "",
           "issue_url": "",
@@ -1851,13 +1986,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Mère",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -1918,12 +2056,12 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "",
-          "waits_on": "",
+          "waits_on": [],
           "word": "running"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -1933,6 +2071,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 17,
           "issue": "",
           "issue_url": "",
@@ -1947,13 +2086,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Un",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -2014,12 +2156,12 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "",
-          "waits_on": "",
+          "waits_on": [],
           "word": "running"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -2029,6 +2171,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 18,
           "issue": "",
           "issue_url": "",
@@ -2043,13 +2186,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Deux",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -2120,12 +2266,12 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "",
-          "waits_on": "",
+          "waits_on": [],
           "word": "running"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -2135,6 +2281,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 9,
           "issue": "",
           "issue_url": "",
@@ -2149,13 +2296,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Travail split",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",
@@ -2223,10 +2373,23 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "director",
-          "waits_on": "Verdict de cadrage",
+          "waits_on": [
+           {
+            "agent": "",
+            "agent_name": "",
+            "label": "Verdict de cadrage",
+            "n": 0,
+            "place": 0,
+            "session": "",
+            "verb": "decide",
+            "verdict": "",
+            "why": ""
+           }
+          ],
           "word": "awaits"
          },
          "answered": [],
+         "arrived": 0,
          "awaited": [
           {
            "id": "framing",
@@ -2244,7 +2407,6 @@
            ]
           }
          ],
-         "arrived": 0,
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -2254,6 +2416,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 8,
           "issue": "",
           "issue_url": "",
@@ -2268,13 +2431,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Verdict split",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [],
          "out": 0,
          "outcome": "",
@@ -2308,12 +2474,24 @@
           "turn": 0,
           "waits_at": "",
           "waits_for": "director",
-          "waits_on": "réponse à la question 28",
+          "waits_on": [
+           {
+            "agent": "",
+            "agent_name": "",
+            "label": "",
+            "n": 28,
+            "place": 0,
+            "session": "",
+            "verb": "answer",
+            "verdict": "",
+            "why": ""
+           }
+          ],
           "word": "asks"
          },
          "answered": [],
-         "awaited": [],
          "arrived": 0,
+         "awaited": [],
          "blockers": [],
          "card": {
           "archived_at": null,
@@ -2323,6 +2501,7 @@
           "board_name": "Tableau",
           "created_at": "2026-11-19T10:00:00Z",
           "director": "",
+          "director_name": "",
           "id": 7,
           "issue": "",
           "issue_url": "",
@@ -2337,13 +2516,16 @@
           "routine": "",
           "state": "framing",
           "state_at": "2026-11-19T10:00:00Z",
+          "state_label": "framing",
           "theme": "",
           "title": "Question split",
           "tuning": null,
           "type": "idea",
+          "type_label": "Idée",
           "updated_at": "2026-11-19T10:00:00Z"
          },
          "follows": [],
+         "for_reader": true,
          "held": [
           {
            "id": "framing",

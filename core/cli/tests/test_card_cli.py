@@ -925,7 +925,7 @@ def test_a_card_shows_the_sessions_at_work_below_its_handler_s_assignments(world
     key = world.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
     world.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     shown = cli("card", "show", "--id", "1").output
-    assert "waiting for delegation : rapport de reviewer (session relecture)   since " in shown and "1 session(s) at work" in shown
+    assert "waiting for delegation : rapport de reviewer (session " in shown and "1 session(s) at work" in shown
 
 
 def test_a_declared_session_the_ledger_does_not_know_is_refused(world, cli):

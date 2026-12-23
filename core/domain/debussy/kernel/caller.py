@@ -103,7 +103,7 @@ def key(p: Party) -> str:
 
 
 def shown(p: Party, names: Mapping[str, str]) -> str:
-    """A party for a person: a session by its name (`names` maps ids to names; its id when the name is not known), else its key."""
-    if p.kind == "session":
-        return names.get(p.ref, p.ref)
-    return p.ref if p.kind == "director" and p.ref else key(p)
+    """A party for a person: a session or a named Director by its name (`names`, by `key`, what `Sessions.names` gives; the session's id or
+    the login when the name is not known), else its key."""
+    k = key(p)
+    return names.get(k, p.ref or k) if p.kind in ("session", "director") else k

@@ -5,6 +5,7 @@ import pytest
 
 from debussy.card import SCHEMA_V24, NewCard, Split, SubCard
 from debussy.kernel.caller import DIRECTOR, Caller, director, engine
+from debussy.kernel.director import Login
 from debussy.kernel.errors import DomainError
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
@@ -30,11 +31,17 @@ options = [{ id = "go", label = "Go", green = true }]
 
 [[states]]
 id = "framing"
+label = "Cadrage"
 
 [[states]]
 id = "build"
 when = [{ decision = "framing" }, { children = "ended" }]
 """
+
+
+def _every_placed(on):
+    return [p for col in on.columns for s in col.states for p in s.cards]
+
 
 ALICE, BOB = director("alice"), director("bob")
 
@@ -156,6 +163,62 @@ def test_the_tally_counts_the_cards_that_are_listed(three):
 
 def test_the_cards_view_says_its_director(three):
     assert [c.director for c in three.cards.list().cards if c.id == three.ids["alice"]] == ["alice"]
+
+
+def logged(w, *people: tuple[str, str]) -> None:
+    w.logins = [Login(login, name, "active", False, False) for login, name in people]
+
+
+def test_a_view_names_the_director_and_labels_the_state_and_the_type(three):
+    logged(three, ("alice", "Alice Martin"))
+    mine, bobs, shared = (three.cards.get(str(three.ids[n])).card for n in ("alice", "bob", "shared"))
+    assert (mine.director, mine.director_name, mine.requester_name) == ("alice", "Alice Martin", "Alice Martin")
+    assert (bobs.director, bobs.director_name) == ("bob", "bob")  # a login the instance does not know reads as it is
+    assert (shared.director, shared.director_name) == ("", "")
+    assert (mine.state, mine.state_label, mine.type, mine.type_label) == ("framing", "Cadrage", "idea", "Idée")
+    listed = {c.id: c for c in three.cards.list().cards}
+    placed = {p.card.id: p.card for p in _every_placed(three.cards.reads.on_board("act"))}
+    for read in (listed, placed):
+        assert (read[mine.id].director_name, read[mine.id].state_label, read[mine.id].type_label) == ("Alice Martin", "Cadrage", "Idée")
+
+
+def test_a_card_on_a_board_that_no_longer_reads_is_labelled_by_its_ids(three):
+    (three.folder / "act.toml").write_text("[[types]")
+    three.boards.sweep()
+    [mine] = [c for c in three.cards.list().cards if c.id == three.ids["alice"]]
+    assert mine.state_label and mine.type_label
+
+
+def test_the_card_of_another_director_does_not_count_for_the_reader(three):
+    def read(caller: Caller) -> dict[str, bool]:
+        on = {p.card.id: p.for_reader for p in _every_placed(three.cards.reads.on_board("act", caller=caller))}
+        assert on == {n: three.cards.get(str(n), caller).for_reader for n in three.ids.values()}
+        return {name: on[n] for name, n in three.ids.items()}
+
+    assert read(ALICE) == {"alice": True, "bob": False, "shared": True}
+    assert read(DIRECTOR) == {"alice": True, "bob": True, "shared": True}
+
+
+def test_what_waits_on_a_board_says_whose_it_is_the_readers_first(three):
+    logged(three, ("alice", "Alice Martin"), ("bob", "Bob Roy"))
+    waits = three.cards.reads.waiting("act", BOB).cards
+    assert [(w.card, w.director_name, w.for_reader) for w in waits] == [
+        (three.ids["bob"], "Bob Roy", True),
+        (three.ids["shared"], "", True),
+        (three.ids["alice"], "Alice Martin", False),
+    ]
+    assert sum(w.for_reader for w in waits) == three.cards.reads.counts(BOB).awaiting["act"]  # one figure, the sidebar's
+    assert all(w.for_reader for w in three.cards.reads.waiting("act").cards)
+
+
+def test_the_messages_and_the_lines_a_director_signs_name_them(three):
+    logged(three, ("alice", "Alice Martin"))
+    c = str(three.ids["alice"])
+    three.cards.tell(c, "Bonjour", ALICE)
+    detail = three.cards.get(c)
+    [m] = [m for m in three.sessions.get(detail.handler.id).messages if m.text == "Bonjour"]
+    assert (m.sender, m.sender_name) == ("director:alice", "Alice Martin")
+    assert "Alice Martin" in {x.actor_name for x in detail.journal}
 
 
 def test_the_cards_of_a_ledger_before_it_are_shared(tmp_path):
