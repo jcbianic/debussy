@@ -102,6 +102,14 @@ def test_a_free_type_needs_a_word(landing, file, type):
     assert refused(lambda: landing.cards.deposits.deposit("1", type, [file], HANDLER)) == (Kind.INVALID, "ARTIFACT")
 
 
+def test_a_free_deposit_is_read_by_its_word_never_by_its_prefix(landing, file):
+    landing.cards.deposits.deposit("1", "free:note-de-route", [file], HANDLER)
+    detail = landing.cards.get("1")
+    assert [t.label for g in detail.groups for t in g.types if t.type == "free:note-de-route"] == ["Note de route"]
+    assert detail.artifacts[-1].label == landing.cards.deposits.deposited("1", "free:note-de-route").label == "Note de route"
+    assert [x.label for x in detail.journal if x.kind == "artifact"] == ["Note de route"]
+
+
 @pytest.mark.proves("340:C5")
 def test_two_free_deposits_of_a_word_are_two_versions(landing, file):
     landing.cards.deposits.deposit("1", "free:note", [file], HANDLER)

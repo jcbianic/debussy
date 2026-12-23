@@ -2679,7 +2679,7 @@ class Cards:
                 e.actor.ref,
                 e.kind,
                 e.text,
-                words.artifacts.get(e.data["type"], e.data["type"]),
+                j.type_label(words.artifacts, e.data["type"]),
                 e.data["type"],
                 number.get(e.id or 0, 1),
             )
