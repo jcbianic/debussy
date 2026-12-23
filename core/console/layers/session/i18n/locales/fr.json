@@ -145,7 +145,8 @@
       "thread": "Fil",
       "runs": "Runs",
       "started": "Démarrée",
-      "duration": "Durée",
+      "open": "Ouverte depuis",
+      "runTime": "Temps de run",
       "cost": "Coût",
       "turns": "Tours",
       "waiting": "En attente"
@@ -275,6 +276,10 @@
       "notes": "{n} remarque | {n} remarques",
       "tools": "{n} outil | {n} outils",
       "failures": "{n} échec | {n} échecs"
+    },
+    "failure": {
+      "said": "Le dernier run a échoué à {when} : {why}. Un message relance un run.",
+      "silent": "Le dernier run a échoué à {when}, sans dire pourquoi. Un message relance un run."
     },
     "page": {
       "rail": "Session",

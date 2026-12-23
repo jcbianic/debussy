@@ -50,6 +50,12 @@
 .sess-subs__show { padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 .chat { container: chat / inline-size; position: relative; display: flex; flex-direction: column; height: calc(100dvh - 190px); min-height: 420px; min-width: 0; }
+/* A session's page fills the window, less the bar: the thread takes what the header leaves and its composer rests at the bottom, so that the last thing said is above it at once. In a window too low for both, the page scrolls as any other. */
+@media (min-height: 700px) and (min-width: 1101px) {
+  .page:has(> .page__main > .chat) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 0; }
+  .page:has(> .page__main > .chat) > .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; padding-bottom: 12px; }
+  .page__main > .chat { flex: 1; height: auto; min-height: 0; }
+}
 .chat__scroll { position: relative; flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 4px 6px 12px 0; }
 .chat__run { display: flex; flex-direction: column; gap: 12px; margin: 6px 0 4px 6px; padding: 0 0 8px 20px; border-left: 2px solid var(--sk-line2); }
 .chat__run[data-state="live"] { border-left-color: var(--sk-accent); }

@@ -145,7 +145,8 @@
       "thread": "Thread",
       "runs": "Runs",
       "started": "Started",
-      "duration": "Duration",
+      "open": "Open for",
+      "runTime": "Run time",
       "cost": "Cost",
       "turns": "Turns",
       "waiting": "Waiting"
@@ -275,6 +276,10 @@
       "notes": "{n} note | {n} notes",
       "tools": "{n} tool | {n} tools",
       "failures": "{n} failure | {n} failures"
+    },
+    "failure": {
+      "said": "The last run failed at {when}: {why}. A message starts another run.",
+      "silent": "The last run failed at {when}, and did not say why. A message starts another run."
     },
     "page": {
       "rail": "Session",

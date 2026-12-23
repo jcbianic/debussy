@@ -43,6 +43,7 @@ useHead({ title: computed(() => name.value) });
       <BaseSegmented :model-value="tab" :options="tabs" :label="t('session.page.view')" data-test="session-tab" @update:model-value="showTab" />
       <SessionStatus :status="data.session.status" />
     </template>
+    <SessionFailure :status="data.session.status" :chat="chat" :clock="clock" />
     <SessionVerbatimRegion v-if="tab === 'chat'" v-slot="{ reads, read, retry }" :session="data.session.id" :chat="chat">
       <SessionChat :chat="chat" :session="data.session.id" :now="now" :reads="reads" @unfold="read" @retry="retry">
         <template #footer>

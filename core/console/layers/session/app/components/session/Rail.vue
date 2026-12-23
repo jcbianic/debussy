@@ -9,6 +9,7 @@ defineEmits<{ stop: []; archive: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { duration } = useFormat();
+const spent = (ms: number) => duration(new Date(0).toISOString(), new Date(ms).toISOString(), 0);
 const SECTIONS = ["env", "context", "metrics", "access", "skills", "result", "changes", "connectors"] as const;
 const open = reactive<Record<(typeof SECTIONS)[number], boolean>>({ env: true, context: true, metrics: true, access: true, skills: true, result: true, changes: true, connectors: false });
 const setAll = (v: boolean) => { for (const k of SECTIONS) open[k] = v; };
@@ -28,7 +29,8 @@ const environment = computed(() => {
 });
 const metrics = computed(() => [
   { label: t("session.fact.cost"), value: usd(session.value.cost_usd) },
-  { label: t("session.fact.duration"), value: duration(session.value.started_at, session.value.ended_at, props.now) },
+  { label: t("session.fact.open"), value: duration(session.value.started_at, session.value.ended_at, props.now) },
+  { label: t("session.fact.runTime"), value: spent(chatRunTime(props.chat.runs, props.now)) },
   { label: t("session.fact.runs"), value: props.chat.runs.length },
   { label: t("session.fact.turns"), value: props.chat.runs.reduce((t, r) => t + (r.turns ?? 0), 0) },
   { label: t("session.fact.waiting"), value: props.chat.queue.length, wide: true },

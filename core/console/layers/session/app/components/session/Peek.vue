@@ -22,7 +22,7 @@ const facts = computed(() => {
     { label: t("session.fact.thread"), value: s.thread },
     { label: t("session.fact.runs"), value: s.runs },
     { label: t("session.fact.started"), value: shortTime(s.started_at) },
-    { label: t("session.fact.duration"), value: duration(s.started_at, s.ended_at, props.now) },
+    { label: t("session.fact.open"), value: duration(s.started_at, s.ended_at, props.now) },
     { label: t("session.fact.cost"), value: usd(s.cost_usd) },
   ];
 });
