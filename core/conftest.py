@@ -1260,21 +1260,17 @@ class World:
 
     def define(self, id, text):
         """The board `id` defined by `text`, as its Board Steward would: its file written in the instance's folder, then the pass."""
-        self.folder.mkdir(parents=True, exist_ok=True)
-        (self.folder / f"{id}.toml").write_text(text)
         self.registry.adopt([id], "board")  # a fixture's id is readable (`ravel`), so the registry adopts it: nothing emitted it
-        self.declare_agents(text)
-        self.boards.sync()
-        return self.boards.get(id).board
+        self.written(id, text)
 
     def written(self, id, text):
         """The file of a board whose id was emitted (`boards.create`), as its Board Steward writes it: at that id, then the pass. Its id is the
-        registry's already, so it is not adopted."""
+        registry's already, so it is not adopted. The board is there, or it fails here; a test that reads it asks `boards.get`, few do."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
         self.declare_agents(text)
         self.boards.sync()
-        return self.boards.get(id).board
+        self.boards.cycles(id)
 
     def post_of(self, board=None):
         """The id of the board of post that holds the requests of `board`'s Board Steward (None: the Instance Steward's): emitted, so found by its `for`."""
@@ -1301,7 +1297,7 @@ class World:
         """A board whose states are `states`, in order, free to enter from anywhere, and one card type (`card`) through them all: the
         first is where its cards are born."""
         text = f'[board]\nname = "{name or id}"\n' + "".join(f'[[states]]\nid = "{s}"\n' for s in states)
-        return self.define(id, text + '[[types]]\nid = "card"\nlabel = "Carte"\n')
+        self.define(id, text + '[[types]]\nid = "card"\nlabel = "Carte"\n')
 
     def board(self, kind, id=None, *, keys="", extra=""):
         """The catalogue's board `kind` (`BOARDS`), defined as `id` (`kind` by default). `keys` are lines added to its `[board]` table and `extra`
@@ -1309,7 +1305,7 @@ class World:
         text = BOARDS[kind]
         cut = text.index("[[")
         keys = keys + "\n" if keys and not keys.endswith("\n") else keys
-        return self.define(id or kind, text[:cut] + keys + text[cut:] + extra)
+        self.define(id or kind, text[:cut] + keys + text[cut:] + extra)
 
     @property
     def store(self):

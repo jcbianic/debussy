@@ -538,9 +538,11 @@ def test_the_screen_of_trust_lists_each_recipe_with_who_cites_it(lab):
 
 
 def test_a_board_shows_its_recipes_in_its_files_order_with_the_types_that_cite_them(lab):
-    b = lab.define("recettes", SERVING.replace("Serveurs", "Recettes"))
+    lab.define("recettes", SERVING.replace("Serveurs", "Recettes"))
+    b = lab.boards.get("recettes").board
     assert [(r.id, [u.artifact for u in r.cited_by]) for r in b.recipes] == [("apercu", ["app", "vitrine"])]
-    assert lab.define("flux", FLOW).recipes == []
+    lab.define("flux", FLOW)
+    assert lab.boards.get("flux").board.recipes == []
 
 
 def test_a_board_without_recipe_shows_none_on_its_screen(lab):
@@ -555,16 +557,19 @@ TUNED = (
 
 
 def test_a_board_shows_its_test_steps_in_the_files_order_with_the_heavy_ones_marked(lab):
-    b = lab.define("regle", TUNED)
+    lab.define("regle", TUNED)
+    b = lab.boards.get("regle").board
     assert [(s.id, s.argv, s.cwd, s.heavy) for s in b.tests] == [("unit", ["make", "test"], "", True)]
 
 
 def test_a_board_shows_its_targets_by_measure_each_on_its_type_or_its_state_and_the_type_a_split_gives(lab):
-    b = lab.define("regle", TUNED)
+    lab.define("regle", TUNED)
+    b = lab.boards.get("regle").board
     assert [(t.measure, t.on, t.value) for t in b.targets] == [("cost", "carte", 8), ("lead", "carte", 2 * 86400), ("stay", "todo", 900)]
     assert b.split_parent == "carte"
 
 
 def test_a_board_without_targets_nor_split_says_none(lab):
-    b = lab.define("flux", FLOW)
+    lab.define("flux", FLOW)
+    b = lab.boards.get("flux").board
     assert (b.targets, b.split_parent) == ([], "")

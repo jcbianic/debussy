@@ -38,7 +38,8 @@ def test_steward_is_false_or_a_post_nothing_else(value):
 
 
 def test_a_board_without_steward_shows_none_and_refuses_to_be_spoken_to(world):
-    b = world.define("seul", ORDINARY.replace('name = "Livraison"', 'name = "Seul"\nsteward = false'))
+    world.define("seul", ORDINARY.replace('name = "Livraison"', 'name = "Seul"\nsteward = false'))
+    b = world.boards.get("seul").board
     assert b.steward is None
     assert kind_of(lambda: world.boards.tell("seul", "bonjour")) == (Kind.REFUSED, "NO_STEWARD")
     assert kind_of(lambda: world.boards.ask_type("seul", NewType(id="analyse"))) == (Kind.REFUSED, "NO_STEWARD")
@@ -47,7 +48,8 @@ def test_a_board_without_steward_shows_none_and_refuses_to_be_spoken_to(world):
 
 
 def test_a_board_with_a_steward_still_has_it_in_its_view_and_its_posts(world):
-    b = world.define("livraison", ORDINARY)
+    world.define("livraison", ORDINARY)
+    b = world.boards.get("livraison").board
     assert b.steward is not None and b.steward.function == "board-steward"
     assert [p.function for p in world.boards.posts() if p.scope == "board:livraison"] == ["board-steward"]
 
@@ -120,7 +122,8 @@ def test_an_unknown_model_is_refused_with_the_known_ones_and_the_name_is_still_r
 
 
 def test_a_board_that_takes_the_model_is_a_board_whose_steward_nobody_speaks_to(world):
-    b = world.define("poste-instance", poste.stub("Requêtes de l'Instance Steward"))
+    world.define("poste-instance", poste.stub("Requêtes de l'Instance Steward"))
+    b = world.boards.get("poste-instance").board
     assert b.steward is None and [s.id for s in b.states] == ["cadrage", "en-cours", "fait", "sans-suite"]
     assert kind_of(lambda: world.boards.tell("poste-instance", "bonjour")) == (Kind.REFUSED, "NO_STEWARD")
 

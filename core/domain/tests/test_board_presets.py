@@ -21,10 +21,12 @@ def refused(fn):
 
 
 def test_the_grammar_reads_presets_and_a_view_lists_them(world):
-    board = world.define("b", PRESETS)
+    world.define("b", PRESETS)
+    board = world.boards.get("b").board
     assert [(p.id, p.label) for p in board.presets] == [("framing", "Cadrage"), ("building", "building")]
     assert (board.preset, board.modified) == ("", False)
-    assert world.define("c", HEAD).presets == []
+    world.define("c", HEAD)
+    assert world.boards.get("c").board.presets == []
 
 
 @pytest.mark.parametrize(
@@ -98,5 +100,6 @@ def test_an_unknown_preset_or_board_is_refused_and_changes_nothing(world):
 def test_a_preset_the_file_no_longer_declares_is_no_longer_shown(world):
     world.define("b", PRESETS)
     world.boards.apply_preset("b", ApplyPreset(preset="framing"))
-    board = world.define("b", HEAD)
+    world.define("b", HEAD)
+    board = world.boards.get("b").board
     assert (board.presets, board.preset, board.modified) == ([], "", False)

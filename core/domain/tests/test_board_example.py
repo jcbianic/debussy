@@ -18,7 +18,8 @@ HANDLER = Caller("session", "id-0001")  # the first card's handler, the world's 
 
 
 def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_path):
-    b = world.define("self", EXAMPLE.read_text())
+    world.define("self", EXAMPLE.read_text())
+    b = world.boards.get("self").board
     assert [s.id for s in b.states] == ["framing", "build", "validation", "landing", "delivered", "closed"]
     assert b.types[0].handler is not None and [x.id for x in b.types[0].decisions] == ["framing", "validation"]
     assert [s.id for s in b.states if s.end] == ["delivered", "closed"] and b.activity.late == 720
@@ -363,7 +364,8 @@ def test_a_resume_card_is_born_in_review_and_delivered_with_its_demo_and_its_pr(
 
 @pytest.mark.proves("473:C8")
 def test_the_resume_example_declares_its_walkthrough_and_its_review(world):
-    board = world.define("reprise", (EXAMPLES / "reprise.toml").read_text())
+    world.define("reprise", (EXAMPLES / "reprise.toml").read_text())
+    board = world.boards.get("reprise").board
     reprise = next(t for t in board.types if t.id == "reprise")
     by_id = {a.id: a for a in reprise.artifacts}
     assert by_id["visite"].walkthrough and by_id["visite"].form == "file"
