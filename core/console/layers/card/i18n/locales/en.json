@@ -458,6 +458,7 @@
       "reply": "Answer",
       "placeholder": "Your answer",
       "refer": "A question is waiting for you | {n} questions are waiting for you",
+      "referOther": "A question is waiting for {name} | {n} questions are waiting for {name}",
       "open": "Answer",
       "badge": "Question waiting",
       "waitsOther": "Awaiting {name}'s answer for {time}"
@@ -1355,6 +1356,7 @@
       "decisionOn": "on {piece} v{n} · your decision",
       "decisionInJournal": "in the journal · your decision",
       "talkAwaits": "awaits your answer",
+      "talkAwaitsOther": "awaits {name}'s answer",
       "handlerSaid": "wrote",
       "tryPrototype": "to try",
       "talkWith": "The handler",

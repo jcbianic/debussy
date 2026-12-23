@@ -251,6 +251,12 @@ test("a question that waits is a line at the foot, with the decisions: no ticket
   assert.equal(find("[data-test=card-waiting]"), null);
 });
 
+test("on another Director's card the foot says whose answer the question waits for (UX 98)", async () => {
+  const theirs = answered({ awaited: [], waiting: [WAITING], for_reader: false, card: { ...answered().card, director_name: "Théo Marchand" } });
+  const { find } = await mount(Dashboard, props({ tab: "demo", detail: theirs }));
+  assert.match(find("[data-test=card-waiting]")!.textContent!, /Une question attend Théo Marchand/);
+});
+
 test("on the conversation's thread the question is a bubble and the foot does not repeat it; on the conversation's other views, it does", async () => {
   const detailing = answered({ awaited: [], waiting: [WAITING] });
   const { find, set } = await mount(Dashboard, props({ tab: CARD_TALK_TAB, detail: detailing, lecture: "chat" }));

@@ -458,6 +458,7 @@
       "reply": "Répondre",
       "placeholder": "Votre réponse",
       "refer": "Une question vous attend | {n} questions vous attendent",
+      "referOther": "Une question attend {name} | {n} questions attendent {name}",
       "open": "Répondre",
       "badge": "Question en attente",
       "waitsOther": "Attend la réponse de {name} depuis {time}"
@@ -1355,6 +1356,7 @@
       "decisionOn": "sur {piece} v{n} · votre décision",
       "decisionInJournal": "au journal · votre décision",
       "talkAwaits": "attend votre réponse",
+      "talkAwaitsOther": "attend la réponse de {name}",
       "handlerSaid": "a écrit",
       "tryPrototype": "à essayer",
       "talkWith": "Le handler",

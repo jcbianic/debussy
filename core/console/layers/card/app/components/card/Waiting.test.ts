@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { ADVICE, WAITING } from "../../../test/fixtures.ts";
 import Waiting from "./Waiting.vue";
 
@@ -21,4 +22,11 @@ test("a line a session answers is not the Director's: it is not counted, and alo
   assert.match(find("[data-test=card-waiting]")!.textContent!, /Une question vous attend/);
   await set({ lines: [ADVICE] });
   assert.equal(find("[data-test=card-waiting]"), null);
+});
+
+test("on another Director's card the question waits for them, by name, in both languages, never « vous » (UX 98)", async () => {
+  const said = async (lines = [WAITING]) => (await mount(Waiting, { lines, other: "Théo Marchand" })).find("[data-test=card-waiting] b")!.textContent;
+  assert.equal(await said(), "Une question attend Théo Marchand");
+  assert.equal(await said([WAITING, { ...WAITING, id: 20 }]), "2 questions attendent Théo Marchand");
+  await inLanguage("en", async () => assert.equal(await said(), "A question is waiting for Théo Marchand"));
 });
