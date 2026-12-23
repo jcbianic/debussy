@@ -10084,7 +10084,7 @@ test("a questionnaire is a bubble in the conversation: an option is chosen there
   await bubble.locator("[data-test=card-answer-tri-a]").click();
   await bubble.locator("[data-test=card-recap]").waitFor();
   await bubble.locator("[data-test=card-send]").click();
-  await page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=done]").waitFor();
+  await bubble.waitFor({ state: "detached" });   // it waits no more; « answered » shows only until a run begins after the answer, which may be at once
   await openPiece("questions");
   await page.locator("[data-test=card-answered-tri]", { hasText: "Activité" }).waitFor();
 });
