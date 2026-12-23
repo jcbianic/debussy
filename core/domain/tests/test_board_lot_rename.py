@@ -4,6 +4,8 @@ and its steward is told the new name at the Director's next message. Through `Bo
 import pytest
 
 from debussy.board import SetLot
+from debussy.board.prompts import lot as lot_block
+from debussy.board.prompts import relotted
 from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -299,3 +301,20 @@ def test_a_failure_midway_undoes_the_lot_and_its_cards(board, monkeypatch):
 def test_relot_and_rethread_refuse_outside_their_callers_transaction(board, write):
     with pytest.raises(RuntimeError, match="transaction"):
         write(board)
+
+
+@pytest.mark.proves("663:C7")
+def test_a_brief_born_with_a_shorter_block_keeps_what_follows_it():
+    """Conversations born before card 635 have a block of fewer lines, the same three paragraphs."""
+    former = "\n".join(
+        [
+            "## Conversation sur le lot « 1.9.0 » du board « Produit » (`p`)",
+            "",
+            "Tu parles au Directeur, depuis la page de ce lot : ce n'est pas le travail d'une carte.",
+            "",
+            "Les cartes du lot : `debussy card list --board p --lot 1.9.0`.",
+            "Son objectif et son état, le board et son journal : `debussy board show --id p`.",
+        ]
+    )
+    brief = relotted(f"Consigne du poste.\n\n{former}\n\nDocuments que tu gardes :\n- a\n\nAide.", "p", "Produit", "1.10.0")
+    assert brief == f"Consigne du poste.\n\n{lot_block('p', 'Produit', '1.10.0')}\n\nDocuments que tu gardes :\n- a\n\nAide."

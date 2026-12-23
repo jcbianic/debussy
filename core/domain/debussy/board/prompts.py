@@ -183,14 +183,15 @@ def lot(id: str, board: str, lot: str) -> str:
 
 
 def relotted(brief: str, id: str, board: str, name: str) -> str:
-    """The brief of a lot's conversation once the lot takes `name` (card 663): the block `lot` wrote is written again, line for line;
+    """The brief of a lot's conversation once the lot takes `name` (card 663): the block `lot` wrote is written again, paragraph for paragraph
+    (a brief born earlier has as many, of fewer lines);
     what precedes it (the post's own brief) and what follows it (what Agent adds at birth) are kept."""
     head, found, rest = brief.rpartition(LOT_HEADING)
     if not found:
         return brief
     block = lot(id, board, name)
-    after = (found + rest).split("\n")[block.count("\n") + 1 :]
-    return head + "\n".join([block, *after])
+    after = (found + rest).split("\n\n")[block.count("\n\n") + 1 :]
+    return head + "\n\n".join([block, *after])
 
 
 def lot_name(lot: str) -> str:
