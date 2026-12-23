@@ -87,6 +87,9 @@ for _tests in ("cli", "gateway", "tools"):
 pytest_plugins = ["cli_harness", "gateway_harness", "proves_plugin", "pytester"]
 
 
+WORDS = {f.stem for f in TEMPLATES.glob("*.toml")}
+
+
 class FixtureIds(Ids):
     """The registry of the suite's World. A fixture names its boards and agents by readable words (`ravel`, `lead`) that nothing emitted:
     the first time one is asked about, it is inscribed (`adopt`, ADR 0076) as the kind asked, as `define` does for a board. An id at the
@@ -100,21 +103,22 @@ class FixtureIds(Ids):
         self.lenient = True  # a test of the refusal or of the migration of words turns it off
 
     def known(self, id: str, kind: str) -> bool:
-        self._preadopt(id, kind)
-        return super().known(id, kind)
+        return super().known(id, kind) or self._inscribes(id, kind)
 
     def admits(self, id: str, kind: str) -> bool:
-        self._preadopt(id, kind)
-        return super().admits(id, kind)
+        return self.known(id, kind) or super().admits(id, kind)
 
-    def _preadopt(self, id: str, kind: str) -> None:
-        """The fixture's word inscribed as `kind` when it is one (see the class)."""
+    def _inscribes(self, id: str, kind: str) -> bool:
+        """Whether `id`, that the registry has not said of `kind`, is a fixture's word (see the class): inscribed now."""
         with self._lock:
-            if not self.lenient:
-                return
-            word = (TEMPLATES / f"{id}.toml").is_file() and not (self._agents is not None and (self._agents / f"{id}.toml").is_file())
-            if self._store.has(id) is None and not (is_issued(id) and any(c.isdigit() for c in id)) and not word:
-                self.adopt([id], kind)
+            if not self.lenient or (is_issued(id) and any(c.isdigit() for c in id)):
+                return False
+            if id in WORDS and not (self._agents is not None and (self._agents / f"{id}.toml").is_file()):
+                return False
+            if self._store.has(id) is not None:
+                return False
+            self.adopt([id], kind)
+            return True
 
 
 # The ledger's lock guards its connection (kernel/sqlite.py): production code reads or writes the ledger only with it held, and calls
@@ -168,7 +172,7 @@ def _where(frame: FrameType | None) -> str:
 def _fixture_adopts(frame: FrameType | None) -> bool:
     """Whether a transaction is `FixtureIds` inscribing a fixture's word: the suite's doing, which production's `Ids.known` never does."""
     while frame is not None:
-        if frame.f_code.co_qualname == "FixtureIds._preadopt":
+        if frame.f_code is FixtureIds._inscribes.__code__:
             return True
         frame = frame.f_back
     return False
@@ -822,8 +826,9 @@ class World:
         if folder is None:
             atexit.register(shutil.rmtree, made := tempfile.mkdtemp(prefix="debussy-world-"), True)
             folder = Path(made) / "boards"
-        self.folder = folder
-        self.runners = Runners(ledger, self.folder.parent / "runtime" / "runners", clock=clock)
+        self.folder, home = folder, folder.parent
+        state = home / "runtime"
+        self.runners = Runners(ledger, state / "runners", clock=clock)
         self.sessions = Sessions(
             ledger,
             Harnesses([self.agent], remote=Remote(self.runners, {"claude": READER}))
@@ -833,8 +838,8 @@ class World:
             terms=lambda owner, role: self.terms_of(owner, role),
             labels=lambda owners: self.assignments.labels(owners),
             directors=lambda: {f"director:{x.login}": x.name for x in self.logins},
-            media=self.folder.parent / "runtime" / "media" / "sessions",
-            roots={"runtime": self.folder.parent / "runtime"},
+            media=state / "media" / "sessions",
+            roots={"runtime": state},
             cap=cap,
             paused=lambda: self.paused,
             pace=lambda runner: self._made[-1].holds() if self._made and runner == "" else "",
@@ -843,11 +848,11 @@ class World:
         )
         labels = {**FUNCTIONS, **instance.FUNCTIONS}
         self.registry = FixtureIds(
-            ledger, self.folder.parent / "agents"
+            ledger, home / "agents"
         )  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
         self.library = Upstream(
-            self.folder.parent / FILE,
-            self.folder.parent / "runtime" / "skills",
+            home / FILE,
+            state / "skills",
             draft=self.draft,
             names=lambda ids: self.assignments.agent_names(ids),
             files=lambda: self.assignments.installs(),
@@ -857,7 +862,7 @@ class World:
         self.assignments = Assignments(
             ledger,
             self.sessions,
-            agents=self.folder.parent / "agents",
+            agents=home / "agents",
             upstream=self.library,
             ids=self.registry,
             labels=labels,
@@ -880,8 +885,8 @@ class World:
             draft=self.draft,
         )
         self.documents = Documents(
-            self.folder.parent,
-            self.folder.parent / "runtime",
+            home,
+            state,
             lambda id: self.assignments.kept(id),
             clock=clock,
             draft=self.draft,
@@ -891,7 +896,7 @@ class World:
         self.team: Callable[[str], Any] = lambda owner: None
         self.members: Callable[[str], Any] = lambda owner: None
         self.instance_subjects: list[str] = []
-        self.remotes = self.folder.parent / "remotes"
+        self.remotes = home / "remotes"
         self.logins: list[director.Login] = []
         self.on_github: dict[str, list[Issue]] = {}
         self.github_asked: list[tuple[str, str, str, str]] = []
@@ -915,24 +920,24 @@ class World:
             ledger,
             self.assignments,
             files,
-            cwd=str(self.folder.parent),
+            cwd=str(home),
             instance="Test",
             product=product,
             archive=lambda: self.archive,
-            clones_at=self.folder.parent / "runtime" / "clones",
-            folders_at=self.folder.parent / "runtime" / "boards",
+            clones_at=state / "clones",
+            folders_at=state / "boards",
             groups=lambda: self.groups,
             first=outside(ledger, "the instance's artifacts list", lambda: self.first),
             cards=lambda: self.cards,
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
             clock=clock,
-            stamp=outside(ledger, "the instance's files (stamp)", lambda: stat_stamp(folders=[self.folder, self.folder.parent / "agents"])),
+            stamp=outside(ledger, "the instance's files (stamp)", lambda: stat_stamp(folders=[self.folder, home / "agents"])),
             ids=self.registry,
             draft=self.draft,
         )
         self.confining = confined  # the rule Card is handed for the threads that write on a card's lot and message alone
-        self.media = self.folder.parent / "runtime" / "media" / "cards"
+        self.media = state / "media" / "cards"
         self.cards = Cards(
             ledger,
             self.sessions,
@@ -947,10 +952,10 @@ class World:
             jobs=outside(ledger, "the queue's jobs", lambda: card_jobs(self.queue)(), noted=False),
             history=outside(ledger, "the queue's history", lambda owners: card_history(self.queue)(owners), noted=False),
             gh=Played(ledger, self),
-            copies=self.folder.parent / "runtime" / "copies",
+            copies=state / "copies",
             where=lambda key: self.atelier.get(key, ""),
             runners=self.runners,
-            copy_url=lambda name: f"file://{self.copy_of.get(name, self.folder.parent / 'absent')}",
+            copy_url=lambda name: f"file://{self.copy_of.get(name, home / 'absent')}",
         )
         self.journal = Journal(ledger, readers=(self.cards.reader(), self.boards.reader()), clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)
@@ -958,7 +963,7 @@ class World:
         self.plans = Plan(
             ledger,
             clock=clock,
-            file=self.folder.parent / "plans" / "plan.toml",
+            file=home / "plans" / "plan.toml",
             boards=self.boards,
             cards=self.cards,
             agents=self.assignments,
@@ -989,7 +994,7 @@ class World:
         self.start_alive = True
         self.running = "0.0.0"
         self.clock = clock
-        bare = Settings(home=None, runtime=self.folder.parent / "runtime")
+        bare = Settings(home=None, runtime=state)
         self.instance = self.keeper(bare)
         self.ledger = ledger
         self._made: list[account.Accounts] = []
@@ -1008,7 +1013,7 @@ class World:
             queue=self.queue,
             instance=self.instance,
             runtime=self.runtime_for(bare),
-            runners=Runners(ledger, self.folder.parent / "runtime" / "runners"),
+            runners=Runners(ledger, state / "runners"),
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
             mark=marking(ledger.mark, self.instance.stamp),  # as `build.py` hands it: the instance's files with the ledger
