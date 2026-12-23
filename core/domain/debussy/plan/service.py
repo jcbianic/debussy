@@ -389,7 +389,11 @@ class Plan:
 
         def shown(f: m.Feature) -> FeatureView:
             return FeatureView.of(
-                f, progress.of_feature(held[f.id]), held[f.id] if f is scope else None, [v.key for v in held[f.id] if v.frontier]
+                f,
+                progress.of_feature(held[f.id]),
+                held[f.id] if f is scope else None,
+                [v.key for v in held[f.id] if v.frontier],
+                release_name=by_rel[f.release].name if f.release is not None else "",
             )
 
         sorted_in = {

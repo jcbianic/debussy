@@ -47,6 +47,7 @@ test("a page that draws its own trail is current where its trail starts: a card,
   assert.equal(navPath("/cards/2", trail), "/cards/2");
   assert.equal(navPath("/cards/1", { path: "/cards/1", crumbs: [{ label: "Journal" }] }), "/cards/1");
   assert.equal(navPath("/cards/1", null), "/cards/1");
+  assert.equal(isCurrent({ match: "/plan" }, navPath("/plan/features/1", { path: "/plan/features/1", crumbs: [{ label: "Planification", to: "/plan?vue=route" }, { label: "Une feature" }] })), true, "the parent's query is no part of its path");
 });
 
 test("the home's entry is current on the home alone: every path starts with the root", () => {

@@ -105,6 +105,7 @@ class FeatureView(View):
     destination: str
     horizon: str  # the effective one: its own, else its release's
     release: str = ""
+    release_name: str = ""
     progress: FeatureProgress = FeatureProgress()
     intakes: list[IntakeView] = []
     frontier: list[str] = []
@@ -117,10 +118,11 @@ class FeatureView(View):
         intakes: list[IntakeView] | None = None,
         frontier: list[str] | None = None,
         horizon: str | None = None,
+        release_name: str = "",
     ) -> FeatureView:
         return cls(
             key=feature_key(f.id), title=f.title, destination=f.destination, horizon=f.horizon if horizon is None else horizon,
-            release=release_key(f.release) if f.release is not None else "", progress=progress or FeatureProgress(),
+            release=release_key(f.release) if f.release is not None else "", release_name=release_name, progress=progress or FeatureProgress(),
             intakes=intakes or [], frontier=frontier or [],
         )  # fmt: skip
 

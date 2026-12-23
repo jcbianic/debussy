@@ -234,3 +234,15 @@ def test_an_armed_intake_is_neither_dropped_merged_nor_sorted_again(w, change):
     w.plans.arm(armed, DIRECTOR)
     refusal(lambda: w.plans.set(armed, change, DIRECTOR), Kind.REFUSED, "ARMED")
     assert [t.intake.key for c in w.plans.read(HORIZONS).columns if c.live for t in c.tiles] == [armed]
+
+
+def test_a_feature_carries_the_name_of_its_release_beside_its_key_in_its_own_view_too_and_once_delivered(w):
+    a = intake(w)
+    f, r = feature(w, a), release(w, "2.5")
+    own = Cut(scope=f)
+    assert (w.plans.read(own).feature.release, w.plans.read(own).feature.release_name) == ("", "")
+    file(w, f, r)
+    assert (w.plans.read(own).feature.release, w.plans.read(own).feature.release_name) == (r, "2.5")
+    arm_to(w, a, "done")
+    w.plans.set(r, PlanChange.delivered(), DIRECTOR)
+    assert w.plans.read(own).feature.release_name == "2.5"

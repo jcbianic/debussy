@@ -166,6 +166,8 @@
       "take": "Take in"
     },
     "feature": {
+      "horizon": "Horizon: {horizon}",
+      "release": "Release: {release}",
       "progress": "{done}/{total} finished",
       "blockRefused": "Blocking refused",
       "working": "{n} in progress",
@@ -189,9 +191,7 @@
       "add": "Blocked by…"
     },
     "frontier": {
-      "title": "Frontier",
-      "hint": "The ready intakes whose blockers are all finished. Only they can be armed.",
-      "none": "Nothing to arm for now."
+      "now": "can be armed now"
     },
     "release": {
       "open": "Open",

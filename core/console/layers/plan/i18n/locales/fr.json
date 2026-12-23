@@ -166,6 +166,8 @@
       "take": "Prendre"
     },
     "feature": {
+      "horizon": "Horizon : {horizon}",
+      "release": "Release : {release}",
       "progress": "{done}/{total} finies",
       "blockRefused": "Blocage refusé",
       "working": "{n} en cours",
@@ -189,9 +191,7 @@
       "add": "Bloquée par…"
     },
     "frontier": {
-      "title": "Frontière",
-      "hint": "Les entrées prêtes dont tous les bloqueurs sont finis. Elles seules s’arment.",
-      "none": "Rien à armer pour l’instant."
+      "now": "armable maintenant"
     },
     "release": {
       "open": "Ouverte",

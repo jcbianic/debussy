@@ -13,14 +13,13 @@ const mine = [intake(1, "Fini", { card: 12, progress }), intake(2, "À armer")];
 const FEATURE = { key: "feature:3", title: "Planifier", destination: "Le Directeur trie sans créer de carte.", horizon: "now", progress: { total: 2, done: 1, failed: 0, working: 0, to_arm: 1 }, intakes: mine };
 const CUT = { columns: "horizon", rows: "none", scope: "feature:3" };
 
-test("it reads the plan scoped to the feature and says its title, its destination and its progress in intakes", async () => {
+test("it reads the plan scoped to the feature and says its destination and its intakes, and leaves its title and its progress to the page's header", async () => {
   gateway.on("GET /api/plan", () => ({ cut: CUT, problem: "", triage: [], feature: FEATURE, columns: [{ key: "live", live: true, tiles: [{ kind: "intake", intake: mine[0] }] }, { key: "now", tiles: [{ kind: "intake", intake: mine[1] }] }, { key: "", tiles: [] }] }));
   const { find, findAll } = await mount(FeatureRegion, { featureKey: "feature:3" });
   await settle();
   assert.deepEqual(gateway.to("GET /api/plan")[0]!.query, CUT);
-  assert.match(find("[data-test=plan-feature-head]")!.textContent ?? "", /Planifier/);
   assert.match(find("[data-test=plan-feature-destination]")!.textContent ?? "", /Le Directeur trie sans créer de carte/);
-  assert.match(find("[data-test=plan-feature-progress]")!.textContent ?? "", /1\/2 finies/);
+  assert.doesNotMatch(findAll("h1, h2, h3").map((h) => h.textContent).join(), /Planifier/);
   assert.deepEqual(findAll("[data-test=plan-tile]").map((t) => t.getAttribute("data-tile")), ["intake:1", "intake:2"]);
   assert.equal(gateway.calls.some((c) => c.path.startsWith("/api/cards")), false);
 });
@@ -44,23 +43,22 @@ const blocked = intake(4, "Attend", { blocked: true, blockers: [{ key: "intake:2
 const withFrontier = { ...FEATURE, intakes: [mine[1], blocked], frontier: ["intake:2"], progress: { total: 2, done: 0, failed: 0, working: 0, to_arm: 2 } };
 const serveFrontier = () => gateway.on("GET /api/plan", () => ({ cut: CUT, problem: "", triage: [], feature: withFrontier, columns: [{ key: "now", tiles: withFrontier.intakes.map((i) => ({ kind: "intake", intake: i })) }] }));
 
-test("the frontier shows what can be armed now, and only those open an arming", async () => {
+test("an intake is drawn once: what can be armed now says so and has the one « Armer », a blocked one has neither", async () => {
   serveFrontier();
   const { find, findAll } = await mount(FeatureRegion, { featureKey: "feature:3" });
   await settle();
-  const items = findAll("[data-test=plan-frontier-item]");
-  assert.deepEqual(items.map((i) => i.textContent?.includes("À armer")), [true]);
-  assert.ok(find("[data-test=plan-frontier-arm]"));
-  const tile = findAll("[data-test=plan-tile]").find((t) => t.getAttribute("data-tile") === "intake:4")!;
-  assert.equal(tile.querySelector("[data-test=plan-tile-arm]"), null);
-  assert.match(tile.textContent ?? "", /bloquée par À armer/);
+  const tiles = findAll("[data-test=plan-tile]");
+  assert.deepEqual(tiles.map((t) => [t.getAttribute("data-tile"), !!t.querySelector("[data-test=plan-tile-armable]"), !!t.querySelector("[data-test=plan-tile-arm]")]), [["intake:2", true, true], ["intake:4", false, false]]);
+  assert.match(tiles[1]!.textContent ?? "", /bloquée par À armer/);
+  assert.equal(find("[data-test=plan-featureview]")!.textContent?.match(/armable maintenant/g)?.length, 1);
 });
 
-test("a feature with nothing to arm says the frontier is empty", async () => {
-  gateway.on("GET /api/plan", () => ({ cut: CUT, problem: "", triage: [], feature: { ...FEATURE, frontier: [] }, columns: [{ key: "now", tiles: [] }] }));
-  const { find } = await mount(FeatureRegion, { featureKey: "feature:3" });
+test("two intakes that can be armed give two « Armer », one each", async () => {
+  const both = [mine[1]!, intake(5, "Aussi")];
+  gateway.on("GET /api/plan", () => ({ cut: CUT, problem: "", triage: [], feature: { ...FEATURE, intakes: both, frontier: ["intake:2", "intake:5"] }, columns: [] }));
+  const { findAll } = await mount(FeatureRegion, { featureKey: "feature:3" });
   await settle();
-  assert.match(find("[data-test=plan-frontier-none]")!.textContent ?? "", /Rien à armer/);
+  assert.equal(findAll("button").filter((b) => b.textContent?.trim() === "Armer").length, 2);
 });
 
 test("saying « bloquée par » sends the whole set of blockers and reads the plan again", async () => {
