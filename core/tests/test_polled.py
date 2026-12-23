@@ -7,6 +7,7 @@ amended); one that touches what nothing stamps (`TOUCHING`) keeps its period."""
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 import subprocess
@@ -102,20 +103,21 @@ def polled_reads(text: str) -> list[tuple[str, set[tuple[str, str]]]]:
     return reads
 
 
-def polled_calls(text: str) -> set[tuple[str, str]]:
-    """The api methods a polling composable reads again and again, as (its `use…Api`, the method), whichever of its polled reads."""
-    return {c for _, calls in polled_reads(text) for c in calls}
-
-
-def polled_routes() -> set[str]:
-    """Every route the console reads again and again, from its source; a polled read whose route cannot be read fails."""
+@functools.cache
+def console_reads() -> list[tuple[str, str, set[str]]]:
+    """Each polled read of the console's layers (its file, its call, the routes it reads again and again), from their source, read once for a
+    worker; one whose route cannot be read fails."""
     layers = CONSOLE / "layers"
     routes = api_routes({f.stem: f.read_text() for f in layers.glob("*/app/composables/use*Api.ts")})
     files = [f for f in [*layers.rglob("*.ts"), *layers.rglob("*.vue")] if ".test." not in f.name and "node_modules" not in f.parts]
-    calls = {c for f in files for c in polled_calls(f.read_text())}
-    unread = sorted(f"{api}.{method}" for api, method in calls if method not in routes.get(api, {}))
+    reads = [(str(f.relative_to(CONSOLE)), *read) for f in files for read in polled_reads(f.read_text())]
+    unread = sorted({f"{api}.{method}" for *_, calls in reads for api, method in calls if method not in routes.get(api, {})})
     assert not unread, f"polled, but no GET route read for: {unread}"
-    return {routes[api][method] for api, method in calls}
+    return [(file, call, {routes[api][method] for api, method in calls}) for file, call, calls in reads]
+
+
+def polled_routes() -> set[str]:
+    return set().union(*(routes for *_, routes in console_reads()))
 
 
 def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, demo_folder, tmp_path):
@@ -253,24 +255,20 @@ export const useThingsApi = (gateway = useGateway()) => ({
   }
 }
 """
-    assert polled_calls(composable) == {("useThingsApi", "list"), ("useThingsApi", "detail"), ("useThingsApi", "file")}
-    assert polled_calls(composable.replace("refresh(), ", "")) == {("useThingsApi", "detail"), ("useThingsApi", "file")}
+    calls = lambda text: [calls for _, calls in polled_reads(text)]  # noqa: E731
+    assert calls(composable) == [{("useThingsApi", "list"), ("useThingsApi", "detail")}, {("useThingsApi", "file")}]
+    assert calls(composable.replace("refresh(), ", "")) == [{("useThingsApi", "detail")}, {("useThingsApi", "file")}]
 
 
 def test_a_polled_read_outside_the_ledger_says_so_and_only_it_does():
     """A read of the ledger, or of the files the gateway's mark stamps (`MARKED`), is read again when the gateway says the mark moved
     (ADR 0087, amended); nothing says another file, a stream or the machine moved: a read of a route `TOUCHING` names keeps its period,
     `outside: true`, and no other read says it."""
-    layers = CONSOLE / "layers"
-    routes = api_routes({f.stem: f.read_text() for f in layers.glob("*/app/composables/use*Api.ts")})
-    files = [f for f in [*layers.rglob("*.ts"), *layers.rglob("*.vue")] if ".test." not in f.name and "node_modules" not in f.parts]
     wrong = []
-    for f in files:
-        for call, calls in polled_reads(f.read_text()):
-            touching = {routes[api][method] for api, method in calls} & set(TOUCHING)
-            says = re.search(r"\boutside: true\b", call) is not None
-            if bool(touching) != says:
-                wrong.append(f"{f.relative_to(CONSOLE)}: {sorted(touching) or 'the ledger alone'}, outside: {says}")
+    for file, call, routes in console_reads():
+        touching, says = routes & set(TOUCHING), re.search(r"\boutside: true\b", call) is not None
+        if bool(touching) != says:
+            wrong.append(f"{file}: {sorted(touching) or 'the ledger alone'}, outside: {says}")
     assert not wrong, "\n".join(sorted(wrong))
 
 
