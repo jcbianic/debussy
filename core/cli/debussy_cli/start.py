@@ -322,11 +322,12 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
         if console:
             if dev and s.home is None:
                 raise stack.StartError("--dev runs the console from Debussy's checkout, and this Debussy is installed")
-            if stack.stage_console(s):
-                typer.echo(f"console: the sources of debussy {debussy_version()} laid out in {s.console_dir}")
-            if not dev and not rebuild and stack.reuse_console(s):
-                typer.echo(f"console: the build of these sources set aside serves again ({s.console_dir / stack.SERVED})")
-            st.run(stack.prepare_steps(s, dev=dev, build=rebuild))
+            with stack.preparing(s, typer.echo):
+                if stack.stage_console(s):
+                    typer.echo(f"console: the sources of debussy {debussy_version()} laid out in {s.console_dir}")
+                if not dev and not rebuild and stack.reuse_console(s):
+                    typer.echo(f"console: the build of these sources set aside serves again ({s.console_dir / stack.SERVED})")
+                st.run(stack.prepare_steps(s, dev=dev, build=rebuild))
             if not dev and stack.tolerant(s).layers != s.layers:
                 typer.echo(
                     "console: built without the extensions' layers, one of them broke the build (see /extensions, and logs/build.log)"

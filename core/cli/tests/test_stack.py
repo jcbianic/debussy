@@ -5,6 +5,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -162,9 +163,33 @@ def test_a_build_from_other_layers_is_set_aside_and_serves_again_when_they_do(tm
     assert stack.reuse_console(layered) and (c / ".output" / "server" / "index.mjs").read_text() == "layered"
 
 
-def test_at_most_two_builds_stay_aside_the_oldest_goes(tmp_path):
+def test_two_starts_of_a_checkout_prepare_its_console_one_after_the_other_and_share_the_build(tmp_path):
+    console(tmp_path)
+    s, told, waits, found = settings(tmp_path), [], threading.Event(), []
+
+    def say(text):
+        told.append(text)
+        waits.set()
+
+    def second():
+        with stack.preparing(s, say):
+            found.append(stack.prepare_steps(s))
+
+    with stack.preparing(s, told.append):
+        assert [x.name for x in stack.prepare_steps(s)] == ["build"]
+        other = threading.Thread(target=second)
+        other.start()
+        assert waits.wait(10)
+        other.join(0.05)  # were it not held, it would go on meanwhile
+        assert other.is_alive() and not found
+        built_with(s, "first")
+    other.join(10)
+    assert found == [[]] and told == ["console: another start is preparing it, waiting…"]
+
+
+def test_at_most_three_builds_stay_aside_the_oldest_goes(tmp_path):
     c = console(tmp_path)
-    sites = [replace(settings(tmp_path), layers=(tmp_path / f"layer{i}",)) for i in range(4)]
+    sites = [replace(settings(tmp_path), layers=(tmp_path / f"layer{i}",)) for i in range(5)]
     for i, s in enumerate(sites):
         (tmp_path / f"layer{i}").mkdir()
         (tmp_path / f"layer{i}" / "x.ts").write_text(str(i))
