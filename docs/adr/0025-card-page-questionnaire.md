@@ -201,6 +201,17 @@ mais il n'y a plus de frise.
 
 `cardCourseRail` (`layers/card/app/utils/cardCourse.ts`) porte ces deux règles, et ses tests de `cardCourse.test.ts` les tiennent.
 
+**D4 quinquies (amendement, carte 650). Les pièces se rangent par le groupe du type, et la console dessine les états.** Remplace les
+règles de placement et le rail de D4 quater. Le domaine ne change pas.
+
+- **Le parcours décide toujours quelles pièces la carte doit ou peut demander**, mais non plus où elles se rangent : une pièce est là si
+  elle est déposée ou si le parcours la place ; la carte en est dispensée sinon.
+- **Elles se rangent par le groupe que déclare le type de carte** (`group`), dans l'ordre du type, le groupe sans nom en dernier.
+  `[artifacts] first` passe en tête de chaque groupe. Une seule fonction le dit, `cardPieces`
+  (`layers/card/app/utils/cardPieces.ts`), lue par le rail, les barres, `[` `]` et « À toi ».
+- **La console dessine les états et non les étapes** : l'avancement nomme l'état de la carte, chaque décision avant l'état qu'elle
+  ouvre (`cardProgress`, `cardCourse.ts`). La coupe en étapes reste au domaine (`cycle.course`).
+
 ## Options écartées
 
 - **Une question comme décision dynamique** (une décision dont l'orchestrateur donne les options) : la décision reste ce que le board

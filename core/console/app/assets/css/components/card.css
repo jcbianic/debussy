@@ -9,44 +9,78 @@
 .card-brief { color: var(--sk-ink2); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .card-brief .clamp__box { max-height: 6.2em; }
 
-.card-course ul { position: relative; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 0 0 4px; list-style: none; }
-.card-course ul::before { content: ""; position: absolute; top: 12px; bottom: 12px; left: 15px; width: 2px; background: var(--sk-line); }
-.card-course li { position: relative; }
-.card-frieze-decision { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-height: 26px; padding: 3px 8px 3px 0; }
-.card-stage { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 6px; width: 100%; padding: 3px 6px 4px 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.card-stage:hover { background: var(--sk-sunk); }
-.card-stage[aria-pressed="true"] { background: var(--sk-raised); box-shadow: inset 2px 0 0 var(--sk-accent); }
-.card-stage:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
-.card-stage__first { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
-.card-stage__first b { min-width: 0; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
-.card-stage__time { flex: none; color: var(--sk-ink2); font-size: 11.5px; }
-.card-stage__second { grid-column: 2; min-width: 0; color: var(--sk-ink2); font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere; }
-.card-stage__again { color: var(--sk-warn); font-weight: 600; }
-.card-stage[data-ended="success"] .card-stage__second > :first-child { color: var(--sk-ok); font-weight: 600; }
-.card-stage[data-ended="failure"] .card-stage__second > :first-child { color: var(--sk-bad); font-weight: 600; }
-.card-stage > i, .card-frieze-decision > i { position: relative; z-index: 1; flex: none; align-self: center; width: 12px; height: 12px; margin-inline: 6px; border: 2px solid var(--sk-ink3); border-radius: 50%; background: var(--sk-docked); }
-.card-stage > i { grid-row: 1 / span 2; align-self: start; margin-top: 3px; }
-.card-stage[data-status="visited"] > i { border-color: var(--sk-ok); background: var(--sk-ok); }
-.card-stage[data-status="current"] > i { border-color: var(--sk-accent); background: var(--sk-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-accent) 22%, transparent); }
-.card-stage[data-status="never"] .card-stage__first b { color: var(--sk-ink2); font-weight: 600; }
-.card-frieze-decision > i { width: 11px; height: 11px; margin-inline: 6.5px; border-radius: 2px; transform: rotate(45deg); }
-.card-frieze-decision b { flex: none; font-size: 13px; font-weight: 600; }
-.card-frieze-decision small { display: inline-flex; align-items: center; gap: 3px; min-width: 0; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
-.card-frieze-decision[data-status="taken"] > i { border-color: var(--sk-ok); background: var(--sk-ok); }
-.card-frieze-decision[data-status="taken"] small { color: var(--sk-ok); }
-.card-frieze-decision[data-status="awaited"] { margin: 2px 0; border: 1px solid color-mix(in oklab, var(--sk-human) 45%, transparent); border-radius: 10px; background: var(--sk-human-bg); }
-.card-frieze-decision[data-status="awaited"] > i { border-color: var(--sk-human); background: var(--sk-human); }
-.card-frieze-decision[data-status="awaited"] small { color: var(--sk-human); font-weight: 600; }
-.card-stage[data-future] > i, .card-frieze-decision[data-future] > i { border-style: dashed; }
-.card-frieze-decision[data-status="held"] { margin: 2px 0; border: 1px dashed var(--sk-line2); border-radius: 10px; background: var(--sk-sunk); }
+/* The rail of a card (card 650): « Échange », the progress, « À toi », the pieces by group. A line: the piece's form (a ring while nothing is deposited), its name, one mark. */
+.card-it { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 30px; padding: 2px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--sk-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-it:hover { background: var(--sk-surface); }
+.card-it[aria-current="true"] { border-color: var(--sk-accent); background: var(--sk-raised); }
+.card-it[aria-current="true"] .card-it__name { font-weight: 600; }
+.card-it:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
+.card-it__form { flex: none; width: 14px; height: 14px; color: var(--sk-ink2); }
+.card-it__ring { flex: none; width: 12px; height: 12px; margin: 0 1px; border: 1.5px dashed var(--sk-ink3); border-radius: 50%; }
+.card-it__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-it[data-ghost] .card-it__name { color: var(--sk-ink2); }
+.card-it__v { flex: none; color: var(--sk-ink3); font-size: 11px; }
+.card-chip { display: inline-flex; flex: none; align-items: center; gap: 3px; height: 18px; border-radius: var(--sk-round); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.card-chip :is(svg, .iconify) { width: 12px; height: 12px; }
+.card-chip[data-k="ok"] { color: var(--sk-ok); }
+.card-chip[data-k="no"] { color: var(--sk-ink2); }
+.card-chip[data-k="you"] { padding: 0 5px; background: var(--sk-human); color: var(--sk-human-on); }
+.card-chip[data-k="ask"] { padding: 0 5px; background: var(--sk-human-bg); color: var(--sk-human); }
+.card-chip[data-k="bad"] { color: var(--sk-bad); }
+.card-chip[data-k="warn"] { color: var(--sk-warn); }
+.card-chip[data-k="new"] i { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-accent); }
+.card-prog { margin-bottom: 10px; }
+.card-prog__ticks { display: flex; align-items: center; gap: 3px; height: 16px; padding: 0 4px; }
+.card-prog__ticks i { flex: 1 1 0; height: 5px; border-radius: 3px; background: var(--sk-line2); }
+.card-prog__ticks i[data-s="visited"] { background: var(--sk-ok); }
+.card-prog__ticks i[data-s="current"] { flex-grow: 1.8; height: 9px; background: var(--sk-accent); }
+.card-prog[data-ended="success"] .card-prog__ticks i[data-s="current"] { background: var(--sk-ok); }
+.card-prog[data-ended="failure"] .card-prog__ticks i[data-s="current"] { background: var(--sk-bad); }
+.card-prog__ticks i[data-decision], .card-prog__steps li[data-decision] > i { flex: none; width: 9px; height: 9px; margin: 0 3px; border: 2px solid var(--sk-ink3); border-radius: 2px; background: var(--sk-docked); transform: rotate(45deg); }
+.card-prog__ticks i[data-decision][data-s="taken"], .card-prog__steps li[data-decision][data-s="taken"] > i { border-color: var(--sk-ok); background: var(--sk-ok); }
+.card-prog__ticks i[data-decision][data-s="awaited"], .card-prog__steps li[data-decision][data-s="awaited"] > i { border-color: var(--sk-human); background: var(--sk-human); box-shadow: 0 0 0 4px var(--sk-human-bg); }
+.card-prog__ticks i[data-decision]:is([data-s="upcoming"], [data-s="held"]), .card-prog__steps li[data-decision]:is([data-s="upcoming"], [data-s="held"]) > i { border-style: dashed; }
+.card-prog__now { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 2px 4px; border: 0; border-radius: 8px; background: none; color: var(--sk-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-prog__now:hover { background: var(--sk-surface); }
+.card-prog__now:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
+.card-prog__now b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-prog[data-ended="success"] .card-prog__now b { color: var(--sk-ok); }
+.card-prog[data-ended="failure"] .card-prog__now b { color: var(--sk-bad); }
+.card-prog__again { color: var(--sk-warn); font-size: 11.5px; }
+.card-prog__rank { margin-left: auto; color: var(--sk-ink2); font-size: 11.5px; }
+.card-prog__now :is(svg, .iconify):last-child { flex: none; color: var(--sk-ink3); transition: transform .15s; }
+.card-prog__rank ~ :is(svg, .iconify) { margin-left: 0; }
+.card-prog[data-ended] .card-prog__now > :is(svg, .iconify) { margin-left: auto; }
+.card-prog__now[aria-expanded="true"] > :is(svg, .iconify) { transform: rotate(180deg); }
+.card-prog__steps { margin: 2px 0 6px; padding: 4px 4px 6px; border-bottom: 1px solid var(--sk-line); list-style: none; font-size: 12px; }
+.card-prog__steps li { display: flex; align-items: center; gap: 8px; min-height: 21px; color: var(--sk-ink2); }
+.card-prog__steps li > i { flex: none; width: 7px; height: 7px; margin: 0 3px; border-radius: 50%; background: var(--sk-line2); }
+.card-prog__steps li[data-s="visited"] > i { background: var(--sk-ok); }
+.card-prog__steps li[data-s="current"] > i { background: var(--sk-accent); }
+.card-prog__steps li[data-s="current"] { color: var(--sk-ink); font-weight: 600; }
+.card-prog__steps li[data-decision] > i { margin: 0 2px; }
+.card-prog__end { margin-left: auto; font-size: 11px; }
+.card-prog__steps li[data-decision] { color: var(--sk-ink); font-weight: 600; }
+.card-prog__steps li[data-decision][data-s="taken"] .card-prog__end { color: var(--sk-ok); }
+.card-prog__steps li[data-decision][data-s="awaited"] .card-prog__end { color: var(--sk-human); }
+.card-prog__steps li[data-decision]:is([data-s="upcoming"], [data-s="held"]) { color: var(--sk-ink2); font-weight: 400; }
+.card-next { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin-bottom: 8px; padding: 0 10px; border: 1px solid color-mix(in oklab, var(--sk-human) 45%, transparent); border-radius: 10px; background: var(--sk-human-bg); color: var(--sk-human); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.card-next :is(svg, .iconify) { margin-left: auto; }
+.card-next:hover { border-color: var(--sk-human); }
+.card-next:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+.card-grp { margin: 0 0 8px; }
+.card-grp h2 { display: flex; align-items: center; gap: 6px; min-height: 26px; margin: 0; padding-left: 8px; color: var(--sk-ink2); font-size: 11.5px; font-weight: 700; }
+.card-grp h2 .num { color: var(--sk-ink3); font-size: 11px; font-weight: 500; }
+.card-grp ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.card-grp li { position: relative; }
+.card-fold { display: none; }
+.card-line__mark { justify-self: center; width: 9px; height: 9px; border: 2px solid var(--sk-ink3); border-radius: 50%; background: var(--sk-ink3); }
 .card-line__warn { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-warn); font-size: 11px; }
 .card-line__warn svg { width: 12px; height: 12px; }
 .card-line__meta { color: var(--sk-ink3); font: 500 11px/1.4 var(--sk-font-mono); white-space: nowrap; }
 .card-line__seen { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-ok); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .card-line__seen svg { width: 13px; height: 13px; }
 .card-line__meta[data-done] { color: var(--sk-ok); }
-.card-tab__ask { display: inline-flex; margin-left: 6px; vertical-align: -2px; color: var(--sk-ink2); font-size: 13px; }
-.card-tab__ask[data-missing] { color: var(--sk-human); }
 
 .card-split { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
 .card-course-fold { display: none; }
@@ -182,27 +216,10 @@
 .card-del { color: var(--sk-bad); font-style: normal; }
 .card-dash .journal { --sk-journal-top: var(--sk-dock-compact); }
 .card-course { position: sticky; top: var(--sk-dock-compact); z-index: 8; max-height: calc(100dvh - var(--sk-dock-compact) - 16px); overflow-y: auto; scroll-padding-top: 62px; }
-/* « Échange », first of the rail: pinned in the rail's own scroll, opaque, over the course's line and its dots. */
+/* « Échange », first of the rail: pinned in the rail's own scroll, opaque. */
 .card-course__talk { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sk-line); background: var(--sk-docked); }
-.card-course__talk .card-line { grid-template-columns: 14px auto; grid-template-areas: "mark name"; width: 100%; margin-left: 0; padding-left: 8px; }
-.card-course__talk-icon { grid-area: mark; width: 14px; height: 14px; }
-.card-course__session { min-width: 0; padding-left: 8px; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.card-course__session { min-width: 0; padding-left: 30px; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .card-course__session .sess-link { display: block; overflow: hidden; text-overflow: ellipsis; }
-.card-course__head { margin-bottom: 10px; }
-.card-foryou__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; white-space: nowrap; margin: 0 0 4px; padding-inline: 4px; color: var(--sk-ink2); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.card-foryou__head b { color: var(--sk-human); font-weight: 700; }
-.card-foryou__fold { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-.card-foryou__tidy { margin-left: auto; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-weight: 500; letter-spacing: 0; text-decoration: underline; text-transform: none; cursor: pointer; }
-.card-foryou__list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.card-foryou__item { display: grid; grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "rank label" ". sub"; column-gap: 8px; width: 100%; min-height: 44px; padding: 4px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
-.card-foryou__item:hover { background: var(--sk-surface); }
-.card-foryou__item[aria-current="true"] { border-color: var(--sk-accent); background: var(--sk-raised); }
-.card-foryou__item:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
-.card-foryou__rank { grid-area: rank; place-self: center; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--sk-human-bg); color: var(--sk-human); font-size: 11px; font-weight: 700; }
-.card-foryou__item b { grid-area: label; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.card-foryou__item small { grid-area: sub; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
-.card-foryou__item[data-done] { color: var(--sk-ink2); }
-.card-foryou__item[data-done] .card-foryou__rank { background: var(--sk-ok); color: var(--sk-docked); }
 .card-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .card-panel .chat { height: calc(100dvh - 400px); min-height: 360px; }
 /* On a window under 700 px the page scrolls (below), and the foot sticks to the bottom of the window: the panel, not the thread, is the block it
@@ -229,11 +246,16 @@
 .card-panel__head small { color: var(--sk-ink2); font-size: 12.5px; }
 @media (max-width: 900px) {
   .card-split { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .card-course { position: static; max-height: 40dvh; }
   /* On the talk the course is folded behind its button, so that the thread and its composer hold the screen. */
   .card-dash[data-talk] .card-course-fold { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; }
   .card-split[data-talk]:not([data-course]) > .card-course { display: none; }
   .card-dash[data-talk] > .card-foot { position: static; }   /* it would lie over the composer */
+  .card-course { position: static; max-height: none; }
+  .card-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 8px; padding: 0 10px; border: 1px solid var(--sk-line2); border-radius: 10px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .card-fold :is(svg, .iconify) { margin-left: auto; }
+  .card-fold[aria-expanded="false"] ~ .card-index { display: none; }
+  .card-it { min-height: 40px; }
+  .card-next { min-height: 44px; }
 }
 
 /* A filled panel (`data-fill`, every tab) is one panel the page does not scroll (the window's height less the bar): the talk, and what the stage shows (`data-talk` keeps what is the thread's alone). The header and the brief keep their height, the panel takes what is left and its one body alone scrolls (the thread, or the stage's files), the foot at its bottom; the course, in its column, scrolls by itself, and so do the tree and an empty panel. */
@@ -787,33 +809,12 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-outline__pending { position: absolute; top: 4px; right: 2px; min-width: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 
 .card-piece { display: flex; align-items: center; }
-.card-piece .card-line { flex: 1 1 auto; min-width: 0; }
-.card-line { display: grid; grid-template-columns: 14px minmax(0, max-content) minmax(0, 1fr) fit-content(50%); grid-template-areas: "mark name . tag"; align-items: center; gap: 0 8px; width: calc(100% - 26px); min-height: 26px; margin-left: 26px; padding: 2px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--sk-ink2); font: inherit; text-align: left; cursor: pointer; }
-.card-line:hover { background: var(--sk-surface); }
-.card-line[aria-current="true"] { border-color: var(--sk-accent); background: var(--sk-raised); }
-.card-line[aria-current="true"] .card-line__name { font-weight: 600; }
-.card-line:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
-.card-piece[data-future] .card-line { border-style: dashed; border-color: var(--sk-line); }
-.card-line__mark { grid-area: mark; justify-self: center; width: 9px; height: 9px; border: 2px solid var(--sk-ink3); border-radius: 50%; background: var(--sk-ink3); }
-.card-line__mark[data-state="expected"], .card-line__mark[data-state="optional"] { background: none; }
-.card-line__mark[data-state="optional"] { border-style: dashed; }
-.card-line__mark[data-state="decided"] { border-color: var(--sk-ok); background: var(--sk-ok); }
-.card-line__mark[data-state="awaits"] { border-color: var(--sk-human); background: var(--sk-human); }
-.card-line__name { grid-area: name; overflow: hidden; color: var(--sk-ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.card-line__tag { grid-area: tag; padding: 0 6px; border-radius: var(--sk-round); color: var(--sk-ink3); font-size: 11px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-line__tag[data-decided] { display: inline-flex; align-items: center; gap: 4px; overflow: visible; color: var(--sk-ok); }
-.card-line__tag .card-line__gavel { width: 12px; height: 12px; margin: 0; }
-.card-line__tag[data-ask] { background: var(--sk-human-bg); color: var(--sk-human); font-weight: 600; }
-.card-line__tag[data-held="missing"] { color: var(--sk-bad); font-weight: 600; }
-.card-line__tag:is([data-held="answers"], [data-held="feedback"]) { color: var(--sk-warn); font-weight: 600; }
-.card-line__tag :is(svg, .iconify) { width: 10px; height: 10px; margin-right: 3px; vertical-align: -1px; }
 .card-piece__tools { position: absolute; top: 50%; right: 6px; display: flex; gap: 2px; opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity 0.12s ease-out; }
 .card-piece:hover .card-piece__tools, .card-piece:focus-within .card-piece__tools, .card-piece[data-busy] .card-piece__tools { opacity: 1; pointer-events: auto; }
-.card-piece:hover .card-line__tag, .card-piece:focus-within .card-line__tag, .card-piece[data-busy] .card-line__tag { visibility: hidden; }
-.card-piece:not(:has(.card-piece__tools)):hover .card-line__tag, .card-piece:not(:has(.card-piece__tools)):focus-within .card-line__tag { visibility: visible; }
+.card-piece:has(.card-piece__tools):hover .card-chip, .card-piece:has(.card-piece__tools):focus-within .card-chip, .card-piece[data-busy] .card-chip { visibility: hidden; }
 @media (hover: none) {
   .card-piece__tools { position: static; margin-left: 2px; opacity: 1; pointer-events: auto; transform: none; }
-  .card-piece .card-line__tag { visibility: visible !important; }
+  .card-piece .card-chip { visibility: visible !important; }
 }
 .card-ibtn { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--sk-ink2); cursor: pointer; }
 .card-ibtn :is(svg, .iconify) { width: 15px; height: 15px; }
@@ -823,7 +824,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-ibtn[data-tip] { position: relative; }
 .card-ibtn[data-tip]:hover::after, .card-ibtn[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; padding: 3px 8px; border-radius: 6px; background: var(--sk-ink); color: var(--sk-ground); font-size: 11.5px; font-weight: 500; line-height: 1.4; white-space: nowrap; pointer-events: none; }
 .card-tray-row { display: flex; align-items: center; min-height: 28px; }
-.card-tray { display: flex; align-items: center; gap: 2px; min-width: 0; margin-left: 26px; padding: 1px 4px; }
+.card-tray { display: flex; align-items: center; gap: 2px; min-width: 0; margin-left: 24px; padding: 1px 4px; }
 .card-tray__lead { position: absolute; top: 50%; left: 10px; z-index: 1; display: grid; place-items: center; width: 12px; height: 12px; border: 1.5px dashed var(--sk-ink3); border-radius: 50%; background: var(--sk-docked); color: var(--sk-ink3); transform: translateY(-50%); }
 .card-tray__lead :is(svg, .iconify) { width: 8px; height: 8px; }
 .card-tray .card-ibtn { color: var(--sk-ink3); }

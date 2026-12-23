@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// The page reads and acts; this draws and asks. The rail, the bar of the artifacts and the view open sit under the header; what the card awaits is held at the foot.
+// The page reads and acts; this draws and asks. The rail (the `rail` slot), the bar of the artifacts and the view open sit under the header; what the card awaits is held at the foot.
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../../utils/cardRelations";
-import type { CardRailGesture } from "../../utils/cardCourse";
 import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
 import type { CardTextView } from "../../utils/cardText";
@@ -21,7 +20,6 @@ const props = defineProps<{
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; review?: CardReview; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
-  asking?: { type: string; busy: boolean; failure: string };
 }>();
 // The journal's links, functions of the dashboard: an arrow of its template is a new prop at each render, and every line is drawn again.
 const fileTo = (l: JournalLine) => cardArtifactUrl(props.detail.card.id, l.id);
@@ -36,7 +34,7 @@ const box = defineModel<string>("box", { default: "" });
 const view = defineModel<CardTextView>("view", { default: "formatted" });
 const joined = defineModel<string | null>("joined", { default: null });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-const emit = defineEmits<{ rail: [gesture: CardRailGesture]; want: [parties: string[]]; tab: [id: string]; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: [] }>();
+const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: [] }>();
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const pair = defineModel<string | null>("pair", { default: null });
 const centreName = defineModel<string>("centre", { default: "" });
@@ -53,22 +51,11 @@ const dag = computed(() => shelf.value?.form === "dag" ? shelf.value.versions.at
 const expected = computed(() => cardAnswerAwaited(props.detail.groups));
 const inBox = computed(() => !!dag.value && !!box.value);
 const refer = computed(() => props.detail.waiting.some((l) => l.answerable.length) && !(props.tab === CARD_TALK_TAB && talkView.value === "chat"));
-/** The stage chosen in the rail: that of the piece open at the load, else the stage the card is in. `[` and `]` to a piece of another stage move the choice; a tool keeps it; another card starts again. */
-const stage = ref(cardStageChoice(props.detail, props.tab));
-/** Under 900 px the talk folds the course behind a button (card.css); wider, it is always there. */
+/** Under 900 px the talk folds the pieces behind a button (card.css); wider, they are always there. */
 const courseOpen = ref(false);
 const courseId = useId();
 watch([() => props.detail.card.id, () => props.tab], () => { courseOpen.value = false; });
-watch(() => props.detail.card.id, () => { stage.value = cardStageChoice(props.detail, props.tab); });
-watch(() => props.tab, (to) => { const own = cardStageOf(props.detail, to); if (own) stage.value = own; });
-const named = computed(() => props.tab !== CARD_TALK_TAB && (tools.value.includes(props.tab) || cardArtifactBar(props.detail, props.tab, stage.value).groups.some((g) => g.tabs.some((x) => x.tab === props.tab))));
-function chooseStage(to: string) {
-  stage.value = to;
-  const bar = cardArtifactBar(props.detail, props.tab, to);
-  if (bar.groups.some((g) => g.tabs.some((x) => x.tab === props.tab))) return;
-  const first = bar.groups.find((g) => g.stage)?.tabs[0];
-  if (first) emit("tab", first.tab);
-}
+const named = computed(() => props.tab !== CARD_TALK_TAB && (tools.value.includes(props.tab) || cardIsArtifact(props.detail, props.tab)));
 const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
   [CARD_DIFF_TAB]: { icon: "i-lucide-file-diff", label: tk("card.tabs.diff") },
   [CARD_METRICS_TAB]: { icon: "i-lucide-chart-no-axes-column", label: tk("card.tabs.metrics") }, [CARD_CONTRACT_TAB]: { icon: "i-lucide-list-checks", label: tk("card.tabs.contract") },
@@ -102,12 +89,10 @@ onBeforeUnmount(() => clearTimeout(forgetting));
   <div ref="dash" class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true" @click.capture="note">
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <UButton class="card-course-fold" size="sm" color="neutral" variant="outline" :label="t('card.course.fold')" :trailing-icon="courseOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" :aria-expanded="courseOpen" :aria-controls="courseId" data-test="card-course-fold" @click="courseOpen = !courseOpen" />
-    <div class="card-split" :data-course="courseOpen || undefined" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
-      <CardCourse :id="courseId" :detail="detail" :stage="stage" :tab="tab" :asking="asking" @stage="chooseStage" @tab="(to) => emit('tab', to)" @ask="(type) => emit('rail', { ask: type })" @require="(type, step) => emit('rail', { require: type, step })" @dismiss="emit('rail', { dismiss: true })">
-        <template v-if="$slots['for-you']" #head><slot name="for-you" /></template>
-      </CardCourse>
+    <div :id="courseId" class="card-split" :data-course="courseOpen || undefined" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
+      <slot name="rail" />
       <div class="card-main">
-      <CardArtifactBar :detail="detail" :tab="tab" :stage="stage" :tools="tools" @tab="(to) => emit('tab', to)">
+      <CardArtifactBar :detail="detail" :tab="tab" :tools="tools" @tab="(to) => emit('tab', to)">
         <template #tools="slot">
           <span class="card-artifact-bar__sep" role="presentation" />
           <button

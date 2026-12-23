@@ -28,11 +28,6 @@ export type CardDecideBody = CardChoice & { seen: number };
 export type CardRefusal = { line: CardDetail["journal"][number]; from: number; to: number; choice: CardChoice };
 
 export type CardDemand = Schemas["DemandedView"];
-export function cardDemandMark(demands: readonly CardDemand[], type: string, { t }: Tongue): string {
-  const of = demands.filter((d) => d.type === type);
-  const d = of.find((x) => x.missing) ?? of.at(-1);
-  return d ? [t("card.demand.asked"), ...demandHow(d, t)].join(" · ") : "";
-}
 const demandHow = (d: CardDemand, t: Tongue["t"]) => [d.required ? t("card.demand.required") : t("card.demand.optional"), d.deposited ? t("card.demand.deposited") : t("card.demand.missing")];
 export const cardDemandText = (d: CardDemand, { t }: Tongue) =>
   [d.type_label, ...demandHow(d, t), ...(d.state_label ? [t("card.demand.forState", { state: d.state_label })] : []), ...(d.always ? [t("card.demand.always")] : [])].join(" · ");

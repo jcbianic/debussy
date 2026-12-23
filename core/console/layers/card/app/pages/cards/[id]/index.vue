@@ -8,13 +8,7 @@ const tongue = useTongue();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-function rail(g: CardRailGesture) {
-  if ("dismiss" in g) wished.value = "";
-  else if ("ask" in g) { wished.value = g.ask; demand(wishBody(g.ask)); }
-  else { wished.value = g.require; demand(requireBody(data.value?.demands ?? [], g.step, g.require)); }
-}
-const wished = ref("");
-const { band, metricsOpen, talking, talked, talk, pausing, data, error, busy, failure, setType, renaming, rename, theming, archive, unarchive, asking, demand, answering, answer, replying, reply, telling, message, files, tell, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, forYou, tidy, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, reading, view, links, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined } = page;
+const { band, metricsOpen, talking, talked, talk, pausing, data, error, busy, failure, setType, renaming, rename, theming, archive, unarchive, asking, demand, answering, answer, replying, reply, telling, message, files, tell, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, news, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, reading, view, links, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const { live, marked, arrive } = useCardArrival();
@@ -58,11 +52,11 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
     <p class="sr-only" aria-live="polite" data-test="card-live">{{ live }}</p>
     <CardDashboard
       v-model:lecture="lecture" v-model:centre="centre" v-model:pair="pair" v-model:joined="joined" v-model:who="who" v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:view="view" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :clock="clock" :reading="reading" :shown="shown" :fresh="fresh" :lines="lines" :more="more"
-      :journal-digest="journal.digest.value" :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :asking="{ type: wished, busy: asking.busy.value, failure: asking.failure.value }"
+      :journal-digest="journal.digest.value" :journal-busy="journal.busy.value" :journal-failure="journal.failure.value"
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :answering="answering.busy.value" :answer-failure="answering.failure.value" :review="feedback.review.value" :feedback-who="reviewer" :replying="replying.busy.value" :reply-failure="replying.failure.value" :relations="relations" :instruments="instruments" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
-      @want="wantInstruments" @rail="rail" @tab="setTab" @tell="tell" @session="(id) => navigateTo(sessionPath({ id }))" @answer="answer" @reply="reply" @buffer="feedback.add" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @older="older" @links="links.refresh" @frame="frame" @version="showVersion" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
+      @want="wantInstruments" @tab="setTab" @tell="tell" @session="(id) => navigateTo(sessionPath({ id }))" @answer="answer" @reply="reply" @buffer="feedback.add" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @older="older" @links="links.refresh" @frame="frame" @version="showVersion" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     >
-      <template v-if="forYou?.length" #for-you><CardForYou :items="forYou" :active="tab" :over="cardOver(data)" @open="setTab" @tidy="tidy" /></template>
+      <template #rail><CardPiecesRegion :card="id" :tab="tab" :news="news" @tab="setTab" /></template>
       <template v-if="band.shown.value" #verdict><CardVerdictRegion :card="id" :tab="tab" @tab="setTab" /></template>
       <template #contract><CardContractRegion :card="id" /></template>
       <template #diff><CardDiffRegion :card="id" /></template>

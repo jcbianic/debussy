@@ -196,7 +196,7 @@ export const WIDE = {
   BaseCardTile: 21, BaseColumns: 23,
   AgentRail: 23,
   BoardAgentPanel: 23, BoardSteward: 31, BoardStewardsPanel: 23,
-  CardArtifactPage: 31, CardDashboard: 60, CardRail: 28, CardTalk: 27,
+  CardArtifactPage: 31, CardDashboard: 58, CardRail: 28, CardTalk: 27,
 };
 
 /* Why each WIDE entry is there (AGENTS.md). The first eight are the ones ADR 0104 D4 counted when it set the bound; the three marked « measured » were over it too when `narrow-interface` first ran. */
@@ -208,7 +208,7 @@ export const WHY = {
   BoardSteward: "ADR 0104 D4 (Steward, 27, now 31 with the evolution mode and the prefill): cut where the panel's head, side and conversation are separate presenters",
   BoardStewardsPanel: "ADR 0104 D4 (StewardsPanel, 32, now 23, 25 before card 470 gave the routines a panel of their own): cut by a region of the activity",
   CardArtifactPage: "ADR 0104 D4 (ArtifactPage, 46, now 42 with CardFeedbackRegion, card 349, now 31 since `latest` went to CardVersionTools, card 627): cut by a region per form of artifact",
-  CardDashboard: "ADR 0104 D4 (Dashboard, 94, now 60 with CardVerdictRegion, card 560): each region of T8-T10 lowers it",
+  CardDashboard: "ADR 0104 D4 (Dashboard, 94, now 58 with CardVerdictRegion, card 560, and CardPiecesRegion, card 650): each region of T8-T10 lowers it",
   CardRail: "ADR 0104 D4 (Rail, 39, 35 with CardFeedbackRegion, card 349, now 31 with its feedback fold a slot of the page, card 415, now 28 with CardHandlerRegion): cut by a region per fold",
   CardTalk: "ADR 0104 D4 (Talk, 25, now 27 with the joined conversation's passage): kept until `CardTalkRegion` takes the tab's acts (T6)",
 };
