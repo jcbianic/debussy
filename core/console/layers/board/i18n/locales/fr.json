@@ -1415,6 +1415,7 @@
         "description": "Description",
         "line": "Ligne",
         "rank": "Rang",
+        "others": "Autres artefacts",
         "rankLegend": "Dans chaque étape d'une carte, les types classés passent en tête, dans cet ordre ; les autres gardent l'ordre du parcours.",
         "origin": { "board": "board", "instance": "instance", "course": "parcours" },
         "count": "{n} artefact | {n} artefacts",

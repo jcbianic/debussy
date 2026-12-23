@@ -51,7 +51,7 @@ const line = (i: number, a: Type["artifacts"][number]) => boardLine(props.places
             <tr><th v-for="(c, k) in cols" :key="k" scope="col">{{ c }}</th></tr>
           </thead>
           <tbody v-for="g in grouped(ty)" :key="g.group">
-            <tr v-if="g.group" class="board-t__group"><th colspan="5" scope="colgroup" data-key="types.artifacts.group">{{ g.group }}</th></tr>
+            <tr v-if="g.group || grouped(ty).length > 1" class="board-t__group"><th colspan="5" scope="colgroup" data-key="types.artifacts.group">{{ g.group || t("board.settings.artifacts.others") }}</th></tr>
             <tr v-for="a in g.artifacts" :key="a.id" :data-test="`board-artifact-${ty.id}-${a.id}`">
               <td :data-l="cols.artifact">
                 <div>

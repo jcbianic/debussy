@@ -328,7 +328,7 @@ def test_without_a_group_the_artifacts_are_filed_by_the_stage_where_they_are_dep
     assert staged(world, board) == [
         ("Cadrage", ["framing"]),  # asked by the decision that opens `build`
         ("Construction", ["demo"]),  # asked by the entry of `validation`
-        ("Autres artefacts", ["questions", "screens"]),  # asked by no entry
+        ("", ["questions", "screens"]),  # asked by no entry: the console names them
     ]
 
 

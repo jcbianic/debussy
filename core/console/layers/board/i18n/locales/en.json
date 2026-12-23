@@ -1415,6 +1415,7 @@
         "description": "Description",
         "line": "Line",
         "rank": "Rank",
+        "others": "Other artifacts",
         "rankLegend": "In each step of a card, the ranked types come first, in this order; the others keep the course's order.",
         "origin": { "board": "board", "instance": "instance", "course": "course" },
         "count": "{n} artifact | {n} artifacts",
