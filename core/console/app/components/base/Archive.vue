@@ -1,18 +1,44 @@
 <script setup lang="ts">
-defineProps<{ busy: boolean; askReason?: string }>();
+const props = defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ archive: [reason: string] }>();
+const root = ref<HTMLElement>();
 const confirming = ref(false);
 const reason = ref("");
-function cancel() { confirming.value = false; reason.value = ""; }
+// `busy` is the card's, shared with its change of type: only an archiving sent from here takes the focus back when it falls.
+const sent = ref(false);
+const focusOn = async (test: string) => { await nextTick(); root.value?.querySelector<HTMLElement>(`[data-test=${test}]`)?.focus(); };
+function ask() { confirming.value = true; void focusOn("archive-reason"); }
+function cancel() {
+  if (props.busy) return;
+  confirming.value = false; reason.value = ""; sent.value = false;
+  void focusOn("archive");
+}
+function send() {
+  if (props.busy) return;
+  sent.value = true;
+  emit("archive", reason.value);
+}
+/** Keeps the key from what else it would close (the rail's open section, the mobile panel); closed, the block lets it through. */
+function escape(e: KeyboardEvent) {
+  if (!confirming.value || e.isComposing) return;
+  e.preventDefault(); e.stopPropagation();
+  cancel();
+}
+// Still here once the send is over: it was refused.
+watch(() => props.busy, (busy) => {
+  if (busy || !sent.value) return;
+  sent.value = false;
+  void focusOn("archive-reason");
+});
 </script>
 
 <template>
-  <div class="archive">
-    <UButton v-if="!confirming" size="sm" color="neutral" variant="outline" icon="i-lucide-archive" :label="$t('shell.archive.archive')" data-test="archive" @click="confirming = true" />
+  <form ref="root" class="archive" @submit.prevent="send" @keydown.esc="escape">
+    <UButton v-if="!confirming" size="sm" color="neutral" variant="outline" icon="i-lucide-archive" :label="$t('shell.archive.archive')" data-test="archive" @click="ask" />
     <template v-else>
-      <UInput v-if="askReason" v-model="reason" size="sm" class="archive__reason" :placeholder="askReason" :aria-label="$t('shell.archive.reason')" data-test="archive-reason" />
-      <UButton size="sm" color="neutral" icon="i-lucide-archive" :label="$t('shell.archive.confirm')" :loading="busy" data-test="archive-confirm" @click="emit('archive', reason)" />
-      <UButton size="sm" color="neutral" variant="ghost" :label="$t('shell.archive.cancel')" data-test="archive-cancel" @click="cancel" />
+      <UInput v-model="reason" size="sm" class="archive__reason" :placeholder="$t('shell.archive.why')" :aria-label="$t('shell.archive.reason')" :readonly="busy" enterkeyhint="done" autocomplete="off" data-test="archive-reason" />
+      <UButton type="submit" size="sm" color="neutral" icon="i-lucide-archive" :label="$t('shell.archive.confirm')" :loading="busy" data-test="archive-confirm" />
+      <UButton size="sm" color="neutral" variant="ghost" :label="$t('shell.archive.cancel')" :disabled="busy" data-test="archive-cancel" @click="cancel" />
     </template>
-  </div>
+  </form>
 </template>
