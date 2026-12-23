@@ -65,7 +65,7 @@ def test_a_draft_that_conflicts_is_said_as_the_outcome(drafted_repo):
     assert done.url.startswith("http") and done.at
 
 
-def test_an_alignment_launched_by_hand_rewrites_the_outcome(drafted_repo):
+def test_an_alignment_by_hand_settles_a_refused_publication_and_no_other_outcome(drafted_repo):
     r = drafted_repo
     keeper = r.world.keeper(r.settings)
     r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
@@ -79,7 +79,30 @@ def test_an_alignment_launched_by_hand_rewrites_the_outcome(drafted_repo):
     (r.root / "pyproject.toml").write_text("# dirtied again\n")
     with pytest.raises(DomainError):
         keeper.align(DIRECTOR, follows)
-    assert keeper.draft().outcome.state == "align_refused" and "pyproject.toml" in "".join(keeper.draft().outcome.blockers)
+    assert keeper.draft().outcome == done
+
+
+@pytest.mark.proves("652:C7")
+def test_an_alignment_with_no_publication_leaves_the_draft_as_it_was(drafted_repo):
+    r = drafted_repo
+    r.world.boards.edit("x", BOARD.format(name="Deux"), Caller(kind="session", ref="s"))
+    keeper = r.world.keeper(r.settings)
+    keeper.align(DIRECTOR, follows)
+    assert keeper.draft().outcome is None and r.drafted() == ["board edit x"]
+    (r.root / "pyproject.toml").write_text("# dirtied\n")
+    with pytest.raises(DomainError):
+        keeper.align(DIRECTOR, follows)
+    assert keeper.draft().outcome is None and r.drafted() == ["board edit x"]
+
+
+def test_a_refusal_kept_with_no_pull_request_is_settled_by_an_alignment(drafted_repo):
+    """What a Debussy before card 652 left on the disk: an alignment by hand refused, named after no publication."""
+    r = drafted_repo
+    r.state.mkdir(parents=True, exist_ok=True)
+    (r.state / "PUBLISHED").write_text(json.dumps({"state": "align_refused", "why": "the root is dirty"}))
+    keeper = r.world.keeper(r.settings)
+    keeper.align(DIRECTOR, follows)
+    assert keeper.draft().outcome.state == "published"
 
 
 def test_a_publication_made_directly_takes_the_request_a_gesture_left(drafted_repo):

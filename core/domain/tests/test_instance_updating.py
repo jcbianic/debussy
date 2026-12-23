@@ -159,6 +159,15 @@ def test_without_a_draft_the_cycle_asked_at_once_is_the_one_followed(instance_re
     assert keeper.state().update.step == "preparing"
 
 
+def test_a_requested_update_whose_pin_arrives_another_way_is_followed_by_an_alignment(drafted_repo):
+    r = drafted_repo
+    keeper = click(r)
+    r.land({"pyproject.toml": PYPROJECT.format(pin="0.0.2")}, "pin")
+    git(r.root, "checkout", "--", ".")
+    keeper.align(DIRECTOR, following(r))
+    assert keeper.state().update.step == "preparing"
+
+
 @pytest.mark.proves("567:C4")
 def test_a_follow_up_that_raises_leaves_a_failure_not_a_request_under_way_for_ever(instance_repo):
     r = instance_repo

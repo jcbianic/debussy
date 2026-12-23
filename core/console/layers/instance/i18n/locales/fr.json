@@ -293,7 +293,7 @@
       "pinKeptOthers": "l'épingle reste dans le brouillon, avec {n} autre geste. | l'épingle reste dans le brouillon, avec {n} autres gestes.",
       "conflict": "Conflit à la publication : le brouillon ne se fusionne pas avec le dépôt de l'instance. Rien n'est perdu : {kept} Un agent résout le conflit, puis on publie à nouveau.",
       "failed": "La publication a échoué{why}. L'épingle reste dans le brouillon.",
-      "alignRefused": "PR #{pr} fusionnée, mais l'instance ne s'est pas alignée{why}. La racine est le dossier de l'instance : elle s'aligne dès que la cause est levée.",
+      "alignRefused": "PR #{pr} fusionnée, mais l'instance ne s'est pas alignée{why}. Levez la cause, puis tirez depuis la pastille du dépôt.",
       "cycle": "La mise à jour a échoué avant la fin{why}.",
       "whySuffix": " : {why}",
       "seeDraft": "Voir le brouillon",
@@ -351,7 +351,7 @@
       "conflictHint": "Rien n'est perdu. Un agent résout le conflit, puis on publie à nouveau.",
       "failedHead": "Échec",
       "mergedHead": "Fusionné, pas aligné",
-      "mergedHint": "La racine est le dossier de l'instance. Elle tourne encore sur sa définition d'avant et s'aligne dès que la cause est levée."
+      "mergedHint": "La racine est le dossier de l'instance. Elle tourne encore sur sa définition d'avant. Levez la cause, puis tirez depuis la pastille du dépôt."
     },
     "update": {
       "lagVersion": "{n} version | {n} versions",
