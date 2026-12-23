@@ -4529,7 +4529,7 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   await page.locator("[data-test=agent-row]").first().waitFor();
   const heads = await page.locator("[data-test=agents] thead th").allInnerTexts();
   assert.match(heads[0], /^agent$/i);   // the head is drawn in capitals by the stylesheet, innerText reads them so
-  assert.match(heads.at(-1), /Coût cumulé/i);
+  assert.match(heads.at(-1), /Coût propre \(tout l'historique\)/i);
   assert.match(await page.locator("[data-test=agent-row]", { hasText: "instance-steward" }).first().innerText(), /Instance Steward/);
   assert.match(await page.locator("[data-test=agent-row]", { hasText: "board-steward" }).first().innerText(), /Board Steward/);
   assert.equal(await page.locator("[data-test=organisation-view]").count(), 0, "no choice of views");
