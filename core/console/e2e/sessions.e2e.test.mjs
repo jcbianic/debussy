@@ -1,6 +1,8 @@
 // Everything is started by `debussy start` (ledger, the console built unless a build of its sources for this gateway is there, gateway, console) with a fake `claude`, a fake `gh` and a real browser, and stopped by `debussy stop`.
 // Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e` (`E2E_KEEP=1` keeps the instance's folders, to read its ledger and logs).
-import { test, before, beforeEach, after } from "node:test";
+// It is long, so it is cut in parts (`part(2);` opens the second), which `pnpm e2e` runs side by side, each on an instance of its own: a test relies on what the tests of its part
+// left, never on those of another. `node --test e2e/sessions.e2e.test.mjs` runs them all in order on one instance, and `E2E_PART=2` that part alone.
+import { test as run, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import http from "node:http";
@@ -12,9 +14,14 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { cleanEnv, e2ePorts, freePort, metaKey, onKilled, up } from "./env.mjs";
 
-// Each test's own limit, given in place so that node keeps its line: the run's `--test-timeout` bounds a whole file, which node runs in a process
-// of its own as one test of the run; `before` has its own.
+// Each test's own limit, given in place so that node keeps its line: `scripts/e2e.mjs` bounds a whole file, or a whole part of this one; `before` has its own.
 const EACH = { timeout: 120_000 };
+
+const PART = Number(process.env.E2E_PART) || 0;   // 0: every part
+const elsewhere = () => {};
+let test = PART > 1 ? elsewhere : run;   // node's own, so that it keeps each test's line; a test of another part is left out
+/** Opens part `n`: the tests below are its own, and the part above ends on its `closing`. */
+const part = (n) => { closing(n - 1); test = PART && PART !== n ? elsewhere : run; };
 
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
@@ -113,6 +120,7 @@ before(async () => {
   // The browser's own full screen resizes a headless window to a screen of its own and then refuses to be resized, for every test after: the viewer's full screen is
   // played here without it (the CSS alone, as on an iPhone, where Escape is the frame's); its calls to the API are proven by the unit tests, which simulate it.
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error("no browser full screen in the e2e")); });
+  if (PART > 1) await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the first part signs in by the door, which it tests
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // A failed resource says its address, so that an error in the console is traced to the request that caused it.
@@ -120,7 +128,9 @@ before(async () => {
 }, { timeout: 600_000 });   // the first `debussy start` builds the console
 
 // A hydration mismatch says which test was running (the page's own timing is not touched). The motion is put back before each test: one that fails leaves what it asked of the page.
-beforeEach(async (t) => { running = t.name; await page.emulateMedia({ reducedMotion: null }); });
+// The page goes from test to test, and the browser clears what the earlier ones left when it sees fit: asked to every fourth test, a part weighs 190 MB less at its peak.
+let begun = 0;
+beforeEach(async (t) => { running = t.name; if (begun++ % 4 === 0) await page.requestGC(); await page.emulateMedia({ reducedMotion: null }); });
 
 // What the run leaves is put away when it ends and when it is killed (`onKilled`: `after` does not run then); once, whichever comes first.
 let tidying;
@@ -149,6 +159,11 @@ async function atSession(name) {
   await page.waitForURL(`**/observability/sessions/${session.id}`);
   return session.id;
 }
+/** The session « demo », which the first part creates from the page: made here for the tests of another part that write in a conversation. */
+const demoSession = async () => {
+  if ((await gateway("/sessions/demo")).status !== 404) return;
+  assert.ok((await gateway("/sessions", { method: "POST", headers: json, body: JSON.stringify({ name: "demo", text: "bonjour", start: { cwd: tmp } }) })).ok);
+};
 // The row of the session named `name`: by its link, whole. Never by a substring of the row, which a sub-session's « sous-session de demo » would match too.
 const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 // The Compte page opens empty on a new instance: a test of a provider's section adds it first, if the instance has not yet (the ledger keeps it).
@@ -195,6 +210,48 @@ const openFold = async (title) => {
   }
   if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
 };
+
+/** The ids the system emitted, as the CLI lists them: the boards and the agents of the instance, those of a word (a file of the former ids) apart. */
+const emittedIds = () => {
+  const emitted = /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/;
+  const boards = JSON.parse(debussy("board", "list", "--json").stdout).boards.map((b) => b.id);
+  const agents = JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id);
+  return [...new Set([...boards, ...agents])].filter((id) => emitted.test(id));
+};
+/** The page open at `path` reads none of the `ids` (ADR 0076). */
+const readsNoId = async (path, ids) => {
+  // The text a person reads, the sessions' and assignments' labels included.
+  const seen = await page.evaluate(() => {
+    const body = document.body.cloneNode(true);
+    body.querySelectorAll("script, style").forEach((e) => e.remove());   // the page's payload is data, not text
+    // An agent's brief, the system instructions of a run or the first message that opens with a Markdown title, is where it reads the
+    // addresses it is given (`board show --id …`): it is written for it, and the guard reads what is written for the Director.
+    body.querySelectorAll("[data-test=preamble]").forEach((e) => e.remove());
+    body.querySelectorAll("[data-test=board-editor]").forEach((e) => e.remove());   // the board's file in its editor: the text the Director edits, which writes the ids its `recruits` take (the guard reads what the console says, not the file)
+    body.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });
+    body.querySelectorAll("[data-test=thread-said]").forEach((e) => e.remove());   // what an agent last said, drawn above the reply: its words, not the console's (the fake claude repeats the brief it was given, which names the board)
+    const said = [...body.querySelectorAll("[title], [aria-label]")].map((e) => `${e.getAttribute("title") ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
+      .filter((t) => !/Copier l'identifiant|\.toml/.test(t))   // tooltips and names for readers, but the addresses that say they are: the copy button, a file's path
+      .map((t) => t.replace(/\S*\/runtime\/boards\/\S+/g, ""));   // and the path of the folder a conversation on a board runs in: it alone, the rest of what says it is read
+    return `${document.title} ${body.textContent} ${said.join(" ")}`;   // the tab of the browser too
+  });
+  for (const id of ids) {
+    const at = new RegExp(`(^|[^0-9a-z])${id}([^0-9a-z]|$)`).exec(seen);
+    assert.ok(!at, `${path} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 400), at.index + 120).replace(/\s+/g, " ")} »`);
+  }
+};
+/** What part `n` ends on, but the last, which holds the guards of the file, « no error reached the browser's console » and « the console shows no emitted id » (a test after them is read by
+ *  neither): its own errors, and the pages that list what its tests left. */
+const closing = (n) => test(`part ${n} left no error in the browser's console, and no emitted id on the pages that list what it made`, EACH, async () => {
+  assert.deepEqual(errors.splice(0), []);
+  const ids = emittedIds();
+  for (const path of ["/", "/agents", "/instance", "/observability/sessions?size=50", "/observability/assignments?size=100", "/observability/queue"]) {   // as many as a page lists, not the latest alone
+    await page.goto(`${BASE}${path}`);
+    await hydrated();
+    await page.waitForLoadState("networkidle");
+    await readsNoId(path, ids);
+  }
+});
 
 test("`debussy start` created the ledger in the runtime folder", EACH, () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
@@ -2933,6 +2990,8 @@ const boardNamed = async (name, definition) => {
   return id;
 };
 
+part(2);
+
 test("a card's handler deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), coding(LIVRAISON));
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
@@ -5018,6 +5077,8 @@ test("the floating button puts a card on a board from a page that is none, and s
   await page.keyboard.press("Escape");
 });
 
+part(3);
+
 test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", EACH, async () => {
   const tops = [];
   for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["assignments", "Missions"]]) {
@@ -6610,6 +6671,8 @@ test("453:C9 the handler of a card delegates: its conversation shows the delegat
   }
 });
 
+part(4);
+
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", EACH, async () => {
   // last of the file: the agent it plays stays listed on the Agents page; every agent is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
@@ -7470,13 +7533,15 @@ test("on a 560 px window the send button of the session page and of the board st
       await inView(field, `${what}, failure`);
     } finally { await page.unroute("**/api/**", refuse); }
   };
+  await demoSession();
   await page.goto(`${BASE}/sessions/demo`);
   const message = page.locator("[data-test=message]");
   await message.waitFor();
   await hydrated();   // the layout's quota probe is a POST of its mount: it must not fall in the count below
   await converse(message, page.locator("[data-test=chat]"), "Page");
   await failing(message, "Page");
-  await page.goto(`${BASE}/boards/${fluxId}`);
+  const board = await boardNamed("À l'étroit", () => '[board]\nname = "À l\'étroit"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
+  await page.goto(`${BASE}/boards/${board}`);
   await page.locator("[data-test=board-steward-pill] [data-test=board-steward-presence]").waitFor();
   await hydrated();
   await page.locator("[data-test=board-steward-pill]").click();
@@ -7527,6 +7592,7 @@ test("on a card's Échange at 560 px tall the send button stays in view, with a 
 
 test("on an 800 px window the composer's area grows with the lines typed", EACH, async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
+  await demoSession();
   await page.goto(`${BASE}/sessions/demo`);
   const message = page.locator("[data-test=message]");
   await message.waitFor();
@@ -7752,6 +7818,8 @@ test("a split is read on its board: its band above the columns, a halo in each c
   await shot("decoupe-2-mobile");
   await page.setViewportSize({ width: 1200, height: 800 });
 });
+
+part(5);
 
 test("a mother card's band folds its sub-cards on one line from the keyboard, one can be opened alone, and the order survives a reload, already in the server's HTML", EACH, async () => {
   writeFileSync(join(instance, "boards", "repli.toml"),
@@ -9476,6 +9544,8 @@ test("the home band counts what awaits the Director, and is calm, a tick that sa
   assert.equal(await hand.getAttribute("aria-pressed"), "false");
 });
 
+part(6);
+
 test("the home has a line for each working board, and none for a post's board nor for the instance's own", EACH, async () => {
   const work = await boardNamed("Ligne de travail", () => '[board]\nname = "Ligne de travail"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   const post = await boardNamed("Courrier du steward", () => '[board]\nmodel = "poste"\nname = "Courrier du steward"\n');
@@ -9786,11 +9856,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
     if (!stage) await new Promise((r) => setTimeout(r, 300));
   }
   assert.ok(stage, "the stage steward of landing was told the card and has a session");
-  // The ids as the CLI lists them: the boards and the agents of the instance, those of a word (a file of the former ids) apart.
-  const emitted = /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/;
-  const boards = JSON.parse(debussy("board", "list", "--json").stdout).boards.map((b) => b.id);
-  const agents = JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id);
-  const ids = [...new Set([...boards, ...agents])].filter((id) => emitted.test(id));
+  const ids = emittedIds();
   for (const id of [garde, verdi, autreVerdi, anonyme, quai, lucie, verdiQuai, ravel]) assert.ok(ids.includes(id), `the CLI lists ${id}`);
   const pages = ["/", `/boards/${garde}`, `/boards/${garde}?view=delivered`, `/boards/${garde}/stats`, `/boards/${garde}/cards?state=delivered`, `/boards/${garde}/cards/${made.id}`, `/cards/${quaiCard.id}`,
     `/cards/${quaiCard.id}?vue=echange&lecture=relations`, `/observability/sessions/${stage.id}`, "/agents", `/agents/${verdi}`, `/agents/${autreVerdi}`, `/agents/${anonyme}`, `/agents/${anonyme}?view=connectors`,
@@ -9804,24 +9870,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
       await page.locator("[data-test=peek]").waitFor();
       assert.match(await page.locator("[data-test=peek]").innerText(), /Une carte à quai/);
     }
-    // The text a person reads, the sessions' and assignments' labels included.
-    const seen = await page.evaluate(() => {
-      const body = document.body.cloneNode(true);
-      body.querySelectorAll("script, style").forEach((e) => e.remove());   // the page's payload is data, not text
-      // An agent's brief, the system instructions of a run or the first message that opens with a Markdown title, is where it reads the
-      // addresses it is given (`board show --id …`): it is written for it, and the guard reads what is written for the Director.
-      body.querySelectorAll("[data-test=preamble]").forEach((e) => e.remove());
-      body.querySelectorAll("[data-test=board-editor]").forEach((e) => e.remove());   // the board's file in its editor: the text the Director edits, which writes the ids its `recruits` take (the guard reads what the console says, not the file)
-      body.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });
-      body.querySelectorAll("[data-test=thread-said]").forEach((e) => e.remove());   // what an agent last said, drawn above the reply: its words, not the console's (the fake claude repeats the brief it was given, which names the board)
-      const said = [...body.querySelectorAll("[title], [aria-label]")].map((e) => `${e.getAttribute("title") ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
-        .filter((t) => !/Copier l'identifiant|\.toml/.test(t));   // tooltips and names for readers, but the addresses that say they are: the copy button, a file's path
-      return `${document.title} ${body.textContent} ${said.join(" ")}`;   // the tab of the browser too
-    });
-    for (const id of ids) {
-      const at = new RegExp(`(^|[^0-9a-z])${id}([^0-9a-z]|$)`).exec(seen);
-      assert.ok(!at, `${path} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 400), at.index + 120).replace(/\s+/g, " ")} »`);
-    }
+    await readsNoId(path, ids);
   }
   // An agent nothing names says so, in its title and in the browser's tab.
   await page.goto(`${BASE}/agents/${anonyme}`);
@@ -10001,6 +10050,8 @@ test("a validation with no before / after (the demo is optional) opens the card 
 });
 
 test("a questionnaire is a bubble in the conversation: an option is chosen there, « Autre… » is written in the field, and the answers go from the thread", EACH, async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un choix en cours de route", board: "livraison" }) })).json();
   const file = join(tmp, `choice-${id}.toml`);
   writeFileSync(file, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\ncontext = 'Le tri de la liste.'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");

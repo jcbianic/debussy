@@ -11,10 +11,9 @@
     "lint:fix": "eslint --fix . && stylelint --fix \"app/assets/css/**/*.css\"",
     "test": "node scripts/test.mjs",
     "postinstall": "nuxt prepare",
-    "e2e": "pnpm e2e:run \"e2e/*.e2e.test.mjs\" \"../../extensions/*/e2e/*.e2e.test.mjs\"",
-    "e2e:sessions": "pnpm e2e:run \"e2e/sessions.e2e.test.mjs\"",
-    "e2e:others": "pnpm e2e:run \"e2e/!(sessions).e2e.test.mjs\" \"../../extensions/*/e2e/*.e2e.test.mjs\"",
-    "e2e:run": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=node_modules/.junit-e2e.xml --test-concurrency=1 --test-timeout=2400000 --test-force-exit",
+    "e2e": "node scripts/e2e.mjs",
+    "e2e:sessions": "node scripts/e2e.mjs e2e/sessions.e2e.test.mjs",
+    "e2e:others": "node scripts/e2e.mjs \"e2e/!(sessions).e2e.test.mjs\" \"../../extensions/*/e2e/*.e2e.test.mjs\"",
     "gen:gateway": "node scripts/gateway-types.mjs"
   },
   "dependencies": {

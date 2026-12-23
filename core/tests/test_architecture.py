@@ -744,7 +744,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_recipe_cli.py": 109,
     "cli/tests/test_card_request_cli.py": 27,
     "cli/tests/test_card_split_cli.py": 88,
-    "cli/tests/test_checkout.py": 695,  # the full track's third lane, and the two parts of its e2e
+    "cli/tests/test_checkout.py": 685,  # the full track's third lane
     "cli/tests/test_cli.py": 1480,  # + a start keeps the console to itself while it prepares it, and no longer once it serves ; one line more: `start` is loaded before `init_ledger` is patched, or a later test of the worker meets the patch
     "cli/tests/test_cli_root.py": 161,  # the exit freezes the heap; a command's tree is built once, the relevé naming it too
     "cli/tests/test_contract_cli.py": 267,  # card 642: + the contract case of `card parent` ; card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`

@@ -3,9 +3,11 @@ import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
-// The shell's environment, less what ties Debussy to another checkout or instance (`DEBUSSY_*`, a session's, and `VIRTUAL_ENV`).
+// The shell's environment, less what ties Debussy to another checkout or instance (`DEBUSSY_*`, a session's, and `VIRTUAL_ENV`). Several e2e share the machine (scripts/e2e.mjs):
+// what the others load holds no job of an instance's queue (`DEBUSSY_QUEUE_HOLD_AT`, ADR 0052).
 export function cleanEnv(shell) {
-  return Object.fromEntries(Object.entries(shell).filter(([name]) => !name.startsWith("DEBUSSY_") && name !== "VIRTUAL_ENV"));
+  const kept = Object.entries(shell).filter(([name]) => !name.startsWith("DEBUSSY_") && name !== "VIRTUAL_ENV");
+  return { ...Object.fromEntries(kept), DEBUSSY_QUEUE_HOLD_AT: "never" };
 }
 
 // The key the console's `meta` shortcuts answer to in the browser the e2e drives: ⌘ on macOS, Ctrl elsewhere.

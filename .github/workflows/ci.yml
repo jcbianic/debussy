@@ -11,7 +11,7 @@ name: ci
 # `pull_request` only, never `pull_request_target`: a fork's pull request sees no secret and runs with a read-only token.
 # Nothing is cancelled on `next`: each commit keeps its own `fast`, since `main` may only advance to a commit whose `fast` is green.
 # `full` runs the full track (e2e included) on every push to `next` and by hand, never on a pull request, where it shows as skipped. It takes
-# its three lanes, one runner each: `sessions` is the longest file of the e2e (about 23 min), so the track lasts as long as that file, not as all.
+# its three lanes, one runner each: `sessions` is the longest file of the e2e, its parts side by side, so the track lasts as long as that file.
 # It is not required: `fast` keeps the gate. Each lane's run summary (tab Summary) reads the JUnit files of its `suites`, red or green, and
 # each lane publishes them (`full-reports-<lane>`) every time. The report runs in the lane `python`, whose coverage it reads, when that lane is
 # green: its figures are in that lane's summary, where `tests.*` counts pytest alone.

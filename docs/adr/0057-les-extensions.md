@@ -141,3 +141,10 @@ sans écouteur, rien ne se passe. Le core pose aussi deux marqueurs que la couch
 ## Amendement du 2026-12-14 (carte 515) : la part offerte
 
 D4 se resserre. Une extension reçoit toujours `Debussy`, mais elle n'en prend que la part que liste `core/domain/debussy/interface.json`. Cette part regroupe les noms qu'elle importe du core (`debussy.session.Tell`, `debussy_gateway.Who`) et les membres de `Debussy` jusqu'au verbe (`debussy.build.Debussy.cards.create`). Trois tests la tiennent : `test_an_extension_takes_of_the_core_only_its_part`, `test_every_name_the_core_offers_exists` et `test_the_offered_part_guard_bites`. Un nom entre dans la part par un commit qui dit pourquoi. Un nom qui en sort casse les extensions publiées : il demande un amendement de cet ADR. La garde ne voit pas un verbe appelé sur une classe importée, qui est offerte entière, ni un verbe appelé par un alias (l'alias d'un module, `import debussy.card as c`, compte le module pris). Les tests d'une extension restent libres.
+
+## Amendement du 2026-12-23 : l'e2e lance plusieurs fichiers à la fois
+
+`pnpm e2e` lançait un fichier à la fois : chaque instance construit la console pour ses propres couches (D10), dans le même dossier. Ce sont des couches différentes qui s'y gênent, pas des instances. Les fichiers d'e2e qui allument les
+mêmes extensions tournent donc côte à côte, sur une seule construction, et ces groupes l'un après l'autre (`core/console/scripts/e2e.mjs`, qui lit les `[extensions.<nom>]` de chaque source). Ceux qui n'en allument aucune passent en
+dernier : leur construction est déjà là, faite quand la couche cassée d'`extensions-build` a fait échouer la sienne. Deux démarrages d'un même checkout préparent la console l'un après l'autre (`stack.preparing`, un verrou sur son
+dossier) : le second trouve la construction du premier.

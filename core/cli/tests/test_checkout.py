@@ -1,9 +1,7 @@
 """`debussy test` through typer: the steps of the caller's board (`[[test]]`, ADR 0052), else Debussy's own, run in the repository's tree; a
 light step where `debussy test` runs, a heavy one as a job of the queue (a fake executor here), the first failure stopping the rest. Run from a checkout, it runs Debussy's own steps on a runtime of its own (card 72)."""
 
-import json
 import os
-import shlex
 import subprocess
 import tempfile
 from pathlib import Path
@@ -146,14 +144,6 @@ def test_a_track_is_its_lanes_then_the_report(tmp_path):
         assert " ".join(s.id for s in whole) == f"ruff format imports mypy pytest types lint typecheck test {'' if fast else 'e2e '}report"
         assert lanes[:9] == whole[:9]  # the same steps, the same argv: the counts cannot move
         assert [(s.id, s.argv) for s in lanes[9:]] == ([] if fast else [("e2e", ("pnpm", "e2e:others")), ("e2e", ("pnpm", "e2e:sessions"))])
-
-
-def test_the_two_parts_of_the_e2e_are_the_whole_and_share_no_file():
-    console = Path(__file__).parents[2] / "console"
-    scripts = json.loads((console / "package.json").read_text())["scripts"]
-    globs = {x: shlex.split(scripts[x])[2:] for x in ("e2e", "e2e:others", "e2e:sessions")}
-    assert globs["e2e:sessions"] == ["e2e/sessions.e2e.test.mjs"] and (console / globs["e2e:sessions"][0]).is_file()
-    assert globs["e2e:others"] == [x.replace("e2e/*.", "e2e/!(sessions).") if x.startswith("e2e/") else x for x in globs["e2e"]]
 
 
 def test_default_steps_refuses_a_lane_its_track_does_not_have(tmp_path):

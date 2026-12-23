@@ -35,6 +35,7 @@ export async function throwaway({ core = OWN_CORE, consolePort, founded = true }
   mkdirSync(join(root, "instance"));
   writeFileSync(join(root, "instance", "debussy.toml"), instanceToml());
   const env = instanceEnv(process.env, root, here);
+  if (core !== OWN_CORE) delete env.DEBUSSY_QUEUE_HOLD_AT;   // an older version of Debussy refuses `never`, and would not start
   const run = (args, options = {}) => {
     const { command, args: argv, cwd } = debussyCommand(core, args);
     return spawnSync(command, argv, { cwd, env, encoding: "utf8", ...options });

@@ -17,7 +17,7 @@ test("the environment of a session is removed, the rest of the shell is kept", (
     DEBUSSY_SESSION_ID: "s1", DEBUSSY_GATEWAY_PORT: "3001", VIRTUAL_ENV: "/other/.venv",
     PATH: "/usr/bin", HOME: "/home/someone",
   };
-  assert.deepEqual(cleanEnv(shell), { PATH: "/usr/bin", HOME: "/home/someone" });
+  assert.deepEqual(cleanEnv(shell), { PATH: "/usr/bin", HOME: "/home/someone", DEBUSSY_QUEUE_HOLD_AT: "never" });
 });
 
 test("the e2e starts debussy from the cleaned environment, not from the shell's", () => {
@@ -26,7 +26,7 @@ test("the e2e starts debussy from the cleaned environment, not from the shell's"
   assert.doesNotMatch(source, /\.\.\.process\.env/);
 });
 
-test("every e2e test gives its own limit, its options spread with it: the run's `--test-timeout` bounds a whole file", () => {
+test("every e2e test gives its own limit, its options spread with it: the runner bounds a whole file", () => {
   const here = dirname(ENV_MJS);
   const files = globSync(["*.e2e.test.mjs", "../../../extensions/*/e2e/*.e2e.test.mjs"], { cwd: here });
   assert.ok(files.length > 0);
