@@ -3,9 +3,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { toRaw } from "vue";
 import { createI18n } from "vue-i18n";
 import type { Tongue } from "../app/utils/format.ts";
 import { pluralRules, type Language } from "../app/utils/locale.ts";
+import { quickly } from "../app/utils/said.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dirs = (parent: string, ...below: string[]) => existsSync(parent) ? readdirSync(parent).map((d) => resolve(parent, d)).filter((d) => statSync(d).isDirectory()).map((d) => resolve(d, ...below)) : [];
@@ -43,6 +45,11 @@ export const i18n = createI18n({
   // Vue catches what a render throws and logs it: the key is noted too, and the harness raises it once the render is done.
   missing: (locale, key) => { missing.push(`${key} (${locale})`); throw new Error(`i18n key(s) missing from the catalogues: ${key} (${locale})`); },
 });
+
+// Its `t` is the one the app gives it (app/plugins/language.ts); vue-i18n's own is kept for the test that holds the one to the other.
+const said = i18n.global as unknown as { t: Parameters<typeof quickly>[0]; locale: { value: Language }; messages: { value: Record<Language, object> } };
+export const composed = said.t;
+said.t = quickly(composed, () => said.locale.value, () => toRaw(said.messages.value)[said.locale.value]);
 
 // `useI18n()` in a component with no messages of its own warns that it falls back to the global scope, in every build but production: what every
 // presenter does.
