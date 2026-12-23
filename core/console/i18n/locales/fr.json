@@ -934,7 +934,12 @@
       }
     },
     "owner": {
-      "director": "Directeur"
+      "director": "Directeur",
+      "for": "pour {name}",
+      "forDirector": "pour le Directeur",
+      "mission": "Mission de {name}",
+      "missionOn": "Mission de {name} sur {place}",
+      "handler": "Handler"
     },
     "copyId": {
       "title": "Copier l'identifiant {id}",

@@ -15,7 +15,7 @@ test("each version shows its number, when it was first born, its assignments alw
   assert.doesNotMatch(then!.textContent!, /déclarée/);
 });
 
-const mission = (id: number) => ({ id, key: `assignment:${id}`, name: `lead-${id}`, role: "lead", owner: "ticket:7", owner_name: "ticket:7", requester: "", requester_name: "", title: "", model: "", effort: "", cwd: "", born_at: "2026-11-09T10:00:00Z", current: { id: `id-000${id}`, name: `lead-${id}`, status: "done", started_at: "2026-11-09T10:00:00Z", archived: false }, sessions: 1, cost_usd: 0.1, archived: false, version: 2 });
+const mission = (id: number) => ({ id, key: `assignment:${id}`, name: `lead-${id}`, role: "lead", owner: "ticket:7", place: "", place_name: "", thread: "", thread_name: "", owner_name: "ticket:7", requester: "", requester_name: "", title: "", model: "", effort: "", cwd: "", born_at: "2026-11-09T10:00:00Z", current: { id: `id-000${id}`, name: `lead-${id}`, status: "done", started_at: "2026-11-09T10:00:00Z", archived: false }, sessions: 1, cost_usd: 0.1, archived: false, version: 2 });
 const both = [
   version({ number: 2, declared: true, assignments: 3, cost_usd: 0.5, fingerprint: "a599e7d3c121", instructions: "Tu mènes.\nTu relis.", skills: ["tdd"], allowed_tools: ["Read"], disallowed_tools: null }),
   version({ instructions: "Tu mènes.\nTu rends compte.", skills: ["review"], allowed_tools: null, disallowed_tools: ["WebFetch"] }),
@@ -95,7 +95,7 @@ test("the missions of the version come under the instructions, folded", async ()
 
 test("the missions of one version leave out the version column, all the same", async () => {
   const { findAll } = await mount(Versions, { ...detail, missions: { assignments: [mission(8)], total: 1 } });
-  assert.deepEqual(findAll("[data-test=assignments] thead th").map((th) => th.textContent!.trim()), ["Mission", "Pour", "Coût", "Session"]);
+  assert.deepEqual(findAll("[data-test=assignments] thead th").map((th) => th.textContent!.trim()), ["Mission", "Pour", "Coût"]);
 });
 
 test("the head of what changed counts the lines and permissions added and removed", async () => {
