@@ -7,15 +7,16 @@ import { createRequire, registerHooks, stripTypeScriptTypes } from "node:module"
 import { dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as vue from "vue";
+import { digest } from "../lint/cache.mjs";
 import { componentLines, exported, generated, importLines } from "../lint/nuxt-maps.mjs";
 import { keeper } from "./kept.mjs";
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
 const NUXT = resolvePath(ROOT, ".nuxt");
 const url = (path) => pathToFileURL(resolvePath(ROOT, path)).href;
-/* The components compiled, kept from run to run. They are made with this file and the one that keeps them, the packages installed (Vue's compiler), what `~/` means to it, Node, which takes the types off, its mode, which Vue's compiler reads, and the console's folder, which their imports name. */
-const TOOLS = [fileURLToPath(import.meta.url), resolvePath(ROOT, "test/kept.mjs"), resolvePath(ROOT, "node_modules/.pnpm/lock.yaml"), resolvePath(ROOT, "tsconfig.json")];
-const kept = keeper(resolvePath(ROOT, "node_modules/.cache/debussy-vue"), [process.version, process.env.NODE_ENV, ROOT, ...TOOLS.map((file) => readFileSync(file, "utf8")), generated("tsconfig.json")]);
+/* The components compiled, kept from run to run. They are made with the packages installed (Vue's compiler), this file and the one that keeps them, what `~/` means to it, Node, which takes the types off, its mode, which Vue's compiler reads, and the console's folder, which their imports name. */
+const TOOLS = digest(new URL(import.meta.url), new URL("./kept.mjs", import.meta.url), new URL("../tsconfig.json", import.meta.url), [generated("tsconfig.json"), process.version, process.env.NODE_ENV, ROOT]);
+const kept = keeper(resolvePath(ROOT, "node_modules/.cache/debussy-vue"), TOOLS);
 
 /* Vue's compiler, loaded for the first component that is not kept, and TypeScript with it. No source map: nothing reads it. */
 const sfc = () => createRequire(import.meta.url)("vue/compiler-sfc");
