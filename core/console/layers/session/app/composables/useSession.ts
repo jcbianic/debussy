@@ -1,6 +1,6 @@
 export function useSession(key: Ref<string>) {
   const api = useSessionsApi();
-  const { ready, data, chat, persona, live, trace, error, refresh } = useSessionConversation(key, { first: false });
+  const { ready, data, chat, persona, live, trace, error, refresh } = useSessionConversation(key);
 
   const now = useNow();
   const draft = ref("");

@@ -639,10 +639,12 @@ class TraceStep(View):
 
 
 class TracedRun(View):
-    """What one run did on the way, in the order it happened: what it said, and the tools it called."""
+    """What one run did on the way, in the order it happened: what it said, and the tools it called. `status`: how the run stood when its
+    stream was read, so that who follows it knows whether it says the run's end."""
 
     id: str
     n: int
+    status: RunStatus
     steps: list[TraceStep]
 
 

@@ -197,7 +197,7 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], cwd: str) -> Trac
     calls = Counter(m[1] for _, t in runs for c in t.calls if (m := MCP_TOOL.match(c.name)))
     return Trace(
         session=session,
-        runs=[TracedRun(id=r.id, n=r.n, steps=_steps(t)) for r, t in runs],
+        runs=[TracedRun(id=r.id, n=r.n, status=r.status, steps=_steps(t)) for r, t in runs],
         cwd=cwd,
         changes=[ChangeView(path=p, kind=f.kind, added=f.add, removed=f.dele, run=f.run, diff=_cut(f.diff)) for p, f in files.items()],
         skills=[SkillView(name=name, count=len(ns), runs=list(dict.fromkeys(ns))) for name, ns in skills.items()],

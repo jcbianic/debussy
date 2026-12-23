@@ -10,39 +10,9 @@ const run = (n: number, status: string) => ({ id: `r${n}`, n, status, started_at
 const detail = (status: string, runs: ReturnType<typeof run>[]) => ({ session: { id: "s1", name: "alpha", status }, runs, messages: [] });
 const open = () => mountComposable(() => useSession(ref("s1")));
 
-test("the trace is read again when a run starts or ends, not on every tick of an idle session", async () => {
-  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
-  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
-  const { unmount } = await open();
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, 1);
-
-  await tick(2000);
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, 1, "nothing changed, nothing read again");
-
-  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done"), run(2, "running")]));
-  await tick(2000);
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, 2, "a run started");
-
-  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done"), run(2, "done")]));
-  await tick(2000);
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, 3, "a run ended");
-  await unmount();
-});
-
-test("a run that starts and ends between two reads has its trace read again, from no run to one that ended", async () => {
-  gateway.on("GET /api/sessions/s1", detail("stopped", []));
-  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
-  const { unmount } = await open();
-  const first = gateway.to("GET /api/sessions/s1/trace").length;
-  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
-  await tick(2000);
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, first + 1);
-  await unmount();
-});
-
 test("a session that goes is live, and its trace is polled", async () => {
   gateway.on("GET /api/sessions/s1", detail("running", [run(1, "running")]));
-  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  gateway.on("GET /api/sessions/s1/trace", { runs: [run(1, "running")] });
   const { result, unmount } = await open();
   assert.equal(result.live.value, true);
   await tick(2000);

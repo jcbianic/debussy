@@ -21,40 +21,68 @@ test("an empty id reads nothing: a session not yet born has no conversation", as
   await unmount();
 });
 
-test("the trace is read while a run goes, and not on an idle session", async () => {
+/** What the trace says of the runs it was read with. */
+const traceOf = (...runs: ReturnType<typeof run>[]) => ({ runs: runs.map(({ id, n, status }) => ({ id, n, status, steps: [] })) });
+const traces = () => gateway.to("GET /api/sessions/s1/trace").length;
+
+test("an idle session's trace is read once, with the session, and no more while nothing goes", async () => {
   gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
-  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  gateway.on("GET /api/sessions/s1/trace", traceOf(run(1, "done")));
   const { unmount } = await open();
   await tick(0);
-  await tick(0);
-  const first = gateway.to("GET /api/sessions/s1/trace").length;
-  assert.ok(first >= 2, "a run that ended before the first read has its trace read after it, not only before (nothing is live for the trace to follow)");
   await tick(6000);
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, first, "nothing goes, nothing read again");
+  assert.equal(traces(), 1);
+  await unmount();
+});
+
+test("a run that ended between the first two reads has its trace read after it: nothing is live for the trace to follow", async () => {
+  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
+  gateway.on("GET /api/sessions/s1/trace", traceOf(run(1, "running")));
+  const { unmount } = await open();
+  await tick(0);
+  assert.equal(traces(), 2);
+  await tick(6000);
+  assert.equal(traces(), 2, "nothing goes, nothing read again");
+  await unmount();
+});
+
+test("a session that answers before its trace waits for it, and does not ask it a second time", async () => {
+  let answer: (trace: unknown) => void = () => {};
+  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
+  gateway.on("GET /api/sessions/s1/trace", () => new Promise((done) => { answer = done; }));
+  const { result, unmount } = await open();
+  await tick(0);
+  assert.deepEqual([result.data.value?.session.id, traces()], ["s1", 1]);
+  answer(traceOf(run(1, "done")));
+  await tick(0);
+  assert.equal(traces(), 1);
   await unmount();
 });
 
 test("a session that goes is live: its trace is polled", async () => {
   gateway.on("GET /api/sessions/s1", detail("running", [run(1, "running")]));
-  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  gateway.on("GET /api/sessions/s1/trace", traceOf(run(1, "running")));
   const { result, unmount } = await open();
   assert.equal(result.live.value, true);
   await tick(2000);
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, 3, "the first read, the read the first sight of the runs asks, and one poll");
+  assert.equal(traces(), 2, "the first read, and one poll");
   await unmount();
 });
 
-test("the trace is read again when the runs' signature changes", async () => {
+test("the trace is read again when a run starts or ends, unless it says so already", async () => {
   gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
-  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  gateway.on("GET /api/sessions/s1/trace", traceOf(run(1, "done")));
   const { unmount } = await open();
-  const first = gateway.to("GET /api/sessions/s1/trace").length;
+  await tick(0);
   gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done"), run(2, "running")]));
+  gateway.on("GET /api/sessions/s1/trace", traceOf(run(1, "done"), run(2, "running")));
   await tick(2000);
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, first + 1, "a run started");
+  assert.equal(traces(), 2, "a run started");
   gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done"), run(2, "done")]));
   await tick(2000);
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, first + 2, "a run ended");
+  assert.equal(traces(), 3, "a run ended, and the trace was read before");
+  await tick(6000);
+  assert.equal(traces(), 3);
   await unmount();
 });
 
@@ -119,15 +147,5 @@ test("the Director is drawn with their name and image in the chat", async () => 
   const { result, unmount } = await open();
   assert.deepEqual(result.chat.value?.who?.director, director);
   assert.equal(directorVoice(result.chat.value?.who?.director, tongueOf("fr")).face, "/api/director/avatar");
-  await unmount();
-});
-
-test("with `first: false` (the session's own page) the first read that finds runs over does not ask the trace again", async () => {
-  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
-  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
-  const { unmount } = await mountComposable(() => useSessionConversation(ref("s1"), { first: false }));
-  await tick(0);
-  await tick(0);
-  assert.equal(gateway.to("GET /api/sessions/s1/trace").length, 1);
   await unmount();
 });

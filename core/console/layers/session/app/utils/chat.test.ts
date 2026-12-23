@@ -49,7 +49,7 @@ const call = (t: ToolView) => ({ say: "", say_size: 0, say_cut: false, tool: t }
 
 test("every run keeps its own steps from the trace: what it said and the tools it called, in order", () => {
   const read = tool("Read", "/w/a.py", "42 lignes");
-  const trace = traced([{ id: "r1", n: 1, steps: [say("je lis"), call(read), say("je corrige")] }, { id: "r2", n: 2, steps: [call(tool("Edit"))] }]);
+  const trace = traced([{ id: "r1", n: 1, status: "done", steps: [say("je lis"), call(read), say("je corrige")] }, { id: "r2", n: 2, status: "done", steps: [call(tool("Edit"))] }]);
   const chat = buildChat(detail([run(1), run(2)], []), trace, undefined, undefined, FR_TONGUE);
   assert.deepEqual(chat.runs[0]?.steps, [say("je lis"), call(read), say("je corrige")]);
   assert.deepEqual(chat.runs[1]?.steps.map((s) => s.tool?.name), ["Edit"]);
