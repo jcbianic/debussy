@@ -4,9 +4,11 @@ scan read from the newest row back and stopped by its limit (`ORDER BY id DESC L
 partial index no more than the few rows its WHERE holds: both are bounded."""
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from debussy.agent import AssignmentTell, Birth
+from debussy.artifact import Artifacts
 from debussy.card import NewCard, Split, SubCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import SetCeilings, Start, Tell
@@ -148,6 +150,16 @@ def test_what_the_runs_of_a_role_said_of_their_servers_is_found_from_its_session
     plan = [str(r[3]) for s in sent for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + s)]
     assert any("SEARCH s USING INDEX sessions_role" in p for p in plan), plan
     assert not [p for p in plan if p.startswith("SCAN") and p.split()[1] in {"s", "r", "x", "y"}], plan
+
+
+def test_what_many_owners_hold_is_read_by_their_key(world):
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    Artifacts(world.ledger, media=Path("unused")).of_each(["ticket:12", "ticket:13"])
+    world.ledger.db.set_trace_callback(None)
+    [read] = sent
+    plan = " / ".join(str(r[3]) for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + read))
+    assert "SEARCH artifacts" in plan and "SCAN artifacts" not in plan, plan
 
 
 def _birth(world, name: str, owner: str):

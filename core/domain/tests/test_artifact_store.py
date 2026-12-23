@@ -1,12 +1,27 @@
 """The module Artefact's table, through its interface (ADR 0060): a row per deposit, known by an opaque owner and its place, written in
 the transaction its owner holds open, read back as it was written. The owners are made up (`ticket:12`)."""
 
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
 
 from debussy.artifact import Artifacts
-from debussy.artifact.model import Deposit, Plan, Proof, Question, Shot
+from debussy.artifact.model import (
+    Anchor,
+    Context,
+    Criterion,
+    Deposit,
+    Finding,
+    Node,
+    Plan,
+    Proof,
+    Proposal,
+    Question,
+    Shot,
+    Step,
+    Ticket,
+)
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.schema import open_ledger
 
@@ -41,6 +56,41 @@ def test_a_row_is_read_back_as_it_was_written_by_its_owner_and_place(ledger):
     assert {p: a.deposit for p, a in found.items()} == deposits
     assert [(a.at, a.actor, a.name, a.pruned) for a in found.values()] == [(AT, Caller("engine", "sweep"), f"n{p}", 0) for p in (3, 5, 8)]
     assert list(Artifacts(ledger, media=MEDIA).of("ticket:13")) == [4] and Artifacts(ledger, media=MEDIA).of("ticket:14") == {}
+
+
+def test_every_field_of_a_deposit_is_read_back_as_it_was_written(ledger):
+    asked = Question(
+        "mobile", "Garder ?", (("keep", "Garder"), ("drop", "Retirer")), "le contexte", "keep", "la raison", background="le fond"
+    )
+    whole = Deposit(
+        "all",
+        "a.md",
+        questions=(asked,),
+        set="t1",
+        url="https://example.org",
+        plan=Plan((("theme", ("dark", "light")),), (Proof("home", "L'accueil", "rien", ("theme=dark",)),)),
+        shot=Shot("home", "L'accueil", "after", "theme=dark", "rien ne bouge", "main"),
+        interactive=True,
+        commit="abc123",
+        commit_at=AT,
+        nodes=(Node("a", "A"), Node("b", "B", ("a",), "le contexte", (asked,), True)),
+        dropped=("c",),
+        path="/accueil",
+        proposals=(Proposal("P1", 3, "une page"),),
+        criteria=(Criterion("C1", 5, ("test", "capture"), "elle s'ouvre"),),
+        findings=(Finding("R1", 7, ("C1",), "elle ne s'ouvre pas"),),
+        preamble="avant tout",
+        steps=(
+            Step("Un", 9, "la raison", "attention", (Anchor("a.py", "new", 1, 2, "x", "ici"),), (Context("python", "a.py", 1, 2, "x"),)),
+        ),
+        tickets=(Ticket("t1", ("C1",), ("page",), ("+a→b",), ("+page:Page",)),),
+    )
+    bare = {f.name for f in fields(Deposit) if getattr(whole, f.name) == f.default}
+    assert not bare, "a field of the deposit that this test does not write"
+    written(ledger, "ticket:12", 3, whole)
+    written(ledger, "ticket:13", 4, whole)
+    found = Artifacts(ledger, media=MEDIA).of_each(["ticket:12", "ticket:13"])
+    assert found["ticket:12"][3].deposit == whole == found["ticket:13"][4].deposit
 
 
 def test_a_row_is_written_only_in_its_owners_transaction(ledger):
