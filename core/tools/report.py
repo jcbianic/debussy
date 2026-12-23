@@ -154,7 +154,12 @@ def complexity_python(runner: Runner, core: Path) -> dict[str, int]:
 
 
 def complexity_console(runner: Runner, console: Path) -> dict[str, int]:
-    out = runner(["pnpm", "exec", "eslint", ".", "--format", "json", "--rule", f"complexity: [error, {MAX_COMPLEXITY}]"], console)
+    """Read with that rule alone (eslint.complexity.config.mjs), a file unchanged since the last report from the cache."""
+    rule = f"complexity: [error, {MAX_COMPLEXITY}]"
+    cached = ["--cache", "--cache-strategy", "content", "--cache-location", "node_modules/.cache/eslint-complexity/"]
+    out = runner(
+        ["pnpm", "exec", "eslint", ".", "-c", "eslint.complexity.config.mjs", "--rule", rule, "--format", "json", *cached], console
+    )
     return {"complexity.console": sum(1 for f in json.loads(out) for m in f["messages"] if m.get("ruleId") == "complexity")}
 
 

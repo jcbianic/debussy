@@ -20,6 +20,18 @@ async function styleRules(path, code) {
   return results[0].warnings.map((w) => w.rule);
 }
 
+test("the report counts the complexity of the files the lint reads, parsed as it parses them, with no other rule", async () => {
+  const report = new ESLint({ cwd: ROOT, overrideConfigFile: "eslint.complexity.config.mjs", overrideConfig: { rules: { complexity: ["error", 10] } } });
+  for (const file of ["app/layouts/default.vue", "app/utils/format.ts", "layers/card/app/pages/cards/[id].vue", "e2e/env.mjs", "i18n/locales/fr.json"]) {
+    const [lint, count] = [await eslint.calculateConfigForFile(file), await report.calculateConfigForFile(file)];
+    assert.deepEqual(count.languageOptions, lint.languageOptions, file);
+    assert.deepEqual(count.rules, { complexity: [2, 10] }, file);
+  }
+  for (const engine of [eslint, report]) assert.equal(await engine.isPathIgnored(".output/server/index.mjs"), true);
+  const { lessRules } = await import("../eslint.complexity.config.mjs");
+  assert.deepEqual(lessRules({ ignores: ["a/**"], rules: {} }), { files: ["**/*"], ignores: ["a/**"] }, "ignored by its rules alone, not everywhere");
+});
+
 const vue = (script, template = "<p>ok</p>", extra = "") => `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n  ${template}\n</template>\n${extra}`;
 
 test("a .vue file with a <style> block is refused", async () => {
