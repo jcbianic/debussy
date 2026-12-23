@@ -9451,7 +9451,7 @@ test("reword a draft: frozen then proposed beside the original, accepted (Ctrl/C
   const session = (await (await gateway(`/sessions/${made[0].name}`)).json()).session;
   assert.equal(session.owner, made[0].key, "its session is the assignment's");
   await page.goto(`${BASE}/observability/sessions/${session.id}`);
-  assert.match(await page.locator("[data-test=meta]").innerText(), /owner/);
+  assert.equal((await page.locator("[data-test=meta] [data-test=owner]").innerText()).trim(), "Mission de reword");   // what it is for, in words, never « owner » (UX 80)
 });
 
 // The Home's tests make conversations, a board and a learning card, which stay in the instance: they run after the tests that read it as it began
