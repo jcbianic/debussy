@@ -35,7 +35,7 @@ import functools
 import gc
 import importlib
 import sys
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import typer
 from typer import _click
@@ -129,16 +129,21 @@ TABLE: dict[str, Entry] = {
 }
 
 
-@functools.cache
 def load(name: str) -> _click.Command:
-    """The real command of a table entry, built once a process whoever asks (the root's group, then the relevé naming the command run,
-    `timing.resolve`), as `add_typer` builds it: a child of a throwaway root with no completion (`get_command` of a module's Typer alone
-    would add `--install-completion`, and would reduce a Typer holding one command to that command)."""
+    """The real command of a table entry, built once a process whoever asks: the root's group, then the relevé naming the command run
+    (`timing.resolve`)."""
     entry = TABLE[name]
-    thing = getattr(importlib.import_module(f"debussy_cli.{entry.module}"), entry.attr)
+    return _built(name, entry.noun, getattr(importlib.import_module(f"debussy_cli.{entry.module}"), entry.attr))
+
+
+@functools.cache
+def _built(name: str, noun: bool, thing: Any) -> _click.Command:
+    """The command of a Typer or a function, kept by it (one that replaces it has its own), as `add_typer` builds it: a child of a throwaway
+    root with no completion (`get_command` of a module's Typer alone would add `--install-completion`, and would reduce a Typer holding one
+    command to that command)."""
     root = typer.Typer(add_completion=False)
     root.callback()(lambda: None)  # a root with a callback stays a group, whatever it holds
-    if entry.noun:
+    if noun:
         root.add_typer(thing, name=name)
     else:
         root.command(name)(thing)

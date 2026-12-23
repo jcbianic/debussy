@@ -786,7 +786,7 @@ INTERFACE = {
 # Each file of `core/cli/tests/` and `core/gateway/tests/` has its line count pinned, one pin a file so that two changes rarely meet on a line.
 # A count that moves fails: lower the pin when a file shrinks; raise it only in a commit that says why the file must grow.
 EDGE_TESTS: dict[str, int] = {
-    "cli/tests/cli_harness.py": 213,
+    "cli/tests/cli_harness.py": 211,
     "cli/tests/test_account_cli.py": 170,
     "cli/tests/test_account_vibe_cli.py": 120,
     "cli/tests/test_account_vibe_quota_cli.py": 52,
@@ -804,7 +804,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_split_cli.py": 88,
     "cli/tests/test_checkout.py": 685,  # the full track's third lane
     "cli/tests/test_cli.py": 1480,  # + a start keeps the console to itself while it prepares it, and no longer once it serves ; one line more: `start` is loaded before `init_ledger` is patched, or a later test of the worker meets the patch
-    "cli/tests/test_cli_root.py": 161,  # the exit freezes the heap; a command's tree is built once, the relevé naming it too
+    "cli/tests/test_cli_root.py": 183,  # a command's tree is built once, the relevé naming it too, kept by what it is built from, its help option by the root's names
     "cli/tests/test_contract_cli.py": 267,  # card 642: + the contract case of `card parent` ; card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 389,  # card 642: the topic `questions` says a written question holds nothing

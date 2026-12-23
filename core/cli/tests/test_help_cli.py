@@ -25,7 +25,7 @@ def misparsed(run: str, *, resilient: bool = False) -> str:
     words = shlex.split(run)
     assert words[:1] == ["debussy"], run
     command = typer.main.get_command(app)
-    ctx = _click.Context(command, info_name="debussy", resilient_parsing=resilient)
+    ctx = _click.Context(command, info_name="debussy", resilient_parsing=resilient, **command.context_settings)
     args = words[1:]
     try:
         while isinstance(command, TyperGroup) and args and not args[0].startswith("-"):
@@ -33,7 +33,7 @@ def misparsed(run: str, *, resilient: bool = False) -> str:
             if (sub := command.get_command(ctx, name)) is None:
                 return f"{name}: no such command"
             command = sub
-            ctx = _click.Context(command, info_name=name, parent=ctx, resilient_parsing=resilient)
+            ctx = _click.Context(command, info_name=name, parent=ctx, resilient_parsing=resilient, **command.context_settings)
         command.make_context(ctx.info_name, args, parent=ctx.parent, resilient_parsing=resilient)
     except _click.ClickException as e:
         return e.format_message()
