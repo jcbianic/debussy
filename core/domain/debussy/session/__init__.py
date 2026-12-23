@@ -75,7 +75,7 @@ from debussy.session.claude import TRAITS as CLAUDE
 from debussy.session.fake import FakeAgent
 from debussy.session.harnesses import Harnesses
 from debussy.session.model import SESSION_STATUSES as STATUSES
-from debussy.session.model import Effort, check_files, env_cap, with_files
+from debussy.session.model import Effort, SessionState, check_files, env_cap, with_files
 from debussy.session.performer import RunPerformer
 from debussy.session.remote import Remote
 from debussy.session.service import LabelsFor, Rank, Sessions, TermsFor
@@ -128,7 +128,6 @@ from debussy.session.views import (
     ServerSeen,
     ServerUsage,
     SessionLimits,
-    SessionState,
     SessionView,
     SetCeilings,
     Start,

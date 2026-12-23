@@ -763,7 +763,7 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     "session": (
         67,  # UX 48: + `SCHEMA_V28` (a report's run); card 661: + `SCHEMA_V29`, the request of a session that leaves
-        37,  # card 661: + `leave`, the last run a session is asked for before its relief
+        38,  # card 661: + `leave`, the last run a session is asked for before its relief; `SessionState.said` and `.awaits`, fields until then, are worked out when asked; `SessionState.of` is gone
     ),
     "agent": (
         67,  # card 661: + `Leave`, that request through the one door `tell`

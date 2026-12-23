@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, get_args
 from debussy.kernel.caller import DIRECTOR, KIND, OF_THE_DIRECTOR, Caller, Owner, is_director
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.text import clipped_title
 
 type RunStatus = Literal["starting", "running", "done", "failed", "stopped", "lost"]
 type SessionStatus = Literal["held", "starting", "running", "done", "failed", "stopped", "lost"]
@@ -34,6 +35,7 @@ STATUS_GROUPS: dict[str, tuple[SessionStatus, ...]] = {"ongoing": ("held", *LIVE
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 FILE_MAX = 25 * 1024 * 1024
 FILES_MAX = 5
+SAID_MAX = 200
 
 if TYPE_CHECKING:
     from debussy.session.trace import Init
@@ -357,8 +359,11 @@ class SessionEntry:
         return tuple(json.loads(self.args)) if self.args else ()
 
 
-class Working(NamedTuple):
-    """What `SessionStore.states` reads of a session, the narrow shape a brick above needs (`SessionState`): no entry, no counts."""
+@dataclass(frozen=True)
+class SessionState:
+    """What a brick above reads of a session to know what works and what waits (`Sessions.states`): its status, its messages, its tree,
+    and why its last run failed or was cut. A dataclass, not a view: nothing crosses the gateway. `label` is its name until the owner
+    gives one. What is worked out of a text (`said`, `awaits`) is when it is asked: a page reads hundreds of sessions to show a few."""
 
     id: str
     name: str
@@ -372,17 +377,38 @@ class Working(NamedTuple):
     pending_since: str
     tree_active: int
     tree_pending: int
-    tree_cost: float
+    tree_cost_usd: float
     failure: str
     cut_at: str
-    said: str  # the last sentence of its last run, on one line (`kernel.text.clipped_title`); empty when that run failed for want of a tool
+    label: str
+    result: str = ""  # of its last run, whole
     heard: str = ""
-    held: str = ""
+    held: str = ""  # the barrier that holds its messages now (`barriers.Held.code`: CAPACITY, BUDGET, PACE), empty when none does
     held_why: str = ""
     held_at: str = ""
     run_started_at: str = ""
     run_ended_at: str | None = None
     title: str = ""
+
+    @property
+    def live(self) -> bool:
+        """A run of it is going."""
+        return self.status in LIVE
+
+    @property
+    def busy(self) -> bool:
+        """It is at work: going or held, or a session below it runs or has a message waiting (`busy`)."""
+        return busy(self.status, self.tree_active, self.tree_pending)
+
+    @property
+    def said(self) -> str:
+        """The last sentence of its last run, on one line; empty when that run failed for want of a tool."""
+        return "" if self.failure else clipped_title(self.result, SAID_MAX)
+
+    @property
+    def awaits(self) -> bool:
+        """It waits for whoever it speaks to (`awaits`)."""
+        return awaits(self.status, self.pending, self.said != "")
 
 
 @dataclass(frozen=True)

@@ -79,6 +79,7 @@ from debussy.session.model import (
     Period,
     Run,
     SessionEntry,
+    SessionState,
     checked_budget,
     checked_cap,
     may_set_ceilings,
@@ -111,7 +112,6 @@ from debussy.session.views import (
     ServerSeen,
     ServerTool,
     ServerUsage,
-    SessionState,
     SessionView,
     SetCeilings,
     SkillCalls,
@@ -727,8 +727,7 @@ class Sessions:
         (`SessionState`). One read of the ledger whatever their number, no label (it is the name) and no owner's name: what a brick
         above reads often. An id that answers to no session is left out."""
         with self._lock:
-            found = self._store.states(ids)
-        return {x.id: SessionState.of(x) for x in found}
+            return self._store.states(ids)
 
     def by_model(self, owners: Sequence[str]) -> CostByModel:
         """What the sessions these owners hold (`<kind>:<ref>`) cost, with every session below them, split by model and by family:

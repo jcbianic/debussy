@@ -19,12 +19,23 @@ from debussy.kernel.caller import Caller, Owner
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.sqlite import PAIRS, Ledger, pairs
 from debussy.kernel.text import clipped_title
-from debussy.session.model import Event, Listed, Message, ModelUsage, Period, Run, SessionEntry, Working, cut_by_quota, leaving
+from debussy.session.model import (
+    SAID_MAX,
+    Event,
+    Listed,
+    Message,
+    ModelUsage,
+    Period,
+    Run,
+    SessionEntry,
+    SessionState,
+    cut_by_quota,
+    leaving,
+)
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
-SAID_MAX = 200
 MIN_PREFIX = 4
 
 # One entry of `schema.MIGRATIONS` each: a change of these tables is a new constant here and a new entry at the end of that tuple, never an edit of an old one.
@@ -332,6 +343,16 @@ SCHEMA_V29 = """
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
 _PARTY: dict[str, type[Owner] | type[Caller]] = {"owner": Owner, "requester": Caller, "requested_by": Caller, "by": Caller, "actor": Caller}
 _LIVE = "('starting', 'running')"
+# What a read says of a session besides its row, joined once each: the messages that wait for it (`w`, grouped once for the whole
+# statement: few wait at once), its last run (`r`), and the last message a run of it read (`h`).
+_WAITING = (
+    "WITH w AS MATERIALIZED (SELECT session_id, COUNT(*) AS n, MIN(at) AS since FROM messages WHERE state = 'pending' GROUP BY session_id)"
+)
+_NOW = (
+    " LEFT JOIN w ON w.session_id = s.id"
+    " LEFT JOIN runs r ON r.rowid = (SELECT x.rowid FROM runs x WHERE x.session_id = s.id ORDER BY x.n DESC LIMIT 1)"
+    " LEFT JOIN messages h ON h.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered')"
+)
 _FROM = (
     " FROM sessions s"
     " LEFT JOIN sessions o ON s.owner_kind = 'session' AND o.id = s.owner_ref"
@@ -509,8 +530,11 @@ class SessionStore:
 
     def names(self, ids: Iterable[str]) -> dict[str, tuple[str, str]]:
         """The name and the owner's key (`kernel.caller.key`) of each of these session ids that exists (the others are left out)."""
-        rows = self._db.execute("SELECT * FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))
-        return {e.id: (e.name, party_key(e.owner)) for e in (_load(SessionEntry, r) for r in rows)}
+        rows = self._db.execute(
+            "SELECT id, name, owner_kind, owner_ref FROM sessions WHERE id IN (SELECT value FROM json_each(?))",
+            (json.dumps(sorted(set(ids))),),
+        )
+        return {id: (name, party_key(Owner(kind, ref))) for id, name, kind, ref in rows}
 
     def ends(self, messages: Iterable[Message]) -> dict[tuple[str, int], tuple[Run, SessionEntry]]:
         """The runs whose end these messages tell (`Message.ended`), each with its session, by the session's id and the run's number."""
@@ -625,7 +649,7 @@ class SessionStore:
             sql += " OFFSET ?"
             args.append(offset)
         rows = self._db.execute(sql, args).fetchall()
-        trees = self.trees([r["id"] for r in rows])
+        trees = self.trees({r["id"]: r["cost_usd"] for r in rows})
         return [
             Listed(
                 _load(SessionEntry, r),
@@ -650,69 +674,71 @@ class SessionStore:
             for r in rows
         ]
 
-    def states(self, ids: Iterable[str]) -> list[Working]:
-        """The sessions of these ids as a brick above reads what works and what waits (`SessionState`): their status, the messages that
-        wait, why the last run failed or was cut, and the trees; no entry, no counts of runs, no names. One read of the sessions by their
-        key, only the columns it shows, the subqueries on their last run and their pending messages alone, then the trees."""
+    def states(self, ids: Iterable[str]) -> dict[str, SessionState]:
+        """The sessions of these ids, by id, as a brick above reads what works and what waits (`SessionState`): no entry, no counts of
+        runs, no names. One read of the sessions by their key, only the columns it shows, then one of the trees."""
         found = sorted({*ids})
         if not found:
-            return []
-        rows = self._db.execute(
-            "SELECT s.id, s.name, s.owner_kind, s.owner_ref, s.role, s.status, s.started_at, s.ended_at, s.archived_at IS NOT NULL,"
-            " r.result, r.missing, r.status, r.rate_limits, r.ended_at,"
-            " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
-            " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
-            " h.sender_kind, h.sender_ref, s.hold_code, s.hold_why, s.hold_at, r.started_at, s.title"
-            " FROM sessions s LEFT JOIN runs r ON r.session_id = s.id AND r.n = (SELECT MAX(x.n) FROM runs x WHERE x.session_id = s.id)"
-            " LEFT JOIN messages h ON h.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered')"
-            " WHERE s.id IN (SELECT value FROM json_each(?))",
-            (json.dumps(found),),
-        ).fetchall()
-        trees = self.trees([r[0] for r in rows])
-        return [
-            Working(
-                id=r[0],
-                name=r[1],
-                owner=party_key(Owner(r[2], r[3])),
-                role=r[4],
-                status=r[5],
-                started_at=r[6],
-                ended_at=r[7],
-                archived=bool(r[8]),
-                pending=r[14],
-                pending_since=r[15],
-                tree_active=trees[r[0]][0],
-                tree_pending=trees[r[0]][1],
-                tree_cost=trees[r[0]][2],
-                failure=r[9] if r[10] else "",
-                cut_at=(r[13] or "") if cut_by_quota(r[11] or "", r[12] or "", r[10] or "") else "",
-                said="" if r[10] else clipped_title(r[9] or "", SAID_MAX),
-                heard=party_key(Owner(r[16], r[17])) if r[16] else "",
-                held=r[18],
-                held_why=r[19],
-                held_at=r[20],
-                run_started_at=r[21] or "",
-                run_ended_at=r[13],
-                title=r[22],
-            )
-            for r in rows
-        ]
-
-    def trees(self, ids: list[str]) -> dict[str, tuple[int, int, float]]:
-        """What the tree of each of these sessions does and costs: how many sessions below it (archived ones too) are in a run, how
-        many have a message waiting for a place, and what the whole tree cost, itself included. One recursive query."""
-        if not ids:
             return {}
         rows = self._db.execute(
-            "WITH RECURSIVE t(root, id, depth) AS (SELECT value, value, 0 FROM json_each(?)"
+            f"{_WAITING} SELECT s.id, s.name, s.owner_kind, s.owner_ref, s.role, s.status, s.started_at, s.ended_at, s.archived_at, s.title,"
+            " s.cost_usd, s.hold_code, s.hold_why, s.hold_at, COALESCE(w.n, 0), COALESCE(w.since, ''),"
+            " r.result, r.missing, r.status, r.rate_limits, r.started_at, r.ended_at, h.sender_kind, h.sender_ref"
+            f" FROM json_each(?) j CROSS JOIN sessions s ON s.id = j.value{_NOW}",
+            (json.dumps(found),),
+        ).fetchall()
+        trees = self.trees({r[0]: r[10] for r in rows})
+        states = {}
+        for r in rows:
+            id, name, kind, ref, role, status, started_at, ended_at, archived_at, title, _, held, held_why, held_at, pending, since = r[:16]
+            result, missing, run_status, limits, run_started_at, run_ended_at, heard_kind, heard_ref = r[16:]
+            active, queued, cost = trees[id]
+            states[id] = SessionState(
+                id=id,
+                name=name,
+                owner=party_key(Owner(kind, ref)),
+                role=role,
+                status=status,
+                started_at=started_at,
+                ended_at=ended_at,
+                archived=archived_at is not None,
+                pending=pending,
+                pending_since=since,
+                tree_active=active,
+                tree_pending=queued,
+                tree_cost_usd=cost,
+                failure=result if missing else "",
+                cut_at=(run_ended_at or "") if cut_by_quota(run_status or "", limits or "", missing or "") else "",
+                label=name,
+                result=result or "",
+                heard=party_key(Owner(heard_kind, heard_ref)) if heard_kind else "",
+                held=held,
+                held_why=held_why,
+                held_at=held_at,
+                run_started_at=run_started_at or "",
+                run_ended_at=run_ended_at,
+                title=title,
+            )
+        return states
+
+    def trees(self, costs: Mapping[str, float]) -> dict[str, tuple[int, int, float]]:
+        """What the tree of each of these sessions (its id to its own cost) does and costs: how many sessions below it (archived ones too)
+        are in a run, how many have a message waiting for a place, and what the whole tree cost, itself included. One recursive query,
+        from those alone that have a session below them: the others are their whole tree."""
+        if not costs:
+            return {}
+        rows = self._db.execute(
+            "WITH RECURSIVE t(root, id, depth) AS (SELECT DISTINCT owner_ref, owner_ref, 0 FROM sessions"
+            " WHERE owner_kind='session' AND owner_ref IN (SELECT value FROM json_each(?))"
             " UNION SELECT t.root, s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
             f" SELECT t.root, SUM(t.depth > 0 AND s.status IN {_LIVE}) AS active,"
             " SUM(t.depth > 0 AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id = s.id AND m.state = 'pending')) AS pending,"
             " SUM(s.cost_usd) AS cost"
             " FROM t JOIN sessions s ON s.id=t.id GROUP BY t.root",
-            (json.dumps(ids),),
+            (json.dumps([*costs]),),
         )
-        return {r["root"]: (int(r["active"]), int(r["pending"]), round(float(r["cost"]), 6)) for r in rows}
+        alone = {id: (0, 0, round(cost, 6)) for id, cost in costs.items()}
+        return alone | {r["root"]: (int(r["active"]), int(r["pending"]), round(float(r["cost"]), 6)) for r in rows}
 
     def counted(
         self,
