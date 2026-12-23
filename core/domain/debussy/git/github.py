@@ -189,16 +189,24 @@ class Conflicted(DomainError):
 
 
 def merge_pull(gh: Gh, folder: Path, url: str) -> None:
-    """The pull request at `url` merged as a squash. REFUSED `CONFLICT` when GitHub says it cannot be merged cleanly (the branch stays
-    as it is, to be resolved by an agent); any other refusal is `GITHUB`'s, with what `gh` said."""
+    """The pull request at `url` merged as a squash. A merge `gh` refuses is REFUSED `CONFLICT` when GitHub, asked for it, says the pull
+    request is `CONFLICTING` (the branch stays as it is); any other case is `GITHUB`'s, with what `gh` said of the merge. `gh`'s words are not
+    read: the last line alone is kept, and it need not name the conflict."""
     try:
         gh._run(["pr", "merge", url, "--squash"], f"gh pr merge {url}", folder)
     except DomainError as e:
-        if e.code == "GITHUB" and ("not mergeable" in e.why or "conflict" in e.why.lower()):
-            raise Conflicted(
-                "le brouillon est en conflit avec la branche par défaut : il reste en place, sa résolution est un travail d'agent", url
-            ) from None
+        if e.kind is Kind.REFUSED and _conflicting(gh, folder, url):  # a `gh` that did not answer is not asked again
+            raise Conflicted("le brouillon est en conflit avec la branche par défaut : il reste en place", url) from None
         raise
+
+
+def _conflicting(gh: Gh, folder: Path, url: str) -> bool:
+    """Whether GitHub says the pull request at `url` conflicts with its base; False when it cannot be read."""
+    try:
+        found = json.loads(gh._run(["pr", "view", url, "--json", "mergeable"], f"gh pr view {url}", folder))
+    except DomainError, ValueError:
+        return False
+    return isinstance(found, dict) and found.get("mergeable") == "CONFLICTING"
 
 
 def _pull_of(found: Any) -> Pull | None:

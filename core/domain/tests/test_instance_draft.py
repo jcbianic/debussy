@@ -127,6 +127,62 @@ def test_a_draft_that_conflicts_with_main_is_refused_and_stays_and_a_second_publ
     assert len(json.loads((r.remote.parent / "gh-state" / "prs.json").read_text())) == 1
 
 
+def gh_refuses_the_merge(repo, view):
+    """The fake `gh`, but `pr merge` is refused as a branch rule refuses it and `pr view` answers as the shell line `view` does."""
+    real = repo.gh.with_name("gh-real")
+    repo.gh.rename(real)
+    repo.gh.write_text(
+        '#!/bin/sh\ncase "$1 $2" in\n'
+        '"pr merge") echo "X Pull request #1 is not mergeable: the base branch policy prohibits the merge." >&2; exit 1;;\n'
+        f'"pr view") {view};;\n'
+        f'esac\nexec {real} "$@"\n'
+    )
+    repo.gh.chmod(0o755)
+
+
+@pytest.mark.parametrize(
+    "view",
+    [
+        """echo '{"mergeable": "MERGEABLE"}'""",
+        """echo '{"mergeable": "UNKNOWN"}'""",
+        "echo no such pull request >&2; exit 1",
+        "echo not json",
+    ],
+    ids=["mergeable", "unknown", "view-refused", "view-unreadable"],
+)
+def test_a_merge_refused_without_github_saying_a_conflict_is_githubs_refusal_with_what_gh_said(drafted_repo, view):
+    from debussy.kernel.errors import DomainError
+
+    r = drafted_repo
+    edit(r, "Deux")
+    gh_refuses_the_merge(r, view)
+    with pytest.raises(DomainError) as e:
+        publish(r)
+    assert e.value.code == "GITHUB" and "base branch policy" in e.value.why
+
+
+def test_a_gh_that_does_not_answer_the_merge_is_not_asked_a_second_time(drafted_repo, monkeypatch):
+    import subprocess
+
+    from debussy.kernel.errors import DomainError
+
+    r = drafted_repo
+    edit(r, "Deux")
+    run, asked = subprocess.run, []
+
+    def silent_on_merge(args, **kwargs):
+        if args[0] == str(r.gh):
+            asked.append(args[1:3])
+            if args[1:3] == ["pr", "merge"]:
+                raise subprocess.TimeoutExpired(args, 30)
+        return run(args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", silent_on_merge)
+    with pytest.raises(DomainError) as e:
+        publish(r)
+    assert e.value.code == "GITHUB" and asked[-1] == ["pr", "merge"]
+
+
 def test_a_post_board_the_pass_writes_waits_in_the_draft_and_is_not_written_again_at_each_pass(drafted_repo, monkeypatch):
     from debussy.board import poste
 
