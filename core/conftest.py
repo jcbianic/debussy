@@ -1383,6 +1383,25 @@ class LocalLibrary:
         cloned(self.root, here)
 
 
+_TIMES = itertools.count(1)
+
+
+def stamped(path: Path) -> None:
+    """Gives `path`, a file or a folder just written, a time of its own: two writes in one tick of the file system have the same."""
+    os.utime(path, (0, next(_TIMES)))
+
+
+def write_persona(root: Path, word: str, text: str) -> None:
+    """The persona's file `personas/<word>.toml` of the instance at `root`."""
+    (root / "personas").mkdir(exist_ok=True)
+    file = root / "personas" / f"{word}.toml"
+    born = not file.exists()
+    file.write_text(text)
+    stamped(file)
+    if born:  # a file written again leaves its folder as it was
+        stamped(root / "personas")
+
+
 def write_agent(folder: Path, id: str, text: str = "", persona: str | None = None) -> None:
     """The agent's file `folder/<id>.toml`; with `persona` (the lines of its file), `personas/<id>.toml` beside `folder`, and the agent's
     line of `cast.toml` that says the persona plays it (ADR 0096). Without `persona`, who plays it is left as it was."""
@@ -1391,8 +1410,7 @@ def write_agent(folder: Path, id: str, text: str = "", persona: str | None = Non
     if persona is None:
         return
     root = folder.parent
-    (root / "personas").mkdir(exist_ok=True)
-    (root / "personas" / f"{id}.toml").write_text(persona)
+    write_persona(root, id, persona)
     cast = root / "cast.toml"
     lines = [x for x in (cast.read_text().splitlines(True) if cast.exists() else []) if not x.startswith(f'{id} = "')]
     cast.write_text("".join(lines) + f'{id} = "{id}"\n')

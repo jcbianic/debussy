@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import built, git
+from conftest import built, git, stamped
 from debussy.git import (
     BranchChanges,
     Gh,
@@ -662,6 +662,7 @@ def test_a_revision_read_twice_starts_no_git_the_second_time(tmp_path, git_runs)
 
 def test_a_commit_made_by_hand_in_the_copy_is_seen_without_anything_clearing_the_memory(tmp_path, git_runs):
     copy, _, second, _ = a_library(tmp_path)
+    stamped(copy / ".git" / "refs" / "heads")  # else the commit may be made in the same tick as the copy
     assert revision(copy) == second
     subprocess.run(
         ["git", "-C", str(copy), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], check=True

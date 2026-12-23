@@ -193,6 +193,8 @@ def test_at_most_three_builds_stay_aside_the_oldest_goes(tmp_path):
     for i, s in enumerate(sites):
         (tmp_path / f"layer{i}").mkdir()
         (tmp_path / f"layer{i}" / "x.ts").write_text(str(i))
+        for old in (c / stack.ASIDE).glob("*"):
+            os.utime(old, (0, old.stat().st_mtime - 1))  # of an age with the next, were both set aside in one tick of the file system
         stack.reuse_console(s)
         built_with(s, str(i))
     stack.reuse_console(settings(tmp_path))

@@ -3,6 +3,7 @@ persona of the day is read at each display and each launch; with no line in `cas
 
 import hashlib
 
+from conftest import write_persona
 from debussy.agent import AgentEdit, AssignmentTell, Birth, NewAgent
 from debussy.kernel.caller import DIRECTOR
 
@@ -22,8 +23,7 @@ def agent(world, text="", name="x"):
 
 
 def persona(world, word, text):
-    (root(world) / "personas").mkdir(exist_ok=True)
-    (root(world) / "personas" / f"{word}.toml").write_text(text)
+    write_persona(root(world), word, text)
 
 
 def cast(world, **lines):

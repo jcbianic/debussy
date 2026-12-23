@@ -1,6 +1,7 @@
 """How a person reads a session (card 87, 87b-1): `<agent> · <what it holds> · <where>`, worked out by Agent from what its assignment
 kept (its agent, its thread, its owner), served by Session in `names` and `SessionView.label`. The name stays the address."""
 
+from conftest import stamped
 from debussy.agent import AgentEdit, AssignmentTell, Birth, NewAgent
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Called
@@ -41,6 +42,7 @@ def test_the_label_follows_a_rename_of_the_board_or_the_persona_and_the_name_doe
     verdi = agent(world, "Verdi")
     s = born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lb-landing")
     world.library.personas.write("verdi", "Satie", "", "", DIRECTOR)
+    stamped(world.folder.parent / "personas")
     world.define(
         "lb",
         '[board]\nname = "Atelier"\n' + '[[states]]\nid = "landing"\n[[states]]\nid = "done"\n[[types]]\nid = "card"\nlabel = "Carte"\n',
