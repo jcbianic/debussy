@@ -104,7 +104,7 @@ def polled_reads(text: str) -> list[tuple[str, set[tuple[str, str]]]]:
 
 
 @functools.cache
-def console_reads() -> list[tuple[str, str, set[str]]]:
+def console_reads() -> tuple[tuple[str, str, frozenset[str]], ...]:
     """Each polled read of the console's layers (its file, its call, the routes it reads again and again), from their source, read once for a
     worker; one whose route cannot be read fails."""
     layers = CONSOLE / "layers"
@@ -113,7 +113,7 @@ def console_reads() -> list[tuple[str, str, set[str]]]:
     reads = [(str(f.relative_to(CONSOLE)), *read) for f in files for read in polled_reads(f.read_text())]
     unread = sorted({f"{api}.{method}" for *_, calls in reads for api, method in calls if method not in routes.get(api, {})})
     assert not unread, f"polled, but no GET route read for: {unread}"
-    return [(file, call, {routes[api][method] for api, method in calls}) for file, call, calls in reads]
+    return tuple((file, call, frozenset(routes[api][method] for api, method in calls)) for file, call, calls in reads)
 
 
 def polled_routes() -> set[str]:
@@ -255,7 +255,10 @@ export const useThingsApi = (gateway = useGateway()) => ({
   }
 }
 """
-    calls = lambda text: [calls for _, calls in polled_reads(text)]  # noqa: E731
+
+    def calls(text: str) -> list[set[tuple[str, str]]]:
+        return [read for _, read in polled_reads(text)]
+
     assert calls(composable) == [{("useThingsApi", "list"), ("useThingsApi", "detail")}, {("useThingsApi", "file")}]
     assert calls(composable.replace("refresh(), ", "")) == [{("useThingsApi", "detail")}, {("useThingsApi", "file")}]
 

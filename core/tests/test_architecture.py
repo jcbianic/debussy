@@ -7,6 +7,7 @@ tables, which `schema.py` lists), `cli/…/<brick>.py`, `gateway/…/<brick>.py`
 from __future__ import annotations
 
 import ast
+import copy
 import functools
 import importlib
 import importlib.util
@@ -99,12 +100,13 @@ RULES: dict[str, Callable[[Nodes], Any]] = {}
 
 
 def rule[T](read: Callable[[Nodes], T]) -> Callable[[str], T]:
-    """Turns `read`, what a guard looks for among the nodes of a source, into a function of that source (`found_in`)."""
+    """Turns `read`, what a guard looks for among the nodes of a source, into a function of that source (`found_in`), which gives each guard a
+    copy: what one does with it, no other sees."""
     RULES[read.__name__] = read
 
     @functools.wraps(read)
     def found(source: str) -> T:
-        answer: T = found_in(source)[read.__name__]
+        answer: T = copy.copy(found_in(source)[read.__name__])
         return answer
 
     return found
@@ -128,6 +130,17 @@ def found_in(source: str) -> dict[str, Any]:
 def docstrings(nodes: Nodes, *kinds: type[ast.AST]) -> set[int]:
     """The nodes that are the docstring of one of `kinds`, by `id`."""
     return {id(n.body[0].value) for kind in kinds for n in nodes[kind] if n.body and isinstance(n.body[0], ast.Expr)}
+
+
+def test_what_the_guards_share_is_read_and_never_changed():
+    source = "from debussy.host import Host\nx == DIRECTOR"
+    director_compared_in(source).append(9)
+    names_used_of_each(source).clear()
+    assert director_compared_in(source) == [2] and names_used("host", source) == {"Host"}
+    assert isinstance(names_used("host", source), frozenset)  # the copy of a dict shares what the dict holds
+    shared: Any = production()
+    with pytest.raises(TypeError):
+        shared["domain/debussy/kernel/caller.py"] = ""
 
 
 def test_there_is_at_least_the_session_brick():
@@ -580,7 +593,7 @@ def exported(module: str) -> list[str]:
 
 
 @rule
-def names_used_of_each(nodes: Nodes) -> dict[str, set[str]]:
+def names_used_of_each(nodes: Nodes) -> dict[str, frozenset[str]]:
     """The names a source uses of each `debussy.<module>`: imported from its package, or read on it (`account.wire`)."""
     used, read = defaultdict[str, set[str]](set), defaultdict[str, set[str]](set)
     for n in nodes[ast.Attribute]:
@@ -594,11 +607,11 @@ def names_used_of_each(nodes: Nodes) -> dict[str, set[str]]:
                 used[a.name] |= read[a.asname or a.name]
             elif n.module and n.module.startswith("debussy."):
                 used[n.module.removeprefix("debussy.")].add(a.name)
-    return dict(used)
+    return {module: frozenset(names) for module, names in used.items()}
 
 
-def names_used(module: str, source: str) -> set[str]:
-    return {*names_used_of_each(source).get(module, ())}
+def names_used(module: str, source: str) -> frozenset[str]:
+    return names_used_of_each(source).get(module, frozenset())
 
 
 def done_in(source: str) -> set[str]:
