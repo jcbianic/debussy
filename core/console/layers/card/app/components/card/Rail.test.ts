@@ -20,7 +20,8 @@ const detail = (archived_at: string | null, board = ""): CardDetail => ({
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
 test("a card is archived in two steps, and an archived card is unarchived in one", async () => {
-  const { find, set, emitted } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
+  const { find, set, emitted, unfold } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
+  await unfold();
   assert.equal(button(find, "card-unarchive"), null);
   button(find, "archive")!.click();
   await set({});
@@ -36,7 +37,8 @@ test("a card is archived in two steps, and an archived card is unarchived in one
 });
 
 test("667:C2 667:C7 the rail passes the reason on, and shows a refusal with the field still there", async () => {
-  const { find, set, emitted } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
+  const { find, set, emitted, unfold } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
+  await unfold();
   button(find, "archive")!.click();
   await set({});
   const why = find("[data-test=archive-reason]") as HTMLInputElement;
@@ -63,16 +65,17 @@ test("the rail answers « where is it? » first: its head, its conversations, it
 test("a card off a board has no conversations section; the metrics are read when their section opens", async () => {
   const { findAll, find, emitted } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
   assert.equal(findAll(".fold__title").some((t) => t.textContent === "Conversations"), false);
-  assert.ok(find("[data-test=rail-metrics-wait]"));
   const head = findAll(".fold__head").find((h) => h.textContent!.includes("Métriques")) as HTMLButtonElement;
   head.click();
   await new Promise((r) => setTimeout(r));
+  assert.ok(find("[data-test=rail-metrics-wait]"));
   assert.ok(emitted["update:metrics"]);
 });
 
 test("what the sections ask is passed on: a tab to open, a conversation to begin", async () => {
   const d = { ...detail(null, "flux"), agents: [{ id: "reviewer", name: "Revue", has_face: false, session: "s2", status: "done", interventions: 1, sessions: [] }] } as unknown as CardDetail;
-  const { find, set, emitted } = await mount(Rail, { detail: d, busy: false, failure: "", cost: { card: 1, total_usd: 2, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 2 }], models: [], families: [], phases: [] } });
+  const { find, set, emitted, unfold } = await mount(Rail, { detail: d, busy: false, failure: "", cost: { card: 1, total_usd: 2, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 2 }], models: [], families: [], phases: [] } });
+  await unfold();
   (find("[data-test=figures-open]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.open, [["metrics"]]);
   (find("[data-test=rail-agent-reviewer]") as HTMLButtonElement).click();
@@ -88,7 +91,8 @@ test("what the sections ask is passed on: a tab to open, a conversation to begin
 test("the kinds the Director may write are offered, and a line is written from the rail", async () => {
   const kinds = [{ id: "note", label: "Réponse", by: "director", answers: "" }, { id: "phase", label: "Phase", by: "", answers: "" }];
   const lines: unknown[] = [];
-  const { find, set, emitted } = await mount(Rail, { detail: detail(null, "flux"), busy: false, failure: "", line: { kind: "", text: "" }, "onUpdate:line": (l: unknown) => lines.push(l) });
+  const { find, set, emitted, unfold } = await mount(Rail, { detail: detail(null, "flux"), busy: false, failure: "", line: { kind: "", text: "" }, "onUpdate:line": (l: unknown) => lines.push(l) });
+  await unfold();
   assert.equal(find("[data-test=card-line]"), null);
   await set({ detail: { ...detail(null, "flux"), writable: kinds } });
   const select = find("[data-test=card-line-kind]") as HTMLSelectElement;
@@ -110,7 +114,8 @@ test("on a board, the rail says the card's type and where it stands, and offers 
     outcome: "success",
     retypes: [{ type: "vite", label: "Vite", refused: "" }, { type: "analyse", label: "Analyse", refused: "une carte « Analyse » ne passe pas par todo" }],
   };
-  const { find, emitted } = await mount(Rail, { detail: d, busy: false, failure: "" });
+  const { find, emitted, unfold } = await mount(Rail, { detail: d, busy: false, failure: "" });
+  await unfold();
   assert.match(find("[data-test=card-facts]")!.textContent!, /Type\s*aucun/);
   assert.match(find("[data-test=card-facts]")!.textContent!, /finie, réussie/);
   const pick = find("[data-test=card-retype]") as HTMLSelectElement;
@@ -125,7 +130,8 @@ test("on a board, the rail says the card's type and where it stands, and offers 
 });
 
 test("a stray says so, and a card on no board has no type to change", async () => {
-  const { find, set } = await mount(Rail, { detail: { ...detail(null, "flux"), stray: true }, busy: false, failure: "" });
+  const { find, set, unfold } = await mount(Rail, { detail: { ...detail(null, "flux"), stray: true }, busy: false, failure: "" });
+  await unfold();
   assert.match(find("[data-test=card-stray]")!.textContent!, /hors du chemin de son type/);
   await set({ detail: detail(null) });
   assert.equal(find("[data-test=card-retype]"), null);
@@ -149,7 +155,8 @@ test("the demands of a card are listed, each with how it is asked, whether it is
     { state: "validation", state_label: "À valider", type: "shots", type_label: "Les captures", required: true, deposited: false, missing: true, always: false, description: "" },
     { state: "validation", state_label: "À valider", type: "proto", type_label: "Le prototype", required: false, deposited: true, missing: false, always: false, description: "" },
   ];
-  const { find, findAll, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  const { find, findAll, set, unfold } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  await unfold();
   assert.equal(find("[data-test=card-demands]"), null);
   await set({ detail: asking({ demands }) });
   assert.deepEqual(findAll("[data-test=card-demands] li").map((li) => li.textContent), ["Les captures · obligatoire · manquant · pour À valider", "Le prototype · facultatif · déposé · pour À valider"]);
@@ -157,7 +164,8 @@ test("the demands of a card are listed, each with how it is asked, whether it is
 });
 
 test("a demand is made from the rail at any time: types, a step, then « Demander »; nothing picked, nothing to send", async () => {
-  const { find, emitted, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  const { find, emitted, set, unfold } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  await unfold();
   const send = () => find("[data-test=card-demand-submit]") as HTMLButtonElement;
   assert.ok(send().disabled);
   (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
@@ -179,7 +187,8 @@ test("a demand is made from the rail at any time: types, a step, then « Demande
 });
 
 test("a demand the board refuses stays in the form, with its reason", async () => {
-  const { find, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  const { find, set, unfold } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  await unfold();
   (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
   await set({});
   (find("[data-test=ask-shots] input") as HTMLInputElement).click();
@@ -191,7 +200,8 @@ test("a demand the board refuses stays in the form, with its reason", async () =
 });
 
 test("nothing picked, nothing is sent even from the keyboard; another act of the rail does not hold the demand", async () => {
-  const { find, emitted, set } = await mount(Rail, { detail: asking(), busy: true, failure: "" });
+  const { find, emitted, set, unfold } = await mount(Rail, { detail: asking(), busy: true, failure: "" });
+  await unfold();
   find("[data-test=card-demand-submit]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.equal(emitted.demand, undefined);
   (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
@@ -225,13 +235,14 @@ test("the rail has one fold for the figures, « Métriques »: no « Coût », �
 });
 
 test("a card in its range: the fold is folded, its head says none is out, and its body keeps the two summary values and « Toutes dans la plage »", async () => {
-  const { find, findAll } = await mount(Rail, figured(inRange));
+  const { find, findAll, unfold } = await mount(Rail, figured(inRange));
   const fold = find("[data-test=card-rail-metrics]")!;
   assert.equal(fold.getAttribute("data-open"), null);
   const head = fold.querySelector(".fold__head b")!;
   assert.equal(head.textContent, "0");
   assert.equal(head.getAttribute("data-tone"), null);
   assert.match(head.getAttribute("title")!, /Aucun hors plage, sur 10 chiffres de la carte/);
+  await unfold();
   assert.equal(fold.querySelector("[data-test=rail-cost-total]")!.textContent, "10,00\u00a0$US");
   assert.equal(fold.querySelector("[data-test=time-total]")!.textContent, "1 h");
   assert.match(fold.textContent!, /Toutes dans la plage/);
@@ -262,7 +273,8 @@ test("the fold the Director closed by hand stays closed while the card stays out
 });
 
 test("the link of the figures asks the page to open the Metrics tab", async () => {
-  const { find, emitted } = await mount(Rail, figured(inRange));
+  const { find, emitted, unfold } = await mount(Rail, figured(inRange));
+  await unfold();
   (find("[data-test=figures-open]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.open, [["metrics"]]);
 });
@@ -288,7 +300,8 @@ test("a file dropped on the journal line goes up with the line, as its files", a
   const photo = new File(["x"], "photo.png", { type: "image/png" });
   const lines: unknown[] = [];
   const kinds = [{ id: "note", label: "Réponse", by: "director", answers: "" }];
-  const { find } = await mount(Rail, { detail: { ...detail(null, "flux"), writable: kinds }, busy: false, failure: "", line: { kind: "", text: "Voir." }, "onUpdate:line": (l: unknown) => lines.push(l) });
+  const { find, unfold } = await mount(Rail, { detail: { ...detail(null, "flux"), writable: kinds }, busy: false, failure: "", line: { kind: "", text: "Voir." }, "onUpdate:line": (l: unknown) => lines.push(l) });
+  await unfold();
   const e = new Event("drop", { bubbles: true, cancelable: true });
   Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
   find("[data-test=card-line]")!.closest("[data-test=composer]")!.dispatchEvent(e);
@@ -364,7 +377,8 @@ test("« En cours » carries the flag « vous attend » when a decision awaits, 
 });
 
 test("a failure of the rail (retype, archive, unarchive) is shown inside the Settings section, so that the popover shows it too", async () => {
-  const { find } = await mount(Rail, { detail: detail(null), busy: false, failure: "refusé : une session y travaille" });
+  const { find, unfold } = await mount(Rail, { detail: detail(null), busy: false, failure: "refusé : une session y travaille" });
+  await unfold();
   const notice = find("[data-test=card-rail-settings] .notice");
   assert.ok(notice, "inside the section");
   assert.match(notice!.textContent ?? "", /refusé/);
@@ -410,12 +424,12 @@ test("the Split section is in the rail if and only if the card is in a split", a
 test("the gates ahead of a card are a section of the rail, open when the Director holds one, and absent when there are none", async () => {
   const gates = (who: "handler" | "director") => [{ state: "plan", label: "Plan", open: false, holds: [{ who, what: "dépose un plan", briefs: [] }] }];
   const { find, set } = await mount(Rail, { detail: { ...detail(null, "flux"), gates: gates("handler") }, busy: false, failure: "" });
-  const fold = () => find("[data-test=rail-gates]")?.closest(".fold");
+  const fold = () => find("[data-test=card-rail-gates]");
   assert.equal(fold()!.getAttribute("data-open"), null);
   await set({ detail: { ...detail(null, "flux"), gates: gates("director") } });
   assert.equal(fold()!.getAttribute("data-open"), "true");
   await set({ detail: detail(null, "flux") });
-  assert.equal(find("[data-test=rail-gates]"), null);
+  assert.equal(fold(), null);
 });
 
 test("353:C11 the rail shows the card's tuning, read only, after its agents, only on a card of a type that offers it", async () => {

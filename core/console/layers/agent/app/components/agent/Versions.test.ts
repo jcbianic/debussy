@@ -29,7 +29,8 @@ test("a version of the list opens on a click on its row", async () => {
 });
 
 test("the open version shows its figures and its missions, each leading to its session, and no list", async () => {
-  const { find, findAll } = await mount(Versions, { ...detail, missions: { assignments: [mission(8), mission(7)], total: 3 } });
+  const { find, findAll, unfold } = await mount(Versions, { ...detail, missions: { assignments: [mission(8), mission(7)], total: 3 } });
+  await unfold();
   assert.equal(findAll("[data-test=agent-version]").length, 0);
   assert.match(find("[data-test=version-detail]")!.textContent!, /v2[\s\S]*déclarée[\s\S]*a599e7d3c121[\s\S]*3[\s\S]*0,50\u00a0\$US/);
   assert.equal(findAll("[data-test=assignment-row]").length, 2);
@@ -43,8 +44,9 @@ test("the way back to the list is one gesture", async () => {
 });
 
 test("while the missions are read, a skeleton; unreadable, a notice", async () => {
-  assert.ok((await mount(Versions, detail)).find("[data-test=missions-skeleton]"));
-  assert.ok((await mount(Versions, { ...detail, error: true })).find("[data-test=missions-unreadable]"));
+  const read = async (props: object) => { const it = await mount(Versions, { ...detail, ...props }); await it.unfold(); return it; };
+  assert.ok((await read({})).find("[data-test=missions-skeleton]"));
+  assert.ok((await read({ error: true })).find("[data-test=missions-unreadable]"));
 });
 
 test("an address naming a version the agent never had falls back to the list", async () => {
@@ -94,7 +96,8 @@ test("the missions of the version come under the instructions, folded", async ()
 });
 
 test("the missions of one version leave out the version column, all the same", async () => {
-  const { findAll } = await mount(Versions, { ...detail, missions: { assignments: [mission(8)], total: 1 } });
+  const { findAll, unfold } = await mount(Versions, { ...detail, missions: { assignments: [mission(8)], total: 1 } });
+  await unfold();
   assert.deepEqual(findAll("[data-test=assignments] thead th").map((th) => th.textContent!.trim()), ["Mission", "Pour", "Coût"]);
 });
 

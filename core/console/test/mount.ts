@@ -41,6 +41,8 @@ export async function mount(component: Component, props: Record<string, unknown>
     find: (selector: string) => el.querySelector(selector),
     findAll: (selector: string) => [...el.querySelectorAll(selector)],
     set: async (more: Record<string, unknown>) => { Object.assign(state, more); await nextTick(); },
+    /** Opens the sections that are closed, as their reader does: what one holds is made the first time it opens (BaseFold). */
+    unfold: async () => { for (const head of el.querySelectorAll<HTMLElement>(".fold__head[aria-expanded=false]")) head.click(); await nextTick(); },
     /** The components drawn again since the mount (or the last call), by name, and forgets them. */
     updates: () => { const drawn = Object.fromEntries(updates); updates.clear(); return drawn; },
   };

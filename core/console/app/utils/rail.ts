@@ -2,13 +2,14 @@ import { computed, inject, onBeforeUnmount, provide, shallowReactive, shallowRef
 
 export interface RailFlag { kind: "awaits" | "new" | "other"; label: string }
 export interface RailSection { readonly name: string; readonly icon: string; readonly title: string; readonly flag?: RailFlag; readonly alert?: { count: string | number; label: string }; open: Ref<boolean>; el: Readonly<Ref<HTMLElement | null>> }
-interface Rail { sections: RailSection[]; peek: ShallowRef<RailSection | null>; into: ShallowRef<HTMLElement | null> }
+interface Rail { sections: RailSection[]; peek: ShallowRef<RailSection | null>; into: ShallowRef<HTMLElement | null>; shown: () => boolean }
 const RAIL_SECTIONS: InjectionKey<Rail> = Symbol("rail-sections");
 
-export function provideRailSections() {
+/** `shown`: whether the rail shows its sections, or their icons alone (folded), or nothing (a panel that is closed). */
+export function provideRailSections(shown: () => boolean) {
   const sections = shallowReactive<RailSection[]>([]);
   const peek = shallowRef<RailSection | null>(null), into = shallowRef<HTMLElement | null>(null);
-  provide(RAIL_SECTIONS, { sections, peek, into });
+  provide(RAIL_SECTIONS, { sections, peek, into, shown });
   const ordered = computed(() => [...sections].sort((a, b) => (a.el.value && b.el.value ? (a.el.value.compareDocumentPosition(b.el.value) & 4 ? -1 : 1) : 0)));
   return {
     sections: ordered, peek, into,
@@ -26,7 +27,7 @@ export function provideRailSections() {
 export type RailShow = "panel" | "peek" | "open" | "none";
 const railShow = (state: { narrow: boolean; folded: boolean }, found: boolean): RailShow => (!found ? "none" : state.narrow ? "panel" : state.folded ? "peek" : "open");
 
-export function useRailSection(section: RailSection): { peeked: ComputedRef<boolean>; into: ComputedRef<HTMLElement | null> } | null {
+export function useRailSection(section: RailSection): { peeked: ComputedRef<boolean>; into: ComputedRef<HTMLElement | null>; shown: () => boolean } | null {
   const rail = inject(RAIL_SECTIONS, null);
   if (!rail) return null;
   rail.sections.push(section);
@@ -35,7 +36,7 @@ export function useRailSection(section: RailSection): { peeked: ComputedRef<bool
     if (i >= 0) rail.sections.splice(i, 1);
     if (rail.peek.value === section) rail.peek.value = null;
   });
-  return { peeked: computed(() => rail.peek.value === section), into: computed(() => rail.into.value) };
+  return { peeked: computed(() => rail.peek.value === section), into: computed(() => rail.into.value), shown: rail.shown };
 }
 
 /** Escape closes the popover unless an element of the section took it already (a mention menu, the composer's proposal). */

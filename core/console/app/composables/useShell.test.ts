@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { useWindowWidth, asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim, useCrumbName, useCrumbNames, useCrumbs, useCrumbTrail } from "./useShell.ts";
+import { useWindowWidth, asideFocus, asideShow, type useAside, useAsideClaim, useAsideDrawer, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim, useCrumbName, useCrumbNames, useCrumbs, useCrumbTrail } from "./useShell.ts";
 import { nuxt } from "../../test/nuxt.ts";
 import { mountComposable, startEach, tick, settle } from "../../test/composable.ts";
 
@@ -114,6 +114,27 @@ test("532 the window's width is written at the mount, once a burst of resizes ha
     await tick(250);
     assert.equal(written(), 1440, "the layout is gone: nothing is written");
   } finally { Object.defineProperty(window, "innerWidth", { configurable: true, value: was }); }
+});
+
+test("a page that hydrates keeps its rail as the server drew it, then takes the cookies of now: one the browser kept was drawn before the rail was folded, or the window's width known", async (t) => {
+  Object.assign(globalThis, { defineShortcuts: () => {} });   // Nuxt UI's: Escape closes the panel, the e2e's
+  t.after(() => { Reflect.deleteProperty(globalThis, "defineShortcuts"); });
+  for (const hydrating of [false, true]) {
+    nuxt.states.clear();
+    nuxt.hydrating = hydrating;
+    for (const [cookie, said] of [["debussy-aside-folded", true], ["debussy-width", 1200]] as const) nuxt.states.set(`cookie:${cookie}`, ref(said));
+    let atSetup: boolean[] = [];
+    const { result, unmount } = await mountComposable(() => {
+      const aside = useAsideDrawer();
+      useAsideClaim(1156);
+      atSetup = [aside.folded.value, aside.squeezed.value];
+      return aside;
+    });
+    assert.deepEqual(atSetup, hydrating ? [false, false] : [true, true]);
+    assert.equal(result.folded.value, true, "once mounted");
+    assert.equal(nuxt.states.get("cookie:debussy-aside-folded")!.value, true, "and what is remembered is left as it was");
+    await unmount();
+  }
 });
 
 test("a page names its crumb and its trail at once at a navigation, and only once mounted when it hydrates: the header hydrates onto what the server drew", async () => {

@@ -48,24 +48,27 @@ const recruits = [{ agent: "ravel", agent_name: "Ravel", posts: [{ function: "st
 test("on the definition's page the rail does not lead to the page it is on, and keeps the Définition fold: the active definition's date and the late cards", async () => {
   const late = detail();
   late.board.activity.late = 60;
-  const { find } = await mount(Rail, { detail: late, here: true, recruits: [] });
+  const { find, unfold } = await mount(Rail, { detail: late, here: true, recruits: [] });
+  await unfold();
   assert.equal(find("[data-test=board-definition-link]"), null);
   assert.match(find("[data-test=board-facts]")!.textContent!, /Définition/);
   assert.match(find("[data-test=board-facts]")!.textContent!, /Retard\s*après 60 min/);
 });
 
 test("the Définition fold says how the file stands, which the banner alone said before", async () => {
-  const { find, set } = await mount(Rail, { detail: detail(), here: true, recruits: [], file: { path: "/i/boards/flux.toml", status: "same", problem: "", text: "" } });
+  const { find, set, unfold } = await mount(Rail, { detail: detail(), here: true, recruits: [], file: { path: "/i/boards/flux.toml", status: "same", problem: "", text: "" } });
+  await unfold();
   assert.match(find("[data-test=board-facts]")!.textContent!, /Fichier\s*à jour : la définition active est celle du fichier/);
   await set({ file: { path: "/i/boards/flux.toml", status: "changed", problem: "", text: "" } });
   assert.match(find("[data-test=board-facts]")!.textContent!, /Fichier\s*[^]*modifié/);
 });
 
 test("the Postes fold is folded by default and counts the agents that hold a post, each with the posts it holds; it is the definition's page's alone", async () => {
-  const { find, findAll } = await mount(Rail, { detail: detail(), here: true, recruits });
+  const { find, findAll, unfold } = await mount(Rail, { detail: detail(), here: true, recruits });
   const fold = find("[data-test=board-rail-posts]")!;
   assert.equal(fold.getAttribute("data-open"), null);
   assert.equal(fold.querySelector(".fold__head .num")!.textContent, "2");
+  await unfold();
   assert.deepEqual(findAll("[data-test=board-agents] li").map((li) => li.textContent!.replace(/\s+/g, " ").trim()), ["RavelGarde l'état « todo », Prend les cartes « Idée »", "SatiePrend les cartes « Idée »"]);
   assert.equal(findAll("[data-test=board-agents] a")[0]!.getAttribute("href"), "/agents/ravel");
   const there = await mount(Rail, { detail: detail(), recruits });
@@ -74,7 +77,8 @@ test("the Postes fold is folded by default and counts the agents that hold a pos
 
 test("393:C4 the Postes fold says an agent's title after its name, and nothing for one without", async () => {
   const titled = [{ ...recruits[0], title: "Product Owner", description: "" }, recruits[2]!];
-  const { findAll } = await mount(Rail, { detail: detail(), here: true, recruits: titled });
+  const { findAll, unfold } = await mount(Rail, { detail: detail(), here: true, recruits: titled });
+  await unfold();
   const lis = findAll("[data-test=board-agents] li");
   assert.equal(lis[0]!.querySelector(".role")!.textContent!.trim(), "Product Owner");
   assert.equal(lis[1]!.querySelector(".role"), null);
@@ -99,10 +103,11 @@ test("on its definition's page the folds are the prototype's, in its order, fold
   full.board.repositories = [{ id: "app", repository: "jcbianic/debussy", role: "", default: true, product: false }];
   full.clones = [{ path: "/w/flux", designated: true, present: true, repository: "app" }];
   const recruits = [{ agent: "lead", agent_name: "Lead", posts: [{ function: "board-steward", post: "" }], cards: 0, reliefs: 0, working: false, has_face: false }];
-  const { find, findAll } = await mount(Rail, { detail: full, here: true, recruits });
+  const { find, findAll, unfold } = await mount(Rail, { detail: full, here: true, recruits });
   assert.deepEqual(findAll("section.fold").map((f) => f.getAttribute("data-test")), ["board-rail-definition", "board-rail-posts", "board-rail-clone"]);
   assert.deepEqual(findAll("section.fold").map((f) => f.hasAttribute("data-open")), [false, false, false]);
   assert.equal(find("[data-test=board-rail-clone] .fold__title")!.textContent, "Dépôt");
+  await unfold();
   assert.match(find("[data-test=board-rail-clone]")!.textContent!, /jcbianic\/debussy/);
   assert.equal(find("[data-test=board-clone-link]")!.getAttribute("href"), "/boards/flux?view=clone");
 });

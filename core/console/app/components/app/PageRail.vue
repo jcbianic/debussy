@@ -2,7 +2,8 @@
 defineProps<{ label: string }>();
 const aside = useAside();
 const route = useRoute();
-const rail = provideRailSections();
+const mine = aside.owner.value;   // the page that arrives sets the fold of its own rail while this one is still shown: a rail left behind makes nothing more, unless it is given back (0)
+const rail = provideRailSections(() => (aside.owner.value || mine) === mine && (aside.narrow.value ? aside.open.value : !asideFolded(aside)));
 const { sections, peek } = rail;
 const popover = useTemplateRef<HTMLElement>("popover");
 const nav = useTemplateRef<HTMLElement>("nav");
@@ -38,13 +39,16 @@ async function close() {
 function toggle(section: RailSection) { if (peek.value === section) close(); else rail.toggle(section); }
 const keydown = (e: KeyboardEvent) => { if (peek.value && railEscapes(e)) close(); };
 const pointerdown = (e: PointerEvent) => { if (peek.value && railOutside(e.target as Node, popover.value, nav.value)) close(); };
+let sized: ResizeObserver | undefined;   // a section reads, and sizes its field, once it is made: its popover, placed as it opens, is placed again as it grows
 onMounted(() => {
+  if (popover.value && typeof ResizeObserver !== "undefined") { sized = new ResizeObserver(place); sized.observe(popover.value); }
   document.addEventListener("keydown", keydown);
   document.addEventListener("pointerdown", pointerdown);
   window.addEventListener("resize", place);
   window.addEventListener("scroll", place, true);
 });
 onBeforeUnmount(() => {
+  sized?.disconnect();
   document.removeEventListener("keydown", keydown);
   document.removeEventListener("pointerdown", pointerdown);
   window.removeEventListener("resize", place);

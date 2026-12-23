@@ -86,11 +86,16 @@ export function asideShow(aside: Pick<ReturnType<typeof useAside>, "show">, name
   aside.show.value = { name };
 }
 
+/** Whether the page hydrates onto what the server drew: the payload says how its rail was then. A page the browser kept (Back) was drawn from the cookies
+ *  of its time, and what the rail's sections hold depends on them. */
+const onServersDraw = () => { const app = useNuxtApp(); return !!app.isHydrating && !!app.payload.serverRendered; };
+
 export function useAsideDrawer() {
   const aside = useAside();
   const route = useRoute();
   const pref = usePref<boolean>("debussy-aside-folded", false);
-  aside.folded.value = pref.value;
+  const recall = () => { aside.folded.value = pref.value; };
+  if (onServersDraw()) onMounted(recall); else recall();
   watch(aside.folded, (f) => (pref.value = f));
   onMounted(() => {
     const mq = window.matchMedia("(max-width: 1100px)");
@@ -122,8 +127,9 @@ export function useAsideClaim(needs = 0) {
   const aside = useAside();
   const me = ++owners;
   aside.owner.value = me;
-  aside.squeezed.value = false;
-  if (needs) {
+  const drawn = onServersDraw();   // the page measures its room once mounted
+  if (!drawn) aside.squeezed.value = false;
+  if (needs && !drawn) {
     const width = useCookie<number | null>("debussy-width", { default: () => null });
     aside.squeezed.value = railSqueezedIn(Number(width.value) || undefined, useSidebar().folded.value, needs) ?? false;
   }

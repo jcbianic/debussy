@@ -5773,6 +5773,7 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
     assert.equal((above.match(/\bv3\b/g) ?? []).length, 1, `v3 is said ${(above.match(/\bv3\b/g) ?? []).length} times: ${above}`);
     assert.doesNotMatch(above, /Version 3\b/);
     assert.equal(await page.locator("[data-test=card-meta]", { hasText: /board/ }).count(), 0);
+    await openFold("Description");
     assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les issues\./);
     assert.equal(await head.locator("[data-test=card-brief-toggle]").count(), 0);
     await openFold("Réglages");
@@ -9066,11 +9067,11 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   assert.equal(await page.locator("[data-test=source-composer]").count(), 0, "a selection alone opens no field");
   await page.click("[data-test=source-ask]");
   await comment("Cette liste.");
+  await unfoldRail();   // what the rail holds is made once it is shown
   assert.equal(await page.locator("[data-test=card-buffered]").count(), 3);
   assert.equal(posts.length, 0, "nothing is sent by itself");
   await page.click(".page-head [data-test=review-finish]");
   await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
-  await unfoldRail();
   await page.locator("[data-test=card-buffer-none]").waitFor();
   assert.equal(posts.length, 1, "one send, one request");
   const journal = debussy("journal", "--scope", `card:${id}`);

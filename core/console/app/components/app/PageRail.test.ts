@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { defineComponent, h, onMounted, ref } from "vue";
 import { mount } from "../../../test/mount.ts";
+import { nuxt } from "../../../test/nuxt.ts";
+import { asideFocus, useAside } from "../../composables/useShell.ts";
 import { provideRailSections, railEscapes, railName, railOutside, railPlace, railRefocus, railStep } from "../../utils/rail.ts";
 import Fold from "../base/Fold.vue";
+import Page from "./Page.vue";
 
-// AppPageRail reads the shell's state (`useAside`), which a presenter's test may not bind: what its template draws is held from its source.
+// What the rail's template draws is held from its source; what it does, on the rail itself in a page (`paged`).
 const template = readFileSync(new URL("./PageRail.vue", import.meta.url), "utf8").split("<template>")[1]!;
 
 test("the rail's label names its aside; it is drawn in its head only as a panel, under 1100 px, where it is the panel's title", () => {
@@ -38,9 +41,9 @@ test("↑ and ↓ go from icon to icon, round; no other key moves", () => {
 
 let rail: ReturnType<typeof provideRailSections>;
 const Rail = defineComponent({
-  props: { gone: Boolean },
+  props: { gone: Boolean, folded: Boolean },
   setup(p) {
-    rail = provideRailSections();
+    rail = provideRailSections(() => !p.folded);
     const into = ref<HTMLElement | null>(null);
     onMounted(() => { rail.into.value = into.value; });
     return () => h("div", [
@@ -55,13 +58,14 @@ const Rail = defineComponent({
 const tick = () => new Promise((r) => setTimeout(r));
 
 test("an icon opens its section alone, open, in the popover; the same icon closes it and another one replaces it", async () => {
-  const { find, findAll } = await mount(Rail);
+  const { find, findAll } = await mount(Rail, { folded: true });
   const [a, b] = rail.sections.value;
-  assert.equal(find("#peek .fold__body"), null);
+  assert.equal(findAll(".fold__body").length, 0, "a folded rail makes nothing of what its sections hold");
   rail.toggle(a!);
   await tick();
   assert.equal(rail.peek.value, a);
-  assert.ok(find("#peek .fold__body"), "the body is moved into the popover");
+  assert.ok(find("#peek .fold__body"), "the body is made, and moved into the popover");
+  assert.equal(findAll(".fold__body").length, 1, "that of the section asked for alone");
   assert.notEqual((find("#peek .fold__body") as HTMLElement).style.display, "none", "open though it was folded in the rail");
   rail.toggle(b!);
   await tick();
@@ -75,16 +79,30 @@ test("an icon opens its section alone, open, in the popover; the same icon close
 });
 
 test("a draft survives the popover: the same element is moved, not copied", async () => {
-  const { find } = await mount(Rail);
-  const draft = find("#draft") as HTMLTextAreaElement;
-  draft.value = "à moitié écrit";
-  rail.toggle(rail.sections.value[0]!);
+  const { find, set } = await mount(Rail, { folded: true });
+  const a = rail.sections.value[0]!;
+  rail.toggle(a);
   await tick();
-  assert.equal(find("#draft"), draft);
-  assert.equal((find("#peek #draft") as HTMLTextAreaElement).value, "à moitié écrit");
+  const draft = find("#peek #draft") as HTMLTextAreaElement;
+  draft.value = "à moitié écrit";
   rail.close();
   await tick();
-  assert.equal((find("#rail #draft") as HTMLTextAreaElement).value, "à moitié écrit");
+  assert.ok(find("#rail #draft") === draft);
+  await set({ folded: false });
+  rail.toggle(a);
+  await tick();
+  assert.ok(find("#peek #draft") === draft && draft.value === "à moitié écrit");
+});
+
+test("a rail that unfolds, or its panel that opens, makes what its open sections hold, and one that folds again keeps it", async () => {
+  const { find, findAll, set } = await mount(Rail, { folded: true });
+  assert.equal(findAll(".fold__body").length, 0);
+  await set({ folded: false });
+  const b = find("[data-test=test-b] .fold__body");
+  assert.ok(b);
+  assert.equal(findAll(".fold__body").length, 1, "not of the one that is closed");
+  await set({ folded: true });
+  assert.ok(find("[data-test=test-b] .fold__body") === b);
 });
 
 test("the section shown going away closes the popover", async () => {
@@ -117,6 +135,53 @@ test("the popover is placed at the left of its icon, its top on the icon's, held
   assert.equal(railPlace({ left: 1400, top: 800 }, { width: 320, height: 300 }, win).top, 588, "held above the bottom margin");
   assert.equal(railPlace({ left: 100, top: 0 }, { width: 320, height: 300 }, win).left, 12);
   assert.equal(railPlace({ left: 1400, top: 0 }, { width: 320, height: 2000 }, win).maxHeight, 876);
+});
+
+// The rail itself, in a page whose focus folds it.
+const section = (name: string, icon: string, held: string) => h(Fold, { name, title: name.toUpperCase(), icon }, { default: () => h("p", held) });
+const paged = (props: Record<string, unknown>) => { nuxt.states.clear(); return mount(Page, props, { default: () => h("p", "main"), rail: () => [section("test-a", "i-a", "corps A"), section("test-b", "i-b", "corps B")] }); };
+
+test("a page whose rail is folded draws its icons alone; an icon makes its section in the popover, and the rail unfolded makes the others", async () => {
+  const { find, findAll } = await paged({ focus: true });
+  assert.deepEqual(findAll(".page__icon").map((b) => b.getAttribute("aria-label")), ["TEST-A", "TEST-B"]);
+  assert.equal(findAll(".fold__body").length, 0);
+  (findAll(".page__icon")[1] as HTMLElement).click();
+  await tick();
+  assert.deepEqual(findAll(".fold__body").map((b) => b.textContent), ["corps B"]);
+  assert.ok(find("#page-rail-peek .fold__body"));
+  asideFocus(useAside());
+  await tick();
+  assert.deepEqual(findAll("#page-rail .fold > .fold__body").map((b) => b.textContent), ["corps A", "corps B"], "each in its section, the popover closed");
+});
+
+test("a page that is left makes nothing more, whatever the page that arrives does of the rail; one that does not arrive after all gives it back", async () => {
+  const { findAll } = await paged({ focus: true });
+  const arriving = await mount(Page, { focus: true }, { default: () => h("p", "main"), rail: () => section("test-c", "i-c", "corps C") });
+  asideFocus(useAside());   // the rail of the one that arrives, while the one it replaces is still shown
+  await tick();
+  assert.deepEqual([findAll(".fold__body").length, arriving.findAll(".fold__body").length], [0, 1]);
+  arriving.unmount();
+  await tick();
+  assert.deepEqual(findAll(".fold__body").map((b) => b.textContent), ["corps A", "corps B"]);
+});
+
+test("the popover is placed again as what it holds grows: a section reads once it is made, and its popover stays in the window", async () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+  let grow = () => {};
+  let height = 100;
+  Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, writable: true, value: class { said: () => void; constructor(said: () => void) { this.said = said; } observe(el: Element) { if (el.id === "page-rail-peek") grow = this.said; } disconnect() {} } });
+  try {
+    const { find } = await paged({ focus: true });
+    const icon = find(".page__icon") as HTMLElement, popover = find("#page-rail-peek") as HTMLElement;
+    icon.getBoundingClientRect = () => ({ left: 1000, top: innerHeight - 60 }) as DOMRect;
+    Object.defineProperty(popover, "offsetHeight", { get: () => height });
+    icon.click();
+    await tick();
+    assert.equal(popover.style.top, `${innerHeight - 12 - 100}px`);
+    height = 300;
+    grow();
+    assert.equal(popover.style.top, `${innerHeight - 12 - 300}px`);
+  } finally { if (was) Object.defineProperty(globalThis, "ResizeObserver", was); else Reflect.deleteProperty(globalThis, "ResizeObserver"); }
 });
 
 test("the gutter's icons carry the popover's aria and the popover is a non-modal dialog named by its head", () => {
