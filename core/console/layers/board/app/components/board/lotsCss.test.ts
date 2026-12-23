@@ -38,3 +38,8 @@ test("647:C5 the head's confirmation wraps under the threshold: its text takes t
   const phone = /@media\s*\(max-width:\s*520px\)\s*\{\s*\.board-lothead__asked\s*\{([^{}]*)\}/.exec(css);
   assert.match(phone?.[1] ?? "", /flex-basis:\s*calc\(100% - 32px\)/);
 });
+
+test("664:C2 the meaning of a lot holds two lines of 20px until it is unfolded", () => {
+  assert.match(rules(".board-lothead__meaning .clamp__box"), /max-height:\s*40px/);
+  assert.match(rules(".board-lothead__meaning"), /line-height:\s*20px/);
+});

@@ -13,9 +13,9 @@ const clock = () => Date.parse("2026-12-22T14:33:00Z");
 type L = { name: string; goal: string; state: string; cards: number };
 const lot = (name: string, state = "open", goal = "", cards = 0): L => ({ name, goal, state, cards });
 let lots: L[] = [];
-const serve = (initial: L[]) => {
+const serve = (initial: L[], lots_meaning = "") => {
   lots = initial;
-  gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots }, clones: [] }));
+  gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots, lots_meaning }, clones: [] }));
   gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { name: string; goal?: string; state?: "open" | "landed" | "abandoned" } }) => {
     lots = lots.map((l) => (l.name === body.name ? { ...l, ...(body.goal !== undefined ? { goal: body.goal } : {}), ...(body.state !== undefined ? { state: body.state } : {}) } : l));
     return { board: "flux", lots };
@@ -242,4 +242,36 @@ test("647:C5 a lot put away elsewhere while the confirmation is shown closes it,
     assert.ok(reopen);
     assert.deepEqual(puts(), []);
   }
+});
+
+const meaning = "Un lot est une version : branche `release/x.y.z`.";
+
+test("664:C2 the board's meaning of a lot is read under the goal of an open, a landed and an abandoned lot; without one, nothing", async () => {
+  for (const state of ["open", "landed", "abandoned"]) {
+    serve([lot("1.9.0", state)], meaning);
+    const { find, unmount } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
+    await settle();
+    const [said, code] = [find("[data-test=lot-meaning]"), find("[data-test=lot-meaning] .md code")];
+    unmount();
+    assert.match(text(said), /Un lot est une version/, state);
+    assert.equal(code!.textContent, "release/x.y.z");
+  }
+  serve([lot("1.9.0")]);
+  const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
+  await settle();
+  assert.equal(find("[data-test=lot-meaning]"), null);
+});
+
+test("664:C2 « Atterrir » unfolds it above the question, « Annuler » folds it back, « Abandonner » leaves it as it was", async () => {
+  serve([lot("1.9.0")], meaning);
+  const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
+  await settle();
+  const unfolded = () => find("[data-test=lot-meaning] .clamp")!.getAttribute("data-open") === "true";
+  assert.equal(unfolded(), false);
+  await click(find, "lot-land");
+  assert.equal(unfolded(), true);
+  await click(find, "lot-land-cancel");
+  assert.equal(unfolded(), false);
+  await click(find, "lot-abandon");
+  assert.equal(unfolded(), false);
 });

@@ -1194,6 +1194,21 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lothead__was { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; color: var(--sk-ink3); font-size: 12px; }
 .board-lothead__was button { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .board-lothead__was p { flex: 0 0 100%; margin: 0; font-size: 13px; }
+/* What the board says a lot means (card 664): two lines, the chevron alone on their right. */
+.board-lothead__meaning { display: grid; grid-template-columns: 16px minmax(0, 80ch) 28px; gap: 0 8px; padding-top: 10px; border-top: 1px solid var(--sk-line); color: var(--sk-ink2); font-size: 13px; line-height: 20px; }
+.board-lothead__meaning-icon { display: grid; place-items: center; height: 20px; color: var(--sk-ink3); }
+.board-lothead__meaning .clamp { display: contents; }
+.board-lothead__meaning .clamp__box { max-height: 40px; }
+.board-lothead__meaning .clamp[data-cut] .clamp__box { mask-image: linear-gradient(to bottom, var(--sk-ink) calc(100% - 18px), color-mix(in sRGB, var(--sk-ink) 35%, transparent)); }
+.board-lothead__meaning .md { color: inherit; font-size: inherit; line-height: inherit; text-wrap: pretty; }
+.board-lothead__meaning .md :is(p, ul, ol) { margin-block: 0 4px; }
+.board-lothead__meaning .md li { margin: 0; }
+.board-lothead__meaning .md code { padding-block: 0; }
+/* The button keeps its words for a screen reader: they are pushed out of its box. */
+.board-lothead__meaning .clamp__toggle { align-self: end; gap: 28px; width: 28px; height: 28px; margin: -4px 0; padding: 0 7px; overflow: hidden; white-space: nowrap; border-radius: 8px; }
+.board-lothead__meaning .clamp[data-open] .clamp__toggle { align-self: start; }
+.board-lothead__meaning .clamp__toggle:hover { background: var(--sk-sunk); }
+@container stage (max-width: 760px) { .board-lothead__meaning .clamp__toggle { width: 40px; height: 40px; margin: -10px -6px; padding: 0 13px; } }
 .board-lothead [data-new], .board-lotcards [data-new] { animation: lot-new 2.4s cubic-bezier(.2, .8, .2, 1) 1; }
 @keyframes lot-new { 0%, 35% { background: var(--sk-band); box-shadow: 0 0 0 6px var(--sk-band); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 .board-lothead__edit { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }

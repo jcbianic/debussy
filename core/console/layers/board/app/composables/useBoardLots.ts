@@ -6,6 +6,7 @@ export function useBoardLots(id: MaybeRefOrGetter<string>) {
   const api = useBoardsApi();
   const detail = usePolledRead(() => `board-${toValue(id)}`, () => api.detail(toValue(id)), { watch: [() => toValue(id)] });
   const lots = computed<BoardLot[]>(() => detail.data.value?.board.lots ?? []);
+  const meaning = computed(() => detail.data.value?.board.lots_meaning ?? "");
   const acting = useAct();
   const form = ref(emptyBoardLot());
   const set = () => acting.run(async () => { await api.lot(toValue(id), toBoardLotRequest(form.value)); form.value = emptyBoardLot(); await detail.refresh(); });
@@ -16,5 +17,5 @@ export function useBoardLots(id: MaybeRefOrGetter<string>) {
   /** The goal of a lot changed, from its own page (card 598): true when it is, so the field can close. */
   const setGoal = (name: string, goal: string) => acting.run(async () => { await api.lot(toValue(id), toBoardLotRequest({ name, goal })); await detail.refresh(); });
   const remove = (name: string) => acting.run(async () => { await api.unlot(toValue(id), name); await detail.refresh(); });
-  return { lots, form, acting, set, land, abandon, reopen, setGoal, remove };
+  return { lots, meaning, form, acting, set, land, abandon, reopen, setGoal, remove };
 }
