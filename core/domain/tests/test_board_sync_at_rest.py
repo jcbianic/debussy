@@ -5,7 +5,6 @@ keep it awake. Through the interface, on the World's ledger, folder and a clock 
 import pytest
 
 from conftest import write_agent
-from debussy.kernel.errors import refused
 
 TWO = '[board]\nname = "{name}"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
 T0 = "2026-11-10T10:00:00Z"
@@ -55,7 +54,8 @@ def test_a_board_refused_for_want_of_an_agent_is_registered_by_the_pass_that_fol
     assert "b" in world.boards.sync().registered  # with the board of post of its steward
 
 
-def test_a_relief_refused_with_nothing_written_is_done_by_the_next_pass(world, monkeypatch):
+@pytest.mark.proves("661:C5")
+def test_a_relief_under_a_pause_writes_nothing_and_is_done_once_by_the_pass_that_follows_the_resume(world):
     world.at = T0
     world.define("b", TWO.format(name="Deux").replace('"Deux"\n', '"Deux"\nsteward = "ravel"\n'))
     first = world.boards.tell("b", "Bonjour.")
@@ -65,11 +65,13 @@ def test_a_relief_refused_with_nothing_written_is_done_by_the_next_pass(world, m
     world.agent.finish(run, result="Fait.")
     world.sessions.sweep()
 
-    def refuse(*args, **kwargs):
-        raise refused("PAUSED", "Debussy est en pause.")
+    def handovers():
+        return [x for x in world.journal.page("board:b").lines if x.kind == "handover"]
 
-    with monkeypatch.context() as m:  # refused before anything is written: the pause's own refusal leaves a handover line
-        m.setattr(world.assignments, "last_said", refuse)
-        mark = world.ledger.mark()
-        assert world.boards.sync().relieved == [] and world.ledger.mark() == mark
+    world.paused = True
+    for _ in range(3):
+        assert world.boards.sync().relieved == []
+    assert handovers() == [] and len(world.boards.steward_conversations("b")) == 1
+    world.paused = False
     assert world.boards.sync().relieved == ["steward-b"]
+    assert len(handovers()) == 1 and len(world.boards.steward_conversations("b")) == 2

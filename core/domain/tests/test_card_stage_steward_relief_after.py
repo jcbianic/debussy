@@ -137,3 +137,21 @@ def test_a_state_without_relieve_after_keeps_its_steward_whatever_the_cards(worl
         serve(world)
     world.debussy.sweep()
     assert lives(world) == [False]
+
+
+@pytest.mark.proves("661:C8")
+def test_a_card_that_enters_under_the_pass_s_feet_does_not_get_a_steward_at_work_relieved(two, monkeypatch):
+    serve(two)
+    owners = [f"board:{b.id}" for b in two.boards.list().boards]
+    stale = two.assignments.owned_by(owners, archived=False)  # read by the pass while the steward rests
+    tick(two)
+    land(two)  # the second card: the count is reached, and its steward starts again
+
+    with monkeypatch.context() as m:
+        m.setattr(two.assignments, "owned_by", lambda *a, **k: stale)
+        assert two.boards.sync().relieved == []
+    assert lives(two) == [False]
+    assert not [x for x in two.journal.page("board:tempo").lines if x.kind == "handover"]
+
+    finish(two)
+    assert two.boards.sync().relieved == ["stage-tempo-landing"]

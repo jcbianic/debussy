@@ -294,7 +294,8 @@ class Assignments:
     def _relieve(self, relief: Relief, caller: Caller) -> Told:
         """The assignment `relief.key` relieved (ADR 0042, D5): a new one born of `req.birth` (by `req.name`, its own by default: the name
         passes to it), told `req.text` then what waited for the former one, whose current session is archived with `why` (so is it,
-        then). Refused while Debussy is paused (PAUSED), before anything is born. The brick above that gives the post says when."""
+        then). Refused while Debussy is paused (PAUSED) or while a run of the current session goes on (WORKING), before anything is born.
+        The brick above that gives the post says when."""
         key, req, why = relief.key, relief.tell, relief.why
         if req.birth is None:
             raise invalid("BIRTH", "une relève naît : donnez sa naissance")
@@ -308,9 +309,12 @@ class Assignments:
         launch, kept = self._launch(role, birth), self._keeping(role)
         with self._lock, self._store.transaction():
             old = self._need(key)
+            current = self._sessions.held(_own(old), old.entry.role)
+            # read where the birth is written: what the brick above saw at rest may have started since, from another process
+            if current and self._sessions.states([current.id])[current.id].live:
+                raise refused("WORKING", f"{old.entry.name} travaille : arrête d'abord son run")
             birth = birth.model_copy(update={"runner": birth.runner or old.entry.runner})  # a relief stays where the relieved was
             new = self._born(req.name.strip() or old.entry.name, birth, role, caller, launch, kept)
-        current = self._sessions.held(_own(old), old.entry.role)
         tell = self._address(new, req.text.strip(), req.files)
         return self._sessions.hand_over(current.id, tell, why, caller) if current else self._sessions.tell(tell, caller)
 

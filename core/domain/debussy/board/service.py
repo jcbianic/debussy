@@ -813,13 +813,14 @@ class Boards:
         board's journal signed by its session; a new relief of its name, `birth`'s, is told it, then `text`, then what waited."""
         assert a.current is not None
         said = d.handed_over(self._agents.last_said(a.key))
-        with self._lock, self._store.transaction():
-            self._write(board, Caller("session", a.current.id), "handover", f"{a.name} : {said}")
         told = "\n\n".join(x for x in (prompts.handover(a.name, said), text.strip()) if x)
         tell = AssignmentTell(name=a.name, text=told, birth=birth, files=files or [])
-        return self._agents.tell(
+        relief = self._agents.tell(
             Relief(key=a.key, tell=tell, why=why or f"relevée à son seuil : {a.name} passe la main à sa relève"), caller
         )
+        with self._lock, self._store.transaction():  # once relieved: a relief refused (the pause, a run that goes on) writes nothing
+            self._write(board, Caller("session", a.current.id), "handover", f"{a.name} : {said}")
+        return relief
 
     def _relieve_named(self, key: str, name: str, why: str, text: str, caller: Caller) -> Told:
         """The board's post `name` (a steward's assignment: a stage steward, a task steward or a conversation of the Board Steward)

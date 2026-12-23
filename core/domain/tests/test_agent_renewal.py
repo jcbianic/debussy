@@ -196,3 +196,17 @@ def test_an_archived_relief_past_its_threshold_told_by_the_director_renews_archi
     a = world.assignments.get("assignment:1")
     assert a.assignment.archived and a.assignment.sessions == 2 and all(s.archived for s in a.sessions)
     assert world.assignments.list(owner="ticket:9").total == 0
+
+
+@pytest.mark.proves("661:C8")
+def test_an_assignment_whose_run_goes_on_is_not_relieved(world):
+    first = tell(world.assignments, "Commence.")
+    req = Relief(key="lead-7", tell=AssignmentTell(name="lead-7", text="suite", birth=LEAD), why="plein")
+
+    with pytest.raises(DomainError) as e:
+        world.assignments.tell(req)
+
+    assert e.value.code == "WORKING"
+    a = world.assignments.get("lead-7").assignment
+    assert (a.sessions, a.current.id) == (1, first.session)
+    assert [x.name for x in world.assignments.list(owner="ticket:7", archived=None).assignments] == ["lead-7"]
