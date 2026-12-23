@@ -15,7 +15,7 @@ const WINDOW = 3000;   // ms after the arrival on the screen
 const BOARD = "shiftb";   // an id of the emitted form, which a new ledger adopts (ADR 0076)
 const BOARD3 = "shift3";   // 3 columns: at 1200 px the only board whose rail changes state with the sidebar (688 px asked; 732 left folded, 496 unfolded)
 const toml = (states) => `[board]
-name = "Les décalages"
+name = "Les décalages d'un board"
 ${states.map((s, i) => `[[states]]\nid = "${s}"\nlabel = "Étape ${i + 1}"\n${s === "b" ? 'when = { decision = "validation" }\n' : ""}`).join("")}[[types]]
 id = "work"
 handler = "card-handler"
