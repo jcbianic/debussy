@@ -13,7 +13,7 @@ const dealt = computed(() => props.items.length - waiting.value);
 <template>
   <section v-if="items.length" class="card-foryou" :aria-label="t('card.forYou.label')" data-test="card-foryou">
     <p class="card-foryou__head" data-test="card-foryou-head">
-      {{ t("card.forYou.label") }}<b class="num">{{ waiting || t("card.forYou.none") }}</b>
+      {{ t("card.forYou.label") }} · <b class="num">{{ waiting || t("card.forYou.none") }}</b>
       <button v-if="dealt" type="button" class="card-foryou__tidy" data-test="card-foryou-tidy" @click="emit('tidy')">{{ t("card.forYou.tidy", dealt) }}</button>
     </p>
     <ol class="card-foryou__list">

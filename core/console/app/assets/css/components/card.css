@@ -425,6 +425,10 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .page__main:has(.card-foot) { display: flex; flex-direction: column; align-self: stretch; }
 .page__main > .card-dash:has(.card-foot) { flex: 1; }
 .card-ask { container-type: inline-size; display: flex; flex-direction: column; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+.card-expected__line { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 14px; font-size: 14px; }
+.card-expected__line + .card-expected__line { border-top: 1px solid var(--sk-line); }
+.card-expected__text { flex: 1 1 auto; min-width: 0; }
+.card-expected__line > :last-child { flex: none; }
 .card-decision { display: flex; flex-direction: column-reverse; }
 .card-decision + .card-decision { border-top: 1px solid var(--sk-line); }
 .card-stale { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 2px 8px; align-items: start; margin: 8px 12px 0; padding: 8px 10px; border: 1px solid color-mix(in oklab, var(--sk-warn) 55%, var(--sk-line)); border-left: 4px solid var(--sk-warn); border-radius: var(--sk-radius); background: var(--sk-raised); animation: card-stale-enter 0.25s ease-out 1; }
@@ -776,7 +780,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 
 .card-piece { display: flex; align-items: center; }
 .card-piece .card-line { flex: 1 1 auto; min-width: 0; }
-.card-line { display: grid; grid-template-columns: 14px minmax(0, max-content) minmax(0, 1fr) auto; grid-template-areas: "mark name . tag"; align-items: center; gap: 0 8px; width: calc(100% - 26px); min-height: 26px; margin-left: 26px; padding: 2px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--sk-ink2); font: inherit; text-align: left; cursor: pointer; }
+.card-line { display: grid; grid-template-columns: 14px minmax(0, max-content) minmax(0, 1fr) fit-content(50%); grid-template-areas: "mark name . tag"; align-items: center; gap: 0 8px; width: calc(100% - 26px); min-height: 26px; margin-left: 26px; padding: 2px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--sk-ink2); font: inherit; text-align: left; cursor: pointer; }
 .card-line:hover { background: var(--sk-surface); }
 .card-line[aria-current="true"] { border-color: var(--sk-accent); background: var(--sk-raised); }
 .card-line[aria-current="true"] .card-line__name { font-weight: 600; }
@@ -788,7 +792,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-line__mark[data-state="decided"] { border-color: var(--sk-ok); background: var(--sk-ok); }
 .card-line__mark[data-state="awaits"] { border-color: var(--sk-human); background: var(--sk-human); }
 .card-line__name { grid-area: name; overflow: hidden; color: var(--sk-ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.card-line__tag { grid-area: tag; padding: 0 6px; border-radius: var(--sk-round); color: var(--sk-ink3); font-size: 11px; line-height: 18px; white-space: nowrap; }
+.card-line__tag { grid-area: tag; padding: 0 6px; border-radius: var(--sk-round); color: var(--sk-ink3); font-size: 11px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-line__tag[data-ask] { background: var(--sk-human-bg); color: var(--sk-human); font-weight: 600; }
 .card-line__tag[data-held="missing"] { color: var(--sk-bad); font-weight: 600; }
 .card-line__tag:is([data-held="answers"], [data-held="feedback"]) { color: var(--sk-warn); font-weight: 600; }

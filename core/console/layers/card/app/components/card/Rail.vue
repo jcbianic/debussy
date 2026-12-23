@@ -64,7 +64,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
     <slot name="feedback" />
   </BaseFold>
   <BaseFold v-if="card.board" name="card-rail-agents" :title="t('card.rail.agents')" icon="i-lucide-message-circle" :count="detail.agents.length" :flag="agentsFlag">
-    <CardRailAgents :agents="detail.agents" :handler="detail.activity.handler_agent" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" @open="(tab) => emit('open', tab)" />
+    <CardRailAgents :agents="detail.agents" :handler="detail.activity.handler_agent" :awaits="detail.handler?.awaits" :other="detail.for_reader ? '' : card.director_name" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" @open="(tab) => emit('open', tab)" />
     <UButton v-if="evolve" size="sm" color="neutral" variant="outline" icon="i-lucide-sprout" :label="t('card.rail.evolve')" data-test="rail-evolve" @click="emit('evolve')" />
     <CardRelieve v-if="detail.handler && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
   </BaseFold>

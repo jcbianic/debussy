@@ -1,6 +1,7 @@
 /* A card's header is a line (AppPage `head="line"`, page.css): the title gives way alone (its text, never its pencil), its editor takes the whole left
    group and hides the meta while it is open; the right group never gives way, it degrades by the header's width, in this order: the description
-   to its icon, how long it has been so into the state's pill, Pause to its icon, the type truncated. The number and « À vous » never go. */
+   to its icon, Pause to its icon; the type then the Director go from the meta (card-column.css). The number and « À vous » never go. */
+.page-head .page-title:has(> .card-title) { flex-shrink: 1000; }   /* before the meta loses anything */
 .page-head .card-title { flex: 0 1 auto; min-width: 16ch; }
 .page-head .card-title__text { min-width: 8ch; }
 .page-head__main:has(.card-title__editor) { flex-grow: 1; }
@@ -21,9 +22,8 @@
 .page-head__actions .cardpause__failure { flex-basis: auto; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-head__actions > * { flex: none; }
 .card-head__type { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@container (max-width: 880px) { .card-head__since { display: none; } [data-test="card-state"][data-since]::after { content: " · " attr(data-since); color: var(--sk-ink3); } }
+.card-state__since { color: var(--sk-ink3); white-space: pre; }
 @container (max-width: 800px) { .cardpause .card-head__label { display: none; } }
-@container (max-width: 720px) { .card-head__type { max-width: 8ch; } }
 .page[data-head="line"] .card-dash > :first-child:not(.page-dock) { margin-top: 12px; }
 
 .rail-jobs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }

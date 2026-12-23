@@ -93,7 +93,7 @@
 .runnav__ticks button:hover i { background: var(--sk-ink3); }
 .runnav__ticks button[data-live] i { background: var(--sk-accent); opacity: .55; }
 .runnav__ticks button[aria-current] i { height: 24px; background: var(--sk-accent); opacity: 1; }
-.runnav__list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); box-shadow: 0 12px 32px -8px var(--sk-shadow); }
+.runnav__list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: 0 12px 32px -8px var(--sk-shadow); }
 .runnav__list button { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .runnav__list button:hover { background: var(--sk-sunk); }
 .runnav__list button[aria-current] { background: var(--sk-rail-on); box-shadow: inset 3px 0 0 var(--sk-accent); }

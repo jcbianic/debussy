@@ -717,3 +717,13 @@ test("every token the stylesheets read is declared, or set by the code that draw
   }
   for (const k of Object.keys(SET_BY_CODE)) assert.ok([...used].some((n) => (k.endsWith("-") ? n.startsWith(k) : n === k)), `${k}: no stylesheet reads it any more, its entry goes`);
 });
+
+test("what floats over the page is opaque: no popover, menu or list laid over it has the raised ground, which some palettes let through (UX 38)", () => {
+  const root = new URL("../../", import.meta.url);
+  const given = globSync(["app/**/*.vue", "layers/*/app/**/*.vue"], { cwd: root }).flatMap((f) => [...readFileSync(new URL(f, root), "utf8").matchAll(/content: '([\w -]+)'/g)].flatMap((m) => m[1]!.split(" ")));
+  assert.ok(given.includes("card-pulls__list"), "the classes handed to a popover's content are found");
+  const rules = globSync("components/*.css", { cwd: new URL("../assets/css/", import.meta.url) }).flatMap((f) => [...css(f).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ on: m[1]!.trim(), body: m[2]! })));
+  const floats = ({ on, body }: { on: string; body: string }) => /position:\s*(absolute|fixed)/.test(body) && /__(list|hover|pop|menu)$/.test(on) || given.some((c) => new RegExp(`\\.${c}$`).test(on));
+  assert.ok(rules.some((r) => floats(r) && r.on === ".runnav__list"));
+  assert.deepEqual(rules.filter((r) => floats(r) && /background(-color)?:\s*var\(--sk-raised\)/.test(r.body)).map((r) => r.on), []);
+});

@@ -81,7 +81,7 @@ test("while an answer is awaited, the foot says so in one line; once given, the 
   const { find, set, emitted } = await mount(Dashboard, props({ detail: detail() }));
   assert.equal(find("[data-test=card-decisions]"), null);
   const line = find("[data-test=card-expected]")!;
-  assert.match(line.textContent!, /Self.*n° 1.*validation.*Réponse attendue.*Questions.*1 question ouverte/s);
+  assert.match(line.textContent!, /^\s*Réponse attendue : Questions · 1 question ouverte\s*Répondre\s*$/);
   (find("[data-test=card-expected] button") as HTMLButtonElement).click();
   assert.deepEqual(emitted.tab, [["questions"]]);
   await set({ detail: answered() });

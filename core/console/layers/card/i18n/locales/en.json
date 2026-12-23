@@ -45,7 +45,8 @@
       "previousTitle": "Previous: #{n} · {title}",
       "nextTitle": "Next: #{n} · {title}",
       "first": "First card in the column {label}",
-      "last": "Last card in the column {label}"
+      "last": "Last card in the column {label}",
+      "place": "Card {at} of {of}"
     },
     "awaiting": "Yours: {n} · next →",
     "demand": {
@@ -165,7 +166,8 @@
       "placeholder": "Talk to {name} about this card…",
       "message": "Message to {name}",
       "start": "Start",
-      "open": "Open the conversation →"
+      "open": "Open the conversation →",
+      "awaitsYou": "waiting for you"
     },
     "cost": {
       "none": "No run has cost anything yet.",
@@ -288,9 +290,7 @@
       "archived": "archived",
       "director": "Director: {name}",
       "shared": "shared",
-      "since": "in {state} for {time}",
-      "notFound": "Card not found: {id}",
-      "sinceNoState": "stateless for {time}"
+      "notFound": "Card not found: {id}"
     },
     "timeline": {
       "title": "Where the time went",
@@ -808,9 +808,10 @@
       "kept": "What is kept of it"
     },
     "expected": {
-      "label": "Answer awaited",
-      "ask": ": {label} — {open}",
-      "labelOther": "Answer awaited from {name}"
+      "label": "Answer awaited:",
+      "ask": "{label} · {open}",
+      "labelOther": "Answer awaited from {name}:",
+      "title": "Answer awaited"
     },
     "questions": {
       "open": "{n} open question | {n} open questions"
@@ -1284,7 +1285,7 @@
     },
     "awaitingAlone": "Yours: {n}",
     "forYou": {
-      "label": "For you",
+      "label": "Unread",
       "none": "nothing else",
       "tidy": "Clear handled",
       "decisionOn": "on {piece} v{n} · your decision",
@@ -1299,7 +1300,7 @@
       "opened": "open",
       "answered": "answered",
       "decided": "decided",
-      "next": "next « For you »"
+      "next": "next « Unread »"
     },
     "feedback": {
       "label": "Pending review",

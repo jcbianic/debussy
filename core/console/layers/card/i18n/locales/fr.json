@@ -45,7 +45,8 @@
       "previousTitle": "Précédente : n° {n} · {title}",
       "nextTitle": "Suivante : n° {n} · {title}",
       "first": "Première carte de la colonne {label}",
-      "last": "Dernière carte de la colonne {label}"
+      "last": "Dernière carte de la colonne {label}",
+      "place": "Carte {at} sur {of}"
     },
     "awaiting": "À vous : {n} · suivante →",
     "demand": {
@@ -165,7 +166,8 @@
       "placeholder": "Parler à {name} de cette carte…",
       "message": "Message à {name}",
       "start": "Démarrer",
-      "open": "Ouvrir la conversation →"
+      "open": "Ouvrir la conversation →",
+      "awaitsYou": "vous attend"
     },
     "cost": {
       "none": "Aucun run n'a encore coûté.",
@@ -288,9 +290,7 @@
       "archived": "archivée",
       "director": "Directeur : {name}",
       "shared": "partagée",
-      "since": "dans {state} depuis {time}",
-      "notFound": "Carte introuvable : {id}",
-      "sinceNoState": "sans état depuis {time}"
+      "notFound": "Carte introuvable : {id}"
     },
     "timeline": {
       "title": "Où est passé le temps",
@@ -808,9 +808,10 @@
       "kept": "Ce qu'on en garde"
     },
     "expected": {
-      "label": "Réponse attendue",
-      "ask": ": {label} — {open}",
-      "labelOther": "Réponse attendue de {name}"
+      "label": "Réponse attendue :",
+      "ask": "{label} · {open}",
+      "labelOther": "Réponse attendue de {name} :",
+      "title": "Réponse attendue"
     },
     "questions": {
       "open": "{n} question ouverte | {n} questions ouvertes"
@@ -1284,7 +1285,7 @@
     },
     "awaitingAlone": "À vous : {n}",
     "forYou": {
-      "label": "À vous",
+      "label": "Non lu",
       "none": "rien d'autre",
       "tidy": "Ranger la traitée | Ranger les traitées",
       "decisionOn": "sur {piece} v{n} · votre décision",
@@ -1299,7 +1300,7 @@
       "opened": "ouverte",
       "answered": "répondu",
       "decided": "tranché",
-      "next": "prochain « À vous »"
+      "next": "prochain « Non lu »"
     },
     "feedback": {
       "label": "Revue en attente",

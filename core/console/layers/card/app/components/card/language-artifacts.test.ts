@@ -25,7 +25,7 @@ test("the author of a version and the expected answer say their words in English
     assert.equal(text((await mount(ArtifactAuthor, { name: "me", kind: "director" })).find, "[data-test=artifact-author-none]"), "Deposited by the Director: no session to talk to.");
     const shelf = (open: number) => ({ type: "questions", label: "Questions", open });
     const expected = (open: number) => mount(Expected, { shelves: [shelf(open)], card: { id: 7, state: "validation" }, boardName: "Self" });
-    assert.equal(text((await expected(1)).find, "[data-test=card-expected]"), "SelfNo. 7validationAnswer awaited: Questions — 1 open questionAnswer");
+    assert.equal(text((await expected(1)).find, "[data-test=card-expected]"), "Answer awaited: Questions · 1 open questionAnswer");
     assert.match(text((await expected(2)).find, "[data-test=card-expected]"), /2 open questions/);
     const recap = { text: "Done.", by: "archivist", by_name: "archivist", at: "2026-11-09T10:00:00Z" };
     assert.match(text((await mount(RecapText, { recap })).find, "[data-test=card-recap]"), /^What is kept of it · archivist/);

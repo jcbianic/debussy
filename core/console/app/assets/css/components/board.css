@@ -993,7 +993,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .delivered-network__node[data-state="off"] circle { opacity: 0.25; }
 .delivered-network__tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
 .delivered-network__tools button { min-width: 28px; height: 28px; padding: 0 8px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; cursor: pointer; }
-.delivered-network__hover { position: absolute; left: 8px; bottom: 36px; display: grid; gap: 2px; max-width: min(360px, calc(100% - 16px)); padding: 8px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); pointer-events: none; }
+.delivered-network__hover { position: absolute; left: 8px; bottom: 36px; display: grid; gap: 2px; max-width: min(360px, calc(100% - 16px)); padding: 8px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-docked); pointer-events: none; }
 .delivered-network__hover-meta { color: var(--sk-ink2); font-size: 12.5px; }
 .delivered-network__legend { display: flex; gap: 16px; margin: 0; padding: 6px 12px; border-top: 1px solid var(--sk-line); list-style: none; color: var(--sk-ink2); font-size: 12.5px; }
 .delivered-network__key { display: inline-block; width: 22px; margin-right: 6px; vertical-align: middle; border-top: 2px solid var(--sk-ink2); }

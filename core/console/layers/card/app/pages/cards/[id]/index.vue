@@ -38,15 +38,14 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
         <span v-if="data.type" class="card-head__type" data-test="card-type">{{ data.type.label }}</span>
         <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">{{ t("card.page.issue", { issue: data.card.issue }) }}</a>
         <a v-if="data.card.pull" :href="data.card.pull_url" target="_blank" rel="noopener" data-test="card-pull">{{ t("card.page.pull", { pull: data.card.pull }) }}</a>
-        <span :title="data.card.director || undefined" data-test="card-director">{{ data.card.director ? t("card.page.director", { name: data.card.director_name }) : t("card.page.shared") }}</span>
+        <span class="card-head__director" :title="data.card.director || undefined" data-test="card-director">{{ data.card.director ? t("card.page.director", { name: data.card.director_name }) : t("card.page.shared") }}</span>
         <span v-if="data.card.archived_at" data-test="card-archived">{{ t("card.page.archived") }}</span>
       </BaseMeta>
     </template>
     <template #actions>
       <CardWaitPill :blockers="data.blocked_by" @open="asideShow(aside, 'card-rail-dependencies')" />
-      <CardAwaiting :count="awaitingCount" :next="awaitingNext" />
       <CardState :state="data.card.state" :label="data.card.state_label" :since="inState || undefined" />
-      <BasePill v-if="data.since" outline class="card-head__since" data-test="card-since">{{ data.card.state ? t("card.page.since", { state: data.card.state_label || data.card.state, time: inState }) : t("card.page.sinceNoState", { time: inState }) }}</BasePill>
+      <CardAwaiting :count="awaitingCount" :next="awaitingNext" />
       <CardFeedbackRegion :card="id" />
       <CardPause
         v-if="!data.card.archived_at" :paused="!!data.activity.paused_since" :reason="data.activity.paused_reason" :since="pausedFor" :busy="pausing.busy.value" :failure="pausing.failure.value"
