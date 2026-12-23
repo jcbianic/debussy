@@ -119,8 +119,8 @@ const { cards: found, answered } = useCardSearch(typed);
 watch(palette, (shown) => { if (!shown) typed.value = ""; });
 const overlays = useOverlays();
 const evolution = useEvolutionDialog(() => "instance");
-const hubOpen = ref(false);
-watch(() => route.fullPath, () => (hubOpen.value = false));
+const hubOpen = useHubOpen();
+watch(() => route.path, () => (hubOpen.value = false));
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = browserReads(() => useInstanceShortcuts({ follow: true }));   // the keys are drawn in tooltips and `aria-keyshortcuts` alone: the defaults until they are read
 const observabilityTabs = useObservabilityTabs();
@@ -199,7 +199,7 @@ await settledReads();
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
     <HomeDemand v-model:open="demand.open.value" v-model:form="demand.form.value" :choices="demand.choices.value" :boards="demand.boards.value" :agents="demand.agents.value" :busy="demand.busy.value" :error="demand.failure.value" @submit="demand.submit" />
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
-    <AppCurtainHub v-model:open="hubOpen" :hub="hub" :kept="kept" :here="crumbs.length > 1 ? crumbs.at(-1)!.label : null" />
+    <AppCurtainHub v-model:open="hubOpen" :hub="hub" :kept="kept" :resume="route.fullPath !== '/'" :here="crumbs.length > 1 ? crumbs.at(-1)!.label : null" />
     <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" :kept="kept" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>

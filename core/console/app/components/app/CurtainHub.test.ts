@@ -113,3 +113,25 @@ test("closed: Escape is not listened to", async () => {
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   assert.equal(emitted["update:open"], undefined);
 });
+
+const focusedTest = () => (document.activeElement as HTMLElement).dataset.test;
+
+test("opened on a page asked for: Resume has the focus, the first sign the openings after", async () => {
+  const { set } = await mount(CurtainHub, { open: true, hub: HUB, resume: true });
+  await nextTick();
+  assert.equal(focusedTest(), "hub-resume");
+  await set({ open: false });
+  await set({ open: true });
+  await nextTick();
+  assert.equal(focusedTest(), "hub-link-home");
+});
+
+test("a link to the page already there puts the lake away; another one is left to the router", async () => {
+  const { find, emitted } = await mount(CurtainHub, { open: true, hub: HUB });
+  (find("[data-test=hub-link-board-a]") as HTMLElement).click();
+  assert.equal(emitted["update:open"], undefined);
+  const here = find("[data-test=hub-link-home]") as HTMLElement;
+  here.setAttribute("aria-current", "page");   // what the router puts on the link of the page it is on
+  (here.querySelector(".hub__label") as HTMLElement).click();
+  assert.deepEqual(emitted["update:open"], [[false]]);
+});

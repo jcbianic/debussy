@@ -254,6 +254,7 @@ test("413:C7 the door asks the Director's login, and the key founds nothing once
   await page.locator("[role=alert]", { hasText: "login ou mot de passe incorrect" }).waitFor();
   page.off("request", onRequest);
   assert.equal(posts.length, 1);
+  assert.equal(await page.locator("[data-test=curtain-hub]").count(), 0, "a refused password opens no lake");
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
   assert.equal(await page.inputValue("[data-test=director-login]"), "jc");
   await page.fill("[data-test=director-password]", "un mot de passe");
@@ -277,6 +278,10 @@ test("an invitation: the Director chooses their password at /welcome, and the co
   await visit.fill("[data-test=welcome-again]", "le mot de passe de bob");
   await visit.click("[data-test=welcome-give]");
   await visit.locator("[data-test=director-who]", { hasText: "Bob" }).waitFor();
+  await visit.locator("[data-test=curtain-hub]").waitFor();
+  await visit.keyboard.press("Escape");
+  await visit.locator("[data-test=curtain-hub]").waitFor({ state: "detached" });
+  await visit.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
   const again = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret, password: "le mot de passe de bob" }) });
   assert.equal(again.status, 401);
   await context.close();
@@ -613,7 +618,7 @@ test("the door in a browser that never signed in shows the lake", EACH, async ()
   });
 });
 
-test("the door gives way to the page asked for: the scene fades over it, no frame is bare, and the scene ends detached", EACH, async () => {
+test("the door gives way to the lake over the page asked for: the scene fades over it, no frame is bare, and the scene ends detached", EACH, async () => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const door = await context.newPage();
   try {
@@ -627,6 +632,9 @@ test("the door gives way to the page asked for: the scene fades over it, no fram
     await door.click("[data-test=director-give]");
     await door.waitForURL(/\/observability\/sessions$/);
     await door.locator("h1.page-title").waitFor();
+    await door.locator("[data-test=director-door]").waitFor({ state: "detached", timeout: 5_000 });
+    await door.locator("[data-test=curtain-hub]").waitFor();
+    await door.keyboard.press("Escape");
     await door.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
     const frames = await door.evaluate(() => window.__frames);
     assert.ok(frames.every((f) => f.scene || f.title), `a frame had neither the scene nor the title: ${JSON.stringify(frames)}`);
@@ -653,6 +661,7 @@ test("a session that ends on a page leads to the door on the scene, and the door
     await open.click("[data-test=director-give]");
     await open.waitForURL(/\/observability\/assignments$/);
     await open.locator("h1.page-title").waitFor();
+    await open.click("[data-test=hub-resume]");
     await open.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
     const frames = await open.evaluate(() => window.__frames);
     assert.ok(frames.every((f) => f.scene || f.title), `a frame had neither the scene nor the title: ${JSON.stringify(frames)}`);
@@ -4323,9 +4332,79 @@ test("cold start: `/` without a session leads to the door, and the login brings 
     await door.click("[data-test=director-give]");
     await door.waitForURL((u) => u.pathname === "/");
     await door.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
+    await door.waitForFunction(() => document.activeElement?.getAttribute("data-test") === "hub-link-home");
+    await door.keyboard.press("Enter");   // a link to the page already there
     await door.locator("[data-test=curtain]").waitFor({ state: "detached" });
+    await door.keyboard.press("g");
+    await door.keyboard.press("l");
+    await door.locator("[data-test=curtain-hub]").waitFor();
+    await door.keyboard.press("Escape");
+    await door.locator("[data-test=curtain]").waitFor({ state: "detached" });
+    await door.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
   } finally {
     await context.close();
+  }
+});
+
+test("651 the door opens the lake over the page asked for, and nothing else does: a reload, a new tab", EACH, async () => {
+  const { id } = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Sous le lac", board: SELF }) })).json();
+  for (const phone of [false, true]) {
+    const { context, page: door } = await visitor({ login: false, ...(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true } : {}) });
+    const lake = door.locator("[data-test=curtain-hub]");
+    const focused = (name) => door.waitForFunction((n) => document.activeElement?.getAttribute("data-test") === n, name);
+    const onCard = async (tab = door) => {
+      await tab.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await tab.locator("[data-test=card-meta]", { hasText: `n° ${id}` }).waitFor();
+      assert.equal(new URL(tab.url()).pathname, `/cards/${id}`);
+    };
+    const throughTheDoor = async () => {
+      await context.clearCookies();
+      await door.goto(`${BASE}/cards/${id}`);
+      await door.waitForURL((u) => u.pathname === "/login");
+      await door.locator("[data-test=director-door]").waitFor();
+      await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await door.fill("[data-test=director-login]", "jc");
+      await door.fill("[data-test=director-password]", "un mot de passe");
+      await door.click("[data-test=director-give]");
+      await lake.waitFor();
+      await onCard();
+      await focused("hub-resume");
+    };
+    const reloadedWithout = async (tab = door) => {
+      await tab.reload();
+      await onCard(tab);
+      assert.equal(await tab.locator("[data-test=curtain-hub]").count(), 0);
+    };
+    try {
+      await throughTheDoor();
+      await reloadedWithout();   // left open
+      await throughTheDoor();
+      if (phone) {
+        assert.equal(await lake.getAttribute("data-hung"), null, "the links stand in a column");
+        await door.tap("[data-test=hub-resume]");
+      } else await door.keyboard.press("Enter");
+      await lake.waitFor({ state: "detached" });
+      await onCard();
+      await reloadedWithout();   // put away
+      const other = await context.newPage();
+      await other.goto(`${BASE}/cards/${id}`);
+      await onCard(other);
+      assert.equal(await other.locator("[data-test=curtain-hub]").count(), 0);
+      await other.close();
+      if (phone) continue;
+      await door.keyboard.press("g");
+      await door.keyboard.press("l");
+      await focused("hub-link-home");
+      await door.keyboard.press("g");
+      await door.keyboard.press("l");
+      await lake.waitFor({ state: "detached" });
+      await throughTheDoor();
+      await door.click("[data-test=hub-link-home]");
+      await door.waitForURL((u) => u.pathname === "/");
+      await lake.waitFor({ state: "detached" });
+    } finally {
+      await context.close();
+    }
   }
 });
 

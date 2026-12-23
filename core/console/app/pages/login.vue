@@ -8,6 +8,7 @@ const kept = useCurtain();
 const route = useRoute();
 const tongue = useTongue();
 const gateway = useGateway();
+const hubOpen = useHubOpen();
 const { data: director, error: unread, refresh } = await useRead("director", () => gateway<Schemas["Director"]>("/api/director"));
 const reach = useReachable();
 const retrying = ref(false);
@@ -31,6 +32,7 @@ async function give(opening: Schemas["Opening"]) {
   failure.value = "";
   try {
     await gateway("/api/director", { method: "POST", body: opening });
+    hubOpen.value = true;
     await navigateTo(directorReturn(route.query.then), { replace: true });
   } catch (e) {
     failure.value = errorText(e, tongue.value);
@@ -47,6 +49,7 @@ async function found(founding: Schemas["Founding"]) {
   typed.value = founding.login;
   try {
     await gateway("/api/director/found", { method: "POST", body: { ...founding, key: founding.key || key.value } });
+    hubOpen.value = true;
     await navigateTo(directorReturn(route.query.then), { replace: true });
   } catch (e) {
     const code = errorCode(e);

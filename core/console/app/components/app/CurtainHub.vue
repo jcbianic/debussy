@@ -2,7 +2,7 @@
 import type { Kept } from "../../composables/useCurtain";
 
 const open = defineModel<boolean>("open", { required: true });
-const props = defineProps<{ hub: Hub; kept?: Kept | null; here?: string | null }>();
+const props = defineProps<{ hub: Hub; kept?: Kept | null; here?: string | null; resume?: boolean }>();
 const { t } = useI18n();
 const room = ref(false);
 let query: MediaQueryList | undefined;
@@ -13,14 +13,20 @@ const root = useTemplateRef<HTMLElement>("root");
 const links = () => [...(root.value?.querySelectorAll<HTMLElement>(".hub__link") ?? [])];   // the signs', then the legend's (not the scene's own listening line)
 let before: HTMLElement | null = null;   // what had the focus: it gets it back
 const close = () => { open.value = false; };
-watch(open, async (shown) => {
-  if (!shown) { before?.focus({ preventScroll: true }); before = null; return; }
+const arrive = (target: () => HTMLElement | null | undefined) => {
   before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  await nextTick();
-  links()[0]?.focus({ preventScroll: true });
-}, { immediate: true });
+  void nextTick(() => target()?.focus({ preventScroll: true }));
+};
+watch(open, (shown) => {
+  if (!shown) { before?.focus({ preventScroll: true }); before = null; return; }
+  arrive(() => links()[0]);
+});
 const keydown = (e: KeyboardEvent) => { if (open.value && e.key === "Escape") close(); };
-onMounted(() => { window.addEventListener("keydown", keydown); query = window.matchMedia(SIGNS); read(); query.addEventListener("change", read); });
+onMounted(() => {
+  window.addEventListener("keydown", keydown); query = window.matchMedia(SIGNS); read(); query.addEventListener("change", read);
+  // Open from the start (the door's doing): only a mounted component is in the document, where focus takes. A page asked for is kept by Enter.
+  if (open.value) arrive(() => (props.resume ? root.value?.querySelector<HTMLElement>(".hub__resume") : links()[0]));
+});
 onBeforeUnmount(() => { window.removeEventListener("keydown", keydown); query?.removeEventListener("change", read); });
 const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 const walk = (e: KeyboardEvent) => {
@@ -30,7 +36,8 @@ const walk = (e: KeyboardEvent) => {
   const all = links(), at = all.indexOf(document.activeElement as HTMLElement);
   all[(at + step + all.length) % all.length]?.focus({ preventScroll: true });
 };
-const away = (e: MouseEvent) => { if (!(e.target as Element).closest(".hub__tag, .hub__legend")) close(); };
+// A link to the page already there moves no route: the lake puts itself away.
+const away = (e: MouseEvent) => { const el = e.target as Element; if (el.closest("[aria-current=page]") || !el.closest(".hub__tag, .hub__legend")) close(); };
 </script>
 
 <template>
