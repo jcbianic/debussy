@@ -26,6 +26,7 @@ class Posting:
     archiving: bool = False
     threshold: int = 0
     pool: int = 0
+    stalled: int = 0
     tries: int = 2
     relieve_after: int = 0
 

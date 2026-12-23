@@ -205,16 +205,18 @@ class TaskPass:
         steward: Callable[[str, str, Caller], object],
         end_rotation: Callable[[str, str, Caller], None],
         refused: Callable[[], None],
+        paused: Callable[[], bool],
     ):
-        """`steward`: a message to the board's Board Steward (`Boards.tell`); `end_rotation`: a task steward's rotation ended (`Boards._end_rotation`);
+        """`paused`: whether Debussy is paused; `steward`: a message to the board's Board Steward (`Boards.tell`); `end_rotation`: a task steward's rotation ended (`Boards._end_rotation`);
         `refused`: a message did not go, the pass that told it is not settled."""
         self._lock, self._store, self._agents, self._journals, self._clock = lock, store, agents, journals, clock
         self._rules, self._cycles, self._workdir, self._cards = rules, cycles, workdir, cards
-        self._steward, self._end_rotation, self._refused = steward, end_rotation, refused
+        self._steward, self._end_rotation, self._refused, self._paused = steward, end_rotation, refused, paused
 
     def watch(self, board: str, caller: Caller) -> None:
         """Each card stalled or silent (ADR 0046) is told to a task steward of the board, once per stop or silence. A card finished or archived
-        frees its place, the guard switched off or not: switched off, it tells nothing and judges nothing, what is due is told once it is back on.
+        frees its place, the guard switched off or Debussy paused or not: off or paused, it tells nothing, asks nothing and judges nothing, what
+        is due is told once it is back on.
         A message, never a barrier; one that could not be told (the pause) is told by a later pass. Nothing when Board has no cards."""
         cards = self._cards()
         if cards is None:
@@ -234,6 +236,9 @@ class TaskPass:
             self._store.clear_watch(ending := [id for id in kept if id not in alive])  # by the ledger, not by the page's 500
         if off:
             return
+        if self._paused():
+            self._refused()  # the pause is not in the ledger: the pass is not settled, the first one once it resumes judges
+            return
         now = self._clock()  # read once: what is due and what is told are judged on the same instant
         by_id = {c.id: c for c in seen.cards}
         stalled = [(by_id[s.card], s.since, s.silent, s.waits_for, s.waits_on) for s in seen.stops if s.at <= now and s.card in by_id]
@@ -241,7 +246,11 @@ class TaskPass:
             told = self._store.told(board, "watch", (c.id for c, *_ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
         kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
-        self._deliver(board, watched(board, stalled, told, kept, o, now, kinds, rules.name), caller)
+        # the last word on each stop: the call (`watch`), a questionnaire's answer (`reply`), the question or the Director's answer
+        said = self._journals.last([owner(id) for id in told], {"watch", "reply", *(k for q in kinds.values() for k in q)})
+        last = {c.id: line for c, *_ in stalled if (line := said.get(owner(c.id)))}
+        asked = {id: q[0] for id, q in kinds.items()}
+        self._deliver(board, watched(board, stalled, told, kept, o, now, asked, rules.name, last), caller)
         self._ended(board, caller)
 
     def _ended(self, board: str, caller: Caller) -> None:

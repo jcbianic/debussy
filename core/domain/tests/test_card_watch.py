@@ -6,7 +6,7 @@ import pytest
 
 from conftest import World, seen_of
 from debussy.agent import AssignmentTell
-from debussy.card import Change, Decide, NewCard, Progress, Split, SubCard, Write
+from debussy.card import Answer, Change, Decide, NewCard, Progress, Split, SubCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
 WATCHED = """
@@ -248,49 +248,182 @@ def questions(w, c):
     return [x for x in w.journal.of(f"card:{c}") if x.kind == "question"]
 
 
-def test_the_first_try_tells_the_task_steward_and_the_second_asks_the_director_too(asking):
+def said_to_the_steward(w):
+    a = w.assignments.list(owner="board:veille").assignments[0]
+    return w.sessions.get(a.current.id).messages[-1].body
+
+
+def last_try(w):
+    """A stalled card told to its task steward at its first try, then at its last: the card."""
+    (c,) = stall(w)
+    w.sweep()
+    stop_again(w, c)
+    w.sweep()
+    return c
+
+
+def fall_back(w):
+    """The same stop lasts `stalled` minutes after the call, and a pass."""
+    tick(w, 1)
+    w.sweep()
+
+
+def answered(w, c):
+    """The Director asked with the fixed sentence, answers it: the card goes on."""
+    (*_, q) = questions(w, c)
+    w.cards.write(c, Write(kind="answer", text="Relance-la.", to=q.id), DIRECTOR)
+
+
+def test_the_last_try_tells_the_task_steward_and_asks_the_director_nothing(asking):
     (c,) = stall(asking)
     asking.sweep()
-    assert "Essai 1/2" in asking.sessions.get(asking.assignments.list(owner="board:veille").assignments[0].current.id).messages[-1].body
-    assert questions(asking, c) == []
+    assert "Essai 1/2" in said_to_the_steward(asking)
     stop_again(asking, c)
     asking.sweep()
-    (q,) = questions(asking, c)
-    assert (q.actor.kind, q.actor.ref) == ("engine", "sweep")
-    assert asking.cards.get(c).activity.word == "asks"
+    said = said_to_the_steward(asking)
+    assert said.endswith("Essai 2/2. Dernier essai : Debussy interroge le Directeur seulement si personne ne l'a fait.")
+    assert "le Directeur est interrogé" not in said
+    assert questions(asking, c) == []
     assert stewards(asking) == {"task-veille-1": [int(c), int(c)]}
+
+
+def test_without_a_question_stalled_minutes_after_the_call_the_core_asks_the_director_once(asking):
+    c = last_try(asking)
+    asking.sweep()
+    assert questions(asking, c) == []
+    fall_back(asking)
+    (q,) = questions(asking, c)
+    assert (q.actor.kind, q.actor.ref) == ("engine", "sweep") and "la relancer, la déplacer, ou la fermer" in q.text
+    fall_back(asking)
+    fall_back(asking)
+    assert len(questions(asking, c)) == 1
+    assert stewards(asking) == {"task-veille-1": [int(c), int(c)]}
+    assert asking.cards.get(c).activity.word == "asks"
     assert not asking.cards.get(c).activity.late
     asking.at = "2026-11-08T12:00:00Z"  # the clock counts seconds from 10:00: an hour and more after the question
     assert asking.cards.get(c).activity.late
 
 
-def test_the_pass_replayed_asks_once(asking):
-    (c,) = stall(asking)
-    asking.sweep()
+@pytest.mark.parametrize("who", ["steward", "handler"])
+def test_a_question_of_an_agent_stands_and_the_core_adds_none(asking, who):
+    c = last_try(asking)
+    session = asking.assignments.list(owner="board:veille").assignments[0].current.id
+    caller = Caller("session", session) if who == "steward" else HANDLER
+    asking.cards.write(c, Write(kind="question", text="La CI est rouge : je la relance ?"), caller)
+    fall_back(asking)
+    fall_back(asking)
+    assert [q.text for q in questions(asking, c)] == ["La CI est rouge : je la relance ?"]
+
+
+def test_a_new_stop_after_the_last_try_without_a_question_asks_with_no_third_call(asking):
+    c = last_try(asking)
     stop_again(asking, c)
+    asking.sweep()
+    assert len(questions(asking, c)) == 1
+    assert stewards(asking) == {"task-veille-1": [int(c), int(c)]}
+
+
+def test_a_card_that_goes_on_after_the_last_try_is_asked_nothing(asking):
+    c = last_try(asking)
+    asking.cards.relaunch(c)
+    asking.cards.write(c, Progress(text="Je reprends."), HANDLER)
+    fall_back(asking)
+    assert questions(asking, c) == []
+
+
+def test_after_the_directors_answer_a_new_stop_tells_the_task_steward_once_before_any_question(asking):
+    c = last_try(asking)
+    fall_back(asking)
+    for asked in (1, 2):
+        answered(asking, c)
+        stop_again(asking, c, relaunch=False)
+        asking.sweep()
+        asking.sweep()
+        assert len(questions(asking, c)) == asked
+        assert len(stewards(asking)["task-veille-1"]) == 2 + asked
+        fall_back(asking)
+        assert len(questions(asking, c)) == asked + 1
+
+
+def test_the_call_after_an_answer_says_so_and_never_counts_past_the_tries(asking):
+    c = last_try(asking)
+    fall_back(asking)
+    answered(asking, c)
+    stop_again(asking, c, relaunch=False)
+    asking.sweep()
+    said = said_to_the_steward(asking)
+    assert said.endswith("Après une réponse du Directeur : Debussy l'interroge de nouveau seulement si personne ne l'a fait.")
+    line = watch_lines(asking, c)[-1].text
+    assert "signalée à task-veille-1, après une réponse du Directeur (arrêtée depuis " in line
+    (card,) = keepers(asking).keepers[0].cards
+    assert (card.n, card.tries) == (2, 2)
+    assert "3/2" not in said + line
+
+
+ANSWERING = ASKING.replace(
+    'answers = "question"\n',
+    'answers = "question"\n\n[[types.artifacts]]\nid = "questions"\nlabel = "Questions"\nform = "questionnaire"\n',
+)
+
+QUESTIONNAIRE = """
+[[questions]]
+id = "q"
+text = "Garder la colonne ?"
+context = "Ce qui est demandé."
+options = [{ id = "keep", label = "La garder" }, { id = "drop", label = "La retirer" }]
+"""
+
+
+def test_an_answer_to_a_questionnaire_opens_a_call_too(asking, tmp_path):
+    asking.define("veille", ANSWERING)
+    c = last_try(asking)
+    f = tmp_path / "questions.toml"
+    f.write_text(QUESTIONNAIRE)
+    (q, *_) = asking.cards.deposits.deposit(c, "questions", [f], HANDLER)
+    asking.cards.write(c, Answer(artifact=q.id, question="q", option="keep"), DIRECTOR)
+    stop_again(asking, c, relaunch=False)
+    asking.sweep()
+    assert questions(asking, c) == []
+    assert len(stewards(asking)["task-veille-1"]) == 3
+
+
+def test_after_a_mere_message_of_the_director_a_new_stop_asks_at_once(asking):
+    c = last_try(asking)
+    asking.assignments.tell(AssignmentTell(name="card-1", text="Où en es-tu ?"))
+    stop_again(asking, c, relaunch=False)
+    asking.sweep()
+    assert len(questions(asking, c)) == 1
+    assert len(stewards(asking)["task-veille-1"]) == 2
+
+
+def test_debussy_paused_no_call_after_an_answer_until_it_resumes(asking):
+    c = last_try(asking)
+    fall_back(asking)
+    answered(asking, c)
+    stop_again(asking, c, relaunch=False)
+    asking.paused = True
+    asking.sweep()
+    assert len(stewards(asking)["task-veille-1"]) == 2 and len(questions(asking, c)) == 1
+    asking.paused = False
+    asking.sweep()
+    asking.sweep()
+    assert len(stewards(asking)["task-veille-1"]) == 3 and len(questions(asking, c)) == 1
+
+
+def test_debussy_paused_the_question_due_waits_until_it_resumes(asking):
+    c = last_try(asking)
+    asking.paused = True
+    fall_back(asking)
+    assert questions(asking, c) == []
+    asking.paused = False
     asking.sweep()
     asking.sweep()
     assert len(questions(asking, c)) == 1
 
 
-def test_after_the_directors_answer_the_card_stops_again_and_the_question_is_asked_again_with_no_third_run(asking):
-    (c,) = stall(asking)
-    asking.sweep()
-    stop_again(asking, c)
-    asking.sweep()
-    (q,) = questions(asking, c)
-    asking.cards.write(c, Write(kind="answer", text="Relance-la.", to=q.id), DIRECTOR)
-    stop_again(asking, c, relaunch=False)
-    asking.sweep()
-    assert len(questions(asking, c)) == 2
-    assert stewards(asking) == {"task-veille-1": [int(c), int(c)]}
-
-
 def test_a_card_that_enters_a_new_state_starts_its_tries_again(asking):
-    (c,) = stall(asking)
-    asking.sweep()
-    stop_again(asking, c)
-    asking.sweep()
+    c = last_try(asking)
+    fall_back(asking)
     asking.cards.set(c, Change.to_state("done"))
     assert len(questions(asking, c)) == 1
 
@@ -302,6 +435,7 @@ def test_a_type_with_no_question_kind_writes_nothing_and_says_it_is_the_last_try
     watched.sweep()
     last = watched.sessions.get(watched.assignments.list(owner="board:veille").assignments[0].current.id).messages[-1].body
     assert "Essai 2/2" in last and "aucune question" in last
+    fall_back(watched)
     assert questions(watched, c) == []
     assert watched.cards.get(c).activity.word != "asks"
 
@@ -355,6 +489,7 @@ def test_the_stewards_read_who_keeps_which_card_at_which_try(asking):
     asking.sweep()
     stop_again(asking, c)
     asking.sweep()
+    fall_back(asking)
     watch = keepers(asking)
     assert [x for x in watch.cards if not x.told] == []
     (k,) = watch.keepers
@@ -384,10 +519,8 @@ def test_a_stop_not_yet_due_is_not_said_stopped_and_one_due_is_once(watched):
 
 
 def test_a_card_whose_director_is_asked_is_neither_stopped_nor_unsaid_and_awaits_him(asking):
-    (c,) = stall(asking)
-    asking.sweep()
-    stop_again(asking, c)
-    asking.sweep()
+    last_try(asking)
+    fall_back(asking)
     watch = keepers(asking)
     assert watch.keepers[0].cards[0].asks
     assert (watch.unsaid, watch.stopped) == ([], 0)

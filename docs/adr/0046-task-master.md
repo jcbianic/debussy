@@ -7,6 +7,8 @@ calcule l'arrêt, la garde commence au premier signalement, un seul poste, le bo
 
 **D2 amendé par ADR 0069, 2026-11-24 (carte 163)** : une mère dont une sous-carte non archivée n'est pas à un état de fin n'est pas arrêtée.
 
+**D5 amendé par la carte 660, 2026-12-23** : le steward interroge le Directeur, le core seulement à défaut.
+
 ## Les décisions
 
 **D1. Le poste et `[watch]`.** Une fonction de plus, `task-master` (ADR 0042, D4), et une section facultative du board :
@@ -69,6 +71,15 @@ muette » ne tient pas à l'obéissance d'un agent. Le genre est déduit du type
 `by = "session"`. Un type sans tel genre ne pose rien, et le message dit « dernier essai ». La carte est alors `asks`, puis `late` selon
 `[activity] late`. Au-delà de `tries` (possible seulement après la réponse du Directeur, qui relance la carte) : la question seule, sans
 task master. Le coût d'une entrée est borné par `tries × (run du task master + run de l'orchestrateur)`.
+
+*Amendement (carte 660).* Le core n'écrit plus la question au dernier essai : il ne l'écrit **qu'à défaut**. Au dernier essai, puis
+une fois après chaque réponse du Directeur (à une question ou à un questionnaire), le task steward est appelé et le core n'écrit rien. Le
+core pose sa phrase fixe, une fois, si le même arrêt dure encore `stalled` minutes après l'appel, ou si la carte s'arrête de nouveau
+dans le même état sans qu'une question ait été posée depuis. La garantie « plus de carte muette » tient toujours sans l'obéissance d'un
+agent : elle arrive plus tard. Rien de neuf n'est gardé : la preuve `watch` dit l'essai et l'arrêt, la ligne `watch` du journal dit
+l'heure de l'appel, la dernière ligne dit si le Directeur a répondu. `n` ne dépasse plus `tries` ; l'appel qui suit une réponse se dit
+« après une réponse du Directeur ». Debussy en pause, ni appel ni question : les deux partent à la reprise. Le coût d'une entrée gagne un
+run du task steward par réponse du Directeur.
 
 **D6. La visibilité : la ronde est lisible, et ne fait pas taire `stalled`.** Chaque signalement que le task master reçoit laisse une ligne
 au journal de la carte, d'un genre du core, `watch` (« signalée à task-veille-1, essai 2/2 (arrêtée depuis 14:44) »), écrite par `engine`

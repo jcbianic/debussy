@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from debussy.board.notices import watched
 from debussy.board.reliefs import relief_text
 from debussy.card import model as d
+from debussy.kernel.caller import DIRECTOR, Party
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,7 @@ class Posting:
     archiving: bool = False
     threshold: int = 0
     pool: int = 0
+    stalled: int = 0
     tries: int = 2
     relieve_after: int = 0
 
@@ -64,3 +66,18 @@ def test_a_stalled_card_with_every_pool_full_gets_a_new_task_steward():
         "2026-11-10T10:00:00Z",
     )
     assert [s.steward.name for s in out if s.steward] == ["task-b-1", "task-b-2"]
+
+
+def test_a_key_counted_past_the_tries_with_the_directors_answer_is_told_again_at_the_last_try():
+    @dataclass(frozen=True)
+    class Line:
+        actor: Party = DIRECTOR
+        at: str = "2026-11-10T09:00:00Z"
+
+    o = Posting(role="watcher", brief="", pool=2, stalled=15)
+    c = card(1)
+    told = {1: (c.state_at, "3", "2026-11-10T08:00:00Z")}
+    since = "2026-11-10T09:01:00Z"
+    (task,) = watched("b", [(c, since, False, "", "")], told, {}, o, "2026-11-10T10:00:00Z", {1: "question"}, last={1: Line()})
+    assert task.steward is not None and task.ask is None
+    assert task.key == (c.state_at, "2", since)

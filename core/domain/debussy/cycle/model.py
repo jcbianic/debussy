@@ -26,7 +26,7 @@ AWAITS, FAILED = (
     "failed",
 )  # what `[activity] first` says comes first: "awaits" is « à toi » (a card that asks or awaits), ADR 0023
 STOPPED = ("idle", "failed", "unstarted")
-WATCH_TRIES = 2  # the times a card stalled is told to a task steward before the Director is asked, when `[watch]` says no `tries`
+WATCH_TRIES = 2  # the times a card stalled is told to a task steward before the core asks the Director, when `[watch]` says no `tries`
 WATCH_POOL = 5  # the cards a task steward keeps when the board's `[watch]` says no `pool`
 
 type ActivityWord = Literal[
@@ -421,8 +421,8 @@ class Targets:
 class Watch:
     """A board's watch (ADR 0046): the post of its task stewards, `stalled` the minutes a card must have stood still, unexplained, to be
     told to one of them, `pool` the cards each keeps at most, `silent` the minutes a card at work may go without a line (0: the
-    board does not watch for it, ADR 0046, D2 bis) and `tries` the times a card is told to one for the same entry in a state (at the
-    last, the core asks the Director)."""
+    board does not watch for it, ADR 0046, D2 bis) and `tries` the times a card is told to one for the same entry in a state (past the
+    last, the core asks the Director only if nobody did, ADR 0046, D5)."""
 
     steward: Post
     stalled: int
