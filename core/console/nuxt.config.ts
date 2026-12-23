@@ -25,6 +25,8 @@ export default defineNuxtConfig({
   // The console layers of the extensions the instance turns on: `debussy start` computes them (core/cli/debussy_cli/stack.py) and hands
   // them over by the environment, never named here (ADR 0057, D10). None: the console is the one of Debussy alone.
   extends: (process.env.DEBUSSY_CONSOLE_LAYERS ?? "").split(delimiter).filter(Boolean),
+  // The gateway's types are imported by name, never by Nuxt: what it writes in .nuxt/ is thus the same before `pnpm gen:gateway` made them (a fresh clone) and after.
+  ignore: ["app/utils/gateway.gen.ts"],
   compatibilityDate: "2026-10-01",
   // No telemetry, so no consent prompt: a build (`debussy update`, `debussy start`) has no terminal, and Nuxt's prompt crashes it.
   telemetry: false,

@@ -282,7 +282,7 @@ work. `uv run debussy test --fast` is the fast track, under 3 minutes on the CI,
 e2e. From a checkout it runs on a temporary runtime of its own and measures nothing.
 
 - A test that waits on real time (a timeout, a kill, a whole pytest run) or times what it asserts (a cost in µs) is marked `@pytest.mark.slow`.
-- On a fresh clone or after a `nuxt prepare`, run `pnpm typecheck` before `pnpm lint`: `.nuxt/` is stale until then.
+- After adding or moving a composable or a component, run `pnpm typecheck` before `pnpm lint`, which reads their names in `.nuxt/`: it is stale until then.
 - A script of the console that goes through `unlessDone` (`core/console/lint/cache.mjs`) does nothing on the very files it last passed on, and says so: `pnpm gen:gateway`, `pnpm lint`. One that starts reading
   a file outside its `sources` adds it there: the review.
 - `pnpm e2e` needs `uv sync`, `pnpm install` and Playwright's Chromium and WebKit (`pnpm exec playwright install chromium webkit`), and runs `debussy start` of the checkout `DEBUSSY_HOME` names: in a session of an
