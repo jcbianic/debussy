@@ -5,7 +5,7 @@ import { demoSteps, runPlan } from "./demo.mjs";
 const FACTS = {
   argv: ["/out/demo"], root: "/repo", consoleDir: "/repo/core/console", baseDir: "/tmp/debussy-demo-base-x",
   head: "h".repeat(40), base: "b".repeat(40), dirty: false,
-  changed: ["core/console/e2e/demo/captures.demo.mjs", "core/console/app/pages/index.vue", "core/console/e2e/demo/helper.mjs"],
+  changed: ["core/console/e2e/demo/walkthrough.demo.mjs", "core/console/app/pages/index.vue", "core/console/e2e/demo/helper.mjs"],
 };
 const plan = (over = {}) => demoSteps({ ...FACTS, ...over });
 
@@ -23,7 +23,7 @@ test("a modified tree is refused, and so is a card with nothing to compare to it
 
 test("the walks are the demo walks the card adds, changes or renames; none is refused, saying the rule", () => {
   const walks = plan().steps.find((s) => s.label === "after").argv.slice(2);
-  assert.deepEqual(walks, ["e2e/demo/captures.demo.mjs"]);
+  assert.deepEqual(walks, ["e2e/demo/walkthrough.demo.mjs"]);
   assert.throws(() => plan({ changed: ["core/console/app/pages/index.vue"] }), /e2e\/demo\/<name>\.demo\.mjs/);
 });
 

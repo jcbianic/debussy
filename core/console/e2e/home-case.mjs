@@ -1,4 +1,4 @@
-// What the Home must hold at every width, shared by the e2e (`home.e2e.test.mjs`) and the demo walk so that the check and the shots look at the same page. `homeCase(instance, context)` prepares real data where it is cheap and forces what costs too much to reach (a paused board with every mark at once; the machine at « warn ») by merging into the gateway's real answer, so that its shape stays the gateway's.
+// What the Home must hold at every width, for the e2e (`home.e2e.test.mjs`). `homeCase(instance, context)` prepares real data where it is cheap and forces what costs too much to reach (a paused board with every mark at once; the machine at « warn ») by merging into the gateway's real answer, so that its shape stays the gateway's.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
