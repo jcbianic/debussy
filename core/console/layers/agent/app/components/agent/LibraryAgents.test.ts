@@ -43,3 +43,14 @@ test("a click on the name of a source asks to filter by it", async () => {
   by[0]!.dispatchEvent(new Event("click", { bubbles: true }));
   assert.deepEqual(emitted.source, [["acme/s"]]);
 });
+
+test("a template an agent of the instance already serves names that agent, and is compared, never pulled", async () => {
+  const held = [{ id: "ravel", state: "held", agent: "a1b2c3", agent_name: "Maurice", source: "acme/s", update: "" }] as TemplateView[];
+  const { find, emitted } = await mount(LibraryAgents, { templates: held });
+  assert.match(find("[data-test=library-agent-held]")!.textContent!, /Déjà dans l'instance :\s*Maurice/);
+  assert.equal(find("[data-test=library-agent-link]")!.getAttribute("href"), "/agents/a1b2c3");
+  assert.equal(find("[data-test=library-agent-open]"), null);
+  assert.doesNotMatch(find("[data-test=library-agent]")!.textContent!, /a1b2c3|À tirer/);
+  (find("[data-test=library-agent-compare]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.open, [["ravel", "acme/s"]]);
+});

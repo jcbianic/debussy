@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { connectorCalls, connectorCount, connectorMatch, connectorSource, connectorState, connectorSummary, connectorTally, connectorVariable, connectorsTally, seenMatch, attachable, connectorMode, connectorTargets, modeStep, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type ConnectorSeen } from "./agentConnectors.ts";
+import { connectorCalls, connectorCount, connectorMatch, connectorSource, connectorState, connectorSummary, connectorTally, connectorVariable, connectorsSaid, connectorsTally, seenMatch, attachable, connectorMode, connectorTargets, modeStep, type AgentConnectors, type ConnectorCatalogue, type ConnectorEntry, type ConnectorLine, type ConnectorSeen } from "./agentConnectors.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR = tongueOf("fr");
 
 const line = (server: string, state: string, more: Partial<ConnectorLine> = {}) =>
   ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", pending: "", ...more }) as ConnectorLine;
-const base = { declared: ["a"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: 0, suggested: [], to_define: [], problems: 0, unreadable: "", strict: null, detached: [], attachable: [], mode: "strict" } as AgentConnectors;
+const base = { declared: ["a"], harness: "claude", unread: false, lines: [], leaks: [], seen: 0, idle: [], suggested: [], to_define: [], problems: 0, unreadable: "", strict: null, detached: [], attachable: [], mode: "strict" } as AgentConnectors;
 
 test("every state has an icon and a word, never a colour alone", () => {
   for (const s of ["failed", "undefined", "unknown", "connected", "undeclared", "unread"]) {
@@ -87,4 +87,13 @@ test("a click on a mode never writes: it names the step that does, by the pair (
   const table = [["account", "strict", "dialog"], ["account", "none", "dialog"], ["strict", "account", "banner"], ["none", "account", "banner"], ["strict", "none", "banner"], ["none", "strict", "attach"]] as const;
   for (const [from, to, step] of table) assert.equal(modeStep(from, to), step, `${from} → ${to}`);
   for (const m of ["account", "strict", "none"] as const) assert.equal(modeStep(m, m), null);
+});
+
+test("the Library's tab says what is defined and what the account gives, a plain number without the account", () => {
+  const entry = (server: string) => ({ server, uses: [], variables: [] }) as unknown as ConnectorCatalogue["entries"][number];
+  const seen = [{ server: "claude_ai_Gmail" }, { server: "claude_ai_Notion" }] as ConnectorCatalogue["seen"];
+  assert.equal(connectorsSaid({ entries: [], seen }, tongueOf("fr")), "0 défini · 2 du compte");
+  assert.equal(connectorsSaid({ entries: [entry("github")], seen: [] }, tongueOf("fr")), "1");
+  assert.equal(connectorsSaid({ entries: [], seen }, tongueOf("en"), "gmail"), "0 defined · 1 from the account");
+  assert.deepEqual(connectorsTally({ entries: [entry("github")], seen }), { "": 3 });
 });

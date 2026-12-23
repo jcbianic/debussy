@@ -103,7 +103,14 @@ export const skillAgents = (s: Pick<LibrarySkill, "agents">, listing: AgentListi
 
 export const skillUpdates = (catalogue: readonly LibrarySkill[]): LibrarySkill[] => catalogue.filter((s) => s.state === "pulled" && !!s.update);
 
-export const skillsHeld = (catalogue: readonly LibrarySkill[]): LibrarySkill[] => catalogue.filter((s) => s.state !== "library");
+const skillsHeld = (catalogue: readonly LibrarySkill[]): LibrarySkill[] => catalogue.filter((s) => s.state !== "library");
+
+/** The one count of the page of skills, what is in use and what is left to pull: the total is its tab's (`skillsTally`) under the same filter. */
+export const skillsCounts = (catalogue: readonly LibrarySkill[], filter: LibraryFilter, { t }: Tongue): string => {
+  const shown = catalogue.filter((s) => skillMatch(s, filter));
+  const held = skillsHeld(shown).length;
+  return [t("agent.libraryPage.ownSection", { n: shown.length }), t("agent.libraryPage.inUse", { n: held }), t("agent.libraryPage.sectionOffered", { n: shown.length - held })].join(" · ");
+};
 
 export const skillsOffered = (catalogue: readonly LibrarySkill[], source: string): LibrarySkill[] =>
   catalogue.filter((s) => s.source === source && s.state === "library");

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title") }], library: { label: tk("agent.libraryPage.viewSkills"), order: 10 } });
 const { t } = useI18n();
+const tongue = useTongue();
 const bar = useLibraryBar();
 const skills = useLibrary(bar.changed);
 const catalogue = computed(() => skills.catalogue.value ?? []);
@@ -18,7 +19,7 @@ useHead({ title: () => t("agent.libraryPage.title") });
   <AppPage keep-tools>
     <template #title>{{ t("agent.libraryPage.title") }}</template>
     <template #meta>
-      <BaseMeta class="meta--fixed"><span>{{ t("agent.libraryPage.metaSources", { n: sources.length }) }}</span><span>{{ t("agent.libraryPage.metaSkills", { n: skillsHeld(catalogue).length }) }}</span></BaseMeta>
+      <BaseMeta class="meta--fixed"><span data-test="skills-counts">{{ skillsCounts(catalogue, bar.filter.value, tongue) }}</span></BaseMeta>
     </template>
     <template #actions>
       <AgentSkillWrite v-model:open="writing" :busy="skills.busy.value" :error="writing ? skills.failure.value : ''" @write="write" />

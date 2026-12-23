@@ -21,7 +21,7 @@ const CATALOGUE = {
   tally: [{ state: "failed", n: 1 }, { state: "connected", n: 1 }], using: 2, absent: 1,
 };
 const props = { filter: { source: "", q: "" }, now: Date.parse("2026-11-26T10:14:00Z") };
-const serve = (c: unknown) => { gateway.on("GET /api/connectors", () => c); gateway.on("GET /api/agents", () => ({ agents: [], organisation: [] })); };
+const serve = (c: unknown) => { gateway.on("GET /api/connectors", () => c); gateway.on("GET /api/agents", () => ({ agents: [], places: [] })); };
 
 test("it asks for /api/connectors and draws each server with its state and its calls", async () => {
   serve(CATALOGUE);
@@ -42,7 +42,7 @@ test("the connectors the runs saw are apart, with their source and no act", asyn
   const { find } = await mount(Region, props);
   await settle();
   const seen = find("[data-test=connectors-seen]")!;
-  assert.match(seen.textContent!, /Vus dans les runs[\s\S]*claude_ai_Notion[\s\S]*claude\.ai[\s\S]*17 ✓ · 0 ✕/);
+  assert.match(seen.textContent!, /Du compte \(1\)[\s\S]*claude_ai_Notion[\s\S]*claude\.ai[\s\S]*17 ✓ · 0 ✕/);
   assert.equal(seen.querySelector("button[data-test=install-trigger]"), null);
 });
 
@@ -65,7 +65,7 @@ test("no mcp.toml says so, with who edits it", async () => {
   serve({ entries: [], seen: [], to_fix: 0, unreadable: "", tally: [], using: 0, absent: 0 });
   const { find } = await mount(Region, props);
   await settle();
-  assert.match(find("[data-test=connectors-none]")!.textContent!, /Aucun serveur défini\. mcp\.toml se modifie à la main ou par l'Instance Steward\./);
+  assert.match(find("[data-test=connectors-none]")!.textContent!, /Aucun serveur défini\. Demandez-en un à l'Instance Steward\.\s*mcp\.toml/);
 });
 
 test("a term that leaves nothing says so, and narrows the rows otherwise", async () => {
@@ -84,7 +84,7 @@ test("a row's popover attaches and detaches through the agent's PATCH; a server 
   gateway.on("GET /api/agents/c/strict", () => PLAN);
   gateway.on("GET /api/connectors", () => CATALOGUE);
   gateway.on("GET /api/agents", () => ({ agents: [
-    { id: "r", name: "Ravel", shown: "Ravel", declared_by: ["instance"], mcp: ["github"], mcp_mode: "strict" }, { id: "c", name: "Chopin", shown: "Chopin", declared_by: ["instance"], mcp: null, mcp_mode: "account" }], organisation: [] }));
+    { id: "r", name: "Ravel", shown: "Ravel", declared_by: ["instance"], mcp: ["github"], mcp_mode: "strict" }, { id: "c", name: "Chopin", shown: "Chopin", declared_by: ["instance"], mcp: null, mcp_mode: "account" }], places: [] }));
   gateway.on("GET /api/agents/r", () => ({ agent: { id: "r", name: "Ravel" }, connectors: KEY }));
   gateway.on("GET /api/agents/c", () => ({ agent: { id: "c", name: "Chopin" }, connectors: NO_KEY }));
   gateway.on("PATCH /api/agents/r", () => ({ agent: "r" }));
@@ -102,4 +102,13 @@ test("a row's popover attaches and detaches through the agent's PATCH; a server 
   await click(find("[data-test=strict-go]"));
   assert.deepEqual(gateway.to("PATCH /api/agents/c").map((c) => c.body), [{ connect: ["sentry"], strict: true }]);
   assert.ok(nuxt.refreshed.length > 0);
+});
+
+test("the connectors of the account show even with nothing in mcp.toml, whose empty leads to the page of the agent that writes it", async () => {
+  serve({ ...CATALOGUE, entries: [] });
+  gateway.on("GET /api/agents", () => ({ agents: [], places: [{ scope: "instance", name: "", agents: [{ agent: "k7m2qx", posts: [{ post: "", function: "instance-steward" }], recruit: false }] }] }));
+  const { find } = await mount(Region, props);
+  await settle();
+  assert.equal(find("[data-test=connectors-none] a")!.getAttribute("href"), "/agents/k7m2qx");
+  assert.match(find("[data-test=connectors-seen]")!.textContent!, /Du compte \(1\)/);
 });

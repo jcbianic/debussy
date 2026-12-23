@@ -34,7 +34,7 @@ export function libraryRedirect<Q extends Record<string, unknown>>(params: { nam
 
 export const avatarImage = (a: Pick<AvatarView, "name" | "state">): string =>
   `/api/avatars/${encodeURIComponent(a.name)}${a.state === "pulled" ? "" : "/upstream"}`;
-export const avatarLabel = (name: string): string => (name.split("/").pop() ?? name).replace(/\.[^.]+$/, "");
+export const avatarLabel = (name: string): string => (name.split("/").pop() ?? name).replace(/\.[^.]+$/, "").split(/[-_\s]+/).filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ");
 export const avatarsOffered = (avatars: readonly AvatarView[], source: string): AvatarView[] =>
   avatars.filter((a) => a.state === "offered" && a.source === source);
 
@@ -45,12 +45,10 @@ export const screenPins = (screen: Pick<AgentPreview, "skills_needed">): Record<
   Object.fromEntries((screen.skills_needed ?? []).filter((n) => n.state === "to_pin").map((n) => [n.name, n.version]));
 export const screenBlocked = (screen: Pick<AgentPreview, "commands">): boolean => screen.commands.some((c) => !!c.wrong);
 
-/** Where the face of a persona is served: the avatar its `face` cites (`avatars/<file>`), the instance's once the persona is pulled or its own, its
+/** Where the face of a persona is served: the avatar its face names (`avatar`, as the instance holds it), the instance's once the persona is pulled or its own, its
  * source's while offered; empty when it has no face (an initial is drawn instead). */
-export const personaFace = (p: Pick<PersonaView, "face" | "state">): string => {
-  const file = p.face.replace(/^avatars\//, "");
-  return file && file !== p.face ? `/api/avatars/${encodeURIComponent(file)}${p.state === "offered" ? "/upstream" : ""}` : "";
-};
+export const personaFace = (p: Pick<PersonaView, "avatar" | "state">): string =>
+  (p.avatar ? `/api/avatars/${encodeURIComponent(p.avatar)}${p.state === "offered" ? "/upstream" : ""}` : "");
 export const personasOffered = (personas: readonly PersonaView[], source: string): PersonaView[] =>
   personas.filter((p) => p.state === "offered" && p.source === source);
 

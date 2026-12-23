@@ -83,3 +83,13 @@ test("a skill to plug has a button per source the agent names, which emits plug(
   assert.deepEqual(emitted.plug, [["a/x"]]);
   assert.equal(emitted.pull, undefined);
 });
+
+test("a template an agent already serves shows what separates them, and cannot be pulled", async () => {
+  const gap = ["--- agents/a1.toml", "+++ acme/s", '-model = "opus"', '+model = "sonnet"'];
+  const { find } = await mount(TemplateScreen, { open: true, screen: { ...screen, gap }, error: "", held: "Maurice" });
+  assert.match(find("[data-test=screen-held]")!.textContent!, /sépare Maurice/);
+  assert.match(find("[data-test=screen-gap]")!.textContent!, /model = "sonnet"/);
+  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, true);
+  const same = await mount(TemplateScreen, { open: true, screen: { ...screen, gap: [] }, error: "", held: "Maurice" });
+  assert.match(same.find("[data-test=screen-held]")!.textContent!, /Maurice est identique/);
+});

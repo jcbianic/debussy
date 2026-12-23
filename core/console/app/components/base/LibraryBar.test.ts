@@ -24,7 +24,7 @@ test("the band to find is apart from the tabs, and none while the bar is given n
 
 test("the selector offers every source, each with what the shelves hold from it, after the choice of all; the one chosen is selected", async () => {
   const { find, findAll } = await mount(LibraryBar, { tabs, sources, source: "acme/t" });
-  assert.deepEqual(findAll("option").map((o) => [o.getAttribute("value"), o.textContent]), [["", "Toutes les sources"], ["acme/s", "acme/s (4)"], ["acme/t", "acme/t (1)"]]);
+  assert.deepEqual(findAll("option").map((o) => [o.getAttribute("value"), o.textContent]), [["", "Toutes les sources"], ["acme/s", "acme/s · 4 éléments"], ["acme/t", "acme/t · 1 élément"]]);
   assert.equal(choice(find).value, "acme/t");
   assert.equal(choice(find).getAttribute("aria-label"), "Source");
 });

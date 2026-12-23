@@ -416,9 +416,9 @@
       "upgradeThese": "Update this one | Update these {n}",
       "updatesAvatars": "Avatars changed in their source: compare the two images, then replace yours or keep it.",
       "seeChange": "See the change",
-      "upToDate": "Everything is up to date. “Check” reads the sources again.",
+      "upToDate": "Everything is up to date.",
       "updatesPersonas": "Personas changed in their source: replace your file or keep it. The cast does not move.",
-      "metaSkills": "{n} skill of the instance or pulled | {n} skills of the instance or pulled"
+      "inUse": "{n} in use"
     },
     "library": {
       "skills": "{n} skill | {n} skills",
@@ -536,7 +536,9 @@
       "offered": "To pull",
       "moved": "the source moved",
       "open": "See and pull",
-      "none": "No agent: plug a source that offers some."
+      "none": "No agent: plug a source that offers some.",
+      "held": "Already in the instance:",
+      "compare": "Compare"
     },
     "templateScreen": {
       "title": "Pull the agent {word}",
@@ -560,7 +562,9 @@
       "file": "The whole file: this is what will be written",
       "none": "none",
       "blocked": "A command cited does not exist in this CLI: nothing can be pulled.",
-      "pull": "Pull the agent"
+      "pull": "Pull the agent",
+      "gap": "What separates {name} from this template",
+      "same": "{name} is the same as this template."
     },
     "libraryPlug": {
       "read": "Read the source",
@@ -610,7 +614,7 @@
         "sourceClaudeAi": "claude.ai",
         "sourceAccount": "account",
         "reading": "Reading the connectors…",
-        "none": "No server defined. mcp.toml is edited by hand or by the Instance Steward.",
+        "none": "No server defined.",
         "noMatch": "No connector matches this search.",
         "unreadable": "mcp.toml defines nothing: {why}",
         "counts": "{servers} servers · {agents} agents · {fix} to fix",
@@ -618,7 +622,7 @@
         "absentPill": "variable missing | variables missing",
         "defined": "mcp.toml",
         "notDefined": "missing from mcp.toml",
-        "seenNote": "account connectors nobody defines or names: those a run called, or saw failing",
+        "seenNote": "those the agents with no restriction receive, and the instance does not define",
         "seenFailed": "failed",
         "colServer": "Server",
         "colState": "State",
@@ -629,7 +633,10 @@
         "agentsOf": "{n} agent | {n} agents",
         "localWhy": "set in .env.local",
         "connect": "Log in",
-        "seen": "Seen in runs"
+        "ask": "Ask the Instance Steward for one.",
+        "account": "From the account ({n})",
+        "tabDefined": "{n} defined | {n} defined",
+        "tabAccount": "{n} from the account"
       },
       "account": "account",
       "next": "next mission",
@@ -681,7 +688,7 @@
         "lastRun": "last run {when}",
         "noRun": "no run",
         "definition": "Definition",
-        "note": "mcp.toml · edited by hand or by the Instance Steward.",
+        "note": "It is defined by a file of the instance.",
         "byAgent": "By agent",
         "colAgent": "Agent",
         "colMode": "Mode",

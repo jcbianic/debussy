@@ -4,7 +4,6 @@ import type { AgentListing } from "../../utils/assignments";
 
 const props = defineProps<{ ids: string[]; listing: AgentListing | null | undefined; skill?: string; tab?: "skills" | "connectors" }>();
 const { t } = useI18n();
-const FACES = 3;
 const holders = computed(() => skillHolders(props.ids, props.listing));
 const connectors = computed(() => props.tab === "connectors");
 </script>
@@ -13,8 +12,7 @@ const connectors = computed(() => props.tab === "connectors");
   <span v-if="!holders.length" class="skill-holders skill-holders--none" data-test="holders-none">{{ connectors ? t("agent.connector.catalogue.noAgent") : t("agent.skill.holdersNone") }}</span>
   <UPopover v-else :content="{ side: 'bottom', align: 'start' }" :ui="{ content: 'holders-sheet' }">
     <button type="button" class="skill-holders" :aria-label="connectors ? t('agent.connector.catalogue.agentsOf', holders.length) : t('agent.skill.holders', holders.length)" data-test="holders-trigger">
-      <BasePersonaFace v-for="h in holders.slice(0, FACES)" :key="h.id" :persona="h.persona" size="s" />
-      <span v-if="holders.length > FACES" class="num" data-test="holders-more">+{{ holders.length - FACES }}</span>
+      {{ t("agent.library.agents", { n: holders.length }) }}
     </button>
     <template #content>
       <div class="holders-pop" data-test="holders-pop">

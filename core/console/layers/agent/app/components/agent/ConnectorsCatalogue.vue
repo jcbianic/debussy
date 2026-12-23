@@ -32,9 +32,9 @@ const COLUMNS = computed(() => [t("agent.connector.catalogue.colServer"), t("age
         </AgentConnectorRow>
       </ul>
     </BaseFold>
-    <BaseEmpty v-else-if="!whole.entries.length && !whole.seen.length && !whole.unreadable" data-test="connectors-none">{{ t("agent.connector.catalogue.none") }}</BaseEmpty>
-    <BaseFold v-if="catalogue.seen.length" name="mcp-section" class="skills-fold" :title="t('agent.connector.catalogue.seen')" icon="i-lucide-cloud" data-test="connectors-seen">
-      <template #meta><span>{{ catalogue.seen.length }}</span><span>{{ t("agent.connector.catalogue.seenNote") }}</span></template>
+    <BaseEmpty v-else-if="!whole.entries.length && !whole.unreadable" data-test="connectors-none">{{ t("agent.connector.catalogue.none") }} <AgentConnectorAsk :listing="listing" /></BaseEmpty>
+    <BaseFold v-if="catalogue.seen.length" name="mcp-section" class="skills-fold" :title="t('agent.connector.catalogue.account', { n: catalogue.seen.length })" icon="i-lucide-cloud" data-test="connectors-seen">
+      <template #meta><span>{{ t("agent.connector.catalogue.seenNote") }}</span></template>
       <ul class="skills-list skills-list--rows" role="list">
         <li v-for="s in catalogue.seen" :id="`mcp-${s.server}`" :key="s.server" class="skills-row skills-row--cols connector-row" data-test="connector-seen" :data-server="s.server">
           <div class="skills-row__main"><span class="agent-skill-name mono">{{ s.server }}</span> <BasePill outline data-test="connector-source">{{ connectorSource(s.source, tongue) }}</BasePill></div>

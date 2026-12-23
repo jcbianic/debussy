@@ -69,7 +69,15 @@ export const connectorMatch = (e: Pick<ConnectorEntry, "server" | "uses" | "vari
 
 export const seenMatch = (s: Pick<ConnectorSeen, "server" | "source">, filter: LibraryFilter): boolean => libraryFits({ ...filter, source: "" }, "", s.server, s.source);
 
-export const connectorsTally = (c: Pick<ConnectorCatalogue, "entries">, q = ""): Tally => tallyBy(c.entries.filter((e) => connectorMatch(e, { source: "", q })), () => "");
+export const connectorsTally = (c: Pick<ConnectorCatalogue, "entries" | "seen">, q = ""): Tally =>
+  tallyBy([...c.entries.filter((e) => connectorMatch(e, { source: "", q })), ...c.seen.filter((s) => seenMatch(s, { source: "", q }))], () => "");
+
+/** What the Library's tab says of the connectors: those `mcp.toml` holds and those the account gives, under the term. */
+export const connectorsSaid = (c: Pick<ConnectorCatalogue, "entries" | "seen">, { t }: Tongue, q = ""): string => {
+  const filter = { source: "", q };
+  const n = { defined: c.entries.filter((e) => connectorMatch(e, filter)).length, account: c.seen.filter((s) => seenMatch(s, filter)).length };
+  return n.account ? `${t("agent.connector.catalogue.tabDefined", { n: n.defined })} · ${t("agent.connector.catalogue.tabAccount", { n: n.account })}` : String(n.defined);
+};
 
 export const connectorPath = (name: string) => `/library/connectors/${encodeURIComponent(name)}`;
 

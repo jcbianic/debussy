@@ -2,18 +2,19 @@
 // pulling the avatar is another act, never a consequence
 import type { AgentPreview } from "../../utils/library";
 
-const props = defineProps<{ screen: AgentPreview | null; busy?: boolean; error?: string; pulled?: string }>();
+const props = defineProps<{ screen: AgentPreview | null; busy?: boolean; error?: string; pulled?: string; held?: string }>();
 const open = defineModel<boolean>("open", { default: false });
 defineEmits<{ pull: []; avatar: [name: string]; plug: [source: string] }>();
 const { t } = useI18n();
 const blocked = computed(() => !props.screen || screenBlocked(props.screen));
+const held = computed(() => !!props.held);
 const done = computed(() => !!props.pulled);
 const list = (items: readonly string[]) => (items.length ? items.join(", ") : t("agent.templateScreen.none"));
 </script>
 
 <template>
   <BaseFormDialog v-if="screen" v-model:open="open" :title="t('agent.templateScreen.title', { word: screen.word })" :submit="t('agent.templateScreen.pull')"
-                  :busy="busy" :error="error" :ready="!blocked && !done" @submit="$emit('pull')">
+                  :busy="busy" :error="error" :ready="!blocked && !done && !held" @submit="$emit('pull')">
     <div class="template-screen" data-test="template-screen">
       <p class="agent-title">{{ t("agent.templateScreen.from", { word: screen.word, source: screen.source, version: screen.version }) }}</p>
       <dl class="template-screen__grants">
@@ -62,6 +63,10 @@ const list = (items: readonly string[]) => (items.length ? items.join(", ") : t(
         <NuxtLink :to="`/agents/${pulled}?persona=pick`" class="agent-link" data-test="screen-associate">{{ t("agent.persona.associate") }}</NuxtLink>
       </p>
       <UAlert v-if="blocked" color="error" variant="subtle" :title="t('agent.templateScreen.blocked')" data-test="screen-blocked" />
+      <template v-if="held">
+        <p class="agent-title" data-test="screen-held">{{ screen.gap?.length ? t("agent.templateScreen.gap", { name: props.held! }) : t("agent.templateScreen.same", { name: props.held! }) }}</p>
+        <BaseDiff v-if="screen.gap?.length" :lines="screen.gap" data-test="screen-gap" />
+      </template>
       <p class="agent-title">{{ t("agent.templateScreen.file") }}</p>
       <pre class="template-screen__text mono" data-test="screen-text">{{ screen.text }}</pre>
     </div>

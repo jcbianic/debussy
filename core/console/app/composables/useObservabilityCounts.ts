@@ -2,7 +2,7 @@ import type { InjectionKey } from "vue";
 import { countsByLabel } from "../utils/observability";
 
 export type TabMark = { count?: number; mark: string };
-export type TabCount = number | TabMark | null | undefined;
+export type TabCount = number | string | TabMark | null | undefined;
 type Counts = Readonly<Record<string, MaybeRefOrGetter<TabCount>>>;
 const COUNTS: InjectionKey<Counts> = Symbol("observability-counts");
 

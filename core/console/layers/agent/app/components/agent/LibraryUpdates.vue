@@ -4,7 +4,7 @@ import type { AgentListing, PersonaView } from "../../utils/assignments";
 import type { AvatarView } from "../../utils/library";
 
 const props = defineProps<{ skills: LibrarySkill[]; avatars: AvatarView[]; personas?: PersonaView[]; agents?: AgentListing | null; busy?: boolean }>();
-defineEmits<{ upgrade: [names: string[]]; replace: [name: string]; keep: [name: string]; replacePersona: [word: string]; keepPersona: [word: string] }>();
+defineEmits<{ upgrade: [names: string[]]; replace: [name: string]; keep: [name: string]; replacePersona: [word: string]; keepPersona: [word: string]; check: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 </script>
@@ -53,6 +53,6 @@ const tongue = useTongue();
         </li>
       </ul>
     </BaseFold>
-    <BaseEmpty v-if="!skills.length && !avatars.length && !personas?.length">{{ t("agent.libraryPage.upToDate") }}</BaseEmpty>
+    <BaseEmpty v-if="!skills.length && !avatars.length && !personas?.length" data-test="updates-none">{{ t("agent.libraryPage.upToDate") }} <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('agent.libraryPage.check')" :title="t('agent.libraryPage.checkHint')" :loading="busy" data-test="updates-check" @click="$emit('check')" /></BaseEmpty>
   </section>
 </template>

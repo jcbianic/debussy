@@ -6,17 +6,16 @@ import SkillHolders from "./SkillHolders.vue";
 
 const listing = { agents: ["a", "b", "c", "d", "e"].map((id) => ({ id, name: `Agent ${id}`, shown: `Agent ${id}`, title: id === "a" ? "Titre a" : "", description: "", department: `Dept ${id}`, face: id === "a" ? "a.png" : "" })) } as unknown as AgentListing;
 
-test("five agents give three faces and +2, and a trigger named for them", async () => {
+test("the agents are counted in words, on a trigger named for them, with no face", async () => {
   const { find, findAll } = await mount(SkillHolders, { ids: ["a", "b", "c", "d", "e"], listing, skill: "tdd" });
-  assert.equal(findAll("[data-test=holders-trigger] .persona__face").length, 3);
-  assert.match(find("[data-test=holders-more]")!.textContent!, /\+2/);
+  assert.equal(find("[data-test=holders-trigger]")!.textContent!.trim(), "5 agents");
+  assert.equal(findAll("[data-test=holders-trigger] .persona__face, [data-test=holders-trigger] .persona__initial").length, 0);
+  assert.equal((await mount(SkillHolders, { ids: ["a"], listing, skill: "tdd" })).find("[data-test=holders-trigger]")!.textContent!.trim(), "1 agent");
   assert.match(find("[data-test=holders-trigger]")!.getAttribute("aria-label")!, /installé sur 5 agents/);
-  assert.equal(find("[data-test=holders-trigger] .persona__initial") === null, false);
 });
 
-test("fewer than four agents show no +N; the list names each agent, its department, and leads to its Skills tab", async () => {
-  const { find, findAll } = await mount(SkillHolders, { ids: ["b", "a"], listing, skill: "tdd" });
-  assert.equal(find("[data-test=holders-more]"), null);
+test("the list names each agent, its department, and leads to its Skills tab", async () => {
+  const { findAll } = await mount(SkillHolders, { ids: ["b", "a"], listing, skill: "tdd" });
   const links = findAll("[data-test=holders-agent]");
   assert.deepEqual(links.map((l) => l.getAttribute("href")), ["/agents/a?view=skills", "/agents/b?view=skills"]);
   assert.match(links[0]!.textContent!, /Agent a[\s\S]*Titre a/);

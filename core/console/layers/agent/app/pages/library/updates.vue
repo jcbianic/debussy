@@ -20,7 +20,7 @@ useHead({ title: () => t("agent.libraryPage.viewUpdates") });
     <BaseNotice v-if="skills.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
     <BaseLibraryEmpty v-if="moved && bar.filtered.value && !moved.skills.length && !moved.avatars.length && !moved.personas.length" v-bind="bar.empty.value" v-on="bar.on" />
     <AgentLibraryUpdates v-else-if="moved" :skills="moved.skills" :avatars="moved.avatars" :personas="moved.personas" :agents="skills.agents.value" :busy="skills.busy.value"
-                          @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" @replace-persona="skills.replacePersona" @keep-persona="skills.keepPersona" />
+                          @check="skills.check" @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" @replace-persona="skills.replacePersona" @keep-persona="skills.keepPersona" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>
 </template>

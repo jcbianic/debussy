@@ -416,9 +416,9 @@
       "upgradeThese": "Mettre à jour ceux-ci | Mettre à jour ces {n}",
       "updatesAvatars": "Avatars changés dans leur source : comparez les deux images, puis remplacez la vôtre ou gardez-la.",
       "seeChange": "Voir le changement",
-      "upToDate": "Tout est à jour. « Vérifier » relit les sources.",
+      "upToDate": "Tout est à jour.",
       "updatesPersonas": "Personas changées dans leur source : remplacez votre fichier ou gardez-le. La distribution ne bouge pas.",
-      "metaSkills": "{n} skill de l'instance ou tiré | {n} skills de l'instance ou tirés"
+      "inUse": "{n} en service"
     },
     "library": {
       "skills": "{n} skill | {n} skills",
@@ -536,7 +536,9 @@
       "offered": "À tirer",
       "moved": "la source a bougé",
       "open": "Voir et tirer",
-      "none": "Aucun agent : branchez une source qui en offre."
+      "none": "Aucun agent : branchez une source qui en offre.",
+      "held": "Déjà dans l'instance :",
+      "compare": "Comparer"
     },
     "templateScreen": {
       "title": "Tirer l'agent {word}",
@@ -560,7 +562,9 @@
       "file": "Le fichier, en entier : c'est ce qui sera écrit",
       "none": "aucun",
       "blocked": "Une commande citée n'existe pas dans cette CLI : rien ne peut être tiré.",
-      "pull": "Tirer l'agent"
+      "pull": "Tirer l'agent",
+      "gap": "Ce qui sépare {name} de ce modèle",
+      "same": "{name} est identique à ce modèle."
     },
     "libraryPlug": {
       "read": "Lire la source",
@@ -610,7 +614,7 @@
         "sourceClaudeAi": "claude.ai",
         "sourceAccount": "compte",
         "reading": "Lecture des connecteurs…",
-        "none": "Aucun serveur défini. mcp.toml se modifie à la main ou par l'Instance Steward.",
+        "none": "Aucun serveur défini.",
         "noMatch": "Aucun connecteur ne répond à cette recherche.",
         "unreadable": "mcp.toml ne définit rien : {why}",
         "counts": "{servers} serveurs · {agents} agents · {fix} à régler",
@@ -618,7 +622,7 @@
         "absentPill": "variable absente | variables absentes",
         "defined": "mcp.toml",
         "notDefined": "absent de mcp.toml",
-        "seenNote": "connecteurs du compte que personne ne définit ni ne nomme : ceux qu'un run a appelés, ou qu'il a vus en échec",
+        "seenNote": "ceux que les agents sans restriction reçoivent, et que l'instance ne définit pas",
         "seenFailed": "en échec",
         "colServer": "Serveur",
         "colState": "État",
@@ -629,7 +633,10 @@
         "agentsOf": "{n} agent | {n} agents",
         "localWhy": "se règle dans .env.local",
         "connect": "Se connecter",
-        "seen": "Vus dans les runs"
+        "ask": "Demandez-en un à l'Instance Steward.",
+        "account": "Du compte ({n})",
+        "tabDefined": "{n} défini | {n} définis",
+        "tabAccount": "{n} du compte"
       },
       "account": "compte",
       "next": "prochaine mission",
@@ -681,7 +688,7 @@
         "lastRun": "dernier run {when}",
         "noRun": "aucun run",
         "definition": "Définition",
-        "note": "mcp.toml · se modifie à la main ou par l'Instance Steward.",
+        "note": "Il est défini par un fichier de l'instance.",
         "byAgent": "Par agent",
         "colAgent": "Agent",
         "colMode": "Mode",

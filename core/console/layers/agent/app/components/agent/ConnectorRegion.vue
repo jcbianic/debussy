@@ -45,7 +45,7 @@ const calls = computed(() => (entry.value && (entry.value.ok || entry.value.ko) 
           </template>
         </section>
         <aside v-if="entry!.defined" class="skill-page__agents">
-          <AgentConnectorDefinition :command="view.page.value.command" :args="view.page.value.args" :variables="entry!.variables" :url="view.page.value.url" :transport="view.page.value.transport" :headers="view.page.value.headers" />
+          <AgentConnectorDefinition :command="view.page.value.command" :args="view.page.value.args" :variables="entry!.variables" :url="view.page.value.url" :transport="view.page.value.transport" :headers="view.page.value.headers" :listing="view.agents.value" />
         </aside>
       </div>
     </template>
