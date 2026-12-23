@@ -1,9 +1,10 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { createSSRApp, h, nextTick, ref } from "vue";
+import { createSSRApp, h, ref } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { i18n } from "../../../test/i18n.ts";
 import { mount } from "../../../test/mount.ts";
+import { allNear } from "../../utils/near.ts";
 import { TILE_FOLLOW, type PlacedCard } from "../../utils/tile.ts";
 import NearTile from "./NearTile.vue";
 
@@ -79,13 +80,11 @@ test("the keyboard's focus stays on the title when its tile is drawn whole", asy
   m.unmount();
 });
 
-test("a « Suit 12 » that lights a tile draws every one whole first: none grows while the page scrolls to it", async (t) => {
+test("all are asked whole at once, before the page scrolls by itself to one of them", async (t) => {
   watching(t);
-  const lit = ref(0);
-  const m = await mount(NearTile, props(50, { placed: { ...placed, card: { ...placed.card, id: 99 } } }), undefined, [[TILE_FOLLOW, { to: () => "", shown: () => true, spot: async () => {}, lit }]]);
+  const m = await mount(NearTile, props(50));
   assert.equal(whole(m), false);
-  lit.value = 12;
-  await m.set({});
+  await allNear();
   assert.ok(whole(m));
   m.unmount();
 });
@@ -103,7 +102,7 @@ test("lit before the browser took it over, a tile takes the title the server dre
   const said: unknown[] = [], warn = console.warn, error = console.error;
   console.warn = console.error = (...a: unknown[]) => { said.push(a[0]); };
   const app = page(99);
-  try { app.mount(el); await nextTick(); } finally { console.warn = warn; console.error = error; }
+  try { app.mount(el); await allNear(); } finally { console.warn = warn; console.error = error; }
   assert.deepEqual(said.filter((x) => String(x).includes("ydration")), []);
   assert.ok(el.querySelector(".cardtile__foot"), "the page is about to scroll: it is whole");
   app.unmount();

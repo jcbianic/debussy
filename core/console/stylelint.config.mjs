@@ -36,14 +36,22 @@ export default {
     }],
     // No `:has()` whose subject's every child or descendant is styled (`.a:has(.b) > *`): with it, Chrome restyles the whole page on any
     // text the console changes (a tile's « depuis 12 min »), 4 000 elements and 20 ms every second on a board of 80 cards. Put an
-    // attribute on the subject instead (`.a[data-b] > *`).
+    // attribute on the subject instead (`.a[data-b] > *`). The same of any element `:has()` leads to that has no class, id nor attribute of its own
+    // (`> :not(.c)`, ` span`): Chrome keeps one list of what all the `:has()` may touch, so one such rule restyles every page's every such element.
+    // Nor one on the shell or on a page that styles what they hold (`.page:has(.b) .c`): what comes or goes in a page, a count, an icon, restyles
+    // far more than itself. The page says what it holds (`<AppPage data-fit="card">`), its stylesheet reads that.
     // No `::highlight()` of no ancestor, or of one every element has (`html`, `body`, `:root`): every element of every page is matched
     // against it at every restyle (four of them made a whole restyle of /boards twice as slow). Scope it to the block that paints the
     // highlight (`.source ::highlight(…)`).
-    "selector-disallowed-list": [["/:has\\(.*\\)[^,]*[\\s>+~]\\*/", "/(^|,)\\s*((html|body|:root)\\s*[\\s>]\\s*)?\\*?::highlight\\(/"], {
+    "selector-disallowed-list": [[
+      "/:has\\(.*\\)[^,]*[\\s>+~]\\*/",
+      "/:has\\(.*\\)[^,()]*[\\s>+~](:not\\(|[a-z][a-z0-9]*(:[^\\s>+~,]*)?\\s*(,|$))/",
+      "/\\.(shell|page)(\\[[^\\]]*\\])*:has\\(.*\\)\\s+[^\\s,]/",
+      "/(^|,)\\s*((html|body|:root)\\s*[\\s>]\\s*)?\\*?::highlight\\(/",
+    ], {
       message: (selector) => (/::highlight\(/.test(selector)
         ? "no `::highlight()` of no ancestor (nor under html, body, :root): every element is matched against it at every restyle; scope it to the block that paints it (`.source ::highlight(…)`)"
-        : "no `:has(…) > *`: Chrome restyles the whole page on every change of text; put an attribute on the subject (`.a[data-b] > *`)"),
+        : "no `:has(…) > *`, nor `> :not(…)`, nor a bare tag, nor `.page:has(…) .part`: Chrome restyles far more than what changed; name what is styled by its class, or put an attribute on the subject (`.a[data-b] > *`)"),
     }],
   },
   overrides: [

@@ -9,7 +9,6 @@ const props = withDefaults(defineProps<{ placed: PlacedCard; to: string; folded:
 const rest = useAttrs() as unknown as Omit<InstanceType<typeof CardTile>["$props"], "placed" | "to" | "folded">;
 const root = ref<HTMLElement>();
 const near = ref(props.rank < TILES_AT_ONCE[props.folded ? "folded" : "open"]);
-const follow = inject(TILE_FOLLOW, undefined);
 let wait: (() => void) | undefined;
 function draw() {
   const focused = !!root.value?.contains(document.activeElement);
@@ -20,18 +19,11 @@ let at: Element | null = null;   // the tile's element, whichever is drawn: its 
 const whole = (tile: unknown) => { at = (tile as { $el?: Element } | null)?.$el ?? null; };
 onMounted(() => { if (root.value) wait = whenNear(root.value, draw); });
 onBeforeUnmount(() => wait?.());
-// A « Suit 12 » scrolls to the card it lights: every tile is whole first, or those it passes would grow on its way and push it off the screen.
-// Hydrated after its page (utils/later.ts), a card may be lit already: it takes the server's HTML first, then draws.
-const hydrating = !!getCurrentInstance()?.vnode.el;
-const drawLit = () => { if (follow?.lit.value) draw(); };
-if (!hydrating) drawLit();
-onMounted(drawLit);
-watch(() => !!follow?.lit.value, drawLit);
 </script>
 
 <template>
   <BaseCardTile v-if="near" :ref="whole" v-bind="rest" :placed="placed" :to="to" :folded="folded"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseCardTile>
   <article v-else ref="root" class="cardtile" data-far :data-activity="placed.activity.word" :data-provisional="placed.title_provisional || undefined" :data-folded="folded || undefined" data-test="board-card">
-    <NuxtLink :to="to" :prefetch="false" class="cardtile__title">{{ placed.card.title }}</NuxtLink>
+    <a :href="to" class="cardtile__title">{{ placed.card.title }}</a>
   </article>
 </template>

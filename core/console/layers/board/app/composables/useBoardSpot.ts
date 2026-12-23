@@ -21,6 +21,7 @@ export function useBoardSpot(to: TileFollow["to"], drawn: () => Drawn, lanes: ()
     const lane = strays.value.has(id) ? undefined : laneOf(id);
     if (lane?.folded) unfold(lane.lot);
     await nextTick();   // the lane's tiles are drawn, and a card lit already is put out first
+    await allNear();   // every tile is whole before the page scrolls: those it passes would grow on its way and push the card off the screen
     lit.value = id;
     out = setTimeout(() => { lit.value = 0; }, LIT_MS);
   };

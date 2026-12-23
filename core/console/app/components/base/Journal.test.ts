@@ -240,3 +240,10 @@ test("the journal rests: a tick of the page's clock within the day draws nothing
   await nextTick();
   assert.deepEqual([Object.keys(updates()), findAll("[data-test=journal-day] h3").map((h) => h.textContent)], [["Journal"], ["Hier", "dimanche 8 novembre"]]);
 });
+
+test("without a line yet, a journal says it is being read, and that it is empty only once it is", async () => {
+  const { find, set } = await mount(Journal, { lines: [], clock: () => NOW, scope: "card:42", busy: true });
+  assert.match(find("[data-test=journal]")!.textContent!, /Lecture du journal…/);
+  await set({ busy: false });
+  assert.doesNotMatch(find("[data-test=journal]")!.textContent!, /Lecture du journal…/);
+});

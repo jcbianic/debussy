@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { breathing, changed, changing, keepSame, ledgerFeed, renderMark, sharedTimers, whileShown, type Clock, type Page } from "./polling.ts";
+import { breathing, changed, changing, keepSame, ledgerFeed, renderMark, sharedTimers, streaming, whileShown, type Stream, type Clock, type Page } from "./polling.ts";
 
 function fake() {
   const started: number[] = [];
@@ -402,4 +402,35 @@ test("a timer runs at the shortest of its readers' periods, and says once more w
   assert.deepEqual([started, said], [[10_000, 2000, 10_000], ["slow"]]);
   timers.give("k"); timers.give("k");
   assert.deepEqual([stopped, timers.count()], [[1, 2, 3], 0]);
+});
+
+test("a hidden tab gives the ledger's stream back, a connection of the six its browser has for the host; shown again, it opens it, and a mark that moved meanwhile wakes the reads", () => {
+  const feed = ledgerFeed();
+  const { page: p, set } = page();
+  const opened: (Stream & { closed: boolean })[] = [];
+  let woken = 0;
+  feed.hear(() => { woken += 1; });
+  const open = streaming(feed, () => {
+    const s = { readyState: 1, onmessage: null, onerror: null, closed: false, close() { this.closed = true; } } as Stream & { closed: boolean };
+    opened.push(s);
+    return s;
+  }, () => true, p);
+  const says = (mark: string) => opened.at(-1)!.onmessage!({ data: mark } as MessageEvent<string>);
+  open();
+  open();
+  assert.equal(opened.length, 1, "asked twice, opened once");
+  says("a");
+  set(true);
+  assert.equal(opened[0]!.closed, true);
+  open();
+  assert.equal(opened.length, 1, "a page followed while hidden opens none");
+  set(false);
+  assert.equal(opened.length, 2);
+  assert.equal(feed.live, false, "until the new stream speaks, the reads go on their period");
+  says("a");
+  assert.equal(woken, 1, "nothing moved: nothing is read");
+  set(true);
+  set(false);
+  says("b");
+  assert.equal(woken, 2);
 });

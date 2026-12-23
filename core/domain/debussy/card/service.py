@@ -3421,8 +3421,8 @@ class _Reader:
         the window (`moved`, the digest's) or is not archived (it may wait now). An archived card's waits end when it was archived."""
         c, at = self._cards, self._cards._clock()
         with c._lock:
-            live = {d.owner(x.id) for x in c._store.listed(archived=False)}
-            wanted = set(moved) | (live if isinstance(owners, Every) else live & set(owners))
+            asked = None if isinstance(owners, Every) else [int(o.removeprefix("card:")) for o in owners]
+            wanted = set(moved) | {d.owner(x.id) for x in c._store.listed(archived=False, ids=asked)}
             cards = c._store.cards(int(o.removeprefix("card:")) for o in sorted(wanted))
             owners = [d.owner(n) for n in cards]
             journals, deposits = c._journals.of_each(owners), c._artifacts.of_each(owners)

@@ -35,7 +35,7 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
       <slot name="filters" />
       <UButton v-if="folded.length" size="sm" color="neutral" variant="ghost" :icon="allOpen ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'" :label="allOpen ? t('shell.journal.foldAll') : t('shell.journal.unfoldAll')" @click="toggleAll" />
     </div>
-    <BaseEmpty v-if="!lines.length">{{ who === "director" ? t('shell.journal.emptyDirector') : (empty ?? t('shell.journal.empty')) }}</BaseEmpty>
+    <BaseEmpty v-if="!lines.length">{{ busy ? t('shell.journal.reading') : who === "director" ? t('shell.journal.emptyDirector') : (empty ?? t('shell.journal.empty')) }}</BaseEmpty>
     <section v-for="d in days" :key="d.day" class="journal__day" data-test="journal-day" :data-day="d.day">
       <header class="journal__dayhead">
         <h3>{{ d.label }}</h3>

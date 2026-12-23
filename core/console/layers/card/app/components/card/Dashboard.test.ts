@@ -863,12 +863,12 @@ test("523:C1 css: the rail's column is at most 240 px, and no rule in focus chan
 
 test("459 css: the artifact page's rail rests on the page's foot padding, so the document does not scroll past the window", () => {
   const artifact = readFileSync(new URL("../../../../../app/assets/css/components/card-artifact.css", import.meta.url), "utf8");
-  assert.match(artifact, /\.page:has\(\.card-artifact\) \.page__rail \{ margin-bottom: calc\(-1 \* var\(--sk-fab-clear\)\); \}/);
+  assert.match(artifact, /\.page\[data-fit="artifact"\] \.page__rail \{ margin-bottom: calc\(-1 \* var\(--sk-fab-clear\)\); \}/);
 });
 
 test("459 css: from 700 px tall the artifact page is the window's height and its panel scrolls inside, so the document never scrolls", () => {
   const artifact = readFileSync(new URL("../../../../../app/assets/css/components/card-artifact.css", import.meta.url), "utf8");
-  assert.match(artifact, /@media \(min-height: 700px\) \{ \.page:has\(\.card-artifact\) \{ height: calc\(100dvh - var\(--sk-bar-h\)\); \} \.page__main > \.card-artifact \{ overflow-y: auto; \} \}/);
+  assert.match(artifact, /@media \(min-height: 700px\) \{ \.page\[data-fit="artifact"\] \{ height: calc\(100dvh - var\(--sk-bar-h\)\); \} \.page__main > \.card-artifact \{ overflow-y: auto; \} \}/);
 });
 
 test("500:C1 the tab of a server draws the page's slot with its type and label, under the row of versions, without a head that counts files", async () => {

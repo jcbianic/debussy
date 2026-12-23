@@ -9,7 +9,6 @@
 .card-brief { color: var(--sk-ink2); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .card-brief .clamp__box { max-height: 6.2em; }
 
-html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-course ul { position: relative; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 0 0 4px; list-style: none; }
 .card-course ul::before { content: ""; position: absolute; top: 12px; bottom: 12px; left: 15px; width: 2px; background: var(--sk-line); }
 .card-course li { position: relative; }
@@ -219,9 +218,9 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 
 /* A filled panel (`data-fill`, every tab) is one panel the page does not scroll (the window's height less the bar): the talk, and what the stage shows (`data-talk` keeps what is the thread's alone). The header and the brief keep their height, the panel takes what is left and its one body alone scrolls (the thread, or the stage's files), the foot at its bottom; the course, in its column, scrolls by itself, and so do the tree and an empty panel. */
 @media (min-height: 700px) {
-  .page:has(.card-split[data-fill]) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 16px; }
-  .page:has(.card-split[data-fill]) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
-  .page:has(.card-split[data-fill]) .page-head { flex: none; }
+  .page[data-fit]:is([data-fit="card"], [data-fit="talk"]) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 16px; }
+  .page[data-fit]:is([data-fit="card"], [data-fit="talk"]) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
+  .page[data-fit]:is([data-fit="card"], [data-fit="talk"]) .page-head { flex: none; }
   .page__main > .card-dash[data-fill] { flex: 1; min-height: 0; }
   .card-dash[data-fill] > * { flex: none; }
   .card-dash > .card-split[data-fill] { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
@@ -247,7 +246,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   @media (max-width: 900px) {
     .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); }
     .card-split[data-fill]:not([data-talk]) .card-main > .card-panel { flex: none; overflow-y: visible; }
-    .page:has(.card-split[data-fill]:not([data-talk])) { height: auto; grid-template-rows: none; padding-bottom: 12px; }
+    .page[data-fit][data-fit="card"] { height: auto; grid-template-rows: none; padding-bottom: 12px; }
     .card-dash > .card-split[data-fill]:not([data-talk]) { flex: none; align-items: start; grid-template-rows: none; }
     .card-split[data-fill]:not([data-talk]) .card-panel { overflow-y: visible; }
     .card-split[data-fill]:not([data-talk]) .card-panel .journal { --sk-journal-top: var(--sk-dock-compact); }
@@ -361,15 +360,15 @@ html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 /* One surface under a formatted markdown (card 627): the frame takes the reading ground and its sheet (`.card-sheet`) is transparent; what is no sheet keeps the sheet's margin. */
 .card-doc--md.md--page.card-sheet { padding: 24px 28px 28px; background: none; }
 .card-version-stage:has(.card-sheet) { padding: 0; background: var(--sk-float); overflow: clip; }
-.card-version-stage:has(.card-sheet) > :not(.card-version__files) { margin: 12px 28px 0; }
+.card-version-stage:has(.card-sheet) > .clamp { margin: 12px 28px 0; }
 .card-version__files:has(.card-sheet) > .card-file:not(:has(.card-sheet)) { padding: 12px 28px; }
 .card-version__files:has(.card-sheet) > .card-file + .card-file { border-top: 1px solid var(--sk-line); }
-.card-file:has(.card-sheet) > figcaption { padding: 12px 28px 0; }
+.card-file > figcaption:has(+ .card-sheet) { padding: 12px 28px 0; }
 .card-artifact:has(.card-sheet) { margin-top: 12px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-float); }
-.card-artifact:has(.card-sheet) > :not(.card-sheet) { margin: 12px 28px 0; }
+.card-artifact:has(.card-sheet) > :is(.card-recipe, .card-artifact__tools, .clamp, .card-whole) { margin: 12px 28px 0; }
 @media (max-width: 640px) {
   .source[data-view="formatted"].card-sheet, .card-doc--md.md--page.card-sheet { padding: 18px 18px 24px 22px; }
-  .card-version-stage:has(.card-sheet) > :not(.card-version__files), .card-artifact:has(.card-sheet) > :not(.card-sheet) { margin-inline: 22px 18px; }
+  .card-version-stage:has(.card-sheet) > .clamp, .card-artifact:has(.card-sheet) > :is(.card-recipe, .card-artifact__tools, .clamp, .card-whole) { margin-inline: 22px 18px; }
 }
 @media (min-height: 700px) and (min-width: 901px) {
   .card-split[data-fill] .card-panel > .card-versions { flex: 1; min-height: 0; }

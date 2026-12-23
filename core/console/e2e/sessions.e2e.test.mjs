@@ -1371,7 +1371,7 @@ test("the palette, the style and the mode are chosen at the foot of the sidebar,
   assert.equal(await dataset("palette"), "contraste");
   assert.equal(await dataset("style"), "orbite");
   assert.equal(await dark(), false);
-  const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const ground = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   assert.notEqual(ground, "rgba(0, 0, 0, 0)");
   await choose("palette", "Orbite");   // back to the default: the next tests begin from it
   await choose("style", "Orbite");
@@ -3876,7 +3876,7 @@ test("560:C3 a zone « à ajuster » on the demo a decision awaits: the review l
   assert.match(await page.locator("[data-test=card-carried]").innerText(), /1 commentaire partira avec votre verdict/);
   await hydrated();
   await page.click("[data-test=card-option-validation-fix]");   // an empty note: the comment says what the note would
-  await page.locator("[data-test=card-decisions]").waitFor({ state: "detached" });
+  await page.waitForFunction((card) => !location.pathname.endsWith(`/cards/${card}`) || !document.querySelector("[data-test=card-decisions]"), id);   // its band goes, and another card that awaits brings its own a moment later
   assert.deepEqual(decisions, ["decisions"], "one send, one decision, no comments request");
   assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage).filter((k) => /:feedback$/.test(k))), [], "the buffer is empty once the verdict went");
   const journal = debussy("journal", "--scope", `card:${id}`);
@@ -4237,7 +4237,7 @@ test("cold start without the scripts: the curtain is drawn by the template alone
 });
 
 test("cold start without the scripts: the curtain takes the palette and the style of the cookies, and the mode", EACH, async () => {
-  // The ground is the page's (`--sk-backdrop` on body, the same in the template and in the console); the word's stroke is the curtain's own, the same over every palette.
+  // The ground is the page's (`--sk-backdrop` on html, the same in the template and in the console); the word's stroke is the curtain's own, the same over every palette.
   const ground = async (target, setup = {}) => {
     const { context, page: p } = await visitor(setup);
     try {
@@ -4248,7 +4248,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
       return {
         palette: await p.evaluate(() => document.documentElement.dataset.palette), style: await p.evaluate(() => document.documentElement.dataset.style),
         dark: await p.evaluate(() => document.documentElement.classList.contains("dark")),
-        ground: await read("body", "backgroundColor"), ink: await read(".curtain__word", "stroke"),
+        ground: await read("html", "backgroundColor"), ink: await read(".curtain__word", "stroke"),
       };
     } finally {
       await context.close();
@@ -4270,7 +4270,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
     await light.goto(BASE);
     await light.locator("[data-test=curtain]").waitFor();
     assert.equal(await light.evaluate(() => document.documentElement.classList.contains("dark")), false);
-    assert.notEqual(await light.evaluate(() => getComputedStyle(document.body).backgroundColor), none.ground, "the light mode's ground");
+    assert.notEqual(await light.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), none.ground, "the light mode's ground");
   } finally {
     await context.close();
   }
@@ -4279,7 +4279,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
   try {
     await full.goto(BASE);
     await full.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
-    assert.equal(await full.evaluate(() => getComputedStyle(document.body).backgroundColor), chosen.ground);
+    assert.equal(await full.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), chosen.ground);
   } finally {
     await real.close();
   }

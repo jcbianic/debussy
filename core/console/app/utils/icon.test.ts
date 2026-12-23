@@ -1,29 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { defineComponent, h } from "vue";
-import { sharedIcon } from "./icon.ts";
+import { iconSheet, iconsSaid } from "../../modules/icons/sheet.mjs";
 import { mount } from "../../test/mount.ts";
+import { plainIcon } from "./icon.ts";
 
 const Full = defineComponent({ props: { name: String }, setup: (p) => () => h("span", { "data-full": p.name }) });
-const page = (Icon: ReturnType<typeof sharedIcon>) => defineComponent({ props: { names: { type: Array<string>, required: true } }, setup: (p) => () => h("p", p.names.map((name, i) => h(Icon, { name, key: i }))) });
-const drawn = (el: Element | null) => [...el!.children].map((c) => c.getAttribute("data-full") ?? c.className);
+const Icon = plainIcon(Full, new Set(["lucide:x", "debussy:key"]));
 
-test("the first icon of a name is drawn in full, with its CSS; the next ones are its class alone, hidden from a screen reader", async () => {
-  const { find } = await mount(page(sharedIcon(Full)), { names: ["i-lucide-x", "i-lucide-x", "i-debussy-key", "i-debussy-key"] });
-  assert.deepEqual(drawn(find("p")), ["i-lucide-x", "iconify i-lucide:x", "i-debussy-key", "iconify i-debussy:key"]);
+test("an icon of the build's sheet is a span and its class, hidden from a screen reader; another is drawn in full", async () => {
+  const { find, set } = await mount(defineComponent({ props: { names: { type: Array<string>, required: true } }, setup: (p) => () => h("p", p.names.map((name, i) => h(Icon, { name, key: i }))) }), { names: ["i-lucide-x", "i-debussy-key", "i-lucide-rare", "i-other-x"] });
+  const drawn = () => [...find("p")!.children].map((c) => c.getAttribute("data-full") ?? c.className);
+  assert.deepEqual(drawn(), ["iconify iconify--sheet i-lucide:x", "iconify iconify--sheet i-debussy:key", "i-lucide-rare", "i-other-x"]);
   assert.equal(find(".iconify")!.getAttribute("aria-hidden"), "true");
+  await set({ names: ["i-lucide-rare", "i-lucide-x"] });
+  assert.deepEqual(drawn(), ["i-lucide-rare", "iconify iconify--sheet i-lucide:x"]);
 });
 
-test("drawn again, the first stays the first; an icon that takes a name not drawn yet is its first", async () => {
-  const { find, set } = await mount(page(sharedIcon(Full)), { names: ["i-lucide-x", "i-lucide-x"] });
-  await set({ names: ["i-lucide-x", "i-lucide-check", "i-lucide-check"] });
-  assert.deepEqual(drawn(find("p")), ["i-lucide-x", "i-lucide-check", "iconify i-lucide:check"]);
-});
-
-test("an icon of another collection is always drawn in full, and each app (a request, at the server) has its own firsts", async () => {
-  const Icon = sharedIcon(Full);
-  const one = await mount(page(Icon), { names: ["i-other-x", "i-other-x", "i-lucide-x"] });
-  assert.deepEqual(drawn(one.find("p")), ["i-other-x", "i-other-x", "i-lucide-x"]);
-  const two = await mount(page(Icon), { names: ["i-lucide-x"] });
-  assert.deepEqual(drawn(two.find("p")), ["i-lucide-x"]);
+test("the sheet holds every name the sources say, one mask each, with no specificity", () => {
+  const said = iconsSaid(`<UIcon name="i-lucide-arrow-up" /> icon: open ? "i-lucide-x" : 'i-debussy-key', i-other-x`);
+  assert.deepEqual([...said], ["lucide:arrow-up", "lucide:x", "debussy:key"]);
+  const sheet = iconSheet([{ name: "lucide:x", body: '<path stroke="currentColor" d="M1 1"/>' }]);
+  assert.match(sheet, /background-color:currentColor/);
+  assert.doesNotMatch(sheet, /:where\(\.iconify\)/, "an icon Nuxt UI draws takes no ground from the sheet: until its own mask comes, it would be a solid square");
+  assert.match(sheet, /:where\(\.i-lucide\\:x\)\{--svg:url\("data:image\/svg\+xml,%3Csvg [^"]*stroke='black' d='M1 1'\/%3E%3C\/svg%3E"\)\}/);
 });

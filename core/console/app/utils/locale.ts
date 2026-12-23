@@ -15,9 +15,11 @@ export const languageCookie = (instance: string): string => `debussy-lang-${inst
 export const languageOf = (cookie: unknown, instance: unknown): Language =>
   known(cookie) ? cookie : known(instance) ? instance : DEFAULT_LANGUAGE;
 
+const FRENCH = new Intl.PluralRules("fr");   // made once: making one costs three times what the rest of a counted text does
+
 export const pluralRules: Record<string, (choice: number, choicesLength: number) => number> = {
   fr: (choice, choicesLength) => {
-    const one = new Intl.PluralRules("fr").select(choice) === "one";
+    const one = FRENCH.select(choice) === "one";
     return choicesLength === 3 ? (choice === 0 ? 0 : one ? 1 : 2) : one ? 0 : 1;
   },
 };

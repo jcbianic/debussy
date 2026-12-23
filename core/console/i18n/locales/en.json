@@ -688,6 +688,7 @@
       "foldAll": "Fold all",
       "unfoldAll": "Unfold all",
       "emptyDirector": "The Director has written nothing here.",
+      "reading": "Reading the journal…",
       "empty": "Nothing is written.",
       "cardOwner": "no. {ref} · {name}",
       "cardRef": "no. {id}",

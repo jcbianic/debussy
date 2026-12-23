@@ -153,6 +153,12 @@ relire tous ses lecteurs aussitôt, sans attendre leur période : un geste du Di
 Une clé que plusieurs lecteurs tiennent se relit à la plus courte de leurs périodes. Tests : `app/utils/polling.test.ts`,
 `usePolledRead.test.ts`.
 
+**D10. Un onglet caché rend son flux.** Il ne lit rien (`whileShown`), mais son flux gardait une connexion : en HTTP/1.1 un navigateur en
+ouvre six vers un hôte, tous ses onglets réunis. Au sixième onglet ouvert, plus aucune lecture d'aucun onglet n'avait de réponse, et le septième
+ne s'affichait pas. Remontré, l'onglet rouvre le flux ; la première marque dit si le ledger a bougé entre-temps, et ne réveille les lectures que
+s'il a bougé (`streaming`, `utils/polling.ts`). Le relais de la console ferme alors celui de la passerelle, ce que h3 ne fait pas de lui-même
+(`server/utils/watched.ts`). Restent bornées à cinq les fenêtres montrées ensemble.
+
 **La page d'un board se place une fois.** `/cards/board/<id>`, `/waiting` et `/awaiting?board=` plaçaient chacune les cartes du board.
 La première, qui le lit entier, donne maintenant sa lecture aux deux autres tant que le ledger n'a pas bougé. Une carte en liste ne porte
 plus son brief (`CardHead`) : rien ne borne sa taille, et seule la page de la carte le montre. `card list --json`, que lisent les

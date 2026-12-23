@@ -5,7 +5,8 @@ export function useCardPage(id: Ref<string>) {
   const card = useCard(id);
   const { data } = card;
   const waiting = browserReads(() => useCardAwaiting(id, () => data.value?.card.board));   // the pill arrives after the page, to the right of the title (card 596)
-  const journal = useJournal(() => `card:${id.value}`, { changed: () => data.value?.journal.length });
+  // Read once its tab is open (a card never opens on it unless its address says so, `cardOpening`): its lines and their digest are the slowest reads of the page, and no other tab draws them.
+  const journal = useJournal(() => `card:${id.value}`, { changed: () => data.value?.journal.length, shown: () => route.query.vue === CARD_JOURNAL_TAB });
   const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
   const pieces = computed(() => cardCourseRows(data.value ?? { course: [], groups: [] }).flatMap((r) => (r.kind === "piece" && r.version ? [{ type: r.tab, version: r.version }] : [])));
   const shownPiece = ref<{ type: string; version: number } | null>(null);   // the piece the reading shows and its version, read once shown: set below, from the tab and its version
