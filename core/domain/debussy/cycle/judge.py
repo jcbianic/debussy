@@ -14,7 +14,6 @@ from debussy.artifact import ArtifactType
 from debussy.cycle.model import (
     DIRECTOR_ONLY,
     OFF,
-    OTHERS,
     SESSION_ONLY,
     Blocked,
     Blocker,
@@ -234,7 +233,7 @@ class Cycle:
         """The artifacts of type `t` filed by stage, unless its board files them (`group`): a type with no `group` goes to the stage
         where it is deposited, the state of its path that comes before the one whose entry asks for it (a deposit, or a decision taken
         on it), under that state's label, in the order of the path, before the types the board files. A type no entry asks for goes
-        last, under « Autres artefacts »; when no entry asks for any, nothing is staged and the board's order stays."""
+        last, in the group with no name, which the console names; when no entry asks for any, nothing is staged and the board's order stays."""
         path = [s for s in self.states if self.on_path(t, s.id)]
         ids = [s.id for s in path]
         gated = self._gated(t)
@@ -246,7 +245,7 @@ class Cycle:
         at = {a.id: stage(a) for a in t.artifacts if not a.group}
         if all(i is None for i in at.values()):
             return t.artifacts
-        filed = [a if a.group else replace(a, group=OTHERS if at[a.id] is None else path[at[a.id] or 0].label) for a in t.artifacts]
+        filed = [a if a.group else replace(a, group="" if at[a.id] is None else path[at[a.id] or 0].label) for a in t.artifacts]
         rank = {a.id: (0, at[a.id] or 0) if at.get(a.id) is not None else (2 if a.id in at else 1, 0) for a in t.artifacts}
         return tuple(sorted(filed, key=lambda a: rank[a.id]))
 

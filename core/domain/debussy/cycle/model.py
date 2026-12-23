@@ -18,7 +18,6 @@ from debussy.kernel.clock import instant, seconds, shifted
 from debussy.kernel.usual import UsualRange, usual_range
 from debussy.kernel.views import View
 
-OTHERS = "Autres artefacts"
 DIRECTOR_ONLY = "director"
 SESSION_ONLY = "session"
 AWAITS, FAILED = (
