@@ -4,10 +4,10 @@
 .page-head .page-title:has(> .card-title) { flex-shrink: 1000; }   /* before the meta loses anything */
 .page-head .card-title { flex: 0 1 auto; min-width: 16ch; }
 .page-head .card-title__text { min-width: 8ch; }
-.page-head__main:has(.card-title__editor) { flex-grow: 1; }
-.page-head__main:has(.card-title__editor) > .meta { display: none; }
-.page-head__main:has(.card-title__editor) .page-title, .page-head__main:has(.card-title__editor) .card-title { flex: 1 1 auto; }
-.page-head .card-title__why { flex-basis: auto; }
+.page-head__main:has(.card-title .base-rename__editor) { flex-grow: 1; }
+.page-head__main:has(.card-title .base-rename__editor) > .meta { display: none; }
+.page-head__main:has(.card-title .base-rename__editor) .page-title, .page-head__main:has(.card-title .base-rename__editor) .card-title { flex: 1 1 auto; }
+.page-head .card-title .base-rename__why { flex-basis: auto; }
 /* The heading holds the title's floor, or the title and its pencil spill over the meta; the meta gives way instead, item by item, the number never. */
 @media (min-width: 641px) {
   .page-head .page-title:has(> .card-title) { display: flex; align-items: center; min-width: calc(16ch + 28px); }   /* the title's floor, and the board's icon before it */
