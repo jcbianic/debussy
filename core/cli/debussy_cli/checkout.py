@@ -133,7 +133,7 @@ def default_steps(root: Path, fast: bool = False, lane: Lane | None = None) -> l
         *install,
         Step("types", ("pnpm", "gen:gateway"), console),
         Step("lint", ("pnpm", "lint"), console),
-        Step("typecheck", ("pnpm", "typecheck"), console, True),  # before `test`, which takes longer: a type error shows sooner
+        Step("typecheck", ("pnpm", "typecheck"), console, True),  # before `test`: a type error shows sooner
         Step("test", ("pnpm", "test"), console),
     ]
 
