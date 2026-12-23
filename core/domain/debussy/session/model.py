@@ -345,6 +345,7 @@ class SessionEntry:
     hold_code: str = ""  # the barrier that last held a message of it (`barriers.Held`), empty once it launched: why it waits, kept so that a read does not weigh the barriers again
     hold_why: str = ""
     hold_at: str = ""
+    last_ask: int = 0  # the message that asks it for its last run before its relief (ADR 0042, D5 ter); 0: it is not leaving
 
     @property
     def archived(self) -> bool:
@@ -396,6 +397,7 @@ class Listed:
     runs: int = 0
     pending: int = 0
     said: bool = False
+    leaving: Leaving = ""
     pending_since: str = ""
     sub_sessions: int = 0
     owner_name: str = ""
@@ -531,8 +533,28 @@ def may_annotate(entry: SessionEntry, caller: Caller, directors: bool = False) -
 
 
 def archive(entry: SessionEntry, at: str, reason: str = "") -> SessionEntry:
-    """The session archived. Idempotent: an archived session keeps its first archiving."""
-    return entry if entry.archived else replace(entry, archived_at=at, archived_reason=reason)
+    """The session archived. Idempotent: an archived session keeps its first archiving. It leaves no longer: woken, it answers."""
+    return entry if entry.archived else replace(entry, archived_at=at, archived_reason=reason, last_ask=0)
+
+
+type Leaving = Literal["", "asked", "wrote", "silent"]
+
+LAST_RUN_S = 600  # a last run still going past this is stopped: its relief does not wait for it
+
+
+def leaving(last_ask: int, state: str, status: str, result: str) -> Leaving:
+    """Where a session stands in leaving, from its request (`state`) and the run that read it (`status`, `result`): not asked, its last
+    run to come or going, its handover written, or nothing (it failed, was stopped or said nothing)."""
+    if not last_ask:
+        return ""
+    if state == "pending" or status in LIVE:
+        return "asked"
+    return "wrote" if status == "done" and result.strip() else "silent"
+
+
+def overdue(r: Run, at: str) -> bool:
+    """Whether a last run has been going too long at `at`."""
+    return seconds(r.started_at, at) > LAST_RUN_S
 
 
 def cut_by_quota(status: str, rate_limits: str, missing: str = "") -> bool:

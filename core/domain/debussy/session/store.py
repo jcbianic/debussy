@@ -19,7 +19,7 @@ from debussy.kernel.caller import Caller, Owner
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.sqlite import PAIRS, Ledger, pairs
 from debussy.kernel.text import clipped_title
-from debussy.session.model import Event, Listed, Message, ModelUsage, Period, Run, SessionEntry, Working, cut_by_quota
+from debussy.session.model import Event, Listed, Message, ModelUsage, Period, Run, SessionEntry, Working, cut_by_quota, leaving
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -322,6 +322,11 @@ SCHEMA_V28 = """
     ALTER TABLE messages ADD COLUMN ended INTEGER NOT NULL DEFAULT 0;
 """
 
+# `sessions.last_ask`: the message that asks a session that leaves for its last run (ADR 0042, D5 ter), 0 when it is not leaving.
+SCHEMA_V29 = """
+    ALTER TABLE sessions ADD COLUMN last_ask INTEGER NOT NULL DEFAULT 0;
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -339,6 +344,9 @@ _LISTED = (
     " COALESCE((SELECT r.result <> '' FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1), 0) AS said,"
     " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS pending_since,"
     " (SELECT COUNT(*) FROM sessions c WHERE c.owner_kind = 'session' AND c.owner_ref = s.id AND c.archived_at IS NULL) AS n_sub_sessions,"
+    " (SELECT m.state FROM messages m WHERE m.id = s.last_ask) AS ask_state,"
+    " (SELECT r.status FROM messages m JOIN runs r ON r.id = m.run_id WHERE m.id = s.last_ask) AS ask_status,"
+    " (SELECT r.result FROM messages m JOIN runs r ON r.id = m.run_id WHERE m.id = s.last_ask) AS ask_result,"
     " (SELECT r.result FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_result,"
     " (SELECT r.missing FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_missing,"
     " (SELECT r.status FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_status,"
@@ -626,6 +634,7 @@ class SessionStore:
                 said=bool(r["said"]),
                 pending_since=r["pending_since"],
                 sub_sessions=r["n_sub_sessions"],
+                leaving=leaving(r["last_ask"], r["ask_state"] or "", r["ask_status"] or "", r["ask_result"] or ""),
                 owner_name=r["owner_name"],
                 requester_name=r["requester_name"],
                 failure=r["last_result"] if r["last_missing"] else "",
@@ -1023,8 +1032,9 @@ class SessionStore:
         return self._db.execute(sql, [run, at, *ids]).rowcount if ids else 0
 
     def undeliver(self, run: str) -> int:
-        """The messages a run was to read, pending again (its launch failed)."""
-        return self._db.execute("UPDATE messages SET state='pending', run_id='', delivered_at=NULL WHERE run_id=?", (run,)).rowcount
+        """The messages a run was to read, pending again (its launch failed); but the request of a session that leaves, asked once."""
+        sql = "UPDATE messages SET state='pending', run_id='', delivered_at=NULL WHERE run_id=? AND id NOT IN (SELECT last_ask FROM sessions)"
+        return self._db.execute(sql, (run,)).rowcount
 
     def count_pending(self, runner: str = "") -> int:
         """The messages that wait for a place at this runner ('' the hub's own)."""

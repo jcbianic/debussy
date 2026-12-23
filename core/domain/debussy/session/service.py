@@ -17,6 +17,7 @@ ledger, the barriers, the runner, the batching of messages, the roll-up, the lin
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
+  leave(key, text, caller)   asked for its last run: the pass launches `text` alone, what is told meanwhile waits for its relief
   hand_over(key, req, why)   archived, and what waits for it told after the text of the tell `req` makes: a relief, a brick above's act
   trail(key, limit=)         the acts on a session, newest first: who declared each, which verb, how it went (a refusal too); cheap
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
@@ -234,6 +235,8 @@ class Sessions:
             s, at = self._need(key), self._clock()
             a = d.archive(s, at, reason)
             if a is not s:
+                if s.last_ask:  # a request not read yet goes with the leaving: it is read by no run
+                    self._store.deliver([s.last_ask], "", at)
                 self._store.save_session(a)
                 self._act("archive", caller, s.id, detail=reason, at=at)
             return Archived(session=a.id, name=a.name, archived_at=a.archived_at or at)
@@ -250,6 +253,28 @@ class Sessions:
             self.archive(s.id, caller, reason)
         return len(found)
 
+    def leave(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
+        """The session `key` asked for its last run before its relief (ADR 0042, D5 ter): `text` is written and the pass launches it,
+        alone; anything else told to it waits for `hand_over`. Asked once: again changes nothing. Refused under the pause, or while a run
+        of it goes on, so that no other run can start afterwards."""
+        paused = self._paused()
+        with self._acting():
+            s, at = self._need(key), self._clock()
+            told = Told(outcome="held", session=s.id, name=s.name, why="la session part : elle attend son dernier run")
+            if s.last_ask or s.archived:
+                return told
+            refusal = barriers.admit(self._facts(paused, "", runner=s.runner))
+            if isinstance(refusal, barriers.Refused):
+                raise _Refusal(refused(refusal.code, refusal.why), Event(at, caller, "leave", s.id, outcome="refused", detail=refusal.code))
+            if any(r.live for r in self._store.runs(s.id)):
+                why = f"{s.name} travaille : arrête d'abord son run"
+                raise _Refusal(refused("WORKING", why), Event(at, caller, "leave", s.id, outcome="refused", detail="WORKING"))
+            ask = self._store.add_message(Message(s.id, at, checked_text(text), by=caller))
+            assert ask.id is not None
+            self._store.save_session(replace(s, last_ask=ask.id))
+            self._act("leave", caller, s.id, at=at)
+        return told
+
     def hand_over(self, key: str, req: Tell, reason: str, caller: Caller = DIRECTOR) -> Told:
         """The session `key` archived with `reason`, and what waits for it told after `req`'s text in the tell `req` makes (to another
         session, which it may start), in one transaction: a relief, a brick above's act (ADR 0042, D5). Its files are read where `key`
@@ -260,9 +285,10 @@ class Sessions:
             pending = self._store.pending(s.id)
             self._store.save_session(d.archive(s, at, reason))
             self._act("archive", caller, s.id, detail=reason, at=at)
-            text = d.SEPARATOR.join(x for x in (req.text.strip(), *(m.body for m in pending)) if x)
+            passed = [m for m in pending if m.id != s.last_ask]  # its request is its own: the relief is not asked to leave
+            text = d.SEPARATOR.join(x for x in (req.text.strip(), *(m.body for m in passed)) if x)
             waited = [
-                self._media.path(s.id, f) for m in pending for f in m.names
+                self._media.path(s.id, f) for m in passed for f in m.names
             ]  # kept for the new message as `_succeed` keeps them: no bound
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
             told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, pace, terms, waited)
@@ -300,6 +326,7 @@ class Sessions:
         with self._lock:
             live = self._store.live_runs()
         settled = sum(self._settle(r) for r in live)
+        self._stop_overdue()  # once settled: a last run that ended while the engine was off keeps what it wrote
         delivered, paused = 0, self._paused()
         with self._lock:
             cut = {s.id: s for s in self._store.cut()}  # those the quota cut, recorded before the status existed too
@@ -332,9 +359,10 @@ class Sessions:
                 continue  # its owner is put aside, or refused (a hook it names, ADR 0118): nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
                 go = isinstance(barriers.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner)), barriers.Go)
-                if go and s.id in cut:
+                s = self._need(s.id)
+                if go and s.id in cut and not s.last_ask:
                     go = self._rearm(s)
-                if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
+                if go and not s.last_ask and r is not None and d.renews(s.context, r.at) and self._store.pending(s.id):
                     if r.hold:  # it waits for its relief, a brick above's act (`hand_over`)
                         continue
                     s = self._succeed(s, r, engine("sweep"), self._clock())
@@ -344,6 +372,13 @@ class Sessions:
             if launching is not None and self._launch(launching):
                 delivered += 1
         return Swept(settled=settled, delivered=delivered)
+
+    def _stop_overdue(self) -> None:
+        """The pass's part: a last run going for too long is stopped, so that the relief takes place without it."""
+        with self._lock:
+            late = [r for r in self._store.live_runs() if self._need(r.session).last_ask and d.overdue(r, self._clock())]
+        for r in late:
+            self.stop(r.session, engine("sweep"), "dernier run trop long : la relève n'attend plus")
 
     def _keep_hold(self, s: SessionEntry, admission: barriers.Admission) -> SessionEntry:
         """Inside the lock: what holds `s` says its row, written when it changes (a barrier that lets it go, or none of the soft ones: nothing
@@ -942,7 +977,8 @@ class Sessions:
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
         live = next((r for r in self._store.runs(s.id) if r.live), None)
-        due = not created and live is None and terms is not None and d.renews(s.context, terms.at)
+        leaving = bool(s.last_ask)
+        due = not created and not leaving and live is None and terms is not None and d.renews(s.context, terms.at)
         if terms is not None and terms.paused:
             if not isinstance(admission, barriers.Held):
                 admission = barriers.Held("ASIDE", "propriétaire mis de côté : le message attend sa reprise")
@@ -960,6 +996,9 @@ class Sessions:
                 s.id, at, body, by=caller, files="\n".join(kept), ended=req.ended if caller.kind == "session" else 0, lead=len(instructions)
             )
         )
+        if leaving:  # even during its last run: nothing but the request is read by it
+            self._act("tell", caller, s.id, at=at)
+            return Told(outcome="held", session=s.id, name=s.name, why="la session part : le message attend sa relève"), None
         if live is not None:
             self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
@@ -1075,6 +1114,8 @@ class Sessions:
         """Inside a transaction: a new run of `s` reading everything pending in one batch, written with the delivery; None when there
         is nothing pending or a run is going."""
         pending, runs = self._store.pending(s.id), self._store.runs(s.id)
+        if ask := self._need(s.id).last_ask:  # the one guard of a session that leaves: no other message launches, by any path
+            pending = [m for m in pending if m.id == ask]
         if not pending or any(r.live for r in runs):
             return None
         at = self._clock()
