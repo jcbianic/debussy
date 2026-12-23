@@ -116,3 +116,14 @@ test("652:C6 a failure after the fast-forward does not say nothing moved", async
   assert.equal(said(find("[data-test=repository-refusal-why]")), "le rechargement a échoué");
   assert.equal(find("[data-test=repository-unmoved]"), null);
 });
+
+test("652:C3 a pull that succeeds says so even when the position cannot be read again", async () => {
+  const { find } = await clicked(() => {
+    gateway.on("GET /api/instance/repository", () => { throw new Error("Failed to fetch"); });
+    return { start: "7afe0e8", end: "a1b2c3d", changed: ["pyproject.toml"], following: "asked", reloaded: null, invalid: [] };
+  });
+  assert.ok(find("[data-test=repository-result]"));
+  assert.equal(find("[data-test=repository-pull]"), null);
+  assert.equal(find("[data-test=repository-command]"), null);
+  assert.equal(find("[data-test=repository-behind]"), null);
+});

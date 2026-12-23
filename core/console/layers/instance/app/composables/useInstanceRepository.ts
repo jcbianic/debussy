@@ -14,8 +14,14 @@ export function useInstanceRepository() {
     pulled.value = null;
     return align.run(async () => {
       try { pulled.value = await api.align(); }
-      // the position is read again whatever happened; a read that fails keeps the one drawn, and what was said with it
-      finally { repository.value = await api.repository().catch(() => repository.value); }
+      // the position is read again whatever happened; a read that fails keeps the one drawn, and what was said with it, but a
+      // pull that succeeded has nothing left to pull
+      finally {
+        repository.value = await api.repository().catch(() => {
+          const drawn = repository.value;
+          return pulled.value && drawn ? { ...drawn, behind: 0, gap: "" as const, incoming: [], command: "" } : drawn;
+        });
+      }
     });
   };
   const clear = () => { pulled.value = null; align.failure.value = ""; };
