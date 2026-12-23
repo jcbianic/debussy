@@ -314,6 +314,41 @@ test("463:C13 an adoption that never concludes stops after 2 minutes and says so
   assert.ok(find("[data-test=account-login-code]"));
 });
 
+test("an adoption is waited for until its login has ended, not only until the account is logged in", async () => {
+  gateway.on("GET /api/account/found", FOUND);
+  const { find } = await shown(OUT, NOT_READ);
+  gateway.on("POST /api/account/adopt", { ...IN, login: LOGIN });   // the credential is written, `claude auth login` has not exited
+  gateway.on("GET /api/account", { ...IN, login: LOGIN });
+  await click(find("[data-test=provider-use-found]"));
+  const reads = () => gateway.to("GET /api/account").length;
+  const before = reads();
+  await tick(3_000);
+  assert.equal(reads(), before + 1);
+  assert.equal(forced().length, 0, "no probe yet: the provider is not added until the login has ended");
+  gateway.on("GET /api/account", IN);
+  await tick(3_000);
+  assert.equal(reads(), before + 2, "the read that sees the login ended is the one that makes it a connection");
+  assert.equal(forced().length, 1);
+  await tick(30_000);
+  assert.equal(reads(), before + 2);
+});
+
+test("an adoption whose login never ends, the account logged in, stops after 2 minutes and says so, never « Connecté » unverified", async () => {
+  gateway.on("GET /api/account/found", FOUND);
+  const { find } = await shown(OUT, NOT_READ);
+  gateway.on("POST /api/account/adopt", { ...IN, login: LOGIN });
+  gateway.on("GET /api/account", { ...IN, login: LOGIN });
+  await click(find("[data-test=provider-use-found]"));
+  for (let i = 0; i < 40; i++) await tick(3_000);
+  assert.notEqual(pill(find), "Connecté");
+  assert.match(find("[data-test=provider-found] [role=alert]")!.textContent!, /rien n'est arrivé en 2 minutes/);
+  assert.equal(forced().length, 0);
+  gateway.on("POST /api/account/login/code", IN);   // the code pasted ends the login: the connection, then its check
+  await click(find("[data-test=account-login-send]"));
+  assert.equal(forced().length, 1);
+  assert.ok(find("[data-test=provider-who]"));
+});
+
 test("463:C13 a Mistral key found says its end, never the key; a key refused shows under the button", async () => {
   gateway.on("GET /api/account", VOUT);
   gateway.on("GET /api/account/found", VFOUND);

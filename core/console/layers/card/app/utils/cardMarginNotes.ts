@@ -16,8 +16,13 @@ function scroller(el: HTMLElement): HTMLElement | null {
 }
 
 function band(by: HTMLElement | null): { top: number; bottom: number } {
-  if (by) { const r = by.getBoundingClientRect(); return { top: r.top + (parseFloat(getComputedStyle(by).scrollPaddingTop) || 0), bottom: r.bottom }; }
+  if (by) { const r = by.getBoundingClientRect(); return { top: r.top + by.clientTop + (parseFloat(getComputedStyle(by).scrollPaddingTop) || 0), bottom: r.bottom }; }
   return { top: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, bottom: window.innerHeight };
+}
+
+/** Where the frame `el`'s text scrolls in starts, under its border: a heading a link leads to lands there. */
+export function cardTextTop(el: HTMLElement): number {
+  return band(scroller(el)).top;
 }
 
 export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly MarginFil[], said: (current: number) => void = () => {}): CardMargin {

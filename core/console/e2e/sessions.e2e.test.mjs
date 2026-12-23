@@ -128,7 +128,8 @@ before(async () => {
   page.on("console", (m) => m.type() === "error" && errors.push((m.location().url ? `${m.text()} (${m.location().url})` : m.text()) + (/Hydration/.test(m.text()) ? ` [during: ${running}]` : "")));
 }, { timeout: 600_000 });   // the first `debussy start` builds the console
 
-beforeEach((t) => { running = t.name; });   // a hydration mismatch says which test was running (the page's own timing is not touched)
+// A hydration mismatch says which test was running (the page's own timing is not touched). The motion is put back before each test: one that fails leaves what it asked of the page.
+beforeEach(async (t) => { running = t.name; await page.emulateMedia({ reducedMotion: null }); });
 
 // What the run leaves is put away when it ends and when it is killed (`onKilled`: `after` does not run then); once, whichever comes first.
 let tidying;
@@ -1570,12 +1571,11 @@ test("the instance's page says which instance runs, on which Debussy, and what w
 test("the keyboard goes everywhere: g and a letter, u a level up, / to the search, ⌘K or ? the palette; the instance chooses its keys", EACH, async () => {
   const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); };
   const chosen = page.waitForResponse((r) => r.url().endsWith("/api/instance/shortcuts"));
-  await page.goto(`${BASE}/observability/sessions`);
-  await page.locator("[data-test=search]").waitFor();
+  await page.goto(`${BASE}/observability/queue`);   // not the page « g o » goes to: its address says when it got there
   await (await chosen).finished();   // the keys are the default ones until the instance's are read
   await hydrated();
   await keys("g", "o");
-  await page.waitForURL(/\/observability\/\w+$/);
+  await page.waitForURL(/\/observability\/sessions$/);
   await keys("g", "i");   // the instance gave its page « g d »: « g i » no longer goes there
   await page.waitForTimeout(1000);   // longer than the wait between two keys
   assert.match(page.url(), /\/observability\/\w+$/);
@@ -2281,7 +2281,7 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   assert.equal(await page.locator("[data-test=board-stewards] [data-test=board-steward-pill]").count(), 0);
   assert.equal(await page.locator(".page-head").evaluate((el) => getComputedStyle(el).position), "sticky");
   await pill.click();
-  const panel = page.locator("[role=dialog]:not([data-test=rail-peek])");
+  const panel = page.getByRole("dialog", { name: /^Conversation avec le Steward de / });   // by its name: below 1024 px the side drawers are dialogs too
   await panel.locator("[data-test=chat]").getByText("Où en est le flux ?").first().waitFor();
   assert.equal(await panel.locator("[data-test=board-talk-row]").count(), 0);
   assert.match(await panel.locator("[data-test=board-talks-toggle]").innerText(), /Conversations \(1\)/);
@@ -2291,7 +2291,6 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   await panel.locator("[data-test=board-steward-page]").waitFor();
-  await page.getByRole("dialog", { name: /^Conversation avec le Steward de / }).waitFor();
   assert.match(await panel.locator("[data-test=talk-head-agent]").getAttribute("href"), /^\/agents\//);
   assert.match(await panel.locator("[data-test=talk-head-state]").innerText(), /^(au travail|silencieux)$/);
   // a 900 px window: the head holds on one line, the menu ⋯ holds what left it; then the size is put back
@@ -4946,6 +4945,7 @@ test("the version shown takes the window's height: its body alone scrolls from 7
     await page.goto(`${BASE}/boards/livraison/cards/${id}?vue=${vue}`);
     await hydrated();
     await page.locator("[data-test=card-decisions]").waitFor();
+    if (vue === "demo") await page.locator(".source__table").waitFor();   // the text is read after the card
   };
   // The scrolling elements of the card's panel: those taller than their box and set to scroll, vertically (the rail beside it is another column).
   const scrollers = () => page.evaluate(() => [...document.querySelectorAll(".card-panel *")].filter((el) => {
@@ -5412,7 +5412,6 @@ test("the page of a Markdown artifact has a Sommaire: an address with a section 
   assert.equal(directors, 0, "a click in the Sommaire asked the gateway for the session again");
   await page.goBack();
   await page.waitForURL(`**/cards/${id}?vue=notes`);
-  await page.emulateMedia({ reducedMotion: null });
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
@@ -6900,6 +6899,7 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
   const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
   try {
     await page.goto(`${BASE}/observability`);
+    await hydrated();   // a click on what the server drew, before the page is hydrated, does nothing
     await page.locator("[data-test=tab-File]").click();
     await page.locator("[data-test=queue-pause]").click();   // no confirmation: the gesture is reversible
     await page.locator("[data-test=queue-paused]").waitFor();
@@ -6915,6 +6915,7 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     await page.goto(BASE);
     await page.locator("[data-test=home-health-said]").getByText("file en pause").waitFor();
     await page.goto(`${BASE}/observability/queue`);
+    await hydrated();
     await page.locator("[data-test=queue-pause]").click();
     await page.locator("[data-test=queue-working] [data-test^=queue-job-]").waitFor();
     assert.equal(await page.locator("[data-test=queue-paused]").count(), 0);
@@ -8220,11 +8221,12 @@ test("627 the row of versions never runs out, at any width, with an older versio
     await page.goto(`${BASE}/boards/notes/cards/${id}?vue=framing&v=2`);
     await hydrated();
     for (const sel of ["artifact-older", "artifact-decision", "artifact-views"]) await page.locator(`.card-version-line [data-test=${sel}]`).waitFor();
+    await page.locator(".card-version-line [data-test=artifact-views] .seg-add").waitFor(); // Changements and its counts come with the source
     assert.match(await page.locator(".card-version-line [data-test=artifact-views]").textContent(), /\+\d{2,}.*−\d{2}/);
     const out = await page.evaluate(async () => {
       const line = document.querySelector(".card-version-line");
       const over = [];
-      for (let width = 340; width <= 900; width += 1) {
+      for (let width = 340; width <= 960; width += 1) {
         line.style.width = `${width}px`;
         await new Promise((r) => requestAnimationFrame(r));
         const right = line.getBoundingClientRect().right;

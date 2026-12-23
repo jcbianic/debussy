@@ -7,7 +7,7 @@ export const useAccountApi = (gateway = useGateway()) => ({   // with the Direct
   /** a key made at the console is given once and never kept here */
   code: (code: string, harness = "claude") => gateway<Account | AccountKey>("/api/account/login/code", { method: "POST", query: { harness }, body: { code } }),
   found: (harness = "claude") => gateway<Account | AccountKey>("/api/account/found", { query: { harness } }),
-  /** Claude Code's sign-in opens (read the account again until `logged_in`); Mistral's key is copied and tried */
+  /** Claude Code's sign-in opens (read the account again until `logged_in` with no `login` under way); Mistral's key is copied and tried */
   adopt: (harness = "claude") => gateway<Account | AccountKey>("/api/account/adopt", { method: "POST", query: { harness } }),
   check: (harness = "claude") => gateway<AccountCheck>("/api/account/check", { method: "POST", query: { harness } }),
   connect: (server: string) => gateway<AccountLogin>(`/api/account/mcp/${encodeURIComponent(server)}/login`, { method: "POST" }),

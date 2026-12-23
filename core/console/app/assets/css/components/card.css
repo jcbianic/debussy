@@ -290,7 +290,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 :is(.card-version-meta, .card-artifact__aside, .card-artifact-bar__end) .segmented__icon, .old-ico, .verdict-ico { display: none; width: 14px; height: 14px; }
 .card-version-meta > *, .card-artifact-bar__end > * { flex: none; }
 /* The thresholds are the widest row needs them at: an older version, its verdict and the counts of Changements (e2e « 627 the row of versions never runs out »). */
-@container versionline (max-width: 879px) {
+@container versionline (max-width: 919px) {
   .card-version-meta .verdict-ico { display: block; }
   .card-version-meta .verdict-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }

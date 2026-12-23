@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// The section being read is the last whose heading reached the line under the page's header (the page's `scroll-padding-top`), the first while none has, the last when the end of the document is on screen.
+// The section being read is the last whose heading reached the top of the frame the text scrolls in (`cardTextTop`: the page's `scroll-padding-top` when the document scrolls), the first while none has, the last when the end of the document is on screen.
 // Watched with IntersectionObserver, as AppPage does, no scroll listener; without an observer (a test's DOM) nothing is marked.
 import type { MdOutlineEntry } from "../../../../../app/utils/markdown";
+import { cardTextTop } from "../../utils/cardMarginNotes.ts";
 
 const { t } = useI18n();
 const props = defineProps<{ entries: MdOutlineEntry[]; counts?: Readonly<Record<string, number>> }>();
@@ -9,7 +10,7 @@ const said = (e: MdOutlineEntry) => (props.counts?.[e.id] ? `${e.text}, ${t("car
 const route = useRoute();
 const ids = computed(() => props.entries.flatMap((e) => [e.id, ...e.under.map((u) => u.id)]));
 const targets = () => ids.value.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
-const reading = useReading(targets, { end: () => document.querySelector(".card-artifact > .md")?.lastElementChild });
+const reading = useReading(targets, { line: () => cardTextTop(targets()[0]!), end: () => document.querySelector(".card-artifact > .md")?.lastElementChild });
 const live = ref(false);
 onMounted(() => { live.value = typeof IntersectionObserver !== "undefined"; });
 const current = computed(() => (live.value ? ids.value[reading.value.at] ?? "" : ""));
