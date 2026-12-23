@@ -23,7 +23,7 @@ export function useSessionTalk(session: () => string, o: { send: () => ((text: s
   const submit = () => sending.run(async () => {
     if (!text.value.trim() && !files.value?.length) return;
     const [id, send] = [keyed(), o.send()];   // the reader may be on another session when the send is refused: the draft is this one's
-    await sendSessionDraft(field(() => id), send ?? (async (said, sent) => api.tell(id, said, await Promise.all(sent.map(toUpload)))));
+    await sendDraft(field(() => id), send ?? (async (said, sent) => api.tell(id, said, await Promise.all(sent.map(toUpload)))));
     await conversation.refresh();
   });
   const retitle = (title: string) => annotating.run(async () => {
