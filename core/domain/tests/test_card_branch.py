@@ -435,10 +435,17 @@ def at_an_atelier(w, tmp_path):
     return c, remote
 
 
+COPY_MADE = 120  # seconds: the clone of a copy has `CLONE_TIMEOUT` (module Git) to be made, so a busy runner may take more than a few
+
+
 def settled(w, c):
-    """The card's diff once its copy is made (it is cloned in the background): the first answer that is not a missing clone."""
-    end = time.monotonic() + 10
+    """The card's diff once its copy is made (it is cloned in the background): the first answer that is not a missing clone. It waits for the
+    copy's mark, made or failed, and not for a fixed time: a clone slower than that time read as a failure (CI, 2026-12-14). A clone that
+    failed fails here, saying so: no read would answer for a minute (`EVERY`)."""
+    copies = w.folder.parent / "runtime" / "copies"
+    end = time.monotonic() + COPY_MADE
     while (d := w.cards.diff(c)).sources[0].missing == "clone" and time.monotonic() < end:
+        assert not (copies / ".acme.app.failed").exists(), "the copy of acme/app could not be cloned"
         time.sleep(0.05)
     return d
 
