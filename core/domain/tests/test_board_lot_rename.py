@@ -134,6 +134,7 @@ def test_a_conversation_due_starts_from_its_former_brief_and_is_told_the_name_ag
 @pytest.mark.proves("663:C7")
 def test_a_session_born_of_a_relief_after_the_renaming_is_briefed_with_the_new_name(board):
     """A message sent while the steward works, whose run then fills its context: the session that takes it over is born after the send."""
+    (board.folder.parent / "agents" / "gestionnaire.toml").write_text('owns = ["instance:notes"]\n')
     told(board, "1.9.0")
     board.boards.rename_lot("p", "1.9.0", "1.10.0")
     board.boards.tell("p", "Un", lot="1.10.0")
@@ -146,6 +147,8 @@ def test_a_session_born_of_a_relief_after_the_renaming_is_briefed_with_the_new_n
     prompt = launch[0].prompt
     assert "debussy card list --board p --lot 1.10.0" in prompt and "Deux" in prompt
     assert "1.9.0" not in prompt
+    # what Agent wrote after the lot's block at birth is still said: the documents kept and the way to the help
+    assert "Documents que tu gardes" in prompt and "instance:notes" in prompt and "debussy help" in prompt
 
 
 @pytest.mark.proves("663:C1", "663:C2")
