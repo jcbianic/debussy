@@ -610,7 +610,10 @@
       "notices": "{n} avis de l'instance"
     },
     "keys": {
-      "page": "Page {page}"
+      "page": "Page {page}",
+      "actsOn": "{keys} sur la page {page}",
+      "takenBy": "prise par {command} sur la page {page}",
+      "noneOn": "aucune sur la page {page}"
     },
     "errors": {
       "invalid": "requête invalide",

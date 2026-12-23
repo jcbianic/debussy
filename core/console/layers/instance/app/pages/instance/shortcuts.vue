@@ -6,6 +6,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 useHead({ title: () => t("instance.shortcuts") });
 const { catalogue } = useKeyboard();
+const { copy } = useNotify();
 const s = useInstanceShortcuts();
 const { shortcuts, saving, saveFailure, draft: ask, asking, askFailure } = s;
 await s.ready;
@@ -29,10 +30,11 @@ useCommands(() => ({ "shortcuts.save": changed.value ? save : undefined }));
     </template>
     <template #actions>
       <UButton :label="t('instance.cancel')" color="neutral" variant="outline" :disabled="!changed || saving" @click="reset" />
-      <UButton icon="i-lucide-save" :label="t('instance.shortcut.save')" :disabled="!changed" :loading="saving" data-test="shortcuts-save" @click="save" />
+      <span v-if="!changed" class="shortcuts__none" data-test="shortcuts-unchanged">{{ t("instance.shortcut.unchanged") }}</span>
+      <UButton icon="i-lucide-save" :variant="changed ? 'solid' : 'outline'" :label="t('instance.shortcut.save')" :disabled="!changed" :loading="saving" data-test="shortcuts-save" @click="save" />
     </template>
     <BaseNotice v-if="saveFailure" tone="bad" icon="i-lucide-circle-alert" data-test="shortcuts-error">{{ saveFailure }}</BaseNotice>
-    <InstanceShortcutTable v-model:draft="draft" :sections="sections" :busy="saving" />
+    <InstanceShortcutTable v-model:draft="draft" :sections="sections" :busy="saving" @copy="copy" />
     <template #rail>
       <InstanceShortcutsRail v-model="ask" v-model:files="s.files.value" :busy="asking" :failure="askFailure" @ask="s.ask(instanceShortcutCommands(catalogue))" />
     </template>

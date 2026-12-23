@@ -610,7 +610,10 @@
       "notices": "{n} notice from the instance | {n} notices from the instance"
     },
     "keys": {
-      "page": "{page} page"
+      "page": "{page} page",
+      "actsOn": "{keys} on the {page} page",
+      "takenBy": "taken by {command} on the {page} page",
+      "noneOn": "none on the {page} page"
     },
     "errors": {
       "invalid": "invalid request",

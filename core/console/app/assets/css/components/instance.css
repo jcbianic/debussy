@@ -180,9 +180,9 @@
 .shortcuts__list { margin: 0; padding: 0; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .shortcuts__row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(140px, 1fr) auto; align-items: center; gap: 12px; padding: 8px 12px; }
 .shortcuts__row + .shortcuts__row { border-top: 1px solid var(--sk-line); }
-.shortcuts__what { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.shortcuts__what { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
 .shortcuts__what b { font-weight: 500; }
-.shortcuts__id { font-size: 12px; color: var(--sk-ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shortcuts__pages { flex: 1 1 100%; color: var(--sk-ink2); font-size: 12px; }
 .shortcuts__keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .shortcuts__key { display: inline-flex; gap: 2px; }
 .shortcuts__none { font-size: 12px; color: var(--sk-ink2); }

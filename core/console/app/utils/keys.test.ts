@@ -187,6 +187,28 @@ test("the catalogue has every command, the console's gestures whether they act h
   ]);
 });
 
+test("UX 95: a command several pages declare has one row, its pages listed, and says where another command takes its key", () => {
+  const context = { id: "card.question.context", label: tk("card.commands.questionContext"), keys: ["c"] };
+  const focus = { id: "card.focus", label: tk("card.commands.focus"), keys: ["f"] };
+  const pages = [
+    { page: tk("card.one"), list: [context, focus] },
+    { page: tk("card.artifact"), list: [context, { id: "card.viewer.full", label: tk("card.commands.viewerFull"), keys: ["f"] }, focus] },
+  ];
+  const sections = catalogueSections(keyCatalogue([], pages, {}, french), french);
+  assert.deepEqual(sections.map((s) => [s.title, s.entries.map((e) => e.id)]), [["Page Carte", ["card.question.context", "card.focus"]], ["Page Artefact", ["card.viewer.full"]]]);
+  const [first, second] = sections[0]!.entries;
+  assert.deepEqual([first!.pages, first!.differs], ["Page Carte, Page Artefact", ""]);
+  const full = sections[1]!.entries[0]!;
+  assert.deepEqual([second!.pages, second!.keys, second!.differs], ["Page Carte, Page Artefact", ["f"], `F sur la page Carte, prise par ${full.label} sur la page Artefact`]);
+  assert.deepEqual([full.pages, full.differs], ["", ""]);
+});
+
+test("UX 95: the row keeps the keys that act somewhere, whichever page loses them, and says none where nothing takes them", () => {
+  const entry = (page: string, keys: string[], id = "x") => ({ id, label: "X", group: "page" as const, page, own: ["f"], keys, chosen: false });
+  const [section] = catalogueSections([entry("A", []), entry("B", ["f", "g i"])], french);
+  assert.deepEqual(section!.entries.map((e) => [e.page, e.keys, e.differs]), [["A", ["f", "g i"], "F, G I sur la page B, aucune sur la page A"]]);
+});
+
 test("the console's own gestures are said in the reader's language, from their keys", () => {
   assert.equal(consoleSpecs(FR_TONGUE).find((c) => c.id === "palette")!.label, "Palette des commandes et des raccourcis");
   assert.equal(consoleSpecs(tongueOf("en")).find((c) => c.id === "palette")!.label, "Command and shortcut palette");

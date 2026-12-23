@@ -4019,11 +4019,16 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   const row = (id) => page.locator(`[data-test="shortcut-${id}"]`);
   const field = (id) => page.locator(`[data-test="shortcut-field-${id}"]`);
   assert.match(await row("go.instance").innerText(), /G\s*D\s*instance/);
-  assert.match(await row("session.tree").innerText(), /Arbre\s*session\.tree\s*A/);
+  assert.match(await row("session.tree").innerText(), /Arbre\s*A/);
   assert.equal(await field("go.sessions").getAttribute("placeholder"), "g s");
   assert.equal(await field("go.home").getAttribute("placeholder"), "g h");
-  assert.match(await row("board.steward").innerText(), /Parler au Steward du board\s*board\.steward\s*S/);
-  assert.match(await row("board.team").innerText(), /Équipe du board\s*board\.team\s*E/);
+  assert.match(await row("board.steward").innerText(), /Parler au Steward du board\s*S/);
+  assert.match(await row("board.team").innerText(), /Équipe du board\s*E/);
+  // UX 95: a command two pages declare has one row, its pages said, and no id is read in the table.
+  assert.equal(await row("card.focus").count(), 1);
+  assert.match(await row("card.focus").innerText(), /Page Carte, Page Artefact[\s\S]*F sur la page Carte, prise par .+ sur la page Artefact/);
+  assert.doesNotMatch(await page.locator("[data-test=shortcuts]").innerText(), /\b(go|card|board|session)\.\w/);
+  assert.equal(await page.locator("[data-test=shortcuts-unchanged]").innerText(), "rien n'a changé");
   // « g m » for the account, saved with ⌘S from the field: written in debussy.toml, and it acts at once, without a restart
   await field("go.account").fill("g m");
   await keys(`${metaKey()}+s`);
