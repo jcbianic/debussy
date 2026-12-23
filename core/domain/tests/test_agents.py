@@ -145,6 +145,15 @@ def test_a_role_file_that_does_not_read_is_listed_with_its_error_and_declared_by
     assert (scribe.id, scribe.declared_by) == ("scribe", []) and "effort" in scribe.error  # declared by nobody that reads
 
 
+def test_the_agents_filed_are_those_a_file_that_reads_declares_whoever_plays(world):
+    declare(world, "scribe", "")
+    declare(world, "clerk", "effort = 3\n")  # it does not read
+    tell(world, "lead-7", "Commence.", LEAD)  # played, and no file declares it
+    listed = world.assignments.agents().agents
+    assert [a.id for a in listed] == ["clerk", "lead", "scribe"]
+    assert world.assignments.filed() == ["scribe"] == [a.id for a in listed if a.declared_by]
+
+
 def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post_it_holds(world):
     world.assignments = agent_brick.Assignments(
         world.ledger,

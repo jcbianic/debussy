@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import write_agent
 from debussy import instance as instance_module
 from debussy.git import Position
 from debussy.instance.scaffold import entries, in_checkout, init
@@ -688,6 +689,18 @@ def test_a_new_instance_has_its_product_and_nothing_else_set_up(world, tmp_path)
     k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
     s = k.setup()
     assert ([x.id for x in s.steps if x.done], s.next, s.count, s.open) == (["product"], "library", 1, True)
+
+
+def test_the_setup_counts_the_agents_a_file_declares_the_steward_s_aside_without_reading_what_they_did(world, tmp_path):
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    agents = world.folder.parent / "agents"
+    write_agent(agents, "instance-steward")
+    write_agent(agents, "clerk", "effort = 3\n")  # it does not read
+    assert next(x for x in k.setup().steps if x.id == "agents").done is False
+    write_agent(agents, "scribe")
+    write_agent(agents, "satie")
+    step = next(x for x in k.setup().steps if x.id == "agents")
+    assert (step.done, step.detail) == (True, "2")
 
 
 def test_the_setup_of_debussy_running_bare_is_refused(world):

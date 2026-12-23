@@ -654,10 +654,8 @@ class Boards:
             post = _read(b).lots
         except DomainError:
             post = None
-        mine = self._lot_conversations(id, there)
-        known = {a.id: a for a in self._agents.agents().agents} if post else {}
-        who = (a.name if post and (a := known.get(post.agent)) else "") or (post.agent if post else "")
-        return LotTalk(conversations=mine, steward=post.agent if post else "", steward_name=who)
+        mine, steward = self._lot_conversations(id, there), post.agent if post else ""
+        return LotTalk(conversations=mine, steward=steward, steward_name=self._agents.agent_names([steward])[steward] if steward else "")
 
     def note(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardLineView:
         """A line of the board's journal in the words of the session that writes it: what its steward sees or decides. Never the

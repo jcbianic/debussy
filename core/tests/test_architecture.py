@@ -767,7 +767,7 @@ INTERFACE = {
     ),
     "agent": (
         67,  # card 661: + `Leave`, that request through the one door `tell`
-        57,  # card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads
+        58,  # card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads; + `filed`: the setup counts the agents the instance declares, without reading what each of them cost
     ),
     "board": (
         86,  # card 670 (T1): + `SCHEMA_V25`, the signed switch of a routine

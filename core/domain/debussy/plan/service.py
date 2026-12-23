@@ -276,18 +276,19 @@ class Plan:
     def recruits(self) -> list[PlanRecruit]:
         """The plan's team (card 346), as `plans/plan.toml` lists it, in its order: each agent with its name and face, and whether a
         conversation of the Director with it about the plan runs or waits for his answer. An agent the instance does not declare is listed by
-        its id. The agents' files are read, the lock is not held for it."""
+        its word. The team's agents alone are asked for (`agent_personas`), never what every agent of the instance costs; the agents' files are
+        read, the lock is not held for it."""
         with self._lock:
             team = definition.recruits(self._store.definition()[0])
-        known = {a.id: a for a in self._agents.agents().agents} if self._agents else {}
+        known = self._agents.agent_personas(team) if self._agents else {}
         mine = (
             [a for a in self._agents.owned_by([OWNER])[OWNER].assignments if a.thread == "talk" and not a.archived] if self._agents else []
         )
         return [
             PlanRecruit(
                 agent=id,
-                agent_name=(a.name if (a := known.get(id)) else "") or id,
-                has_face=bool(a and a.face),
+                agent_name=a.name if (a := known.get(id)) else id,
+                has_face=bool(a and a.has_face),
                 title=a.title if a else "",
                 description=a.description if a else "",
                 working=any(t.current is not None and t.current.busy for t in mine if t.role == id),

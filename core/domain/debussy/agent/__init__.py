@@ -77,7 +77,7 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.unfilled()            the agents that hold posts and have no file, each with the template to pull
 
-    assignments.declared()            the agents a post may name; assignments.kinds(), the kind of post each holds
+    assignments.declared()            the agents a post may name; assignments.filed(), those a file of the instance declares; assignments.kinds(), the kind of post each holds
 
     PostWork(scope=, post=, owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
                               a post's work as a brick above says it: how each of its owners ended

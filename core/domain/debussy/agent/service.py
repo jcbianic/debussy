@@ -753,6 +753,12 @@ class Assignments:
         origins = self._templates.referents.origins()
         return sorted({*origins, *(word for word in origins.values() if word), *self._templates.ids()})
 
+    def filed(self) -> list[str]:
+        """The agents the instance declares, each by a file of its own that reads, by id: what a caller counts, without what each of them did
+        and cost (`agents`). Files are read, the lock is not held for it."""
+        keepers = self._keepers()
+        return [id for id in self._files() if self._declarations(id, keepers)[0] is not None]
+
     def answers(self, agents: Iterable[str], skills: Iterable[str] = ()) -> Answers:
         """What the instance has of the words `agents` and the skills `skills` (a file at the form of an emitted id is inscribed as it is met, nothing else is written): each agent by the rule of
         its word (`here`, `generic`, `to_pull`, `two`, `unknown`), each skill by `Skills.needs` (those asked, and those an agent to pull

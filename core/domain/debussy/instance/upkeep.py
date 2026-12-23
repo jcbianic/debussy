@@ -388,7 +388,7 @@ class Upkeep:
             "plays": "" if steward is None else "own" if steward.role == agent else "core",
             "proposal": (asked.current.id if asked.current is not None else asked.key) if asked is not None else "",
             "boards": sum(b.id != mine for b in boards),
-            "agents": sum(bool(a.declared_by) and a.id != agent for a in self._agents.agents().agents),
+            "agents": sum(id != agent for id in self._agents.filed()),
         }
 
     def _steward_assignment(self) -> AssignmentView | None:

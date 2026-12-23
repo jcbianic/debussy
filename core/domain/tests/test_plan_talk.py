@@ -38,6 +38,13 @@ def test_a_recruit_carries_the_title_and_description_its_file_writes_and_none_ot
     assert got == {"satie": ("Product Owner", "Tient le cap."), "ghost": ("", "")}
 
 
+def test_a_recruit_has_its_name_and_its_face_and_one_no_file_declares_its_word(w):
+    write_agent(w.folder.parent / "agents", "satie", persona='name = "Satie"\nface = "personas/satie.png"\n')
+    (w.folder.parent / "plans" / "plan.toml").write_text('recruits = ["satie", "ghost"]\n')
+    w.plans.sync()
+    assert [(r.agent, r.agent_name, r.has_face) for r in w.plans.recruits()] == [("satie", "Satie", True), ("ghost", "ghost", False)]
+
+
 def launched(world):
     return world.agent.launches[-1][0].kit
 
