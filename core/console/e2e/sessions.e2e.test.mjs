@@ -7623,6 +7623,10 @@ test("an extension's console layer hears the commands, by key and by the palette
   await page.waitForURL(`${BASE}/instance`);
   assert.deepEqual(await heard(), [{ type: "command", id: "go.instance", via: "key" }]);
   await page.keyboard.press(`${metaKey()}+k`);
+  // The list at its longest, the probe's command in it, and scrolled to its end: a row pressed there must still be the one under the pointer at the release.
+  await page.getByRole("option", { name: /Écrire dans le champ actif \(sonde\)/ }).waitFor();
+  await page.getByRole("dialog", { name: "Commandes" }).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await page.locator("[data-test=palette] [data-slot=viewport]").evaluate((el) => { el.scrollTop = el.scrollHeight; });
   await page.getByRole("option", { name: /Accueil/ }).first().click();
   const palette = await heard();
   assert.equal(palette.length, 2);
