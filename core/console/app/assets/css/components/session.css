@@ -7,9 +7,11 @@
 .sess-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sess-tag { display: block; color: var(--sk-ink2); font-size: 11.5px; }
 
-.sess-cwd span { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.sess-cwd small, .sess-when small { display: block; color: var(--sk-ink2); font-size: 11.5px; }
-.split .sess-cwd span { max-width: 170px; }
+.sess-for span { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.sess-for small, .sess-when small { display: block; color: var(--sk-ink2); font-size: 11.5px; }
+.split .sess-for span { max-width: 200px; }
+.sess-for__link { color: inherit; text-decoration: none; }
+.sess-for__link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sess-table th, .sess-table td { padding-left: 10px; padding-right: 10px; }
 
 .sess-tree { display: inline-flex; align-items: center; gap: 4px; }

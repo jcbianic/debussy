@@ -1,21 +1,24 @@
 <script setup lang="ts">
 // its id is copied (`copy`), never read
 import type { SessionView } from "../../utils/sessions";
+import type { Owners } from "~/utils/owner";
 const { shortTime, usd } = useFormat();
 
-const props = defineProps<{ session: SessionView; subSessions?: SessionView[]; now: number }>();
+const props = defineProps<{ session: SessionView; subSessions?: SessionView[]; now: number; owners?: Owners }>();
 const emit = defineEmits<{ close: []; select: [id: string]; toggle: [id: string]; copy: [id: string] }>();
 const { t } = useI18n();
+const tongue = useTongue();
 const { duration } = useFormat();
 const facts = computed(() => {
   const s = props.session;
+  const owner = sessionFor(s, props.owners ?? {}, tongue.value);
   return [
     { label: t("session.fact.title"), value: s.title },
-    { label: t("session.fact.owner"), value: s.owner_name },
-    { label: t("session.fact.requester"), value: s.requester_name },
+    { label: t("session.fact.owner"), value: owner?.label ?? ownerSession(s), to: owner?.to },
+    { label: t("session.fact.requester"), value: requesterShown(s.requester, s.requester_name, tongue.value) },
     { label: t("session.fact.model"), value: sessionModel(s, t("session.fact.modelUndeclared")) },
     { label: t("session.fact.cwd"), value: s.cwd, mono: true },
-    { label: t("session.fact.role"), value: s.role },
+    s.agent_name ? { label: t("session.fact.agent"), value: s.agent_name, id: s.role } : { label: t("session.fact.role"), value: s.role },   // an agent's role is its id
     { label: t("session.fact.thread"), value: s.thread },
     { label: t("session.fact.runs"), value: s.runs },
     { label: t("session.fact.started"), value: shortTime(s.started_at) },
@@ -33,7 +36,7 @@ const facts = computed(() => {
   <div class="sess-peek" data-test="peek">
     <h2 class="sess-peek__name" :title="session.label || session.name">{{ session.label || session.name }}</h2>
     <p class="sess-peek__status"><SessionStatus :status="session.status" :pending="session.pending" /><small v-if="session.archived" class="sess-tag">{{ t('session.archived') }}</small><BaseCopyId :id="session.id" @copy="(id) => emit('copy', id)" /></p>
-    <BaseFacts :facts="facts" />
+    <BaseFacts :facts="facts" @copy="(id) => emit('copy', id)" />
   </div>
   <BaseFold v-if="session.sub_sessions" name="session-peek-subsessions" :title="t('session.peek.subSessions')" icon="i-lucide-git-fork" :count="session.sub_sessions">
     <ul v-if="subSessions" class="sess-subs" data-test="sub-sessions">

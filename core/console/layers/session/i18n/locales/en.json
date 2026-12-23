@@ -80,7 +80,12 @@
       "calls": "{n} call | {n} calls",
       "unused": "unused"
     },
+    "access": {
+      "bypassPermissions": "all permissions"
+    },
     "context": {
+      "tokens": "{used} / {window} tokens",
+      "used": "{used} tokens",
       "left": "Left",
       "unknown": "unknown window"
     },
@@ -89,7 +94,7 @@
       "ongoing": "Running",
       "ended": "Ended",
       "search": "Search a session",
-      "placeholder": "Name, ID, owner, role, thread, folder…",
+      "placeholder": "Name, agent, card, thread…",
       "status": "Status",
       "archived": "Archived"
     },
@@ -103,7 +108,6 @@
       "next": "Next link"
     },
     "meta": {
-      "owner": "owner {name}",
       "requester": "requested by {name}",
       "thread": "thread {thread}"
     },
@@ -129,7 +133,8 @@
     },
     "fact": {
       "title": "Title",
-      "owner": "Owner",
+      "owner": "For",
+      "agent": "Agent",
       "requester": "Requested by",
       "model": "Model",
       "modelUndeclared": "not declared",
@@ -202,7 +207,8 @@
       "status": "Status",
       "name": "Name",
       "thread": "Thread",
-      "cwd": "Folder · model",
+      "for": "For",
+      "asked": "for {name}",
       "cost": "Cost",
       "started": "Started",
       "fold": "Fold",

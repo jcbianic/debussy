@@ -1218,6 +1218,9 @@ def test_the_command_line_guard_bites():
 # the tests use made-up kinds (`ticket:12`).
 ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?)\b", re.IGNORECASE)
 BELOW_THE_BOARD = ["session", "agent"]
+# The one line that says it, in the reader's words and no code: the search finds a session by what a person reads of its owner (`Called`), and its
+# field says what one may type there (UX 80).
+READ_ABOVE = {'"placeholder": "Nom, agent, carte, fil…",', '"placeholder": "Name, agent, card, thread…",'}
 
 
 def brick_files(brick: str) -> list[Path]:
@@ -1239,7 +1242,7 @@ def test_session_and_agent_name_no_brick_above_them(brick):
         f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
         for p in brick_files(brick)
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if (m := ABOVE_SESSION.search(line)) and line not in shipped
+        if (m := ABOVE_SESSION.search(line)) and line not in shipped and line.strip() not in READ_ABOVE
     ]
     assert not named, f"{brick} names a brick above it (ADR 0016, 0028):\n" + "\n".join(named)
 

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { Chat } from "../../utils/chat";
 import type { Detail, Trace } from "../../utils/sessions";
+import type { Owners } from "~/utils/owner";
 const { shortTime, usd } = useFormat();
 
-const props = defineProps<{ detail: Detail; trace: Trace | null; chat: Chat; now: number; busy: boolean; failure: string }>();
+const props = defineProps<{ detail: Detail; trace: Trace | null; chat: Chat; now: number; busy: boolean; failure: string; owners?: Owners }>();
 defineEmits<{ stop: []; archive: [] }>();
 const { t } = useI18n();
+const tongue = useTongue();
 const { duration } = useFormat();
 const SECTIONS = ["env", "context", "metrics", "access", "skills", "result", "changes", "connectors"] as const;
 const open = reactive<Record<(typeof SECTIONS)[number], boolean>>({ env: true, context: true, metrics: true, access: true, skills: true, result: true, changes: true, connectors: false });
@@ -15,10 +17,11 @@ const session = computed(() => props.detail.session);
 const context = computed(() => props.trace?.context ?? session.value.context ?? null);
 const served = computed(() => context.value?.model ?? "");
 const environment = computed(() => {
+  const owner = sessionFor(session.value, props.owners ?? {}, tongue.value);
   return [
     { label: t("session.fact.cwd"), value: session.value.cwd, mono: true },
     { label: t("session.fact.model"), value: served.value || session.value.harness !== "vibe" ? modelLabel({ ...session.value, model: served.value ? modelName(served.value) : session.value.model }) : t("session.fact.modelUndeclared") },
-    { label: t("session.fact.owner"), value: session.value.owner_name },
+    { label: t("session.fact.owner"), value: owner?.label ?? ownerSession(session.value), to: owner?.to },
     { label: t("session.fact.thread"), value: session.value.thread },
     { label: t("session.fact.started"), value: shortTime(session.value.started_at) },
   ];
