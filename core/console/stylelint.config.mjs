@@ -54,7 +54,6 @@ export default {
       "/(^|,)\\s*((html|body|:root)\\s*[\\s>]\\s*)?\\*?::highlight\\(/",
       "/(^|,)(?![^(]*\\))[^.,]*\\[data-state/",
     ], {
-      message: (selector) => (/::highlight\(/.test(selector)
       message: (selector) => (/(^|,)(?![^(]*\))[^.,]*\[data-state/.test(selector)
         ? "no `[data-state]` without a class before it: Reka writes that attribute on every trigger of a tooltip, a popover or a dialog; scope it (`.pill[data-state=…]`)"
         : /::highlight\(/.test(selector)

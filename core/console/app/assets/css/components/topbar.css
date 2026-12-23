@@ -24,3 +24,20 @@
 .topbar__who { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink2); }
 .topbar__name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .topbar__name { display: none; } }
+
+/* A phone: the page's title keeps its place, and the pills of the machine, the instance and the versions stand behind one button, whose dot says the
+   worst of them. */
+.topbar__more { display: contents; }
+.topbar__status { display: none; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 500 12px var(--sk-font-ui); cursor: pointer; }
+.topbar__status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sk-ok); }
+.topbar:has(.topbar__more [data-tone="warn"]) .topbar__status-dot { background: var(--sk-warn); }
+.topbar:has(.topbar__more [data-tone="bad"]) .topbar__status-dot { background: var(--sk-bad); }
+@media (max-width: 640px) {
+  .topbar__status { display: inline-flex; }
+  .topbar__more { display: none; position: absolute; top: 100%; right: 8px; left: 8px; padding: 12px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); box-shadow: var(--sk-elevation); }
+  .topbar__more[data-open] { display: block; }
+  .topbar__more .topbar__late { flex-wrap: wrap; justify-content: flex-start; }
+  .topbar__more .instance-steward__label, .topbar__more .instance-pill__version { display: inline; }
+  .crumbs > :not(.crumbs__cur:last-child) { display: none; }
+  .crumbs__cur { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
