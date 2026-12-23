@@ -70,9 +70,12 @@ class LedgerTime:
     held: float = 0.0
     longest: float = 0.0
     taken: int = 0
-    statements: int = (
-        0  # the `execute` and `executemany` calls on a ledger connection, readers' included; never `executescript` (the migrations)
-    )
+    ran: list[None] = dataclasses.field(default_factory=list, repr=False)  # one per statement: `append` is atomic, so a count takes no lock
+
+    @property
+    def statements(self) -> int:
+        """The `execute` and `executemany` calls on a ledger connection, readers' included; never `executescript` (the migrations)."""
+        return len(self.ran)
 
 
 class _Lock:
@@ -152,11 +155,6 @@ class _Lock:
                     m.longest = max(m.longest, released - took)
                     m.taken += 1
 
-    def _counted(self, meters: tuple[LedgerTime, ...]) -> None:
-        with self._count:
-            for m in meters:
-                m.statements += 1
-
     @contextlib.contextmanager
     def metered(self) -> Iterator[LedgerTime]:
         meter = LedgerTime()
@@ -174,13 +172,13 @@ def _counting(lock: _Lock) -> type[sqlite3.Connection]:
 
     class Counting(sqlite3.Connection):
         def execute(self, *args: Any) -> sqlite3.Cursor:
-            if meters := lock._meters.get():
-                lock._counted(meters)
+            for m in lock._meters.get():
+                m.ran.append(None)
             return super().execute(*args)
 
         def executemany(self, *args: Any) -> sqlite3.Cursor:
-            if meters := lock._meters.get():
-                lock._counted(meters)
+            for m in lock._meters.get():
+                m.ran.append(None)
             return super().executemany(*args)
 
     return Counting

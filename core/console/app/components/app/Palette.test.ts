@@ -29,6 +29,13 @@ test("choosing a command closes the palette and emits it; its close button close
   assert.deepEqual(emitted["update:open"], [[false], [false]]);
 });
 
+test("a press on a row leaves the focus in the search, so that the list does not move before the release; a press in the search places its caret", async () => {
+  const { find } = await mount(Palette, { commands: COMMANDS, open: true });
+  const pressed = (selector: string) => !find(selector)!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  assert.equal(pressed("[data-item='go.sessions']"), true);
+  assert.equal(pressed("[data-search]"), false);
+});
+
 const FOUND = [
   { id: 99, title: "La palette cherche", board: "self", board_name: "Self", state: "draft", state_label: "Brouillon", archived: false },
   { id: 12, title: "Vieille carte", board: "old", board_name: "Ancien", state: "done", state_label: "Fini", archived: true },

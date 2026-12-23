@@ -15,7 +15,8 @@ name: ci
 # debussy-report.json; it publishes the JUnit reports (`full-reports`) every time. A red run never writes debussy-report.json,
 # since `debussy test` stops at the first failing step.
 # `full` sets DEBUSSY_QUEUE_TIMEOUT to 38m: the e2e step (a heavy queue job) would otherwise be killed at the queue's 30 min default (exit 124,
-# no failure named); 38 min plus up to 6 min of setup stays under `timeout-minutes: 45`, so the queue cuts, never GitHub.
+# no failure named); 38 min, the 6 min of the steps before it and a setup of up to 22 min (under one as a rule, more when the mirror the browsers'
+# system packages come from is slow) stay under `timeout-minutes: 70`, so the queue cuts, never GitHub.
 # The job id `fast` is the check name that .github/rulesets/ requires: do not rename it, give it a `name:` or a matrix (`lane` has one),
 # or the required check never shows up and every pull request is blocked.
 
@@ -77,7 +78,7 @@ jobs:
   full:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     env:
       DEBUSSY_QUEUE_MEM: "0"
       DEBUSSY_QUEUE_TIMEOUT: "38m"

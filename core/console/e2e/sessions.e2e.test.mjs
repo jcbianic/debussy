@@ -1318,7 +1318,9 @@ test("the sidebar folds and remembers it", EACH, async () => {
   await page.waitForSelector(".shell[data-collapsed]");
   await page.reload();
   await page.waitForSelector(".shell[data-collapsed]");
+  await hydrated();   // before, the button is only what the server drew: the click would be lost
   await page.getByRole("button", { name: "Déplier la barre" }).click();
+  await page.waitForSelector(".shell:not([data-collapsed])");
 });
 
 test("above 1100 px the rail folds into a gutter: its button, and an icon per section that opens it alone in a popover; every page remembers it", EACH, async () => {
@@ -3191,13 +3193,14 @@ test("a mission a card owns shows « #<id> <title> » in the Missions table and 
 test("the Missions table is paged by the address: a page beyond the last comes back, a page is read by its size alone, and « retour » keeps the size", EACH, async () => {
   const reads = [];
   const spy = (r) => { if (/\/api\/assignments(\?|$)/.test(r.url())) reads.push(new URL(r.url()).searchParams); };
+  await page.goto("about:blank");   // the test before leaves its Missions page drawn until the card's page has loaded: it reads its own page, of 50, every 2 s until it is left
   page.on("request", spy);
   await page.goto(`${BASE}/observability/assignments?page=999&size=25`);
   await page.locator("[data-test=assignment-owner]").first().waitFor();
   await page.waitForFunction(() => !location.search.includes("page=999"));   // brought back to the last page (or the first, with one page)
   assert.match(new URL(page.url()).search, /size=25/);
   await page.locator("[data-test=range]").waitFor();
-  assert.ok(reads.length > 0 && reads.every((q) => ["25", "1"].includes(q.get("limit"))) && reads.some((q) => q.get("limit") === "25"), "only the page shown is read, never 200 (the tab's count reads one, when the ledger moves)");
+  assert.deepEqual([...new Set(reads.map((q) => q.get("limit")))], ["25"], "only the page shown is read, never 200");
   await page.locator("[data-test=assignment-owner] a").first().click();
   await page.waitForURL(/\/cards\//);
   await page.goBack();
@@ -7622,6 +7625,10 @@ test("an extension's console layer hears the commands, by key and by the palette
   await page.waitForURL(`${BASE}/instance`);
   assert.deepEqual(await heard(), [{ type: "command", id: "go.instance", via: "key" }]);
   await page.keyboard.press(`${metaKey()}+k`);
+  // The list at its longest, the probe's command in it, and scrolled to its end: a row pressed there must still be the one under the pointer at the release.
+  await page.getByRole("option", { name: /Écrire dans le champ actif \(sonde\)/ }).waitFor();
+  await page.getByRole("dialog", { name: "Commandes" }).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await page.locator("[data-test=palette] [data-slot=viewport]").evaluate((el) => { el.scrollTop = el.scrollHeight; });
   await page.getByRole("option", { name: /Accueil/ }).first().click();
   const palette = await heard();
   assert.equal(palette.length, 2);
