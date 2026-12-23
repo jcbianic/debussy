@@ -139,6 +139,19 @@ def test_a_mother_that_is_not_delivered_is_named_with_her_outcome_and_a_delivere
     assert won in {c.id for c in shown.cards}
 
 
+def test_a_delivered_card_says_what_it_cost_its_sub_cards_included(livre):
+    livre.at = at(1)
+    mother = livre.cards.create(NewCard(title="Mère", board="livre")).id
+    kid, _ = livre.cards.split(str(mother), Split(cards=[SubCard(title="Fille"), SubCard(title="Sœur")]))
+    for n, cost in ((mother, 1.0), (kid.id, 0.5)):
+        livre.agent.finish(livre.sessions.get(f"card-{n}").runs[0].id, cost=cost)
+    livre.sessions.sweep()
+    livre.cards.set(str(kid.id), Change.to_state("done"))
+    assert {c.id: c.cost_usd for c in livre.cards.reads.delivered("livre").cards} == {kid.id: 0.5}
+    alone = card(livre, 2)
+    assert {c.id: c.cost_usd for c in livre.cards.reads.delivered("livre").cards} == {kid.id: 0.5, alone: 0.0}
+
+
 def test_an_unknown_board_is_not_found(livre):
     with pytest.raises(DomainError) as e:
         livre.cards.reads.delivered("nope")

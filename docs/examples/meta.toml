@@ -47,9 +47,9 @@ from = ["framing", "build", "validation", "landing"]
 end = "success"
 fold = true
 
-# Une carte qui attend le Directeur depuis plus d'une heure est en retard (ADR 0023).
+# Une carte qui attend le Directeur depuis plus d'une demi-journée est en retard, et très en retard au-delà de quatre fois (ADR 0023).
 [activity]
-late = 60
+late = 720
 
 [[columns]]
 id = "frame"

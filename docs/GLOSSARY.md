@@ -648,7 +648,7 @@ kept. French: *arrêtée*.
 _Avoid_: Stuck, blocked, late, dead
 
 **Late**:
-Said of a card that has awaited the Director longer than its board allows. French: *en retard*.
+Said of a card that has awaited the Director longer than its board allows; four times longer, it is very late. French: *en retard*, *très en retard*.
 _Avoid_: Overdue, stale
 
 **Relaunch**:

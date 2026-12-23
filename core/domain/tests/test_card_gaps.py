@@ -238,6 +238,19 @@ def test_the_cost_history_counts_successes_and_failures_the_lead_history_success
     assert [(p.card, p.value) for p in row.lead.points] == [(ids[0], 1800), (ids[2], 1800)]
 
 
+def test_a_point_says_its_card_s_title_and_an_archived_card_weighs_without_being_drawn(world):
+    world.define("gaps", BOARD + TARGETS)
+    ids = [born(world, at(10 + i), cost=c) for i, c in enumerate((1.0, 5.0, 9.0))]
+    for i, n in enumerate(ids):
+        finish(world, n, at(10 + i, 30))
+    world.cards.set(str(ids[0]), Change.titled("Corriger le pied de page"))
+    world.cards.set(str(ids[2]), Change.archived())
+    cost = figures(world).cost
+    assert [(p.card, p.latest) for p in cost.points] == [(ids[0], False), (ids[1], True)]
+    assert cost.points[0].title == "Corriger le pied de page"
+    assert (cost.median, cost.count) == (5.0, 3)  # the archived one is still in the history
+
+
 def test_the_history_keeps_the_last_30_finished_cards_oldest_first(world):
     world.define("gaps", BOARD + TARGETS)
     ids = []

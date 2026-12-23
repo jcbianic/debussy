@@ -62,3 +62,10 @@ clone ne répond pas, `answered=False` et la vue Livré reste entière. La conso
 - La console : un pli « Thème » dans le rail de la page d'une carte, et la phrase de la ligne `theme` au journal.
 - T4 : `GET /cards/board/{board}/releases` (hors ledger), les pins `INTERFACE` de Git (`tagged`, `Gh.merges`), du Chantier (`releases`) et de Card
   (`BoardReleases`, `releases`) montent de un chacun, `release=` et `axis=release` dans l'URL de la vue Livré.
+
+## Amendement (audit UX, point 30) : Livré s'ouvre sur une liste
+
+La vue Livré ne montrait que des points : rien n'y disait quelles cartes avaient été livrées. Sa forme par défaut est une **liste** (le
+titre, qui mène à la carte, la date de livraison, le coût), la même sur un écran large et sur un téléphone ; le réseau et les îlots se
+choisissent, et l'axe des releases ne vaut toujours que pour le réseau. `DeliveredCard` porte `cost_usd`, le coût de la carte tel que
+son activité et ses statistiques le disent : `delivered` reste une lecture du ledger.
