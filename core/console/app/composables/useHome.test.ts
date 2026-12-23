@@ -837,3 +837,19 @@ test("631:C9 a conversation is read here, a card opens on its page, and a row ju
   assert.equal(nuxt.navigations.at(-1), "/cards/7");
   await unmount();
 });
+
+test("a second that moves no age leaves the list, the counts and the band as they are; one that moves an age makes that row again, and those of its neighbours stay", async () => {
+  const since = (key: string, seconds: number) => { const c = thread(key, "director") as { assignment: { hand: { since: string } } }; c.assignment.hand.since = new Date(Date.now() - seconds * 1000).toISOString(); return c; };
+  const { result, unmount } = await open(reads({ conversations: ref([since("a", 90), since("b", 3600)]), cards: ref([wait(1, "site", new Date(Date.now() - 7200_000).toISOString())]) }));
+  const drawn = () => ({ view: result.threadView.value, threads: result.threads.value, band: result.band.value, rows: new Map(result.threadView.value.groups.flatMap((g) => g.rows).map((r) => [r.key, r])) });
+  const first = drawn();
+  await tick(5000);
+  const rested = drawn();
+  assert.ok(rested.view === first.view && rested.threads === first.threads && rested.band === first.band, "five ticks, and nothing the page draws was made again");
+  await tick(26_000);   // the first one's 1 min becomes 2 min
+  const aged = drawn();
+  assert.equal(aged.rows.get("a")!.minutes, 2);
+  assert.deepEqual([...first.rows].filter(([key, row]) => aged.rows.get(key) !== row).map(([key]) => key), ["a"]);
+  assert.equal(aged.band, first.band, "an age is no count");
+  await unmount();
+});

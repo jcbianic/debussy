@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextTick, ref } from "vue";
 import { mount } from "../../../test/mount.ts";
 import { homeBoardLines } from "../../utils/home.ts";
 import { inLanguage } from "../../../test/i18n.ts";
@@ -9,7 +10,7 @@ const NOW = Date.parse("2026-11-17T12:00:00Z");
 const wait = (id: number, board: string, o: Record<string, unknown> = {}) => ({ card: { id, board, title: `Carte ${id}` }, word: "asks", since: "2026-11-17T10:00:00Z", late: false, awaited: [], waiting: [], ...o }) as never;
 const boards = [{ id: "debussy", name: "Debussy", color: "violet", icon: "rocket" }, { id: "site", name: "Site", color: "blue", icon: "globe" }];
 const line = (id: string, o: Record<string, unknown> = {}) => ({ board: id, board_name: id, awaiting: 0, running: 0, queued: 0, failed: 0, delivered_7d: 0, paused: false, problem: "", ...o }) as never;
-const props = (lines: unknown[], o: Record<string, unknown> = {}, cards: unknown[] = []) => ({ lines: homeBoardLines(lines as never, boards, cards as never), read: "ok", unfolded: [], now: NOW, ...o });
+const props = (lines: unknown[], o: Record<string, unknown> = {}, cards: unknown[] = []) => ({ lines: homeBoardLines(lines as never, boards, cards as never), read: "ok", unfolded: [], clock: () => NOW, ...o });
 
 test("a board is one line: its name and its figures, a zero marked as such and the failed ones shown only when there are some", async () => {
   const { find, findAll } = await mount(Boards, props([line("debussy", { awaiting: 2, running: 3, queued: 1, delivered_7d: 7 }), line("site")]));
@@ -94,4 +95,18 @@ test("no working board says so, and offers where to define one", async () => {
   const { find } = await mount(Boards, props([]));
   assert.match(find("[data-test=home-boards-none]")!.textContent!, /Aucun board de travail/);
   assert.equal(find("[data-test=home-boards-define]")!.getAttribute("href"), "/instance/boards");
+});
+
+test("the boards rest: a tick that changes no word draws them not again, one that moves an unfolded card's wait does", async () => {
+  const at = ref(NOW);
+  const { find, updates } = await mount(Boards, props([line("debussy", { awaiting: 1 })], { unfolded: ["debussy"], clock: () => at.value }, [wait(1, "debussy")]));
+  assert.match(find("[data-test=home-card-1]")!.textContent!, /2 h/);
+  updates();
+  at.value += 30_000;
+  await nextTick();
+  assert.deepEqual(updates(), {});
+  at.value += 30_000;
+  await nextTick();
+  assert.equal(updates().Boards, 1);
+  assert.match(find("[data-test=home-card-1]")!.textContent!, /2 h 01/);
 });

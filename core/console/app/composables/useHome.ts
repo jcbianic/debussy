@@ -1,5 +1,5 @@
 import type { InjectionKey } from "vue";
-import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, homeBoardLines, homeCardThreads, homeDirectThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFailed, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
+import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, homeBoardLines, homeCardThreads, homeDirectThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFailed, type HomeFilter, type HomeSource, type HomeThread, type HomeThreadGroup, type HomeThreadView, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -37,9 +37,11 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     ...((cardReads.value ?? []).some((r) => r.failed && !threadBoards.value.find((b) => b.id === r.board)?.is_self) ? ["requests" as const] : []),
   ]);
   const threadsRead = computed<HomeRead>(() => (notices.value.length ? "failed" : reads.conversations.value && !cardsLoading.value ? "ok" : "loading"));
-  const threads = computed(() => [...homeThreads(reads.conversations.value ?? [], now.value), ...homeDirectThreads(reads.direct?.value ?? [], now.value), ...homeCardThreads(cardReads.value ?? [], threadBoards.value, reads.cards.value ?? [], now.value)]);
+  // What is drawn of the threads is made again at each second, for their ages, and kept where it says the same (`keepSame`): a tick draws again the
+  // rows whose age it moved, and those alone, never the list, on a page at rest or being left.
+  const threads = computed<HomeThread[]>((before) => keepSame(before, [...homeThreads(reads.conversations.value ?? [], now.value), ...homeDirectThreads(reads.direct?.value ?? [], now.value), ...homeCardThreads(cardReads.value ?? [], threadBoards.value, reads.cards.value ?? [], now.value)]));
   const cardsWaiting = computed(() => (reads.cards.value ?? []).filter((a) => !threaded.value.has(a.card.board)).length);
-  const counts = computed(() => homeThreadCounts(threads.value, cardsWaiting.value));
+  const counts = computed<Record<HomeFilter, number>>((before) => keepSame(before, homeThreadCounts(threads.value, cardsWaiting.value)));
   const total = computed(() => counts.value.hand + items.value.length);
   /** What the title says: the Director's hand, the number of the sidebar and of its tile, then the instance's notices apart. */
   const title = computed(() => [counts.value.hand ? t("shell.home.yours", { n: counts.value.hand }) : "", items.value.length ? t("shell.home.notices", { n: items.value.length }) : ""].filter(Boolean).join(" · "));
@@ -48,10 +50,10 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const types = ref<ThreadType[]>([...THREAD_TYPES]);
   const listsCards = computed(() => scope.value === "" || scope.value === "hand");
   // The filters count what the band does: « À vous » lists the boards' cards too.
-  const threadView = computed(() => {
+  const threadView = computed<HomeThreadView & { groups: HomeThreadGroup[] }>((before) => {
     const view = homeThreadView(threads.value, scope.value, types.value);
     const waiting = (reads.cards.value ?? []).filter((a) => !threaded.value.has(a.card.board));
-    return { ...view, counts: counts.value, groups: homeThreadGroups(view.rows, scope.value, waiting, looks.value, now.value, held.hold.value) };
+    return keepSame(before, { ...view, counts: counts.value, groups: homeThreadGroups(view.rows, scope.value, waiting, looks.value, now.value, held.hold.value) });
   });
   // A change of filter starts again: nothing held, no refusal kept.
   const held = useThreadHold();
