@@ -43,12 +43,11 @@ the later deposits of its type while its question keeps its print."""
 from __future__ import annotations
 
 import json
-import mimetypes
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from statistics import median
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from debussy.agent import AgentPersona
 from debussy.artifact import (
@@ -90,6 +89,7 @@ from debussy.card.model import (
     number,
     owner,
     participants,
+    pictured,
     running,
     stop_told,
 )
@@ -1619,7 +1619,25 @@ def lines(
 
 
 def _line(e: Entry, c: CardEntry, w: Words, ranks: Mapping[str, int], names: Mapping[str, str], row: Artifact | None) -> Read:
-    line = Read(
+    more: dict[str, Any] = {"files": []}  # given: a list by default is copied deep for each line
+    if e.kind == "created":
+        more["files"] = brief_files(c)
+    elif "attached" in e.data:
+        more["files"] = file_refs(e.data["attached"])
+    if e.kind == "artifact":
+        label = type_label(w.artifacts, e.data["type"])
+        more |= {"label": label, "file": _file(e, label, row)}
+    elif e.kind == "decision":
+        x = chosen(e)
+        tone: Tone = "green" if x.green else "not_green"
+        more |= {"note": x.note, "tone": tone}
+    elif e.kind == "reply":
+        more["note"] = replied(e).note
+    elif e.kind == "state" and "chosen" in e.data:
+        more["note"] = CHOSEN_AT_ARMING
+    elif e.kind in w.kinds:
+        more["label"] = w.kinds[e.kind]
+    return Read(
         id=e.id or 0,
         at=e.at,
         actor=key(e.actor),
@@ -1638,27 +1656,8 @@ def _line(e: Entry, c: CardEntry, w: Words, ranks: Mapping[str, int], names: Map
         state_rank=ranks.get(e.state, -1),
         state_ranks=len(ranks),
         state_end=cast(End, w.ends.get(e.state, "")),
-        files=[],  # given: a list by default is copied deep for each line
+        **more,
     )
-    if e.kind == "created":
-        line = line.model_copy(update={"files": brief_files(c)})
-    elif "attached" in e.data:
-        line = line.model_copy(update={"files": file_refs(e.data["attached"])})
-    if e.kind == "artifact":
-        t = e.data["type"]
-        label = type_label(w.artifacts, t)
-        line = line.model_copy(update={"label": label, "file": _file(e, label, row)})
-    elif e.kind == "decision":
-        x = chosen(e)
-        tone: Tone = "green" if x.green else "not_green"
-        line = line.model_copy(update={"note": x.note, "tone": tone})
-    elif e.kind == "reply":
-        line = line.model_copy(update={"note": replied(e).note})
-    elif e.kind == "state" and "chosen" in e.data:
-        line = line.model_copy(update={"note": CHOSEN_AT_ARMING})
-    elif e.kind in w.kinds:
-        line = line.model_copy(update={"label": w.kinds[e.kind]})
-    return line
 
 
 def _weight(kind: str) -> Weight:
@@ -1679,9 +1678,8 @@ def _file(e: Entry, label: str, row: Artifact | None) -> FileRef:
     """The file a deposit is, from its row (a link, or a row not found, is never an image)."""
     if row is None:
         return FileRef(name=e.text, label=label)
-    kind = mimetypes.guess_type(row.name)[0] or ""
     image = not video_named(row.name) and (
-        bool(row.deposit.shot) or (not row.deposit.url and kind.startswith("image/"))
+        bool(row.deposit.shot) or (not row.deposit.url and pictured(row.name))
     )  # a capture is an image unless it is a clip
     return FileRef(name=row.name, label=label, image=image)
 

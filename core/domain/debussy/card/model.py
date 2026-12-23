@@ -26,6 +26,7 @@ import shlex
 import unicodedata
 from collections.abc import Callable, Collection, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Literal, NamedTuple, Protocol, get_args
 
 from debussy.git import Issue, Pull, pulled
@@ -721,7 +722,13 @@ def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]], at_runn
 
 def file_refs(names: str) -> list[FileRef]:
     """The files named in `names`, one per line, as the media keeps them (a card's brief, a line's `attached`): each with whether it is an image."""
-    return [FileRef(name=n, image=(mimetypes.guess_type(n)[0] or "").startswith("image/")) for n in names.splitlines()]
+    return [FileRef(name=n, image=pictured(n)) for n in names.splitlines()]
+
+
+@lru_cache(maxsize=1024)
+def pictured(name: str) -> bool:
+    """Whether a file of this name is an image. Kept: the deposits of a board bear a few names over and over, and a digest reads a thousand."""
+    return (mimetypes.guess_type(name)[0] or "").startswith("image/")
 
 
 def brief_files(c: CardEntry) -> list[FileRef]:
