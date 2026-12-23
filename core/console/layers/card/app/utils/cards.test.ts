@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { cardMother, cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardFindingPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffUnread, cardContextsToggled } from "./cards.ts";
+import { cardMother, cardBoardIcon, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardFindingPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffUnread, cardContextsToggled } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, DEMO, QUESTIONS, QUESTIONS_WIDE, COURSE } from "../../test/fixtures.ts";
 import type { CardGroup, CardShelf } from "./cards.ts";
@@ -190,19 +190,6 @@ test("a session of a card is drawn under its card, under its board; a board's st
 });
 
 const demand = (type: string, more = {}) => ({ state: "validation", state_label: "À valider", type, type_label: type, required: true, deposited: false, missing: true, always: false, description: "", ...more });
-
-test("a type of artifact asked for says how, and whether it is deposited, on its tab; a type nobody asked for says nothing", () => {
-  const demands = [demand("shots"), demand("proto", { required: false, missing: false }), demand("plan", { deposited: true, missing: false })];
-  assert.equal(cardDemandMark(demands, "shots", FR_TONGUE), "demandé · obligatoire · manquant");
-  assert.equal(cardDemandMark(demands, "proto", FR_TONGUE), "demandé · facultatif · manquant");
-  assert.equal(cardDemandMark(demands, "plan", FR_TONGUE), "demandé · obligatoire · déposé");
-  assert.equal(cardDemandMark(demands, "demo", FR_TONGUE), "");
-});
-
-test("when a type is asked for several steps, the one still missing is the one said", () => {
-  const demands = [demand("shots", { deposited: true, missing: false }), demand("shots", { state: "landing" })];
-  assert.equal(cardDemandMark(demands, "shots", FR_TONGUE), "demandé · obligatoire · manquant");
-});
 
 test("a demand is told with its step, and that the board asks for the type too (a deposit after the demand is still needed)", () => {
   assert.equal(cardDemandText(demand("shots", { type_label: "Les captures" }), FR_TONGUE), "Les captures · obligatoire · manquant · pour À valider");

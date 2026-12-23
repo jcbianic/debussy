@@ -8,11 +8,11 @@ export function useCardPage(id: Ref<string>) {
   // Read once its tab is open (a card never opens on it unless its address says so, `cardOpening`): its lines and their digest are the slowest reads of the page, and no other tab draws them.
   const journal = useJournal(() => `card:${id.value}`, { changed: () => data.value?.journal.length, shown: () => route.query.vue === CARD_JOURNAL_TAB });
   const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
-  const pieces = computed(() => cardCourseRows(data.value ?? { course: [], groups: [] }).flatMap((r) => (r.kind === "piece" && r.version ? [{ type: r.tab, version: r.version }] : [])));
+  const pieces = computed(() => cardPieces(data.value ?? { course: [], groups: [] }, "").groups.flatMap((g) => g.lines.filter((l) => l.version > 0)));
   const shownPiece = ref<{ type: string; version: number } | null>(null);   // the piece the reading shows and its version, read once shown: set below, from the tab and its version
   const seen = useCardSeen(() => id.value, () => (data.value ? data.value.handler?.runs ?? 0 : undefined), () => talking.value, { pieces: () => pieces.value, shown: () => shownPiece.value }, import.meta.client && !useNuxtApp().isHydrating);
   // The tab it opens on is fixed once what was read is known: a verdict taken, or a message read, must not move the page off its tab.
-  // Loaded directly (hydrating) it keeps the tab the server chose: what only the browser knows (a message not read, a piece new) goes into « À vous » and does not change the tab under the Director's eyes.
+  // Loaded directly (hydrating) it keeps the tab the server chose: what only the browser knows (a message not read, a piece new) is marked on the rail and does not change the tab under the Director's eyes.
   // A card reached from the console (not hydrating), and a card after it, take their news before they are drawn.
   let direct = import.meta.client && useNuxtApp().isHydrating;
   const opening = ref<string | null>(null);
@@ -32,7 +32,12 @@ export function useCardPage(id: Ref<string>) {
   /** Given on an artifact alone: the Échange and the Journal keep their three columns, and `f` is left to the browser. */
   const aside = useAside();
   const focus = () => (data.value && cardIsArtifact(data.value, tab.value) ? () => asideFocus(aside) : undefined);
-  const { forYou, tidy, next: forYouNext } = useCardForYou(() => id.value, () => data.value, seen);
+  // What the browser alone knows of the card: a message not read, pieces new since last seen.
+  const news = computed<CardNews>(() => ({ talk: seen.taken.value === id.value && seen.unread.value, pieces: seen.newPieces.value }));
+  const forYouNext = () => {
+    const awaited = data.value ? cardForYou(data.value) : [];
+    return cardForYouNext(awaited, tab.value) ? () => { const to = cardForYouNext(awaited, tab.value); if (to) void setTab(to); } : undefined;
+  };
   const box = ref("");
   watch([id, tab], () => { box.value = ""; });
   const dagNext = () => {
@@ -62,7 +67,7 @@ export function useCardPage(id: Ref<string>) {
       shelf.value?.form === "dag" ? dagNext() : undefined,
       data.value && cardVerdictWaits(data.value) ? band.toggle : undefined,
       (by) => { const to = cardArtifactStep(data.value ?? { course: [], groups: [] }, tab.value, by); if (to) void setTab(to); },
-      forYouNext(() => tab.value, (to) => void setTab(to)),
+      forYouNext(),
       motherPage(),
     ),
     ...dag.acts(),
@@ -123,5 +128,5 @@ export function useCardPage(id: Ref<string>) {
     if (done) box.value = "";
     return done;
   };
-  return { ...card, band, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, tidy, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, band, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, news, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
 }

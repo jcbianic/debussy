@@ -79,7 +79,7 @@
     "artifacts": {
       "title": "Artifacts first",
       "none": "None: each card keeps the order of its course. It is declared in debussy.toml, `[artifacts] first`.",
-      "hint": "On every board, in each step of a card, these types come first, in this order, after the board's own list."
+      "hint": "On every board, in each group of a card, these types come first, in this order, after the board's own list."
     },
     "logins": {
       "label": "Logins",

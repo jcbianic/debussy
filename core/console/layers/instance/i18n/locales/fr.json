@@ -79,7 +79,7 @@
     "artifacts": {
       "title": "Artefacts en tête",
       "none": "Aucune : chaque carte garde l'ordre de son parcours. Elle se déclare dans debussy.toml, `[artifacts] first`.",
-      "hint": "Sur chaque board, dans chaque étape d'une carte, ces types passent en tête, dans cet ordre, après la liste propre du board."
+      "hint": "Sur chaque board, dans chaque groupe d'une carte, ces types passent en tête, dans cet ordre, après la liste propre du board."
     },
     "logins": {
       "label": "Logins",

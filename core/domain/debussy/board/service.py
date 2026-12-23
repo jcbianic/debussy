@@ -1825,7 +1825,7 @@ class Boards:
         return cycles(self._active(board)[1])
 
     def artifacts_first(self, board: str) -> builtins.list[str]:
-        """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556): its own list, then the instance's for
+        """The artifact types the board's cards read first in each group (`[artifacts] first`, card 556): its own list, then the instance's for
         the types it declares and has not named (`ranked`). Its active definition read from the ledger alone, the instance's list from its file
         as at each ask; empty when neither says one. A reading order only: no gate reads it."""
         return self._ranked(board, self._read_first())

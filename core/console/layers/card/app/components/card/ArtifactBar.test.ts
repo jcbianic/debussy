@@ -6,17 +6,31 @@ import { mount } from "../../../../../test/mount.ts";
 import { COURSE, SHELVES } from "../../../test/fixtures.ts";
 import ArtifactBar from "./ArtifactBar.vue";
 
-const detail = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
+const [FRAMING, QUESTIONS, DEMO, PR] = SHELVES as [typeof SHELVES[0], typeof SHELVES[0], typeof SHELVES[0], typeof SHELVES[0]];
+const detail = { course: COURSE, groups: [{ label: "Cadrage", types: [QUESTIONS, FRAMING] }, { label: "Revue", types: [DEMO, PR] }] } as never;
 const props = (tab: string) => ({ detail, tab });
 
-test("459 one tab per artifact, under its stage, and the open one is selected; the card's own views are not tabs", async () => {
+test("650:C9 one tab per deposited piece, under its group, in the order of the rail; the card's own views are not tabs", async () => {
   const { find, findAll } = await mount(ArtifactBar, props("framing"));
-  assert.deepEqual(findAll("[role=tab]").map((t) => t.getAttribute("data-test")), ["card-tab-questions", "card-tab-framing", "card-tab-demo", "card-tab-diff", "card-tab-pr"]);
+  assert.deepEqual(findAll("[role=tab]").map((t) => t.getAttribute("data-test")), ["card-tab-questions", "card-tab-framing", "card-tab-demo", "card-tab-pr", "card-tab-diff"]);
   assert.deepEqual(findAll("[role=tab][aria-selected=true]").map((t) => t.getAttribute("data-test")), ["card-tab-framing"], "one selected");
-  assert.equal(find("[data-test=card-tab-framing]")!.getAttribute("aria-selected"), "true");
-  assert.deepEqual(findAll("[data-test=card-bar-stage]").map((s) => s.textContent!.trim()), ["Cadrage", "À valider"]);
-  assert.match(find("[data-test=card-tab-diff]")!.textContent!, /Changements|Diff/i, "the Diff says its name, which the piece does not carry");
+  assert.deepEqual(findAll("[data-test=card-bar-stage]").map((s) => s.textContent!.trim()), ["Cadrage", "Revue"]);
   assert.ok(!find("[data-test=card-tab-echange]"));
+});
+
+test("650:C9 the unnamed group is titled only beside a named one", async () => {
+  const flat = await mount(ArtifactBar, { detail: { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never, tab: "demo" });
+  assert.equal(flat.findAll("[data-test=card-bar-stage]").length, 0);
+  const free = { ...PR, type: "free:note", label: "Note" };
+  const mixed = await mount(ArtifactBar, { detail: { course: COURSE, groups: [{ label: "Revue", types: [DEMO] }, { label: "", types: [free] }] } as never, tab: "demo" });
+  assert.deepEqual(mixed.findAll("[data-test=card-bar-stage]").map((s) => s.textContent!.trim()), ["Revue", "Autres"]);
+});
+
+test("650:C9 the Diff stays after the pieces, outside their count, on a bar that is given no tools", async () => {
+  const { find, emitted } = await mount(ArtifactBar, props("pr"));
+  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artefact 4 sur 4");
+  (find("[data-test=card-tab-diff]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab!.map((a) => a[0]), ["diff"]);
 });
 
 test("459 the dot is said in words, on what waits for the Director's answer", async () => {
@@ -27,17 +41,17 @@ test("459 the dot is said in words, on what waits for the Director's answer", as
 
 test("459 a click on a tab, and ‹ ›, say the tab asked; ‹ and › are off at the ends; the position says what it counts", async () => {
   const { find, emitted, set } = await mount(ArtifactBar, props("demo"));
-  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artefact 3 sur 5");
+  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artefact 3 sur 4");
   (find("[data-test=card-bar-next]") as HTMLElement).click();
   (find("[data-test=card-bar-prev]") as HTMLElement).click();
   (find("[data-test=card-tab-pr]") as HTMLElement).click();
-  assert.deepEqual(emitted.tab!.map((a) => a[0]), ["diff", "framing", "pr"]);
+  assert.deepEqual(emitted.tab!.map((a) => a[0]), ["pr", "framing", "pr"]);
   await set({ tab: "questions" });
   assert.equal((find("[data-test=card-bar-prev]") as HTMLButtonElement).disabled, true);
   await set({ tab: "pr" });
   assert.equal((find("[data-test=card-bar-next]") as HTMLButtonElement).disabled, true);
   await set({ tab: "echange" });
-  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "5 artefacts");
+  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "4 artefacts");
 });
 
 test("459 the open tab is brought into view in the strip, at the mount and each time the tab changes; the window does not scroll for it (532)", async () => {
@@ -55,8 +69,8 @@ test("459 the open tab is brought into view in the strip, at the mount and each 
     await set({ tab: "pr" });
     await new Promise((r) => setTimeout(r));
     assert.equal(strip.scrollLeft, 130, "the strip brings the open tab to its right edge (450 + 80 − 400)");
-    rect(find("[data-test=card-tab-diff]") as HTMLElement, 20, 80);
-    await set({ tab: "diff" });
+    rect(find("[data-test=card-tab-framing]") as HTMLElement, 20, 80);
+    await set({ tab: "framing" });
     await new Promise((r) => setTimeout(r));
     assert.equal(strip.scrollLeft, 50, "and to its left edge when the tab is before it (130 + 20 − 100)");
     assert.equal(page, 0, "the window is never scrolled by the bar");
@@ -65,7 +79,7 @@ test("459 the open tab is brought into view in the strip, at the mount and each 
 
 test("532 each tab of the bar carries `data-tab`, which the dashboard reads to keep the clicked one under the pointer", async () => {
   const { findAll } = await mount(ArtifactBar, props("demo"));
-  assert.deepEqual(findAll("[role=tab]").map((t) => t.getAttribute("data-tab")), ["questions", "framing", "demo", "diff", "pr"]);
+  assert.deepEqual(findAll("[role=tab]").map((t) => t.getAttribute("data-tab")), ["questions", "framing", "demo", "pr", "diff"]);
   assert.equal((await mount(ArtifactBar, props("demo"))).find("[data-test=card-bar-talk]")!.getAttribute("data-tab"), "echange", "the Échange button too: it is the tab of the talk");
 });
 
@@ -82,13 +96,13 @@ const TOOLS = (slot: { stop: (tab: string) => boolean }) => [["metrics", "Métri
 test("523:C6 the tools follow the pieces in the same tablist; ← → move the focus, Enter opens", async () => {
   const { find, findAll, emitted } = await mount(ArtifactBar, props("demo"), { tools: TOOLS });
   const list = find("[data-test=card-bar-tabs]")!;
-  assert.deepEqual(findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id), ["card-tab-questions", "card-tab-framing", "card-tab-demo", "card-tab-diff", "card-tab-pr", "card-tab-metrics", "card-tab-echange", "card-tab-journal"], "pieces, then tools, one list");
+  assert.deepEqual(findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id), ["card-tab-questions", "card-tab-framing", "card-tab-demo", "card-tab-pr", "card-tab-metrics", "card-tab-echange", "card-tab-journal"], "pieces, then tools, one list");
   assert.ok(list.contains(find("#card-tab-journal")));
   (find("#card-tab-demo") as HTMLElement).focus();
   const key = (k: string) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }); document.activeElement!.dispatchEvent(e); return e; };
   assert.equal(key("ArrowRight").defaultPrevented, true);
-  assert.equal(document.activeElement?.id, "card-tab-diff");
-  key("ArrowRight"); key("ArrowRight");
+  assert.equal(document.activeElement?.id, "card-tab-pr");
+  key("ArrowRight");
   assert.equal(document.activeElement?.id, "card-tab-metrics", "from the last piece into the tools");
   key("ArrowLeft");
   assert.equal(document.activeElement?.id, "card-tab-pr");
@@ -110,60 +124,9 @@ test("523:C6 one tab is in the tab order: the open one, the first piece when non
   assert.deepEqual(stops(), ["card-tab-questions"]);
 });
 
-test("each tab names its id for the panel, and the Diff has no slot of its own in the bar (it is a tool of the page)", async () => {
-  const { find } = await mount(ArtifactBar, props("diff"), { "diff-tally": () => h("span", { "data-test": "slotted" }, "3/12") });
-  assert.equal(find("#card-tab-diff")!.getAttribute("data-test"), "card-tab-diff");
-  assert.ok(!find("[data-test=slotted]"), "no slot");
-});
-
-const staged = (stage: string, tab = "demo") => {
-  const plan = { type: "plan", label: "Le plan", form: "file", description: "", count: 0, awaited: false, open: 0, questions: 0, answered: 0, versions: [] };
-  const course = COURSE.map((g) => (g.stage === "validation" ? { ...g, pieces: [...g.pieces, { type: "plan", role: "free" }] } : g));
-  return { detail: { course, groups: [{ label: "", types: [...SHELVES, plan] }] } as never, tab, stage };
-};
-
-test("523:C1 for a stage the bar names no stage: only that stage's pieces, no Diff", async () => {
-  const { findAll } = await mount(ArtifactBar, staged("validation"));
-  assert.deepEqual(findAll("[role=tab]").map((t) => t.id), ["card-tab-demo", "card-tab-pr"]);
-  assert.equal(findAll("[data-test=card-bar-stage]").length, 0);
-});
-
-test("536 the bar holds the stage's deposited pieces and the tools: no « +N attendues », no hand, no tray; « Rien de déposé à X » when the stage has none", async () => {
-  const { find, findAll } = await mount(ArtifactBar, staged("validation"));
-  assert.deepEqual(findAll("[role=tab]").map((t) => t.id), ["card-tab-demo", "card-tab-pr"], "a piece expected is the rail's line, not a tab");
-  for (const gone of ["card-bar-expected", "card-bar-offered", "card-ask"]) assert.equal(find(`[data-test=${gone}]`), null, gone);
-  assert.equal(find("[data-test=card-artifact-bar] .card-wish"), null);
-  const none = await mount(ArtifactBar, staged("build"));
-  assert.match(none.find("[data-test=card-bar-none]")!.textContent!, /Rien de déposé à Construction/);
-  assert.equal(none.findAll("[role=tab]").length, 0);
-  assert.equal(findAll("[data-test=card-bar-none]").length, 0, "a stage with pieces does not say it");
-});
-test("a demand on a piece stays marked on its tab", async () => {
-  const { find } = await mount(ArtifactBar, { detail: { ...(detail as object), demands: [{ type: "pr", missing: true, required: false }] }, tab: "demo" });
-  assert.ok(find("#card-tab-pr .card-tab__ask"));
-  assert.equal(find("#card-tab-demo .card-tab__ask"), null);
-});
-
-const stops = (findAll: (s: string) => Element[]) => findAll("[role=tab]").filter((t) => (t as HTMLButtonElement).tabIndex === 0).map((t) => t.id);
-
-test("523:C4 the tab order enters the bar on a tab that is drawn: the open one, else the first piece of the stage, else the first tool; never none, never two", async () => {
-  const names = ["metrics", "echange", "journal"];
-  const other = await mount(ArtifactBar, { ...staged("validation", "framing"), tools: names }, { tools: TOOLS });
-  assert.deepEqual(stops(other.findAll), ["card-tab-demo"]);
-  const none = await mount(ArtifactBar, { ...staged("build", "demo"), tools: names }, { tools: TOOLS });
-  assert.deepEqual(stops(none.findAll), ["card-tab-metrics"]);
-  const tool = await mount(ArtifactBar, { ...staged("validation", "journal"), tools: names }, { tools: TOOLS });
-  assert.deepEqual(stops(tool.findAll), ["card-tab-journal"]);
-  const own = await mount(ArtifactBar, { ...staged("validation", "pr"), tools: names }, { tools: TOOLS });
-  assert.deepEqual(stops(own.findAll), ["card-tab-pr"]);
-});
-
-test("523:C4 « Rien de déposé à X » is said though a piece the course does not place is drawn with every stage", async () => {
-  const stray = { type: "free:note", label: "Une note", form: "file", description: "", count: 1, awaited: false, open: 0, questions: 0, answered: 0, versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", deposits: [], decision: null }] };
-  const d = { course: COURSE, groups: [{ label: "", types: [...SHELVES, stray] }] } as never;
-  const { find, findAll } = await mount(ArtifactBar, { detail: d, tab: "free:note", stage: "build" });
-  assert.match(find("[data-test=card-bar-none]")!.textContent!, /Rien de déposé à Construction/);
-  assert.deepEqual(findAll("[role=tab]").map((t) => t.id), ["card-tab-free:note"], "the stray piece is still there");
+test("each tab names its id for the panel", async () => {
+  const { find } = await mount(ArtifactBar, props("demo"));
+  assert.equal(find("#card-tab-demo")!.getAttribute("data-test"), "card-tab-demo");
 });
 
 test("526 « Échange » is the first control of the bar, before the tabs, and says the talk tab; it is not a tab", async () => {
@@ -177,7 +140,7 @@ test("526 « Échange » is the first control of the bar, before the tabs, and s
   assert.ok(find("[data-test=card-course-no-session]"), "no handler: it says so");
   assert.equal(bar.querySelector("[role=tablist]")!.contains(talk), false);
   assert.equal(findAll("[role=tab]").some((x) => x.getAttribute("data-test") === "card-bar-talk"), false);
-  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artefact 3 sur 5");
+  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artefact 3 sur 4");
 });
 
 test("526 a click on « Échange » says the talk tab", async () => {
@@ -215,5 +178,5 @@ test("a strip that hides tabs fades and shows an arrow on the side where some ar
 });
 
 test("the position is said in English too (UX 49)", () => inLanguage("en", async () => {
-  assert.equal((await mount(ArtifactBar, props("demo"))).find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artifact 3 of 5");
+  assert.equal((await mount(ArtifactBar, props("demo"))).find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artifact 3 of 4");
 }));
