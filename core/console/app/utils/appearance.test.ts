@@ -692,11 +692,10 @@ test("a pull request's state carries one accent: open is green, draft, merged an
 });
 
 /** The custom properties the code sets on an element for the stylesheet to read, whose names it composes, so that no file writes them
- *  out: each says who sets it. A name the code writes out (`"--sk-fill": …`, `style="--sk-x:…"`) needs no entry. Only shrinks. */
+ *  out: each says who sets it. A name the code writes out (`"--sk-fill": …`, `style="--sk-x:…"`, `setProperty("--sk-x", …)`) needs no entry. Only shrinks. */
 const SET_BY_CODE: Record<string, string> = {
   "--sk-lib-": "a pulled palette's colours, which paletteHead puts on <html> (app/utils/appearance.ts)",
   "--sk-swatch-": "a palette's swatches, which LibraryPalettes binds to its sample (layers/instance)",
-  "--sk-read-h": "the height of the Home's reading, which followHeight measures (app/utils/threadsReframe.ts)",
   "--sk-dag-": "a box's place in a card's DAG, which DagMap binds for each layout (layers/card)",
   "--sk-x": "a layer of the curtain's scene, which the domain writes into its SVG (debussy/instance/curtain.py)",
   "--sk-y": "the same", "--sk-w": "the same", "--sk-h": "the same", "--sk-period": "the same", "--sk-at": "the same",
@@ -712,7 +711,7 @@ test("every token the stylesheets read is declared, or set by the code that draw
   const theme = named(sheets.filter(([path]) => path.includes("/theme/")).map(([, text]) => text).join("\n"));
   const setByCode = (name: string) =>
     Object.keys(SET_BY_CODE).some((k) => (k.endsWith("-") ? name.startsWith(k) : name === k)) ||
-    new RegExp(`["'\`]${name}["'\`]\\s*:|[;"'\`{\\s]${name}\\s*:`).test(code);
+    new RegExp(`["'\`]${name}["'\`]\\s*:|[;"'\`{\\s]${name}\\s*:|setProperty\\("${name}",`).test(code);
   const used = new Set<string>();
   for (const [path, text] of sheets) {
     for (const [, name = "", fallback] of text.matchAll(/var\((--sk-[a-z0-9-]+)\s*(,)?/g)) {

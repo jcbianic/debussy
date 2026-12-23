@@ -4,13 +4,14 @@ import type { CardWalk } from "../../utils/cardWalkthrough";
 import type { CardReviewComment } from "../../utils/cards";
 
 const { t } = useI18n();
+const docked = underHead();
 const props = defineProps<{ walk: CardWalk; title?: string; at?: number; anchor?: number; flash?: number; unfolded: ReadonlySet<string>; opened?: ReadonlySet<string>; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean }>();
 const emit = defineEmits<{ toggle: [step: number, context: number]; go: [to: number, anchor?: number]; list: [step: number, anchor: number]; unfold: [step: number, anchor: number, band: number]; mark: [step: number, on: boolean]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number]; send: [] }>();
 const open = (i: number) => (props.walk.steps[i]?.contexts ?? []).flatMap((_, c) => (props.unfolded.has(`${i}:${c}`) ? [c] : []));
 </script>
 
 <template>
-  <div class="card-walk" data-test="walkthrough">
+  <div ref="docked" class="card-walk" data-test="walkthrough">
     <CardWalkthroughBar v-if="walk.steps.length" :steps="walk.steps" :at="at ?? 0" :queued="queue?.length ?? 0" :sending="sending" @go="(to) => emit('go', to)" @send="emit('send')"><template #publish><slot name="publish" /></template><template #finish><slot name="finish" /></template></CardWalkthroughBar>
     <header v-if="walk.steps.length" class="card-walk__intro" data-test="walk-header">
       <h2 v-if="title" data-test="walk-title">{{ title }}</h2>

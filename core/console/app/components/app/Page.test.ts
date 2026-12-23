@@ -1,12 +1,13 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { h, ref } from "vue";
+import { readFileSync, readdirSync } from "node:fs";
+import { defineComponent, h, ref } from "vue";
 import { mount } from "../../../test/mount.ts";
 import { nuxt } from "../../../test/nuxt.ts";
 import { settle } from "../../../test/composable.ts";
 import Page from "./Page.vue";
 import { asideFocus, asideToggle, useAside } from "../../composables/useShell.ts";
+import { underHead } from "../../utils/underHead.ts";
 
 type Entry = { isIntersecting: boolean; boundingClientRect: { bottom: number } };
 const observers: FakeObserver[] = [];
@@ -163,16 +164,33 @@ test("a page with a rail does not bleed on the rail's side", () => {
   assert.match(rule(sheet("page.css"), ".page[data-rail]"), /--sk-bleed-r:\s*0px/);
 });
 
-test("the page tells what is docked beside its content where the header's foot is: its docking height plus its own, as it is now", async () => {
+test("the page tells what docks under its header where the header's foot is, as it is now, and writes it nowhere on itself: every element would inherit it", async () => {
   install();
   const realComputed = window.getComputedStyle;
   define(globalThis, "getComputedStyle", { value: () => ({ top: "68px" }) });
   define(window, "getComputedStyle", { value: () => ({ top: "68px" }) });
+  let drawn = 0;
+  const Docked = defineComponent({ setup() { const block = underHead(); return () => (drawn++, h("i", { class: "docked", ref: block })); } });
+  const foot = (el: Element | null) => (el as HTMLElement).style.getPropertyValue("--sk-head-bottom");
   try {
-    const { find } = await mount(Page, {}, slots);
-    assert.equal((find(".page") as HTMLElement).style.getPropertyValue("--sk-head-bottom"), `${68 + HEAD}px`);
+    const { find } = await mount(Page, {}, { ...slots, default: () => h(Docked) });
+    assert.equal(foot(find(".docked")), `${68 + HEAD}px`);
+    assert.equal(drawn, 1, "the foot comes to a block without drawing it again: a board's heads hold its whole grid");
+    assert.equal(foot(find(".page")), "");
+    assert.equal(foot((await mount(Docked)).find(".docked")), "", "out of a page, the stylesheet says it");
   } finally {
     define(window, "getComputedStyle", { value: realComputed });
+  }
+});
+
+test("each block whose rule reads the header's foot takes it from its page: a new one takes its place here, with its component", () => {
+  const dir = new URL("../../assets/css/components/", import.meta.url);
+  const readers = readdirSync(dir).flatMap((name) => [...sheet(name).matchAll(/([^{}]+)\{[^{}]*var\(--sk-head-bottom/g)].map((m) => m[1]!.trim())).sort();
+  assert.deepEqual(readers, [".board-talk--docked", ".card-walk", ".columns__heads", ".columns__tabs", ".journal__day", ".journal__dayhead", ".queue-result"]);
+  for (const [file, block] of [["layers/board/app/components/board/StewardFrame.vue", "board-talk--docked"], ["layers/card/app/components/card/Walkthrough.vue", "card-walk"], ["app/components/base/Columns.vue", "columns__heads"], ["app/components/base/ColumnTabs.vue", "columns__tabs"], ["app/components/base/Journal.vue", "journal"], ["layers/queue/app/components/queue/Result.vue", "queue-result"]]) {
+    const source = readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8");
+    const name = source.match(/const (\w+) = underHead\(\);/)?.[1];
+    assert.match(source, new RegExp(`ref="${name}" class="([^"]* )?${block}"`), file);
   }
 });
 

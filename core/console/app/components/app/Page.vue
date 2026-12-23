@@ -37,6 +37,7 @@ const line = props.head === "line";
 const compact = ref(line);
 let watcher: IntersectionObserver | undefined;
 const headBottom = ref(0);
+provide(HEAD_BOTTOM, headBottom);
 let sizer: ResizeObserver | undefined;
 const measure = () => {
   const el = header.value?.$el;
@@ -65,7 +66,7 @@ onBeforeUnmount(() => { clearTimeout(mover); watcher?.disconnect(); sizer?.disco
 </script>
 
 <template>
-  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-rail-wide="(aside && props.railWide) || undefined" :data-focus="(aside && props.focus !== undefined && aside.squeezed.value) || undefined" :data-compact="compact || undefined" :data-head="head" :data-move="moving" :inert="moving ? true : undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
+  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-rail-wide="(aside && props.railWide) || undefined" :data-focus="(aside && props.focus !== undefined && aside.squeezed.value) || undefined" :data-compact="compact || undefined" :data-head="head" :data-move="moving" :inert="moving ? true : undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
         <div v-if="!line && !card" ref="sentinel" class="page__sentinel" aria-hidden="true" />

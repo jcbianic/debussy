@@ -6,6 +6,7 @@ const emit = defineEmits<{ close: []; copy: [text: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { shortTime } = useFormat();
+const docked = underHead();
 
 const running = computed(() => props.job.state === "running");
 const following = ref(running.value);
@@ -34,7 +35,7 @@ const scrolled = () => {
 </script>
 
 <template>
-  <aside class="queue-result" data-test="queue-result" :aria-label="t('queue.result.chosen')">
+  <aside ref="docked" class="queue-result" data-test="queue-result" :aria-label="t('queue.result.chosen')">
     <header class="queue-result__head">
       <h2>{{ t("queue.result.job", { id: job.id }) }} <BasePill :tone="queueTone(job)" data-test="queue-ended">{{ queueEnded(job, tongue) }}</BasePill></h2>
       <button class="queue-result__close" type="button" :aria-label="t('queue.result.close')" data-test="queue-result-close" @click="emit('close')">×</button>

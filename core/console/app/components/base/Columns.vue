@@ -12,6 +12,7 @@ const props = withDefaults(defineProps<{
 }>(), { clock: () => 0, folds: () => ({ dense: false, splits: {}, cards: {} }), splits: () => [], watched: () => ({}), owed: () => [], agents: () => ({}), presence: () => ({ working: "", quiet: "" }), depositTo: undefined, stateTo: undefined, lanes: undefined });
 const { t } = useI18n();
 provide(TILE_DRAWN_AT, props.clock());
+const docked = underHead();
 /** The rows of cells: one without a lane (the columns), else one per lane, folded or not. */
 const rows = computed(() => props.lanes ?? [undefined]);
 const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
@@ -60,7 +61,7 @@ const turns = computed(() => quotaTurns(drawn.value));
 
 <template>
   <BaseColumnTabs v-if="columns.length > 1" :columns="columns" :at="at" @go="go" />
-  <div v-if="lanes" class="columns__heads" data-test="board-heads">
+  <div v-if="lanes" ref="docked" class="columns__heads" data-test="board-heads">
     <div ref="track" class="columns__track" :style="{ '--sk-cols': columns.length }">
       <div v-for="col in columns" :key="col.id" class="columns__headcell" :data-test="`board-head-${col.id}`">
         <BaseColumnHead :column="col" :state-to="stateTo" lanes>

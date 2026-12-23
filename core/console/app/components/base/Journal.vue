@@ -9,6 +9,7 @@ const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; clock: (
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
+const docked = underHead();
 const who = defineModel<JournalWho>("who", { default: "all" });
 defineEmits<{ older: [] }>();
 const WHO = computed<{ id: JournalWho; label: string }[]>(() => [{ id: "all", label: t("shell.journal.who.all") }, { id: "director", label: t("shell.journal.who.director") }]);
@@ -32,7 +33,7 @@ const toggleAll = () => { const close = allOpen.value; for (const id of folded.v
 </script>
 
 <template>
-  <div class="journal" data-test="journal">
+  <div ref="docked" class="journal" data-test="journal">
     <div class="journal__bar">
       <BaseSegmented v-model="who" :options="WHO" :label="t('shell.journal.who.label')" />
       <slot name="filters" />
