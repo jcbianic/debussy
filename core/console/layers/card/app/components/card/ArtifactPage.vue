@@ -76,7 +76,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         </div>
       </div>
       <BaseClamp v-if="version.decision?.note"><blockquote class="card-line__note">{{ version.decision.note }}</blockquote></BaseClamp>
-      <CardQuestionnaire v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" v-model:contexts="contexts" :shelf="upto" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
+      <CardQuestionnaireRegion v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" v-model:contexts="contexts" :card="String(card)" :shelf="upto" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
       <CardDag
         v-else-if="shelf.form === 'dag' && dag" v-model:box="box" v-model:last="dagLast" v-model:drafts="boxDrafts" v-model:contexts="contexts" :fresh="dagFresh" :nodes="dag.nodes" :tally="dag.tally" :deposit="dag" :type="shelf.type" :version="{ n: version.n, at: dag.at }" :label="shelf.label"
         :busy="answering ?? false" :failure="answerFailure ?? ''" shortcut

@@ -119,10 +119,10 @@ test("a comment whose line left the diff closes the file, with the line it was m
   assert.match(find("[data-test=card-note-lost]")!.textContent!, /ligne 77, absente du diff lu.*perdu/);
 });
 
-test("the queue lists what waits, with Retirer, Modifier and Envoyer le lot; it says what the gateway refused", async () => {
+test("the queue lists what waits, with Retirer, Modifier and Envoyer la revue; it says what the gateway refused", async () => {
   const queue = [{ path: "a.py", line: 3, side: "new" as const, text: "un" }, { path: "b.py", line: 4, side: "old" as const, text: "deux" }];
   const { findAll, find, emitted, set } = await mount(Changes, { files: CHANGES, sources: [SOURCE], queue, sendFailure: "Fichier absent du diff" });
-  assert.match(find("[data-test=card-queue-title]")!.textContent!, /En attente \(2\)/);
+  assert.match(find("[data-test=card-queue-title]")!.textContent!, /Revue \(2\)/);
   assert.equal(find("[data-test=card-queue]")!.classList.contains("card-queue"), false, "`.card-queue` is the captures' footer: the review's queue has a class of its own");
   const items = findAll("[data-test=card-queued]");
   assert.match(items[1]!.textContent!, /b\.py:4.*deux/);
@@ -142,7 +142,7 @@ test("the queue lists what waits, with Retirer, Modifier and Envoyer le lot; it 
   await set({ sending: true });
   assert.equal((find("[data-test=card-queue-send]") as HTMLButtonElement).disabled, true);
   await set({ queue: [] });
-  assert.match(find("[data-test=card-queue]")!.textContent!, /En attente \(0\).*Rien n'est envoyé/);
+  assert.match(find("[data-test=card-queue]")!.textContent!, /Revue \(0\).*Rien n'est envoyé/);
   assert.equal((find("[data-test=card-queue-send]") as HTMLButtonElement).disabled, true);
 });
 

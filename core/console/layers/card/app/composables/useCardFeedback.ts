@@ -78,5 +78,5 @@ export function useCardFeedback(card: () => string) {
   });
   const reading = computed(() => cardFeedbackReading(sendable.value.map((r) => r.item), tongue.value));
   const review = computed<CardReview>(() => ({ items: items.value, numbers: numbers.value, focus: focus.value, target: target.value, hover, reveal, pick, steps: give }));
-  return { items, numbers, reading, strike, steps, focus, target, go, hover, reveal, review, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, carry, sending: sending.busy, sendFailure: sending.failure };
+  return { detail: computed(detail), items, numbers, reading, strike, steps, focus, target, go, hover, reveal, review, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, carry, sending: sending.busy, sendFailure: sending.failure };
 }

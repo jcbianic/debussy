@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // The steps are mounted with the deposit's id as `:key`: a new deposit shows the answers that stand on it. The drafts (`v-model:drafts`, by deposit) and the wider contexts unfolded (`v-model:contexts`) are the page's to keep: the card's tab and the artifact's page draw the same ones.
 import type { CardAnswerDraft as Draft, CardAnswerDrafts } from "../../utils/cardDrafts";
-import type { CardAnswers, CardShelf } from "../../utils/cards";
+import type { CardAnswers, CardAnswersEdit, CardShelf } from "../../utils/cards";
 const { t } = useI18n();
 const { shortTime } = useFormat();
 
-const props = defineProps<{ shelf: CardShelf; busy: boolean; failure: string }>();
+const props = defineProps<{ shelf: CardShelf; busy: boolean; failure: string; edit?: CardAnswersEdit }>();
 const emit = defineEmits<{ answer: [a: CardAnswers] }>();
 const deposits = computed(() => [...props.shelf.versions].reverse().flatMap((v) => [...v.deposits].reverse()));
 const current = computed(() => deposits.value[0]);
@@ -37,7 +37,7 @@ function send(answers: { question: string; option: string; note: string }[], clo
     <section v-else class="card-questions">
       <p class="card-questions__head">{{ current.name }} · {{ shortTime(current.at) }} · {{ current.actor_name }}</p>
       <CardQuestionSteps
-        :key="current.id" :questions="current.questions" :deposit="current" shortcut column :busy="busy" :send-label="t('card.questionnaire.send')" :done-label="t('card.questionnaire.done')"
+        :key="current.id" :questions="current.questions" :deposit="current" shortcut column :editable="edit ?? 'mine'" :busy="busy" :send-label="t('card.questionnaire.send')" :done-label="t('card.questionnaire.done')"
         :drafts="drafts()" :contexts="contexts" @update:drafts="keep" @update:contexts="(c) => (contexts = c)" @send="send"
       />
     </section>

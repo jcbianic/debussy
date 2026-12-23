@@ -50,7 +50,7 @@ function onKey(e: KeyboardEvent) {
     <div class="viewer__bar">
       <template v-if="props.count > 1">
         <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" :aria-label="$t('shell.viewer.previous')" data-test="viewer-prev" @click="emit('step', -1)" />
-        <span class="num" data-test="viewer-count">{{ props.index + 1 }} / {{ props.count }}</span>
+        <span class="num" data-test="viewer-count"><slot name="count">{{ props.index + 1 }} / {{ props.count }}</slot></span>
         <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-right" :aria-label="$t('shell.viewer.next')" data-test="viewer-next" @click="emit('step', 1)" />
       </template>
       <slot name="bar" />

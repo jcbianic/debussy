@@ -3,10 +3,10 @@
 // The drafts (`v-model:drafts`) and the wider contexts unfolded (`v-model:contexts`) are the parent's to keep; starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it. `column` lists the questions beside the card; `compact` words the way on to fit one line.
 // `inline` is the look of the conversation's bubble: no note field and no closing word (the thread's field writes the free text, « Autre… » emits `other` to ask for it).
 import type { CardAnswerDraft as Draft } from "../../utils/cardDrafts";
-import type { CardQuestion } from "../../utils/cards";
+import type { CardAnswersEdit, CardQuestion } from "../../utils/cards";
 
 const { t } = useI18n();
-const props = defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean; column?: boolean; compact?: boolean; inline?: boolean }>();
+const props = withDefaults(defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean; column?: boolean; compact?: boolean; inline?: boolean; editable?: CardAnswersEdit }>(), { editable: "mine" });
 const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string, files: File[]]; other: [question: CardQuestion] }>();
 const every = computed(() => props.questions);
 
@@ -112,8 +112,8 @@ function send() {
   <template v-if="readOnly">
     <BaseNotice tone="info" icon="i-lucide-circle-check" data-test="card-done">{{ t("card.steps.done", { label: doneLabel, n: asked.length }) }}</BaseNotice>
     <CardQuestionAnswered v-for="q in asked" :key="q.id" :question="q" :shortcut="shortcut" :open="unfolded(q)" @update:open="(o) => unfold(q, o)" />
-    <div class="card-steps">
-      <UButton size="sm" color="neutral" variant="outline" :label="t('card.steps.edit')" data-test="card-edit" @click="reopen" />
+    <div v-if="editable !== 'none'" class="card-steps">
+      <UButton size="sm" color="neutral" variant="outline" :label="editable === 'theirs' ? t('card.steps.editTheirs') : t('card.steps.edit')" data-test="card-edit" @click="reopen" />
     </div>
   </template>
   <div v-else class="card-stepper" :data-column="column || undefined">

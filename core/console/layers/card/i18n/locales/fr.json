@@ -653,7 +653,7 @@
       "comment": "Commenter · glisser : plusieurs lignes",
       "placeholder": "Commentaire sur cette ligne…",
       "old": "Envoyé sur une ancienne version · {lines} : {anchor}",
-      "lost": "En attente · {lines}, absente du diff lu | En file · {lines}, absentes du diff lu",
+      "lost": "En attente · {lines}, absente du diff lu | En attente · {lines}, absentes du diff lu",
       "cut": "Diff tronqué : seules les premières lignes sont montrées.",
       "oneLine": "ligne {line}",
       "manyLines": "lignes {span}",
@@ -685,9 +685,9 @@
       "published": "Publié sur #{number} : {lines} sur leurs lignes, {body} dans le corps"
     },
     "queue": {
-      "label": "Commentaires en attente",
-      "title": "En attente ({n})",
-      "none": "Aucun commentaire en file. Rien n'est envoyé tant que vous ne cliquez pas sur « Envoyer le lot ».",
+      "label": "Revue",
+      "title": "Revue ({n})",
+      "none": "Aucun commentaire dans la revue. Rien n'est envoyé tant que vous ne cliquez pas sur « Envoyer la revue ».",
       "edit": "Modifier le commentaire",
       "save": "Enregistrer",
       "modify": "Modifier",
@@ -696,11 +696,11 @@
       "goto": "Aller à ce commentaire",
       "absent": "Ce fichier n'est plus dans le diff lu",
       "sending": "Envoi…",
-      "send": "Envoyer le lot"
+      "send": "Envoyer la revue"
     },
     "files": {
       "sent": "{n} commentaire envoyé | {n} commentaires envoyés",
-      "pending": "{n} commentaire en file | {n} commentaires en file"
+      "pending": "{n} commentaire dans la revue | {n} commentaires dans la revue"
     },
     "join": {
       "label": "La conversation de {name}",
@@ -864,7 +864,8 @@
       "reviewCompact": "Revoir et envoyer ›",
       "stateDraft": "Brouillon · pas encore envoyé",
       "drafts": "{n} brouillon | {n} brouillons",
-      "without": "{n} sans réponse | {n} sans réponse"
+      "without": "{n} sans réponse | {n} sans réponse",
+      "editTheirs": "Modifier les réponses"
     },
     "versions": {
       "none": "Rien n'est encore déposé.",
@@ -964,7 +965,11 @@
       "keysEscape": "Échap",
       "keysClose": "fermer",
       "keysDone": "{a} configs sur {n} appréciées",
-      "seenBefore": "avant l'envoi"
+      "seenBefore": "avant l'envoi",
+      "at": "capture {at} sur {of}",
+      "configAt": "config {at} sur {of}",
+      "verdictOk": "v{n} · Validée par {who} le {date}",
+      "verdictBad": "v{n} · Refusée par {who} le {date}"
     },
     "zone": {
       "before": "avant",
@@ -1312,7 +1317,7 @@
       "next": "prochain « Non lu »"
     },
     "feedback": {
-      "label": "Revue en attente",
+      "label": "Revue",
       "none": "Aucun commentaire en attente. Survolez une ligne d'un texte et cliquez sur +, ou « Commenter l'ensemble » sur une image : chaque commentaire rejoint la revue, qui part d'un seul envoi.",
       "newer": "v{n}, plus la dernière",
       "whole": "Sur l'ensemble",
@@ -1322,7 +1327,7 @@
         "gone": "artefact disparu : non envoyé",
         "lost": "pièces jointes perdues au rechargement"
       },
-      "title": "Revue en attente",
+      "title": "Revue",
       "group": "{label} · v{n}",
       "kind": {
         "comment": "Commentaire",
@@ -1343,7 +1348,7 @@
       "at": "à {at} : "
     },
     "review": {
-      "bar": "Revue en attente",
+      "bar": "Revue",
       "add": "Ajouter à la revue",
       "validate": "Valider",
       "strike": "Proposer de supprimer",

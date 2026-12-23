@@ -62,6 +62,19 @@ export type CardZone = Schemas["Zone"];
 export type CardFrame = Schemas["Frame"];
 export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; zone?: CardZone; frame?: CardFrame; excerpt?: string; nth?: number; files?: File[] };
 
+/** Whether the answers given may still be changed, and in whose words the gesture is said: the reader's own (`mine`), another's (`theirs`), or `none`. */
+export type CardAnswersEdit = "mine" | "theirs" | "none";
+
+/** The card reached its end or left its board: what was judged on it is read, no longer judged. */
+export const cardOver = (d: Pick<CardDetail, "outcome" | "card">) => !!d.outcome || !!d.card.archived_at;
+
+/** Answers prepare a decision (their piece stands under it, in the role `answer`): once it is taken green, or the card over, nothing changes them. */
+export function cardAnswersEdit(d: Pick<CardDetail, "outcome" | "card" | "course">, shelf: CardShelf, me: string): CardAnswersEdit {
+  if (cardOver(d) || d.course.some((s) => s.decisions.some((x) => x.status === "taken" && x.green && x.pieces.some((p) => p.type === shelf.type && p.role === "answer")))) return "none";
+  const actors = shelf.versions.at(-1)?.deposits.flatMap((x) => x.questions.flatMap((q) => (q.answer ? [q.answer.actor] : []))) ?? [];
+  return me && actors.some((a) => a !== me) ? "theirs" : "mine";
+}
+
 export const CARD_JOURNAL_TAB = "journal";
 export const CARD_DIFF_TAB = "diff";
 export type CardDiff = Schemas["CardDiff"];

@@ -685,9 +685,9 @@
       "published": "Published on #{number}: {lines} on their lines, {body} in the body"
     },
     "queue": {
-      "label": "Pending comments",
-      "title": "Pending ({n})",
-      "none": "No comment queued. Nothing is sent until you click “Send the batch”.",
+      "label": "Review",
+      "title": "Review ({n})",
+      "none": "No comment in the review. Nothing is sent until you click “Send the review”.",
       "edit": "Edit the comment",
       "save": "Save",
       "modify": "Edit",
@@ -696,11 +696,11 @@
       "goto": "Go to this comment",
       "absent": "This file is no longer in the diff read",
       "sending": "Sending…",
-      "send": "Send the batch"
+      "send": "Send the review"
     },
     "files": {
       "sent": "{n} comment sent | {n} comments sent",
-      "pending": "{n} comment queued | {n} comments queued"
+      "pending": "{n} comment in the review | {n} comments in the review"
     },
     "join": {
       "label": "{name}'s conversation",
@@ -864,7 +864,8 @@
       "reviewCompact": "Review and send ›",
       "stateDraft": "Draft · not sent yet",
       "drafts": "{n} draft | {n} drafts",
-      "without": "{n} unanswered | {n} unanswered"
+      "without": "{n} unanswered | {n} unanswered",
+      "editTheirs": "Edit the answers"
     },
     "versions": {
       "none": "Nothing is deposited yet.",
@@ -964,7 +965,11 @@
       "keysEscape": "Esc",
       "keysClose": "close",
       "keysDone": "{a} of {n} configs appraised",
-      "seenBefore": "before it is sent"
+      "seenBefore": "before it is sent",
+      "at": "capture {at} of {of}",
+      "configAt": "config {at} of {of}",
+      "verdictOk": "v{n} · Approved by {who} on {date}",
+      "verdictBad": "v{n} · Refused by {who} on {date}"
     },
     "zone": {
       "before": "before",
@@ -1312,7 +1317,7 @@
       "next": "next « Unread »"
     },
     "feedback": {
-      "label": "Pending review",
+      "label": "Review",
       "none": "No pending comment. Hover a line of a text and click +, or « Comment on the whole » on an image: each comment joins the review, which goes in one send.",
       "newer": "v{n}, plus the latest",
       "whole": "On the whole",
@@ -1322,7 +1327,7 @@
         "gone": "artifact gone: not sent",
         "lost": "attachments lost on reload"
       },
-      "title": "Pending review",
+      "title": "Review",
       "group": "{label} · v{n}",
       "kind": {
         "comment": "Comment",
@@ -1343,7 +1348,7 @@
       "at": "at {at}: "
     },
     "review": {
-      "bar": "Pending review",
+      "bar": "Review",
       "add": "Add to review",
       "validate": "Approve",
       "strike": "Propose deleting",

@@ -7,9 +7,9 @@ import type { CardStepRow } from "../../utils/cardCaptures";
 type Draft = { artifact: number; text: string; files?: File[] };
 const { t } = useI18n();
 const tongue = useTongue();
-const { shortTime } = useFormat();
+const { shortTime, shortDay } = useFormat();
 
-const props = withDefaults(defineProps<{ shelf: CardShelf; card: number; pending?: readonly CardFeedbackItem[]; zoneKbds?: readonly string[] }>(), { pending: () => [], zoneKbds: () => [] });
+const props = withDefaults(defineProps<{ shelf: CardShelf; card: number; pending?: readonly CardFeedbackItem[]; zoneKbds?: readonly string[]; closed?: boolean }>(), { pending: () => [], zoneKbds: () => [] });
 const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; amend: [index: number, text: string]; discard: [index: number]; zoneable: [on: boolean] }>();
 
 type Mode = "side" | "sweep" | "commits";
@@ -29,6 +29,11 @@ const zoning = defineModel<boolean>("zoning", { default: false });
 const queue = ref<Record<string, Draft>>({});
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
 const current = computed(() => versions.value.find((v) => v.n === version.value) ?? versions.value[0]);
+/** What the Director said of the version shown, in one line at the head: the verdict closes the review. */
+const verdict = computed(() => {
+  const d = current.value?.decision, at = { n: current.value?.n, who: d?.actor_name, date: shortDay(d?.at) };
+  return d ? { green: d.green, text: d.green ? t("card.captures.verdictOk", at) : t("card.captures.verdictBad", at) } : null;
+});
 const other = computed(() => versions.value.find((v) => v.n === against.value && v !== current.value) ?? versions.value.find((v) => v !== current.value));
 const keys = computed(() => cardCaptureKeys(current.value?.proofs ?? []));
 const open = computed(() => keys.value.find((k) => k.key === key.value) ?? keys.value[0]);
@@ -150,7 +155,7 @@ const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.com
 const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).map((c) => c.id)));   // the mark that counts is the last one in the journal's order: the others are replaced
 
 const hot = ref<number | null>(null);
-const zoneable = computed(() => shown.value !== "sweep" && !offer.value.clip && panes.value.some((p) => p.shot));
+const zoneable = computed(() => !props.closed && shown.value !== "sweep" && !offer.value.clip && panes.value.some((p) => p.shot));
 const zoneOn = computed(() => zoning.value && zoneable.value);
 watch(zoneable, (on) => emit("zoneable", on), { immediate: true });
 const zoneKey = computed(() => (zoneable.value ? props.zoneKbds.join("+") : ""));
@@ -202,11 +207,12 @@ watch([zoneOn, shown, version, against, side], settleZone);
 
 <template>
   <BaseViewer v-model:full="full" v-model:zoom="zoom" class="card-captures" data-test="card-captures" :count="steps.length + 1" :index="pos" @step="step" @keydown="space" @jump="(by) => go(cardCaptureKeyJump(rows, pos, by))">
+    <template #count>{{ seen ? t("card.captures.seen") : t("card.captures.at", { at: keyN, of: keys.length }) }}</template>
     <template #bar>
       <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.versionLabel')" @update:model-value="version = Number($event)" />
         <BaseSegmented v-model="mode" :options="modes" :label="t('card.captures.mode')" />
-        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoneOn" :disabled="!zoneable" :title="zoneable ? t('card.zone.buttonTitle') : offer.clip ? t('card.zone.clipWhy') : shown === 'sweep' ? t('card.zone.buttonWhy') : t('card.captures.notDeposited')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <template v-if="zoneable"><kbd v-for="k in zoneKbds" :key="k">{{ k }}</kbd></template></UButton>
+        <UButton v-if="!closed" size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoneOn" :disabled="!zoneable" :title="zoneable ? t('card.zone.buttonTitle') : offer.clip ? t('card.zone.clipWhy') : shown === 'sweep' ? t('card.zone.buttonWhy') : t('card.captures.notDeposited')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <template v-if="zoneable"><kbd v-for="k in zoneKbds" :key="k">{{ k }}</kbd></template></UButton>
         <span v-if="offer.clip" class="card-captures__why" data-test="card-clip-why">{{ t("card.captures.sweepClipShort") }}</span>
         <span v-else-if="shown === 'sweep'" class="card-captures__why" data-test="card-zone-why">{{ t("card.zone.sweepShort") }}</span>
         <span v-else-if="zoneOn" class="card-captures__why" data-test="card-zone-hint">{{ t("card.zone.mode") }}</span>
@@ -220,6 +226,7 @@ watch([zoneOn, shown, version, against, side], settleZone);
 
     <BaseEmpty v-if="!current || !keys.length">{{ t("card.captures.none") }}</BaseEmpty>
     <template v-else>
+      <p v-if="verdict" class="card-captures__verdict" :data-green="verdict.green || undefined" data-test="card-captures-verdict"><UIcon :name="verdict.green ? 'i-lucide-check' : 'i-lucide-x'" class="icon-s" /> {{ verdict.text }}</p>
       <template v-if="!seen">
       <div v-if="open" class="card-captures__id" data-test="card-id">
         <b class="card-captures__name" :title="`${keyN}. ${open.label}`" data-test="card-id-name"><span class="num">{{ keyN }}.</span> {{ open.label }}</b>
@@ -294,14 +301,16 @@ watch([zoneOn, shown, version, against, side], settleZone);
           <p v-for="c in sent" :key="c.id" class="card-line__note" :data-superseded="(c.mark && c.id !== lastMark) || undefined" :title="c.mark && c.id !== lastMark ? t('card.captures.replaced') : undefined"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — <span v-if="c.mark" class="card-line__mark" :data-mark="c.mark"><UIcon :name="MARKS[c.mark].icon" class="icon-s" /> {{ markWord(c.mark) }}</span>{{ c.mark && c.text ? " · " : "" }}{{ c.text }}</p>
         </blockquote>
         <p v-if="waitingHere.length" class="card-feedback__waiting" data-test="card-waiting"><span class="card-thread__pending">{{ t("card.review.pending") }}</span> {{ waitingHere.map((i) => (i.mark ? wordOf(i.mark, i.text) : i.text)).join(" ; ") }}</p>
+        <template v-if="!closed">
         <BaseComposer surface="capture" :about="`card:${card}`" :model-value="draft.text" :files="draft.files ?? []" mode="form" :placeholder="t('card.captures.note')" data-test="card-note" @update:model-value="patch({ text: $event })" @update:files="patch({ files: $event ?? [] })" @submit="buffer()" />
         <div class="card-feedback__acts" role="group" :aria-label="t('card.captures.acts')" data-test="card-acts">
           <UButton size="sm" color="success" variant="outline" icon="i-lucide-thumbs-up" data-mark="conform" :label="t('card.captures.conform')" :disabled="!target(proof)" data-test="card-mark-conform" @click="buffer('conform')" />
           <UButton size="sm" color="warning" variant="outline" icon="i-lucide-thumbs-down" data-mark="adjust" :label="t('card.captures.adjust')" :disabled="!target(proof)" data-test="card-mark-adjust" @click="buffer('adjust')" />
-          <UButton size="sm" color="neutral" variant="outline" :label="t('card.captures.buffer')" :disabled="!writable" data-test="card-buffer-add" @click="buffer()" />
+          <UButton v-if="writable" size="sm" color="neutral" variant="outline" :label="t('card.captures.buffer')"  data-test="card-buffer-add" @click="buffer()" />
         </div>
         <p class="card-feedback__then" data-test="card-then">{{ t("card.captures.then") }}</p>
-        <CardCaptureZoneList :zones="listed" :zone-key="zoneKey || undefined" :hot="hot" :src="src" @show="showEntry" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
+        </template>
+        <CardCaptureZoneList v-if="!closed || listed.length" :zones="listed" :zone-key="zoneKey || undefined" :hot="hot" :src="src" @show="showEntry" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
       </section>
       </template>
       <CardCaptureSeen v-else :rows="rows" :tally="tally" :zones="pending.filter((i) => i.zone).length" :items="seenZones" @go="go" @zone="showSeen">
@@ -309,8 +318,8 @@ watch([zoneOn, shown, version, against, side], settleZone);
       </CardCaptureSeen>
       <p v-if="just" class="card-captures__just" role="status" data-test="card-just">{{ t("card.captures.added", just) }} <button v-if="just.moved" type="button" class="card-captures__back" data-test="card-back" @click="go(pos - 1)">{{ t("card.captures.back") }}</button></p>
       <p v-if="zoned" class="card-captures__just" role="status" data-test="card-zone-status">{{ t("card.zone.added", { n: zoned }) }}</p>
-      <CardCaptureProgress :rows="rows" :pos="pos" @go="go">
-        <template #finish><CardFeedbackRegion :card="String(card)" always /></template>
+      <CardCaptureProgress :rows="rows" :pos="pos" :closed="closed" @go="go">
+        <template v-if="!closed" #finish><CardFeedbackRegion :card="String(card)" always /></template>
       </CardCaptureProgress>
     </template>
   </BaseViewer>

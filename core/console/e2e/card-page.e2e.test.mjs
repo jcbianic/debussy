@@ -87,3 +87,15 @@ test("the server draws a card under its board and its title, at once (UX 58)", E
     assert.doesNotMatch(crumbs, /Observabilité/);
   }
 });
+
+for (const height of [900, 620]) {
+  test(`at 1440 × ${height} the field of a capture is not under the bar docked at its foot (UX 44)`, EACH, async () => {
+    const { page, close } = await open(`/cards/${ids.card}?vue=demo`, 1440, height);
+    const field = page.locator("[data-test=card-feedback] textarea");
+    await field.click();
+    const seen = await field.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top + 4, r.bottom - 4].map((y) => document.elementFromPoint(r.left + r.width / 2, y)?.className ?? null); });
+    const own = await field.evaluate((e) => e.className);
+    assert.deepEqual(seen, [own, own]);
+    await close();
+  });
+}

@@ -356,3 +356,9 @@ test("`inline`: a choice still moves on at once, the bubble has no « Suivant »
   await click(find("[data-test=card-answer-mobile-keep]"));
   assert.equal(progress(find), "Question 2 / 2");
 });
+
+test("the answers given are changed by a gesture said in the reader's own words, or another's, or by none once they prepared a verdict (UX 42)", async () => {
+  const edit = async (editable: "mine" | "theirs" | "none") => (await mount(QuestionSteps, { ...base, questions: questionsOf(QUESTIONS_DONE), editable })).find("[data-test=card-edit]")?.textContent?.trim();
+  assert.deepEqual([await edit("mine"), await edit("theirs"), await edit("none")], ["Modifier mes réponses", "Modifier les réponses", undefined]);
+  await inLanguage("en", async () => { assert.equal(await edit("theirs"), "Edit the answers"); });
+});

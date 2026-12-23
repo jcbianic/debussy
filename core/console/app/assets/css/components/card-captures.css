@@ -247,3 +247,7 @@
 .card-clip-bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; }
 .card-clip-bar__range { flex: 1; min-width: 0; }
 .card-clip-bar__linked { font-size: 12.5px; color: var(--sk-ink2); }
+.card-captures__verdict { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-bad); font-size: 13px; font-weight: 600; }
+.card-captures__verdict[data-green] { color: var(--sk-ok); }
+.card-feedback :is(textarea, .composer) { scroll-margin-block: 160px 72px; }   /* the walk's bar is docked over the foot of what scrolls: the field stops above it */
+@media (max-height: 699px) { .page__main:has(.card-captures) .card-foot { position: static; } }   /* the page scrolls: what the card awaits would lie over the field */

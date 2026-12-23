@@ -57,7 +57,14 @@ export function shortTime(iso: string | null | undefined, zone: string, { langua
   if (!p) return "—";
   const at = `${p.hour}:${p.minute}`;
   if (now !== undefined && dayOf(iso, zone) === dayOf(now, zone)) return at;
-  return language === "en" ? `${NAMES.en.short[Number(p.month) - 1]} ${Number(p.day)}, ${at}` : `${p.day}/${p.month} ${at}`;
+  return `${shortDay(iso, zone, { language })}${language === "en" ? "," : ""} ${at}`;
+}
+
+/** The day alone, as `shortTime` writes it: « 14/12 », « Dec 14 ». */
+export function shortDay(iso: string | null | undefined, zone: string, { language }: Pick<Tongue, "language">): string {
+  const p = parts(iso, zone);
+  if (!p) return "—";
+  return language === "en" ? `${NAMES.en.short[Number(p.month) - 1]} ${Number(p.day)}` : `${p.day}/${p.month}`;
 }
 
 /** An instant in the middle of a sentence or on an axis, its month in letters: « 9 nov., 14:05 », « Nov 9, 14:05 ». */

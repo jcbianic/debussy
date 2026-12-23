@@ -38,7 +38,7 @@ test("a card is archived in two steps, and an archived card is unarchived in one
 test("the rail answers « where is it? » first: its head, its conversations, its figures, then what the Director asked and its settings (its sessions are under its agents)", async () => {
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), demands: [], ask_steps: [] }, busy: false, failure: "" });
   const titles = findAll(".fold__title").map((t) => t.textContent);
-  assert.deepEqual(titles, ["En cours", "Revue en attente", "Conversations", "Métriques", "Réglages"]);
+  assert.deepEqual(titles, ["En cours", "Revue", "Conversations", "Métriques", "Réglages"]);
   const open = (title: string) => findAll(".fold").find((f) => f.querySelector(".fold__title")!.textContent === title)!.getAttribute("data-open");
   assert.deepEqual(["En cours", "Conversations"].map(open), ["true", "true"]);
   assert.deepEqual(["Métriques", "Réglages"].map(open), [null, null]);
@@ -360,7 +360,7 @@ test("the description is a fold right after « where is it? », open, its text c
   const withBrief = { ...base, card: { ...base.card, brief: "Trier par activité.", brief_files: [{ name: "0a1b2c3d4e5f-photo.png", label: "", image: true }, { name: "6f7e8d9c0b1a-notes.txt", label: "", image: false }] }, demands: [], ask_steps: [] };
   const { find, findAll, set } = await mount(Rail, { detail: withBrief, busy: false, failure: "" });
   const titles = () => findAll(".fold__title").map((t) => t.textContent);
-  assert.deepEqual(titles().slice(0, 3), ["En cours", "Description", "Revue en attente"]);
+  assert.deepEqual(titles().slice(0, 3), ["En cours", "Description", "Revue"]);
   const fold = findAll(".fold").find((f) => f.querySelector(".fold__title")!.textContent === "Description")!;
   assert.equal(fold.getAttribute("data-open"), "true");
   assert.ok(find("[data-test=card-brief].clamp"), "held by the clamp");

@@ -16,7 +16,7 @@ const mount = (component: Parameters<typeof mountWith>[0], p: Record<string, unk
 
 test("the bar says where one is, groups the segments by key, ends on the review, and marks each config's state", async () => {
   const { find, findAll } = await mount(CaptureProgress, props);
-  assert.equal(find("[data-test=card-progress-pos]")!.textContent, "2/3");
+  assert.equal(find("[data-test=card-progress-pos]")!.textContent, "config 2 sur 3");
   assert.match(find("[data-test=card-progress-where]")!.textContent!, /Le board\s*desktop · light/);
   assert.equal(findAll(".card-progress__group").length, 3, "a group per key, then the end step");
   assert.equal(find("[data-test=card-seg-0]")!.getAttribute("data-mark"), "conform");
@@ -79,4 +79,10 @@ test("the list button opens the keys and choosing one emits go to its reference 
   assert.equal(find("[data-test=card-keys-row-board]")!.getAttribute("aria-current"), "true");
   click(find("[data-test=card-keys-row-card]"));
   assert.deepEqual(emitted.go, [[2]]);
+});
+
+test("one capture has no progress to show: the foot is what ends the review, alone (UX 44)", async () => {
+  const { find } = await mount(CaptureProgress, { rows: [props.rows[0]!], pos: 0 });
+  assert.ok(!find("[data-test=card-progress-next]") && !find(".card-progress__track") && !find("[data-test=card-tally]"));
+  assert.ok(find(".card-progress__finish"));
 });
