@@ -38,13 +38,13 @@ export function useAccountProvider(harness: string) {
   usePolling(async () => {
     account.value = await api.show(harness);
     waited += ADOPT_EVERY;
-    if (account.value.logged_in || waited >= ADOPT_MS) stopWaiting();
+    if ((account.value.logged_in && !account.value.login) || waited >= ADOPT_MS) stopWaiting();
   }, { ms: ADOPT_EVERY, key: `account-adopt:${harness}`, outside: true, during: () => waiting.value });
   onScopeDispose(stopWaiting);
   const adopt = () => adopting.run(async () => {
     sending.failure.value = ""; adoptTimedOut.value = false;
     account.value = await api.adopt(harness);
-    if (!account.value.logged_in) {
+    if (!account.value.logged_in || account.value.login) {
       waited = 0;
       await new Promise<void>((done) => { ended = done; waiting.value = true; });
     }
@@ -63,7 +63,7 @@ export function useAccountProvider(harness: string) {
     const ok = await measure();
     verifying.value = ok && !quota.value?.problem ? "idle" : "failed";
   }
-  watch(() => account.value?.logged_in, (now, was) => { if (now && was === false) { fresh.value = true; void verify(); } });
+  watch(() => account.value && account.value.logged_in && !account.value.login, (now, was) => { if (now && was === false) { fresh.value = true; void verify(); } });
 
   const known = computed(() => ({
     loggedIn: !!account.value?.logged_in, login: !!account.value?.login, starting: starting.busy.value, urlFailed: !!starting.failure.value,
