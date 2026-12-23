@@ -18,7 +18,7 @@ export const headCount = (s: AgentSettings, harness: string): string | null => {
   return s.effort ? `${model} · ${s.effort}` : model;
 };
 
-export const pressed = (s: AgentSettings) => ({
+export const agentPressed = (s: AgentSettings) => ({
   model: s.model_from === "agent" ? s.model : "",
   effort: s.effort_from === "agent" ? s.effort : "",
 });

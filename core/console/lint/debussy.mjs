@@ -98,8 +98,8 @@ const layerBoundary = {
 };
 
 /* A lazy twin (`LazySessionLink`) is its component's layer's too. */
-const pascal = (name) => name.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
-const eager = (name) => name.replace(/^Lazy(?=[A-Z])/, "");
+export const pascal = (name) => name.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
+export const eager = (name) => name.replace(/^Lazy(?=[A-Z])/, "");
 
 // Sees the auto-imports of another layer, called, referred to or drawn (its lazy twin too). Not an explicit `import`, `#components` / `#imports`,
 // `resolveComponent("…")` nor a function kept in a variable: they are not auto-imports.
