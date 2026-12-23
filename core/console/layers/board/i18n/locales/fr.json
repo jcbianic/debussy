@@ -331,6 +331,7 @@
       "pointsList": "Cartes terminées, de la plus ancienne à la plus récente"
     },
     "table": {
+      "course": "{first} | {n} états, de {first} à {last}",
       "board": "Board",
       "states": "États",
       "definition": "Définition",
@@ -409,7 +410,6 @@
       "journal": "Journal",
       "journalEmpty": "Rien n'est encore arrivé au board.",
       "railEmpty": "Rien n'est écrit ici.",
-      "incidentsEmpty": "Aucun incident sur ce board.",
       "noMatch": "Aucune carte ne correspond à « {search} ».",
       "noType": "Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son Steward.",
       "reading": "Lecture du board…",
@@ -819,9 +819,10 @@
     "list": {
       "title": "Boards",
       "count": "{n} board | {n} boards",
+      "countPosts": "{n} de poste",
       "gateway": "La passerelle ne répond pas.",
       "searchLabel": "Chercher un board",
-      "searchPlaceholder": "id ou nom",
+      "searchPlaceholder": "Nom du board",
       "noMatch": "Aucun board ne correspond.",
       "none": "Aucun board.",
       "posts": "Boards de poste",
@@ -1147,7 +1148,7 @@
         "draft": "Brouillon non enregistré : la vue montre la définition active, pas le brouillon.",
         "stale": "Le fichier a changé pendant votre édition : l'enregistrer écraserait ce changement.",
         "resume": "Reprendre le fichier",
-        "tally": "{families} familles · {set} réglées · {default} par défaut",
+        "tally": "{families} sections · {set} réglées · {default} par défaut",
         "nolinkUnreadable": "Aucun lien vers le fichier : sa définition ne se lit pas.",
         "nolinkRefused": "Le contrôle de la définition active est refusé ({reason}) : aucun lien vers le fichier, les valeurs sont celles de la vue.",
         "goto": "Aller à la section"
@@ -1193,7 +1194,7 @@
       "status": {
         "set": "réglé",
         "default": "par défaut",
-        "warn": "à surveiller",
+        "warn": "à vérifier",
         "bad": "en erreur",
         "unchecked": "non vérifié"
       },
@@ -1201,7 +1202,7 @@
         "label": "Sommaire des réglages"
       },
       "grid": {
-        "label": "Les familles de réglages",
+        "label": "Les sections de réglages",
         "file": "Le fichier",
         "fileNote": "dans l'ordre de sa grammaire",
         "elsewhere": "Ailleurs",
@@ -1212,7 +1213,8 @@
       "unchecked": "le fichier ne se lit pas",
       "line": "ligne {line}",
       "tile": {
-        "label": "{family} : {figure}, {status}"
+        "label": "{family} : {figure}, {status}",
+        "bare": "{family}, {status}"
       },
       "source": {
         "machine": "cette machine",
@@ -1336,9 +1338,8 @@
       },
       "facts": {
         "identity": "nom, description, allure",
-        "recruits": "{n} recrue sans poste | {n} recrues sans poste",
+        "recruits": "{n} membre sans poste | {n} membres sans poste",
         "defaultRepository": "{n} par défaut",
-        "clonesAbsent": "{n} clone absent | {n} clones absents",
         "servers": "{n} serveur | {n} serveurs",
         "start": "{n} départ | {n} départs",
         "ends": "{n} fin | {n} fins",
@@ -1359,6 +1360,10 @@
         "held": "{n} retenue | {n} retenues",
         "preset": "actif : {name}",
         "heavy": "{n} lourde | {n} lourdes"
+      },
+      "reason": {
+        "clone": "{places} : pas cloné ici",
+        "routine": "une routine retenue | {n} routines retenues"
       },
       "alert": {
         "clone": "Dépôt {place} : aucun clone sur cette machine",

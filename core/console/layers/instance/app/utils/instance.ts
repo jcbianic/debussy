@@ -309,7 +309,7 @@ type StewardAgent = Pick<Persona, "id" | "name" | "title">;
 const stewardOwn = (a: StewardAgent | null, role: string) => (a && a.name !== role && a.name !== a.id ? a.name : "");
 const stewardRole = (a: StewardAgent | null, { t }: Tongue) => a?.title || t("instance.steward");
 
-/** The instance's steward as the header and the sidebar name it, born or not: its persona, then its role (« Satie · Instance Steward »), as /agents does. */
+/** The instance's steward as the header, the sidebar and its section name it, born or not: its persona, then its role (« Satie · Instance Steward »), as /agents does. */
 export function stewardNamed(a: StewardAgent | null, tongue: Tongue): string {
   const role = stewardRole(a, tongue);
   return [stewardOwn(a, role), role].filter(Boolean).join(" · ");

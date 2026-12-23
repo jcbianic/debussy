@@ -1,5 +1,6 @@
 <script setup lang="ts">
-defineProps<{ sections: readonly { title: string; entries: readonly CatalogueEntry[] }[]; busy?: boolean }>();
+defineProps<{ sections: readonly { title: string; entries: readonly CatalogueRow[] }[]; busy?: boolean }>();
+defineEmits<{ copy: [id: string] }>();
 const draft = defineModel<Record<string, string>>("draft", { required: true });
 const { t } = useI18n();
 const set = (id: string, text: string) => { draft.value = { ...draft.value, [id]: text }; };
@@ -14,7 +15,9 @@ const set = (id: string, text: string) => { draft.value = { ...draft.value, [id]
           <span class="shortcuts__what">
             <UIcon v-if="e.icon" :name="e.icon" class="icon-s" />
             <b>{{ e.label }}</b>
-            <span class="mono shortcuts__id">{{ e.id }}</span>
+            <BaseCopyId :id="e.id" @copy="$emit('copy', $event)" />
+            <small v-if="e.pages" class="shortcuts__pages" data-test="shortcut-pages">{{ e.pages }}</small>
+            <small v-if="e.differs" class="shortcuts__pages" data-test="shortcut-differs">{{ e.differs }}</small>
           </span>
           <span class="shortcuts__keys" data-test="shortcut-keys">
             <span v-for="k in e.keys" :key="k" class="shortcuts__key"><UKbd v-for="(x, i) in kbds(k)" :key="i" :value="x" /></span>

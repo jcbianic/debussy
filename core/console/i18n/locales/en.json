@@ -100,6 +100,9 @@
     "door": {
       "title": "Debussy",
       "login": "Login",
+      "wrongLogin": "Wrong login or password.",
+      "noLogin": "Enter your login.",
+      "noPassword": "Enter your password.",
       "password": "Password",
       "open": "Open the console",
       "opening": "Opening…",
@@ -137,7 +140,9 @@
       "short": "{min} characters at least.",
       "open": "Set the password and enter",
       "opening": "Opening…",
-      "missing": "This link carries no invitation: ask for a new one.",
+      "missing": "This link carries no invitation.",
+      "askOne": "Ask a Director of the instance to send you one.",
+      "haveAccount": "I already have an account",
       "tab": "Welcome · Debussy"
     },
     "header": {
@@ -605,7 +610,10 @@
       "notices": "{n} notice from the instance | {n} notices from the instance"
     },
     "keys": {
-      "page": "{page} page"
+      "page": "{page} page",
+      "actsOn": "{keys} on the {page} page",
+      "takenBy": "taken by {command} on the {page} page",
+      "noneOn": "none on the {page} page"
     },
     "errors": {
       "invalid": "invalid request",
@@ -633,7 +641,10 @@
       "kinds": {
         "label": "Journal kinds",
         "all": "All",
-        "incidents": "Incidents"
+        "incidents": "Incidents",
+        "states": "State changes",
+        "verdicts": "Verdicts",
+        "none": "No line of this kind."
       },
       "today": "Today",
       "line": {
@@ -744,7 +755,9 @@
         "waiting": "waits for you now | wait for you now",
         "nobody": "nobody waits for you",
         "waitsToday": "· today, {n} wait, the longest {duration} | · today, {n} waits, the longest {duration}",
-        "sinceWhen": "for {duration}"
+        "sinceWhen": "for {duration}",
+        "onBoard": "{ref} · {board}",
+        "others": "and {n} other | and {n} others"
       }
     },
     "split": {

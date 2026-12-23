@@ -33,7 +33,7 @@ test("the head says the family, its figure, its status in words and the table of
   const head = find(".board-fold__head")!.textContent!;
   assert.match(head, /États/);
   assert.match(head, /7/);
-  assert.match(head, /à surveiller/);
+  assert.match(head, /à vérifier/);
   assert.match(head, /\[\[states\]\]/);
   assert.equal(find("[data-test=board-settings-states]")!.getAttribute("data-status"), "warn");
 });

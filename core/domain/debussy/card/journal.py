@@ -279,6 +279,7 @@ class Words:
     director_asks: frozenset[str] = frozenset()
 
     recipes: Mapping[str, str] = field(default_factory=dict)
+    board: str = ""  # its name
 
     @property
     def artifacts(self) -> dict[str, str]:
@@ -1569,6 +1570,7 @@ def _line(e: Entry, c: CardEntry, w: Words, ranks: Mapping[str, int], names: Map
         owner=e.owner,
         owner_name=c.title,
         parent=f"board:{c.board}" if c.board else "",
+        parent_name=w.board,
         kind=e.kind,
         text=e.text,
         to=answered(e),

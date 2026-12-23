@@ -118,7 +118,7 @@ before(async () => {
     await new Promise((r) => setTimeout(r, 200));
   }
   browser = await chromium.launch();
-  page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: "fr-FR" });   // the door speaks the browser's language (ADR 0082, D3 amended)
   // The browser's own full screen resizes a headless window to a screen of its own and then refuses to be resized, for every test after: the viewer's full screen is
   // played here without it (the CSS alone, as on an iPhone, where Escape is the frame's); its calls to the API are proven by the unit tests, which simulate it.
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error("no browser full screen in the e2e")); });
@@ -248,10 +248,11 @@ test("413:C7, 651:C9 the door asks the Director's login, and the key founds noth
   await page.fill("[data-test=director-login]", "jc");
   await page.click("[data-test=director-give]");
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
+  await page.locator("[role=alert]", { hasText: "Saisissez votre mot de passe." }).waitFor();
   assert.equal(posts.length, 0);
   await page.fill("[data-test=director-password]", "pas le bon");
   await page.click("[data-test=director-give]");
-  await page.locator("[role=alert]", { hasText: "login ou mot de passe incorrect" }).waitFor();
+  await page.locator("[role=alert]", { hasText: "Identifiant ou mot de passe incorrect." }).waitFor();
   page.off("request", onRequest);
   assert.equal(posts.length, 1);
   assert.equal(await page.locator("[data-test=curtain-hub]").count(), 0, "a refused password opens no lake");
@@ -703,12 +704,12 @@ test("a session that ends on a page leads to the door on the scene, and the door
   }
 });
 
-test("the instance's language is the page's for a browser with no cookie, a cookie keeps its own, and a reload changes it without a restart", EACH, async () => {
+test("the instance's language is the page's for a browser with no cookie that asks for neither, a cookie keeps its own, and a reload changes it without a restart", EACH, async () => {
   const file = join(instance, "debussy.toml");
   const written = readFileSync(file, "utf8");
   const open = () => fetch(`http://127.0.0.1:${GATEWAY}/director`).then((r) => r.json());
   const reload = async () => (await (await gateway("/instance/reload", { method: "POST" })).json()).applied.map((c) => c.field);
-  const context = await browser.newContext();
+  const context = await browser.newContext({ locale: "de-DE" });
   const door = await context.newPage();
   const seen = [];
   door.on("pageerror", (e) => seen.push(e.message));
@@ -1840,7 +1841,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.selectOption("[data-test=board-journal-state]", "on-hold");
   await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length === 0);
   assert.ok(asked.some((q) => q.get("state") === "on-hold" && q.getAll("kind").join() === "incident"), "the state and the kind combine");
-  await journal.getByText("Aucun incident sur ce board.").waitFor();
+  await journal.getByText("Aucune ligne de ce genre.").waitFor();
   await page.selectOption("[data-test=board-journal-state]", "");
   await page.selectOption("[data-test=journal-kinds]", "");
   await page.waitForFunction((n) => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length >= n, all);
@@ -2047,7 +2048,7 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
   assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 14);
   assert.equal(await page.locator("[data-test=board-grid-elsewhere] a[data-test^=board-tile-]").count(), 3);
   assert.equal(await page.locator("[data-test=board-toc] a").count(), 17);
-  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /14 familles · \d+ réglées · \d+ par défaut/);
+  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /14 sections · \d+ réglées · \d+ par défaut/);
   assert.equal(await page.locator("[data-test=board-toc]").evaluate((n) => getComputedStyle(n).opacity), "0");
   assert.ok(await page.locator("[data-grammar='[[states]]'][data-declared=true]").count() > 0);
   await page.click("[data-test=board-settings-all]");
@@ -4018,11 +4019,16 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   const row = (id) => page.locator(`[data-test="shortcut-${id}"]`);
   const field = (id) => page.locator(`[data-test="shortcut-field-${id}"]`);
   assert.match(await row("go.instance").innerText(), /G\s*D\s*instance/);
-  assert.match(await row("session.tree").innerText(), /Arbre\s*session\.tree\s*A/);
+  assert.match(await row("session.tree").innerText(), /Arbre\s*A/);
   assert.equal(await field("go.sessions").getAttribute("placeholder"), "g s");
   assert.equal(await field("go.home").getAttribute("placeholder"), "g h");
-  assert.match(await row("board.steward").innerText(), /Parler au Steward du board\s*board\.steward\s*S/);
-  assert.match(await row("board.team").innerText(), /Équipe du board\s*board\.team\s*E/);
+  assert.match(await row("board.steward").innerText(), /Parler au Steward du board\s*S/);
+  assert.match(await row("board.team").innerText(), /Équipe du board\s*E/);
+  // UX 95: a command two pages declare has one row, its pages said, and no id is read in the table.
+  assert.equal(await row("card.focus").count(), 1);
+  assert.match(await row("card.focus").innerText(), /Page Artefact, Page Carte[\s\S]*F sur la page Carte, prise par .+ sur la page Artefact/);
+  assert.doesNotMatch(await page.locator("[data-test=shortcuts]").innerText(), /\b(go|card|board|session)\.\w/);
+  assert.equal(await page.locator("[data-test=shortcuts-unchanged]").innerText(), "rien n'a changé");
   // « g m » for the account, saved with ⌘S from the field: written in debussy.toml, and it acts at once, without a restart
   await field("go.account").fill("g m");
   await keys(`${metaKey()}+s`);

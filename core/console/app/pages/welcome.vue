@@ -8,6 +8,7 @@ const tongue = useTongue();
 const gateway = useGateway();
 const hubOpen = useHubOpen();
 const secret = ref("");
+const read = ref(false);   // the fragment is read in the browser: nothing is drawn before, so that no form is shown then withdrawn
 const sending = ref(false);
 const failure = ref("");
 
@@ -27,13 +28,13 @@ async function give(password: string) {
 
 onMounted(() => {
   secret.value = directorKeyOf(window.location.hash);
-  if (!secret.value) failure.value = t("shell.welcome.missing");
+  read.value = true;
   history.replaceState(null, "", window.location.pathname);
 });
 </script>
 
 <template>
   <AppCurtain state="up" :kept="kept" starting>
-    <AppWelcome :name="kept?.name" :sending="sending" :failure="failure" @give="give" />
+    <AppWelcome v-if="read" :uninvited="!secret" :name="kept?.name" :sending="sending" :failure="failure" @give="give" />
   </AppCurtain>
 </template>

@@ -5,7 +5,7 @@ import SettingsLegend from "./SettingsLegend.vue";
 
 test("the legend names the statuses the page's tiles wear, each once, in the same order whatever the families'", async () => {
   const { findAll } = await mount(SettingsLegend, { statuses: ["warn", "set", "set", "default", "warn"] });
-  assert.deepEqual(findAll("[data-test=board-legend-item]").map((i) => [i.getAttribute("data-status"), i.textContent!.trim()]), [["set", "réglé"], ["default", "par défaut"], ["warn", "à surveiller"]]);
+  assert.deepEqual(findAll("[data-test=board-legend-item]").map((i) => [i.getAttribute("data-status"), i.textContent!.trim()]), [["set", "réglé"], ["default", "par défaut"], ["warn", "à vérifier"]]);
 });
 
 test("a page with no family has no legend", async () => {

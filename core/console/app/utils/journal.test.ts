@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { journalDuration, journalEpisodeWaits, journalIntensity, journalToday, journalUtcDay, journalWaits, journalDays, journalEpisodes, journalEpisodeIcon, journalEpisodeStep, journalEpisodeTone, journalFold, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery, journalStateStep } from "./journal.ts";
+import { journalDuration, journalEpisodeWaits, journalIntensity, journalToday, journalUtcDay, journalWaits, journalDays, journalEpisodes, journalEpisodeIcon, journalEpisodeStep, journalEpisodeTone, journalFold, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery, journalStateStep, JOURNAL_FILTERS, journalFilter, journalFilterOf } from "./journal.ts";
 import type { JournalDigest, JournalLine } from "./journal.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
-  id, at, actor: "director", actor_name: "director", owner: "card:1", owner_name: "T", parent: "board:b", kind: "state", text: "x", note: "", to: 0,
+  id, at, actor: "director", actor_name: "director", owner: "card:1", owner_name: "T", parent: "board:b", parent_name: "Boutique", kind: "state", text: "x", note: "", to: 0,
   label: "", weight: "fact", role: "moves", tone: "", state: "x", state_label: "x", state_rank: 0, state_ranks: 1, state_end: "", file: null, files: [], about: "", ...more,
 });
 
@@ -256,8 +256,8 @@ const DIGEST = (more: Partial<JournalDigest> = {}): JournalDigest => ({
     { day: "2026-11-08", hours: Array(24).fill(0), facts: 0, traces: 0, roles: {}, moved: [], green: [], not_green: [], ended: [], waits: 0, longest: 0 },
   ],
   owners: [
-    { owner: "card:42", owner_name: "Le tri", parent: "board:b", waits: [{ owner: "card:42", owner_name: "Le tri", start: "2026-11-09T09:00:00Z", end: "2026-11-09T11:10:00Z", open: true, what: ["Validation"] }] },
-    { owner: "card:7", owner_name: "Sept", parent: "board:b", waits: [] },
+    { owner: "card:42", owner_name: "Le tri", parent: "board:b", parent_name: "Boutique", waits: [{ owner: "card:42", owner_name: "Le tri", start: "2026-11-09T09:00:00Z", end: "2026-11-09T11:10:00Z", open: true, what: ["Validation"] }] },
+    { owner: "card:7", owner_name: "Sept", parent: "board:b", parent_name: "Boutique", waits: [] },
   ],
   waiting_now: [{ owner: "card:42", owner_name: "Le tri", since: "2026-11-09T09:00:00Z", what: ["Validation"] }],
   ...more,
@@ -265,12 +265,12 @@ const DIGEST = (more: Partial<JournalDigest> = {}): JournalDigest => ({
 
 test("a day of the digest reads as the Director's glance: who moved, was judged, was delivered or closed, and where he was waited for", () => {
   const t = journalToday(DIGEST(), "2026-11-09");
-  assert.deepEqual(t.moved, [{ owner: "card:42", name: "Le tri" }, { owner: "card:7", name: "Sept" }]);
-  assert.deepEqual(t.green, [{ owner: "card:7", name: "Sept" }]);
-  assert.deepEqual(t.notGreen, [{ owner: "card:42", name: "Le tri" }]);
-  assert.deepEqual(t.delivered, [{ owner: "card:7", name: "Sept" }]);
-  assert.deepEqual(t.closed, [{ owner: "card:9", name: "Neuf" }]);
-  assert.deepEqual(t.waiting, [{ owner: "card:42", name: "Le tri", since: "2026-11-09T09:00:00Z", what: ["Validation"] }]);
+  assert.deepEqual(t.moved, [{ owner: "card:42", name: "Le tri", board: "Boutique" }, { owner: "card:7", name: "Sept", board: "Boutique" }]);
+  assert.deepEqual(t.green, [{ owner: "card:7", name: "Sept", board: "Boutique" }]);
+  assert.deepEqual(t.notGreen, [{ owner: "card:42", name: "Le tri", board: "Boutique" }]);
+  assert.deepEqual(t.delivered, [{ owner: "card:7", name: "Sept", board: "Boutique" }]);
+  assert.deepEqual(t.closed, [{ owner: "card:9", name: "Neuf", board: "" }]);
+  assert.deepEqual(t.waiting, [{ owner: "card:42", name: "Le tri", board: "Boutique", since: "2026-11-09T09:00:00Z", what: ["Validation"] }]);
   assert.equal(t.waits, 2);
   assert.equal(t.longest, 7800);
   assert.equal(t.lines, 4);
@@ -319,4 +319,11 @@ test("the day is the UTC one, whatever the machine's zone", () => {
 
 test("647:C9 the line of an abandoned lot says so, never « a rouvert »", () => {
   assert.equal(journalLineText({ owner: "board:flux", kind: "lot", text: "1.9.0", note: "abandoned" }, FR_TONGUE), "a abandonné le lot 1.9.0");
+});
+
+test("UX 92: a journal's filter is read from the address by its word, and written back by the kinds it keeps", () => {
+  assert.equal(journalFilter("states"), "states");
+  assert.deepEqual(["autre", "toString", undefined, ["states"]].map(journalFilter), ["", "", "", ""]);
+  assert.deepEqual(Object.values(JOURNAL_FILTERS).map((kinds) => journalFilterOf(kinds)), ["incidents", "states", "verdicts"]);
+  assert.equal(journalFilterOf([]), "");
 });

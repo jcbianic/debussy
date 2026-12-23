@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_LANGUAGE, LANGUAGES, languageCookie, languageOf, pluralRules } from "./locale.ts";
+import { DEFAULT_LANGUAGE, LANGUAGES, atTheDoor, browserLanguage, languageCookie, languageOf, pluralRules } from "./locale.ts";
 
 test("the console speaks French and English, French by default", () => {
   assert.deepEqual([...LANGUAGES], ["fr", "en"]);
@@ -31,4 +31,19 @@ test("a cookie or an instance that names no known language counts for nothing", 
   assert.equal(languageOf("de", "en"), "en");
   assert.equal(languageOf("", "de"), "fr");
   assert.equal(languageOf(null, null), "fr");
+});
+
+test("UX 94: at the door, a browser with no cookie is answered in its own language, before the instance's", () => {
+  assert.deepEqual(["/login", "/welcome", "/", "/login/x", "/instance"].map(atTheDoor), [true, true, false, false, false]);
+  assert.equal(languageOf(undefined, "fr", "en"), "en");
+  assert.equal(languageOf("fr", "en", "en"), "fr");   // the reader's own choice first
+  assert.equal(languageOf(undefined, "en", ""), "en");   // a browser that asks for neither: the instance's
+});
+
+test("UX 94: the browser's language is the first of the console's it asks for, by weight", () => {
+  assert.equal(browserLanguage("en-US,en;q=0.9"), "en");
+  assert.equal(browserLanguage("de-DE,de;q=0.9,en;q=0.6,fr;q=0.8"), "fr");
+  assert.equal(browserLanguage("fr-CA"), "fr");
+  assert.equal(browserLanguage("en;q=0, fr;q=0.1"), "fr");   // q=0: not that one
+  for (const none of [undefined, "", "*", "de-DE,de;q=0.9", ";;q=x,"]) assert.equal(browserLanguage(none), "");
 });

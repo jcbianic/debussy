@@ -29,7 +29,7 @@ class FileRef(View):
 class Line(View):
     """One line of a journal, as a person reads it. Its place (`id`), when (`at`), who wrote it (`actor`, its key; `actor_name`), the
     owner it belongs to (`owner`, `<kind>:<ref>`; `owner_name`) and the owner it falls under at the scope read (`parent`, opaque, empty:
-    none); its kind (opaque) and what it carries (`text`, `note`, the place of the line it answers, `to`; `label`, the owner's word for
+    none; `parent_name`); its kind (opaque) and what it carries (`text`, `note`, the place of the line it answers, `to`; `label`, the owner's word for
     this kind); `about`, the owner the line speaks of when it is not its own (`<kind>:<ref>`, opaque, empty: its own); its closed vocabulary (`weight`, `role`, `tone`); the state its owner was at (`state`, `state_label`, its `state_rank` in
     the owner's course, -1 for none, `state_ranks`, how many states there are, and `state_end`, the end it leads to); its `file`, and the `files` its text was written with."""
 
@@ -40,6 +40,7 @@ class Line(View):
     owner: str
     owner_name: str = ""
     parent: str = ""
+    parent_name: str = ""
     kind: str
     text: str = ""
     note: str = ""
@@ -116,11 +117,12 @@ class DigestDay(View):
 
 
 class DigestOwner(View):
-    """An owner seen in the window: its names, the owner it falls under and the waits on it. Only the owners a day or a wait cites are listed."""
+    """An owner seen in the window: its name, the owner it falls under with its own, and the waits on it. Only the owners a day or a wait cites are listed."""
 
     owner: str
     owner_name: str = ""
     parent: str = ""
+    parent_name: str = ""
     waits: list[Wait] = []
 
 

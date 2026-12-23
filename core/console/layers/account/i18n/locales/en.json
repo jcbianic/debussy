@@ -1,8 +1,7 @@
 {
   "account": {
-    "title": "Account",
+    "title": "Accounts",
     "quota": "Quota",
-    "page": "Accounts",
     "expectedSaid": "Claude Code is connected to {seen}, but this instance expects {email}: the sessions use up {seen}'s quota.",
     "fact": {
       "email": "Email",
@@ -32,7 +31,7 @@
       "below": "below target (target {target} %)"
     },
     "seen": {
-      "never": "never read: no session has run, and the probe has said nothing",
+      "never": "not read yet",
       "bySession": "by session {name}",
       "byProbe": "by the probe",
       "stale": " (stale)",
@@ -69,7 +68,8 @@
     "code": "Login code",
     "validate": "Confirm",
     "again": "Start over",
-    "empty": { "title": "No provider: no session can run.", "said": "Add the one your agents use." },
+    "untracked": "The quota is not tracked without a provider.",
+    "empty": { "title": "No provider added: the quota is not tracked.", "said": "The sessions run under the account of this machine's CLI." },
     "add": { "button": "Add a provider", "choose": "Choose a provider" },
     "remove": "Remove",
     "removeConfirm": "Remove {name} from this instance? Debussy logs out of it; the agents that run on {name} can no longer run.",

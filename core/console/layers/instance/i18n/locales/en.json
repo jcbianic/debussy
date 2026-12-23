@@ -15,7 +15,6 @@
     "journal": "Journal",
     "gateway": "The gateway is not answering.",
     "empty": "Nothing has been written yet.",
-    "incidentsEmpty": "No incident in the instance.",
     "bare": "No instance: Debussy runs bare (no {file}).",
     "identity": "instance {version}",
     "runs": "Debussy {version} · {engine}",
@@ -220,7 +219,7 @@
       "button": "Restart"
     },
     "sessions": {
-      "title": "The instance's sessions",
+      "none": "No open subject",
       "text": "One session per subject, in the instance's folder: it sets the instance up with you (its definition, its README, its CLAUDE.md, the access to the Product) and restarts Debussy when its definition has changed. You talk to it on its page.",
       "pending": "+{n} waiting",
       "evolve": "Ask for an evolution",
@@ -242,6 +241,7 @@
       "unborn": "no conversation yet"
     },
     "shortcut": {
+      "unchanged": "nothing changed",
       "see": "See and edit",
       "none": "none",
       "instance": "instance",

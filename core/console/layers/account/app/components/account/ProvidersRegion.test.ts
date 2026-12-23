@@ -27,7 +27,7 @@ const sections = (findAll: (s: string) => Element[]) => findAll("[data-test=prov
 test("463:C11 with no provider added the page says so, with one button and no section", async () => {
   const { find, findAll } = await shown([]);
   assert.deepEqual(sections(findAll), []);
-  assert.match(find("[data-test=providers-empty]")!.textContent!, /Aucun provider : aucune session ne peut tourner\.\s*Ajoutez celui de vos agents\./);
+  assert.match(find("[data-test=providers-empty]")!.textContent!, /Aucun provider ajouté : le quota n'est pas suivi\.\s*Les sessions tournent sous le compte du CLI de cette machine\./);
   assert.equal(findAll("button").length, 1);
   assert.match(find("[data-test=provider-add]")!.textContent!, /Ajouter un provider/);
   assert.equal(find("[data-test=provider-pick-claude]"), null);

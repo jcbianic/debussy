@@ -47,7 +47,10 @@ export type BoardFamily = {
   alerts: BoardAlert[];
 };
 
+/** What a tile whose section declares nothing shows. A section that is set and has no figure of its own is read by its name alone (`""`). */
 const NOTHING = "—";
+/** What a board with no `[[repositories]]` works on: the instance's Product (docs/GLOSSARY.md). */
+const PRODUCT = "Product";
 const U = {
   self: tk("board.settings.figure.self"),
   repositories: tk("board.settings.figure.repositories"),
@@ -69,7 +72,6 @@ const F = {
   identity: tk("board.settings.facts.identity"),
   recruits: tk("board.settings.facts.recruits"),
   defaultRepository: tk("board.settings.facts.defaultRepository"),
-  clonesAbsent: tk("board.settings.facts.clonesAbsent"),
   servers: tk("board.settings.facts.servers"),
   start: tk("board.settings.facts.start"),
   ends: tk("board.settings.facts.ends"),
@@ -153,16 +155,16 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
   const counted = (n: number, key: MessageKey) => ({ value: n, unit: unit(key, n) });
   const asked = (by: string) => new Set(board.types.flatMap((t) => t.artifacts.filter((a) => a.gates.some((g) => g.by === by)).map((a) => a.id))).size;
   switch (id) {
-    case "board": return { figure: board.is_self ? { value: "self", unit: unit(U.self) } : { value: NOTHING }, facts: some(said(F.identity), when(recruits.length, F.recruits)) };
-    case "repositories": return { figure: counted(board.repositories.length, U.repositories), facts: some(when(board.repositories.filter((r) => r.default).length, F.defaultRepository), when(detail.clones.filter((c) => !c.present).length, F.clonesAbsent)) };
+    case "board": return { figure: board.is_self ? { value: "self", unit: unit(U.self) } : { value: board.name }, facts: some(said(F.identity), when(recruits.length, F.recruits)) };
+    case "repositories": return { figure: counted(board.repositories.length, U.repositories), facts: some(when(board.repositories.filter((r) => r.default).length, F.defaultRepository)) };
     case "recipes": return { figure: counted(board.recipes.length, U.recipes), facts: some(when(board.recipes.filter((r) => r.ready > 0).length, F.servers)) };
     case "states": return { figure: counted(board.states.length, U.states), facts: some(when(board.states.filter((s) => s.start).length, F.start), when(board.states.filter((s) => s.end).length, F.ends), when(board.states.filter((s) => s.when).length, F.conditions), when(board.states.filter((s) => s.steward).length, F.stewards)) };
     case "columns": return { figure: counted(board.columns.length, U.columns), facts: some(when(board.columns.filter((c) => c.drain).length, F.drain)) };
     case "types": return { figure: counted(board.types.length, U.types), facts: some(when(sum(board.types, (t) => t.decisions.length), F.decisions), when(sum(board.types, (t) => t.journal.length), F.journal)) };
     case "artifacts": return { figure: counted(new Set(board.types.flatMap((t) => t.artifacts.map((a) => a.id))).size, F.artifacts), facts: some(when(asked("deposit"), F.required), when(asked("demand"), F.demandable)) };
-    case "activity": return { figure: board.activity.late ? { value: board.activity.late, unit: unit(U.late) } : { value: NOTHING }, facts: board.activity.first ? [said(F.first, undefined, { first: board.activity.first })] : [] };
-    case "watch": return { figure: board.watch ? { value: `${board.watch.stalled}m`, unit: unit(U.alert) } : { value: NOTHING }, facts: board.watch ? some(said(F.pool, board.watch.pool), said(F.steward, undefined, { name: board.watch.steward.agent_name })) : [] };
-    case "split": return { figure: board.split_parent ? { value: board.split_parent } : { value: NOTHING }, facts: [] };
+    case "activity": return { figure: board.activity.late ? { value: board.activity.late, unit: unit(U.late) } : { value: "" }, facts: board.activity.first ? [said(F.first, undefined, { first: board.activity.first })] : [] };
+    case "watch": return { figure: board.watch ? { value: `${board.watch.stalled}m`, unit: unit(U.alert) } : { value: "" }, facts: board.watch ? some(said(F.pool, board.watch.pool), said(F.steward, undefined, { name: board.watch.steward.agent_name })) : [] };
+    case "split": return { figure: board.split_parent ? { value: board.split_parent } : { value: "" }, facts: [] };
     case "targets": return { figure: counted(board.targets.length, U.targets), facts: some(...(["cost", "lead", "stay"] as const).map((m) => when(board.targets.filter((x) => x.measure === m).length, F[m]))) };
     case "routines": return { figure: counted(board.routines.length, U.routines), facts: some(when(routines.filter((r) => r.held && r.held !== "waiting" && r.held !== "running").length, F.held)) };
     case "presets": return { figure: counted(board.presets.length, U.presets), facts: board.preset ? [said(F.preset, undefined, { name: board.presets.find((p) => p.id === board.preset)?.label ?? board.preset })] : [] };
@@ -213,6 +215,11 @@ export function boardDockAt(detailTop: number, tops: readonly { id: string; top:
 
 export type BoardFamilyAlert = BoardAlert & { family: BoardFamilyId; status: BoardFamilyStatus };
 
+const WHY = { clone: tk("board.settings.reason.clone"), routine: tk("board.settings.reason.routine") } as const satisfies Record<BoardAlert["kind"], MessageKey>;
+/** Why a tile is to check, in the words it writes under its figure: one phrase a kind of alert, with the places it is about. */
+export const boardReasons = ({ alerts }: Pick<BoardFamily, "alerts">): BoardSay[] =>
+  [...Map.groupBy(alerts, (a) => a.kind)].map(([kind, of]) => said(WHY[kind], of.length, { places: of.map((a) => a.place).join(", ") }));
+
 export const boardAlerts = (families: readonly Pick<BoardFamily, "id" | "status" | "alerts">[]): BoardFamilyAlert[] =>
   families.flatMap((f) => f.alerts.map((a) => ({ family: f.id, status: f.status, ...a })));
 
@@ -247,7 +254,8 @@ export function boardSettings(detail: BoardDetail, places: Record<string, number
       : places === null && inFile && id !== "board" ? "unchecked"
       : count > 0 ? "set"
       : "default";
-    const read = id === "board" || (count > 0 && status !== "unchecked") ? glance(id, detail, recruits, routines) : { figure: { value: NOTHING }, facts: [] };
+    const read = id === "board" || (count > 0 && status !== "unchecked") ? glance(id, detail, recruits, routines)
+      : { figure: { value: id === "repositories" && status !== "unchecked" && board.repositories.length ? PRODUCT : NOTHING }, facts: [] };
     return { id, tables: [...def.tables], ...read, status, count, line: def.list ? (entries[0] ?? 0) : (lines.length ? Math.min(...lines) : 0), entries, alerts };
   });
 }

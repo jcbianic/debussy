@@ -10,7 +10,12 @@ export type JournalWho = "all" | "director";
 export type JournalScope = string;
 export type JournalCursor = { before?: number; after?: number; day?: string };
 
-export const JOURNAL_INCIDENTS: readonly string[] = ["incident"];
+/** The lines a journal can be narrowed to, by the word of its select and of the page's address (`?journal=`). */
+export const JOURNAL_FILTERS = { incidents: ["incident"], states: ["created", "state"], verdicts: ["decision"] } as const satisfies Record<string, readonly string[]>;
+export type JournalFilter = keyof typeof JOURNAL_FILTERS;
+export const journalFilter = (word: unknown): JournalFilter | "" => (typeof word === "string" && Object.hasOwn(JOURNAL_FILTERS, word) ? (word as JournalFilter) : "");
+export const journalFilterOf = (kinds: readonly string[]): JournalFilter | "" => journalFilter(Object.entries(JOURNAL_FILTERS).find(([, k]) => k.join() === kinds.join())?.[0]);
+
 
 export function journalQuery(scope: JournalScope, who: JournalWho, cursor: JournalCursor = {}, state = "", kinds: readonly string[] = []): Record<string, string | number | string[]> {
   const q: Record<string, string | number | string[]> = { scope };
@@ -218,24 +223,24 @@ export function journalDays(lines: readonly JournalLine[], now: number, zone: st
 export type JournalDigest = Schemas["Digest"];
 export type JournalDigestDay = Schemas["DigestDay"];
 export type JournalWait = Schemas["Wait"];
-export type JournalOwnerRef = { owner: string; name: string };
+export type JournalOwnerRef = { owner: string; name: string; board: string };
 
 export function journalToday(digest: JournalDigest, day: string) {
   const d = digest.days.find((x) => x.day === day);
-  const names = new Map(digest.owners.map((o) => [o.owner, o.owner_name]));
-  const ref = (owner: string): JournalOwnerRef => ({ owner, name: names.get(owner) ?? "" });
+  const owners = new Map(digest.owners.map((o) => [o.owner, o]));
+  const ref = (owner: string, name = owners.get(owner)?.owner_name ?? ""): JournalOwnerRef => ({ owner, name, board: owners.get(owner)?.parent_name ?? "" });
   return {
     day,
     lines: d ? d.facts + d.traces : 0,
     traces: d?.traces ?? 0,
-    moved: (d?.moved ?? []).map(ref),
-    green: (d?.green ?? []).map(ref),
-    notGreen: (d?.not_green ?? []).map(ref),
-    delivered: (d?.ended ?? []).filter((e) => e.end === "success").map((e) => ({ owner: e.owner, name: e.owner_name })),
-    closed: (d?.ended ?? []).filter((e) => e.end === "failure").map((e) => ({ owner: e.owner, name: e.owner_name })),
+    moved: (d?.moved ?? []).map((o) => ref(o)),
+    green: (d?.green ?? []).map((o) => ref(o)),
+    notGreen: (d?.not_green ?? []).map((o) => ref(o)),
+    delivered: (d?.ended ?? []).filter((e) => e.end === "success").map((e) => ref(e.owner, e.owner_name)),
+    closed: (d?.ended ?? []).filter((e) => e.end === "failure").map((e) => ref(e.owner, e.owner_name)),
     waits: d?.waits ?? 0,
     longest: d?.longest ?? 0,
-    waiting: digest.waiting_now.map((w) => ({ owner: w.owner, name: w.owner_name, since: w.since, what: w.what })),
+    waiting: digest.waiting_now.map((w) => ({ ...ref(w.owner, w.owner_name), since: w.since, what: w.what })),
   };
 }
 

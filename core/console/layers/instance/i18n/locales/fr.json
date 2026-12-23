@@ -15,7 +15,6 @@
     "journal": "Journal",
     "gateway": "La passerelle ne répond pas.",
     "empty": "Rien n'est encore écrit.",
-    "incidentsEmpty": "Aucun incident dans l'instance.",
     "bare": "Aucune instance : Debussy tourne nu (pas de {file}).",
     "identity": "instance {version}",
     "runs": "Debussy {version} · {engine}",
@@ -220,7 +219,7 @@
       "button": "Redémarrer"
     },
     "sessions": {
-      "title": "Sessions de l'instance",
+      "none": "Aucun sujet ouvert",
       "text": "Une session par sujet, dans le dossier de l'instance : elle la met en place avec vous (sa définition, son README, son CLAUDE.md, l'accès au Product) et redémarre Debussy quand sa définition a changé. Vous lui parlez sur sa page.",
       "pending": "+{n} en attente",
       "evolve": "Demander une évolution",
@@ -242,6 +241,7 @@
       "unborn": "pas encore de conversation"
     },
     "shortcut": {
+      "unchanged": "rien n'a changé",
       "see": "Voir et modifier",
       "none": "aucun",
       "instance": "instance",

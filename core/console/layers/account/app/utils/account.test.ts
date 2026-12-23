@@ -45,7 +45,7 @@ test("who read it and when, and when a window starts again", () => {
   const q = { level: "ok" as const, fresh: true, probed_at: null, problem: "", closed: null, expected: NONE, pacing: { mode: "burn", kind: "seven_day", set_at: null, held: "" } };
   assert.equal(quotaSeen({ ...q, reading }, NOW, FR_TONGUE), "lu il y a 12 min par la session alpha");
   assert.equal(quotaSeen({ ...q, reading: { ...reading, source: "probe" }, fresh: false }, NOW, FR_TONGUE), "lu il y a 12 min par la sonde (périmé)");
-  assert.match(quotaSeen({ ...q, reading: null, fresh: false }, NOW, FR_TONGUE), /^jamais lu/);
+  assert.match(quotaSeen({ ...q, reading: null, fresh: false }, NOW, FR_TONGUE), /^pas encore lu/);
   assert.equal(quotaResets(win({ resets_at: "2026-11-09T14:00:00Z" }), NOW, "UTC", FR_TONGUE), "repart dans 4 h");
   assert.equal(quotaResets(win({ resets_at: "2026-11-09T10:20:00Z" }), NOW, "UTC", FR_TONGUE), "repart dans 20 min");
   assert.equal(quotaResets(win({ resets_at: "2026-11-12T08:00:00Z" }), NOW, "UTC", FR_TONGUE), "repart le 12/11 08:00");

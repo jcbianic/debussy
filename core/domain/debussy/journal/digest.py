@@ -41,7 +41,7 @@ def compute(lines: Sequence[Line], before: Mapping[str, Line], waits: Iterable[W
         waited_on.setdefault(w.owner, []).append(w)
     cited = {o for d in perday.values() for o in (*d.moved, *d.green, *d.not_green, *d.ended)} | waited_on.keys()
     owners = [
-        DigestOwner(owner=o, owner_name=x.owner_name, parent=x.parent, waits=waited_on.get(o, []))
+        DigestOwner(owner=o, owner_name=x.owner_name, parent=x.parent, parent_name=x.parent_name, waits=waited_on.get(o, []))
         for o, x in {**named, **seen}.items()
         if o in cited
     ]

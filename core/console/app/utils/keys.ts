@@ -82,12 +82,33 @@ export function keyCatalogue(global: readonly (Said<CommandSpec> & { group: Comm
   ];
 }
 
-export function catalogueSections(entries: readonly CatalogueEntry[], { t }: Tongue): { title: string; entries: CatalogueEntry[] }[] {
-  const pages = [...new Set(entries.filter((e) => e.page).map((e) => e.page))];
+/** A command of the catalogue, once: the pages that declare it when several do, and, where its keys do not act the same on each, who takes them. */
+export interface CatalogueRow extends CatalogueEntry { pages: string; differs: string }
+
+const keysSaid = (keys: readonly string[]) => keys.map((k) => kbds(k).join(" ")).join(", ");
+
+function catalogueRow(on: readonly CatalogueEntry[], entries: readonly CatalogueEntry[], { t }: Tongue): CatalogueRow {
+  const acting = on.reduce((best, e) => (e.keys.length > best.keys.length ? e : best));
+  const row = { ...acting, page: on[0]!.page, pages: on.length > 1 ? on.map((e) => t("shell.keys.page", { page: e.page })).join(", ") : "", differs: "" };
+  if (on.every((e) => e.keys.join() === acting.keys.join())) return row;
+  const lost = (e: CatalogueEntry) => acting.keys.filter((k) => !e.keys.includes(k));
+  const taker = (e: CatalogueEntry) => entries.find((x) => x.page === e.page && x.id !== e.id && x.keys.some((k) => lost(e).includes(k)));
+  const said = on.filter((e) => e !== acting).filter((e) => lost(e).length).map((e) => {
+    const by = taker(e);
+    return by ? t("shell.keys.takenBy", { command: by.label, page: e.page }) : t("shell.keys.noneOn", { page: e.page });
+  });
+  return { ...row, differs: [t("shell.keys.actsOn", { keys: keysSaid(acting.keys), page: acting.page }), ...said].join(", ") };
+}
+
+/** The catalogue as it is read: a row a command, under the first page that declares it. */
+export function catalogueSections(entries: readonly CatalogueEntry[], tongue: Tongue): { title: string; entries: CatalogueRow[] }[] {
+  const { t } = tongue;
+  const rows = [...Map.groupBy(entries, (e) => e.id).values()].map((on) => catalogueRow(on, entries, tongue));
+  const pages = [...new Set(rows.filter((e) => e.page).map((e) => e.page))];
   return [
-    { title: t("shell.palette.groups.go"), entries: entries.filter((e) => e.group === "go") },
-    { title: t("shell.palette.groups.console"), entries: entries.filter((e) => e.group === "console") },
-    ...pages.map((p) => ({ title: t("shell.keys.page", { page: p }), entries: entries.filter((e) => e.page === p) })),
+    { title: t("shell.palette.groups.go"), entries: rows.filter((e) => e.group === "go") },
+    { title: t("shell.palette.groups.console"), entries: rows.filter((e) => e.group === "console") },
+    ...pages.map((p) => ({ title: t("shell.keys.page", { page: p }), entries: rows.filter((e) => e.page === p) })),
   ].filter((s) => s.entries.length);
 }
 

@@ -8,7 +8,7 @@ useHead({ title: () => t("account.title") });
 
 <template>
   <AppPage>
-    <template #title>{{ t("account.page") }}</template>
+    <template #title>{{ t("account.title") }}</template>
     <AccountProvidersRegion />
   </AppPage>
 </template>

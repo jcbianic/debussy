@@ -35,7 +35,7 @@ async function give(opening: Schemas["Opening"]) {
     hubOpen.value = true;
     await navigateTo(directorReturn(route.query.then), { replace: true });
   } catch (e) {
-    failure.value = errorText(e, tongue.value);
+    failure.value = errorCode(e) === "WRONG_LOGIN" ? t("shell.door.wrongLogin") : errorText(e, tongue.value);
   } finally {
     sending.value = false;
   }

@@ -8,7 +8,7 @@ const DAY = "2026-11-09";
 const DIGEST = (more: Partial<JournalDigest> = {}): JournalDigest => ({
   days: [{ day: DAY, hours: Array(24).fill(0), facts: 5, traces: 2, roles: {}, moved: ["card:42", "card:7"], green: ["card:7"], not_green: ["card:42"],
     ended: [{ owner: "card:7", owner_name: "Sept", end: "success" }, { owner: "card:9", owner_name: "Neuf", end: "failure" }], waits: 2, longest: 7800 }],
-  owners: [{ owner: "card:42", owner_name: "Le tri", parent: "board:b", waits: [] }, { owner: "card:7", owner_name: "Sept", parent: "board:b", waits: [] }],
+  owners: [{ owner: "card:42", owner_name: "Le tri", parent: "board:b", parent_name: "Boutique", waits: [] }, { owner: "card:7", owner_name: "Sept", parent: "board:b", parent_name: "Boutique", waits: [] }],
   waiting_now: [{ owner: "card:42", owner_name: "Le tri", since: "2026-11-09T09:00:00Z", what: ["Validation"] }],
   ...more,
 });
@@ -28,9 +28,10 @@ test("the numbers are links where the page says (`ownerTo`), named by their card
   const links = [...box(find, "moved").querySelectorAll("a")];
   assert.deepEqual(links.map((a) => a.textContent!.trim()), ["n° 42", "n° 7"]);
   assert.deepEqual(links.map((a) => a.getAttribute("href")), ["/c/card:42", "/c/card:7"]);
-  assert.equal(links[0]!.getAttribute("title"), "Le tri");
-  assert.equal(box(find, "verdicts").querySelectorAll("a[data-tone=ok]").length, 1);
-  assert.equal(box(find, "verdicts").querySelectorAll("a[data-tone=bad]").length, 1);
+  assert.equal(links[0]!.closest("[data-tip]")!.getAttribute("data-tip"), "Le tri");
+  assert.equal(find("[title]"), null);
+  assert.equal(box(find, "verdicts").querySelectorAll("[data-tone=ok] a").length, 1);
+  assert.equal(box(find, "verdicts").querySelectorAll("[data-tone=bad] a").length, 1);
 });
 
 test("without a link for an owner, its number is not a link", async () => {
@@ -62,4 +63,31 @@ test("the lead sentence agrees each term in French: zero and one are singular, t
   assert.equal(await lead(0, 1), "1 ligne, dont 1 dépôt ou point d'avancement");
   assert.equal(await lead(1, 0), "1 ligne, dont 0 dépôt ou point d'avancement");
   assert.equal(await lead(0, 0), "0 ligne, dont 0 dépôt ou point d'avancement");
+});
+
+test("UX 92: where the page mixes boards (`titled`), a card is named by its title, its number and its board in small, its tip no native title", async () => {
+  const { find } = await mount(JournalToday, props({ titled: true }));
+  const [tri] = box(find, "moved").querySelectorAll(".journal-chip");
+  assert.equal(tri!.querySelector("a")!.textContent, "Le tri");
+  assert.equal(tri!.querySelector(".journal-chip__under")!.textContent, "n° 42 · Boutique");
+  assert.equal(tri!.querySelector("[data-tip]")!.getAttribute("data-tip"), "Le tri");
+  const waits = box(find, "waiting").querySelector(".journal-chip")!;
+  assert.match(waits.textContent!, /^Le tri\s*· 2 h 10\s*n° 42 · Boutique$/);
+  assert.equal(waits.querySelector("[data-tip]")!.getAttribute("data-tip"), "Le tri : Validation");
+  assert.equal(find("[title]"), null);
+  const [, unknown] = box(find, "ended").querySelectorAll(".journal-chip");   // an owner the digest does not list: no board to say
+  assert.equal(unknown!.querySelector(".journal-chip__under")!.textContent, "n° 9");
+});
+
+test("UX 92: past six, a line says how many others and leads to the journal narrowed to them; without a place to lead to, it says them all", async () => {
+  const moved = Array.from({ length: 14 }, (_, i) => `card:${i + 1}`);
+  const many = DIGEST({ days: [{ ...DIGEST().days[0]!, moved }] });
+  const { find } = await mount(JournalToday, props({ digest: many, titled: true, moreTo: (what: string) => `/journal?journal=${what}` }));
+  assert.equal(box(find, "moved").querySelectorAll(".journal-chip").length, 6);
+  const rest = box(find, "moved").querySelector("[data-test=journal-today-rest]")!;
+  assert.equal(rest.textContent, "et 8 autres");
+  assert.equal(rest.getAttribute("href"), "/journal?journal=states");
+  assert.equal(box(find, "waiting").querySelector("[data-test=journal-today-rest]"), null);
+  const whole = await mount(JournalToday, props({ digest: many }));
+  assert.equal(box(whole.find, "moved").querySelectorAll(".journal-chip").length, 14);
 });

@@ -331,6 +331,7 @@
       "pointsList": "Finished cards, oldest to latest"
     },
     "table": {
+      "course": "{first} | {n} states, from {first} to {last}",
       "board": "Board",
       "states": "States",
       "definition": "Definition",
@@ -409,7 +410,6 @@
       "journal": "Journal",
       "journalEmpty": "Nothing has happened to the board yet.",
       "railEmpty": "Nothing is written here.",
-      "incidentsEmpty": "No incident on this board.",
       "noMatch": "No card matches “{search}”.",
       "noType": "This board has no card type yet: no card can be put on it before. Ask its Steward for one.",
       "reading": "Reading the board…",
@@ -819,9 +819,10 @@
     "list": {
       "title": "Boards",
       "count": "{n} board | {n} boards",
+      "countPosts": "{n} of a post | {n} of posts",
       "gateway": "The gateway is not responding.",
       "searchLabel": "Search a board",
-      "searchPlaceholder": "id or name",
+      "searchPlaceholder": "Board name",
       "noMatch": "No board matches.",
       "none": "No board.",
       "posts": "Post boards",
@@ -1147,7 +1148,7 @@
         "draft": "Draft not saved: the view shows the active definition, not the draft.",
         "stale": "The file changed while you were editing: saving would overwrite that change.",
         "resume": "Take the file back",
-        "tally": "{families} families · {set} set · {default} by default",
+        "tally": "{families} sections · {set} set · {default} by default",
         "nolinkUnreadable": "No link into the file: its definition does not read.",
         "nolinkRefused": "The active definition's check is refused ({reason}): no link into the file, the values are the view's.",
         "goto": "Go to the section"
@@ -1193,7 +1194,7 @@
       "status": {
         "set": "set",
         "default": "default",
-        "warn": "to watch",
+        "warn": "check",
         "bad": "in error",
         "unchecked": "unchecked"
       },
@@ -1201,7 +1202,7 @@
         "label": "Settings contents"
       },
       "grid": {
-        "label": "The families of settings",
+        "label": "The sections of settings",
         "file": "The file",
         "fileNote": "in the order of its grammar",
         "elsewhere": "Elsewhere",
@@ -1212,7 +1213,8 @@
       "unchecked": "the file cannot be read",
       "line": "line {line}",
       "tile": {
-        "label": "{family}: {figure}, {status}"
+        "label": "{family}: {figure}, {status}",
+        "bare": "{family}, {status}"
       },
       "source": {
         "machine": "this machine",
@@ -1336,9 +1338,8 @@
       },
       "facts": {
         "identity": "name, description, look",
-        "recruits": "{n} recruit with no post | {n} recruits with no post",
+        "recruits": "{n} member with no post | {n} members with no post",
         "defaultRepository": "{n} by default",
-        "clonesAbsent": "{n} clone missing | {n} clones missing",
         "servers": "{n} server | {n} servers",
         "start": "{n} start | {n} starts",
         "ends": "{n} end | {n} ends",
@@ -1359,6 +1360,10 @@
         "held": "{n} held back | {n} held back",
         "preset": "active: {name}",
         "heavy": "{n} heavy | {n} heavy"
+      },
+      "reason": {
+        "clone": "{places}: not cloned here",
+        "routine": "one routine held back | {n} routines held back"
       },
       "alert": {
         "clone": "Repository {place}: no clone on this machine",

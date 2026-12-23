@@ -8,7 +8,7 @@ import Journal from "./Journal.vue";
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
-  id, at, actor: "id-1", actor_name: "card-42", owner: "card:42", owner_name: "Le tri", parent: "board:self", kind: "state", text: "build", note: "", to: 0,
+  id, at, actor: "id-1", actor_name: "card-42", owner: "card:42", owner_name: "Le tri", parent: "board:self", parent_name: "", kind: "state", text: "build", note: "", to: 0,
   label: "", weight: "fact", role: "moves", tone: "", state: "build", state_label: "Construction", state_rank: 1, state_ranks: 3, state_end: "", file: null, files: [], about: "", ...more,
 });
 const LINES = [
@@ -16,7 +16,7 @@ const LINES = [
   line(2, "2026-11-08T11:30:00Z", { actor: "director", actor_name: "director", kind: "decision", role: "judges", tone: "not_green", text: "Validation : Corriger", note: "La colonne déborde." }),
   line(3, "2026-11-09T09:06:00Z", { text: "validation", state: "validation", state_label: "À valider" }),
 ];
-const BOARD_LINE = line(4, "2026-11-09T09:30:00Z", { actor: "director", actor_name: "director", owner: "board:flux", owner_name: "Le flux", parent: "", kind: "told", role: "says", text: "Où en est le flux ?", state: "", state_label: "", state_rank: -1, state_ranks: 0 });
+const BOARD_LINE = line(4, "2026-11-09T09:30:00Z", { actor: "director", actor_name: "director", owner: "board:flux", owner_name: "Le flux", parent: "", parent_name: "", kind: "told", role: "says", text: "Où en est le flux ?", state: "", state_label: "", state_rank: -1, state_ranks: 0 });
 const DECLARED = line(5, "2026-11-09T09:40:00Z", { kind: "question", role: "asks", label: "Question au Directeur", text: "Une page ?", state: "", state_label: "" });
 
 const find1 = (find: (s: string) => Element | null, s: string) => find(s) as HTMLElement;
@@ -166,7 +166,7 @@ test("an episode shows its hour once: its lines and its fold carry none", async 
 
 const DIGEST: JournalDigest = {
   days: [{ day: "2026-11-09", hours: Array.from({ length: 24 }, (_, h) => (h === 9 ? 3 : 0)), facts: 3, traces: 0, roles: {}, moved: ["card:42"], green: [], not_green: [], ended: [], waits: 1, longest: 600 }],
-  owners: [{ owner: "card:42", owner_name: "Le tri", parent: "board:self", waits: [
+  owners: [{ owner: "card:42", owner_name: "Le tri", parent: "board:self", parent_name: "", waits: [
     { owner: "card:42", owner_name: "Le tri", start: "2026-11-09T09:40:00Z", end: "2026-11-09T10:17:00Z", open: true, what: ["Une page ?"] },
     { owner: "card:42", owner_name: "Le tri", start: "2026-11-08T11:30:00Z", end: "2026-11-08T12:10:00Z", open: false, what: ["Validation"] },
   ] }],

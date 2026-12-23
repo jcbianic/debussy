@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AttentionAct } from "../../utils/instance";
-import type { JournalAttachment, JournalLine } from "~/utils/journal";
+import type { JournalAttachment, JournalFilter, JournalLine } from "~/utils/journal";
 
 definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance") }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
@@ -10,14 +10,19 @@ const { repository } = useInstanceRepository();
 const avatar = useInstanceAvatar();
 const keys = useInstanceShortcuts();
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;
-const kinds = ref<readonly string[]>([]);
+const route = useRoute();
+const kinds = computed<readonly string[]>({   // in the address, so that the day's glance can lead to the journal narrowed
+  get: () => { const f = journalFilter(route.query.journal); return f ? JOURNAL_FILTERS[f] : []; },
+  set: (kept) => { void navigateTo({ query: { ...route.query, journal: journalFilterOf(kept) || undefined }, hash: route.hash }, { replace: true }); },
+});
+const moreTo = (what: JournalFilter | "waiting") => (what === "waiting" ? "/" : `/instance?journal=${what}#instance-journal`);   // what waits for the Director is Home's whole list
 const journal = browserReads(() => useJournal(() => "*", { poll: true, kinds: () => kinds.value }));   // up to 500 lines, the last of the page: read once the rest is there
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const journalLink = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : boardPath(journalOwner(l).ref));
 const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: Number(owner.slice(5)) }) : boardPath(owner.split(":").slice(1).join(":")));
 // Back to a place of the page: its lines are awaited, or the page is too short to hold it.
 const back = import.meta.client && !useNuxtApp().isHydrating && (history.state as { scroll?: { top?: number } } | null)?.scroll?.top;
-await Promise.all([ready, upkept.ready, keys.ready, avatar.ready, back ? journal.ready : undefined]);
+await Promise.all([ready, upkept.ready, keys.ready, avatar.ready, useInstanceSetup().ready, back ? journal.ready : undefined]);   // the setup too, which its region reads: drawn after the page, it would push away the section an anchor has just reached
 const now = useNow();
 const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");
 const clock = () => now.value;   // the page's clock for what it draws, a getter that does not change: each presenter draws again only when a time it says does
@@ -82,7 +87,7 @@ const { copy } = useNotify();
                                 :updatable="about.updatable" :applying="applying" :updating="instanceBusy(upkeep, 'update')" apply-error=""
                                 :versions="instanceVersions(about, update)" @check="check" @apply="apply" />
           <InstanceSessions v-if="about.instance" v-model="draft" v-model:files="upkept.files.value" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :clock="clock"
-                            :evolve="evolution.available.value" @start="upkept.start" @evolve="evolution.open.value = true" />
+                            :steward="upkeep?.steward ?? null" :evolve="evolution.available.value" @start="upkept.start" @evolve="evolution.open.value = true" />
           <BaseAskEvolutionDialog v-if="about.instance" v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                                   :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
           <InstanceLoginsRegion v-if="about.instance" />
@@ -92,10 +97,10 @@ const { copy } = useNotify();
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
           <section class="instance-panel instance-panel--wide" data-test="instance-journal">
             <header class="instance-panel__head"><h2>{{ t("instance.journal") }}</h2></header>
-            <BaseJournalToday v-if="digest" :digest="digest" :day="today" :clock="clock" :owner-to="ownerTo" />
+            <BaseJournalToday v-if="digest" :digest="digest" :day="today" :clock="clock" :owner-to="ownerTo" titled :more-to="moreTo" />
             <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :clock="clock" @day="goTo" />
-            <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="fileTo" :attachment-to="attachmentTo"
-                         :empty="kinds.length ? t('instance.incidentsEmpty') : t('instance.empty')" @older="older">
+            <BaseJournal id="instance-journal" v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="fileTo" :attachment-to="attachmentTo"
+                         :empty="kinds.length ? t('shell.journal.kinds.none') : t('instance.empty')" @older="older">
               <template #filters><BaseJournalKinds v-model="kinds" /></template>
             </BaseJournal>
           </section>
