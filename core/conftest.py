@@ -652,6 +652,9 @@ def _mistral_is_played():
 
 
 UPSTREAM = "https://example.org/debussy.git"
+# The first line of a stand-in written in Python for a CLI: `-IS`, no `site` nor its paths, half the CPU of a bare start; it has the
+# standard library, which is all it needs.
+SHEBANG = f"#!{sys.executable} -IS\n"
 FAKE_VIBE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-vibe-account.py"
 FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"
 LOGGED_IN = {
@@ -1028,13 +1031,13 @@ class World:
         if not self._claude_state.exists():
             self._claude_state.write_text(json.dumps({"account": LOGGED_IN, "next": LOGGED_IN}))
         claude = at / "claude"
-        claude.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_CLAUDE}" "{self._claude_state}" "$@"\n')
+        claude.write_text(f'#!/bin/sh\nexec "{sys.executable}" -IS "{FAKE_CLAUDE}" "{self._claude_state}" "$@"\n')
         claude.chmod(0o755)
         self._vibe_state = at / "vibe-state.json"
         if not self._vibe_state.exists():
             self._vibe_state.write_text(json.dumps({"good": ["sk-good-1234abcd"]}))
         vibe = at / "vibe"
-        vibe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_VIBE}" "{self._vibe_state}" "$@"\n')
+        vibe.write_text(f'#!/bin/sh\nexec "{sys.executable}" -IS "{FAKE_VIBE}" "{self._vibe_state}" "$@"\n')
         vibe.chmod(0o755)
         self.vibe_exe = vibe
         self.machine_home = at / "machine-home"  # this machine's HOME, where `found` looks for a Vibe key (`.vibe/.env`)
@@ -1434,7 +1437,7 @@ class InstanceRepo:
             hook.chmod(0o755)
             self.gh = tmp_path / "gh"
             fake = Path(__file__).parent / "domain" / "tests" / "fixtures" / "fake-gh.py"
-            self.gh.write_text(f'#!/bin/sh\nexec {sys.executable} {fake} {tmp_path / "gh-state"} {self.remote} "$@"\n')
+            self.gh.write_text(f'#!/bin/sh\nexec {sys.executable} -IS {fake} {tmp_path / "gh-state"} {self.remote} "$@"\n')
             self.gh.chmod(0o755)
             self.drafting = instance.drafting(self.settings)
         self.world = _world_of(self.root, self.drafting)

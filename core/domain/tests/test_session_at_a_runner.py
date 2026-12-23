@@ -3,11 +3,11 @@ results, whether the run is started here or by a runner that takes its order fro
 
 import os
 import stat
-import sys
 import time
 
 import pytest
 
+from conftest import SHEBANG
 from debussy.kernel.caller import DIRECTOR, director
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
@@ -37,7 +37,7 @@ sys.exit(1 if failed else 0)
 class World:
     def __init__(self, where, tmp_path, monkeypatch):
         stub = tmp_path / "claude"
-        stub.write_text(f"#!{sys.executable}\n{STUB}")
+        stub.write_text(f"{SHEBANG}{STUB}")
         stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
         self.gates = tmp_path / "gates"
         self.gates.mkdir()

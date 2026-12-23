@@ -16,25 +16,31 @@ import json
 import os
 import sys
 import time
-from pathlib import Path
 
-state_file, args = Path(sys.argv[1]), sys.argv[2:]
-state = json.loads(state_file.read_text())
+state_file, args = sys.argv[1], sys.argv[2:]
+
+
+def read():
+    with open(state_file) as f:
+        return json.load(f)
+
+
+state = read()
 
 
 def write(content):
     """The file replaced whole: a `status` that starts meanwhile reads the old state or the new, never a file being written."""
-    tmp = state_file.with_name(f"{state_file.name}.{os.getpid()}")
-    tmp.write_text(json.dumps(content))
+    with open(tmp := f"{state_file}.{os.getpid()}", "w") as f:
+        json.dump(content, f)
     os.replace(tmp, state_file)
 
 
 def update(change):
     """`change` made to the file as it is now, one process at a time: a `status` and a `login` running together lose neither's write."""
-    with state_file.with_name(f"{state_file.name}.lock").open("a") as lock:
+    with open(f"{state_file}.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         state.clear()
-        state.update(json.loads(state_file.read_text()))
+        state.update(read())
         change(state)
         write(state)
 

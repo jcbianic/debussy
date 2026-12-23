@@ -3,12 +3,12 @@ agent gains; the values of the variables read from the instance's `.env.local` a
 
 import json
 import stat
-import sys
 import time
 from pathlib import Path
 
 import pytest
 
+from conftest import SHEBANG
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import Kit, McpServer
@@ -119,7 +119,7 @@ def test_a_secret_value_reaches_neither_the_ledger_nor_the_run_environment(tmp_p
     assert SECRET not in kit.model_dump_json()
     seen = tmp_path / "seen.json"
     stub = tmp_path / "claude"
-    stub.write_text(f"#!{sys.executable}\nimport json, os, sys\nopen({str(seen)!r}, 'w').write(json.dumps([sys.argv, dict(os.environ)]))\n")
+    stub.write_text(f"{SHEBANG}import json, os, sys\nopen({str(seen)!r}, 'w').write(json.dumps([sys.argv, dict(os.environ)]))\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     runner = claude(tmp_path, claude=str(stub))
     runner.launch(

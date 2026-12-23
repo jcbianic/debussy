@@ -11,17 +11,18 @@ import json
 import os
 import sys
 import time
-from pathlib import Path
 
-state_file, args = Path(sys.argv[1]), sys.argv[2:]
-state = json.loads(state_file.read_text())
-home = Path(os.environ["VIBE_HOME"])
+state_file, args = sys.argv[1], sys.argv[2:]
+with open(state_file) as f:
+    state = json.load(f)
+home = os.environ["VIBE_HOME"]
 key = ""
-env_file = home / ".env"
-if env_file.exists():
-    for line in env_file.read_text().splitlines():
-        if line.startswith("MISTRAL_API_KEY="):
-            key = line.split("=", 1)[1].strip().strip("\"'")
+env_file = os.path.join(home, ".env")
+if os.path.exists(env_file):
+    with open(env_file) as f:
+        for line in f:
+            if line.startswith("MISTRAL_API_KEY="):
+                key = line.split("=", 1)[1].strip().strip("\"'")
 state.setdefault("calls", []).append(
     {
         "args": args,
@@ -31,14 +32,16 @@ state.setdefault("calls", []).append(
         "vibe_env": {k: v for k, v in os.environ.items() if k.startswith("VIBE_")},
     }
 )
-state_file.write_text(json.dumps(state))
+with open(state_file, "w") as f:
+    json.dump(state, f)
 if state.get("slow"):
     time.sleep(30)
 if args == ["--setup"]:
     if state.get("setup_key"):
-        home.mkdir(parents=True, exist_ok=True)
-        env_file.write_text(f"MISTRAL_API_KEY={state['setup_key']}\n")
-        env_file.chmod(0o644)
+        os.makedirs(home, exist_ok=True)
+        with open(env_file, "w") as f:
+            f.write(f"MISTRAL_API_KEY={state['setup_key']}\n")
+        os.chmod(env_file, 0o644)
     sys.exit(state.get("setup_code", 0))
 if args[:1] == ["-p"]:
     if key and key in state.get("good", []):

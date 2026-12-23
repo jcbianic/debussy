@@ -4,11 +4,11 @@ fetches for a run. The Hub is `HubInMemory` over a `Runners`; the runs are those
 import json
 import os
 import stat
-import sys
 import time
 from contextlib import suppress
 from dataclasses import replace
 
+from conftest import SHEBANG
 from debussy.kernel.work import Work
 from debussy.runners import HubInMemory, Report, Runners, serve
 from debussy.schema import open_ledger
@@ -34,7 +34,7 @@ class Counting(HubInMemory):
 class Site:
     def __init__(self, tmp_path, stub=ECHO):
         claude = tmp_path / "claude"
-        claude.write_text(f"#!{sys.executable}\n{stub}")
+        claude.write_text(f"{SHEBANG}{stub}")
         claude.chmod(claude.stat().st_mode | stat.S_IEXEC)
         self.claude = claude
         self.hub_root = tmp_path / "hub"

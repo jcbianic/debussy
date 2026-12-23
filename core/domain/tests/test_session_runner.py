@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from conftest import SHEBANG
 from debussy.kernel.errors import DomainError
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import CONTEXT, Work
@@ -43,7 +44,7 @@ def test_read_stream(tmp_path):
 
 def test_claude_local_runs_a_stub_claude_to_its_exit_code(tmp_path):
     stub = tmp_path / "claude"
-    stub.write_text(f"#!{sys.executable}\nimport json,sys\nprint(sys.stdin.read() and json.dumps({STREAM[2]!r}))\n")
+    stub.write_text(f"{SHEBANG}import json,sys\nprint(sys.stdin.read() and json.dumps({STREAM[2]!r}))\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude=str(stub), claude_dir=tmp_path / "cd")
     ref = runner.launch(
@@ -113,7 +114,7 @@ def test_long_text_steps_are_cut(tmp_path):
 
 def _stub(tmp_path, body):
     stub = tmp_path / "claude"
-    stub.write_text(f"#!{sys.executable}\n{body}\n")
+    stub.write_text(f"{SHEBANG}{body}\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     return ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude=str(stub), claude_dir=tmp_path / "cd")
 
@@ -268,7 +269,7 @@ def supervised(cfg: dict[str, object], clocks: str = "") -> int:
 
 def test_the_supervisor_writes_claude_s_exit_code_once_it_ends(tmp_path):
     stub = tmp_path / "claude"
-    stub.write_text(f"#!{sys.executable}\nimport sys\nprint(sys.stdin.read().upper())\nsys.exit(4)\n")
+    stub.write_text(f"{SHEBANG}import sys\nprint(sys.stdin.read().upper())\nsys.exit(4)\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     (tmp_path / "p").write_text("salut")
     files = {k: str(tmp_path / k) for k in ("prompt", "out", "err", "rc")} | {"prompt": str(tmp_path / "p")}
@@ -278,7 +279,7 @@ def test_the_supervisor_writes_claude_s_exit_code_once_it_ends(tmp_path):
 
 def test_the_supervisor_writes_how_long_the_machine_slept_before_its_exit_code(tmp_path):
     stub = tmp_path / "claude"
-    stub.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(1)\n")
+    stub.write_text(f"{SHEBANG}import sys\nsys.exit(1)\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     (tmp_path / "p").write_text("x")
     files = {k: str(tmp_path / k) for k in ("out", "err", "rc", "slept")} | {"prompt": str(tmp_path / "p")}
