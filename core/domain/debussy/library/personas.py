@@ -45,7 +45,7 @@ from typing import TYPE_CHECKING
 from debussy.kernel.caller import DIRECTOR, KIND, Caller, is_director
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library.model import SHORT, Line
-from debussy.library.persona import Miscast, Persona, PersonaView, persona_of
+from debussy.library.persona import Miscast, Persona, PersonaView, avatar_of, persona_of
 
 if TYPE_CHECKING:
     from debussy.library.service import Declared, Offer, Upstream
@@ -217,6 +217,7 @@ class Personas:
                     word=p.word,
                     name=p.name,
                     face=p.face or "",
+                    avatar=avatar_of(p.face or ""),
                     personality=p.personality or "",
                     agent=id,
                     agent_name=shown.get(id, ""),
@@ -310,6 +311,7 @@ class Personas:
                     word=word,
                     name=p.name,
                     face=p.face or "",
+                    avatar=avatar_of(p.face or ""),
                     personality=p.personality or "",
                     state=mine.state if mine else "offered",
                     source=ref,

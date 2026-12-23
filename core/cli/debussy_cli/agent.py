@@ -472,7 +472,7 @@ def _connectors(c: AgentConnectors) -> list[str]:
     head = f"Connectors: {c.problems} to fix" if c.problems else "Connectors:"
     lines = [head, *[row(x, "! " if x.state in ("failed", "undefined") else "") for x in c.lines], *[row(x, "! ") for x in c.leaks]]
     if c.declared is None and c.seen:
-        lines.append(f"  the account's: {c.seen} seen, {c.idle} never called")
+        lines.append(f"  the account's: {c.seen} seen, {len(c.idle)} never called")
         if c.suggested:
             lines.append(
                 f"  could name: mcp = [{', '.join(repr(n) for n in c.suggested)}]"

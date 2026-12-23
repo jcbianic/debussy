@@ -200,10 +200,13 @@ def test_a_write_that_arrives_during_the_publication_survives_it(drafted_repo, m
     assert "boards/x.toml" in git(r.draft, "status", "--porcelain")
 
 
-def test_the_draft_says_a_file_committed_by_its_short_id_and_none_once_it_is_modified_again(drafted_repo):
+def test_the_draft_says_a_file_waits_until_it_is_published_then_its_short_id(drafted_repo):
     r = drafted_repo
     edit(r, "Deux")
     drafting = r.world.draft
-    assert drafting.committed("boards/x.toml") == git(r.draft, "log", "-1", "--format=%h", "--", "boards/x.toml").strip()
+    assert drafting.published("boards/x.toml") == ""  # recorded in the draft, nobody has it yet
+    publish(r)
+    assert drafting.published("boards/x.toml") == git(r.draft, "log", "-1", "--format=%h", "--", "boards/x.toml").strip()
     (r.draft / "boards" / "x.toml").write_text("changed")
-    assert drafting.committed("boards/x.toml") is None
+    assert drafting.published("boards/x.toml") == ""
+    assert drafting.published("boards/nowhere.toml") is None

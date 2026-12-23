@@ -705,9 +705,9 @@ def test_a_patch_writes_the_instructions_and_the_get_says_where_the_commit_stand
     folder.mkdir(exist_ok=True)
     (folder / "lead.toml").write_text("instructions = 'Tu mènes.'\n")
     got = client.get("/agents/lead/instructions").json()
-    assert got["commit"] == {"state": "written", "hash": "", "why": ""}
+    assert got["commit"] is None
     put = client.patch("/agents/lead", json={"instructions": "Tu tranches.", "fingerprint": got["fingerprint"]})
-    assert put.status_code == 200 and put.json()["instructions"]["commit"]["state"] == "written"
+    assert put.status_code == 200 and put.json()["instructions"]["commit"] is None  # in place: no draft to say it waits in
     assert client.get("/agents/lead/instructions").json()["text"] == "Tu tranches."
 
 

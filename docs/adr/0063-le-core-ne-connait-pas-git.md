@@ -1,6 +1,7 @@
 # ADR 0063 — Le core ne connaît pas Git : ce qu'un agent peut faire, il le fait ; le reste, un module Git
 
-**D3 amendée par l'ADR 0116 (D4)** : `committed` quitte le `wire` d'Agent et devient une méthode de `Draft` (`InPlace`, `Worktree`).
+**D3 amendée par l'ADR 0116 (D4)** : `committed` quitte le `wire` d'Agent et devient une méthode de `Draft` (`InPlace`, `Worktree`),
+qui dit depuis le point UX 62 si le fichier est publié : `published` (`git.published`).
 
 **Statut** : accepté (2026-11-14), le Directeur l'ayant demandé « au centre et haut » : le principe ouvre `AGENTS.md`. Vient d'une discussion sur la revue du diff d'une carte
 (« la carte n'a pas à connaître la notion de diff ») qui a remonté jusqu'à Git lui-même : « si on peut s'en passer, il faut s'en

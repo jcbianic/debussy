@@ -706,7 +706,7 @@ INTERFACE = {
     ),
     "timing": (6, 0),
     "library": (
-        20,
+        21,  # UX 64: + `flat`, the one rule of where an avatar is kept, come down from Agent: the persona's view and Agent both need it
         67,
     ),
     "documents": (

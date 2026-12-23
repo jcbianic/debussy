@@ -37,7 +37,8 @@ commandes citées, tirage) ; les déplacer obligerait à faire de cette grammair
 **D4. La reformulation part dans Instance, les documents dans un module à côté, `committed` dans le brouillon.** `Rewording` et
 `Reworded` passent à Instance, dont `Keeper` gagne `reword`, `reworded` et `sweep`. Les documents gardés vont à un module
 `debussy.documents` dont le propriétaire est opaque (la trace reste `<runtime>/documents/<id>.jsonl`, sans migration) ; Agent garde le
-port `kept`. `committed` devient une méthode de `Draft` (deux adaptateurs : `InPlace` et le `Worktree` de l'instance). `converse` perd
+port `kept`. `committed` devient une méthode de `Draft` (deux adaptateurs : `InPlace` et le `Worktree` de l'instance) ; **amendé (point
+UX 62)** : elle dit désormais si le fichier est **publié** (`Draft.published` : rien n'en attend dans le brouillon), non s'il est commité. `converse` perd
 `about` : la passerelle passe `preface=documents.question(id, path)`, seul bord concerné et seul enchaînement de deux verbes.
 
 **D5. Une seule porte pour agir.** `tell` reçoit `AssignmentTell | Delegation | Relief | Conversation` et rend `Told` ; `close` entre

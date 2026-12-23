@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
@@ -335,12 +335,11 @@ class AgentOwn(View):
 
 
 class Commit(View):
-    """Where the commit of a file the Director wrote stands: `committed` (with its short id in `hash`) once the draft has recorded it, `written`
-    while it has not; `committing` and `failed` (`why`) were the states of the Instance Steward's commit, which is gone. Read each time."""
+    """Where a file the Director writes stands: `written`, it waits in the draft to be published, or `published`, with the short id (`hash`) of its
+    last commit. Read each time."""
 
-    state: Literal["written", "committing", "committed", "failed"]
+    state: Literal["written", "published"]
     hash: str = ""
-    why: str = ""
 
 
 class Instructions(View):
@@ -349,7 +348,7 @@ class Instructions(View):
 
     text: str
     fingerprint: str
-    commit: Commit
+    commit: Commit | None  # None: written in place, the draft keeps no account of it
 
 
 class AgentHook(View):
@@ -841,8 +840,8 @@ class StrictPlan(View):
 
 class AgentConnectors(View):
     """The state of an agent's connectors: the servers it names (`declared`, None for none: its sessions get the account's) and its
-    `harness`, which may read nothing of them (`unread`); `lines`, worst first; `leaks`, the servers its last strict run saw without being given them; `seen` servers and how many were
-    `idle` (no key); `suggested`, the servers called, which a key `mcp` could name, and those of them that `to_define` in `mcp.toml`;
+    `harness`, which may read nothing of them (`unread`); `lines`, worst first; `leaks`, the servers its last strict run saw without being given them; `seen` servers and the names of those
+    never called, `idle` (no key); `suggested`, the servers called, which a key `mcp` could name, and those of them that `to_define` in `mcp.toml`;
     `problems`, the failed, undefined and leaked; `unreadable`, why `mcp.toml` defines nothing; `strict`, what a key would keep and lose
     (None for an agent that has one, or whose harness reads nothing of them)."""
 
@@ -852,7 +851,7 @@ class AgentConnectors(View):
     lines: list[ConnectorLine] = []
     leaks: list[ConnectorLine] = []
     seen: int = 0
-    idle: int = 0
+    idle: list[str] = []
     suggested: list[str] = []
     to_define: list[str] = []
     problems: int = 0
@@ -870,9 +869,10 @@ class AgentConnectors(View):
         def line(x: d.Connector) -> ConnectorLine:
             return ConnectorLine.model_validate(x).model_copy(update={"session_name": names.get(x.session, x.session)})
 
-        return cls.model_validate(c).model_copy(
+        return cls.model_validate(replace(c, idle=[])).model_copy(
             update={
                 "lines": [line(x) for x in c.lines],
+                "idle": [x.server for x in c.idle],
                 "leaks": [line(x) for x in c.leaks],
                 "detached": [line(x) for x in c.detached],
                 "strict": None if plan is None else StrictPlan.model_validate(plan),
@@ -1202,12 +1202,13 @@ class AgentMerge(View):
 
 
 class TemplateView(View):
-    """An agent template the package carries (ADR 0032, D6 bis), and whether the instance has pulled it: `to_pull` (no file of that
-    id) or `pulled` (a file of that id: it is the agent's, the template is only what it was copied from)."""
+    """An agent template the package carries (ADR 0032, D6 bis) or a source offers, and whether the instance has it: `to_pull` (no agent of
+    that word), `pulled` (`agent` was copied from it: the file is the agent's) or `held` (`agent` serves that word, and comes from elsewhere)."""
 
     id: str
-    state: Literal["to_pull", "pulled"]
+    state: Literal["to_pull", "pulled", "held"]
     agent: str = ""
+    agent_name: str = ""
     source: str = ""
     update: str = (
         ""  # the short id of the version its source holds when its file differs there from the one pulled (information only, ADR 0088, D4)
@@ -1229,7 +1230,8 @@ class AgentPreview(View):
     """What the Director reads before a template of a source is pulled (ADR 0088): the file whole (`text`, which a pull writes as it is),
     then what it grants and asks: the tools allowed and refused, the paths it keeps (`owns`), its model and effort, its skills (`skills_needed`:
     each as the catalogue stands to it, a `SkillNeed`), the `debussy` commands it cites, and its face, with `face_missing` when the instance has no such
-    image and, when a library offers it, `face_offer`, the avatar to pull (the face is never pulled with the agent)."""
+    image and, when a library offers it, `face_offer`, the avatar to pull (the face is never pulled with the agent). `gap`: what separates the file
+    of the agent that serves this word already from it, line by line (empty: none serves it, or they are the same)."""
 
     word: str
     source: str
@@ -1246,6 +1248,7 @@ class AgentPreview(View):
     face: str = ""
     face_missing: bool = False
     face_offer: str = ""
+    gap: list[str] = []
 
 
 class AgentAnswer(View):

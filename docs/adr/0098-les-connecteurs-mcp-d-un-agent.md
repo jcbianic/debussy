@@ -102,7 +102,7 @@ ne disait rien) sous une clé unique : `server_key`, tout caractère hors `[A-Za
 - État d'un serveur : le verdict du dernier run qui en a un, sinon `inconnu` ; `non défini` l'emporte sur l'historique.
 - Agent à clé : seuls les runs où le serveur était donné comptent. Fuite (`non déclaré`) : un serveur vu sans avoir été donné au dernier run
   strict terminé de l'agent, donc la ligne disparaît dès qu'un run propre suit.
-- Agent sans clé : les serveurs vus qui ont été appelés ou sont en échec ; les autres sont comptés dans `idle`. `suggested` : les serveurs appelés ;
+- Agent sans clé : les serveurs vus qui ont été appelés ou sont en échec ; les autres sont nommés dans `idle` (des noms, plus un compte, depuis le point UX 68 : la console les liste). `suggested` : les serveurs appelés ;
   `to_define` : ceux que `mcp.toml` ne définit pas.
 - Ordre : en échec, non défini, inconnu, connecté, non lu ; à égalité, par nom. `problems` = en échec + non défini + fuites.
 - Vibe : `non lu`, aucun problème, aucune fuite.
@@ -121,6 +121,9 @@ Une règle pure, `model.catalogue`, rassemble par serveur ce que `model.connecto
 - **« Vus dans les runs »** : les clés ni définies ni nommées, tirées des lignes des agents sans clé et des fuites, triées par appels.
   Leur `source` est `claude.ai` (préfixe `claude_ai_`) ou `account`. Une ligne y entre si un run l'a appelée **ou** l'a vue en échec
   (champ `failed`, carte 352, T2) : un connecteur du compte en `needs-auth` n'est jamais appelé, et il doit rester visible.
+  **Amendé (point UX 68)** : un connecteur du compte vu par un agent sans clé y entre aussi quand personne ne l'a appelé, sinon la
+  Bibliothèque annonçait zéro connecteur à une instance qui en reçoit ; la console nomme la section « Du compte ». Une fuite n'y entre
+  qu'appelée, comme avant.
 - **`mcp_failed` ne compte que la section de l'instance** (carte 352, T2) : un échec n'est un souci de l'attention que pour un serveur
   défini ou nommé, même s'il n'a été vu que par un agent sans clé. Les autres échecs restent sous « Vus dans les runs ». L'attention
   ne propose plus de commande de login tant que le domaine n'en porte pas (T4) ; son acte `connectors` ouvre la page des connecteurs.

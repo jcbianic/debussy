@@ -582,3 +582,17 @@ def test_pull_with_skills_to_plug_succeeds_and_plugs_nothing(instance, remote):
     before = lock(instance)["source"]
     t.pull("ravel", DIRECTOR, source="acme/templates", version=shown.version)
     assert lock(instance)["source"] == before
+
+
+def test_a_template_whose_word_an_agent_of_the_instance_serves_is_held_by_it_and_says_the_gap(instance):
+    folder = agents_of(instance)
+    (folder / "b1c2d3.toml").write_text('template = "ravel"\nmodel = "opus"\n')
+    [offered] = [t for t in instance.assignments.templates() if t.source]
+    assert (offered.id, offered.state, offered.agent) == ("ravel", "held", "b1c2d3")
+    assert offered.agent_name == instance.assignments.agent_names(["b1c2d3"])["b1c2d3"]
+    gap = instance.assignments.create(FromTemplate(word="ravel", source="acme/templates"), DIRECTOR, apply=False).preview.gap
+    assert "--- agents/b1c2d3.toml" in gap[0] and any(line.startswith('+effort = "high"') for line in gap)
+
+
+def test_a_template_no_agent_serves_has_no_gap(instance):
+    assert instance.assignments._templates.preview("ravel", "acme/templates").gap == []

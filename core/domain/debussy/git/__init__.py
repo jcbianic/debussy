@@ -14,7 +14,6 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                              rows (`FilePatch`), its last commit, and for each ref what was found or where it was looked
                                              for (`BranchChanges`, never None: git that does not answer is `answered=False`)
     locate(files, path, side, line, end=None)  where a line (or a range of lines) of those files is: what a comment on the diff is made on
-    committed(repo, path)                    the short id of a file's last commit when it is clean, else None (the Instance Steward's commit)
     head(repo, ref)                          the short id of a commit, or None when git cannot say
     standing(root); forward(root)            the instance's root before it is aligned (its branch, what it lacks and has, the files modified and
                                               untracked), and its fast-forward alone to the remote's default branch (card 331, ADR 0064 D5)
@@ -53,7 +52,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                               when it is no ancestor, and the lines modified): a light read, no line counted; None when `root`
                                               is no worktree's root
 
-    drafted(root, folder, branch), record(folder, paths, message), pending(folder, branch), busy(folder), dirty(folder), removed(folder), publish(root, folder, branch, title, body, gh)
+    drafted(root, folder, branch), record(folder, paths, message), pending(folder, branch), published(folder, path), busy(folder), dirty(folder), removed(folder), publish(root, folder, branch, title, body, gh)
                                               the instance's draft (ADR 0063 D3 amended, card 331): see draft.py; what `publish` asks of GitHub is github.py's (`open_pull`, `merge_pull`)
     stamp(folder)                             where a worktree stands, by `stat` alone, no process (its HEAD, its branch's ref, the remote's
                                               default branch, the packed refs): what the gateway's mark holds of the draft, so that the console
@@ -69,7 +68,7 @@ anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_
 
 from debussy.git.align import Standing, forward, standing
 from debussy.git.branch import BranchChanges, Ref, branch_changes, claimed
-from debussy.git.draft import Published, armed, busy, dirty, drafted, pending, publish, record, removed, stamp
+from debussy.git.draft import Published, armed, busy, dirty, drafted, pending, publish, published, record, removed, stamp
 from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull, pulled
 from debussy.git.patch import FilePatch, locate
@@ -78,7 +77,6 @@ from debussy.git.repository import (
     blob,
     changes,
     clone,
-    committed,
     export,
     fetch,
     file_at_tag,
@@ -120,7 +118,6 @@ __all__ = [
     "claimed",
     "clone",
     "clone_tree",
-    "committed",
     "dirty",
     "drafted",
     "drift",
@@ -135,6 +132,7 @@ __all__ = [
     "pending",
     "position",
     "publish",
+    "published",
     "pulled",
     "record",
     "refresh",

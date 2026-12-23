@@ -75,7 +75,7 @@ def test_a_clean_strict_run_clears_a_leak():
     assert c.leaks == [] and c.problems == 0
 
 
-def test_without_key_called_or_failed_are_shown_the_rest_counted():
+def test_without_key_called_or_failed_are_shown_the_rest_named_as_idle():
     rows = [
         seen("claude_ai_Gmail", given=None, verdict="connected", ok=5),
         seen("claude_ai_Stripe", given=None, verdict="failed", status="failed"),
@@ -84,7 +84,7 @@ def test_without_key_called_or_failed_are_shown_the_rest_counted():
     ]
     c = d.connectors(None, {"github"}, "", "claude", rows)
     assert lines(c) == [("claude_ai_Stripe", "failed"), ("claude_ai_Gmail", "connected")]
-    assert (c.seen, c.idle, c.declared) == (3, 1, None)
+    assert (c.seen, [x.server for x in c.idle], c.declared) == (3, ["claude_ai_Docs"], None)
     assert c.suggested == ["claude_ai_Gmail"] and c.to_define == ["claude_ai_Gmail"]
     assert c.problems == 1
     c = d.connectors(None, {"claude_ai_Gmail"}, "", "claude", rows)
@@ -222,7 +222,8 @@ def test_an_account_connector_nobody_defines_or_names_is_no_failure_but_stays_se
     run_of(world, a, "lead", (("claude.ai Gmail", "needs-auth"), ("claude.ai Notion", "failed")))
     run_of(world, a, "scout", (("claude.ai Gmail", "needs-auth"),))
     assert a.connector_troubles().failed == []
-    seen_ = {s.server: s for s in a.connectors().seen}
+    found = a.connectors()
+    seen_ = {s.server: s for s in found.seen}
     assert {k: v.failed for k, v in seen_.items()} == {"claude_ai_Gmail": True, "claude_ai_Notion": True}
 
 
@@ -414,3 +415,11 @@ def test_a_url_table_changed_since_its_login_fails_as_a_remote_one_the_next_run(
     (t,) = a.connector_troubles().failed
     assert (t.server, t.status, t.kind, t.connectable) == ("notion", "needs-auth", "remote", True)
     assert [e.connectable for e in a.connectors().entries if e.server == "notion"] == [True]
+
+
+def test_the_connectors_of_the_account_are_named_even_when_no_run_called_them(world):
+    _, a = team(world, {"lead": ""}, '[github]\ncommand = "npx"\n')
+    run_of(world, a, "lead", (("claude.ai Gmail", "connected"), ("github", "connected")))
+    [gmail] = a.connectors().seen  # neither defined nor called: the account's all the same, github being the instance's
+    assert (gmail.server, gmail.source, gmail.ok, gmail.failed, ids(gmail.agents)) == ("claude_ai_Gmail", "claude.ai", 0, False, ["lead"])
+    assert a.agent(gmail.agents[0].id).connectors.idle == ["claude_ai_Gmail", "github"]

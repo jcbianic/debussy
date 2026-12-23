@@ -37,14 +37,14 @@ from typing import Protocol
 
 from debussy.agent import learning
 from debussy.agent.folder import Folder, Referents
-from debussy.agent.identity import AGENTS, Agent, cited, flat, parse, wrong
+from debussy.agent.identity import AGENTS, Agent, cited, parse, wrong
 from debussy.agent.model import checked_role
 from debussy.agent.views import AgentPost, AgentPreview, Citation, TemplateView, Unfilled
 from debussy.ids import Ids
 from debussy.kernel.caller import KIND, Caller, is_director
 from debussy.kernel.draft import Draft, Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.library import FILE, SHORT, Declared, Line, Offer, SkillNeed, Upstream
+from debussy.library import FILE, SHORT, Declared, Line, Offer, SkillNeed, Upstream, flat
 
 PACKAGE = Path(__file__).parent / "templates"
 FOLDER = "agents"
@@ -109,7 +109,7 @@ class Templates:
 
     def list(self) -> builtins.list[TemplateView]:
         origins = self.referents.origins()  # the instance's files read once, not once per template
-        return [*(self._view(id, origins) for id in self._ids_of_templates()), *self._offered()]
+        return [*(self._view(id, origins) for id in self._ids_of_templates()), *self._offered(origins)]
 
     def know(self, known: Mapping[str, Sequence[str]]) -> None:
         """The commands the CLI has, written in the runtime (`remember`): what a command cited is checked against."""
@@ -122,7 +122,9 @@ class Templates:
         face = self._face_of(offer)
         missing = bool(face) and not self._has(face)
         name = flat(face).removeprefix("avatars/")
+        held = self._serving(word)
         return AgentPreview(
+            gap=self._gap(held, text, source) if held else [],
             word=word,
             source=source,
             version=self._up.commit(source),
@@ -173,8 +175,11 @@ class Templates:
         made = self.referents.one(id)
         if made is None:
             raise not_found("NO_FILE", f"aucun agent ne vient du template {id!r} : rien à comparer : tirez d'abord le template")
-        mine = (self._agents or Path()) / f"{made}.toml"
-        return learning.diff(_without_template(mine.read_text()), text, f"{AGENTS}/{made}.toml", "template")
+        return self._gap(made, text, "template")
+
+    def _gap(self, agent: str, text: str, name: str) -> builtins.list[str]:
+        mine = (self._agents or Path()) / f"{agent}.toml"
+        return learning.diff(_without_template(mine.read_text()), text, f"{AGENTS}/{agent}.toml", name)
 
     def cited(self) -> builtins.list[Citation]:
         """The commands each file of the instance's agents cites, in the order of its text."""
@@ -260,15 +265,20 @@ class Templates:
             f"l'agent {made.name} ({AGENTS}/{made.name}.toml) existe déjà et vient de ce template : le fichier fait foi",
         )
 
-    def _offered(self) -> builtins.list[TemplateView]:
+    def _serving(self, word: str, origins: Mapping[str, str | None] | None = None) -> str:
+        """The agent of the instance that serves `word` already, wherever it comes from: its id, or it comes from a template of that word."""
+        return word if self.referents.adopted(word) else next(iter(self.referents.makers(word, origins)), "")
+
+    def _offered(self, origins: Mapping[str, str | None]) -> builtins.list[TemplateView]:
         found = []
         for o in self._up.offered():
             made = o.pulled
+            held = "" if made else self._serving(o.name, origins)
             found.append(
                 TemplateView(
                     id=o.name,
-                    state="pulled" if made else "to_pull",
-                    agent=made.name if made else "",
+                    state="pulled" if made else "held" if held else "to_pull",
+                    agent=made.name if made else held,
                     source=o.source,
                     update=self._up.moved(made) if made else "",
                 )

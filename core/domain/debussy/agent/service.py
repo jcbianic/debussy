@@ -123,7 +123,7 @@ from debussy.kernel.instance import Relief as ReliefRules
 from debussy.kernel.sqlite import Ledger, Settled
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.kernel.usual import usual_range
-from debussy.library import FILE, Miscast, Persona, SkillNeed, Upstream, inverted, skills_of
+from debussy.library import FILE, Miscast, Persona, SkillNeed, Upstream, flat, inverted, skills_of
 from debussy.session import (
     Attachment,
     Effort,
@@ -776,7 +776,7 @@ class Assignments:
         offered = {a.name: a.source for a in self._upstream.avatars.list() if a.state == "offered"}
         faces: dict[str, FaceAnswer] = {}
         for g in (g for g in pulled if g.face):
-            name = identity.flat(g.face).removeprefix("avatars/")
+            name = flat(g.face).removeprefix("avatars/")
             source = offered.get(g.face_offer, "") if g.face_offer else ""
             state = "here" if not g.face_missing else "to_pull" if source else "unknown"
             faces.setdefault(name, FaceAnswer(name=name, state=state, source=source))
@@ -842,7 +842,9 @@ class Assignments:
 
     def templates(self) -> list[TemplateView]:
         """The templates the package carries and the libraries plugged in offer, each with whether the instance has pulled it."""
-        return self._templates.list()
+        found = self._templates.list()
+        names = self.agent_names(t.agent for t in found if t.agent)
+        return [t.model_copy(update={"agent_name": names.get(t.agent, "")}) for t in found]
 
     def template_diff(self, word: str) -> list[str]:
         """The file of the agent that comes from the template `word` against it, unified, line by line (empty: identical). NOT_FOUND
@@ -889,11 +891,11 @@ class Assignments:
             commit=self._commit_of(id),
         )
 
-    def _commit_of(self, id: str) -> Commit:
-        """Where the file of `id` stands in the draft: `committed` (with its short id) when it is recorded there, `written` when it is not (the
-        draft keeps no account: a folder that is no repository of its own)."""
-        clean = self._w.draft.committed(f"{AGENTS}/{id}.toml")
-        return Commit(state="committed", hash=clean) if clean else Commit(state="written")
+    def _commit_of(self, id: str) -> Commit | None:
+        """Where the file of `id` stands: `published` (with its short id), or `written` while something of it waits in the draft; None when the
+        draft keeps no account (a folder that is no repository of its own)."""
+        found = self._w.draft.published(f"{AGENTS}/{id}.toml")
+        return None if found is None else Commit(state="published", hash=found) if found else Commit(state="written")
 
     def instructions(self, id: str) -> Instructions:
         """The text of the instructions of the agent `id`, the fingerprint of its whole file and where its commit stands, read with the lock
@@ -1616,8 +1618,8 @@ class Assignments:
             raise not_found("NO_FACE", error or f"l'agent {id!r} n'a pas de visage : la persona qui le joue n'en nomme pas (face)")
         repository = self._agents.parent.resolve()
         path = (repository / face).resolve()
-        if not path.is_file():  # the exact path first; a library's avatar is written flat (`identity.flat`)
-            path = (repository / identity.flat(face)).resolve()
+        if not path.is_file():  # the exact path first; a library's avatar is written flat (`flat`)
+            path = (repository / flat(face)).resolve()
         if not identity.an_image(face) or not path.is_relative_to(repository):
             raise invalid("FACE", f"{face} : le visage est une image du dépôt de l'instance ({', '.join(identity.FACES)})")
         if not path.is_file():
