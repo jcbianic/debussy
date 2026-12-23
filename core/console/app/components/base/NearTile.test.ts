@@ -77,10 +77,10 @@ test("the keyboard's focus stays on the title when its tile is drawn whole", asy
   m.unmount();
 });
 
-test("a tile a « Suit 12 » lights is drawn whole, wherever it is", async (t) => {
+test("a « Suit 12 » that lights a tile draws every one whole first: none grows while the page scrolls to it", async (t) => {
   watching(t);
   const lit = ref(0);
-  const m = await mount(NearTile, props(50), undefined, [[TILE_FOLLOW, { to: () => "", shown: () => true, spot: async () => {}, lit }]]);
+  const m = await mount(NearTile, props(50, { placed: { ...placed, card: { ...placed.card, id: 99 } } }), undefined, [[TILE_FOLLOW, { to: () => "", shown: () => true, spot: async () => {}, lit }]]);
   assert.equal(whole(m), false);
   lit.value = 12;
   await m.set({});

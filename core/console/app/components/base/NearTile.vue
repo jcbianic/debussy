@@ -20,7 +20,8 @@ let at: Element | null = null;   // the tile's element, whichever is drawn: its 
 const whole = (tile: unknown) => { at = (tile as { $el?: Element } | null)?.$el ?? null; };
 onMounted(() => { if (root.value) wait = whenNear(root.value, draw); });
 onBeforeUnmount(() => wait?.());
-watch(() => follow?.lit.value === props.placed.card.id, (lit) => { if (lit) draw(); }, { immediate: true });   // a « Suit 12 » that lights it scrolls to it whole
+// A « Suit 12 » scrolls to the card it lights: every tile is whole first, or those it passes would grow on its way and push it off the screen.
+watch(() => !!follow?.lit.value, (lit) => { if (lit) draw(); }, { immediate: true });
 </script>
 
 <template>

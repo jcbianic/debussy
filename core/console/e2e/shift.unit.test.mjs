@@ -57,3 +57,11 @@ test("only the first shift after the click can be the fold: a second one that lo
   const again = { ...fold, time: 1400 };
   assert.deepEqual(withoutArrivalFold([before, fold, again], 1000), [before, again]);
 });
+
+test("the shell alone may have moved before the fold, which is counted; anything else before it keeps the fold", () => {
+  const crumbs = { value: 0.001, time: 1010, sources: [src("span.crumbs__cur", { shell: true })] };
+  const later = { ...fold, time: 1300 };
+  assert.deepEqual(withoutArrivalFold([crumbs, later], 1000), [crumbs]);
+  const page = { value: 0.1, time: 1010, sources: [src("card-version-1")] };
+  assert.deepEqual(withoutArrivalFold([page, later], 1000), [page, later]);
+});
