@@ -359,12 +359,12 @@ class StewardsRead:
         seen = cards.reads.signals(board, stops=guarded, archived=any(m.state for m in declared)) if cards is not None else None
         every = seen.cards if seen else []
         live = [c for c in every if not c.archived]
-        owned = self._agents.owned_by([f"board:{board}", *(owner(c.id) for c in live)])
-        working = at_work([a for o in owned.values() for a in o.assignments])
+        busy = self._agents.owned_by([f"board:{board}", *(owner(c.id) for c in live)], working=True)
+        working = at_work([a for o in busy.values() for a in o.assignments])
         if not declared:
             return Stewards(board=board, at_work=working)
         theirs: dict[str, list[AssignmentView]] = {}
-        for a in owned[f"board:{board}"].assignments:
+        for a in self._agents.owned_by([f"board:{board}"])[f"board:{board}"].assignments:  # its stewards' history
             if (post := post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
         hold = self._holding(board)

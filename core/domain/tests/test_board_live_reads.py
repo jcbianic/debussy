@@ -4,6 +4,7 @@ sessions' `find` hand back is the same with 1 archived assignment as with 150.""
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR
 
 BOARD = (
@@ -62,3 +63,22 @@ def test_opening_a_board_loads_no_more_with_150_archived_assignments_than_with_1
 @pytest.mark.parametrize("act", [lambda b: b.posts(), lambda b: b.sync(), lambda b: b.sweep()], ids=["posts", "sync", "sweep"])
 def test_the_posts_and_the_pass_load_no_archived_assignment(world, monkeypatch, act):
     assert_flat(world, monkeypatch, act)
+
+
+def delivered(world, cards: int):
+    """A world with `cards` delivered cards whose handler has finished, and one card whose handler works."""
+    w = type(world)(cap=40)
+    w.define("b", '[[types]]\nid = "idea"\nhandler = "card-handler"\n' + BOARD)
+    for n in range(cards + 1):
+        card = w.cards.create(NewCard(title=f"Carte {n}", board="b"))
+        if n < cards:
+            w.agent.finish(w.sessions.get(w.cards.get(str(card.id)).handler.name).runs[-1].id)
+            w.sessions.sweep()
+            w.cards.set(str(card.id), Change.to_state("done"))
+    return w
+
+
+@pytest.mark.proves("656:C2")
+def test_who_works_loads_no_more_with_30_delivered_cards_than_with_1(world, monkeypatch):
+    one = loaded(delivered(world, 1), monkeypatch, lambda b: b.stewards("b"))
+    assert one[0] > 0 and loaded(delivered(world, 30), monkeypatch, lambda b: b.stewards("b")) == one
