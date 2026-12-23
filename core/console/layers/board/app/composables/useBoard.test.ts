@@ -398,6 +398,36 @@ test("584:C4 the cards of a lot are asked with it, and read again when it change
   await unmount();
 });
 
+test("657:C5 the cards are sought under a search or a lot, not under an agent or blanks", async () => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", { ...cards(0), open_by_lot: { "1.9.0": 2 } });
+  const [search, agent, lot] = [ref(""), ref(""), ref("")];
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1"), search, agent, lot));
+  const under = async (s: string, a: string, l: string) => { [search.value, agent.value, lot.value] = [s, a, l]; await settle(); return result.sought.value; };
+  assert.deepEqual(result.openByLot.value, { "1.9.0": 2 });
+  assert.equal(result.sought.value, false);
+  assert.equal(await under("garde", "", ""), true);
+  assert.equal(await under("  ", "farrenc", ""), false);
+  assert.equal(await under("", "", "1.9.0"), true);
+  await unmount();
+});
+
+test("657:C4 `sought` keeps its value until the answer asked under the new filter has arrived", async () => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", cards(0));
+  const search = ref("");
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1"), search));
+  let answer!: (v: unknown) => void;
+  gateway.on("GET /api/cards/board/b1", () => new Promise((ok) => { answer = ok; }));
+  search.value = "garde";
+  await settle();
+  assert.equal(result.sought.value, false);
+  answer(cards(0));
+  await settle();
+  assert.equal(result.sought.value, true);
+  await unmount();
+});
+
 test("584:C5 setLot puts a card in a lot (POST /cards/<n>/lot), then reads the board and its cards again; a refusal keeps its why", async () => {
   const { result, unmount } = await open();
   gateway.on("POST /api/cards/12/lot", { id: 12 });

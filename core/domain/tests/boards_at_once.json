@@ -874,6 +874,9 @@
     }
    ],
    "open": 3,
+   "open_by_lot": {
+    "": 3
+   },
    "splits": [],
    "state_lines": {},
    "strays": [],
@@ -1368,6 +1371,9 @@
     }
    ],
    "open": 3,
+   "open_by_lot": {
+    "": 3
+   },
    "splits": [],
    "state_lines": {},
    "strays": [],
@@ -1763,6 +1769,9 @@
     }
    ],
    "open": 3,
+   "open_by_lot": {
+    "": 3
+   },
    "splits": [],
    "state_lines": {},
    "strays": [],
@@ -2453,6 +2462,9 @@
     }
    ],
    "open": 6,
+   "open_by_lot": {
+    "": 6
+   },
    "splits": [
     {
      "cards": [

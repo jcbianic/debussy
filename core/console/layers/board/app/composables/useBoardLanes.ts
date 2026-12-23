@@ -3,12 +3,10 @@
 // when the board does not offer them (a post's board): there is no mode then, and `byLot` says so. The rule of which lanes exist and what they count is `boardLanes`'s.
 import type { Lane } from "../../../../app/utils/columnOrder";
 import { boardLanes } from "../utils/boardLanes";
-import type { CardColumn } from "../../../../app/utils/tile";
-import type { CardSplit } from "../../../../app/utils/split";
 
 type Lot = { name: string; state: Lane["state"] };
 
-export function useBoardLanes(board: string, drawn: () => { columns: CardColumn[]; splits: CardSplit[] }, lots: () => readonly Lot[] | undefined, owed: () => readonly number[], narrowed: () => boolean) {
+export function useBoardLanes(board: string, drawn: () => Parameters<typeof boardLanes>[0], lots: () => readonly Lot[] | undefined, owed: () => readonly number[], narrowed: () => boolean) {
   const on = usePref<boolean>(`board-by-lot-${board}`, false);
   const folds = ref<Record<string, boolean>>({});
   /** The mode, or undefined when the board does not offer it (no switch to draw). */

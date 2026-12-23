@@ -576,12 +576,18 @@ class CardStore:
         )
         return {str(r[0]): int(r[1]) for r in self._db.execute(sql, (since, json.dumps(list(states)), pairs))}
 
-    def tally(self, ended: Mapping[str, Sequence[str]]) -> dict[str, tuple[int, int]]:
-        """Of each board of `ended` (its end states), how many cards not archived it has, and how many of them are at none of its end
-        states, in one read. A board with no card is left out."""
+    def tally(self, ended: Mapping[str, Sequence[str]]) -> dict[str, tuple[int, dict[str, int]]]:
+        """Of each board of `ended` (its end states), how many cards not archived it has, and by lot how many of them are at none of its end
+        states, in one read. A board with no card is left out, and so is a lot with none of those."""
         test, pairs = _outside(ended)
-        sql = f"SELECT board, COUNT(*), SUM({test}) FROM cards WHERE archived_at IS NULL AND board IN (SELECT value FROM json_each(?)) GROUP BY board"
-        return {str(r[0]): (int(r[1]), int(r[2])) for r in self._db.execute(sql, (pairs, json.dumps(list(ended))))}
+        sql = f"SELECT board, lot, COUNT(*), SUM({test}) FROM cards WHERE archived_at IS NULL AND board IN (SELECT value FROM json_each(?)) GROUP BY board, lot"
+        found: dict[str, tuple[int, dict[str, int]]] = {}
+        for r in self._db.execute(sql, (pairs, json.dumps(list(ended)))):
+            total, open_by_lot = found.get(str(r[0]), (0, {}))
+            if int(r[3]):
+                open_by_lot[str(r[1])] = int(r[3])
+            found[str(r[0])] = (total + int(r[2]), open_by_lot)
+        return found
 
     def armed(self, refs: Iterable[str], by: Literal["issue", "pull"] = "issue") -> dict[str, int]:
         """The cards not archived armed from these issues (or pull requests, `by="pull"`): a reference -> its card (the first, if ever there were two)."""

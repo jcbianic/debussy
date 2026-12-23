@@ -693,7 +693,7 @@ A release target a board declares, by a name (`1.9.0`) and a goal, `open` until 
 _Avoid_: Release, target, milestone, version
 
 **Couloir**:
-A display mode of the board's Cards view: one row for each lot (and one for no lot) under the same columns, under a single head of columns (card 597). It is not a workflow *lane*, which ADR 0069 withdrew. French: *couloir*.
+A display mode of the board's Cards view: a row for each lot, a closed and finished one only when filtered on or found by a search, and one for no lot, under one head of columns (cards 597, 657). It is not a workflow *lane*, which ADR 0069 withdrew. French: *couloir*.
 _Avoid_: Lane (the workflow's), swimlane
 
 **Lot Steward**:
