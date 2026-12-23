@@ -13,14 +13,17 @@ import sys
 import tempfile
 import threading
 import time
+import warnings
 from collections.abc import Callable, Container, Iterator
 from contextlib import AbstractContextManager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.util import source_hash
 from pathlib import Path
 from types import FrameType
 from typing import Any, cast
 
 import pytest
+from _pytest.assertion import rewrite
 
 from debussy import account, build, instance, runtime
 from debussy import library as fonds
@@ -466,6 +469,26 @@ def touching() -> Iterator[list[str]]:
         yield TOUCHED[-1]
     finally:
         TOUCHED.pop()
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Pytest rewrites the asserts of each test module once and keeps the result in `__pycache__`: 16 s of CPU for the suite's 460 on a
+    fresh checkout (the CI, a new worktree), which each worker spent at the same moment as the others, on the same modules. Each rewrites
+    its share first, then collects them all, the others' share by then written."""
+    config = session.config
+    worker, state = getattr(config, "workerinput", None), config.stash.get(rewrite.assertstate_key, None)
+    if worker is None or state is None or sys.dont_write_bytecode:
+        return
+    asked = [Path(arg.split("::")[0]) for arg in config.args]
+    modules = {file.resolve() for at in asked for file in (at.rglob("test_*.py") if at.is_dir() else [at]) if file.is_file()}
+    for file in sorted(modules, key=lambda f: (f.stat().st_size, f))[int(worker["workerid"][2:]) :: worker["workercount"]]:
+        kept = rewrite.get_cache_dir(file) / f"{file.stem}{rewrite.PYC_TAIL}"
+        if not kept.exists() or kept.read_bytes()[8:16] != source_hash(file.read_bytes()):  # the hash of the source it was made from
+            rewrite.try_makedirs(kept.parent)
+            # One that does not compile, or warns, is left to its collection: it says so there, of that module, and the others' tests run.
+            with contextlib.suppress(SyntaxError, Warning), warnings.catch_warnings(action="error"):
+                made_from, code = rewrite._rewrite_test(file, config)
+                rewrite._write_pyc(state, code, made_from, kept)
 
 
 @pytest.fixture(autouse=True, scope="session")
