@@ -203,6 +203,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("DELETE", "/boards/{id}/groups/{group}", None, 404, {"code": "GROUP"}),
     ("PUT", "/boards/{id}/lots", {"name": "1.9.0", "goal": "g"}, 200, {"lots": [{"name": "1.9.0", "state": "open"}]}),
     ("DELETE", "/boards/{id}/lots/{lot}", None, 404, {"code": "LOT"}),
+    ("POST", "/boards/{id}/lots/{lot}/rename", {"to": "y"}, 404, {"code": "LOT"}),
     ("POST", "/boards/{id}/lots/{lot}/conversations", {"text": "x"}, 404, {"code": "LOT"}),
     ("GET", "/boards/{id}/lots/{lot}/conversations", None, 404, {"code": "LOT"}),
     ("GET", "/library/boards", None, 409, {"code": "NO_INSTANCE"}),
