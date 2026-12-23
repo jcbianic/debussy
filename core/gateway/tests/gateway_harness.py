@@ -4,11 +4,14 @@ the root `conftest.py` (a `conftest.py` of its own would clash with the root's f
 The gateway's tests check its translation (a request reaches the right brick verb as the Director, the brick's view is served as its
 JSON, a refusal gets its status), not what a brick does: that is the bricks' own tests (`domain/tests/`)."""
 
+import asyncio
 import contextlib
+import contextvars
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -34,17 +37,34 @@ class Served:
         return getattr(self.now, name)
 
 
+class Asked(httpx.BaseTransport):
+    """An app asked in the test's own thread: on the test's one event loop, each request in a context of its own as a server gives it, with no
+    lifespan; what the route leaves to do after its answer is done when the test has it. `TestClient` starts a thread and a loop, which cost
+    a gateway test more than the route it asks."""
+
+    def __init__(self, app: FastAPI, loop: asyncio.Runner) -> None:
+        self._app, self._loop = httpx.ASGITransport(app), loop
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        async def answered() -> httpx.Response:
+            got = await self._app.handle_async_request(request)
+            if left := asyncio.all_tasks() - {asyncio.current_task()}:
+                await asyncio.wait_for(asyncio.gather(*left), 5)
+            return httpx.Response(got.status_code, headers=got.headers, content=await got.aread())
+
+        return self._loop.run(answered(), context=contextvars.copy_context())
+
+
 # The suite's gateways without a door or a background loop, each serving the bricks of the test that holds it: an app costs some 20 ms to
 # assemble, and a few more for each route it answers first (FastAPI draws it then, `lanes.Route`); its routes keep nothing.
 GATEWAYS: list[tuple[FastAPI, Served]] = []
 
 
 @pytest.fixture
-def gateway(world: World) -> Iterator[Callable[..., TestClient]]:
+def gateway(world: World) -> Iterator[Callable[..., httpx.Client]]:
     """A client on the gateway for `debussy` (default: the world's), with no background pass or update check unless asked for, and no
     door unless the Directors' logins (`directors`) are given (ADR 0027, 0107). Without them, the gateway is one of the suite's (`GATEWAYS`): the
-    first a test asks for, its second…, each serving the `debussy` it was asked for, its client open for the test (a client not
-    entered starts a thread and an event loop for each request: 1.5 ms of CPU, for some 1600 requests)."""
+    first a test asks for, its second…, each serving the `debussy` it was asked for, in the test's own thread (`Asked`)."""
     held = 0
     opened = contextlib.ExitStack()
 
@@ -56,7 +76,7 @@ def gateway(world: World) -> Iterator[Callable[..., TestClient]]:
         update_every: float = 0,
         repository_every: float = 0,
         watch_every: float = 0,
-    ) -> TestClient:
+    ) -> httpx.Client:
         nonlocal held
         if directors is not None or sweep_every or update_every or repository_every or watch_every:
             served_now = debussy or world.debussy
@@ -76,22 +96,22 @@ def gateway(world: World) -> Iterator[Callable[..., TestClient]]:
         app, served = GATEWAYS[held]
         served.now, held = debussy or world.debussy, held + 1
         opened.callback(setattr, served, "now", None)
-        return opened.enter_context(TestClient(app))  # its lifespan starts nothing: no pass, no update check, no watch
+        return httpx.Client(transport=Asked(app, loop), base_url="http://testserver", follow_redirects=True)
 
-    with opened:
+    with asyncio.Runner() as loop, opened:
         yield make
 
 
 @pytest.fixture
-def client(gateway: Callable[..., TestClient]) -> TestClient:
+def client(gateway: Callable[..., httpx.Client]) -> httpx.Client:
     return gateway()
 
 
 @pytest.fixture
-def instance_of(world: World, gateway: Callable[..., TestClient], tmp_path: Path) -> Callable[..., TestClient]:
+def instance_of(world: World, gateway: Callable[..., httpx.Client], tmp_path: Path) -> Callable[..., httpx.Client]:
     """A client for the instance defined in `tmp_path/demo` (state in `tmp_path/state`); `toml` is the rest of its `debussy.toml`."""
 
-    def make(toml: str = "") -> TestClient:
+    def make(toml: str = "") -> httpx.Client:
         folder = tmp_path / "demo"
         folder.mkdir(exist_ok=True)
         (folder / "debussy.toml").write_text(f'[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n{toml}')
@@ -101,7 +121,7 @@ def instance_of(world: World, gateway: Callable[..., TestClient], tmp_path: Path
 
 
 @pytest.fixture
-def demo(instance_of: Callable[..., TestClient]) -> TestClient:
+def demo(instance_of: Callable[..., httpx.Client]) -> httpx.Client:
     return instance_of()
 
 

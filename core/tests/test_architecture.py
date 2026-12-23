@@ -832,7 +832,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_timing_cli.py": 214,
     "cli/tests/test_update_installed.py": 248,
     "cli/tests/test_update_notes_cli.py": 25,
-    "gateway/tests/gateway_harness.py": 118,
+    "gateway/tests/gateway_harness.py": 138,  # `Asked`: a gateway without a door is asked in the test's own thread
     "gateway/tests/test_account_gateway.py": 108,
     "gateway/tests/test_account_vibe_gateway.py": 59,
     "gateway/tests/test_account_vibe_quota_gateway.py": 55,
@@ -841,7 +841,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_board_gateway.py": 595,  # card 647 (T1): the lots contract case also says the third state and refuses an unknown one; card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
     "gateway/tests/test_card_gateway.py": 1171,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 112,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop while the ledger's lock is free, in a thread while held
-    "gateway/tests/test_cli_gateway.py": 220,
+    "gateway/tests/test_cli_gateway.py": 222,  # the folder of the files a run sent is thrown away once its command is over
     "gateway/tests/test_cli_launcher.py": 372,
     "gateway/tests/test_contract_gateway.py": 402,  # card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
     "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
