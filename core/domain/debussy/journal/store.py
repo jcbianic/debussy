@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from typing import Any
 
@@ -44,6 +44,9 @@ SCHEMA_V2 = """
 """
 
 SCHEMA_V3 = "CREATE INDEX journal_kind ON journal(kind, id);"
+
+_READ = "SELECT owner_kind, owner_ref, at, actor_kind, actor_ref, kind, text, id, data, state FROM journal"
+_decoded = json.JSONDecoder().raw_decode  # `json.loads` without its care for what stands around: `write` put nothing there
 
 
 def _owned(owners: Iterable[str]) -> tuple[str, list[Any]]:
@@ -93,21 +96,20 @@ class JournalStore:
         found: dict[str, list[Entry]] = {o: [] for o in owners}
         (owned, args), (kind, more) = _owned(owners), _kinds(kinds)
         by, who = _by(actor)
-        for r in self._db.execute(f"SELECT * FROM journal WHERE {owned}{kind}{by} ORDER BY id", [*args, *more, *who]):
-            e = _entry(r)
+        for e in _entries(self._db.execute(f"{_READ} WHERE {owned}{kind}{by} ORDER BY id", [*args, *more, *who])):
             found[e.owner].append(e)
         return found
 
     def last(self, owners: Iterable[str], kinds: Iterable[str] | None) -> dict[str, Entry]:
         (owned, args), (kind, more) = _owned(owners), _kinds(kinds)
-        sql = f"SELECT * FROM journal WHERE id IN (SELECT MAX(id) FROM journal WHERE {owned}{kind} GROUP BY owner_kind, owner_ref)"
-        return {e.owner: e for e in map(_entry, self._db.execute(sql, [*args, *more]))}
+        sql = f"{_READ} WHERE id IN (SELECT MAX(id) FROM journal WHERE {owned}{kind} GROUP BY owner_kind, owner_ref)"
+        return {e.owner: e for e in _entries(self._db.execute(sql, [*args, *more]))}
 
     def before(self, owners: Iterable[str], until: str) -> dict[str, Entry]:
         """Each of these owners' last line stamped before `until` (an owner that has none is left out)."""
         owned, args = _owned(owners)
-        sql = f"SELECT * FROM journal WHERE id IN (SELECT MAX(id) FROM journal WHERE {owned} AND at<? GROUP BY owner_kind, owner_ref)"
-        return {e.owner: e for e in map(_entry, self._db.execute(sql, [*args, until]))}
+        sql = f"{_READ} WHERE id IN (SELECT MAX(id) FROM journal WHERE {owned} AND at<? GROUP BY owner_kind, owner_ref)"
+        return {e.owner: e for e in _entries(self._db.execute(sql, [*args, until]))}
 
     def lines(
         self,
@@ -160,11 +162,9 @@ class JournalStore:
         # Left to itself, the planner reads a scope's owners by `journal_owner` and filters every line they have by kind: an owner's
         # lines are many, those of one kind few.
         index = " INDEXED BY journal_kind" if kinds else ""
-        rows = self._db.execute(
-            f"SELECT * FROM journal{index}{where} ORDER BY id {'ASC' if after else 'DESC'} LIMIT ?", [*args, limit + 1]
-        ).fetchall()
-        kept = rows[:limit] if after else list(reversed(rows[:limit]))
-        return [_entry(r) for r in kept], len(rows) > limit
+        rows = self._db.execute(f"{_READ}{index}{where} ORDER BY id {'ASC' if after else 'DESC'} LIMIT ?", [*args, limit + 1]).fetchall()
+        kept = rows[:limit] if after else rows[:limit][::-1]
+        return [*_entries(kept)], len(rows) > limit
 
 
 def _by(actor: Caller | None) -> tuple[str, list[str]]:
@@ -176,7 +176,11 @@ def _by(actor: Caller | None) -> tuple[str, list[str]]:
     return " AND actor_kind = ? AND actor_ref = ?", [actor.kind, actor.ref]
 
 
-def _entry(r: sqlite3.Row) -> Entry:
-    actor = Caller(r["actor_kind"], r["actor_ref"])
-    owner = f"{r['owner_kind']}:{r['owner_ref']}"
-    return Entry(owner, r["at"], actor, r["kind"], r["text"], r["id"], {} if r["data"] == "{}" else json.loads(r["data"]), r["state"])
+def _entries(rows: Iterable[sqlite3.Row]) -> Iterator[Entry]:
+    """These rows, as `_READ` reads them, one by one. A page reads thousands of lines, written by a few and most with no data: an actor is
+    made once, and no JSON is decoded for nothing."""
+    actors: dict[tuple[str, str], Caller] = {}
+    for owner_kind, owner_ref, at, by, who, kind, text, id, data, state in rows:
+        if (actor := actors.get((by, who))) is None:
+            actor = actors[by, who] = Caller(by, who)
+        yield Entry(f"{owner_kind}:{owner_ref}", at, actor, kind, text, id, {} if data == "{}" else _decoded(data)[0], state)
