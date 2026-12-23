@@ -43,7 +43,16 @@ test("an installed Debussy chooses its version and the panel hands it over", asy
   assert.deepEqual(emitted.apply, [["0.2.0"]]);
 });
 
-test("bare, or not checked yet: no update here, no verdict", async () => {
+test("while the last check is read, its lines keep their place", async () => {
+  const { findAll, set } = await mount(DebussyPanel, props({ update: undefined }));
+  const place = () => findAll("[data-test=updates] > *, .instance-panel__head > *").map((e) => e.className.split(" ")[0]);
+  const before = place();
+  assert.deepEqual(findAll(".instance-panel__text, .instance-panel__hint, .pill").map((e) => e.textContent), ["…", "…", "…"]);
+  await set({ update: behind });
+  assert.deepEqual(place(), before);
+});
+
+test("bare, or not checked: no update here, no verdict", async () => {
   const { find } = await mount(DebussyPanel, props({ updatable: false, update: null }));
   assert.equal(find("[data-test=apply]"), null);
   assert.equal(find("[data-test=verdict]"), null);

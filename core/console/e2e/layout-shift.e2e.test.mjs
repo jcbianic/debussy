@@ -1,4 +1,4 @@
-// The guard against layout shifts: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an artifact; the Home, loaded directly) at 1200 and 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
+// The guard against layout shifts: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an artifact, the page of the instance; the Home, loaded directly) at 1200 and 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
 // The way back from a card to the board is guarded by a probe of state, not by the score: the sidebar unfolds in a microtask after the card unmounts, maybe before the first paint, so the score could stay blind. Every measure is reported (`t.diagnostic`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -89,6 +89,7 @@ const SCREENS = {
   home: { path: () => "/", ready: "[data-test=page-rail], main", from: { screen: "board", click: () => `a[href="/"]` } },
   board: { path: () => `/boards/${BOARD}`, ready: "[data-test=board-new-card], [data-test=board-card]", from: { screen: "home", click: () => `a[href="/boards/${BOARD}"]` } },
   "card-echange": { path: () => `/cards/${withoutPlan}`, ready: "[data-test=card-panel]", from: { screen: "board", click: () => `a.cardtile__title:has-text("Une carte sans plan")` } },
+  instance: { path: () => "/instance", ready: "[data-test=attention]", from: { screen: "board", click: () => `#rail a[href="/instance"]` } },
   "card-artifact": { path: () => `/cards/${withPlan}?vue=plan`, ready: "[data-test=card-panel]", from: { screen: "board", click: () => `.cardtile:has-text("Une carte avec un plan") a.cardtile__deposit` } },
 };
 

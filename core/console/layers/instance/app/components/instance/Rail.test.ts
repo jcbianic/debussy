@@ -59,6 +59,18 @@ test("343:C9 a gone upstream is said, no badge; so are a detached HEAD, no upstr
   assert.doesNotMatch(squash(find("[data-test=rail-repo]")), /Commit|Position/);
 });
 
+test("while git answers, its facts keep their place; when it does not, they are not said", async () => {
+  const update = { by: "tag", channel: "stable", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "origin/v5", checked_at: "2026-11-09T11:59:30Z" };
+  const { findAll, set } = await mount(Rail, { about, upkeep: null, clock: () => NOW });
+  const facts = () => findAll("[data-test=rail-repo] dt, [data-test=rail-engine] dt").map((dt) => dt.textContent);
+  const place = facts();
+  assert.deepEqual(findAll("[data-test=rail-repo] dd").slice(2).map((dd) => dd.textContent), ["…", "…", "…", "…"]);
+  await set({ update, repository: repo() });
+  assert.deepEqual(facts(), place);
+  await set({ update: null, repository: null });
+  assert.deepEqual(facts(), ["Id", "Dossier", "Debussy", "Tourne", "Checkout"]);
+});
+
 test("343:C1 a gap puts its figure on the fold's header, kept when the fold is closed", async () => {
   const { find } = await rail(repo({ gap: "both", behind: 3, ahead: 1 }));
   assert.match(squash(find("[data-test=rail-repo]")), /Position↓3àtirer·↑1nonpoussé/);

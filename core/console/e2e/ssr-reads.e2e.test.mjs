@@ -347,7 +347,7 @@ test("596:N5 the sidebar's entries keep their box when the counts come", { timeo
 
 test("a place in the instance's journal, which the browser reads after the page, is kept by Back", { timeout: 120_000 }, async () => {
   for (let i = 1; i <= 30; i++) assert.ok((await fetch(`${instance.gatewayUrl}/cards`, { method: "POST", headers: { cookie, "content-type": "application/json", connection: "close" }, body: JSON.stringify({ title: `Une ligne ${i}`, board: BOARD, type: "work" }) })).ok);   // a line each
-  assert.deepEqual((await readsOf("/instance")).filter((r) => /^\/journal\b/.test(r)), [], "the server does not read it");
+  assert.deepEqual((await readsOf("/instance")).filter((r) => /^\/(journal|instance\/(repository|update))\b/.test(r)), [], "the server reads neither it nor what starts git");
   const context = await browser.newContext({ viewport: { width: 1200, height: 400 } });
   await instance.signIn(context);
   const page = await context.newPage();

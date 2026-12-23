@@ -5,7 +5,6 @@ export const instanceReads = (api = useInstanceApi()) => ({
   shortcuts: () => ({ key: "instance-shortcuts", fetch: () => api.shortcuts(), outside: true }),
   persona: () => ({ key: "director-persona", fetch: () => api.persona(), outside: true }),
   draft: () => ({ key: "instance-draft", fetch: () => api.draft() }),
-  repository: () => ({ key: "instance-repository", fetch: () => api.repository().catch(() => null), outside: true }),
   logins: () => ({ key: "instance-logins", fetch: () => api.logins(), outside: true }),
   artifacts: () => ({ key: "instance-artifacts", fetch: () => api.artifactsFirst(), outside: true }),
 });
