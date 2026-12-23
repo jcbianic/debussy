@@ -116,7 +116,7 @@ def test_the_next_due_card_is_told_at_the_announced_instant(world):
     world.define("veille", HEAD + WATCH + STATES)
     stop(world)
     due = post(world, "veille", "watch").next_at
-    world.at = moved(due, -1)
+    world.at = moved(due, -30)  # a pass at rest comes back 30 s after its last run (ADR 0087, D7)
     world.sweep()
     assert post(world, "veille", "watch").agents == [] and not post(world, "veille", "watch").cards[0].told
     world.at = due
@@ -134,7 +134,7 @@ def test_a_stage_steward_with_steward_after_announces_state_at_plus_after(world)
     assert (m.kind, m.state, m.after, m.archiving, m.status) == ("stage", "landing", 240, False, "unborn")
     assert (x.card, x.told, x.since, x.at) == (int(c), False, T0, moved(T0, 4 * 3600)) and (m.next_card, m.next_at) == (int(c), x.at)
     assert [m.id for m in world.boards.stewards("veille").stewards] == ["stage:landing"]
-    world.at = moved(x.at, -1)
+    world.at = moved(x.at, -30)  # a pass at rest comes back 30 s after its last run (ADR 0087, D7)
     world.sweep()
     assert not post(world, "veille", "stage:landing").cards[0].told
     world.at = x.at

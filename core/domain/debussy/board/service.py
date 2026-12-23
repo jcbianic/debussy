@@ -174,7 +174,7 @@ from debussy.kernel.clock import now, shifted
 from debussy.kernel.draft import Draft, Gestures, InPlace
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
-from debussy.kernel.sqlite import Ledger
+from debussy.kernel.sqlite import Ledger, Settled
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import SHORT, Declared, Offer, Upstream
 from debussy.library import Line as Pulled
@@ -266,6 +266,7 @@ class Boards:
         self._draft: Draft = draft or InPlace(files.folder.parent if files is not None else Path())
         self._ids = ids or Ids(ledger)
         self._journals = Journal(ledger)
+        self._passed = Settled(ledger.mark, lambda: self._clock())  # `sweep`: the ledger and the time (ADR 0087, D7)
         self._stewards = StagePass(
             self._lock,
             self._store,
@@ -276,6 +277,7 @@ class Boards:
             self.cycles,
             self.workdir,
             lambda: None if self._cards_of is None else self._cards_of(),
+            self._passed.refused,
         )
         self._read = StewardsRead(
             assignments,
@@ -298,6 +300,7 @@ class Boards:
             lambda: None if self._cards_of is None else self._cards_of(),
             lambda board, text, caller: self.tell(board, text, caller),
             lambda board, name, caller: self._end_rotation(board, name, caller),
+            self._passed.refused,
         )
 
     def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> BoardCreated:
@@ -1114,8 +1117,11 @@ class Boards:
         Steward the cards over a target, then the routines. Nothing is told, wired with no cards. The routines: on each board that declares some, each one that is
         due opens its card, one at a time, each judged on the board as the one before left it (two routines that ask the last place do
         not both open). Nothing while Debussy is paused. A routine that fails to open its card (its board edited meanwhile) is left for
-        the next pass, the others go on. Idempotent."""
+        the next pass, the others go on. Idempotent. It runs only once the ledger's mark moved since its last run that nothing refused,
+        or 30 s after it (`Settled`, ADR 0087, D7); else nothing is read."""
         opened: builtins.list[int] = []
+        if (at := self._passed.due()) is None:
+            return Opened(opened=opened)
         with self._lock:
             found = self._store.listed()
         archivable = ARCHIVED_PER_PASS
@@ -1135,7 +1141,9 @@ class Boards:
                         continue
                     opened.append(self._open(b.id, r, engine("routine")))
                 except DomainError:
+                    self._passed.refused()
                     continue
+        self._passed.ran(at)
         return Opened(opened=opened)
 
     def _read_cards(self, read: Callable[[Cards], T], none: T) -> T:
