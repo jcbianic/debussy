@@ -22,7 +22,7 @@ id = "work"
 handler = "card-handler"
 `;
 
-let instance, cookie, first, second, browser, counted;
+let instance, cookie, first, second, session, feature, browser, counted;
 const consoles = [];
 const stopAll = async () => { await browser?.close(); for (const c of consoles) c.stop(); await instance?.stop(); };
 onKilled(stopAll);
@@ -36,6 +36,8 @@ const create = async (title) => JSON.parse((await until("the card", () => instan
 const after3s = () => new Promise((done) => setTimeout(done, 3000));
 /** What waits for `held` waits until `release` is called: an order the test decides, whatever the machine's pace. */
 const gate = () => { let release; const held = new Promise((done) => { release = done; }); return { held, release }; };
+/** Whether `asked` says `route`, from its rank `from` on: now, or before twenty seconds. */
+const asksFor = async (asked, route, from = 0) => { for (let i = 0; i < 2000 && !asked.includes(route, from); i++) await new Promise((done) => setTimeout(done, 10)); return asked.includes(route, from); };
 
 /** A console of its own behind a proxy to the gateway, which records what it is asked (`asked`) and holds each answer of `late` until what `held` gives then resolves. */
 async function consoleBehind(late = [], held) {
@@ -65,8 +67,12 @@ before(async () => {
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
   first = await create("Une première carte");
   second = await create("Une seconde carte");
+  await new Promise((done) => setTimeout(done, 100));   // these commands held the loop: a turn of it, for a connection the gateway closed meanwhile to be seen closed
   const given = await fetch(`${instance.gatewayUrl}/director`, { method: "POST", headers: { "content-type": "application/json", connection: "close" }, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });   // not on the connection `until` pooled: the gateway closes it after 5 s idle, while the cards are made
   cookie = given.headers.getSetCookie()[0].split(";")[0];
+  const asks = async (path, body) => (await fetch(`${instance.gatewayUrl}${path}`, { method: body ? "POST" : "GET", headers: { cookie, "content-type": "application/json", connection: "close" }, body: body && JSON.stringify(body) })).json();
+  for (let i = 0; i < 150 && !session; i++) { session = (await asks("/sessions?limit=1")).sessions[0]?.id; if (!session) await new Promise((done) => setTimeout(done, 200)); }   // a card's handler starts by itself
+  feature = (await asks("/plan/features", { title: "Un chantier", destination: "Plus vite" })).key.split(":")[1];
   browser = await launched(chromium);
   counted = await consoleBehind();
 }, { timeout: 900_000 });
@@ -159,11 +165,10 @@ test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
 test("a board's page asks for its team without waiting for the limits, and is drawn with both", { timeout: 120_000 }, async () => {
   const { held, release } = gate();
   const { url, asked } = await consoleBehind(["/limits"], () => held);
-  const asks = async (route) => { for (let i = 0; i < 2000 && !asked.includes(route); i++) await new Promise((done) => setTimeout(done, 10)); return asked.includes(route); };
   let came = false;
   const drawn = fetch(`${url}/boards/${BOARD}`, { headers: { cookie, connection: "close" } }).then((r) => { came = true; return r.text(); });
-  assert.ok(await asks("/limits"), "the page reads no limit");
-  assert.ok(await asks(`/boards/${BOARD}/recruits`), `the team waits for the limits: ${asked.join(" ")}`);
+  assert.ok(await asksFor(asked, "/limits"), "the page reads no limit");
+  assert.ok(await asksFor(asked, `/boards/${BOARD}/recruits`), `the team waits for the limits: ${asked.join(" ")}`);
   await new Promise((done) => setTimeout(done, 1000));   // the rest is answered by then: a page that did not wait for its limits would have come
   assert.equal(came, false, "the page came before its limits");
   release();
@@ -208,6 +213,83 @@ test("596:B1 from the board, the card shows before its column", { timeout: 120_0
   await place.waitFor();
   assert.deepEqual(await title.boundingBox(), box, "the title moved when the column came");
   await context.close();
+});
+
+/** The Director's tab on `path`, hydrated, and what the gateway is asked from there on (`counted`). */
+async function tabAt(path) {
+  const context = await browser.newContext();
+  const [name, ...value] = cookie.split("=");
+  await context.addCookies([{ name, value: value.join("="), url: counted.url }]);
+  await context.route("**/api/account/quota/probe", (r) => r.abort());   // its answer is an act: the tab reads everything again, maybe while a page opens
+  const page = await context.newPage();
+  await page.goto(`${counted.url}${path}`);
+  return { page, close: () => context.close() };
+}
+
+// An address or more of each page that declares its reads (`reads` in its meta): one more where the query says what it reads.
+const ADDRESSES = () => ({
+  "/": ["/"],
+  "/boards/:id()": [`/boards/${BOARD}`, `/boards/${BOARD}?q=carte`],
+  "/cards/:id()": [`/cards/${first}`],
+  "/agents": ["/agents"],
+  "/agents/:id()": ["/agents/card-handler", "/agents/card-handler?page=1&size=25", "/agents/card-handler?view=versions&version=1", "/agents/card-handler?view=skills"],
+  "/observability/assignments": ["/observability/assignments", "/observability/assignments?size=25"],
+  "/observability/sessions": ["/observability/sessions", "/observability/sessions?q=carte"],
+  "/observability/sessions/:key()": [`/observability/sessions/${session}`],
+  "/plan": ["/plan", "/plan?vue=route&coupe=horizon:board"],
+  "/plan/features/:id()": [`/plan/features/${feature}`],
+  "/instance": ["/instance"],
+});
+
+test("what a page declares it reads, its composables read, key for key: nothing is asked ahead for nobody", { timeout: 240_000 }, async () => {
+  const { page, close } = await tabAt("/agents");
+  const declaring = await page.evaluate(() => window.useNuxtApp().$router.getRoutes().filter((r) => r.meta.reads).map((r) => r.path));
+  assert.ok(declaring.length, "no page declares its reads");
+  const addresses = ADDRESSES();
+  for (const path of declaring) {
+    assert.ok(addresses[path], `${path} declares its reads: give this test an address of it`);
+    for (const address of addresses[path]) {
+      await page.goto(`${counted.url}${address}`);
+      const held = await page.evaluate(() => {
+        const app = window.useNuxtApp(), to = app.$router.currentRoute.value;
+        return app.runWithContext(() => to.meta.reads(to)).map(({ key }) => [key, (app._asyncData[key]?._deps ?? 0) > 0, key in app.payload.data]);
+      });
+      assert.ok(held.length, `${address} declares nothing`);
+      assert.deepEqual(held.filter(([, reader, answered]) => !reader || !answered), [], `${address}: a key declared that no composable of the page holds, or that the server did not read`);
+    }
+  }
+  await close();
+});
+
+test("the server asks the page's reads while it waits for the layout's", { timeout: 120_000 }, async () => {
+  let held = Promise.resolve();
+  const { url, asked } = await consoleBehind(["/boards?"], () => held);
+  await drawsHome(url, cookie);
+  for (const [path, read] of [["/", "/cards/awaiting"], [`/cards/${first}`, `/cards/${first}`], [`/boards/${BOARD}`, `/cards/board/${BOARD}`]]) {
+    const from = asked.length, waited = gate();
+    held = waited.held;
+    const html = fetch(`${url}${path}`, { headers: { cookie, connection: "close" } });
+    assert.ok(await asksFor(asked, read, from), `${read} waits for the layout's boards: ${asked.slice(from).join(" ")}`);
+    waited.release();
+    await (await html).text();
+  }
+});
+
+test("a page whose link the pointer rests on is read before the click, and once", { timeout: 120_000 }, async () => {
+  for (const [from, link, to] of [[`/boards/${BOARD}`, 'a.cardtile__title:has-text("Une seconde carte")', `/cards/${second}`], [`/cards/${second}`, `a[href="/boards/${BOARD}"]:visible`, `/boards/${BOARD}`]]) {
+    const { page, close } = await tabAt(from);
+    await page.waitForTimeout(1500);
+    const before = counted.asked.length;
+    await page.locator(link).first().hover();
+    await page.waitForTimeout(1000);
+    assert.ok(counted.asked.slice(before).includes(to), `${to} is not read as its link is pointed at: ${counted.asked.slice(before).join(" ")}`);
+    await page.locator(link).first().click();
+    await page.waitForURL(`**${to}`);
+    await page.waitForTimeout(1500);   // a late second read counts too
+    const reads = counted.asked.slice(before);
+    assert.deepEqual(reads.filter((r, i) => reads.indexOf(r) !== i), [], `read twice by one arrival at ${to}: ${reads.join(" ")}`);
+    await close();
+  }
 });
 
 test("656:C1 opening a card from its board reads it once", { timeout: 120_000 }, async () => {
