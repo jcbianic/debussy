@@ -5,6 +5,7 @@ const props = defineProps<{ job: QueueJob; text: string; failed: boolean; trunca
 const emit = defineEmits<{ close: []; copy: [text: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
+const { shortTime } = useFormat();
 
 const running = computed(() => props.job.state === "running");
 const following = ref(running.value);
@@ -42,6 +43,9 @@ const scrolled = () => {
       <dt>{{ t("queue.col.command") }}</dt><dd><code class="queue-command">{{ job.command }}</code></dd>
       <dt>{{ t("queue.result.cwd") }}</dt><dd class="mono">{{ job.cwd }}</dd>
       <dt>{{ t("queue.col.owner") }}</dt><dd><QueueWho :job="job" /></dd>
+      <dt>{{ t("queue.result.asked") }}</dt><dd class="num" data-test="queue-asked">{{ shortTime(job.requested_at, now) }}</dd>
+      <template v-if="job.started_at"><dt>{{ t("queue.result.started") }}</dt><dd class="num" data-test="queue-started">{{ shortTime(job.started_at, now) }}</dd></template>
+      <template v-if="job.ended_at"><dt>{{ t("queue.col.at") }}</dt><dd class="num" data-test="queue-at">{{ shortTime(job.ended_at, now) }}</dd></template>
       <dt>{{ t("queue.col.peak") }}</dt><dd class="num">{{ queuePeak(job, tongue) }}</dd>
       <dt>{{ t("queue.col.waited") }}</dt><dd class="num" data-test="queue-waited">{{ queueWaited(job, now, tongue) }}</dd>
       <dt>{{ t("queue.col.ran") }}</dt><dd class="num" data-test="queue-ran">{{ queueRan(job, now, tongue) }}</dd>

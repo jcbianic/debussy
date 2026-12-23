@@ -13,7 +13,7 @@ const ended = (over: Partial<QueueJob>): QueueJob => ({
 test("each ended job says how it ended, with the tone that goes with it, and how long it ran", async () => {
   const jobs = [ended({ id: 3, returncode: 2, ending: "failed" }), ended({ id: 2, state: "expired", returncode: null, ending: "expired" }), ended({ id: 1, ending: "ok" })];
   const { findAll, find } = await mount(History, { jobs, chosen: null, now });
-  assert.deepEqual(findAll("[data-test=queue-ended]").map((n) => n.textContent!.trim()), ["échoué, code 2", "délai dépassé, arrêté", "terminé, code 0"]);
+  assert.deepEqual(findAll("[data-test=queue-ended]").map((n) => n.textContent!.trim()), ["échoué (code 2)", "délai dépassé, arrêté", "réussi"]);
   assert.deepEqual(findAll("[data-test=queue-ended]").map((n) => n.getAttribute("data-tone")), ["bad", "warn", "ok"]);
   assert.equal(find("[data-test=queue-job-1] [data-test=queue-waited]")!.textContent, "10 s");
   assert.equal(find("[data-test=queue-job-1] [data-test=queue-ran]")!.textContent, "3 min 00 s");
@@ -30,6 +30,12 @@ test("a job cancelled before it started has no duration, and a lost one says so"
   assert.equal(find("[data-test=queue-job-2] [data-test=queue-waited]")!.textContent, "20 s");
   assert.equal(find("[data-test=queue-job-2] [data-test=queue-ran]")!.textContent, "");
   assert.match(find("[data-test=queue-job-1]")!.textContent!, /perdu/);
+});
+
+test("each job says when it finished, in the reader's zone: the hour today, the day before it otherwise", async () => {
+  const { findAll, find } = await mount(History, { jobs: [ended({ id: 2 }), ended({ id: 1, ended_at: "2026-11-10T14:32:00Z" })], chosen: null, now });
+  assert.match(find("thead")!.textContent!, /Terminé/);
+  assert.deepEqual(findAll("[data-test=queue-at]").map((n) => n.textContent), ["11:03", "10/11 15:32"]);
 });
 
 test("a row is chosen on a click; with nothing ended it says so", async () => {

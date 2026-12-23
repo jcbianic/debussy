@@ -36,8 +36,8 @@ test("a running job says what time it has left, a late one says it is past", () 
 });
 
 test("an ended job says how it ended: its return code, past its timeout, cancelled, or lost", () => {
-  assert.equal(queueEnded(job({ state: "done", returncode: 0, ending: "ok" }), FR_TONGUE), "terminé, code 0");
-  assert.equal(queueEnded(job({ state: "done", returncode: 2, ending: "failed" }), FR_TONGUE), "échoué, code 2");
+  assert.equal(queueEnded(job({ state: "done", returncode: 0, ending: "ok" }), FR_TONGUE), "réussi");
+  assert.equal(queueEnded(job({ state: "done", returncode: 2, ending: "failed" }), FR_TONGUE), "échoué (code 2)");
   assert.equal(queueEnded(job({ state: "done", returncode: null, lost: true, ending: "lost" }), FR_TONGUE), "perdu : son processus a disparu");
   assert.equal(queueEnded(job({ state: "expired", ending: "expired" }), FR_TONGUE), "délai dépassé, arrêté");
   assert.equal(queueEnded(job({ state: "cancelled", ending: "cancelled" }), FR_TONGUE), "annulé");
@@ -63,7 +63,7 @@ test("a job the queue killed for its memory says so, with what it weighed and it
   assert.equal(queueTone(killed), "bad");
   assert.equal(queueTone({ ...killed, returncode: 0 }), "bad");
   assert.equal(queueEnded({ ...killed, peak_mib: null }, FR_TONGUE), "tué par la file : mémoire au-delà de 12 Gio");
-  assert.equal(queueEnded(job({ state: "done", returncode: 137, ending: "failed" }), FR_TONGUE), "échoué, code 137");
+  assert.equal(queueEnded(job({ state: "done", returncode: 137, ending: "failed" }), FR_TONGUE), "échoué (code 137)");
 });
 
 test("a peak is a size in Gio, and a dash for a job that was never measured", () => {
