@@ -168,9 +168,13 @@ COMMENT_MAX = 100
 
 
 def fold(text: str) -> str:
-    """A text as a search reads it: accents removed, case ignored (`Évolution` is `evolution`, `ß` is `ss`)."""
-    decomposed = unicodedata.normalize("NFKD", text)
-    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+    """A text as a search reads it: accents removed, case ignored (`Évolution` is `evolution`, `ß` is `ss`). By mark, not by letter: a
+    search folds the brief of every card."""
+    plain = unicodedata.normalize("NFKD", text)
+    if not plain.isascii():
+        for mark in filter(unicodedata.combining, set(plain)):
+            plain = plain.replace(mark, "")
+    return plain.casefold()
 
 
 def key(text: str) -> int:

@@ -12,9 +12,10 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import replace
+from functools import cache
 from itertools import islice
 from typing import Any, Literal
 
@@ -285,13 +286,21 @@ def _distance(a: str, b: str) -> int:
     return rows[-1][-1]
 
 
-def _near(folded: str, text: str) -> bool:
-    """Whether a word of `text` (folded) is a typo away from `folded`, or from the start of one: 1 typo for 4 to 7 letters, 2 beyond; 3 or fewer, none."""
-    allowed = 0 if len(folded) <= 3 else 1 if len(folded) <= 7 else 2
-    if not allowed:
-        return False
-    words = re.findall(r"\w+", text)
-    return any(_distance(folded, w) <= allowed or _distance(folded, w[: len(folded)]) <= allowed for w in words)
+def _near(folded: str) -> Callable[[str], bool]:
+    """Says of a text (folded) whether one of its words is a typo away from `folded`, or from the start of one: 1 typo for 4 to 7
+    letters, 2 beyond; 3 or fewer are not asked. A distance is dear and the cards have words by the hundred thousand: a word is weighed
+    once, long enough to be near and lacking no more letters of `folded` than its typos may take, one each at most."""
+    allowed = 1 if len(folded) <= 7 else 2
+    letters = set(folded)
+    words = re.compile(rf"\w{{{len(folded) - allowed},}}")
+
+    @cache
+    def near(word: str) -> bool:
+        if len(letters.difference(word)) > allowed:
+            return False
+        return _distance(folded, word) <= allowed or _distance(folded, word[: len(folded)]) <= allowed
+
+    return lambda text: any(map(near, words.findall(text)))
 
 
 def _outside(states: Mapping[str, Sequence[str]], at: bool = False) -> tuple[str, str]:
@@ -579,10 +588,10 @@ class CardStore:
         found = [_card(r) for r in self._db.execute(sql, [*args, exact, folded, folded, limit])]
         # the exact ones first, then those a small typo away: not archived first, the latest modified
         if text and len(found) < limit and len(folded) > 3:
-            seen = {c.id for c in found}
+            seen, near = {c.id for c in found}, _near(folded)
             rows = self._db.execute("SELECT * FROM cards ORDER BY archived_at IS NOT NULL, updated_at DESC, id DESC")
-            near = (c for c in map(_card, rows) if c.id not in seen and (_near(folded, fold(c.title)) or _near(folded, fold(c.brief))))
-            found += list(islice(near, limit - len(found)))
+            others = (r for r in rows if r["id"] not in seen and any(near(fold(r[c])) for c in _SEARCHED))
+            found += [_card(r) for r in islice(others, limit - len(found))]
         return found
 
     def boards(self) -> list[str]:
