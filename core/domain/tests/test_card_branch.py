@@ -434,7 +434,7 @@ def settled(w, c):
     """The card's diff once its copy is made (it is cloned in the background): the first answer that is not a missing clone."""
     end = time.monotonic() + 10
     while (d := w.cards.diff(c)).sources[0].missing == "clone" and time.monotonic() < end:
-        time.sleep(0.05)
+        time.sleep(0.01)
     return d
 
 
@@ -497,7 +497,7 @@ def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_d
     failed = tmp_path / "runtime" / "copies" / ".acme.app.failed"
     end = time.monotonic() + 10
     while not failed.exists() and time.monotonic() < end:
-        time.sleep(0.05)
+        time.sleep(0.01)
     s = world.cards.diff(c).sources[0]
     assert (s.missing, s.copied, s.clone) == ("clone", True, "acme/app")
 

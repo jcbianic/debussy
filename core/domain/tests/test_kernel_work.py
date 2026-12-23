@@ -223,7 +223,7 @@ def test_a_gateway_that_answers_an_error_has_the_launcher_say_it_and_exit_1(tmp_
             pass
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Failing)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()  # how often it looks whether it is told to end
     try:
         launcher = a_launcher(tmp_path, server.server_address[1])
         done = subprocess.run(

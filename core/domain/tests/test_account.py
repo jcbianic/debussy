@@ -172,10 +172,10 @@ def test_a_claude_too_slow_is_not_found(tmp_path):
     slow.write_text("#!/bin/sh\nsleep 5\n")
     slow.chmod(0o755)
     with pytest.raises(DomainError) as e:
-        Claude(str(slow), timeout=0.2).status()
+        Claude(str(slow), timeout=0.05).status()
     assert kind(e) == (Kind.NOT_FOUND, "CLAUDE")
     with pytest.raises(DomainError) as e:
-        Claude(str(slow), timeout=0.2).login()
+        Claude(str(slow), timeout=0.05).login()
     assert kind(e) == (Kind.NOT_FOUND, "CLAUDE")
 
 

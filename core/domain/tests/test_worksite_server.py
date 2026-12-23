@@ -145,7 +145,7 @@ def test_a_command_that_exits_is_a_failure_with_its_code_and_the_end_of_its_log(
 
 
 def test_a_server_that_never_answers_fails_by_timeout_and_its_group_is_killed(tmp_path):
-    sites = Worksites(tmp_path / "sites", env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, within=0.5)
+    sites = Worksites(tmp_path / "sites", env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, within=0.1)
     sites.serve("12", "app", ("sleep", "60"), where(tmp_path))
     pid = pid_of(tmp_path, "12", "app")
     s = wait_until(sites, "12", "app", ("failed",))
@@ -156,7 +156,10 @@ def test_what_a_command_is_stubborn_about_is_killed_after_the_grace(sites, tmp_p
     stubborn = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('ready', flush=True); time.sleep(60)"
     sites.serve("12", "app", (sys.executable, "-c", stubborn), where(tmp_path))
     pid = pid_of(tmp_path, "12", "app")
-    time.sleep(0.4)
+    end = time.monotonic() + 8
+    while not (ready := "ready" in sites.server("12", "app").tail) and time.monotonic() < end:  # from there on it hears no SIGTERM
+        time.sleep(0.02)
+    assert ready
     (s,) = sites.stop("12", "app")
     assert s.state == "off" and gone(pid)
 
@@ -331,8 +334,8 @@ def test_a_sweep_fails_a_server_that_does_not_answer_and_cleans_a_lost_one(tmp_p
     sites = Worksites(tmp_path / "sites", env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, within=0.3)
     sites.serve("12", "app", ("sleep", "60"), where(tmp_path))
     sites.serve("13", "app", ("sleep", "60"), where(tmp_path, "13"))
+    rewrite(tmp_path, "12", "app", started=time.time() - 1)  # the 0.3 s it has to answer are over
     rewrite(tmp_path, "13", "app", lstart="x")
-    time.sleep(0.5)
     moved = {(k, s.state, s.why) for k, s in sites.sweep(time.time())}
     assert moved == {("12", "failed", "timeout"), ("13", "off", "lost")}
     os.killpg(pid_of(tmp_path, "13", "app"), 9)
@@ -409,7 +412,7 @@ def test_a_server_on_the_loopback_is_up_and_checked_at_most_once_a_minute(sites,
 def test_a_server_given_more_time_is_still_starting_past_the_default_and_fails_past_its_own(tmp_path):
     sites = Worksites(tmp_path / "sites", env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, within=0.3)
     sites.serve("12", "app", ("sleep", "60"), where(tmp_path), within=30)
-    time.sleep(0.8)  # the default of 0.3 s is long over
+    rewrite(tmp_path, "12", "app", started=time.time() - 20)  # the default of 0.3 s is long over
     assert sites.server("12", "app").state == "starting"
     rewrite(tmp_path, "12", "app", started=time.time() - 31)
     s = wait_until(sites, "12", "app", ("failed",))

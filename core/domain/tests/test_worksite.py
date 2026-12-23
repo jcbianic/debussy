@@ -140,14 +140,14 @@ def at_an_atelier(tmp_path: Path, remotes: dict[str, Path]) -> Worksites:
     )
 
 
-def read(sites: Worksites, key: str, name: str, clone: Path, wait: float = 60.0):
+def read(sites: Worksites, key: str, name: str, clone: Path):
     """`changes` of the default head `work-7` for one repository, asked again until the copy exists (it is cloned in the background)."""
-    end = time.monotonic() + wait
+    end = time.monotonic() + 60.0
     while True:
         found = sites.changes(key, [("", name, clone, Ref("work-7", prefix=True), Ref())])
         if found.reads[0].answered or time.monotonic() > end:
             return found
-        time.sleep(0.05)
+        time.sleep(0.01)
 
 
 def with_work(origin: Path) -> None:
@@ -213,11 +213,11 @@ def test_a_repository_the_seat_cannot_read_is_missing_and_tried_again_after_a_mi
     remotes: dict[str, Path] = {}
     sites = at_an_atelier(tmp_path, remotes)
     asked_ = [("", "acme/private", tmp_path / "none", Ref("work-7", prefix=True), Ref())]
-    assert read(sites, "at-12", "acme/private", tmp_path / "none", wait=1.0).reads[0].answered is False
+    assert sites.changes("at-12", asked_).reads[0].answered is False
     failed = tmp_path / "copies" / ".acme.private.failed"
     deadline = time.monotonic() + 5
     while not failed.exists() and time.monotonic() < deadline:
-        time.sleep(0.05)
+        time.sleep(0.01)
     assert failed.exists() and not (tmp_path / "copies" / "acme" / "private").exists()
     remotes["acme/private"] = remote_with_work(tmp_path)
     assert sites.changes("at-12", asked_).reads[0].answered is False

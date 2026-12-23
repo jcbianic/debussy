@@ -79,12 +79,12 @@ class Wired:
     def settle(self, runs: int) -> None:
         """Wait until `runs` runs wrote their argv, then let the pass settle them: a run ends for the pass once its supervisor, which
         writes the exit code and then exits, is gone, so the pass is asked again until no run is going."""
-        for _ in range(400):
+        for _ in range(2000):
             if len(self.seen()) >= runs and len(list(self.logs.glob("*.rc"))) >= runs:
                 self.sessions.sweep()
                 if self.sessions.capacity().running == 0:
                     return
-            time.sleep(0.05)
+            time.sleep(0.01)
         raise AssertionError("a run did not end in time")
 
     def seen(self) -> list[list[str]]:

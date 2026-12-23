@@ -50,13 +50,13 @@ def test_adopting_claude_ends_by_itself_connects_adds_and_forgets_the_failure(wo
     assert fresh.quota().problem != ""  # a failure kept while logged out: only the connection may forget it
     world.claude(by_itself=True)
     fresh.adopt(harness="claude")
-    for _ in range(50):  # the browser of the machine finishes the sign-in on its own
+    for _ in range(500):  # the browser of the machine finishes the sign-in on its own
         account = fresh.show("claude")
         if account.logged_in and not account.login:  # the credential is written before `auth login` ends: only its end connects
             break
         import time
 
-        time.sleep(0.1)
+        time.sleep(0.01)
     assert account.logged_in and not account.login
     assert [p.harness for p in fresh.providers() if p.added] == ["claude"]
     assert fresh.quota().problem == ""

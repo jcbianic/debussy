@@ -50,11 +50,11 @@ def test_claude_local_runs_a_stub_claude_to_its_exit_code(tmp_path):
     ref = runner.launch(
         Launch(session="s-1", run="r-1", told=(("hi", ()),), cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")), model="sonnet")
     )
-    for _ in range(100):
+    for _ in range(1000):
         ev = runner.observe(Ref(ref.run, ref.pid, "s-1"))
         if ev.exit_code is not None and not ev.alive:  # the supervisor writes the code, then exits
             break
-        time.sleep(0.1)
+        time.sleep(0.01)
     assert ev.exit_code == 0 and not ev.alive and ev.summary.result == "fini"
 
 
@@ -212,10 +212,10 @@ def test_kill_stops_the_process_group(tmp_path):
     ref = runner.launch(Launch(session="s", run="r", told=(("x", ()),), cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")), model="m"))
     assert runner.observe(ref).alive
     runner.kill(ref)
-    for _ in range(50):
+    for _ in range(500):
         if not runner.observe(ref).alive:
             break
-        time.sleep(0.1)
+        time.sleep(0.01)
     ev = runner.observe(ref)
     assert not ev.alive and ev.exit_code is None  # killed before it wrote its exit code: a lost run if nobody stopped it
     runner.kill(ref)
@@ -334,11 +334,11 @@ def test_a_run_started_by_an_earlier_process_is_read_by_its_pid(tmp_path):
     )  # the gateway restarted: it knows the run by its pid only
     assert after.observe(ref).alive
     after.kill(ref)
-    for _ in range(50):
+    for _ in range(500):
         before.observe(ref)  # the parent reaps its child (in production the parent is gone, and init reaps it)
         if not after.observe(ref).alive:
             break
-        time.sleep(0.1)
+        time.sleep(0.01)
     assert not after.observe(ref).alive and not after.observe(Ref("r", None, "s")).alive
 
 

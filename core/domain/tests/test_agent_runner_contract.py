@@ -314,10 +314,10 @@ def test_a_killed_run_is_gone_with_no_exit_code(adapter):
     ref = adapter.runner.launch(launch("r-1"))
     adapter.started(ref)
     adapter.runner.kill(ref)
-    for _ in range(100):
+    for _ in range(500):
         if not adapter.runner.observe(ref).alive:
             break
-        time.sleep(0.05)
+        time.sleep(0.01)
     ev = adapter.runner.observe(ref)
     assert not ev.alive and ev.exit_code is None
     adapter.runner.kill(ref)
