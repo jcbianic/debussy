@@ -185,6 +185,7 @@ def test_at_rest_the_pass_over_the_boards_folder_reads_a_few_rows_and_takes_no_w
     for i in range(n):
         world.add_board(f"p{i}", "todo", "done")
     world.boards.sync()
+    world.at = "2026-11-10T10:00:00Z"  # past the maximum age (ADR 0087, D7): the pass reads again, nothing having moved
     sent: list[str] = []
     world.ledger.db.set_trace_callback(sent.append)
     try:
@@ -193,8 +194,8 @@ def test_at_rest_the_pass_over_the_boards_folder_reads_a_few_rows_and_takes_no_w
     finally:
         world.ledger.db.set_trace_callback(None)
     # every file equals its board's definition: the boards and their posts read once each, whatever their number (before: 14, 68 for
-    # ten), and no `BEGIN IMMEDIATE`, which held SQLite's write lock against the CLI's processes for nothing
-    assert took.statements <= 5 and not [x for x in sent if x.startswith("BEGIN")]
+    # ten), the mark read first, and no `BEGIN IMMEDIATE`, which held SQLite's write lock against the CLI's processes for nothing
+    assert took.statements <= 6 and not [x for x in sent if x.startswith("BEGIN")]  # one of them the mark
 
 
 def test_a_board_is_found_by_its_id_only(world):

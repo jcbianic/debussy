@@ -90,9 +90,11 @@ class StagePass:
         cycles: Callable[[str], Cycles],
         workdir: Callable[[str], str],
         cards: Callable[[], Cards | None],
+        refused: Callable[[], None],
     ):
+        """`refused`: a notice did not go, the pass that told it is not settled (`Boards.sweep`)."""
         self._lock, self._store, self._agents, self._journals, self._clock = lock, store, agents, journals, clock
-        self._rules, self._cycles, self._workdir, self._cards = rules, cycles, workdir, cards
+        self._rules, self._cycles, self._workdir, self._cards, self._refused = rules, cycles, workdir, cards, refused
 
     def stage(self, board: str, caller: Caller, archivable: int) -> int:
         """Each card that entered a state naming a stage steward is told to it once per entry (born on the first), and a final state that names
@@ -135,6 +137,7 @@ class StagePass:
                 continue
             told = self._tell(board, named, n.state, n.steward, n.text, caller)
             if told is None:
+                self._refused()
                 continue
             held = self._holder(board, told)
             with self._lock, self._store.transaction():
@@ -201,11 +204,13 @@ class TaskPass:
         cards: Callable[[], Cards | None],
         steward: Callable[[str, str, Caller], object],
         end_rotation: Callable[[str, str, Caller], None],
+        refused: Callable[[], None],
     ):
-        """`steward`: a message to the board's Board Steward (`Boards.tell`); `end_rotation`: a task steward's rotation ended (`Boards._end_rotation`)."""
+        """`steward`: a message to the board's Board Steward (`Boards.tell`); `end_rotation`: a task steward's rotation ended (`Boards._end_rotation`);
+        `refused`: a message did not go, the pass that told it is not settled."""
         self._lock, self._store, self._agents, self._journals, self._clock = lock, store, agents, journals, clock
         self._rules, self._cycles, self._workdir, self._cards = rules, cycles, workdir, cards
-        self._steward, self._end_rotation = steward, end_rotation
+        self._steward, self._end_rotation, self._refused = steward, end_rotation, refused
 
     def watch(self, board: str, caller: Caller) -> None:
         """Each card stalled or silent (ADR 0046) is told to a task steward of the board, once per stop or silence. A card finished or archived
@@ -287,6 +292,7 @@ class TaskPass:
                 told = self._tell(board, t.steward, t.text, caller)
                 sent = told is not None
             if not sent:
+                self._refused()
                 continue
             held = holder(self._agents, board, told) if told is not None and t.line else None
             with self._lock, self._store.transaction():

@@ -8,6 +8,7 @@ from typing import cast
 
 import pytest
 
+from conftest import write_agent
 from debussy import account, board, build, git, host, ids, instance, queue, session
 from debussy.agent import AssignmentTell, Birth, Conversation
 from debussy.card import Change, NewCard
@@ -305,6 +306,33 @@ def _instance(folder: Path, priority: str) -> build.Debussy:
     d.boards._ids.adopt(["a", "b"], "board")
     d.boards.sync()
     return d
+
+
+def _settled(tmp_path: Path) -> build.Debussy:
+    """The instance built and its folder pass run until it acts no more: what follows is read within the 30 s of its last read."""
+    d = _instance(tmp_path, "")
+    for _ in range(3):
+        d.boards.sync()
+    return d
+
+
+@pytest.mark.proves("653:C3")
+def test_under_the_built_instance_a_board_s_file_written_is_adopted_by_the_next_pass(tmp_path):
+    d = _settled(tmp_path)
+    file = tmp_path / "boards" / "a.toml"
+    file.write_text(file.read_text().replace('name = "a"', 'name = "Après"'))
+    assert d.boards.sync().adopted == ["a"]
+
+
+@pytest.mark.proves("653:C4")
+def test_under_the_built_instance_a_board_refused_for_want_of_an_agent_is_registered_by_the_pass_that_follows_its_file(tmp_path):
+    d = _settled(tmp_path)
+    d.boards._ids.adopt(["c"], "board")
+    (tmp_path / "boards" / "c.toml").write_text('[board]\nname = "c"\nsteward = "m2k7qx"\n[[states]]\nid = "todo"\n')
+    assert "c" not in d.boards.sync().registered
+    d.boards.sync()
+    write_agent(tmp_path / "agents", "m2k7qx", 'name = "Ravel"\n')
+    assert "c" in d.boards.sync().registered
 
 
 def test_without_a_priority_the_instance_orders_nothing(tmp_path):

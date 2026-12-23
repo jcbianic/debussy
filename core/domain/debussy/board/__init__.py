@@ -222,10 +222,11 @@ def wire(
     quota: Callable[[str], bool] = lambda worst: True,
     upstream: Upstream | None = None,
     draft: Draft | None = None,
+    stamp: Callable[[], str] = lambda: "",
 ) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or
-    edited. On a ledger created now, the boards already in the folder, at the form of an emitted id, are adopted. `cards`: the Card brick, below (ADR 0065, D1), handed late (it is wired after Board), and `quota`: whether the account's quota is at worst a level (`Accounts.within`), what a board's routines, its deletion, its team and its stewards' relief ask of its cards (by their brick's names); Debussy's pause is the settings'."""
+    edited. On a ledger created now, the boards already in the folder, at the form of an emitted id, are adopted. `cards`: the Card brick, below (ADR 0065, D1), handed late (it is wired after Board), and `quota`: whether the account's quota is at worst a level (`Accounts.within`), what a board's routines, its deletion, its team and its stewards' relief ask of its cards (by their brick's names); Debussy's pause is the settings'. `stamp`: where the instance's files stand, so that `sync` reads them again once one was written."""
     inst = settings.instance
     if inst is None:
         return Boards(
@@ -253,6 +254,7 @@ def wire(
         quota=quota,
         upstream=upstream,
         draft=draft,
+        stamp=stamp,
     )
 
 

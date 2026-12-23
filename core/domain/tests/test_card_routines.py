@@ -162,6 +162,7 @@ def test_a_routine_that_asks_the_quota_waits_for_it(hyg, level, opens):
     assert (s.held, s.why) == (("", "") if opens else ("quota", "le quota dépasse « ok »"))
     assert bool(opened(hyg)) is opens
     hyg.quota = "ok"
+    hyg.at = at(1)  # the quota writes nothing to the ledger: the pass comes back to it by its age (ADR 0087, D7)
     assert len(opened(hyg)) == (0 if opens else 1)
 
 
@@ -191,6 +192,7 @@ def test_nothing_opens_while_debussy_is_paused_and_the_routine_is_due_when_it_is
     hyg.paused = True
     assert opened(hyg) == [] and state(hyg).held == "paused"
     hyg.paused = False
+    hyg.at = at(1)  # resuming writes nothing to the ledger: the pass comes back to it by its age (ADR 0087, D7)
     assert len(opened(hyg)) == 1
 
 

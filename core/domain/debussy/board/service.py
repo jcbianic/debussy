@@ -174,7 +174,7 @@ from debussy.kernel.clock import now, shifted
 from debussy.kernel.draft import Draft, Gestures, InPlace
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
-from debussy.kernel.sqlite import Ledger
+from debussy.kernel.sqlite import Ledger, Settled
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import SHORT, Declared, Offer, Upstream
 from debussy.library import Line as Pulled
@@ -234,6 +234,7 @@ class Boards:
         cards: Callable[[], Cards] | None = None,
         paused: Callable[[], bool] = lambda: False,
         quota: Callable[[str], bool] = lambda worst: True,
+        stamp: Callable[[], str] = lambda: "",
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
         upstream: Upstream | None = None,
@@ -247,7 +248,8 @@ class Boards:
         holds the stage steward's post at the final states (default: none); `cards`: the Card brick, below
         (ADR 0065, D1), asked when a routine is read or opens its card, handed late by the composition root, which wires Card after
         Board; `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the
-        level it is asked (`Accounts.within`, the composition root's: Board names no Account); Board reads its cards by their brick's names
+        level it is asked (`Accounts.within`, the composition root's: Board names no Account); `stamp`: where the instance's files stand
+        (`Keeper.stamp`, the composition root's), what tells `sync` a file was written; Board reads its cards by their brick's names
         (`held`: how many a board has, archived ones too, `purge`: how they go with it when it is deleted, `served`: what each agent serves,
         `entered`: how many entered a state since an instant, what a stage steward's relief by the count reads): wired with no cards, it has
         none (0, nothing, none served, none entered); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0093; default: none).
@@ -266,6 +268,8 @@ class Boards:
         self._draft: Draft = draft or InPlace(files.folder.parent if files is not None else Path())
         self._ids = ids or Ids(ledger)
         self._journals = Journal(ledger)
+        self._passed = Settled(ledger.mark, lambda: self._clock())  # `sweep`: the ledger and the time (ADR 0087, D7)
+        self._synced = Settled(lambda: f"{ledger.mark()}.{stamp()}", lambda: self._clock())  # `sync`: the files too
         self._stewards = StagePass(
             self._lock,
             self._store,
@@ -276,6 +280,7 @@ class Boards:
             self.cycles,
             self.workdir,
             lambda: None if self._cards_of is None else self._cards_of(),
+            self._passed.refused,
         )
         self._read = StewardsRead(
             assignments,
@@ -298,6 +303,7 @@ class Boards:
             lambda: None if self._cards_of is None else self._cards_of(),
             lambda board, text, caller: self.tell(board, text, caller),
             lambda board, name, caller: self._end_rotation(board, name, caller),
+            self._passed.refused,
         )
 
     def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> BoardCreated:
@@ -833,6 +839,7 @@ class Boards:
             try:
                 done.append((a, self._relieve(b.id, a, birth, "", caller)))
             except DomainError:
+                self._synced.refused()
                 continue
         return done
 
@@ -1114,8 +1121,11 @@ class Boards:
         Steward the cards over a target, then the routines. Nothing is told, wired with no cards. The routines: on each board that declares some, each one that is
         due opens its card, one at a time, each judged on the board as the one before left it (two routines that ask the last place do
         not both open). Nothing while Debussy is paused. A routine that fails to open its card (its board edited meanwhile) is left for
-        the next pass, the others go on. Idempotent."""
+        the next pass, the others go on. Idempotent. It runs only once the ledger's mark moved since its last run that nothing refused,
+        or 30 s after it (`Settled`, ADR 0087, D7); else nothing is read."""
         opened: builtins.list[int] = []
+        if (at := self._passed.due()) is None:
+            return Opened(opened=opened)
         with self._lock:
             found = self._store.listed()
         archivable = ARCHIVED_PER_PASS
@@ -1135,7 +1145,9 @@ class Boards:
                         continue
                     opened.append(self._open(b.id, r, engine("routine")))
                 except DomainError:
+                    self._passed.refused()
                     continue
+        self._passed.ran(at)
         return Opened(opened=opened)
 
     def _read_cards(self, read: Callable[[Cards], T], none: T) -> T:
@@ -1546,14 +1558,18 @@ class Boards:
 
     def sync(self) -> Synced:
         """The boards' folder read into the ledger: a valid file with no board is registered (by the engine), a valid file that
-        differs from its board's active definition is adopted; an invalid one is left aside, its board staying as it was. Idempotent."""
-        if self._files is None:
+        differs from its board's active definition is adopted; an invalid one is left aside, its board staying as it was. Idempotent. It
+        reads only once the ledger's mark or the files' stamp moved since its last read, after a relief refused, or 30 s after it
+        (`Settled`, ADR 0087, D7); else nothing is read, and nothing is said done."""
+        if self._files is None or (at := self._synced.due()) is None:
             return Synced()
         registered, adopted = self._read_folder()
         if self._write_posts():  # the files just written are read by the same pass
             more, again = self._read_folder()
             registered, adopted = registered + more, adopted + again
-        return Synced(registered=registered, adopted=adopted, relieved=self._relieved())
+        done = Synced(registered=registered, adopted=adopted, relieved=self._relieved())
+        self._synced.ran(at)
+        return done
 
     def _read_folder(self) -> tuple[builtins.list[str], builtins.list[str]]:
         """The folder read into the ledger: the ids registered, the ids adopted."""
