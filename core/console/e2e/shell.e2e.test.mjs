@@ -112,7 +112,7 @@ test("a state, its birth mark and a lateness are 12 px at least, and in no space
 test("every link of the folded sidebar has an accessible name (UX 100)", EACH, async () => {
   const { page } = await visit("/agents");
   await page.locator("#rail .rail__fold").click();
-  await page.locator("#rail[data-collapsed]").waitFor();
+  await page.locator("#rail[data-slim]").waitFor();
   const names = await page.locator("#rail a").evaluateAll((links) => links.map((a) => [a.getAttribute("href"), (a.getAttribute("aria-label") ?? a.textContent).trim()]));
   assert.ok(names.length > 6);
   assert.deepEqual(names.filter(([, name]) => !/\p{L}/u.test(name)), [], "a name says a word, not a number alone");
@@ -137,9 +137,9 @@ test("what is pressed and typed on a page the server drew, before it has run a s
   const search = page.locator("[data-test=search] input, input[data-test=search]");
   await search.pressSequentially("coque");
   await page.locator("#rail .rail__fold").click();
-  assert.equal(await page.locator("#rail[data-collapsed]").count(), 0, "nothing hears it yet");
+  assert.equal(await page.locator("#rail[data-slim]").count(), 0, "nothing hears it yet");
   run();
-  await page.locator("#rail[data-collapsed]").waitFor();
+  await page.locator("#rail[data-slim]").waitFor();
   await page.waitForURL(/[?&]q=coque/);
   assert.equal(await search.inputValue(), "coque");
   await page.locator("#rail .rail__fold").click();   // kept by the browser: unfolded again for the tests after

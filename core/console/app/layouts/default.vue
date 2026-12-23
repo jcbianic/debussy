@@ -172,7 +172,7 @@ await settledReads();
 </script>
 
 <template>
-  <div class="shell" :data-collapsed="collapsed || undefined">
+  <div class="shell" :data-slim="collapsed || undefined">
     <a href="#main" class="shell__skip">{{ t('shell.skip') }}</a>
     <AppSidebar :sections="keyedSections" :brand="brand" :path="here" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value"
                 :fold-keys="foldKeys" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">

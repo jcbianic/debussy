@@ -390,7 +390,7 @@ test("511:C3 at 1440 px the rail stays open to sort and folds for the road; at 1
 
 // The conversation with a recruit opens a rail of 480 px, and the sidebar folds for it; nothing is remembered.
 const railWidth = async (p) => Math.round((await p.locator("[data-test=page-rail]").boundingBox()).width * 10) / 10;   // a layout unit is 1/64 px: 480 is read 479.99994 on some machines
-const sidebarFolded = (p) => p.locator(".shell").evaluate((el) => el.hasAttribute("data-collapsed"));
+const sidebarFolded = (p) => p.locator(".shell").evaluate((el) => el.hasAttribute("data-slim"));
 
 const teamRead = async () => { for (let i = 0; i < 100 && !(await (await gateway("/plan/recruits")).json()).length; i++) await new Promise((r) => setTimeout(r, 200)); };
 

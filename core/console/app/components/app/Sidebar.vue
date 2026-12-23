@@ -11,7 +11,7 @@ const choose = (e: MouseEvent) => {
 </script>
 
 <template>
-  <aside id="rail" class="rail" :data-collapsed="folded || undefined" :data-drawer="open || undefined" :role="narrow ? 'dialog' : undefined" :aria-modal="narrow && open ? 'true' : undefined" :aria-label="t('shell.sidebar.navigation')" @click="choose">
+  <aside id="rail" class="rail" :data-slim="folded || undefined" :data-drawer="open || undefined" :role="narrow ? 'dialog' : undefined" :aria-modal="narrow && open ? 'true' : undefined" :aria-label="t('shell.sidebar.navigation')" @click="choose">
     <div class="rail__brand">
       <NuxtLink to="/" aria-current-value="page" class="rail__id" :aria-label="t('shell.sidebar.home', { name: brand.name })" data-test="brand">
         <span class="rail__logo">

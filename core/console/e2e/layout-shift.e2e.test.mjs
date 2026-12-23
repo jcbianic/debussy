@@ -327,7 +327,7 @@ async function backFromCard(width) {
       const tile = document.querySelector("[data-test=board-card]");
       if (!tile) return;
       const r = tile.getBoundingClientRect();
-      const now = [!!document.querySelector(".shell[data-collapsed]"), !!document.querySelector(".page[data-folded]"), Math.round(r.x), Math.round(r.width)].join(" ");
+      const now = [!!document.querySelector(".shell[data-slim]"), !!document.querySelector(".page[data-folded]"), Math.round(r.x), Math.round(r.width)].join(" ");
       if (window.__board.at(-1) !== now) window.__board.push(now);
     };
     window.__log = log;
@@ -339,11 +339,11 @@ async function backFromCard(width) {
   await page.goto(`${instance.url}/boards/${BOARD3}`);
   await page.locator("[data-test=board-card]").first().waitFor();
   await hydrated(page);
-  assert.ok(await page.locator(".shell:not([data-collapsed])").count(), "the sidebar is not open at the start: the test proves nothing");
+  assert.ok(await page.locator(".shell:not([data-slim])").count(), "the sidebar is not open at the start: the test proves nothing");
   await page.locator("[data-test=board-card] a.cardtile__title").first().click();
   await page.locator("[data-test=card-panel]").waitFor();
   await settle(1000);
-  assert.ok(await page.locator(".shell[data-collapsed]").count(), "the card did not fold the sidebar: the test proves nothing");
+  assert.ok(await page.locator(".shell[data-slim]").count(), "the card did not fold the sidebar: the test proves nothing");
   await page.evaluate(() => { window.__board = []; });
   await page.locator(`.crumbs a[href="/boards/${BOARD3}"]`).click();
   await page.locator("[data-test=board-card]").first().waitFor();
@@ -362,7 +362,7 @@ for (const width of [1200, 1440]) {
       await page.reload();
       await hydrated(page);
       await page.locator("[data-test=board-card]").first().waitFor();
-      assert.ok(await page.locator(".shell:not([data-collapsed])").count(), "a full load does not follow the remembered choice");
+      assert.ok(await page.locator(".shell:not([data-slim])").count(), "a full load does not follow the remembered choice");
     } finally {
       await context.close();
     }

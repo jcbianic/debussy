@@ -1107,13 +1107,13 @@ test("folded, the sidebar keeps its section headers in the page, drawn as a rule
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.getByRole("button", { name: "Replier la barre" }).click();
-  await page.waitForSelector("#rail[data-collapsed]");
+  await page.waitForSelector("#rail[data-slim]");
   const h = page.locator("[data-test=nav-section-operation]");
   assert.equal(await h.count(), 1);
   assert.equal(await h.textContent(), "Opération");   // for a screen reader
   assert.equal(await h.evaluate((e) => getComputedStyle(e).height), "1px");
   await page.getByRole("button", { name: "Déplier la barre" }).click();   // unfolded again: what the next cases expect
-  await page.waitForSelector("#rail:not([data-collapsed])");
+  await page.waitForSelector("#rail:not([data-slim])");
 });
 
 test("the index shows the session's characteristics: thread, whom it is for, model, cost; its row, chosen, shows the rest in the rail", EACH, async () => {
@@ -1405,12 +1405,12 @@ test("a file joined to a message is drawn in the conversation, and the run is to
 
 test("the sidebar folds and remembers it", EACH, async () => {
   await page.getByRole("button", { name: "Replier la barre" }).click();
-  await page.waitForSelector(".shell[data-collapsed]");
+  await page.waitForSelector(".shell[data-slim]");
   await page.reload();
-  await page.waitForSelector(".shell[data-collapsed]");
+  await page.waitForSelector(".shell[data-slim]");
   await hydrated();   // before, the button is only what the server drew: the click would be lost
   await page.getByRole("button", { name: "Déplier la barre" }).click();
-  await page.waitForSelector(".shell:not([data-collapsed])");
+  await page.waitForSelector(".shell:not([data-slim])");
 });
 
 test("above 1100 px the rail folds into a gutter: its button, and an icon per section that opens it alone in a popover; every page remembers it", EACH, async () => {
@@ -1795,9 +1795,9 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   assert.equal(await search.inputValue(), "go");
   await search.fill("");
   await keys(`${metaKey()}+b`);
-  await page.waitForSelector(".shell[data-collapsed]");
+  await page.waitForSelector(".shell[data-slim]");
   await keys(`${metaKey()}+b`);
-  await page.waitForSelector(".shell:not([data-collapsed])");
+  await page.waitForSelector(".shell:not([data-slim])");
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await page.locator("nav[aria-label=\"Fil d'Ariane\"] a", { hasText: "Boards" }).waitFor({ state: "attached" });   // squeezed by a long name, it is there
   await hydrated();

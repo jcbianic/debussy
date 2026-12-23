@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { mount } from "../../../test/mount.ts";
 import { HOME_NAV } from "../../utils/nav.ts";
 import Sidebar from "./Sidebar.vue";
@@ -118,12 +119,22 @@ test("561 the drawer (narrow) is drawn whole whatever the fold, and keeps its cr
   const drawer = await mount(Sidebar, props(brand, { sections: items, collapsed: true, narrow: true, open: true }));
   assert.equal(drawer.find("[data-test=brand-name]")!.textContent, "Démo", "a drawer folded for room still names the brand");
   assert.ok(drawer.find(".rail__text"), "and still says its links");
-  assert.equal(drawer.find("#rail")!.hasAttribute("data-collapsed"), false);
+  assert.equal(drawer.find("#rail")!.hasAttribute("data-slim"), false);
   assert.equal(drawer.find(".rail__fold")!.getAttribute("aria-label"), "Fermer la navigation");
   const wide = await mount(Sidebar, props(brand, { sections: items, collapsed: true, narrow: false }));
   assert.equal(wide.find("[data-test=brand-name]"), null);
   assert.equal(wide.find(".rail__text"), null);
-  assert.ok(wide.find("#rail")!.hasAttribute("data-collapsed"));
+  assert.ok(wide.find("#rail")!.hasAttribute("data-slim"));
+});
+
+test("the shell and the sidebar wear no attribute on which Nuxt UI hangs every child of an element: a fold would style the whole page again", () => {
+  const read = (path: string, at = import.meta.url) => readFileSync(new URL(path, at), "utf8");
+  const themes = new URL("../../../.nuxt/ui/", import.meta.url);
+  const theirs = new Set(readdirSync(themes).flatMap((name) => [...read(name, themes.href).matchAll(/((?:data-\[[^\]]+\]:)+)\*{1,2}:/g)].flatMap((m) => [...m[1]!.matchAll(/data-\[([a-z-]+)/g)].map((a) => `data-${a[1]}`))));
+  assert.ok(theirs.has("data-collapsed"), "the toasts no longer hang their children on it: read the theme again");
+  const ours = [["../../layouts/default.vue", "shell"], ["Sidebar.vue", "rail"]].flatMap(([file, name]) => [...read(file!).match(new RegExp(`class="${name}"[^>]*`))![0].matchAll(/:(data-[a-z-]+)=/g)].map((m) => m[1]!));
+  assert.deepEqual(ours, ["data-slim", "data-slim", "data-drawer"], "the shell's, then the sidebar's");
+  assert.deepEqual(ours.filter((a) => theirs.has(a)), []);
 });
 
 test("going from an entry to another draws again those two alone, not the others", async () => {

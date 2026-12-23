@@ -37,7 +37,7 @@ async function settle(width, height) {
   await page.locator("[data-test=home-band]:not([aria-busy])").waitFor();
   await page.locator(`[data-test=home-board-${made.work}-failed]`).waitFor();
   await page.locator("[data-test=home-threads] [data-test=thread-step]").first().waitFor();
-  if (width > 900) assert.equal(await page.locator(".shell[data-collapsed]").count(), 0, "the sidebar is folded: the column measured is not the one of the contract");
+  if (width > 900) assert.equal(await page.locator(".shell[data-slim]").count(), 0, "the sidebar is folded: the column measured is not the one of the contract");
 }
 
 // The boxes that go past the right edge of `selector`, named by their classes; one clipped by an ancestor that holds in the panel (an ellipsis) does not count.
