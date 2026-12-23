@@ -140,13 +140,13 @@ class Door:
 class Timed:
     """Says in `Server-Timing` what the request took of the ledger's lock (ms), has a GET read apart (ADR 0095), and records it (timing,
     card 162), a pure ASGI middleware. Both are taken when the answer starts, as a stream's body is not the route's time. A GET's answer
-    also says where the ledger stood before it was read (`changes.MARK`, the mark `/changes` sends, by `mark`), so that the console's
-    first mark wakes no read when the ledger has not moved since its server's render (ADR 0087); only to a caller the door knew
-    (`director.opens`), as `/changes` is behind it: neither its refusal nor an open route answered without a badge says it. `/changes`, a
-    stream, is left alone."""
+    also says where the ledger stood before it was read (`changes.MARK`, the mark `/changes` sends), so that the console's
+    first mark wakes no read when the ledger has not moved since its server's render (ADR 0087), and a write's where it left it; only to a
+    caller the door knew (`director.opens`), as `/changes` is behind it: neither its refusal nor an open route answered without a badge
+    says it. `/changes`, a stream, is left alone."""
 
-    def __init__(self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None], mark: Callable[[], str]) -> None:
-        self.app, self.bricks, self._record, self.mark = app, bricks, record, mark  # the relevé's `record`
+    def __init__(self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None], watch: changes.Watch) -> None:
+        self.app, self.bricks, self._record, self.watch = app, bricks, record, watch  # the relevé's `record`
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] == "/changes":
@@ -154,7 +154,8 @@ class Timed:
             return
         began, recorded = time.perf_counter(), False
         # Taken before the route reads: a move while it reads leaves the mark older than what it read, never newer (a read again, not one missed).
-        stood = self.mark() if scope["method"] == "GET" else ""
+        reads = scope["method"] == "GET"
+        stood = self.watch.now
 
         def record(error: bool) -> float:
             nonlocal recorded
@@ -172,13 +173,14 @@ class Timed:
                     "Server-Timing",
                     f"lock-wait;dur={took.waited * 1000:.1f}, lock-hold;dur={took.held * 1000:.1f}, total;dur={elapsed * 1000:.1f}",
                 )
-                if stood and scope.get("state", {}).get("known"):  # none until the watch first read the ledger
-                    headers.append(changes.MARK, stood)
+                mark = stood if reads else self.watch.left() if message["status"] < 300 else ""
+                if mark and scope.get("state", {}).get("known"):  # none until the watch first read the ledger
+                    headers.append(changes.MARK, mark)
             await send(message)
 
         with contextlib.ExitStack() as stack:
             took = stack.enter_context(self.bricks().metered())
-            if scope["method"] == "GET":  # every GET reads on a connection of its own, waiting for no lock (ADR 0095)
+            if reads:  # every GET reads on a connection of its own, waiting for no lock (ADR 0095)
                 stack.enter_context(self.bricks().reading())
             try:
                 await self.app(scope, receive, timed)
@@ -265,7 +267,7 @@ def create_app(
 
     app.add_middleware(Door, directors=directors)
     # added last, it is outermost: a refusal at the door is timed too
-    app.add_middleware(Timed, bricks=bricks, record=recorder.record, mark=lambda: watch.now)
+    app.add_middleware(Timed, bricks=bricks, record=recorder.record, watch=watch)
     translate(app)
 
     @app.get("/health")

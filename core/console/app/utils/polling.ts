@@ -92,13 +92,24 @@ export function breathing(clock: Clock, now: () => number = () => Date.now()): C
  *  mark wakes too: a read made before the stream opened (the page's own, at load) may have missed a move that came before the first mark,
  *  and nothing would say so until the quiet read of 30 s; but not when it is the mark the page's reads were made at (`seed`: the server's
  *  render, whose reads all said that one), as nothing moved since. A mark heard after the stream was lost and found again wakes when it
- *  differs (a restart of the gateway, or a move while it was lost). What moved is never said: whoever hears reads again what it shows. */
+ *  differs (a restart of the gateway, or a move while it was lost). What moved is never said: whoever hears reads again what it shows.
+ *  The gateway takes the reads one by one (ADR 0095): while an act of the tab goes (`acting`), what it reads itself is what its author looks for, and a wake waits for its end, `HELD_MS` at
+ *  most; then those who read most often, the page's, come before the shell's. */
 export function ledgerFeed() {
   let live = false;
   let mark = "";
   let acts = 0;
-  const heard = new Set<(move: boolean) => void>();
-  const wake = (move: boolean) => { for (const hear of [...heard]) hear(move); };
+  let going = 0;   // the acts under way
+  let owed: boolean | undefined;   // the wake that waits for their end
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const heard = new Map<(move: boolean) => void, number>();
+  const tell = (move: boolean) => { for (const [hear] of [...heard].sort((a, b) => a[1] - b[1])) hear(move); };
+  const pay = () => { const move = owed; clearTimeout(late); owed = undefined; if (move !== undefined) tell(move); };
+  const wake = (move: boolean) => {
+    if (!going) return tell(move);
+    if (owed === undefined) late = setTimeout(pay, HELD_MS);
+    owed ||= move;
+  };
   return {
     get live() { return live; },
     /** The last mark said: a read asked at it says what the ledger said until another is. */
@@ -111,14 +122,26 @@ export function ledgerFeed() {
       mark = now;
       if (moved) wake(true);
     },
-    /** This tab wrote: what it moved is read at once, whatever the period of who hears (`changing`), before or after the stream says it. */
-    acted() { acts += 1; wake(false); },
+    /** This tab wrote, and left the ledger `at` that mark ("" when the gateway could not say it): what it moved is read at once, whatever
+     *  the period of who hears (`changing`), before or after the stream says it. */
+    acted(at = "") {
+      acts += 1;
+      const moved = !!at && at !== mark;
+      if (moved) mark = at;
+      wake(moved);
+    },
+    /** An act of the tab begins (`useAct`); the returned function ends it. */
+    acting(): () => void {
+      let given = false;
+      going += 1;
+      return () => { if (given) return; given = true; going -= 1; if (!going) pay(); };
+    },
     lost() { live = false; },
     /** The mark the page's data was read at, before the stream said any. */
     seed(at: string) { if (!mark) mark = at; },
-    /** Hears every move (`true`) and every act of the tab (`false`) until the returned function is called. */
-    hear(f: (move: boolean) => void): () => void {
-      heard.add(f);
+    /** Hears every move (`true`) and every act of the tab (`false`), read again every `ms` at most, until the returned function is called. */
+    hear(f: (move: boolean) => void, ms = 0): () => void {
+      heard.set(f, ms);
       return () => { heard.delete(f); };
     },
   };
@@ -188,7 +211,7 @@ export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () 
         if (!moved || held() || pace.rests() || (!mine && pace.since() < ms)) return;
         acts = feed.acts;
         read();
-      });
+      }, ms);
       const inner = clock.start(() => { if (!held() && !pace.rests() && (!feed.live || moved || pace.since() >= Math.max(ms, LEDGER_QUIET_MS))) read(); }, ms);
       return { inner, leave };
     },

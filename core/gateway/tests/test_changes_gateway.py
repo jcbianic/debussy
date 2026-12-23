@@ -34,13 +34,15 @@ def test_the_watch_reads_the_mark_in_the_loop_while_the_lock_is_free_and_waits_f
 
     async def run() -> None:
         watch = Watch(mark)
+        assert watch.left() == "", "nothing read yet: a write says none, and opens no ledger in the loop"
         await watch.read()  # the first opens the ledger
         await watch.read()
         held[0] = True
         await watch.read()
+        assert watch.left() == "", "an answer waits for no pass"
 
     asyncio.run(run())
-    assert asked == [("waits", "thread"), ("at once", "loop"), ("at once", "loop"), ("waits", "thread")]
+    assert asked == [("waits", "thread"), ("at once", "loop"), ("at once", "loop"), ("waits", "thread"), ("at once", "loop")]
 
 
 def test_a_watch_born_of_another_start_is_another_mark_on_the_same_ledger(world):
@@ -84,14 +86,16 @@ def test_the_gateway_serves_the_stream_as_events(gateway):
         assert next(line for line in lines if line).startswith("data: ")
 
 
-def test_a_read_says_the_mark_it_was_read_at_the_one_the_stream_sends_and_none_without_a_watch(world, gateway, client):
+def test_a_read_says_the_mark_the_stream_sends_a_write_the_one_it_leaves_and_none_is_said_without_a_watch(world, gateway, client):
     world.define("b", '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n')
-    with gateway(watch_every=0.05) as watched:
+    with gateway(watch_every=60) as watched:
         with watched.stream("GET", "/changes") as r:
             mark = next(line for line in r.iter_lines() if line.startswith("data: ")).removeprefix("data: ")
         assert watched.get("/cards/counts").headers[MARK] == mark, "the console's first mark is no move when it is this one"
         wrote = watched.post("/cards", json={"title": "Une carte", "board": "b"})
-        assert wrote.status_code == 201 and MARK not in wrote.headers, "a write is no read"
+        assert wrote.status_code == 201 and wrote.headers[MARK] != mark, "a write says where it left the ledger"
+        assert watched.get("/cards/counts").headers[MARK] == wrote.headers[MARK], "told to all at once, not at the loop's next turn"
+        assert MARK not in watched.post("/cards", json={}).headers, "refused, it left nothing"
     assert MARK not in client.get("/cards/counts").headers, "no mark read yet: none said"
 
 

@@ -8,7 +8,8 @@ What changed is not said: the console reads again what it shows. `Watch` holds w
 shell reads stand (`Debussy.mark`, ADR 0087 amended), prefixed by this gateway's start, so that a restart is a change, read every `every`
 seconds by one loop (`run`) for every console open on the gateway.
 Every GET's answer says the mark the watch held when it came in (`MARK`, app.py's `Timed`): the console's server keeps the one of its
-render, and the console's feed starts from it."""
+render, and the console's feed starts from it. A write's says the one it leaves (`Watch.left`): the tab that acted reads again behind its
+act, not at the loop's next turn, and once."""
 
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
 RETRY_MS = 2000  # how long the browser waits before it opens the stream again, once it is lost
-MARK = "X-Debussy-Mark"  # the header of a GET's answer that says the mark it was read at
+MARK = "X-Debussy-Mark"  # the header that says the mark a GET was read at, or the one a write leaves
 
 
 class Watch:
@@ -39,8 +40,18 @@ class Watch:
         """Reads the mark and wakes whoever waits when it moved: in the loop, 100 to 250 microseconds, when the ledger's lock is free; in a
         thread, which waits for it, while it is held (the pass, a write) and at the first read, which opens the ledger."""
         found = self._mark(False) if self.now else None
-        mark = f"{self._start}:{found or await asyncio.to_thread(self._mark, True)}"
-        if mark != self.now:
+        self._stands(found or await asyncio.to_thread(self._mark, True))
+
+    def left(self) -> str:
+        """The mark a write leaves, said to every console at once; "" before the first reading, or while the ledger's lock is held (the
+        answer waits for no pass): the loop says it then."""
+        if not self.now or (found := self._mark(False)) is None:
+            return ""
+        self._stands(found)
+        return self.now
+
+    def _stands(self, found: str | None) -> None:
+        if (mark := f"{self._start}:{found}") != self.now:
             self.now, moved, self._moved = mark, self._moved, asyncio.Event()
             moved.set()
 
