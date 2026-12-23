@@ -2986,7 +2986,9 @@ const agentNamed = (name, extra = "") => {
 const boardNamed = async (name, definition) => {
   const id = (await (await gateway("/boards", { method: "POST", headers: json, body: JSON.stringify({ name, brief: "Un board pour l'essai." }) })).json()).board;
   writeFileSync(join(instance, "boards", `${id}.toml`), definition(id));
-  for (let n = 0; n < 100 && (await gateway(`/boards/${id}`)).status !== 200; n++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file: a page that finds no board is not read again
+  let read;
+  for (let n = 0; n < 100 && (read = await gateway(`/boards/${id}`)).status !== 200; n++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file: a page that finds no board is not read again
+  assert.equal(read.status, 200, `the pass did not register « ${name} »: is its definition valid?`);
   return id;
 };
 
@@ -6774,16 +6776,17 @@ test("510:C1 the header of an agent's page opens on its face, before its name; c
 });
 
 test("510:C5 a face that does not load is never a broken image: cold, the agent's page and the board draw initials", EACH, async () => {
-  faced("ondine", "Ondine");
+  const ondine = agentNamed("Ondine");
+  faced(ondine, "Ondine");
   const before = errors.length;
   await page.route("**/api/agents/*/face", (r) => r.fulfill({ status: 404 }));
   try {
-    await page.goto(`${BASE}/agents/ondine`);
+    await page.goto(`${BASE}/agents/${ondine}`);
     await hydrated();
     await page.locator(".agent-persona .persona__initial[data-test=agent-face]").waitFor();
     assert.equal(await page.locator("img[src*='/face']").count(), 0, "no image tag left on the agent's page: header, rail");
     assert.equal((await page.locator(".agent-head > .persona__initial").innerText()).trim(), "O");
-    const equipe = await boardNamed("Visages", () => `[board]\nname = "Visages"\nsteward = "ondine"\n`);
+    const equipe = await boardNamed("Visages", () => `[board]\nname = "Visages"\nsteward = "${ondine}"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n`);
     await page.goto(`${BASE}/boards/${equipe}`);
     await hydrated();
     await page.locator(".persona__initial").first().waitFor();
