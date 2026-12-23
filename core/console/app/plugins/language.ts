@@ -4,7 +4,7 @@
 // At the door (`atTheDoor`) a browser with no cookie is answered in its own language, and in the instance's once past it: decided again when a navigation crosses the door.
 import type { Schemas } from "~/utils/gateway.gen";
 import { toRaw, type Ref } from "vue";
-import { atTheDoor, browserLanguage, languageCookie, languageOf } from "~/utils/locale";
+import { atTheDoor, browserLanguage, languageCookie, languageOf, pluralRules } from "~/utils/locale";
 import { quickly } from "~/utils/said";
 
 type Translate = Parameters<typeof quickly>[0];
@@ -34,7 +34,7 @@ export default defineNuxtPlugin({
     if (import.meta.client && !language.value) known.value ??= await $fetch<Schemas["Director"]>("/api/director").catch(() => null);
     if (import.meta.server || !language.value) language.value = decide(door);
     await speak(language.value);
-    const t = quickly(i18n.t, () => i18n.locale.value, () => toRaw(i18n.messages.value)[i18n.locale.value]);
+    const t = quickly(i18n.t, () => i18n.locale.value, () => toRaw(i18n.messages.value)[i18n.locale.value], pluralRules);
     i18n.t = t;
     nuxtApp.vueApp.config.globalProperties.$t = t as typeof nuxtApp.vueApp.config.globalProperties.$t;
   },

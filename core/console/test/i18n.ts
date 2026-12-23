@@ -49,7 +49,7 @@ export const i18n = createI18n({
 // Its `t` is the one the app gives it (app/plugins/language.ts); vue-i18n's own is kept for the test that holds the one to the other.
 const said = i18n.global as unknown as { t: Parameters<typeof quickly>[0]; locale: { value: Language }; messages: { value: Record<Language, object> } };
 export const composed = said.t;
-said.t = quickly(composed, () => said.locale.value, () => toRaw(said.messages.value)[said.locale.value]);
+said.t = quickly(composed, () => said.locale.value, () => toRaw(said.messages.value)[said.locale.value], pluralRules);
 
 // `useI18n()` in a component with no messages of its own warns that it falls back to the global scope, in every build but production: what every
 // presenter does.
