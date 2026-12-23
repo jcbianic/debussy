@@ -58,7 +58,7 @@ test("413:C4 the first login opens the console under its name, and the printed l
   await page.waitForURL(`${hub.url}/`);
   await hydrated();
   assert.match(await page.locator("[data-test=director-who]").textContent(), /Jean/);
-  await page.locator("[data-test=curtain-hub]").waitFor();
+  await page.locator("[data-test=hub-resume]").waitFor();
   await page.keyboard.press("Escape");
   await page.locator("[data-test=curtain-hub]").waitFor({ state: "detached" });
   await page.locator("h1.page-title", { hasText: "Accueil" }).waitFor();

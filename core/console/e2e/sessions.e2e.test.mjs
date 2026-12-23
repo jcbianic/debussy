@@ -278,7 +278,7 @@ test("an invitation: the Director chooses their password at /welcome, and the co
   await visit.fill("[data-test=welcome-again]", "le mot de passe de bob");
   await visit.click("[data-test=welcome-give]");
   await visit.locator("[data-test=director-who]", { hasText: "Bob" }).waitFor();
-  await visit.locator("[data-test=curtain-hub]").waitFor();
+  await visit.locator("[data-test=hub-resume]").waitFor();
   await visit.keyboard.press("Escape");
   await visit.locator("[data-test=curtain-hub]").waitFor({ state: "detached" });
   await visit.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
@@ -633,7 +633,7 @@ test("the door gives way to the lake over the page asked for: the scene fades ov
     await door.waitForURL(/\/observability\/sessions$/);
     await door.locator("h1.page-title").waitFor();
     await door.locator("[data-test=director-door]").waitFor({ state: "detached", timeout: 5_000 });
-    await door.locator("[data-test=curtain-hub]").waitFor();
+    await door.locator("[data-test=hub-resume]").waitFor();
     await door.keyboard.press("Escape");
     await door.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
     const frames = await door.evaluate(() => window.__frames);
@@ -4337,7 +4337,7 @@ test("cold start: `/` without a session leads to the door, and the login brings 
     await door.locator("[data-test=curtain]").waitFor({ state: "detached" });
     await door.keyboard.press("g");
     await door.keyboard.press("l");
-    await door.locator("[data-test=curtain-hub]").waitFor();
+    await door.locator("[data-test=hub-resume]").waitFor();
     await door.keyboard.press("Escape");
     await door.locator("[data-test=curtain]").waitFor({ state: "detached" });
     await door.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
@@ -4366,7 +4366,7 @@ test("651 the door opens the lake over the page asked for, and nothing else does
       await door.fill("[data-test=director-login]", "jc");
       await door.fill("[data-test=director-password]", "un mot de passe");
       await door.click("[data-test=director-give]");
-      await lake.waitFor();
+      await door.locator("[data-test=hub-resume]").waitFor();
       await onCard();
       await focused("hub-resume");
     };
