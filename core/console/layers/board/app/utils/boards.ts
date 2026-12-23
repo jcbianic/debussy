@@ -124,6 +124,12 @@ export const canCreateBoardCard = (f: Pick<NewBoardCard, "title" | "brief">): bo
 export function toBoardCardRequest(board: string, card: NewBoardCard): Schemas["NewCard"] {
   const ask = askBody(card.ask);
   return { title: card.title.trim(), brief: card.brief.trim(), board, type: card.type, ...(ask ? { ask } : {}), ...(card.tuning ? { tuning: card.tuning } : {}) };
+const FAB_REACH = 88;   // what the button and its margins take of the foot (`--sk-fab-clear` and 12 px): a bar that ends above it leaves it free
+/** How far the floating button rises from the window's foot to stand above the bars docked there: the top of the highest one that crosses its column, 0 when none
+ * does. A bar that is not at the foot (scrolled away, or in the page's flow) lifts nothing. */
+export const boardFabLift = (fab: { left: number; right: number }, bars: readonly { left: number; right: number; top: number; bottom: number }[], height: number): number =>
+  Math.round(Math.max(0, ...bars.filter((b) => b.top < height && b.bottom > height - FAB_REACH && b.right > fab.left && b.left < fab.right).map((b) => height - b.top)));
+
 }
 
 export interface NewBoardType { id: string; label: string; brief: string; files: File[] }

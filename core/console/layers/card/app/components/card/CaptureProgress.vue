@@ -39,7 +39,7 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
 </script>
 
 <template>
-  <nav class="card-progress" :aria-label="t('card.captures.progress')" data-test="card-progress">
+  <nav class="card-progress" data-foot-bar :aria-label="t('card.captures.progress')" data-test="card-progress">
     <span v-if="!single" class="card-progress__nav">
       <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" :aria-label="t('card.captures.previous')" :disabled="pos <= 0" data-test="card-progress-prev" @click="emit('go', pos - 1)" />
       <span class="card-progress__pos num" data-test="card-progress-pos">{{ seen ? "✓" : t("card.captures.configAt", { at: pos + 1, of: rows.length }) }}</span>

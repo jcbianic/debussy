@@ -369,10 +369,6 @@ html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
 .splitband__fold[aria-expanded="false"] { background: color-mix(in oklab, var(--sk-band) 18%, transparent); border-color: var(--sk-band); }
 .splitband__progress { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .splitband__pill { padding: 1px 8px; border-radius: 99px; background: var(--sk-human); color: var(--sk-human-on); font: 700 11.5px var(--sk-font-ui); white-space: nowrap; }
-@media (width <= 720px) {
-  .columns[data-split] { grid-template-columns: repeat(var(--sk-cols, 1), minmax(84vw, 1fr)); scroll-snap-type: x mandatory; }
-  .columns[data-split] .columns__column { scroll-snap-align: start; }
-}
 
 .cardtile[data-meta] .cardtile__band { color: var(--sk-band); }
 .cardtile__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--sk-ink2); font-size: 12px; }
@@ -721,6 +717,19 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .columns__heads { position: sticky; top: var(--sk-head-bottom, var(--sk-bar-h)); z-index: 3; margin-top: 4px; overflow: hidden; background: var(--sk-ground); }
 .columns__track { display: grid; grid-template-columns: repeat(var(--sk-cols, 1), minmax(220px, 1fr)); gap: 14px; padding-bottom: 8px; will-change: transform; }
 .columns__headcell { min-width: 220px; padding: 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); }
+
+/* On a phone a screen holds one column: the columns snap, their tabs lead from one to the next, and a mother's band writes her whole title. */
+.columns__tabs { display: none; }
+@media (max-width: 640px) {
+  .columns__tabs { position: sticky; top: var(--sk-head-bottom, var(--sk-bar-h)); z-index: 4; display: flex; gap: 4px; margin-bottom: 8px; padding: 6px 0; overflow-x: auto; background: var(--sk-ground); scrollbar-width: none; }
+  .columns__tabs button { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+  .columns__tabs button[aria-current] { border-color: var(--sk-ink); color: var(--sk-ink); font-weight: 600; }
+  .columns, .columns__track { grid-template-columns: repeat(var(--sk-cols, 1), 100%); }
+  .columns { scroll-snap-type: x mandatory; }
+  .columns__column, .columns__start, .columns__headcell { min-width: 0; scroll-snap-align: start; }
+  .columns__heads { position: static; }
+  .splitband__title { flex-basis: 100%; white-space: normal; }
+}
 .columns__headcell .columns__head { flex-wrap: wrap; gap: 6px; }
 .columns__head-states { display: flex; flex-basis: 100%; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .columns__head-states li { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--sk-ink2); font: 600 12px/1.4 var(--sk-font-ui); }

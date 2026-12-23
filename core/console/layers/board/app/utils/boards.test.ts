@@ -194,6 +194,22 @@ test("a card is armed from an issue only on a board that has issue groups and a 
   assert.equal(boardArmPullOffered({ ...BOARD, types: [] }), false);
 });
 
+test("a board with no issue group and no repository of its own offers no arming in its column: it moves under « More actions », named by its source", () => {
+  const type = { id: "work", label: "Travail" } as BoardView["types"][number];
+  const inherited = { ...BOARD, issues: [], types: [type], repositories: BOARD.repositories.map((r) => ({ ...r, product: true })) };
+  assert.equal(boardArmPlace(inherited), "menu");
+  assert.deepEqual(["fr", "en"].map((l) => boardArmText(inherited, tongueOf(l as "fr" | "en"))), ["Armer depuis une PR", "Arm from a pull request"]);
+  assert.deepEqual(["fr", "en"].map((l) => boardArmText({ issues: [{} as BoardView["issues"][number]] }, tongueOf(l as "fr" | "en"))), ["Armer depuis une issue", "Arm from an issue"]);
+});
+
+test("the floating button rises above the highest bar docked at the window's foot under it, and above no other", () => {
+  const fab = { left: 314, right: 366 };
+  const bar = (top: number, bottom: number, left = 0, right = 390) => ({ left, right, top, bottom });
+  assert.equal(boardFabLift(fab, [], 844), 0);
+  assert.equal(boardFabLift(fab, [bar(804, 844), bar(690, 832)], 844), 154);
+  assert.equal(boardFabLift(fab, [bar(300, 400), bar(900, 940), bar(804, 844, 0, 300)], 844), 0);   // in the page's flow, below the window, beside the button
+});
+
 test("a board is deleted only once its name is typed exactly", () => {
   assert.equal(canRemoveBoard("Flux", { name: "Flux" }), true);
   for (const typed of ["", "flux", "Flux ", " Flux", "Flu"]) assert.equal(canRemoveBoard(typed, { name: "Flux" }), false, typed);

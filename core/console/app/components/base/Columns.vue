@@ -31,6 +31,11 @@ const birth = computed(() => props.columns.findIndex((c) => c.states.some((s) =>
 const track = ref<HTMLElement>();
 const grid = ref<HTMLElement>();
 const follow = () => { if (track.value && grid.value) track.value.style.transform = `translateX(${-grid.value.scrollLeft}px)`; };
+/** The column a phone shows (one a screen): it changes when the scroll reaches another, never at each scroll event. */
+const at = ref(0);
+const screen = () => { const g = grid.value; return g ? (g.scrollWidth + (parseFloat(getComputedStyle(g).columnGap) || 0)) / props.columns.length : 0; };
+const scrolled = () => { if (props.lanes) follow(); const w = screen(); if (w) at.value = Math.round(grid.value!.scrollLeft / w); };
+const go = (column: number) => { grid.value?.scrollTo({ left: column * screen(), behavior: "smooth" }); };
 watch(track, follow, { flush: "post" });   // a track born while the cells are already scrolled (the switch to lanes) starts at their offset
 /** The strays, those owed to the Director first (card 475). */
 const straysFirst = computed(() => [...props.strays.filter(isOwed), ...props.strays.filter((p) => !isOwed(p))]);
@@ -54,6 +59,7 @@ const turns = computed(() => quotaTurns(drawn.value));
 </script>
 
 <template>
+  <BaseColumnTabs v-if="columns.length > 1" :columns="columns" :at="at" @go="go" />
   <div v-if="lanes" class="columns__heads" data-test="board-heads">
     <div ref="track" class="columns__track" :style="{ '--sk-cols': columns.length }">
       <div v-for="col in columns" :key="col.id" class="columns__headcell" :data-test="`board-head-${col.id}`">
@@ -64,7 +70,7 @@ const turns = computed(() => quotaTurns(drawn.value));
       </div>
     </div>
   </div>
-  <div ref="grid" class="columns" :data-split="splits.length > 0 || undefined" :data-lanes="lanes ? '' : undefined" :style="{ '--sk-rows': bandRows + 1, '--sk-cols': columns.length }" data-test="board-columns" @scroll.passive="lanes && follow()">
+  <div ref="grid" class="columns" :data-split="splits.length > 0 || undefined" :data-lanes="lanes ? '' : undefined" :style="{ '--sk-rows': bandRows + 1, '--sk-cols': columns.length }" data-test="board-columns" @scroll.passive="scrolled">
     <BaseSplitBand v-for="b in bands" :key="b.split.parent" :split="b.split" :to="cardTo({ id: b.split.parent })" :tone="b.tone"
                    :style="{ '--sk-row': b.row + 1, '--sk-from': b.from + 1, '--sk-to': b.to + 1 }"
                    :folded="splitFolded(folds, b.split.parent)" @fold="emit('foldSplit', b.split.parent, !splitFolded(folds, b.split.parent))" />
