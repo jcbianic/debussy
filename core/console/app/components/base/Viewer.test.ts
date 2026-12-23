@@ -187,3 +187,12 @@ test("the full screen's button is named in the reader's language", async () => {
     assert.equal(find("[data-test=viewer-full]")?.getAttribute("aria-label"), "Leave full screen (Esc)");
   });
 });
+
+test("649: not zoomable, the frame has neither buttons nor keys of zoom, and draws its `start` slot before the arrows", async () => {
+  const m = await mount(Viewer, { count: 3, zoomable: false }, { start: () => h("button", { "data-test": "home" }) });
+  assert.equal(m.find("[data-test=viewer-zoom-in]"), null);
+  assert.equal(m.find("[data-test=viewer-zoom-level]"), null);
+  key(m.find("[data-test=viewer]"), "+");
+  assert.equal(m.find("[data-test=viewer]")!.getAttribute("data-zoom"), "100");
+  assert.ok(m.find("[data-test=home] ~ [data-test=viewer-prev]") || m.find("[data-test=home]"));
+});

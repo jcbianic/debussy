@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // A version's captures: keys, configs of the key chosen (the walk takes those of `choice`, and the one open), and two sides (side by side, swept, or the same key and config of two versions). Feedback goes to the card's buffer (`buffer`) in one click.
+// A version of two captures or more opens on its contact sheet (`CaptureSheet`); a tile opens it in large, Escape or « Planche » comes back where it was.
 // This only draws, and adds what waits in the buffer to the mark a proof carries without redoing « the last one counts ».
 import type { CardFeedbackItem, CardSeenZone, CardZoneEntry } from "../../utils/cardFeedback";
 import type { CardMark, CardProof, CardShelf, CardVersion, CardZone } from "../../utils/cards";
@@ -74,8 +75,11 @@ function grab(e: PointerEvent) {
 }
 function slide(e: PointerEvent) { if (dragging.value) place(e); }
 const seen = ref(false);
+const opened = ref(false);   // in large, asked for: a version of a single capture is in large with nothing to come back to
+const sheetable = computed(() => (current.value?.proofs.length ?? 0) >= 2);
+const sheet = computed(() => sheetable.value && !opened.value);
 /** The captures of the choice, plus the one open: set aside, it takes its place among them until it is left. */
-const walk = computed(() => steps.value.filter((s) => keptProofs.value.has(s.proof) || (!seen.value && s.proof === proof.value)));
+const walk = computed(() => steps.value.filter((s) => keptProofs.value.has(s.proof) || (!sheet.value && !seen.value && s.proof === proof.value)));
 const posOf = (p?: CardProof) => Math.max(0, walk.value.findIndex((s) => s.proof === p));
 const pos = computed(() => (seen.value ? walk.value.length : posOf(proof.value)));
 const aside = computed(() => !!proof.value && !keptProofs.value.has(proof.value));
@@ -89,6 +93,7 @@ function leave() {
 }
 /** A capture's address is its key and config, set aside or not: a position of the walk (`go`) is only for what is in it. */
 function open(at: At) {
+  if (sheet.value) enter();
   leave();
   seen.value = false;
   key.value = at.key;
@@ -100,6 +105,54 @@ function go(to: number) {
   leave();
   seen.value = true;
 }
+const viewer = ref<{ $el: HTMLElement } | null>(null);
+const frame = () => viewer.value?.$el;
+/** What scrolls under the frame: itself in full screen, else the page or its own scroller. */
+const box = (): Element | null => (full.value ? frame()! : cardScroller(frame()!) ?? document.scrollingElement);
+let top = 0;
+const last = ref<At | null>(null);
+/** From the sheet: its place is noted, the frame's top comes back to the screen and it takes the focus. */
+function enter() {
+  top = box()?.scrollTop ?? 0;
+  opened.value = true;
+  void nextTick(() => {
+    const el = frame();
+    if (!el) return;
+    if (el.getBoundingClientRect().top < 0) el.scrollIntoView?.({ block: "start" });
+    el.focus({ preventScroll: true });
+  });
+}
+/** Back to the sheet at the same place, the last capture seen ringed: the page moves only if its tile is out of the screen. */
+async function back() {
+  leave();
+  if (!seen.value && proof.value) last.value = { key: proof.value.key, config: proof.value.config };
+  else { const end = walk.value[walk.value.length - 1]; last.value = end ? { key: end.key.key, config: end.proof.config } : null; }
+  seen.value = false;
+  opened.value = false;
+  await nextTick();
+  const by = box();
+  if (by) by.scrollTop = top;
+  const tile = frame()?.querySelector<HTMLElement>("[data-test=capture-tile][aria-current=true]");
+  (tile ?? frame())?.focus({ preventScroll: true });
+  tile?.scrollIntoView?.({ block: "nearest" });
+}
+/** ← → on the sheet: the focus goes from tile to tile, from the last one seen. */
+function move(by: 1 | -1) {
+  const all = [...(frame()?.querySelectorAll<HTMLElement>("[data-test=capture-tile]") ?? [])];
+  const here = all.indexOf(document.activeElement as HTMLElement);
+  const to = all[here < 0 ? Math.max(0, all.findIndex((x) => x.getAttribute("aria-current") === "true")) : here + by];
+  to?.focus({ preventScroll: true });
+  to?.scrollIntoView?.({ block: "nearest" });
+}
+/** Escape comes back to the sheet, before the frame's own (registered first, hence before mount); a field, a panel or a menu keeps it. */
+function escape(e: KeyboardEvent) {
+  if (e.key !== "Escape" || e.defaultPrevented || sheet.value || !sheetable.value) return;
+  if ((e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
+  e.preventDefault();
+  void back();
+}
+onBeforeMount(() => document.addEventListener("keydown", escape));
+onBeforeUnmount(() => document.removeEventListener("keydown", escape));
 const step = (by: 1 | -1) => go(pos.value + by);
 /** The capture open stays open, set aside or not: the choice changes the walk around it. */
 function choose(next: CardConfigChoice) {
@@ -108,7 +161,7 @@ function choose(next: CardConfigChoice) {
 }
 /** Space plays or pauses the clips anywhere but in a field or on a button, which keep their own meaning. */
 function space(e: KeyboardEvent) {
-  if (e.key !== " " || !offer.value.clip || seen.value || (e.target as HTMLElement).closest("input, textarea, button, select, [contenteditable]")) return;
+  if (e.key !== " " || !offer.value.clip || sheet.value || seen.value || (e.target as HTMLElement).closest("input, textarea, button, select, [contenteditable]")) return;
   e.preventDefault();
   clips.toggle();
 }
@@ -116,6 +169,7 @@ onMounted(() => {
   const at = cardShotAt(globalThis.location?.hash ?? "");
   if (!at || !versions.value.some((v) => v.n === at.version)) return;
   version.value = at.version;
+  opened.value = true;
   key.value = at.key;
   config.value = at.config;
 });
@@ -176,13 +230,22 @@ const rows = computed<CardStepRow[]>(() => walk.value.map((x, i) => ({ pos: i, n
 // Conform, to adjust and unrated count the choice; what waits to be sent counts everything, as all of it leaves with the review.
 const tally = computed(() => ({ ...cardStepsTally(rows.value.filter((r) => !r.aside).map((r) => r.state)), pending: cardStepsTally(steps.value.map((s) => stateOf(s.proof))).pending }));
 const onShot = (s: CardCaptureStep, artifact: number) => s.proof.before?.id === artifact || s.proof.after?.id === artifact;
+/** A feedback waiting on a capture, a zone on either side included. */
+const waits = (s: CardCaptureStep) => props.pending.some((i) => i.type === props.shelf.type && i.version === current.value?.n && onShot(s, i.artifact));
+const tiles = computed(() => walk.value.map((s) => ({
+  key: s.key.key, config: s.proof.config, n: keys.value.indexOf(s.key) + 1, label: s.key.label, where: cardConfigText(s.proof.config, tongue.value),
+  before: kept(s.proof.before), after: kept(s.proof.after), mark: stateOf(s.proof).mark, waiting: waits(s),
+  said: stateOf(s.proof).note || [s.proof.before, s.proof.after].some((x) => x?.comments.some((c) => c.text)),
+  last: s.key.key === last.value?.key && s.proof.config === last.value.config,
+})));
+const absent = computed(() => split.value.absent.map((s) => ({ key: s.key.key, config: s.proof.config, n: keys.value.indexOf(s.key) + 1, label: s.key.label })));
 /** The captures set aside that carry a feedback waiting, a zone on either side included. */
-const noted = computed(() => split.value.aside.filter((s) => props.pending.some((i) => i.type === props.shelf.type && i.version === current.value?.n && onShot(s, i.artifact))).map((s) => ({ key: s.key.key, config: s.proof.config, where: whereOf(s.proof) })));
+const noted = computed(() => split.value.aside.filter(waits).map((s) => ({ key: s.key.key, config: s.proof.config, where: whereOf(s.proof) })));
 const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.comments ?? []).filter((c) => !c.zone).map((c) => ({ ...c, side: s.label }))));
 const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).map((c) => c.id)));   // the mark that counts is the last one in the journal's order: the others are replaced
 
 const hot = ref<number | null>(null);
-const zoneable = computed(() => !props.closed && shown.value !== "sweep" && !offer.value.clip && panes.value.some((p) => p.shot));
+const zoneable = computed(() => !props.closed && !sheet.value && shown.value !== "sweep" && !offer.value.clip && panes.value.some((p) => p.shot));
 const zoneOn = computed(() => zoning.value && zoneable.value);
 watch(zoneable, (on) => emit("zoneable", on), { immediate: true });
 const zoneKey = computed(() => (zoneable.value ? props.zoneKbds.join("+") : ""));
@@ -232,12 +295,24 @@ watch([zoneOn, shown, version, against, side], settleZone);
 </script>
 
 <template>
-  <BaseViewer v-model:full="full" v-model:zoom="zoom" class="card-captures" data-test="card-captures" :count="split.kept.length + 1" @step="step" @keydown="space" @jump="(by) => go(cardCaptureKeyJump(rows, pos, by))">
+  <BaseViewer
+    ref="viewer" v-model:full="full" v-model:zoom="zoom" class="card-captures" :data-sheet="sheet || undefined" data-test="card-captures" :zoomable="!sheet" :count="sheet ? 0 : split.kept.length + 1"
+    @step="(by) => (sheet ? move(by) : step(by))" @keydown="space" @jump="(by) => (sheet ? move(by) : go(cardCaptureKeyJump(rows, pos, by)))"
+  >
+    <template v-if="sheetable && !sheet" #start>
+      <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-layout-grid" :title="t('card.captures.sheetBack')" data-test="capture-back" @click="back">{{ t("card.captures.sheet") }}</UButton>
+    </template>
     <template #count>{{ seen ? t("card.captures.seen") : t("card.captures.at", { at: keyN, of: keys.length }) }}</template>
     <template #bar>
       <template v-if="current && keys.length">
+        <template v-if="sheet">
+          <h3 class="card-contact__title">{{ t("card.captures.sheet") }}</h3>
+          <span class="card-captures__why num">{{ t("card.captures.sheetCount", { n: rows.length }, rows.length) }}</span>
+        </template>
         <CardCaptureChoice :axes="split.axes" :kept="split.kept.length" :aside="split.aside.length" :noted="noted.length" :reference="split.reference" @choose="choose" />
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.versionLabel')" @update:model-value="version = Number($event)" />
+        <span v-if="sheet" class="card-contact__keys"><kbd>←</kbd> <kbd>→</kbd> {{ t("card.captures.sheetKeys") }} · <kbd>↵</kbd> {{ t("card.captures.sheetOpen") }}</span>
+        <template v-else>
         <BaseSegmented v-model="mode" :options="modes" :label="t('card.captures.mode')" />
         <UButton v-if="!closed" size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoneOn" :disabled="!zoneable" :title="zoneable ? t('card.zone.buttonTitle') : offer.clip ? t('card.zone.clipWhy') : shown === 'sweep' ? t('card.zone.buttonWhy') : t('card.captures.notDeposited')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <template v-if="zoneable"><kbd v-for="k in zoneKbds" :key="k">{{ k }}</kbd></template></UButton>
         <span v-if="offer.clip" class="card-captures__why" data-test="card-clip-why">{{ t("card.captures.sweepClipShort") }}</span>
@@ -248,108 +323,117 @@ watch([zoneOn, shown, version, against, side], settleZone);
           <BaseSegmented v-model="side" :options="sides" :label="t('card.captures.comparedSide')" />
         </template>
         <span v-if="mode === 'sweep' && !swept && !offer.clip" class="card-captures__why" data-test="card-sweep-why">{{ t("card.captures.sweepShort") }}</span>
+        </template>
       </template>
     </template>
 
     <BaseEmpty v-if="!current || !keys.length">{{ t("card.captures.none") }}</BaseEmpty>
     <template v-else>
       <p v-if="verdict" class="card-captures__verdict" :data-green="verdict.green || undefined" data-test="card-captures-verdict"><UIcon :name="verdict.green ? 'i-lucide-check' : 'i-lucide-x'" class="icon-s" /> {{ verdict.text }}</p>
-      <template v-if="!seen">
-      <div v-if="screen" class="card-captures__id" data-test="card-id">
-        <b class="card-captures__name" :title="`${keyN}. ${screen.label}`" data-test="card-id-name"><span class="num">{{ keyN }}.</span> {{ screen.label }}</b>
-        <span class="card-configs" role="group" :aria-label="t('card.captures.configs')">
-          <button
-            v-for="p in pills" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-mark="stateOf(p).mark ?? undefined" :data-pending="waiting(p).length || undefined" :data-aside="!keptProofs.has(p) || undefined"
-            :aria-label="configLabel(p)" :title="configLabel(p)" :data-test="`card-config-${ordered.indexOf(p)}`" @click="open(p)"
-          ><template v-for="(c, i) in cardConfigIcons(p.config)" :key="i"><UIcon v-if="'icon' in c" :name="c.icon" class="icon-s" /><span v-else class="card-config__text">{{ c.text }}</span></template><span v-if="!p.config" class="card-config__text">{{ cardConfigText(p.config, tongue) }}</span></button>
-        </span>
-        <span v-if="rest.length" class="card-config-more" data-test="card-config-more">
-          <UPopover v-model:open="moreOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
-            <button type="button" class="card-config card-config--more" :aria-expanded="moreOpen" :aria-label="t('card.captures.otherConfigs', { n: rest.length })" :title="t('card.captures.otherConfigs', { n: rest.length })" data-test="card-config-more-button">+{{ rest.length }}</button>
-            <template #content>
-              <div class="card-config-menu" role="menu">
-                <p class="card-config-menu__why">{{ t("card.captures.otherConfigsWhy") }}</p>
-                <button v-for="p in rest" :key="p.config" type="button" role="menuitem" class="card-config-menu__item" :data-mark="stateOf(p).mark ?? undefined" data-test="card-config-rest" @click="moreOpen = false; open(p)">
-                  <template v-for="(c, i) in cardConfigIcons(p.config)" :key="i"><UIcon v-if="'icon' in c" :name="c.icon" class="icon-s" /><span v-else class="card-config__text">{{ c.text }}</span></template>
-                  {{ cardConfigText(p.config, tongue) }}<span class="card-config-menu__state">{{ cardStepSaid(stateOf(p), tongue) }}</span>
-                </button>
-              </div>
-            </template>
-          </UPopover>
-        </span>
-        <span v-if="aside" class="card-thread__pending" data-test="card-aside">{{ t("card.captures.asideMark") }}</span>
-        <span v-if="screen.expect" class="card-captures__expect" data-test="card-expect">
-          <button type="button" class="card-captures__expect-btn" :aria-expanded="expectOpen" :title="`${t('card.captures.expect')} : ${screen.expect}`" data-test="card-expect-toggle" @click="expectOpen = !expectOpen"><UIcon name="i-lucide-eye" class="icon-s" /><span class="card-captures__expect-text"><b>{{ t("card.captures.expect") }}</b> : {{ screen.expect }}</span></button>
-          <p v-if="expectOpen" class="card-captures__expect-full" data-test="card-expect-full">{{ screen.expect }}</p>
-        </span>
-      </div>
-
-      <div v-if="proof" class="card-shots" :data-mode="shown" data-test="card-shots">
-        <figure v-for="s in panes" :key="s.id" class="card-shot" :data-side="s.tone" :data-missing="!s.shot || undefined" :data-test="`card-shot-${s.id}`">
-          <figcaption class="card-shot__band" :data-test="`card-band-${s.id}`">
-            <b>{{ s.label }}</b>
-            <template v-if="s.shot">
-              <code>{{ s.shot.ref }}</code>
-              <span class="card-shot__origin" data-test="card-origin">
-                <CardArtifactRecipe v-if="s.shot.recipe" :recipe-label="s.shot.recipe_label" :job="s.shot.job" :commit="s.shot.commit" />
-                <template v-else>{{ t("card.captures.byHand") }}</template>
-              </span>
-            </template>
-            <span v-else>{{ t("card.captures.missing") }}</span>
-          </figcaption>
-          <div v-if="shown === 'side' || shown === 'commits'" class="card-shot__stage">
-            <div v-if="s.shot" class="card-shot__frame">
-              <CardShotMedia :src="cardArtifactUrl(card, s.shot.id)" :name="s.shot.name" :alt="alt(s.label)" @player="players[s.id] = $event" @toggle="clips.toggle()" />
-              <span v-if="clips.ended.value[clipIndex(s.id)] != null" class="card-shot__ended" data-test="card-clip-ended">{{ t("card.captures.clipEnded", { at: cardVideoAt(clips.ended.value[clipIndex(s.id)]!) }) }}</span>
-              <CardCaptureZones
-                v-if="!offer.clip"
-                :side="s.shot.side === 'before' ? 'before' : 'after'" :active="zoneOn" :zones="zonesOn(s.shot.id)" :draft="draftOf(s.shot.id)" :hot="hot" :empty="emptyHit" :flash="flash"
-                @trace="(zone) => trace(s, zone)" @open="reopen" @hot="hot = $event" @update:text="zd.write" @commit="commitZone" @cancel="dropZone" @drop="dropZone"
-              />
-            </div>
-            <BaseEmpty v-else>{{ t("card.captures.notDeposited") }}</BaseEmpty>
-          </div>
-        </figure>
-        <div v-if="shown === 'sweep'" class="card-shot__stage card-sweep" data-test="card-sweep">
-          <div
-            class="card-sweep__frame" :style="{ '--sk-sweep': `${sweep}%` }" data-test="card-sweep-frame"
-            @pointerdown="grab" @pointermove="slide" @pointerup="dragging = false" @pointercancel="dragging = false" @click="place"
-          >
-            <img v-for="s in panes" :key="s.id" :data-side="s.tone" :src="cardArtifactUrl(card, s.shot!.id)" :alt="alt(s.label)" draggable="false">
-            <span class="card-sweep__line"><span class="card-sweep__grip" aria-hidden="true" data-test="card-sweep-grip"><UIcon name="i-lucide-chevrons-left-right" /></span></span>
-            <input v-model.number="sweep" type="range" min="0" max="100" step="2" class="sr-only" :aria-label="t('card.captures.curtain')" :aria-valuetext="t('card.captures.curtainAt', { n: sweep })" data-test="card-sweep-range">
-          </div>
-        </div>
-      </div>
-
-      <CardClipBar v-if="proof && offer.clip && shown !== 'sweep'" :playing="clips.playing.value" :at="clips.at.value" :length="clips.length.value" :linked="panes.filter((p) => p.shot).length > 1" @toggle="clips.toggle()" @seek="clips.seek" />
-
-      <section v-if="proof" class="card-feedback" data-test="card-feedback">
-        <p v-if="proof.mark" class="card-feedback__done" :data-mark="proof.mark" data-test="card-marked"><UIcon :name="MARKS[proof.mark].icon" /> {{ markHere(proof.mark) }}</p>
-        <blockquote v-if="sent.length" class="card-comments" data-test="card-comments">
-          <p v-for="c in sent" :key="c.id" class="card-line__note" :data-superseded="(c.mark && c.id !== lastMark) || undefined" :title="c.mark && c.id !== lastMark ? t('card.captures.replaced') : undefined"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — <span v-if="c.mark" class="card-line__mark" :data-mark="c.mark"><UIcon :name="MARKS[c.mark].icon" class="icon-s" /> {{ markWord(c.mark) }}</span>{{ c.mark && c.text ? " · " : "" }}{{ c.text }}</p>
-        </blockquote>
-        <p v-if="waitingHere.length" class="card-feedback__waiting" data-test="card-waiting"><span class="card-thread__pending">{{ t("card.review.pending") }}</span> {{ waitingHere.map((i) => (i.mark ? wordOf(i.mark, i.text) : i.text)).join(" ; ") }}</p>
-        <template v-if="!closed">
-        <BaseComposer surface="capture" :about="`card:${card}`" :model-value="draft.text" :files="draft.files ?? []" mode="form" :placeholder="t('card.captures.note')" data-test="card-note" @update:model-value="patch({ text: $event })" @update:files="patch({ files: $event ?? [] })" @submit="buffer()" />
-        <div class="card-feedback__acts" role="group" :aria-label="t('card.captures.acts')" data-test="card-acts">
-          <UButton size="sm" color="success" variant="outline" icon="i-lucide-thumbs-up" data-mark="conform" :label="t('card.captures.conform')" :disabled="!target(proof)" data-test="card-mark-conform" @click="buffer('conform')" />
-          <UButton size="sm" color="warning" variant="outline" icon="i-lucide-thumbs-down" data-mark="adjust" :label="t('card.captures.adjust')" :disabled="!target(proof)" data-test="card-mark-adjust" @click="buffer('adjust')" />
-          <UButton v-if="writable" size="sm" color="neutral" variant="outline" :label="t('card.captures.buffer')"  data-test="card-buffer-add" @click="buffer()" />
-        </div>
-        <p class="card-feedback__then" data-test="card-then">{{ t("card.captures.then") }}</p>
-        </template>
-        <CardCaptureZoneList v-if="!closed || listed.length" :zones="listed" :zone-key="zoneKey || undefined" :hot="hot" :src="src" @show="showEntry" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
-      </section>
+      <template v-if="sheet">
+        <CardCaptureSheet :card="card" :tiles="tiles" :absent="absent" @open="open" @all="choose(cardConfigAll(split.axes))" />
+        <CardCaptureProgress v-if="!closed" sheet :rows="rows" :pos="0" :tally="tally" :aside="split.aside.length">
+          <template #finish><CardFeedbackRegion :card="String(card)" always /></template>
+        </CardCaptureProgress>
       </template>
-      <CardCaptureSeen v-else :rows="rows" :tally="tally" :zones="pending.filter((i) => i.zone).length" :items="seenZones" :aside="split.aside.length" :noted="noted" @go="go" @zone="showSeen" @open="open" @all="choose(cardConfigAll(split.axes))">
-        <template #send><CardFeedbackRegion :card="String(card)" shape="seen" /></template>
-      </CardCaptureSeen>
-      <p v-if="just" class="card-captures__just" role="status" data-test="card-just">{{ t("card.captures.added", just) }} <button v-if="just.moved" type="button" class="card-captures__back" data-test="card-back" @click="open(just.back)">{{ t("card.captures.back") }}</button></p>
-      <p v-if="zoned" class="card-captures__just" role="status" data-test="card-zone-status">{{ t("card.zone.added", { n: zoned }) }}</p>
-      <CardCaptureProgress :rows="rows" :pos="pos" :tally="tally" :aside="split.aside.length" :closed="closed" @go="go">
-        <template v-if="!closed" #finish><CardFeedbackRegion :card="String(card)" always /></template>
-      </CardCaptureProgress>
+      <template v-else>
+        <template v-if="!seen">
+        <div v-if="screen" class="card-captures__id" data-test="card-id">
+          <b class="card-captures__name" :title="`${keyN}. ${screen.label}`" data-test="card-id-name"><span class="num">{{ keyN }}.</span> {{ screen.label }}</b>
+          <span class="card-configs" role="group" :aria-label="t('card.captures.configs')">
+            <button
+              v-for="p in pills" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-mark="stateOf(p).mark ?? undefined" :data-pending="waiting(p).length || undefined" :data-aside="!keptProofs.has(p) || undefined"
+              :aria-label="configLabel(p)" :title="configLabel(p)" :data-test="`card-config-${ordered.indexOf(p)}`" @click="open(p)"
+            ><template v-for="(c, i) in cardConfigIcons(p.config)" :key="i"><UIcon v-if="'icon' in c" :name="c.icon" class="icon-s" /><span v-else class="card-config__text">{{ c.text }}</span></template><span v-if="!p.config" class="card-config__text">{{ cardConfigText(p.config, tongue) }}</span></button>
+          </span>
+          <span v-if="rest.length" class="card-config-more" data-test="card-config-more">
+            <UPopover v-model:open="moreOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
+              <button type="button" class="card-config card-config--more" :aria-expanded="moreOpen" :aria-label="t('card.captures.otherConfigs', { n: rest.length })" :title="t('card.captures.otherConfigs', { n: rest.length })" data-test="card-config-more-button">+{{ rest.length }}</button>
+              <template #content>
+                <div class="card-config-menu" role="menu">
+                  <p class="card-config-menu__why">{{ t("card.captures.otherConfigsWhy") }}</p>
+                  <button v-for="p in rest" :key="p.config" type="button" role="menuitem" class="card-config-menu__item" :data-mark="stateOf(p).mark ?? undefined" data-test="card-config-rest" @click="moreOpen = false; open(p)">
+                    <template v-for="(c, i) in cardConfigIcons(p.config)" :key="i"><UIcon v-if="'icon' in c" :name="c.icon" class="icon-s" /><span v-else class="card-config__text">{{ c.text }}</span></template>
+                    {{ cardConfigText(p.config, tongue) }}<span class="card-config-menu__state">{{ cardStepSaid(stateOf(p), tongue) }}</span>
+                  </button>
+                </div>
+              </template>
+            </UPopover>
+          </span>
+          <span v-if="aside" class="card-thread__pending" data-test="card-aside">{{ t("card.captures.asideMark") }}</span>
+          <span v-if="screen.expect" class="card-captures__expect" data-test="card-expect">
+            <button type="button" class="card-captures__expect-btn" :aria-expanded="expectOpen" :title="`${t('card.captures.expect')} : ${screen.expect}`" data-test="card-expect-toggle" @click="expectOpen = !expectOpen"><UIcon name="i-lucide-eye" class="icon-s" /><span class="card-captures__expect-text"><b>{{ t("card.captures.expect") }}</b> : {{ screen.expect }}</span></button>
+            <p v-if="expectOpen" class="card-captures__expect-full" data-test="card-expect-full">{{ screen.expect }}</p>
+          </span>
+        </div>
+
+        <div v-if="proof" class="card-shots" :data-mode="shown" data-test="card-shots">
+          <figure v-for="s in panes" :key="s.id" class="card-shot" :data-side="s.tone" :data-missing="!s.shot || undefined" :data-test="`card-shot-${s.id}`">
+            <figcaption class="card-shot__band" :data-test="`card-band-${s.id}`">
+              <b>{{ s.label }}</b>
+              <template v-if="s.shot">
+                <code>{{ s.shot.ref }}</code>
+                <span class="card-shot__origin" data-test="card-origin">
+                  <CardArtifactRecipe v-if="s.shot.recipe" :recipe-label="s.shot.recipe_label" :job="s.shot.job" :commit="s.shot.commit" />
+                  <template v-else>{{ t("card.captures.byHand") }}</template>
+                </span>
+              </template>
+              <span v-else>{{ t("card.captures.missing") }}</span>
+            </figcaption>
+            <div v-if="shown === 'side' || shown === 'commits'" class="card-shot__stage">
+              <div v-if="s.shot" class="card-shot__frame">
+                <CardShotMedia :src="cardArtifactUrl(card, s.shot.id)" :name="s.shot.name" :alt="alt(s.label)" @player="players[s.id] = $event" @toggle="clips.toggle()" />
+                <span v-if="clips.ended.value[clipIndex(s.id)] != null" class="card-shot__ended" data-test="card-clip-ended">{{ t("card.captures.clipEnded", { at: cardVideoAt(clips.ended.value[clipIndex(s.id)]!) }) }}</span>
+                <CardCaptureZones
+                  v-if="!offer.clip"
+                  :side="s.shot.side === 'before' ? 'before' : 'after'" :active="zoneOn" :zones="zonesOn(s.shot.id)" :draft="draftOf(s.shot.id)" :hot="hot" :empty="emptyHit" :flash="flash"
+                  @trace="(zone) => trace(s, zone)" @open="reopen" @hot="hot = $event" @update:text="zd.write" @commit="commitZone" @cancel="dropZone" @drop="dropZone"
+                />
+              </div>
+              <BaseEmpty v-else>{{ t("card.captures.notDeposited") }}</BaseEmpty>
+            </div>
+          </figure>
+          <div v-if="shown === 'sweep'" class="card-shot__stage card-sweep" data-test="card-sweep">
+            <div
+              class="card-sweep__frame" :style="{ '--sk-sweep': `${sweep}%` }" data-test="card-sweep-frame"
+              @pointerdown="grab" @pointermove="slide" @pointerup="dragging = false" @pointercancel="dragging = false" @click="place"
+            >
+              <img v-for="s in panes" :key="s.id" :data-side="s.tone" :src="cardArtifactUrl(card, s.shot!.id)" :alt="alt(s.label)" draggable="false">
+              <span class="card-sweep__line"><span class="card-sweep__grip" aria-hidden="true" data-test="card-sweep-grip"><UIcon name="i-lucide-chevrons-left-right" /></span></span>
+              <input v-model.number="sweep" type="range" min="0" max="100" step="2" class="sr-only" :aria-label="t('card.captures.curtain')" :aria-valuetext="t('card.captures.curtainAt', { n: sweep })" data-test="card-sweep-range">
+            </div>
+          </div>
+        </div>
+
+        <CardClipBar v-if="proof && offer.clip && shown !== 'sweep'" :playing="clips.playing.value" :at="clips.at.value" :length="clips.length.value" :linked="panes.filter((p) => p.shot).length > 1" @toggle="clips.toggle()" @seek="clips.seek" />
+
+        <section v-if="proof" class="card-feedback" data-test="card-feedback">
+          <p v-if="proof.mark" class="card-feedback__done" :data-mark="proof.mark" data-test="card-marked"><UIcon :name="MARKS[proof.mark].icon" /> {{ markHere(proof.mark) }}</p>
+          <blockquote v-if="sent.length" class="card-comments" data-test="card-comments">
+            <p v-for="c in sent" :key="c.id" class="card-line__note" :data-superseded="(c.mark && c.id !== lastMark) || undefined" :title="c.mark && c.id !== lastMark ? t('card.captures.replaced') : undefined"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — <span v-if="c.mark" class="card-line__mark" :data-mark="c.mark"><UIcon :name="MARKS[c.mark].icon" class="icon-s" /> {{ markWord(c.mark) }}</span>{{ c.mark && c.text ? " · " : "" }}{{ c.text }}</p>
+          </blockquote>
+          <p v-if="waitingHere.length" class="card-feedback__waiting" data-test="card-waiting"><span class="card-thread__pending">{{ t("card.review.pending") }}</span> {{ waitingHere.map((i) => (i.mark ? wordOf(i.mark, i.text) : i.text)).join(" ; ") }}</p>
+          <template v-if="!closed">
+          <BaseComposer surface="capture" :about="`card:${card}`" :model-value="draft.text" :files="draft.files ?? []" mode="form" :placeholder="t('card.captures.note')" data-test="card-note" @update:model-value="patch({ text: $event })" @update:files="patch({ files: $event ?? [] })" @submit="buffer()" />
+          <div class="card-feedback__acts" role="group" :aria-label="t('card.captures.acts')" data-test="card-acts">
+            <UButton size="sm" color="success" variant="outline" icon="i-lucide-thumbs-up" data-mark="conform" :label="t('card.captures.conform')" :disabled="!target(proof)" data-test="card-mark-conform" @click="buffer('conform')" />
+            <UButton size="sm" color="warning" variant="outline" icon="i-lucide-thumbs-down" data-mark="adjust" :label="t('card.captures.adjust')" :disabled="!target(proof)" data-test="card-mark-adjust" @click="buffer('adjust')" />
+            <UButton v-if="writable" size="sm" color="neutral" variant="outline" :label="t('card.captures.buffer')"  data-test="card-buffer-add" @click="buffer()" />
+          </div>
+          <p class="card-feedback__then" data-test="card-then">{{ t("card.captures.then") }}</p>
+          </template>
+          <CardCaptureZoneList v-if="!closed || listed.length" :zones="listed" :zone-key="zoneKey || undefined" :hot="hot" :src="src" @show="showEntry" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
+        </section>
+        </template>
+        <CardCaptureSeen v-else :rows="rows" :tally="tally" :zones="pending.filter((i) => i.zone).length" :items="seenZones" :aside="split.aside.length" :noted="noted" @go="go" @zone="showSeen" @open="open" @all="choose(cardConfigAll(split.axes))">
+          <template #send><CardFeedbackRegion :card="String(card)" shape="seen" /></template>
+        </CardCaptureSeen>
+        <p v-if="just" class="card-captures__just" role="status" data-test="card-just">{{ t("card.captures.added", just) }} <button v-if="just.moved" type="button" class="card-captures__back" data-test="card-back" @click="open(just.back)">{{ t("card.captures.back") }}</button></p>
+        <p v-if="zoned" class="card-captures__just" role="status" data-test="card-zone-status">{{ t("card.zone.added", { n: zoned }) }}</p>
+        <CardCaptureProgress :rows="rows" :pos="pos" :tally="tally" :aside="split.aside.length" :closed="closed" @go="go">
+          <template v-if="!closed" #finish><CardFeedbackRegion :card="String(card)" always /></template>
+        </CardCaptureProgress>
+      </template>
     </template>
   </BaseViewer>
 </template>

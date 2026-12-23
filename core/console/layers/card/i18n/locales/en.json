@@ -947,6 +947,15 @@
       "files": "{n} file | {n} files"
     },
     "captures": {
+      "sheet": "Sheet",
+      "sheetBack": "Back to the sheet (Esc)",
+      "sheetCount": "{n} capture | {n} captures",
+      "sheetKeys": "choose",
+      "sheetOpen": "open",
+      "sheetAbsent": "{n} screen not in this choice: | {n} screens not in this choice:",
+      "sheetEmpty": "No capture in this choice.",
+      "sheetVideo": "video",
+      "sheetSideMissing": "{side} missing",
       "byHand": "deposited by hand",
       "before": "Before",
       "after": "After",

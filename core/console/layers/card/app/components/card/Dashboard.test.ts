@@ -151,6 +151,8 @@ test("a captures type's tab draws its captures, not its files, and feedback on o
   const { find, emitted } = await mount(Dashboard, props({ tab: "screens", detail: detail({ groups: [{ label: "", types: [CAPTURES] }] }) }));
   assert.ok(find("[data-test=card-captures]"));
   assert.equal(find("[data-test=card-versions]"), null);
+  (find("[data-test=capture-tile]") as HTMLButtonElement).click();
+  await Promise.resolve();
   const note = find("[data-test=card-note]") as HTMLTextAreaElement;
   note.value = "Trop sombre.";
   note.dispatchEvent(new Event("input"));

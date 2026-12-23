@@ -8,8 +8,17 @@ import { cardCaptureKeys, cardCaptureSteps, cardConfigAll, cardConfigSplit } fro
 import Captures from "./Captures.vue";
 
 const props = { shelf: CAPTURES, card: 16 };
-/** The viewer with every config in the walk; a test of the choice itself mounts without one, as the card's page does. */
-const large = (p: { shelf: CardShelf } & Record<string, unknown>) => mount(Captures, { choice: cardConfigAll(cardConfigSplit(cardCaptureSteps(cardCaptureKeys(p.shelf.versions.flatMap((v) => v.proofs))), {}).axes), ...p });
+/** Mounted with the choice as given (the reference's without one, as the card's page opens), then in large. */
+const usual = async (p: { shelf: CardShelf } & Record<string, unknown>) => {
+  const m = await mount(Captures, p);
+  const tile = m.find("[data-test=capture-tile]");
+  if (tile) { click(tile); await Promise.resolve(); }
+  return m;
+};
+/** As `usual`, with every config in the walk; a test of the choice itself takes `usual`. */
+const large = (p: { shelf: CardShelf } & Record<string, unknown>) => usual({ choice: all(p.shelf), ...p });
+/** Every config of a shelf, as a choice. */
+const all = (shelf: CardShelf) => cardConfigAll(cardConfigSplit(cardCaptureSteps(cardCaptureKeys(shelf.versions.flatMap((v) => v.proofs))), {}).axes);
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
 
 test("the first key is open with what to expect, its configs, its two sides under their refs, and what is paired", async () => {
@@ -204,10 +213,12 @@ test("the frame leaves the focus where it was on opening (the line of the frieze
   const before = document.createElement("button");
   document.body.append(before);
   before.focus();
-  const { find } = await large(props);
+  const { find } = await mount(Captures, { ...props, choice: all(CAPTURES) });
   assert.ok(document.activeElement === before, "the focus stays on the line clicked");
   assert.ok(document.activeElement !== find("[data-test=card-captures]"));
   before.remove();
+  click(find("[data-test=capture-tile]"));
+  await Promise.resolve();
   assert.equal(find("[data-test=viewer-count]")!.textContent, "capture 1 sur 2", "the key, among the keys");
   click(find("[data-test=viewer-next]"));
   await Promise.resolve();
@@ -595,7 +606,7 @@ test("649:C6 +n lists only the configs set aside on this screen, each with its s
   const shelf = structuredClone(CAPTURES);
   const board = shelf.versions[0]!.proofs.filter((p) => p.key === "board");
   shelf.versions[0]!.proofs.splice(2, 0, { ...board[1]!, config: "device=tablet,theme=dark", mark: "conform" as const });
-  const { find, findAll } = await mount(Captures, { ...props, shelf });
+  const { find, findAll } = await usual({ ...props, shelf });
   const bar = () => findAll("[data-test=card-id] .card-config:not([data-test=card-config-more-button])");
   assert.equal(bar().length, 1);
   assert.equal(find("[data-test=card-config-more-button]")!.textContent!.trim(), "+2");
@@ -992,7 +1003,7 @@ test("542:C2 the Zone button draws a key only when the console gives one and Zon
 
 test("542 zoneable follows the sweep", async () => {
   const m = await large(props);
-  assert.deepEqual(m.emitted.zoneable, [[true]]);
+  assert.deepEqual(m.emitted.zoneable?.at(-1), [true], "off on the sheet, on in large");
   click(button(m.findAll, "Balayage"));
   await Promise.resolve();
   assert.deepEqual(m.emitted.zoneable?.at(-1), [false]);
@@ -1009,13 +1020,15 @@ test("a version that has its verdict says it at its head, by whom and when, in b
 });
 
 test("on a card that is over the captures are read: no mark, no field, no zone, no tally of what is left to say (UX 45)", async () => {
-  const { find } = await mount(Captures, { ...judged(true), closed: true });
+  const sheet = await mount(Captures, { ...judged(true), closed: true });
+  for (const t of ["card-progress", "review-finish", "card-tally"]) assert.equal(sheet.find(`[data-test=${t}]`), null, `${t} on the sheet`);
+  const { find } = await large({ ...judged(true), closed: true });
   for (const t of ["card-acts", "card-note", "card-zone", "card-tally", "review-finish"]) assert.equal(find(`[data-test=${t}]`), null, t);
   assert.ok(find("[data-test=card-progress-next]"), "one still walks them");
 });
 
 test("649:C2 a value checked changes together the position, the segments and the count", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await usual(props);
   const tally = () => find("[data-test=card-tally]")!.textContent!.replace(/\s+/g, " ");
   assert.equal(find("[data-test=card-progress-pos]")!.textContent, "config 1 sur 2");
   assert.equal(find("[data-test=viewer-count]")!.textContent, "capture 1 sur 2");
@@ -1036,7 +1049,7 @@ test("649:C5 a mark and a zone on a config set aside are counted on the button, 
     { artifact: 23, type: "screens", version: 1, text: "", mark: "adjust" as const },
     { artifact: 23, type: "screens", version: 1, quote: "Le board · desktop · light", side: "after" as const, text: "Ici.", zone: { x: 0.4, y: 0.4, w: 0.2, h: 0.2 } },
   ];
-  const { find, findAll } = await mount(Captures, { ...props, pending });
+  const { find, findAll } = await usual({ ...props, pending });
   assert.match(find("[data-test=capture-choice]")!.textContent!, /1 écartée, 1 avec avis/);
   assert.match(find("[data-test=card-tally]")!.textContent!, /1 en attente d'envoi/);
   click(find("[data-test=card-seg-end]"));
@@ -1080,4 +1093,84 @@ test("649 « Revenir » reopens the config left, even one set aside", async () =
   await Promise.resolve();
   assert.equal(find("[data-test=card-aside]")!.textContent, "Écartée");
   unmount();
+});
+
+const key = (el: Element | null, k: string) => el!.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const tiles = (findAll: (s: string) => Element[]) => findAll("[data-test=capture-tile]");
+
+test("649:C8 two captures or more open on the sheet, a single one in large", async () => {
+  const many = await mount(Captures, props);
+  assert.ok(many.find("[data-test=capture-sheet]"));
+  assert.equal(many.find("[data-test=card-shots]"), null);
+  assert.equal(many.find("[data-test=viewer-next]"), null);
+  assert.equal(many.find("[data-test=viewer-zoom-in]"), null, "no zoom on the sheet");
+  assert.equal(many.find("[data-test=card-zone]"), null);
+  const one = await mount(Captures, { ...props, shelf: { ...CAPTURES, versions: [{ ...CAPTURES.versions[0]!, proofs: [CAPTURES.versions[0]!.proofs[0]!] }] } });
+  assert.equal(one.find("[data-test=capture-sheet]"), null);
+  assert.ok(one.find("[data-test=card-shots]"));
+  assert.equal(one.find("[data-test=capture-back]"), null);
+});
+
+test("649:C9 a tile opens in large; Escape or « Planche » comes back, the last one seen ringed and focused", async () => {
+  const { find, findAll } = await mount(Captures, props);
+  click(tiles(findAll)[1]!);
+  await flush();
+  assert.ok(find("[data-test=card-shots]"));
+  assert.equal(find("[data-test=capture-sheet]"), null);
+  key(find("[data-test=card-captures]"), "Escape");
+  await flush();
+  assert.ok(find("[data-test=capture-sheet]"));
+  assert.equal(tiles(findAll)[1]!.getAttribute("aria-current"), "true");
+  assert.equal(document.activeElement, tiles(findAll)[1]);
+  click(tiles(findAll)[0]!);
+  await flush();
+  click(find("[data-test=capture-back]"));
+  await flush();
+  assert.equal(tiles(findAll)[0]!.getAttribute("aria-current"), "true");
+});
+
+test("649:C9 Escape leaves a field and the choice alone, then the large view, then the full screen", async () => {
+  const { find, findAll } = await mount(Captures, props);
+  click(tiles(findAll)[0]!);
+  await flush();
+  key(find("textarea"), "Escape");
+  await flush();
+  assert.ok(find("[data-test=card-shots]"), "a field keeps its Escape");
+  click(find("[data-test=viewer-full]"));
+  key(find("[data-test=card-captures]"), "Escape");
+  await flush();
+  assert.ok(find("[data-test=capture-sheet]"));
+  assert.ok(find("[data-test=card-captures][data-full]"));
+  key(find("[data-test=card-captures]"), "Escape");
+  await flush();
+  assert.equal(find("[data-test=card-captures][data-full]"), null);
+});
+
+test("on the sheet ← → move the focus from tile to tile, the sheet stays", async () => {
+  const { find, findAll } = await mount(Captures, props);
+  key(find("[data-test=card-captures]"), "ArrowRight");
+  assert.equal(document.activeElement, tiles(findAll)[0]);
+  key(tiles(findAll)[0]!, "ArrowRight");
+  assert.equal(document.activeElement, tiles(findAll)[1]);
+  key(tiles(findAll)[1]!, "ArrowLeft");
+  assert.equal(document.activeElement, tiles(findAll)[0]);
+  assert.ok(find("[data-test=capture-sheet]"));
+});
+
+test("the sheet keeps the count and the send, not the walk's navigation", async () => {
+  const { find } = await mount(Captures, props);
+  assert.ok(find("[data-test=card-tally]"));
+  assert.ok(find("[data-test=review-finish]"));
+  assert.equal(find("[data-test=card-progress-pos]"), null);
+  assert.equal(find("[data-test=card-seg-0]"), null);
+});
+
+test("649:C11 a choice with no capture shows the empty sheet, and « Tout montrer » brings them back", async () => {
+  const board = { ...CAPTURES.versions[0]!, proofs: CAPTURES.versions[0]!.proofs.filter((p) => p.key === "board") };
+  const { find, emitted } = await mount(Captures, { ...props, shelf: { ...CAPTURES, versions: [board] }, choice: { device: ["mobile"], theme: ["light"] } });
+  assert.match(find("[data-test=capture-sheet]")!.textContent!, /Aucune capture dans ce choix/);
+  click(find("[data-test=capture-sheet-all]"));
+  await flush();
+  assert.ok(emitted["update:choice"]);
 });

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// Docked at the foot of the viewer (`--sk-docked`, opaque). `pos` equal to `rows.length` is « Tout vu » (« Choix vu » when the choice sets `aside` some); a row set aside has no place and no segment., where the send button goes. Presenter: asks to go to a step (`go`) and to send (`send`).
+// Docked at the foot of the viewer (`--sk-docked`, opaque). `pos` equal to `rows.length` is « Tout vu » (« Choix vu » when the choice sets `aside` some); a row set aside has no place and no segment., where the send button goes. On the contact sheet (`sheet`) it keeps the count and the send, no navigation nor segments. Presenter: asks to go to a step (`go`) and to send (`send`).
 import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const tongue = useTongue();
-const props = defineProps<{ rows: readonly CardStepRow[]; pos: number; tally: { conform: number; adjust: number; none: number; pending: number }; aside: number; closed?: boolean }>();
+const props = defineProps<{ rows: readonly CardStepRow[]; pos: number; tally: { conform: number; adjust: number; none: number; pending: number }; aside: number; closed?: boolean; sheet?: boolean }>();
 const emit = defineEmits<{ go: [pos: number] }>();
 const seen = computed(() => props.pos >= props.rows.length);
 const single = computed(() => props.rows.length === 1 && !seen.value && !props.aside);   // one capture has no way to go: its foot is what ends the review, alone
@@ -42,7 +42,8 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
 </script>
 
 <template>
-  <nav class="card-progress" data-foot-bar :aria-label="t('card.captures.progress')" data-test="card-progress">
+  <nav class="card-progress" data-foot-bar :data-sheet="sheet || undefined" :aria-label="t('card.captures.progress')" data-test="card-progress">
+    <template v-if="!sheet">
     <span v-if="!single" class="card-progress__nav">
       <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" :aria-label="t('card.captures.previous')" :disabled="pos <= 0" data-test="card-progress-prev" @click="emit('go', pos - 1)" />
       <span class="card-progress__pos num" data-test="card-progress-pos">{{ seen ? "✓" : t("card.captures.configAt", { at: place, of: counted.length }) }}</span>
@@ -71,6 +72,7 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
         </li>
       </ol>
     </span>
+    </template>
     <span v-if="!closed && !single" class="card-progress__tally num" data-test="card-tally">
       <span data-mark="conform" :data-n="tally.conform"><span class="card-progress__word">{{ t("card.captures.tallyOk", { n: tally.conform }, tally.conform) }}</span></span> · <span data-mark="adjust" :data-n="tally.adjust"><span class="card-progress__word">{{ t("card.captures.tallyAdjust", { n: tally.adjust }) }}</span></span> · <span data-mark="none" :data-n="tally.none"><span class="card-progress__word">{{ t("card.captures.tallyNone", { n: tally.none }) }}</span></span><template v-if="tally.pending"> · <span class="card-progress__wait" data-mark="wait" :data-n="tally.pending"><span class="card-progress__word">{{ t("card.captures.tallyWait", { n: tally.pending }) }}</span></span></template>
     </span>

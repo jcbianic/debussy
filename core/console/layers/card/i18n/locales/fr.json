@@ -947,6 +947,15 @@
       "files": "{n} fichier | {n} fichiers"
     },
     "captures": {
+      "sheet": "Planche",
+      "sheetBack": "Revenir à la planche (Échap)",
+      "sheetCount": "{n} capture | {n} captures",
+      "sheetKeys": "choisir",
+      "sheetOpen": "ouvrir",
+      "sheetAbsent": "{n} écran absent de ce choix : | {n} écrans absents de ce choix :",
+      "sheetEmpty": "Aucune capture dans ce choix.",
+      "sheetVideo": "vidéo",
+      "sheetSideMissing": "{side} manque",
       "byHand": "déposée à la main",
       "before": "Avant",
       "after": "Après",
