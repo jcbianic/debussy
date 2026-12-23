@@ -251,9 +251,11 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     # before `/{id}`: a listing per `board` asked, in their order, so that the home reads its boards' cards in one call
     @r.get("/of-boards", response_model=list[CardListing])
-    def cards_of_boards(board: list[str] = Query([], max_length=100), limit: int = Query(50, ge=1, le=200)) -> list[CardListing]:
+    def cards_of_boards(
+        board: list[str] = Query([], max_length=100), ended_days: int = Query(0, ge=0, le=366), limit: int = Query(50, ge=1, le=200)
+    ) -> list[CardListing]:
         cards = bricks().cards
-        return [cards.list(board=b, limit=limit, activity=True) for b in board]
+        return [cards.list(board=b, ended_days=ended_days, limit=limit, activity=True) for b in board]
 
     @r.get("/stats", response_model=BoardLines)  # before `/{id}`
     def card_lines(who: Who) -> BoardLines:

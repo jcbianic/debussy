@@ -212,7 +212,7 @@ from debussy.cycle import (
 from debussy.git import FilePatch, Issue, Pull, Ref, WorktreeState, is_pull, pulled
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
-from debussy.kernel.clock import instant, now
+from debussy.kernel.clock import instant, now, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media, read_text
 from debussy.kernel.sqlite import Ledger
@@ -2273,6 +2273,7 @@ class Cards:
         routine: str = "",
         open: bool = False,
         paused: bool = False,
+        ended_days: int = 0,
         limit: int = 0,
         offset: int = 0,
         activity: bool = False,
@@ -2284,7 +2285,8 @@ class Cards:
         `lot`: only the cards that carry that lot of the `board` (BOARD without one);
         `routine`: only the cards that routine of the `board` opened, which asks for a board (BOARD), a routine the file no longer declares still lists its cards;
         `open`: only the cards neither archived nor at an end state of their board, what `_is_open` says; it reads every matching card before it paginates;
-        `paused`: of the open ones, only those the Director put aside, whose activity says `paused`). A page:
+        `paused`: of the open ones, only those the Director put aside, whose activity says `paused`;
+        `ended_days`: the open ones, and those that reached their end within that many days: what ended before is not read). A page:
         `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page. With `activity`, what each card
         of the page is doing (`CardListing.activity`), read as its board reads it (`on_board`); an archived card, one without a board
         or whose board no longer reads has none."""
@@ -2310,7 +2312,9 @@ class Cards:
                 pass
         whole: Sequence[CardEntry] | None = None
         with self._lock:
-            if open or paused:  # the end states are the boards', so the page is cut here, after the cards that are open are known
+            if (
+                open or paused or ended_days
+            ):  # the end states are the boards', so the page is cut here, after the cards that are open are known
                 every = self._store.listed(
                     board=board,
                     state=state,
@@ -2323,7 +2327,8 @@ class Cards:
                     by=by,
                 )
                 read: dict[str, Cycles | None] = {}  # each board's cycles once, not each card's
-                every = [c for c in every if self._is_open(c, read)]
+                since = shifted(self._clock(), -ended_days * 86400) if ended_days else ""
+                every = [c for c in every if self._is_open(c, read) or (since and c.state_at >= since)]
                 total, found, whole = len(every), every[offset : offset + limit if limit else None], every
             else:
                 found = self._store.listed(

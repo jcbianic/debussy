@@ -268,18 +268,24 @@ def test_a_card_with_a_demand_pending_shows_it_the_same_on_its_page_its_board_an
     assert world.cards.list(board="asked", ids=[c], activity=True).activity[c] == on_page
 
 
-def test_a_listing_reads_the_work_of_its_page_alone_on_a_board_that_tracks_no_figure(agree, monkeypatch):
-    for title in ("Alpha", "Beta", "Gamma", "Delta"):
-        new(agree, title)
+def works_read(w, monkeypatch):
+    """The owners whose work is read from now on, as they are asked."""
     asked: list[str] = []
-    reach = agree.assignments.reach
+    reach = w.assignments.reach
 
     def reached(owners, *args, **kwargs):
         owners = list(owners)
         asked.extend(owners)
         return reach(owners, *args, **kwargs)
 
-    monkeypatch.setattr(agree.assignments, "reach", reached)
+    monkeypatch.setattr(w.assignments, "reach", reached)
+    return asked
+
+
+def test_a_listing_reads_the_work_of_its_page_alone_on_a_board_that_tracks_no_figure(agree, monkeypatch):
+    for title in ("Alpha", "Beta", "Gamma", "Delta"):
+        new(agree, title)
+    asked = works_read(agree, monkeypatch)
     [page] = agree.cards.list(board="agree", limit=1, activity=True).cards
     # the page's activity is its own card's (the line counted on the board's cards, whose work is read only when a capacity or a pause
     # may hold the card), and a board without targets has no figure out: the work of the other cards is not read (before: all of it,
@@ -300,6 +306,24 @@ def test_the_open_cards_are_listed_on_as_many_statements_for_ten_cards_as_for_on
 
     # each board's cycles read once, not each card's (before: 4756 statements at five times the bench)
     assert statements(1) == statements(10)
+
+
+def test_the_open_cards_are_listed_with_those_that_ended_these_last_days_and_the_others_are_not_read(agree, monkeypatch):
+    agree.at = "2026-11-01T12:00:00Z"
+    kept, old, late = new(agree, "Ouverte"), new(agree, "Finie"), new(agree, "Finie hier")
+    agree.cards.set(str(old), Change.to_state("done"))
+    agree.at = "2026-11-07T12:00:00Z"
+    agree.cards.set(str(late), Change.to_state("done"))
+    agree.at = "2026-11-08T12:00:00Z"
+
+    def listed(**narrowed):
+        return [c.id for c in agree.cards.list(board="agree", activity=True, **narrowed).cards]
+
+    assert (listed(), listed(open=True)) == ([late, old, kept], [kept])
+    assert (listed(ended_days=7), listed(ended_days=6), listed(ended_days=7, limit=1)) == ([late, old, kept], [late, kept], [late])
+    asked = works_read(agree, monkeypatch)
+    listed(ended_days=6)
+    assert set(asked) == {f"card:{kept}", f"card:{late}"}
 
 
 def test_a_page_that_holds_the_whole_list_reads_it_once(world):

@@ -94,7 +94,7 @@ const { boards, ready: boardsRead } = useBoardList();
 provideEvolution(boards);
 const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));
 if (onHome()) await boardsRead;   // the next read is of the boards this one names: a server follows no key that changes
-const cardThreads = browserReads(() => useCardsOfBoards(() => threadBoards.value, onHome), onHome());
+const cardThreads = browserReads(() => useCardsOfBoards(() => threadBoards.value, CLOSED_THREAD_DAYS, onHome), onHome());
 const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };
 const refreshThreads = () => Promise.all([conversations.refresh(), cardThreads.refresh(), awaiting.refresh()]);
 const { agents: agentApi } = useAssignmentsApi();

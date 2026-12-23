@@ -188,7 +188,8 @@ export interface HomeDoor { kind: Conversation["kind"]; agent: string; board: st
 
 const TYPE_OF: Record<Conversation["kind"], ThreadType> = { talk: "conversation", recruit: "conversation", steward: "board", instance: "instance", about: "instance" };
 const DAY = 24 * 60;
-const WEEK = 7 * DAY;
+/** A closed thread is shown that many days; an open one, however old, is still the Director's to see. */
+export const CLOSED_THREAD_DAYS = 7;
 
 export function homeThreads(conversations: readonly Conversation[], now: number): HomeThread[] {
   const seen = new Set<string>();
@@ -295,7 +296,7 @@ export interface HomeThreadView { rows: HomeThread[]; counts: Record<HomeFilter,
 const byTurn = (a: HomeThread, b: HomeThread): number => STATE_RANK[a.state] - STATE_RANK[b.state] || served(a) - served(b) || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes);
 
 export function homeThreadView(threads: readonly HomeThread[], scope: HomeScope, types: readonly ThreadType[]): HomeThreadView {
-  const kept = threads.filter((t) => types.includes(t.type) && (t.state !== "closed" || t.minutes < WEEK));   // a closed thread is kept 7 days; an open one, however old, is still the Director's to see
+  const kept = threads.filter((t) => types.includes(t.type) && (t.state !== "closed" || t.minutes < CLOSED_THREAD_DAYS * DAY));
   const shown = kept.filter((t) => (scope === "" ? t.state !== "closed" || t.minutes < DAY : scope === "closed" ? t.state === "closed" : t.state === SCOPE_STATE[scope]));
   const rows = [...shown].sort(byTurn);
   const hiddenClosed = scope === "" ? kept.filter((t) => t.state === "closed" && t.minutes >= DAY).length : 0;
