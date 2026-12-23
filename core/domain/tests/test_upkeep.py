@@ -649,3 +649,43 @@ def test_the_upkeep_does_not_put_a_lagging_draft_back_on_origin_and_still_counts
     assert "ravel" in r.world.assignments.installs()
     r.world.boards.edit("x", BOARD.format(name="Trois"), DIRECTOR)
     assert (r.draft / "agents" / "ravel.toml").exists()
+
+
+PR = "https://github.com/acme/app/pull/214"
+
+
+def conflicts(world):
+    return [a for a in world.assignments.list(role=STEWARD, archived=None).assignments if a.thread == "conflict"]
+
+
+def test_a_conflict_is_a_subject_of_the_steward_signed_debussy_with_the_pull_request_the_draft_and_the_skill(world, kept, tmp_path):
+    told = kept.resolve(PR, tmp_path / "draft")
+    assert told is not None and (told.outcome, told.name) == ("started", "conflict-214")
+    [subject] = conflicts(world)
+    session = world.sessions.get("conflict-214")
+    assert (subject.name, session.session.title) == ("conflict-214", "Conflit du brouillon : PR #214")
+    [message] = session.messages
+    assert message.sender == "engine:instance"  # the console shows an engine's message as Debussy's
+    assert message.text.startswith("Conflit du brouillon : PR #214\n")
+    assert PR in message.text and str(tmp_path / "draft") in message.text and "`fix-instance`" in message.text
+
+
+def test_a_conflict_already_being_resolved_is_not_told_again_and_one_at_rest_or_failed_is(world, kept, tmp_path):
+    first = kept.resolve(PR, tmp_path / "draft")
+    assert kept.resolve(PR, tmp_path / "draft") is None
+    assert len(world.sessions.get("conflict-214").messages) == 1
+    world.agent.finish(first.run)
+    world.sessions.sweep()
+    again = kept.resolve(PR, tmp_path / "draft")
+    assert again is not None and again.session == first.session
+    assert len(world.sessions.get("conflict-214").messages) == 2
+    world.agent.finish(again.run, rc=1, error=True)
+    world.sessions.sweep()
+    assert kept.resolve(PR, tmp_path / "draft") is not None
+    assert len(world.sessions.get("conflict-214").messages) == 3
+
+
+def test_a_conflict_is_not_told_to_the_setup_s_conversation(world, kept, tmp_path):
+    setup = kept.start("x", thread="setup")
+    assert kept.resolve(PR, tmp_path / "draft").name == "conflict-214"
+    assert len(world.sessions.get(setup.session).messages) == 1

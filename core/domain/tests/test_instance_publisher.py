@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from conftest import BOARD, git
+from conftest import BOARD, git, write_agent
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import FILE, read
@@ -56,13 +56,48 @@ def test_a_root_dirtied_between_the_merge_and_the_alignment_is_said_and_the_pull
     assert "board edit x" in merged_titles(r)[-1] and keeper.draft().outcome == done
 
 
-def test_a_draft_that_conflicts_is_said_as_the_outcome(drafted_repo):
-    r = drafted_repo
+def conflicting(r):
+    """A draft that changes the line `main` changed meanwhile."""
     r.land({"boards/x.toml": BOARD.format(name="Distant")}, "someone else")
     r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
-    done = r.world.keeper(r.settings).publish_asked(follows)
-    assert done.state == "conflict" and r.drafted() == ["board edit x"]
-    assert done.url.startswith("http") and done.at
+    return r.world.keeper(r.settings)
+
+
+def subjects(r):
+    owned = r.world.assignments.list(role="instance-steward", archived=None).assignments
+    return [a.name for a in owned if a.thread == "conflict"]
+
+
+@pytest.mark.parametrize("way", ["asked", "by hand"])
+def test_a_draft_that_conflicts_calls_the_steward_and_is_said_as_the_outcome(drafted_repo, way):
+    r = drafted_repo
+    keeper = conflicting(r)
+    if way == "asked":
+        done = keeper.publish_asked(follows)
+    else:
+        with pytest.raises(DomainError) as e:
+            keeper.publish(DIRECTOR, follows)
+        assert e.value.code == "CONFLICT" and "Instance Steward" in e.value.why
+        assert "http" not in e.value.why and "git" not in e.value.why.lower()
+        done = keeper.draft().outcome
+    assert (done.state, done.why) == ("conflict", "") and done.url.startswith("http") and done.at
+    assert keeper.draft().outcome == done and not keeper.draft().asked
+    assert subjects(r) == [f"conflict-{done.url.rsplit('/', 1)[1]}"] and r.drafted() == ["board edit x"]
+
+
+@pytest.mark.parametrize("why", ["unreadable", "paused"])
+def test_a_conflict_whose_steward_cannot_be_called_is_kept_with_the_reason_and_the_draft_is_left_alone(drafted_repo, why):
+    r = drafted_repo
+    keeper = conflicting(r)
+    if why == "paused":
+        r.world.paused = True
+    else:
+        write_agent(r.root / "agents", "instance-steward", "title = ")
+    done = keeper.publish_asked(follows)
+    assert done.state == "conflict" and done.url.startswith("http")
+    assert done.why.startswith("L'Instance Steward n'a pas pu être appelé : ")
+    assert ("pause" if why == "paused" else "instance-steward") in done.why
+    assert r.drafted() == ["board edit x"] and r.world.agent.launches == []
 
 
 def test_an_alignment_by_hand_settles_a_refused_publication_and_no_other_outcome(drafted_repo):

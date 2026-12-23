@@ -46,7 +46,8 @@ PUBLISHED = "PUBLISHED"
 
 class Outcome(View):
     """How a publication the Director's gesture asked went: `publishing`, `published` (the pull request merged and the root aligned),
-    `conflict` (the draft stays; `url` is the pull request that stays open), `align_refused` (merged, the root not aligned: `blockers` say why),
+    `conflict` (the draft stays; `url` is the pull request that stays open; `why` is empty when the Instance Steward is called, else why it
+    could not be), `align_refused` (merged, the root not aligned: `blockers` say why),
     or `failed`. After an alignment, `invalid` are the files of the definition that do not read, `restart` what only a restart applies and
     `following` the update the alignment asked or did (they come from the alignment, `at` is when the outcome was kept)."""
 

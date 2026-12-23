@@ -53,7 +53,7 @@ debussy instance publish [--json]
     what waits in the draft (the instance's boards, written by the Director, a session or the engine: one commit a gesture, `instance show` says
     how many wait) published (ADR 0063 D3 amended, card 331): pushed, opened as a pull request (the open one is taken up), merged as a squash,
     then the root aligned as `align` does. The Director's alone (3). Refused (3): `NOTHING_TO_PUBLISH`, `NO_DRAFT` (the instance keeps none:
-    its definition is written in place), `CONFLICT` (the draft stays, its resolution is an agent's work), `DRAFT_BUSY`; the merge is kept when
+    its definition is written in place), `CONFLICT` (the draft stays, the Instance Steward is called to resolve it: card 662), `DRAFT_BUSY`; the merge is kept when
     the alignment is refused after it
 debussy instance restart
     ask the `debussy start` that runs to restart (the gateway and the console), for it to read the definition again: 1 when nothing

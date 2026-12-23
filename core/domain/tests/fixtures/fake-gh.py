@@ -33,7 +33,7 @@ def merge_tree(pr):
     return merged.stdout.split()[0]
 
 
-def found():
+def asked_pull():
     return next(p for p in prs if args[2] in (str(p["number"]), p["url"]))
 
 
@@ -61,9 +61,9 @@ elif args[:2] == ["pr", "create"]:
     save()
     print(prs[-1]["url"])
 elif args[:2] == ["pr", "view"]:
-    print(json.dumps({"mergeable": "CONFLICTING" if merge_tree(found()) is None else "MERGEABLE"}))
+    print(json.dumps({"mergeable": "CONFLICTING" if merge_tree(asked_pull()) is None else "MERGEABLE"}))
 elif args[:2] == ["pr", "merge"]:
-    pr = found()
+    pr = asked_pull()
     tree = merge_tree(pr)
     if tree is None:
         if not pr.get("refused"):

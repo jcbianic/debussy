@@ -60,7 +60,8 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         instance keeps no draft, which is removed
     publish(caller, follow)
                         the draft published, as a pull request merged in a squash, then the root aligned (`align`): the Director's alone;
-                        REFUSED `NO_DRAFT`, `NOTHING_TO_PUBLISH`, `CONFLICT` (the draft stays, untouched), `DRAFT_BUSY`
+                        REFUSED `NO_DRAFT`, `NOTHING_TO_PUBLISH`, `CONFLICT` (the draft stays, untouched), `DRAFT_BUSY`. A conflict,
+                        here or in `publish_asked`, calls the Instance Steward (card 662)
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
@@ -596,7 +597,7 @@ class Keeper:
             raise refused("DIRECTOR_ONLY", "seul le Directeur publie le brouillon")
         if self._draft is None:
             raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
-        done = self._draft.publish()
+        done = self._publish_draft()
         self._draft.take()  # what a gesture asked is done: no request outlives it (the next `debussy start` would publish nothing and say it failed)
         return Published(url=done.url, title=done.title, aligned=self._aligned(follow, done))
 
@@ -616,9 +617,11 @@ class Keeper:
     def _published(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome:
         assert self._draft is not None
         try:
-            merged = self._draft.publish()
+            merged = self._publish_draft()
         except DomainError as e:
-            return Outcome(state="conflict" if e.code == "CONFLICT" else "failed", why=e.why, url=getattr(e, "url", ""))
+            if e.code == "CONFLICT" and (kept := self._draft.outcome()) is not None:
+                return kept
+            return Outcome(state="failed", why=e.why)
         try:
             self._aligned(follow, merged)
         except DomainError as e:
@@ -629,6 +632,26 @@ class Keeper:
         done = self._draft.outcome()
         assert done is not None
         return done
+
+    def _publish_draft(self) -> git.Published:
+        """The draft published. A conflict calls the Instance Steward (`Upkeep.resolve`) and keeps the outcome `conflict`, its `why` empty
+        when the steward is at it, else why it could not be called; the request is taken (the next `debussy start` would publish the
+        resolution with no gesture of the Director), and REFUSED `CONFLICT` says the same."""
+        assert self._draft is not None
+        try:
+            return self._draft.publish()
+        except DomainError as e:
+            if e.code != "CONFLICT":
+                raise
+            url = getattr(e, "url", "")
+            why = ""
+            try:
+                self._upkeep.resolve(url, self._draft.folder)
+            except DomainError as failed:  # never hides the conflict, never stops `debussy start`
+                why = f"L'Instance Steward n'a pas pu être appelé : {failed.why.rstrip('.')}."
+            self._draft.take()
+            self._draft.keep(Outcome(state="conflict", url=url, why=why))
+            raise refused("CONFLICT", f"{e.why}. {why or "L'Instance Steward le résout et vous dit quand republier."}") from None
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         """REFUSED `NO_TAKER` when no `debussy start` is there to restart."""

@@ -2,11 +2,13 @@
 own, one commit a gesture, and is published as a pull request; the root has one writer. Checked on a real repository: a bare remote that
 refuses a direct push to `main`, a clone that is the instance's folder, and a `gh` that plays GitHub (fixtures/fake-gh.py)."""
 
+import subprocess
+
 import pytest
 
 from conftest import BOARD, git
 from debussy.board import Describe, NewRecruit
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 
 
 def edit(repo, name):
@@ -266,3 +268,37 @@ def test_the_draft_says_a_file_waits_until_it_is_published_then_its_short_id(dra
     (r.draft / "boards" / "x.toml").write_text("changed")
     assert drafting.published("boards/x.toml") == ""
     assert drafting.published("boards/nowhere.toml") is None
+
+
+def test_a_conflict_resolved_aside_and_replayed_on_the_draft_keeps_every_gesture_and_publishes(drafted_repo, tmp_path):
+    """Steps 2 and 3 of the skill `fix-instance` (card 662), in the words of git: resolve in a worktree of its own, then `rebase --onto`,
+    which replays what the draft gained meanwhile."""
+    from debussy.kernel.errors import DomainError
+
+    r = drafted_repo
+    r.land({"boards/x.toml": BOARD.format(name="Distant")}, "someone else")
+    edit(r, "Deux")
+    with pytest.raises(DomainError) as e:
+        publish(r)
+    assert e.value.code == "CONFLICT"
+    git(r.draft, "fetch", "-q")
+    old = git(r.draft, "rev-parse", "HEAD").strip()
+    aside = tmp_path / "aside"
+    git(r.draft, "worktree", "add", "-q", "--detach", str(aside), old)
+    with pytest.raises(subprocess.CalledProcessError):
+        git(aside, "rebase", "origin/main")
+    (aside / "boards" / "x.toml").write_text(BOARD.format(name="Deux"))
+    git(aside, "add", "boards/x.toml")
+    git(aside, "-c", "core.editor=true", "rebase", "--continue")
+    new = git(aside, "rev-parse", "HEAD").strip()
+
+    (r.drafting.root / "note.toml").write_text("meanwhile = true\n")  # a gesture made during the resolution
+    r.drafting.record(["note.toml"], "a note", Caller(kind="session", ref="s"))
+
+    git(r.draft, "merge-base", "--is-ancestor", old, "HEAD")
+    git(r.draft, "rebase", "-q", "--onto", new, old)
+    git(r.draft, "push", "-q", "--force-with-lease", "origin", "HEAD:debussy/draft")
+    git(r.draft, "worktree", "remove", "--force", str(aside))
+    publish(r)
+    assert (r.root / "note.toml").read_text() == "meanwhile = true\n"
+    assert (r.root / "boards" / "x.toml").read_text() == BOARD.format(name="Deux") and r.head() == r.origin()
