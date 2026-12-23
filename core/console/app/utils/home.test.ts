@@ -401,7 +401,7 @@ test("631:C1 off the boards takes its place among the groups that await by its l
   assert.deepEqual(groupsOf([wait(1, "debussy", "2026-11-26T10:00:00Z")], threads).map((g) => [g.key, g.oldest]), [["off", 3000], ["board:debussy", 1560]]);
 });
 
-test("631:C2 the cards that await are rows of their board under « Tout » and « À toi » only", () => {
+test("631:C2 the cards that await are rows of their board under « Tout » and « À vous » only", () => {
   const cards = [wait(1, "debussy", "2026-11-26T10:00:00Z", { word: "asks" })];
   for (const scope of ["", "hand"] as const) assert.deepEqual(groupsOf(cards, homeThreads([], HNOW), scope).map((g) => g.rows.map((r) => [r.key, r.type, r.state, r.card, r.board])), [[["card:1", "card", "director", 1, "debussy"]]], scope);
   for (const scope of ["agent", "queued", "failed", "closed"] as const) assert.deepEqual(groupsOf(cards, homeThreads([], HNOW), scope), [], scope);
@@ -425,7 +425,7 @@ test("563:C4 a group keeps the order given and counts its longest wait, the grou
   assert.equal(groups[1]!.rows[0]!.late, true);
 });
 
-test("563:C4 under « Tout » and « À toi » a recent answer stays before an older verdict, the conversations of the board placed by their wait without moving a card", () => {
+test("563:C4 under « Tout » and « À vous » a recent answer stays before an older verdict, the conversations of the board placed by their wait without moving a card", () => {
   const cards = [wait(1, "debussy", "2026-11-27T11:00:00Z", { word: "asks" }), wait(2, "debussy", "2026-11-27T02:00:00Z"), wait(3, "site", "2026-11-27T11:30:00Z")];
   const threads = homeThreads([conv("older", "steward", "director", 300, { board: "debussy" }), conv("newer", "steward", "director", 10, { board: "debussy" })], HNOW);
   for (const scope of ["", "hand"] as const) {

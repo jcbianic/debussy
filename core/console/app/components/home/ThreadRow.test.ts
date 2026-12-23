@@ -176,7 +176,7 @@ test("631:C1 a card that awaits draws its gesture's icon: hand, hammer, alert", 
   }
   const talk = await mount(ThreadRow, { thread: thread({ state: "director" }) });
   assert.equal(talk.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-hand", "a conversation draws its state");
-  assert.equal(talk.find("[data-test=thread-state]")!.getAttribute("title"), "À toi");
+  assert.equal(talk.find("[data-test=thread-state]")!.getAttribute("title"), "À vous");
   const closed = await carded({ type: "request", state: "closed", outcome: "success", word: undefined });
   assert.equal(closed.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-check", "a card that awaits nothing draws its state");
 });

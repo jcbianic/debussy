@@ -494,7 +494,7 @@
       "hand": {
         "said": "{label} : {n} ligne|{label} : {n} lignes",
         "saidLate": "{n} en retard",
-        "saidHand": "{n} à toi, la plus ancienne attend depuis {since}",
+        "saidHand": "{n} à vous, la plus ancienne attend depuis {since}",
         "oldest": "Attente la plus longue"
       },
       "threads": {

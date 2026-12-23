@@ -370,7 +370,7 @@ test("631:C1 « Tout » reads the cards too: the list is reading while they are,
   await failed.unmount();
 });
 
-test("631:C3 the rows under « À toi » add up to the hand of the band, a card counted once", async () => {
+test("631:C3 the rows under « À vous » add up to the hand of the band, a card counted once", async () => {
   const { result, unmount } = await open(mine());
   result.setScope("hand");
   assert.equal(result.threadView.value.groups.reduce((n, g) => n + g.rows.length, 0), 4);
