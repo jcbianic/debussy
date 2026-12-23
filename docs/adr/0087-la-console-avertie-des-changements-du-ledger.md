@@ -134,3 +134,28 @@ gardent en mémoire (la dernière vérification des mises à jour, la veille du 
 auxquelles l'attention compare les personas et les avatars (que leur mise à jour, sous le runtime, déplace), et ce qu'un geste écrit dans le
 brouillon avant de le committer. `test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_nothing` tient les deux
 sens : chaque fichier que ces lectures lisent fait bouger le repère, et les lire encore ne le fait pas bouger.
+
+## Amendement du 2026-12-23 : la passe de Board se règle, avec un âge maximal
+
+La passe de Board (`Boards.sweep`) relisait les boards à chaque tour : mesurée avec la lecture des fichiers des boards, 71 % du temps de la
+passe (carte 653).
+
+**D7, élargie.** Une étape qui lit aussi l'horloge peut se régler si elle a un âge maximal : `Settled`, à qui l'on donne l'horloge de la
+brique, la refait quand le repère a bougé, après un refus, ou 30 s (`AGE_S`) après le **début** de son dernier tour ; une horloge qui
+recule la refait aussi. La passe de Board quitte la liste de ce qui « reste hors du saut ».
+
+| Ce que la passe lit | Ce qui la réveille |
+|---|---|
+| Cartes, sessions, jobs, preuves, capacités, postes et routines coupés, pauses d'un board | le repère du ledger : au tour suivant |
+| Un message ou une carte de routine refusés (la pause, un agent illisible) | `refused()` : au tour suivant |
+| L'heure : `every`, `after`, `stalled`, `silent`, les cibles | l'âge : 30 s au plus |
+| Le quota ou la pause qui retient une routine, `[archive]` | l'âge : 30 s au plus |
+
+Une routine retenue (quota, pause) n'est pas un refus : elle peut l'être des heures, et la passe ne se réglerait jamais. Le retard de 30 s
+au plus sur ce que l'heure seule dit est accepté : les délais d'un board se règlent en minutes, 1 min au plus court.
+
+*Pas d'échéance calculée par règle.* Elle serait plus précise, mais une échéance oubliée ferait taire un steward sans que rien ne le dise ;
+avec un âge maximal, une entrée oubliée ne coûte que 30 s.
+
+`boards.sync` (les fichiers) reste hors du saut. `test_board_pass_at_rest.py` tient le saut, le réveil par l'âge et les refus ;
+`test_a_step_settled_with_a_clock_runs_again_once_it_is_30_s_old_or_the_clock_went_back` tient l'âge.
