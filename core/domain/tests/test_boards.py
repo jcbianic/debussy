@@ -2391,3 +2391,12 @@ def test_a_relief_waits_for_the_quota_to_reopen(world, closed):
         world.sessions.sweep()
     assert world.boards.sync().relieved == ["steward-b"]
     assert _handovers(world) == ["steward-b : Ma passation."]
+
+
+def test_passes_under_a_pause_leave_no_line_on_the_trail_of_a_worn_steward(world):
+    first = _asked(world)
+    before = len(world.sessions.trail(first))
+    world.paused = True
+    for _ in range(3):
+        world.boards.sync()
+    assert len(world.sessions.trail(first)) == before

@@ -897,7 +897,8 @@ class Boards:
         if a.archived:
             return None  # an archived one waits for no relief: what is told to it is Session's to deliver
         post = post_of(a.thread)
-        if not a.working and post is not None and post.startswith("stage:") and not _problem(b.definition):
+        leaves = a.current is not None and a.current.leaving  # asked already: what runs below it no longer hides the count
+        if (leaves or not a.working) and post is not None and post.startswith("stage:") and not _problem(b.definition):
             state = next((s for s in _parsed(b.definition).cards.states if f"stage:{s.id}" == post), None)
             if state and state.steward_relieve_after:
                 cards = self._read_cards(lambda c: relief_count(c, b.id, state.id, a), 0)

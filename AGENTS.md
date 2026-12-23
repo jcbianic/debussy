@@ -210,7 +210,8 @@ says why for each entry, and only shrinks.
   made of is recorded where it is born. `test_the_core_reads_no_name_it_made`.
 - **The core declares no agent and tells none what to do** (ADR 0017 A12, ADR 0032). The core carries the mechanism (posts, reliefs,
   templates), never an identity nor an instruction: an agent is the instance's file, pulled from a template, and a message of the core
-  carries data and pointers (`Relis-la : debussy card show --id n`), listed by file in `IN_RUN`. `test_the_core_declares_no_agent`,
+  carries data and pointers (`Relis-la : debussy card show --id n`), listed by file in `IN_RUN`; one exception, what a steward that leaves is
+  asked to write (ADR 0042, D5 ter). `test_the_core_declares_no_agent`,
   `test_the_core_names_no_command_to_an_agent` (`IN_RUN`, `PERMISSIONS`),
   `test_an_agents_version_does_not_move_when_only_the_package_changes`, `test_every_template_cites_commands_this_cli_has`.
 - **What an agent can do, it does** (ADR 0063 D2, card 456). The core reads the current form of the instance's files and refuses the

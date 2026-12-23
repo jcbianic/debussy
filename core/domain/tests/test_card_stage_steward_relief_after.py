@@ -7,6 +7,7 @@ from debussy.agent import AssignmentTell
 from debussy.board import grammar
 from debussy.card import Change, NewCard
 from debussy.kernel.errors import DomainError
+from debussy.session import Start, Tell
 
 BOARD = """
 [board]
@@ -249,3 +250,14 @@ def test_a_card_entering_while_the_steward_leaves_is_kept_for_its_relief(two):
     assert len(staged) == 1 and "relève" in staged[0]
     two.leave("Ma passation.")
     assert f"carte {c}" in two.agent.launches[-1][0].prompt
+
+
+def test_the_cause_is_still_said_when_a_sub_session_of_the_one_that_leaves_still_runs(two):
+    serve(two)
+    serve(two)
+    tick(two)
+    (a,) = [x for x in two.assignments.list(owner="board:tempo").assignments if x.role == "promoter"]
+    two.debussy.sweep()
+    two.sessions.tell(Tell(name="sub", text="un", start=Start(cwd="/w", owner=f"session:{a.current.id}")))
+    two.leave("Ma passation.")
+    assert "relevé après 2 cartes entrées dans `landing`" in two.agent.launches[-1][0].prompt

@@ -269,6 +269,8 @@ class Assignments:
             current = self.get(req.key).assignment.current
             if current is None:
                 raise not_found("NOT_FOUND", f"l'affectation {req.key} n'a pas de session à relever")
+            if self._sessions.capacity().paused:  # as a relief: the pass asks again and again, its trail keeps nothing of it
+                raise refused("PAUSED", "Debussy est en pause : la relève attend sa reprise")
             return self._sessions.leave(current.id, req.text, caller)
         if isinstance(req, Delegation):
             return self._delegate(req, caller)
