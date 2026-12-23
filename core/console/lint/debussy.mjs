@@ -97,8 +97,10 @@ const layerBoundary = {
   },
 };
 
+/* A name written with hyphens, as Vue reads it: that of a bound attribute (`:is-mine`), and that of a tag. */
+export const camel = (name) => name.replace(/-(\w)/g, (_, c) => c.toUpperCase());
+export const pascal = (tag) => camel(`-${tag}`);
 /* A lazy twin (`LazySessionLink`) is its component's layer's too. */
-export const pascal = (name) => name.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
 export const eager = (name) => name.replace(/^Lazy(?=[A-Z])/, "");
 
 // Sees the auto-imports of another layer, called, referred to or drawn (its lazy twin too). Not an explicit `import`, `#components` / `#imports`,

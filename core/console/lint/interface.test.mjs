@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { ESLint, Linter } from "eslint";
-import { BRICKS, ROOT, eager, pascal, plugin } from "./debussy.mjs";
+import { BRICKS, ROOT, eager, plugin } from "./debussy.mjs";
+import { said } from "./names.mjs";
 import { declaredInterface, owners, shellInterface } from "./nuxt-maps.mjs";
 
 /* `UPDATE_INTERFACES=1 node --test lint/interface.test.mjs` writes the measured uses into the interface.json files (then pin the counts below).
@@ -15,12 +16,11 @@ async function crossUses() {
   const interfaces = Object.fromEntries(BRICKS.map((b) => [b, []]));
   const config = [{ files: ["**/*.{ts,vue}"], languageOptions: { parser, parserOptions }, plugins: { debussy: plugin }, rules: { "debussy/layer-calls": ["error", { interfaces }] } }];
   const linter = new Linter({ cwd: ROOT });
-  const drawn = (tag) => (components.has(pascal(tag)) ? pascal(tag) : eager(pascal(tag)));
   const uses = new Map(BRICKS.map((b) => [b, new Set()]));
   for (const file of globSync("layers/**/*.{ts,vue}", { cwd: ROOT }).sort()) {
     const filename = resolve(ROOT, file), text = readFileSync(filename, "utf8"), mine = file.split(sep)[1];
     const open = (name, to) => to !== mine && uses.has(to) && !uses.get(to).has(name);
-    if (!text.match(/[\w$]+/g)?.some((name) => open(name, values.get(name))) && !text.match(/(?<=<)[\w-]+/g)?.some((tag) => open(drawn(tag), components.get(drawn(tag))))) continue;
+    if (![...said([text])].some((name) => open(name, values.get(name)) || open(name, components.get(name)))) continue;
     for (const { message, fatal } of linter.verify(text, config, { filename })) {
       assert.ok(!fatal, `${file}: ${message}`);
       const [, name, to] = /« <?([\w$]+)>? » is the layer « (\w+) »'s and/.exec(message) ?? [];
