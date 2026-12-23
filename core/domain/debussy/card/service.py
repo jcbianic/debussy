@@ -1057,6 +1057,15 @@ class Cards:
         moves = self._journals.of_each(owners, ("state",)) if owners else {}
         return sum(e.state == state and e.at >= since for found in moves.values() for e in found)
 
+    def relot(self, board: str, was: str, to: str) -> int:
+        """Every card of the board's lot `was`, archived ones too, now carries `to`, the name the lot took: how many. Board's renaming, not
+        an act on a card: no line of its journal, no `updated_at`, no handler told. Written in the transaction the caller holds open, never
+        in one of its own: it refuses outside one."""
+        with self._lock:
+            if not self._store.in_transaction():
+                raise RuntimeError("cards are relotted in their caller's transaction")
+            return self._store.relot(board, was, to)
+
     def purge(self, board: str) -> list[str]:
         """Every card of a board that is deleted removed, archived ones too, with its journal, its deposits' rows and files, and what
         Card kept of it; its sessions (and its assignments' and delegations') stopped if they run and archived first, never destroyed:

@@ -179,6 +179,11 @@ def lot(id: str, d: Definition, lot: str) -> str:
     )
 
 
+def lot_name(lot: str) -> str:
+    """What opens a message to a lot's steward that may know its lot by a former name (card 663): a datum, true of a lot never renamed."""
+    return f"Le lot de cette conversation s'appelle « {lot} » : c'est le nom à donner à tes commandes."
+
+
 def workflow(id: str, d: Definition, names: Mapping[str, str]) -> str:
     """The board's workflow for a session: its cards' states in order, whence each is entered and what it takes (the Director's verdicts
     and the demand said), what each produces and who is declared there, and its card types with their handlers. `names`: the agents'

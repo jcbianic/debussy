@@ -225,6 +225,9 @@ class AssignmentStore:
         self._ledger = ledger
         self._db = ledger.db
 
+    def in_transaction(self) -> bool:
+        return self._db.in_transaction
+
     def transaction(self) -> AbstractContextManager[None]:
         """One write transaction on the ledger (BEGIN IMMEDIATE): what is read inside is not changed by another process before the
         commit, and everything written is kept whole, or not at all."""
@@ -479,6 +482,12 @@ class AssignmentStore:
         self._db.execute("UPDATE assignments SET role = ? WHERE role = ?", (into, source))
         self._db.execute("UPDATE assignments SET thread = ? WHERE thread = ?", (f"about:{into}", f"about:{source}"))
         return ids
+
+    def rethread(self, owner: Owner, was: str, to: str, after: int) -> int:
+        """The assignments of `owner` born with the thread `was`, of an id above `after`, now hold `to`: how many. In the transaction
+        the caller holds open."""
+        sql = "UPDATE assignments SET thread = ? WHERE owner_kind = ? AND owner_ref = ? AND thread = ? AND id > ?"
+        return self._db.execute(sql, (to, owner.kind, owner.ref, was, after)).rowcount
 
     def roles(self) -> list[str]:
         """The agents some assignment plays, by id."""
