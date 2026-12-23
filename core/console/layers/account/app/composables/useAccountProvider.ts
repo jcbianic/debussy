@@ -48,7 +48,7 @@ export function useAccountProvider(harness: string) {
       waited = 0;
       await new Promise<void>((done) => { ended = done; waiting.value = true; });
     }
-    adoptTimedOut.value = !account.value.logged_in;
+    adoptTimedOut.value = !account.value.logged_in || !!account.value.login;
   });
   const adoptFailure = computed(() => adopting.failure.value || (adoptTimedOut.value ? t("account.found.timeout") : ""));
   const checking = useAct();
@@ -66,7 +66,7 @@ export function useAccountProvider(harness: string) {
   watch(() => account.value && account.value.logged_in && !account.value.login, (now, was) => { if (now && was === false) { fresh.value = true; void verify(); } });
 
   const known = computed(() => ({
-    loggedIn: !!account.value?.logged_in, login: !!account.value?.login, starting: starting.busy.value, urlFailed: !!starting.failure.value,
+    loggedIn: !!account.value?.logged_in && !(adoptTimedOut.value && account.value.login), login: !!account.value?.login, starting: starting.busy.value, urlFailed: !!starting.failure.value,
     sending: sending.busy.value, codeFailed: !!sending.failure.value, verifying: verifying.value, differs: !!account.value?.expected.differs,
   }));
   const phase = computed(() => providerPhase(known.value));
