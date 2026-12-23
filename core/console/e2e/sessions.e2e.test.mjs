@@ -7350,6 +7350,7 @@ test("a # in a composer opens the cards as a dropdown above the composer, and ch
   await area.click();
   await page.keyboard.type("une première ligne", { delay: 10 });
   await page.keyboard.press("Shift+Enter");
+  await area.evaluate((el) => el.scrollIntoView({ block: "center" }));   // room above it: the page grew after the click, which left it anywhere, and near the top the list opens downward
   await page.keyboard.type("voir #", { delay: 20 });
   const list = page.locator("[data-test=mentions]");
   await list.waitFor();
@@ -8019,7 +8020,7 @@ test("543:C4 ‹ and › lead from thread to thread: the passage at the first th
   await stepTo(9, "next");
 });
 
-test("543:C4 j and k lead from thread to thread as the buttons do: Fil 2 → 3 → 4 → 3 → 4", EACH, async () => {
+test("543:C4 j and k lead from thread to thread as the buttons do: Fil 2 → 3 → 4 → 3 → 4, without motion too", EACH, async () => {
   const { settle, said } = await threadsCard("Fil à fil, au clavier", 1440);
   await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
   await page.evaluate(() => window.__scroll.fraction(0));
@@ -8044,6 +8045,10 @@ test("543:C4 j and k lead from thread to thread as the buttons do: Fil 2 → 3 �
   await page.locator("[data-test=margin-bar-next]").click();
   await page.waitForFunction(() => document.querySelector("[data-test=margin-bar-pos]").textContent.includes("Fil 4 sur 10"));
   assert.match(await said(), /Fil 4 sur 10/);
+  // Without motion the passage reached is signalled all the same, still, then no more.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await at(5, "j");
+  await page.waitForFunction(() => !document.querySelector("[data-view=formatted] [data-pulse]"));
 });
 
 test("543:C4 at the ends of the text: a thread in the last screen is reached by › and j and ends the walk, two in the first third make ‹ lead to the first, k before it does nothing", EACH, async () => {

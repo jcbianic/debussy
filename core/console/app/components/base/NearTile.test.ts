@@ -1,6 +1,8 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
+import { createSSRApp, h, nextTick, ref } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { i18n } from "../../../test/i18n.ts";
 import { mount } from "../../../test/mount.ts";
 import { TILE_FOLLOW, type PlacedCard } from "../../utils/tile.ts";
 import NearTile from "./NearTile.vue";
@@ -86,4 +88,23 @@ test("a « Suit 12 » that lights a tile draws every one whole first: none grows
   await m.set({});
   assert.ok(whole(m));
   m.unmount();
+});
+
+test("lit before the browser took it over, a tile takes the title the server drew, then is whole: its HTML is never at odds", async (t) => {
+  watching(t);
+  const page = (lit: number) => {
+    const app = createSSRApp({ render: () => h(NearTile, props(50) as never) });
+    app.use(i18n);
+    app.provide(TILE_FOLLOW, { to: () => "", shown: () => true, spot: async () => {}, lit: ref(lit) });
+    return app;
+  };
+  const el = document.createElement("div");
+  el.innerHTML = await renderToString(page(0));
+  const said: unknown[] = [], warn = console.warn, error = console.error;
+  console.warn = console.error = (...a: unknown[]) => { said.push(a[0]); };
+  const app = page(99);
+  try { app.mount(el); await nextTick(); } finally { console.warn = warn; console.error = error; }
+  assert.deepEqual(said.filter((x) => String(x).includes("ydration")), []);
+  assert.ok(el.querySelector(".cardtile__foot"), "the page is about to scroll: it is whole");
+  app.unmount();
 });

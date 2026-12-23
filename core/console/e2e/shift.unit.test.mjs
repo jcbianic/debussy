@@ -52,6 +52,13 @@ test("a first shift with a source of the page arriving, or with no shell column 
   assert.deepEqual(withoutArrivalFold([noFold], 1000), [noFold]);
 });
 
+test("the crumbs that answered the click before it, those they replaced gone since, do not hide the fold; a shift of nothing left to name does", () => {
+  const crumbs = { value: 0.001, time: 1030, sources: [src("span.crumbs__cur", { dx: 112, shell: true }), src("?", { dx: 10 })] };
+  assert.deepEqual(withoutArrivalFold([crumbs, fold], 1000), [crumbs]);
+  const unknown = { value: 0.1, time: 1030, sources: [src("?", { dx: 10 })] };
+  assert.deepEqual(withoutArrivalFold([unknown, fold], 1000), [unknown, fold]);
+});
+
 test("only the first shift after the click can be the fold: a second one that looks like it is kept; shifts before the click are not touched", () => {
   const before = { value: 0.3, time: 900, sources: [src("page-rail")] };
   const again = { ...fold, time: 1400 };

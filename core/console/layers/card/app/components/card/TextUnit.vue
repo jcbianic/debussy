@@ -20,7 +20,7 @@ const label = computed(() => (many.value ? t("card.review.commentLines", { from:
 </script>
 
 <template>
-  <div :id="`L${unit.from}`" class="source__row" role="row" :data-from="unit.from" :data-to="unit.to" :data-kind="kind" :data-range="on?.range || undefined" :data-noted="on?.noted || undefined" :data-pending="waiting ? true : undefined" :data-words="waiting?.words || undefined" :data-focus="waiting?.lit || undefined" :data-pulse="on?.pulse || undefined" :data-proposal="proposal" :data-item="item || undefined" :data-strike="waiting?.strike || undefined" :data-mark="mark" data-test="source-row">
+  <div :id="`L${unit.from}`" class="source__row" role="row" :data-from="unit.from" :data-to="unit.to" :data-kind="kind" :data-range="on?.range || undefined" :data-noted="on?.noted || undefined" :data-pending="waiting ? true : undefined" :data-words="waiting?.words || undefined" :data-focus="waiting?.lit || undefined" :data-pulse="on?.pulse || undefined" :data-proposal="proposal" :data-item="item || undefined" :data-strike="waiting?.strike || undefined" :data-mark="mark" :tabindex="margin && item ? -1 : undefined" data-test="source-row">
     <span v-if="old !== undefined" class="source__o" role="cell">{{ old ?? "" }}</span>
     <template v-if="!numbered" />
     <span v-else-if="margin" class="source__n" role="cell" data-test="source-n" @pointerdown="emit('press', $event, false)" @click="emit('mark', $event)">

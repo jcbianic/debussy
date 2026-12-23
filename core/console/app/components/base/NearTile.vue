@@ -21,7 +21,12 @@ const whole = (tile: unknown) => { at = (tile as { $el?: Element } | null)?.$el 
 onMounted(() => { if (root.value) wait = whenNear(root.value, draw); });
 onBeforeUnmount(() => wait?.());
 // A « Suit 12 » scrolls to the card it lights: every tile is whole first, or those it passes would grow on its way and push it off the screen.
-watch(() => !!follow?.lit.value, (lit) => { if (lit) draw(); }, { immediate: true });
+// Hydrated after its page (utils/later.ts), a card may be lit already: it takes the server's HTML first, then draws.
+const hydrating = !!getCurrentInstance()?.vnode.el;
+const drawLit = () => { if (follow?.lit.value) draw(); };
+if (!hydrating) drawLit();
+onMounted(drawLit);
+watch(() => !!follow?.lit.value, drawLit);
 </script>
 
 <template>

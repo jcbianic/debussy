@@ -74,3 +74,8 @@ test("543:C3 `pulse` rings the row once, though no element waits", async () => {
   const { find } = await mount(TextUnit, { unit: { from: 3, to: 3 }, margin: true, on: { pulse: true } }, { default: () => h("code", "x") });
   assert.equal(find("[data-test=source-row]")!.getAttribute("data-pulse"), "true");
 });
+
+test("a bullet takes the focus of a finger, which hovers nothing: its gestures show; a passage without them takes none", async () => {
+  const at = async (props: { margin: boolean; item?: boolean }) => (await mount(TextUnit, { unit: { from: 3, to: 3 }, numbered: false, ...props }, { default: () => h("p", "x") })).find("[data-test=source-row]")!.getAttribute("tabindex");
+  assert.deepEqual([await at({ margin: true, item: true }), await at({ margin: true }), await at({ margin: false, item: true })], ["-1", null, null]);
+});
