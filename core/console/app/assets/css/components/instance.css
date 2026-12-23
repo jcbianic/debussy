@@ -195,9 +195,9 @@
 
 .instance-steward { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 4px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .instance-steward:hover, .instance-steward:focus-visible, .instance-steward[aria-expanded="true"] { background: var(--sk-sunk); }
-.instance-steward__crown { margin-left: 8px; color: var(--sk-accent); }
+.instance-steward__icon, .instance-steward__crown { margin-left: 8px; color: var(--sk-accent); }
 .instance-steward__text { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
-/* Under 1360 px of header the pill keeps its face or crown: its name and what is at work give way to the crumbs, which need the room;
+/* Under 1360 px of header the pill keeps its face or icon: its name and what is at work give way to the crumbs, which need the room;
    so does the version of the update pill, whose dot still says how it stands. */
 @container topbar (width < 1360px) { .instance-steward__label, .instance-steward__text, .instance-pill__version { display: none; } }
 .instance-steward__pop { width: min(380px, calc(100vw - 32px)); }

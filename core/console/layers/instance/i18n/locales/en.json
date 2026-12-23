@@ -235,11 +235,11 @@
       "aria": "Subject of a new subject of the instance"
     },
     "stewardPill": {
-      "aria": "Instance: {text}",
-      "toStart": "to start",
       "running": "{n} running",
       "pending": "{n} waiting",
-      "rest": "at rest"
+      "rest": "at rest",
+      "said": "{who}: {text}",
+      "unborn": "no conversation yet"
     },
     "shortcut": {
       "see": "See and edit",

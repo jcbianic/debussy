@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import {
   extensionState, extensionSuggestions, extensionWhy, instanceActButton, instanceDefinitionFacts, instanceEngine, instanceExtensionsRestart, instanceExtensionsSaid,
-  instanceHint, instanceLastRestart, instanceRefusal, instanceShortcutsSaid, instanceTransitionSteps, instanceTransitionTitle, stewardText, updateLag, updatePill, updateVerdict,
+  instanceHint, instanceLastRestart, instanceRefusal, instanceShortcutsSaid, instanceTransitionSteps, instanceTransitionTitle, stewardSaid, stewardText, updateLag, updatePill, updateVerdict,
 } from "./instance.ts";
 
 const fr = tongueOf("fr");
@@ -53,7 +53,8 @@ test("the acts, the extensions, the shortcuts and the steward's pill are said in
   assert.equal(instanceExtensionsRestart({ changed: true, changes: [] }, en), "the changes of debussy.toml");
   assert.equal(instanceShortcutsSaid({ chosen: { a: ["x"] }, problem: "" } as never, en), "1 command with keys chosen by the instance");
   assert.equal(instanceShortcutsSaid({ chosen: {}, problem: "" } as never, en), "The console's keys: the instance chooses none");
-  assert.equal(stewardText([], en), "to start");
+  assert.equal(stewardText([], en), "no conversation yet");
+  assert.equal(stewardSaid({ name: "Satie", title: "Instance Steward" }, [], en), "Satie (Instance Steward): no conversation yet");
   assert.equal(stewardText([{ status: "running", pending: 2 }] as never, en), "1 running · 2 waiting");
   assert.equal(stewardText([{ status: "done", pending: 0 }] as never, en), "at rest");
   assert.deepEqual(instanceDefinitionFacts({ name: "N", id: "i", version: "v", ports: { gateway: 1, console: 2 } } as never, [], en).map((f) => f.label), ["Name", "Id", "Version", "Product", "Icon", "Ports (debussy.toml)"]);

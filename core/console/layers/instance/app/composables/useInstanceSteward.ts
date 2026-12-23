@@ -5,6 +5,7 @@ export function useInstanceSteward() {
   const sessions = computed(() => upkeep.value?.sessions ?? []);
   const born = computed(() => sessions.value.length > 0);
   const speaker = computed(() => sessions.value[0]?.owner ?? "");   // the newest subject's agent: the one the Director speaks to, not the steward's
+  const agent = computed(() => upkeep.value?.steward ?? null);   // who holds the post, born or not
   const read = useRead("instance-steward", async () => {
     await subjectsRead;
     const owner = speaker.value;
@@ -12,5 +13,5 @@ export function useInstanceSteward() {
   }, { watch: [speaker] });
   const ready = read.then(() => undefined);
   const persona = computed(() => read.data.value?.persona ?? null);
-  return { ready, upkeep, sessions, born, persona, draft, files, start, starting, startFailure };
+  return { ready, upkeep, sessions, born, persona, agent, draft, files, start, starting, startFailure };
 }

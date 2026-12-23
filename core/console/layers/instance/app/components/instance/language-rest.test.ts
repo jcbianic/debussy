@@ -32,9 +32,9 @@ test("the sessions, the rail, the steward's panel and pill say their words in En
     const pop = await mount(StewardPanel, { sessions: [], busy: false, failure: "", now: NOW, modelValue: "" });
     assert.equal(text(pop.find("[data-test=steward-none]")), "The instance's agent is born with the first subject: open one.");
     assert.match(text(pop.find("[data-test=steward-link]")), /^The Instance page/);
-    const pill = await mount(StewardPill, { sessions: [session], persona: null, busy: false, failure: "", clock: () => NOW, modelValue: "" });
+    const pill = await mount(StewardPill, { sessions: [session], persona: null, agent: null, busy: false, failure: "", clock: () => NOW, modelValue: "" });
     assert.equal(pill.find("[data-test=steward-text]")!.textContent, "1 running · 2 waiting");
-    assert.equal(pill.find("[data-test=steward-pill]")!.getAttribute("aria-label"), "Instance: 1 running · 2 waiting");
+    assert.equal(pill.find("[data-test=steward-pill]")!.getAttribute("aria-label"), "Instance Steward: 1 running · 2 waiting");
   });
 });
 

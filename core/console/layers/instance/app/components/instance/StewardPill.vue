@@ -2,24 +2,24 @@
 import type { Persona } from "~/utils/persona";
 import type { InstanceSession } from "../../utils/instance";
 
-const props = defineProps<{ sessions: readonly InstanceSession[]; persona: Persona | null; busy: boolean; failure: string; clock: () => number }>();
+const props = defineProps<{ sessions: readonly InstanceSession[]; persona: Persona | null; agent: Persona | null; busy: boolean; failure: string; clock: () => number }>();
 const draft = defineModel<string>({ required: true });
 const files = defineModel<File[]>("files", { required: true });
 const emit = defineEmits<{ start: [] }>();
-const { t } = useI18n();
 const tongue = useTongue();
 const open = ref(false);
-const text = computed(() => stewardText(props.sessions, tongue.value));
+const speaks = computed(() => props.persona ?? props.agent);   // who the newest subject speaks with, else who will: the agent of the instance's post
+const said = computed(() => stewardSaid(speaks.value, props.sessions, tongue.value));
 function start() { open.value = false; emit("start"); }
 </script>
 
 <template>
   <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="instance-steward" data-test="steward-pill" :aria-label="t('instance.stewardPill.aria', { text })">
+    <button type="button" class="instance-steward" data-test="steward-pill" :aria-label="said" :title="said">
       <BasePersonaFace v-if="sessions.length" :persona="persona" size="s" />
-      <UIcon v-else name="i-lucide-crown" class="icon-s instance-steward__crown" />
-      <span class="instance-steward__label" data-test="steward-name">{{ sessions.length ? personaName(persona ?? undefined) : t("shell.crumbs.instance") }}</span>
-      <small class="instance-steward__text" data-test="steward-text">{{ text }}</small>
+      <UIcon v-else name="i-lucide-message-circle" class="icon-s instance-steward__icon" />
+      <span class="instance-steward__label" data-test="steward-name">{{ stewardNamed(speaks, tongue) }}</span>
+      <small v-if="sessions.length" class="instance-steward__text" data-test="steward-text">{{ stewardText(sessions, tongue) }}</small>
     </button>
     <template #content>
       <InstanceStewardPanel v-model="draft" v-model:files="files" :sessions="sessions" :busy="busy" :failure="failure" :now="clock()" @start="start" @close="open = false" />

@@ -9,9 +9,10 @@ const subject = { id: "s1", name: "sujet-1", status: "running", pending: 0, owne
 const persona = { id: "claire", name: "Claire", function: "instance-steward", has_face: true };
 
 test("before a first subject: not born, no persona asked", async () => {
-  gateway.on("GET /api/instance/upkeep", { phase: { state: "idle", kind: null }, sessions: [] });
+  gateway.on("GET /api/instance/upkeep", { phase: { state: "idle", kind: null }, sessions: [], steward: persona });
   const { result, unmount } = await mountComposable(() => useInstanceSteward());
   assert.equal(result.born.value, false);
+  assert.equal(result.agent.value?.name, "Claire", "who holds the post is known before it is born");
   assert.equal(result.persona.value, null);
   assert.ok(!gateway.calls.some((c) => c.path.includes("/assignments")));
   await unmount();

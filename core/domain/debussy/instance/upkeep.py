@@ -55,6 +55,7 @@ from pydantic import Field
 
 from debussy.account import Closed
 from debussy.agent import (
+    AgentPersona,
     AgentPost,
     Assignments,
     AssignmentView,
@@ -85,6 +86,7 @@ SHOWN = 50
 
 
 class UpkeepState(View):
+    steward: AgentPersona | None = None  # who holds the Instance Steward's post, born or not; none while the post does not read
     sessions: list[SessionView] = Field(default_factory=list)
     defined: Instance | None = None
     problem: str = ""
@@ -302,6 +304,7 @@ class Upkeep:
         )
         if self._instance is None:
             return st
+        st = st.model_copy(update={"steward": self._persona(self._instance)})
         try:
             defined = self._defined(self._instance.folder)
         except DomainError as e:
@@ -536,6 +539,13 @@ class Upkeep:
             return read_post(i.steward or STEWARD, "instance.steward", INSTANCE_STEWARD, [STEWARD, *self._agents.declared()])
         except DomainError as e:
             raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
+
+    def _persona(self, i: Instance) -> AgentPersona | None:
+        try:
+            agent = self._post(i).agent
+        except DomainError:
+            return None
+        return self._agents.agent_personas([agent])[agent]
 
     def _steward(self, i: Instance, caller: Caller) -> AssignmentView:
         """The instance's steward, born once: its agent drawn when it is born (from the instance's post); once born, it keeps its own."""

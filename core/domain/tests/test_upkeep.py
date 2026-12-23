@@ -51,6 +51,7 @@ def prompts(world):
 
 def test_bare_there_is_nothing_to_keep(world):
     assert world.instance.state().model_dump() == {
+        "steward": None,
         "sessions": [],
         "defined": None,
         "problem": "",
@@ -354,8 +355,10 @@ def test_a_post_is_read_in_the_grammar_of_a_board_s(world, tmp_path, steward, wh
 def test_the_post_of_the_instance_steward_is_read_from_steward_and_names_itself_when_it_does_not_read(world, tmp_path):
     ok, bad = tmp_path / "ok", tmp_path / "bad"
     ok.mkdir(), bad.mkdir()
-    assert defined(world, ok, '"ravel"').state().problem == ""
-    assert "instance.steward : l'agent 'nadia' n'est déclaré ni" in defined(world, bad, '"nadia"').state().problem
+    named = defined(world, ok, '"ravel"').state()
+    assert named.problem == "" and named.steward is not None and named.steward.id == "ravel"  # known before it is born
+    unread = defined(world, bad, '"nadia"').state()
+    assert "instance.steward : l'agent 'nadia' n'est déclaré ni" in unread.problem and unread.steward is None
 
 
 def archived(world, tmp_path, agent):

@@ -235,11 +235,11 @@
       "aria": "Sujet d'un nouveau sujet de l'instance"
     },
     "stewardPill": {
-      "aria": "Instance : {text}",
-      "toStart": "à démarrer",
       "running": "{n} en cours",
       "pending": "{n} en attente",
-      "rest": "au repos"
+      "rest": "au repos",
+      "said": "{who} : {text}",
+      "unborn": "pas encore de conversation"
     },
     "shortcut": {
       "see": "Voir et modifier",
