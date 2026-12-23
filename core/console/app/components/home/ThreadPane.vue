@@ -14,9 +14,10 @@ const closable = computed(() => homeCanClose(props.thread));
 // In the place of the closings: why there are none.
 const state = computed(() => {
   const th = props.thread;
-  if (th.state === "agent" || (th.state === "closed" && th.working)) return { icon: "i-lucide-play", said: t("shell.home.threads.read.working", { agent: th.agent }) };
+  if (th.state === "agent" || (th.state === "closed" && th.working)) return { icon: "i-lucide-play", said: t("shell.home.threads.read.working", { agent: th.agent || th.title }) };
   if (th.state === "queued") return { icon: "i-lucide-pause", said: t("shell.home.threads.queued") };
   if (th.state === "closed") return { icon: th.outcome === "dropped" ? "i-lucide-x" : "i-lucide-check", said: th.outcome ? label(THREAD_OUTCOME_WORDS[th.outcome]) : t("shell.home.threads.closed") };
+  if (th.direct) return { icon: "i-lucide-circle-alert", said: t("shell.home.threads.failed") };   // it closes on its own page
   return { icon: "i-lucide-play", said: t("shell.home.threads.read.delegated") };
 });
 const refusal = computed(() => (props.failed?.key === props.thread.key ? props.failed : null));
@@ -42,8 +43,8 @@ onBeforeUnmount(() => off());
     <div class="read__acts">
       <span class="read__meta">
         <BaseMark v-if="board" :icon="board.icon ? `i-lucide-${board.icon}` : 'i-lucide-layout-dashboard'" :tint="board.color" :title="board.name" />
-        <span>{{ thread.agent }}</span>
-        <span class="num">{{ lasting(Math.max(60, thread.minutes * 60)) }}</span>
+        <span>{{ thread.direct ? t('shell.home.threads.direct') : thread.agent }}</span>
+        <span class="num">{{ t('shell.home.threads.since', { span: lasting(Math.max(60, thread.minutes * 60)) }) }}</span>
         <UButton v-if="thread.session" :to="sessionPath({ id: thread.session })" size="sm" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" :aria-label="t('shell.home.threads.read.session')" data-test="thread-page" />
       </span>
       <HomeThreadClose v-if="closable" :busy="busy" :of="thread.title" @close="emit('close', $event)" />
@@ -62,7 +63,7 @@ onBeforeUnmount(() => off());
         <!-- Never empty: Vue would draw the region's own field in its place, which writes elsewhere. -->
         <template #field>
           <div data-test="read-field">
-            <BaseComposer v-if="answerable" v-model="text" surface="reply" :busy="busy" :failure="refusal?.act === 'send' ? refusal.why : ''" :label="t('shell.home.threads.reply.send')" :placeholder="t('shell.home.threads.reply.placeholder', { agent: thread.agent })" data-test="read-reply" @submit="send" />
+            <BaseComposer v-if="answerable" v-model="text" surface="reply" :busy="busy" :failure="refusal?.act === 'send' ? refusal.why : ''" :label="t('shell.home.threads.reply.send')" :placeholder="t('shell.home.threads.reply.placeholder', { agent: thread.agent || thread.title })" data-test="read-reply" @submit="send" />
           </div>
         </template>
       </component>

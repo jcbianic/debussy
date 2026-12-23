@@ -1,5 +1,5 @@
 import type { InjectionKey } from "vue";
-import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, homeBoardLines, homeCardThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFailed, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
+import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, homeBoardLines, homeCardThreads, homeDirectThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFailed, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -37,7 +37,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     ...((cardReads.value ?? []).some((r) => r.failed && !threadBoards.value.find((b) => b.id === r.board)?.is_self) ? ["requests" as const] : []),
   ]);
   const threadsRead = computed<HomeRead>(() => (notices.value.length ? "failed" : reads.conversations.value && !cardsLoading.value ? "ok" : "loading"));
-  const threads = computed(() => [...homeThreads(reads.conversations.value ?? [], now.value), ...homeCardThreads(cardReads.value ?? [], threadBoards.value, reads.cards.value ?? [], now.value)]);
+  const threads = computed(() => [...homeThreads(reads.conversations.value ?? [], now.value), ...homeDirectThreads(reads.direct?.value ?? [], now.value), ...homeCardThreads(cardReads.value ?? [], threadBoards.value, reads.cards.value ?? [], now.value)]);
   const cardsWaiting = computed(() => (reads.cards.value ?? []).filter((a) => !threaded.value.has(a.card.board)).length);
   const counts = computed(() => homeThreadCounts(threads.value, cardsWaiting.value));
   const total = computed(() => counts.value.hand + items.value.length);
@@ -47,10 +47,11 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const scope = ref<HomeScope>("");
   const types = ref<ThreadType[]>([...THREAD_TYPES]);
   const listsCards = computed(() => scope.value === "" || scope.value === "hand");
+  // The filters count what the band does: « À vous » lists the boards' cards too.
   const threadView = computed(() => {
     const view = homeThreadView(threads.value, scope.value, types.value);
     const waiting = (reads.cards.value ?? []).filter((a) => !threaded.value.has(a.card.board));
-    return { ...view, groups: homeThreadGroups(view.rows, scope.value, waiting, looks.value, now.value, held.hold.value) };
+    return { ...view, counts: counts.value, groups: homeThreadGroups(view.rows, scope.value, waiting, looks.value, now.value, held.hold.value) };
   });
   // A change of filter starts again: nothing held, no refusal kept.
   const held = useThreadHold();
@@ -96,7 +97,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   }, tongue.value));
   // The band. What runs, waits and failed are the threads'. Loading until the cards, the attention and the threads are read; a read that failed is not loading, and is never calm.
   const loading = computed(() => cards.value === "loading" || attention.value === "loading" || threadsRead.value === "loading");
-  const band = computed(() => homeBand({ loading: loading.value, ...counts.value, calm: calm.value, quota: reads.quota.value }, tongue.value));
+  const band = computed(() => homeBand({ loading: loading.value, ...counts.value, cards: cardsWaiting.value, calm: calm.value, quota: reads.quota.value }, tongue.value));
   const filter = scope;
   const pick = (key: HomeFilter) => { scope.value = scope.value === key ? "" : key; };
   // A new instance has no board of its own (the posts' boards are the core's) and nothing to attend to; a board list that was not read (or failed) may hide one, so it is never new then.

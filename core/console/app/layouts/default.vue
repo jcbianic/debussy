@@ -102,7 +102,7 @@ const openDemand = async () => {
 const homeReads: HomeReads = {
   cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh,
   lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards,
-  conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
+  conversations: conversations.conversations, direct: conversations.direct, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
   refreshThreads, openDemand, fresh: demand.fresh,
   setup: resolveComponent("InstanceSetupRegion") as Component, conversation: resolveComponent("SessionConversationRegion") as Component,
   upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,

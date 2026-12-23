@@ -4,5 +4,6 @@ export function useInstanceConversations(near?: () => boolean) {
   const { ready, data, error, refresh } = usePolledRead("instance-conversations", () => api.conversations(), { ms: SHELL_MS });
   if (near) usePolling(refresh, { key: "instance-conversations", during: near });
   const conversations = computed(() => data.value?.conversations);
-  return { ready, data, conversations, error, refresh };
+  const direct = computed(() => data.value?.direct);
+  return { ready, data, conversations, direct, error, refresh };
 }

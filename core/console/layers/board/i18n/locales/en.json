@@ -133,7 +133,8 @@
       "bornInDefault": "in the board's birth state",
       "type": "Type",
       "ask": "To ask for",
-      "brief": "What is asked"
+      "brief": "What is asked",
+      "briefHint": "The expected result, in a sentence or two"
     },
     "answer": {
       "sent": "Reply sent",
@@ -144,6 +145,8 @@
     "fab": {
       "new": "New card",
       "board": "Board",
+      "when": "For work to be done. To change a board or an agent, use “Ask a steward” on the Home.",
+      "choose": "Choose the card's board.",
       "added": "Card no. {id} put on {name}",
       "see": "See"
     },

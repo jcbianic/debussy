@@ -9,10 +9,11 @@ startEach(import.meta.url);
 const conv = (key: string) => ({ kind: "talk", board: "", board_name: "", about: "", about_name: "", assignment: { key, hand: { who: "director", since: "2026-11-27T10:00:00Z", said: "" } } });
 
 test("the instance's conversations are read in one call and given as a list", async () => {
-  gateway.on("GET /api/instance/conversations", { conversations: [conv("assignment:a"), conv("assignment:b")] });
+  gateway.on("GET /api/instance/conversations", { conversations: [conv("assignment:a"), conv("assignment:b")], direct: [{ id: "s1" }] });
   const { result, unmount } = await mountComposable(() => useInstanceConversations());
   await settle();
   assert.deepEqual(result.conversations.value?.map((c) => c.assignment.key), ["assignment:a", "assignment:b"]);
+  assert.deepEqual(result.direct.value?.map((s) => s.id), ["s1"], "the Director's direct sessions come with them (UX 7)");
   assert.ok(!result.error.value);
   assert.equal(gateway.to("GET /api/instance/conversations").length, 1);
   await unmount();

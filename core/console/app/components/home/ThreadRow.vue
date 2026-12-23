@@ -21,6 +21,7 @@ const turn = computed(() => !!props.thread.card && props.thread.state === "direc
 const go = computed(() => (turn.value && !replying.value ? gestureWord.value : ""));
 const icon = computed(() => (turn.value ? GESTURES[gesture.value] : closed.value && (props.thread.outcome === "failure" || props.thread.outcome === "dropped") ? "i-lucide-x" : ICONS[props.thread.state]));
 const dots = computed(() => { const s = props.thread.step; return s ? Array.from({ length: s.of }, (_, i) => ({ done: i < s.at || (closed.value && props.thread.outcome === "success"), now: i === s.at && !closed.value })) : []; });
+const place = computed(() => homePlaceSaid(props.thread));
 const type = computed(() => label(THREAD_TYPE_WORDS[props.thread.type]));
 const closable = computed(() => homeCanClose(props.thread));
 const working = computed(() => !!props.thread.working && !["agent", "closed"].includes(props.thread.state));
@@ -44,7 +45,7 @@ const click = (e: MouseEvent) => {
       <span class="thread__state" :data-s="thread.state" :title="turn ? gestureWord : told" data-test="thread-state"><UIcon :name="icon" class="icon-s" /><span v-if="turn" class="sr-only">{{ gestureWord }}</span></span>
       <span class="thread__type" :title="type" data-test="thread-type"><UIcon :name="TYPES[thread.type]" class="icon-s" /></span>
       <span class="thread__main">
-        <span v-if="thread.agent" class="thread__agent" data-test="thread-agent">{{ thread.agent }} ·</span>
+        <span v-if="thread.agent" class="thread__agent" data-test="thread-agent">{{ thread.agent }}</span>
         <button type="button" class="thread__open" :title="t('shell.home.threads.page')" data-test="thread-open" @click="click">{{ thread.title }}<span class="sr-only">{{ t('shell.home.threads.tell', { type, state: told }) }}</span></button>
       </span>
       <span v-if="thread.step" class="thread__step" :title="t('shell.home.threads.step', { at: thread.step.at + 1, of: thread.step.of, label: thread.step.label })" data-test="thread-step">
@@ -55,7 +56,8 @@ const click = (e: MouseEvent) => {
       <span v-if="ended" class="thread__outcome" aria-hidden="true" data-test="thread-outcome">{{ ended }}</span>
       <span v-else-if="thread.trace === 'said'" class="thread__outcome" data-test="thread-outcome">{{ t('shell.home.threads.said') }}</span>
       <span v-else-if="working" class="thread__outcome thread__working" :title="t('shell.home.threads.working')" data-test="thread-working"><UIcon name="i-lucide-play" class="icon-s" /><span class="sr-only">{{ t('shell.home.threads.working') }}</span></span>
-      <span v-if="thread.place && !thread.board" class="thread__place" :title="thread.place" data-test="thread-place"><span>{{ thread.place }}</span></span>
+      <span v-if="place && !thread.board" class="thread__place" :title="place" data-test="thread-place"><span>{{ place }}</span></span>
+      <span v-if="thread.direct" class="thread__direct" data-test="thread-direct">{{ t('shell.home.threads.direct') }}</span>
       <span v-if="thread.why" class="thread__why" :title="thread.why" data-test="thread-why">{{ thread.why }}</span>
       <span v-if="thread.unblocks?.length" class="thread__frees" :title="tileFrees(thread.unblocks, tongue)" data-test="thread-frees">
         <UIcon name="i-lucide-lock-open" class="icon-s" /><span>{{ t('shell.tile.frees.label') }}</span>
@@ -64,7 +66,7 @@ const click = (e: MouseEvent) => {
       <button v-if="go" type="button" class="thread__go" data-test="thread-go" @click="emit('page', thread)">{{ go }} →</button>
       <HomeThreadClose v-if="closable" :busy="busy" :about="thread.title" @close="(outcome) => emit('act', { act: 'close', thread, outcome })" />
       <span v-if="thread.late" class="thread__late" :title="t('shell.home.threads.late')" data-test="thread-late"><UIcon name="i-lucide-alarm-clock" class="icon-s" /></span>
-      <time class="thread__age num" :title="t('shell.home.threads.age')" data-test="thread-age">{{ lasting(Math.max(60, thread.minutes * 60)) }}</time>
+      <time class="thread__age num" :title="t('shell.home.threads.age')" data-test="thread-age">{{ t('shell.home.threads.since', { span: lasting(Math.max(60, thread.minutes * 60)) }) }}</time>
       <HomeThreadMenu :thread="thread" :pull="pull" @open="emit('open', thread)" @page="emit('page', thread)" @opened="emit('act', { act: 'opened', thread })" @relaunch="emit('act', { act: 'relaunch', thread })" @pull="emit('act', { act: 'pull', thread })" @decide="emit('act', { act: 'decide', thread })" />
     </div>
     <p v-if="rowRefusal" class="thread__refused" role="alert" data-test="thread-refused"><UIcon name="i-lucide-circle-alert" class="icon-s" />{{ rowRefusal }}</p>

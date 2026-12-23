@@ -513,6 +513,7 @@ def test_the_cards_awaiting_the_director_are_listed_oldest_wait_first_across_boa
     got = act.cards.reads.awaiting().cards
     assert [(a.card.id, a.card.board) for a in got] == [(int(other), "act2"), (int(older), "act"), (int(newer), "act")]
     assert [a.since for a in got] == sorted(a.since for a in got)
+    assert {x.label for a in got for x in a.awaited} == {"Verdict de cadrage"}  # what is awaited, as the board's tile says it (UX 6)
     assert int(quiet) not in [a.card.id for a in got]
 
 

@@ -2,10 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import { homeBoardLines } from "../../utils/home.ts";
+import { inLanguage } from "../../../test/i18n.ts";
 import Boards from "./Boards.vue";
 
 const NOW = Date.parse("2026-11-17T12:00:00Z");
-const wait = (id: number, board: string) => ({ card: { id, board, title: `Carte ${id}` }, word: "asks", since: "2026-11-17T10:00:00Z", late: false, waiting: [] }) as never;
+const wait = (id: number, board: string, o: Record<string, unknown> = {}) => ({ card: { id, board, title: `Carte ${id}` }, word: "asks", since: "2026-11-17T10:00:00Z", late: false, awaited: [], waiting: [], ...o }) as never;
 const boards = [{ id: "debussy", name: "Debussy", color: "violet", icon: "rocket" }, { id: "site", name: "Site", color: "blue", icon: "globe" }];
 const line = (id: string, o: Record<string, unknown> = {}) => ({ board: id, board_name: id, awaiting: 0, running: 0, queued: 0, failed: 0, delivered_7d: 0, paused: false, problem: "", ...o }) as never;
 const props = (lines: unknown[], o: Record<string, unknown> = {}, cards: unknown[] = []) => ({ lines: homeBoardLines(lines as never, boards, cards as never), read: "ok", unfolded: [], now: NOW, ...o });
@@ -26,6 +27,14 @@ test("failures are drawn, in the bad tone, when there are some", async () => {
   assert.equal(find("[data-test=home-board-debussy-failed]")!.getAttribute("data-tone"), "bad");
 });
 
+test("UX 1: the legend names the icon of the failed cards as soon as a line draws it, and only then", async () => {
+  const some = await mount(Boards, props([line("debussy", { failed: 1 }), line("site")]));
+  const named = some.find("[data-test=home-boards-legend-failed]")!;
+  assert.equal(named.textContent!.trim(), "échouées");
+  assert.equal(named.querySelector("[data-icon]")!.getAttribute("data-icon"), some.find("[data-test=home-board-debussy-failed] [data-icon]")!.getAttribute("data-icon"));
+  assert.equal((await mount(Boards, props([line("debussy")]))).find("[data-test=home-boards-legend-failed]"), null);
+});
+
 test("the hand opens the cards that wait: it says it is open, emits unfold, and the unfolded cards emit their answers", async () => {
   const cards = [wait(1, "debussy")];
   const closed = await mount(Boards, props([line("debussy", { awaiting: 1 })], {}, cards));
@@ -37,6 +46,29 @@ test("the hand opens the cards that wait: it says it is open, emits unfold, and 
   const open = await mount(Boards, props([line("debussy", { awaiting: 1 })], { unfolded: ["debussy"] }, cards));
   assert.equal(open.find("[data-test=home-board-debussy-hand]")!.getAttribute("aria-expanded"), "true");
   assert.match(open.find("[data-test=home-card-1]")!.textContent!, /Carte 1/);
+});
+
+const opened = (o: Record<string, unknown>) => mount(Boards, props([line("debussy", { awaiting: 1 })], { unfolded: ["debussy"] }, [wait(36, "debussy", o)]));
+
+test("UX 6: the link of a card that waits is the gesture expected of the Director, as in the groups", async () => {
+  for (const [word, verb] of [["asks", "Répondre"], ["awaits", "Trancher"], ["failed", "Voir pourquoi"]]) {
+    const { find } = await opened({ word });
+    assert.equal(find("[data-test=home-card-gesture]")!.textContent!.trim(), verb);
+    assert.equal(find("[data-test=home-card-gesture]")!.getAttribute("href"), "/cards/36");
+    assert.doesNotMatch(find("[data-test=home-card-36]")!.textContent!, /voir #36/);
+  }
+});
+
+test("UX 6: a late card says « en retard » in a pill, in French and in English, and one in time says nothing", async () => {
+  assert.equal((await opened({ late: true })).find("[data-test=home-card-late]")!.textContent, "en retard");
+  assert.equal((await opened({})).find("[data-test=home-card-late]"), null);
+  await inLanguage("en", async () => assert.equal((await opened({ late: true })).find("[data-test=home-card-late]")!.textContent, "late"));
+});
+
+test("UX 6: a card says what it awaits, as the board's tile does, and one that awaits nothing named says nothing", async () => {
+  const { find } = await opened({ word: "awaits", awaited: [{ id: "framing", label: "Verdict de cadrage" }] });
+  assert.equal(find("[data-test=home-card-awaited]")!.textContent, "attend : Verdict de cadrage");
+  assert.equal((await opened({ word: "failed" })).find("[data-test=home-card-awaited]"), null);
 });
 
 test("a paused board shows its pill and « Reprendre », which asks to resume it", async () => {

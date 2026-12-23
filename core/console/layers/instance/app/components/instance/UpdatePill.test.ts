@@ -89,7 +89,7 @@ test("a ledger ahead of the code turns the pill bad over the verdict, keeps the 
   assert.equal(text(find("[data-test=update-lag]")), "2");
   assert.equal(pill.getAttribute("aria-label"), "Debussy 0.1.0+4853a38 : Debussy 0.1.2 disponible · ledger en avance sur le code");
   assert.equal(text(find("[data-test=update-ledger]")), "Ledger v75 · le code lit jusqu'à v74");
-  assert.equal(text(find("[data-test=update-ledger-alert]")), "Le ledger est en v75, ce Debussy lit jusqu'à v74 : un Debussy plus récent l'a migré redémarrer sur ce Debussy-là avant de laisser travailler l'instance");
+  assert.equal(text(find("[data-test=update-ledger-alert]")), "Les données de l'instance viennent d'un Debussy plus récent que celui qui tourne. Le ledger est en v75, ce Debussy lit jusqu'à v74 : redémarrez sur le plus récent avant de laisser travailler l'instance.");
   await set({ upkeep: { ledger: 73, reads: 74, attention: [alert] } });
   assert.match(pill.getAttribute("aria-label")!, /· ledger en retard sur le code$/);
 });

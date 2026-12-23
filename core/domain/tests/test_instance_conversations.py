@@ -6,9 +6,10 @@ import pytest
 
 from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth, Conversation
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, director, engine
 from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
+from debussy.session import Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
 TEAM = (
@@ -84,3 +85,45 @@ def test_bare_there_are_the_boards_and_the_director_s_conversations_alone(world)
     world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR)
     world.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     assert sorted(c.kind for c in world.instance.conversations().conversations) == ["recruit", "talk"]
+
+
+def start(world, name, caller=DIRECTOR, **options):
+    return world.sessions.tell(Tell(name=name, text="Vas-y", start=Start(cwd="/w", **options)), caller)
+
+
+def direct(keeper, caller=DIRECTOR):
+    return [s.name for s in keeper.conversations(caller).direct]
+
+
+def test_the_sessions_a_director_started_with_nothing_above_come_with_the_conversations(world, keeper):
+    start(world, "demo")
+    start(world, "below", owner="session:demo")
+    start(world, "carded", owner="ticket:12")
+    start(world, "engine", engine("sweep"))
+    world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR)
+    keeper.start("Un sujet.")
+    assert direct(keeper) == ["demo"]
+
+
+def test_a_failed_or_archived_direct_session_stays_seven_days_and_one_at_work_stays_however_old(world, keeper):
+    world.at = "2026-11-19T11:00:00Z"
+    old, _busy = start(world, "old"), start(world, "busy")
+    world.agent.finish(old.run, error=True)
+    world.sessions.sweep()
+    world.at = "2026-11-26T12:00:00Z"
+    failed, closed = start(world, "failed"), start(world, "closed")
+    world.agent.finish(failed.run, error=True)
+    world.agent.finish(closed.run, result="Fini.")
+    world.sessions.sweep()
+    world.sessions.archive("closed")
+    world.at = NOW
+    found = {s.name: (s.status, s.archived) for s in keeper.conversations().direct}
+    assert found == {"busy": ("running", False), "failed": ("failed", False), "closed": ("done", True)}
+
+
+def test_a_named_director_reads_their_own_direct_sessions_and_the_shared_ones(world, keeper):
+    start(world, "shared")
+    start(world, "alice", director("alice"))
+    start(world, "bob", director("bob"))
+    assert sorted(direct(keeper, director("alice"))) == ["alice", "shared"]
+    assert sorted(direct(keeper)) == ["alice", "bob", "shared"]

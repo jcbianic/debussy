@@ -130,9 +130,9 @@ export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
 export const toBoardTypeRequest = (f: NewBoardType): Omit<Schemas["NewType"], "files"> => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
 export const boardsOpenToCards = <B extends Pick<BoardView, "problem" | "post">>(boards: readonly B[]): B[] => boards.filter((b) => !b.problem && !b.post);
 
-/** The board the floating button opens on: the one whose page is shown when it can take a card, else the first. Empty: none can. */
+/** The board the floating button opens on: the one whose page is shown when it can take a card, or the only one there is. Empty: the Director chooses. */
 export const cardFabBoard = (targets: readonly Pick<BoardView, "id">[], shown: string | undefined): string =>
-  targets.find((b) => b.id === shown)?.id ?? targets[0]?.id ?? "";
+  targets.find((b) => b.id === shown)?.id ?? (targets.length === 1 ? targets[0]!.id : "");
 
 export type BoardCardType = Schemas["CardTypeView"];
 

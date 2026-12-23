@@ -86,7 +86,8 @@
      }
     ],
     "why": "",
-    "word": "asks"
+    "word": "asks",
+    "awaited": []
    },
    {
     "card": {
@@ -146,7 +147,8 @@
      }
     ],
     "why": "",
-    "word": "asks"
+    "word": "asks",
+    "awaited": []
    },
    {
     "card": {
@@ -206,7 +208,8 @@
      }
     ],
     "why": "",
-    "word": "asks"
+    "word": "asks",
+    "awaited": []
    },
    {
     "card": {
@@ -245,7 +248,24 @@
     "unblocks": [],
     "waiting": [],
     "why": "",
-    "word": "awaits"
+    "word": "awaits",
+    "awaited": [
+     {
+      "id": "framing",
+      "label": "Verdict de cadrage",
+      "on": [
+       "framing"
+      ],
+      "options": [
+       {
+        "id": "go",
+        "label": "Go",
+        "green": true,
+        "note": false
+       }
+      ]
+     }
+    ]
    },
    {
     "card": {
@@ -284,7 +304,24 @@
     "unblocks": [],
     "waiting": [],
     "why": "",
-    "word": "awaits"
+    "word": "awaits",
+    "awaited": [
+     {
+      "id": "framing",
+      "label": "Verdict de cadrage",
+      "on": [
+       "framing"
+      ],
+      "options": [
+       {
+        "id": "go",
+        "label": "Go",
+        "green": true,
+        "note": false
+       }
+      ]
+     }
+    ]
    },
    {
     "card": {
@@ -323,7 +360,24 @@
     "unblocks": [],
     "waiting": [],
     "why": "",
-    "word": "awaits"
+    "word": "awaits",
+    "awaited": [
+     {
+      "id": "framing",
+      "label": "Verdict de cadrage",
+      "on": [
+       "framing"
+      ],
+      "options": [
+       {
+        "id": "go",
+        "label": "Go",
+        "green": true,
+        "note": false
+       }
+      ]
+     }
+    ]
    }
   ]
  },

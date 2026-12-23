@@ -16,12 +16,12 @@ const both = (item: Attention, french: [string, string], english: [string, strin
 
 test("the ledger, a file that does not read, a failed cycle and a failed session are worded in both languages", () => {
   both(a({ kind: "ledger_mismatch", ledger: 89, reads: 88 }),
-    ["Le ledger est en v89, ce Debussy lit jusqu'à v88 : un Debussy plus récent l'a migré", "redémarrer sur ce Debussy-là avant de laisser travailler l'instance"],
-    ["The ledger is at v89, this Debussy reads up to v88: a newer Debussy migrated it", "restart on that Debussy before letting the instance work"]);
+    ["Les données de l'instance viennent d'un Debussy plus récent que celui qui tourne", "Le ledger est en v89, ce Debussy lit jusqu'à v88 : redémarrez sur le plus récent avant de laisser travailler l'instance."],
+    ["The instance's data come from a Debussy newer than the one that runs", "The ledger is at v89, this Debussy reads up to v88: restart on the newer one before letting the instance work."]);
   both(a({ kind: "ledger_mismatch", ledger: 87, reads: 88 }),
-    ["Le ledger est en v87, ce Debussy lit jusqu'à v88 : il a été remplacé par une copie plus ancienne", ""],
-    ["The ledger is at v87, this Debussy reads up to v88: it was replaced by an older copy", ""]);
-  both(a({ kind: "unreadable", why: "bad toml" }), ["debussy.toml ne se lit pas", "bad toml"], ["debussy.toml cannot be read", "bad toml"]);
+    ["Les données de l'instance ont été remplacées par une copie plus ancienne", "Le ledger est en v87, ce Debussy lit jusqu'à v88."],
+    ["The instance's data were replaced by an older copy", "The ledger is at v87, this Debussy reads up to v88."]);
+  both(a({ kind: "unreadable", why: "bad toml" }), ["La définition de l'instance ne se lit pas", "debussy.toml : bad toml"], ["The instance's definition cannot be read", "debussy.toml: bad toml"]);
   both(a({ kind: "not_restarted", cycle: "update", why: "not a fast-forward" }),
     ["La dernière mise à jour a échoué", "not a fast-forward ; Debussy tourne toujours sur l'ancien code"], ["The last update failed", "not a fast-forward; Debussy still runs on the old code"]);
   both(a({ kind: "not_restarted", cycle: "restart" }),
@@ -60,7 +60,7 @@ test("a Debussy behind, with its plurals, and whether it can be updated from her
   both(a({ kind: "behind", by: "tag", latest: "0.2.0", count: 1, running: "0.0.0", updatable: true }), ["Debussy 0.2.0 est publié", "1 version au-dessus de 0.0.0"], ["Debussy 0.2.0 is published", "1 version above 0.0.0"]);
   assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0", updatable: true }), fr, "UTC", PAST).detail, "2 versions au-dessus de 0.0.0");
   assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0", updatable: true }), en, "UTC", PAST).detail, "2 versions above 0.0.0");
-  assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0" }), fr, "UTC", PAST).detail, "2 versions au-dessus de 0.0.0 ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici");
+  assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0" }), fr, "UTC", PAST).detail, "2 versions au-dessus de 0.0.0 ; la version de Debussy n'est pas fixée pour cette instance (aucune épingle de tag dans son pyproject.toml) : elle ne se met pas à jour d'ici");
 });
 
 test("a changed definition lists its fields, an extension's off and reconfigured marks included; agents with no file are counted", () => {
@@ -70,8 +70,8 @@ test("a changed definition lists its fields, an extension's off and reconfigured
   assert.equal(changeSaid(change({ field: "extensions", running: "alpha", defined: "alpha", reconfigured: true }) as never, fr), "extensions : alpha → alpha (configuration modifiée)");
   assert.equal(changeSaid(change({ field: "icon", running: null, defined: "logo.svg" }) as never, en), "icon: — → logo.svg");
   const one = a({ kind: "unfilled", count: 1, unfilled: [{ agent: "hr", posts: [{ function: "handler", post: "Poste", scope_name: "B" }] }] });
-  both(one, ["1 agent sans fichier tenant un poste : générique", "hr (Prend les cartes « Poste » (B)) : debussy instance agents pull --template hr"], ["1 agent with no file holds a post: generic", "hr (Handles “Poste” cards (B)): debussy instance agents pull --template hr"]);
-  assert.equal(attentionWords(a({ kind: "unfilled", count: 2, unfilled: [] }), fr, "UTC", PAST).title, "2 agents sans fichier tenant un poste : génériques");
+  both(one, ["1 agent tient un poste sans être défini", "hr (Prend les cartes « Poste » (B)) : debussy instance agents pull --template hr"], ["1 agent holds a post without being defined", "hr (Handles “Poste” cards (B)): debussy instance agents pull --template hr"]);
+  assert.equal(attentionWords(a({ kind: "unfilled", count: 2, unfilled: [] }), fr, "UTC", PAST).title, "2 agents tiennent un poste sans être définis");
   both(a({ kind: "template_changed", tone: "info", act: "library", count: 2, names: ["a.png", "b.png"] }),
     ["2 avatars ont changé dans leur source : a.png, b.png", ""],
     ["2 avatars changed in their source: a.png, b.png", ""]);
@@ -94,10 +94,10 @@ test("the connectors' lines name the servers; the agents are drawn by the page, 
   both(a({ kind: "mcp_undeclared", tone: "bad", connectors: [c("claude_ai_Gmail", "undeclared")] }),
     ["Connecteur reçu sans être déclaré : claude_ai_Gmail", ""], ["Connector received without being declared: claude_ai_Gmail", ""]);
   both(a({ kind: "mcp_undefined", tone: "warn", connectors: [c("ghost", "undefined")], why: "mcp.toml : cassé" }),
-    ["Connecteur nommé mais non défini dans mcp.toml : ghost", "mcp.toml : cassé"], ["Connector named but not defined in mcp.toml: ghost", "mcp.toml : cassé"]);
+    ["Connecteur nommé mais jamais défini : ghost", "mcp.toml : cassé"], ["Connector named but never defined: ghost", "mcp.toml : cassé"]);
   both(a({ kind: "mcp_unrestricted", tone: "info", act: "agents", count: 1, agents: [lead] }),
-    ["1 agent reçoit encore les connecteurs du compte", "Aucune clé mcp dans son fichier."], ["1 agent still gets the account's connectors", "No mcp key in its file."]);
-  assert.equal(attentionWords(a({ kind: "mcp_unrestricted", tone: "info", count: 3, agents: [lead] }), fr, "UTC", PAST).title, "3 agents reçoivent encore les connecteurs du compte");
+    ["1 agent a accès à tous les connecteurs du compte", "Aucune clé mcp dans son fichier."], ["1 agent has access to all the account's connectors", "No mcp key in its file."]);
+  assert.equal(attentionWords(a({ kind: "mcp_unrestricted", tone: "info", count: 3, agents: [lead] }), fr, "UTC", PAST).title, "3 agents ont accès à tous les connecteurs du compte");
 });
 
 test("the quota's line counts the cards in line, says when everything resumes, and keeps its former words with none", () => {
@@ -121,13 +121,23 @@ test("343:C1 the instance's repository, behind and not pushed, is worded in both
 });
 
 test("567:C1 nobody taking the requests is worded in both languages, with the gestures a publication already asked", () => {
-  const title = ["Rien ne prend vos demandes : la boucle de `debussy start` est arrêtée", "Nothing takes your requests: the loop of `debussy start` is stopped"];
+  const title = ["Rien ne prend vos demandes : une partie de Debussy est arrêtée", "Nothing takes your requests: a part of Debussy is stopped"];
   both(a({ kind: "no_taker", tone: "bad", command: "debussy start" }),
-    [title[0]!, "Mettre à jour, publier et redémarrer sont refusés tant qu'elle ne tourne pas. Relancez-la dans un terminal, dans le dossier de l'instance."],
-    [title[1]!, "Updating, publishing and restarting are refused until it runs. Start it again in a terminal, in the instance's folder."]);
+    [title[0]!, "La boucle de `debussy start` ne tourne plus : mettre à jour, publier et redémarrer sont refusés. Relancez-la dans un terminal, dans le dossier de l'instance."],
+    [title[1]!, "The loop of `debussy start` no longer runs: updating, publishing and restarting are refused. Start it again in a terminal, in the instance's folder."]);
   both(a({ kind: "no_taker", tone: "bad", command: "debussy start", count: 1 }),
-    [title[0]!, "Mettre à jour, publier et redémarrer sont refusés tant qu'elle ne tourne pas. Relancez-la dans un terminal, dans le dossier de l'instance. À la relance, elle publie aussitôt le brouillon demandé : 1 geste."],
-    [title[1]!, "Updating, publishing and restarting are refused until it runs. Start it again in a terminal, in the instance's folder. When it starts again, it publishes the requested draft at once: 1 gesture."]);
+    [title[0]!, "La boucle de `debussy start` ne tourne plus : mettre à jour, publier et redémarrer sont refusés. Relancez-la dans un terminal, dans le dossier de l'instance. À la relance, elle publie aussitôt le brouillon demandé : 1 geste."],
+    [title[1]!, "The loop of `debussy start` no longer runs: updating, publishing and restarting are refused. Start it again in a terminal, in the instance's folder. When it starts again, it publishes the requested draft at once: 1 gesture."]);
   assert.match(attentionWords(a({ kind: "no_taker", count: 3 }), fr, "UTC", PAST).detail, /3 gestes\.$/);
   assert.match(attentionWords(a({ kind: "no_taker", count: 3 }), en, "UTC", PAST).detail, /3 gestures\.$/);
+});
+
+test("UX 5: every title is in plain words, whatever the kind: no file, no key, no command, no version of the ledger; what is technical is in the detail", () => {
+  const kinds: Record<Attention["kind"], object> = {
+    no_taker: {}, ledger_mismatch: { ledger: 89, reads: 88 }, unreadable: { why: "ligne 3" }, not_restarted: { cycle: "restart" }, session_failed: { status: "failed", session_name: "alpha" }, quota: { window: "seven_day" },
+    paused: {}, budget: {}, pace: {}, budget_recomputed: {}, queue_held: {}, no_product: {}, behind: { latest: "0.2.0" }, repo_behind: { count: 2 }, repo_ahead: { count: 2 }, changed: {}, no_session: {}, unfilled: { count: 2 },
+    template_changed: { count: 1, names: ["Ravel"] }, mcp_failed: {}, mcp_undeclared: {}, mcp_undefined: {}, mcp_unrestricted: { count: 11 }, miscast: { names: [] },
+  };
+  for (const [kind, over] of Object.entries(kinds)) for (const tongue of [fr, en]) assert.doesNotMatch(attentionWords(a({ kind, ...over }), tongue, "UTC", PAST).title, /\.toml|\.json|`|ledger|\bmcp\b|sans fichier|with no file/i, kind);
+  assert.equal(attentionWords(a({ kind: "mcp_undefined" }), fr, "UTC", PAST).detail, "À définir dans mcp.toml.");
 });

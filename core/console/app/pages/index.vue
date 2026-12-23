@@ -44,6 +44,7 @@ const { bound } = useKeyboard();
 const keys = computed(() => ({ prev: bound.value.find((c) => c.id === "thread.prev")?.keys ?? [], next: bound.value.find((c) => c.id === "thread.next")?.keys ?? [] }));
 useCommands(() => ({ "thread.next": pile.place.value?.next ? () => step(1) : undefined, "thread.prev": pile.place.value?.prev ? () => step(-1) : undefined }));   // j / k, while one is read
 const board = computed(() => home.threadView.value.groups.find((g) => g.board && g.board.id === pile.current.value?.board)?.board ?? null);
+const welcome = useWelcomeNote();
 </script>
 
 <template>
@@ -51,6 +52,7 @@ const board = computed(() => home.threadView.value.groups.find((g) => g.board &&
     <template #title>{{ $t('shell.home.title') }}</template>
     <template #meta><span v-if="home.title.value" class="num" data-test="home-total">{{ home.title.value }}</span></template>
     <div class="home" :data-read="pile.at.value ? (alone ? 'alone' : '') : undefined">
+      <HomeWelcome v-model:open="welcome" />
       <HomeBand :band="home.band.value" :health="home.health.value" :filter="home.filter.value" :loading="home.loading.value" @filter="home.pick">
         <template #demand><UButton icon="i-lucide-plus" :label="$t('shell.home.demand.open')" size="sm" data-test="home-demand-open" @click="home.openDemand()" /></template>
       </HomeBand>

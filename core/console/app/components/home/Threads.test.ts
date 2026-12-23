@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import { homeThreadGroups, homeThreads, homeThreadView, THREAD_TYPES, type HomeScope, type HomeThread } from "../../utils/home.ts";
+import { inLanguage } from "../../../test/i18n.ts";
 import Threads from "./Threads.vue";
 
 const NOW = Date.parse("2026-11-27T12:00:00Z");
@@ -42,6 +43,12 @@ test("a type is toggled by its button, which says whether it is shown, and « To
   assert.ok(find("[data-test=home-threads]"));
 });
 
+test("UX 5: each type's filter says its name beside its icon, in French and in English", async () => {
+  const names = async () => (await mount(Threads, props(mixed))).findAll("[data-test=threads-types] button").map((b) => [b.textContent!.trim(), !!b.querySelector("[data-icon]")]);
+  assert.deepEqual(await names(), ["Conversation", "Steward du board", "Steward de l'instance", "Apprentissage", "Requête"].map((n) => [n, true]));
+  await inLanguage("en", async () => assert.deepEqual(await names(), ["Conversation", "Board steward", "Instance steward", "Learning", "Request"].map((n) => [n, true])));
+});
+
 test("each filter has its empty state", async () => {
   const only = [conv("x", "talk", "idle", 5)];
   const says = async (scope: HomeScope) => (await mount(Threads, props(only, { scope }))).find("[data-test=threads-empty]")!.textContent!;
@@ -51,6 +58,19 @@ test("each filter has its empty state", async () => {
   assert.match(await says("closed"), /Aucun fil clos ces 7 derniers jours/);
   assert.match(await says("agent"), /ne travaille/);
   assert.match((await mount(Threads, props([], { scope: "" }))).find("[data-test=threads-empty]")!.textContent!, /Aucun fil ouvert ni clos depuis 24 h/);
+});
+
+test("UX 4: under « À vous », the cards that await are named first, each a link, though threads wait too; a failed one awaits no verdict", async () => {
+  const list = ["a", "b", "c"].map((k) => conv(k, "talk", "director", 3000));
+  const cards = [waits(36, "debussy"), waits(44, "debussy"), waits(23, "site"), waits(47, "site"), { ...(waits(50, "site") as object), word: "failed" }];
+  const { find, findAll } = await mount(Threads, props(list, { scope: "hand", cards }));
+  assert.match(find("[data-test=threads-verdicts]")!.textContent!, /^4 cartes attendent votre verdict/);
+  assert.deepEqual(findAll("[data-test=threads-verdicts] a").map((a) => [a.getAttribute("href"), a.textContent!.trim()]).sort(), [["/cards/23", "#23 Carte 23"], ["/cards/36", "#36 Carte 36"], ["/cards/44", "#44 Carte 44"], ["/cards/47", "#47 Carte 47"]]);
+  assert.ok(find("[data-test=threads-verdicts]")!.compareDocumentPosition(find("[data-test=thread]")!) & 4, "before every thread");
+  const alone = await mount(Threads, props([], { scope: "hand", cards }));
+  assert.equal(alone.find("[data-test=threads-verdicts]"), null, "cards alone: their groups say them, once");
+  assert.equal((await mount(Threads, props(list))).find("[data-test=threads-verdicts]"), null, "« Tout » is the threads'");
+  await inLanguage("en", async () => assert.match((await mount(Threads, props(list, { scope: "hand", cards: [waits(1, "site")] }))).find("[data-test=threads-verdicts]")!.textContent!, /^1 card awaits your verdict/));
 });
 
 test("631:C2 under every filter the rows are in groups, never a flat list, and the header says no scope", async () => {

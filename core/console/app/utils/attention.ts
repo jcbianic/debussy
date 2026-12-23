@@ -24,6 +24,7 @@ export function quotaReopening(until: string, now: number, zone: string, tongue:
 
 const servers = (a: Attention) => a.connectors.map((c) => c.server).join(", ");
 
+/** What an item of the attention says: its title in plain words, for any Director (no file, no key, no command: `attention.test.ts`), and the technical detail apart. */
 export function attentionWords(a: Attention, tongue: Tongue, zone: string, now: number): { title: string; detail: string } {
   const { t } = tongue;
   switch (a.kind) {
@@ -34,11 +35,11 @@ export function attentionWords(a: Attention, tongue: Tongue, zone: string, now: 
     case "ledger_mismatch": {
       const newer = a.ledger > a.reads;
       return {
-        title: newer ? t("shell.attention.ledger_mismatch.newer", { ledger: a.ledger, reads: a.reads }) : t("shell.attention.ledger_mismatch.older", { ledger: a.ledger, reads: a.reads }),
-        detail: newer ? t("shell.attention.ledger_mismatch.detail") : "",
+        title: newer ? t("shell.attention.ledger_mismatch.newer") : t("shell.attention.ledger_mismatch.older"),
+        detail: newer ? t("shell.attention.ledger_mismatch.detailNewer", { ledger: a.ledger, reads: a.reads }) : t("shell.attention.ledger_mismatch.detail", { ledger: a.ledger, reads: a.reads }),
       };
     }
-    case "unreadable": return { title: t("shell.attention.unreadable.title", { file: FILE }), detail: a.why };
+    case "unreadable": return { title: t("shell.attention.unreadable.title"), detail: a.why ? t("shell.attention.unreadable.detail", { file: FILE, why: a.why }) : FILE };
     case "not_restarted": {
       const kept = a.cycle === "update" ? t("shell.attention.not_restarted.keptUpdate") : t("shell.attention.not_restarted.keptRestart");
       return {
@@ -87,7 +88,7 @@ export function attentionWords(a: Attention, tongue: Tongue, zone: string, now: 
     };
     case "mcp_failed": return { title: t("shell.attention.mcp_failed.title", { servers: servers(a) }), detail: "" };
     case "mcp_undeclared": return { title: t("shell.attention.mcp_undeclared.title", { servers: servers(a) }), detail: "" };
-    case "mcp_undefined": return { title: t("shell.attention.mcp_undefined.title", { servers: servers(a), file: "mcp.toml" }), detail: a.why };
+    case "mcp_undefined": return { title: t("shell.attention.mcp_undefined.title", { servers: servers(a) }), detail: a.why || t("shell.attention.mcp_undefined.detail", { file: "mcp.toml" }) };
     case "mcp_unrestricted": return { title: t("shell.attention.mcp_unrestricted.title", { n: a.count }), detail: t("shell.attention.mcp_unrestricted.detail", { n: a.agents.length }) };
     case "miscast": return {
       title: a.names.length ? t("shell.attention.miscast.named", { names: a.names.join(", ") }) : t("shell.attention.miscast.title"),

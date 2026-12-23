@@ -476,8 +476,8 @@ class Keeper:
     def verify(self) -> Told:
         return self._upkeep.verify()
 
-    def conversations(self) -> Conversations:
-        return self._upkeep.conversations()
+    def conversations(self, caller: Caller = DIRECTOR) -> Conversations:
+        return self._upkeep.conversations(caller)
 
     def posts(self) -> list[AgentPost]:
         return self._upkeep.posts()

@@ -12,7 +12,7 @@ const ICONS: Record<HomeFilter, string> = { hand: "i-lucide-hand", agent: "i-luc
       <span class="band__dot" aria-hidden="true" /><b role="status" data-test="home-health-said">{{ loading ? $t('shell.home.band.reading') : health.headline }}</b>
     </NuxtLink>
     <div class="band__counts">
-      <button v-for="c in band.counts" :key="c.key" type="button" class="band__count" :data-filter="c.key" :data-tone="c.tone || undefined" :data-zero="c.zero || undefined" :aria-pressed="filter === c.key" @click="emit('filter', c.key)">
+      <button v-for="c in band.counts" :key="c.key" type="button" class="band__count" :data-filter="c.key" :data-tone="c.tone || undefined" :data-zero="c.zero || undefined" :aria-pressed="filter === c.key" :title="c.title" @click="emit('filter', c.key)">
         <UIcon v-if="c.tone !== 'ok'" :name="ICONS[c.key]" class="icon-s" />
         <span class="band__n num">{{ c.tone === 'ok' ? '✓' : c.n ?? '–' }}</span>
         <span class="band__label">{{ c.said }}</span>

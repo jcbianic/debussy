@@ -14,12 +14,16 @@ defineEmits<{ submit: [] }>();
 
 <template>
   <div v-if="boards.length">
-    <button type="button" class="card-fab" :aria-label="t('board.fab.new')" :title="t('board.fab.new')" data-test="card-fab" @click="open = true"><UIcon name="i-lucide-plus" /></button>
-    <BoardNewCard v-model:open="open" v-model:form="form" :types="chosen?.types ?? []" :states="chosen?.states ?? []" :born="chosen?.states.find((s) => s.start)?.label" :busy="busy" :error="error" trigger="" @submit="$emit('submit')">
+    <UTooltip :text="t('board.fab.new')" :content="{ side: 'left' }">
+      <button type="button" class="card-fab" :aria-label="t('board.fab.new')" data-test="card-fab" @click="open = true"><UIcon name="i-lucide-plus" /></button>
+    </UTooltip>
+    <BoardNewCard v-model:open="open" v-model:form="form" :types="chosen?.types ?? []" :states="chosen?.states ?? []" :born="chosen?.states.find((s) => s.start)?.label" :busy="busy" :error="error" :ready="!!chosen" trigger="" @submit="$emit('submit')">
       <template #top>
+        <p class="field-hint" data-test="card-fab-when">{{ t('board.fab.when') }}</p>
         <UFormField :label="t('board.fab.board')">
           <BaseSegmented v-model="board" :options="boards.map((b) => ({ id: b.id, label: b.name }))" :label="t('board.fab.board')" class="card-fab__boards" data-test="card-fab-boards" />
         </UFormField>
+        <p v-if="!chosen" class="field-hint" data-test="card-fab-choose">{{ t('board.fab.choose') }}</p>
       </template>
       <template #last>
         <BoardTuningRegion v-if="type?.handler?.tunable" :tuning="form.tuning" :board="board" :type="type.id" @update:tuning="(v) => (form = { ...form, tuning: v })" />

@@ -13,7 +13,7 @@ defineEmits<{ submit: [] }>();
       <form class="form-stack" @submit.prevent="$emit('submit')">
         <slot />
         <UAlert v-if="error" color="error" variant="subtle" :title="error" />
-        <UButton type="submit" :label="submit" :loading="busy" :disabled="!ready" />
+        <UButton type="submit" :label="submit" :loading="busy" :disabled="!ready" :color="ready ? 'primary' : 'neutral'" :variant="ready ? 'solid' : 'outline'" />
       </form>
     </template>
   </UModal>

@@ -43,9 +43,10 @@ POST /instance/draft/publish
                         by itself); 403 for a session, 409 `NOTHING_TO_PUBLISH` or `NO_TAKER` (the `start` that launched the gateway is gone), 404 `NO_DRAFT`
 GET  /instance/conversations
                         {conversations: [{kind: talk | steward | recruit | instance | about, board, board_name, about, about_name,
-                        assignment}]}: the conversations the Director may take up, in one read of the ledger: theirs with an agent, the
+                        assignment}], direct: [session]}: the conversations the Director may take up, in one read of the ledger: theirs with an agent, the
                         working boards' with their steward and recruits, the instance's own subjects and discussions (never its commits);
-                        the open ones and those closed for under 7 days, each `assignment` carrying its `hand` (card 205)
+                        the open ones and those closed for under 7 days, each `assignment` carrying its `hand` (card 205); and `direct`, the
+                        sessions a Director started that nothing above owns, over for under 7 days (a named Director's own and the shared ones)
 POST /instance/sessions {text}  a new session of the instance (in its folder, its first message the brief then the text, which
                         may be empty); the Director then speaks to it on its session page; 404 when Debussy runs bare
 GET  /instance/artifacts {first, problem}: the artifact types the instance's `[artifacts] first` puts first on every board (card 556), as its file
@@ -116,9 +117,10 @@ POST /instance/draft/publish
                         by itself); 403 for a session, 409 `NOTHING_TO_PUBLISH` or `NO_TAKER` (the `start` that launched the gateway is gone), 404 `NO_DRAFT`
 GET  /instance/conversations
                         {conversations: [{kind: talk | steward | recruit | instance | about, board, board_name, about, about_name,
-                        assignment}]}: the conversations the Director may take up, in one read of the ledger: theirs with an agent, the
+                        assignment}], direct: [session]}: the conversations the Director may take up, in one read of the ledger: theirs with an agent, the
                         working boards' with their steward and recruits, the instance's own subjects and discussions (never its commits);
-                        the open ones and those closed for under 7 days, each `assignment` carrying its `hand` (card 205)
+                        the open ones and those closed for under 7 days, each `assignment` carrying its `hand` (card 205); and `direct`, the
+                        sessions a Director started that nothing above owns, over for under 7 days (a named Director's own and the shared ones)
 POST /instance/sessions {text}  a new session of the instance (in its folder, its first message the brief then the text, which
                         may be empty); the Director then speaks to it on its session page; 404 when Debussy runs bare
 GET  /instance/artifacts {first, problem}: the artifact types the instance's `[artifacts] first` puts first on every board (card 556), as its file
@@ -260,8 +262,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().instance.state()
 
     @r.get("/conversations", response_model=Conversations)
-    def conversations() -> Conversations:
-        return bricks().instance.conversations()
+    def conversations(who: Who) -> Conversations:
+        return bricks().instance.conversations(who)
 
     @r.post("/sessions", response_model=Told)
     def start(body: Say, who: Who) -> Told:

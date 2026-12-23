@@ -35,10 +35,26 @@ test("a line leads to the card, says how long it waits and the gesture it asks",
 
 test("what the instance says waits leads to the page that holds the gesture, or to the session it opens", async () => {
   const { find } = await mount(Awaiting, props({ items: [behind, open] }));
-  assert.equal(find("[data-test=home-attention-behind]")!.getAttribute("href"), "/instance");
+  assert.equal(find("[data-test=home-attention-behind] [data-test=home-attention-go]")!.getAttribute("href"), "/instance");
   assert.match(find("[data-test=home-attention-behind]")!.textContent!, /Debussy 0.2.0 est publié/);
-  assert.equal(find("[data-test=home-attention-session_failed]")!.getAttribute("href"), "/observability/sessions/0b6a");
-  assert.equal(find("[data-test=home-instance] button"), null, "no act with a stake is done from the Home");
+  assert.equal(find("[data-test=home-attention-session_failed] [data-test=home-attention-go]")!.getAttribute("href"), "/observability/sessions/0b6a");
+  assert.equal(find("[data-test=home-instance] button:not(.disclosure__head)"), null, "no act with a stake is done from the Home");
+});
+
+test("UX 5: a notice of the instance opens on a plain sentence, its technical detail in a closed fold « Détails »", async () => {
+  const open11 = { ...facts, kind: "mcp_unrestricted", tone: "info", act: "agents", count: 11, agents: [{ id: "a", name: "A" }, { id: "b", name: "B" }], connectors: [] };
+  const unreadable = { ...facts, kind: "unreadable", tone: "bad", why: "ligne 3" };
+  const { find, set } = await mount(Awaiting, props({ groups: [], items: [open11, unreadable] }));
+  const [rights, file] = ["mcp_unrestricted", "unreadable"].map((k) => find(`[data-test=home-attention-${k}]`)!);
+  assert.equal(rights!.querySelector("b")!.textContent, "11 agents ont accès à tous les connecteurs du compte");
+  for (const row of [rights!, file!]) {
+    assert.doesNotMatch(row.textContent!, /\.toml|\bmcp\b/);
+    assert.equal(row.querySelector(".disclosure__head")!.getAttribute("aria-expanded"), "false");
+    assert.equal(row.querySelector(".disclosure__head")!.textContent!.trim(), "Détails");
+  }
+  (file!.querySelector(".disclosure__head") as HTMLElement).click();
+  await set({});
+  assert.match(file!.textContent!, /debussy\.toml : ligne 3/);
 });
 
 test("a read of the cards that failed says so, keeps what was listed and never reads as nothing waiting", async () => {

@@ -9554,7 +9554,9 @@ test("« + Demande » to a board's steward makes a new thread, marked in the lis
   await page.goto(BASE);
   await page.locator("[data-test=home-demand-open]").click();
   const dialog = page.locator("[role=dialog]", { has: page.locator("[data-test=home-demand-kind]") });
-  await dialog.locator("[data-test=home-demand-board]").selectOption(work);
+  await dialog.getByLabel("Board", { exact: true }).selectOption(work);   // the list is reached by its label (UX 3)
+  const field = dialog.locator("[data-test=home-demand-text]");
+  assert.equal(await field.evaluate((e) => document.getElementById(e.getAttribute("aria-describedby"))?.textContent.trim()), "Écrivez votre demande");
   await dialog.locator("[data-test=home-demand-text]").fill("Ajoute une colonne Revue.");
   await dialog.locator("button[type=submit]").click();
   const row = page.locator("[data-test=thread][data-fresh]", { hasText: "Ajoute une colonne Revue." });

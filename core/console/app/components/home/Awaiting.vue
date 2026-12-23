@@ -77,10 +77,10 @@ const attentionGo = (a: Schemas["Attention"]) => (a.act === "open" ? t("shell.ho
               <NuxtLink to="/observability/quota" class="home-row__go" data-test="home-quota-see">{{ t('shell.home.seeQuota') }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></NuxtLink>
             </span>
           </div>
-          <NuxtLink v-else :to="attentionTo(a)" class="home-row" :data-tone="a.tone" :data-test="`home-attention-${a.kind}`">
-            <span class="home-row__text"><b>{{ words(a).title }}</b><span v-if="words(a).detail">{{ words(a).detail }}</span></span>
-            <span class="home-row__go">{{ attentionGo(a) }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></span>
-          </NuxtLink>
+          <div v-else class="home-row" :data-tone="a.tone" :data-test="`home-attention-${a.kind}`">
+            <div class="home-row__text"><b>{{ words(a).title }}</b><BaseDisclosure v-if="words(a).detail" :label="t('shell.home.details')" data-test="home-attention-details"><span>{{ words(a).detail }}</span></BaseDisclosure></div>
+            <NuxtLink :to="attentionTo(a)" class="home-row__go" data-test="home-attention-go">{{ attentionGo(a) }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></NuxtLink>
+          </div>
         </li>
       </ul>
     </article>

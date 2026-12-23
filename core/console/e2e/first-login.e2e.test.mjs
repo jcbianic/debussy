@@ -125,3 +125,27 @@ test("UX 91: /welcome with no invitation asks no password and leads to the door"
   await visit.locator("[data-test=director-login]").waitFor();
   await context.close();
 });
+
+test("UX 5: a Director who enters by /welcome finds on the Home, once, a note they close, gone for good", EACH, async () => {
+  const secret = hub.invite("nora", "Nora");
+  const context = await browser.newContext();
+  const visit = await context.newPage();
+  const ready = () => visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await visit.goto(`${hub.url}/welcome#${secret}`);
+  await visit.locator("[data-test=director-welcome]").waitFor();
+  await ready();
+  await visit.fill("[data-test=welcome-password]", PASSWORD);
+  await visit.fill("[data-test=welcome-again]", PASSWORD);
+  await visit.click("[data-test=welcome-give]");
+  await visit.waitForURL(`${hub.url}/`);
+  const note = visit.locator("[data-test=home-welcome]");
+  await note.waitFor();
+  assert.match(await note.innerText(), /Les agents demandent, vous décidez : ✋ marque ce qui vous attend\./);
+  await visit.locator("[data-test=home-welcome-close]").click();
+  await note.waitFor({ state: "detached" });
+  await visit.reload();
+  await ready();
+  await visit.locator("[data-test=home-band]").waitFor();
+  assert.equal(await note.count(), 0, "closed, it does not come back");
+  await context.close();
+});

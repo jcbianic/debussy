@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
-import { homeBand, homeBoardLines, homeGesture, homeThreadGesture, homeCanClose, homeCardThreads, homeGroups, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreads, THREAD_TYPES, type HomeScope } from "./home.ts";
+import { homeBand, homeBoardLines, homeGesture, homeThreadGesture, homeCanClose, homeCardThreads, homeDirectThreads, homeGroups, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreads, THREAD_TYPES, type HomeScope } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -71,7 +71,7 @@ test("the worst level wins, and the headline says its reason: bad over warn over
   assert.equal(read({ host: host("warn"), quota: null }).level, "warn", "a warning outranks a reading missing");
   const bad = read({ host: host("warn"), capacity: { ...(calm as object), budget_held: true } });
   assert.equal(bad.level, "bad");
-  assert.match(bad.headline, /^Ça coince : sessions, budget atteint/);
+  assert.equal(bad.headline, "Sessions : budget atteint, 1 sur 3 places");
 });
 
 test("capacity: full or queueing is a warning, a pause too, the budget holding is bad", () => {
@@ -109,7 +109,15 @@ test("in English, the light and its parts speak English", () => {
   assert.equal(homeHealth({ capacity: calm, host: host("ok"), quota: quota("ok"), held: false } as never, en).headline, "It runs.");
   const h = homeHealth({ capacity: { running: 3, cap: 3, waiting: 2, paused: false, budget_held: false } as never, host: host("ok"), quota: quota("bad"), held: false } as never, en);
   assert.equal(h.headline, "It is stuck: quota, quota reached.");
-  assert.equal(h.parts[0]!.said, "3/3 running, 2 waiting");
+  assert.equal(h.parts[0]!.said, "3 of 3 places, 2 waiting");
+});
+
+test("UX 1: the line of the capacity names the places of the sessions, in French and in English", () => {
+  const full = { running: 7, cap: 8, waiting: 2, paused: false, budget_held: false };
+  const said = (o: object, tongue = FR_TONGUE) => homeHealth({ capacity: { ...full, ...o } as never, host: host("ok"), quota: quota("ok"), held: "" }, tongue).headline;
+  assert.equal(said({}), "Sessions : 7 sur 8 places, 2 en attente");
+  assert.equal(said({ paused: true, waiting: 0 }), "Sessions : en pause, 7 sur 8 places");
+  assert.equal(said({}, tongueOf("en")), "Sessions: 7 of 8 places, 2 waiting");
 });
 
 const line = (id: string, o: Record<string, unknown> = {}) => ({ board: id, board_name: id.toUpperCase(), awaiting: 0, running: 0, queued: 0, failed: 0, delivered_7d: 0, paused: false, problem: "", ...o }) as never;
@@ -125,12 +133,20 @@ test("641:C9 a line carries the cards of its board that wait, in the order the b
   assert.deepEqual(d!.cards.map((a) => a.card.id), [1, 3]);
 });
 
-const band = (o: Record<string, unknown> = {}) => homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: false, quota: { level: "ok", reading: { windows: [{ used: 0.62, reset: false }] } } as never, ...o }, FR_TONGUE);
+const band = (o: Record<string, unknown> = {}) => homeBand({ loading: false, hand: 0, cards: 0, agent: 0, queued: 0, failed: 0, calm: false, quota: { level: "ok", reading: { windows: [{ used: 0.62, reset: false }] } } as never, ...o }, FR_TONGUE);
 
 test("the four counters are the hand, what runs, what waits and what failed, each with its tone: a zero has none, the hand is human, a failure bad", () => {
   const b = band({ hand: 3, agent: 2, queued: 1, failed: 4 });
   assert.deepEqual(b.counts.map((c) => [c.key, c.n, c.tone, c.zero]), [["hand", 3, "human", false], ["agent", 2, "", false], ["queued", 1, "", false], ["failed", 4, "bad", false]]);
   assert.deepEqual(band().counts.map((c) => [c.n, c.tone, c.zero]), [[0, "", true], [0, "", true], [0, "", true], [0, "", true]]);
+});
+
+test("UX 1: each counter names what it counts, and the hand's title sets its threads and its cards apart, in French and in English", () => {
+  const said = (lang: "fr" | "en") => homeBand({ loading: false, hand: 7, cards: 4, agent: 0, queued: 0, failed: 1, calm: false, quota: null }, tongueOf(lang)).counts.map((c) => [c.said, c.title]);
+  assert.deepEqual(said("fr"), [["À vous", "3 fils + 4 cartes"], ["Fils en cours", undefined], ["Fils en file", undefined], ["Fils en échec", undefined]]);
+  assert.deepEqual(said("en"), [["Yours", "3 threads + 4 cards"], ["Threads running", undefined], ["Threads queued", undefined], ["Threads failed", undefined]]);
+  assert.equal(band({ hand: 1, cards: 1 }).counts[0]!.title, "0 fil + 1 carte");
+  assert.equal(band().counts[0]!.title, undefined, "a zero adds nothing up");
 });
 
 test("calm turns the hand into a tick that says nothing awaits, in the ok tone and with no zero mark", () => {
@@ -169,7 +185,7 @@ test("the light leads to the tab of its worst part", () => {
 });
 
 test("in English, the band speaks English", () => {
-  const b = homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: true, quota: null }, tongueOf("en"));
+  const b = homeBand({ loading: false, hand: 0, cards: 0, agent: 0, queued: 0, failed: 0, calm: true, quota: null }, tongueOf("en"));
   assert.equal(b.counts[0]!.said, "Nothing awaits you");
   assert.equal(b.quota.said, "cannot be read");
 });
@@ -245,6 +261,26 @@ test("a thread is titled by its current session (the Director's opening line), e
   assert.equal(title({ current: { id: "s", title: "Ouverture" }, title: "Mission" }), "Ouverture");
   assert.equal(title({ current: { id: "s", title: "" }, title: "Mission" }), "Mission");
   assert.equal(title({ current: null, title: "", label: "Agent · k" }), "Agent · k");
+});
+
+const session = (name: string, status: string, o: Record<string, unknown> = {}) => ({ id: `s-${name}`, name, label: name, title: "", status, owner: "director", requester: "director:alice", started_at: ago(600), ended_at: ["running", "starting", "held"].includes(status) ? null : ago(120), archived: false, archived_at: null, pending: 0, ...o }) as never;
+
+test("UX 7: a session a Director started, with nothing above, is a thread; a failed one falls under « Échoué », a finished one under « Clos »", () => {
+  const threads = homeDirectThreads([session("demo-vendredi", "done"), session("meili-typesense", "failed"), session("ci-lente", "running"), session("retenue", "held")], TNOW);
+  const under = (scope: "" | "failed" | "closed" | "agent" | "queued" | "hand") => homeThreadView(threads, scope, ["conversation"]).rows.map((t) => t.title);
+  assert.deepEqual(under("failed"), ["meili-typesense"]);
+  assert.deepEqual(under("closed"), ["demo-vendredi"]);
+  assert.deepEqual([under("agent"), under("queued"), under("hand")], [["ci-lente"], ["retenue"], []], "none is at the Director's hand by itself: the counter stays what waits for them");
+  assert.deepEqual(threads.map((t) => t.minutes), [120, 120, 600, 600], "since it ended, or since it started");
+  assert.ok(threads.every((t) => t.direct && t.session && !t.card));
+});
+
+test("UX 7: a direct session told something works again, one archived is closed since then; it is spoken to by its own door and closed on its own page", () => {
+  const [told, away] = homeDirectThreads([session("a", "done", { pending: 1 }), session("b", "failed", { archived: true, archived_at: ago(30), title: "Comparer les moteurs" })], TNOW);
+  assert.equal(told!.state, "agent");
+  assert.deepEqual([away!.state, away!.minutes, away!.title], ["closed", 30, "Comparer les moteurs"]);
+  assert.equal(told!.door!.kind, "instance");
+  assert.equal(homeCanClose(told!), false);
 });
 
 const SELF = { id: "self", name: "Medicis", is_self: true, states: [

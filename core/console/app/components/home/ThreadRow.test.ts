@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import type { HomeThread } from "../../utils/home.ts";
+import { inLanguage } from "../../../test/i18n.ts";
 import ThreadRow from "./ThreadRow.vue";
 
 const thread = (o: Partial<HomeThread> = {}): HomeThread => ({ key: "assignment:a1", type: "conversation", state: "agent", agent: "Ravel", title: "Découper les PR", place: "", since: "2026-11-27T10:00:00Z", minutes: 125, session: "s1", ...o });
@@ -12,6 +13,36 @@ test("a row says its agent, its title and its age, and tells a screen reader its
   assert.equal(find("[data-test=thread-open]")!.firstChild!.textContent, "Découper les PR");
   assert.match(find("[data-test=thread-age]")!.textContent!, /2\s?h/);
   assert.match(find("[data-test=thread-open] .sr-only")!.textContent!, /Conversation, En cours/);
+});
+
+const read = (el: Element) => { const own = el.cloneNode(true) as Element; own.querySelectorAll(".sr-only").forEach((x) => x.remove()); return own.textContent!.replace(/\s+/g, " ").trim(); };
+
+test("UX 7: no row ends on « · », whoever holds the thread", async () => {
+  for (const o of [{}, { type: "board", agent: "board-steward", title: "Le board « Boutique » d'Atelier Lumen.", place: "Boutique" }, { agent: "", direct: true }] as Partial<HomeThread>[]) {
+    const { find } = await mount(ThreadRow, { thread: thread(o) });
+    assert.doesNotMatch(read(find("li")!), /·/);
+  }
+});
+
+test("UX 7: a board is named once per thread: by its title, else by its place", async () => {
+  const titled = await mount(ThreadRow, { thread: thread({ type: "board", title: "Le board « Boutique » d'Atelier Lumen.", place: "Boutique" }) });
+  assert.equal(titled.find("[data-test=thread-place]"), null);
+  assert.equal(titled.find("li")!.textContent!.split("Boutique").length - 1, 1);
+  const placed = await mount(ThreadRow, { thread: thread({ type: "board", title: "Ajoute une colonne", place: "Boutique" }) });
+  assert.equal(placed.find("[data-test=thread-place]")!.textContent!.trim(), "Boutique");
+});
+
+test("UX 7: the age says what it is, « depuis 21 j », in French and in English", async () => {
+  const old = { thread: thread({ minutes: 21 * 24 * 60 }) };
+  assert.equal((await mount(ThreadRow, old)).find("[data-test=thread-age]")!.textContent!.replace(/\s/g, " "), "depuis 21 j");
+  await inLanguage("en", async () => assert.match((await mount(ThreadRow, old)).find("[data-test=thread-age]")!.textContent!, /^for 21\s?d/));
+});
+
+test("UX 7: a direct session says it is the Director's own; no other thread does", async () => {
+  const mine = await mount(ThreadRow, { thread: thread({ agent: "", title: "demo-vendredi", direct: true }) });
+  assert.equal(mine.find("[data-test=thread-direct]")!.textContent, "votre session directe");
+  assert.equal((await mount(ThreadRow, { thread: thread() })).find("[data-test=thread-direct]"), null);
+  await inLanguage("en", async () => assert.equal((await mount(ThreadRow, { thread: thread({ direct: true }) })).find("[data-test=thread-direct]")!.textContent, "your direct session"));
 });
 
 test("the state is the border and the icon: yours, failed, working, in line, at rest, closed", async () => {
