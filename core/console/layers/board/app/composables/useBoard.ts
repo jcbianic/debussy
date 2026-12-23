@@ -3,7 +3,10 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const api = useBoardsApi();
   const boards = useBoardList();
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value, agent.value, lot.value), { watch: [id, search, agent, lot] });
+  const cards = usePolledRead(() => `board-cards-${id.value}`, async () => {
+    const sought = !!search.value.trim() || !!lot.value; // what this answer is asked under, read before it is awaited
+    return { ...(await api.cards(id.value, search.value, agent.value, lot.value)), sought };
+  }, { watch: [id, search, agent, lot] });
   // What waits, whatever the reason, is the brick's reading of every card of the board: the search narrows the cards, never this.
   const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
   const owed = usePolledRead(() => `board-awaiting-${id.value}`, () => api.awaiting(id.value), { watch: [id] });
@@ -31,6 +34,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const openCards = computed(() => cards.data.value?.open ?? 0);
   const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [], paused: false });
   const stateLines = computed(() => cards.data.value?.state_lines ?? {});
+  const openByLot = computed(() => cards.data.value?.open_by_lot ?? {});
+  const sought = computed(() => cards.data.value?.sought ?? false);
   const awaiting = computed(() => (owed.data.value?.cards ?? []).map((a) => a.card.id));
   /** What waits for the Director as the first answer said it, kept while the page is open; the pills and rings above follow the live read, and announce the new ones. Another board pins again. */
   let frozen: { board: string; cards: number[] } | null = null;
@@ -96,7 +101,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
    *  not wait for them): what a read that may come last waits for. */
   const whole = Promise.all([detail, cards, waited, owed, routined, statted].map((read) => readAnswered(read.ready))).then(() => undefined);
   return {
-    ready, whole, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, whole, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, openByLot, sought, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }
