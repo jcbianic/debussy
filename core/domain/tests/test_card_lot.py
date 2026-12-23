@@ -299,6 +299,29 @@ def test_an_end_state_counts_its_cards_by_lot_under_the_same_filters_as_its_tota
     assert found.lots == {"": 5} and found.total == 5
 
 
+@pytest.mark.proves("657:C2")
+def test_the_cards_not_at_an_end_are_counted_by_lot(ended):
+    late = str(ended.cards.create(NewCard(title="late", board="ends")).id)
+    ended.cards.set(late, Change.lotted("1.8.0"))
+    ended.boards.lot("ends", SetLot(name="1.8.0", state="landed"))
+    read = ended.cards.reads.on_board("ends")
+    assert read.open_by_lot == {"1.8.0": 1, "": 1}  # 1.9.0 is all at an end, so left out
+    assert sum(read.open_by_lot.values()) == read.open
+
+
+@pytest.mark.proves("657:C5")
+def test_the_count_by_lot_follows_no_filter(ended):
+    for narrowed in ({"agent": "nobody"}, {"query": "none"}, {"lot": "1.9.0"}):
+        assert ended.cards.reads.on_board("ends", **narrowed).open_by_lot == {"": 1}, narrowed
+
+
+def test_an_archived_card_in_progress_is_not_counted_in_its_lot(ended):
+    gone = str(ended.cards.create(NewCard(title="dropped", board="ends")).id)
+    ended.cards.set(gone, Change.lotted("1.9.0"))
+    ended.cards.set(gone, Change.archived())
+    assert ended.cards.reads.on_board("ends").open_by_lot == {"": 1}
+
+
 @pytest.mark.proves("597:C3")
 def test_a_state_that_is_not_an_end_has_no_count_by_lot(ended):
     assert at_states(ended.cards.reads.on_board("ends"))["build"].lots == {}

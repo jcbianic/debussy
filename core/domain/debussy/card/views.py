@@ -2130,6 +2130,7 @@ class CardsOnBoard(View):
     splits: list[CardSplit] = []
     total: int = 0
     open: int = 0  # the cards not archived at a state that is not an end of the board, whatever is searched (`total` follows the search)
+    open_by_lot: dict[str, int] = {}  # `open` by lot ("": none), whatever is filtered; a lot left out has none
     turns: TurnsView = TurnsView()
     state_lines: dict[str, StateLineView] = {}
 

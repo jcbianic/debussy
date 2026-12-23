@@ -608,7 +608,7 @@ class Reading:
                     totals[state] = sum(by_lot[state].values())
             tally = self._store.tally(ended)
             filtered = alone and (query or only is not None)
-            total_of = {b: tally.get(b, (0, 0))[0] for b in boards}
+            total_of = {b: tally.get(b, (0, {}))[0] for b in boards}
             if filtered:
                 total_of[alone] = self._store.counted(board=alone, query=query, ids=only)
         drawn = self._splits_to_draw(boards, cycles, found, ended if not live else {}, query, only)
@@ -629,7 +629,7 @@ class Reading:
                 totals if b == alone else {},
                 by_lot if b == alone else {},
                 total_of[b],
-                tally.get(b, (0, 0))[1],
+                tally.get(b, (0, {}))[1],
             )
         return shown, failed
 
@@ -656,7 +656,7 @@ class Reading:
         totals: Mapping[str, int],
         lots: Mapping[str, Mapping[str, int]],
         total: int,
-        open_cards: int,
+        open_by_lot: dict[str, int],
     ) -> CardsOnBoard:
         """The board's columns, its splits and its strays, from the cards `found`, `placed` and what was read of them: no read."""
         facts, turns, lines = read.facts, read.turns, read.lines
@@ -703,7 +703,15 @@ class Reading:
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
         return CardsOnBoard(
-            board=board, columns=columns, strays=strays, splits=splits, total=total, open=open_cards, turns=shown, state_lines=in_line
+            board=board,
+            columns=columns,
+            strays=strays,
+            splits=splits,
+            total=total,
+            open=sum(open_by_lot.values()),
+            open_by_lot=open_by_lot,
+            turns=shown,
+            state_lines=in_line,
         )
 
     def only(self, board: str, ids: Sequence[int] | None, agent: str, lot: str = "") -> Sequence[int] | None:
