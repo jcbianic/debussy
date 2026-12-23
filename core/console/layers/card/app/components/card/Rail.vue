@@ -29,6 +29,9 @@ const asked = computed(() => askBody(ask.value));
 const askable = computed(() => !!card.value.board && !card.value.archived_at && !!props.detail.type?.artifacts.length);
 function submitAsk() { if (asked.value) emit("demand", asked.value); }
 watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });
+// The refusal of an act is said at the section's foot, under the strip that stays at the rail's: it is brought to the screen.
+const refusal = useTemplateRef<{ $el: HTMLElement }>("refusal");
+watch(() => props.failure, async (why) => { if (!why) return; await nextTick(); refusal.value?.$el.scrollIntoView?.({ block: "nearest" }); });
 const card = computed(() => props.detail.card);
 const feedbackCount = computed(() => props.pending);
 const feedbackOpen = ref(true);
@@ -115,6 +118,6 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       </div>
       <BaseArchive v-else :busy="busy" @archive="(reason) => emit('archive', reason)" />
     </div>
-    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
+    <BaseNotice v-if="failure" ref="refusal" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   </BaseFold>
 </template>

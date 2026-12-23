@@ -6,7 +6,8 @@ const confirming = ref(false);
 const reason = ref("");
 // `busy` is the card's, shared with its change of type: only an archiving sent from here takes the focus back when it falls.
 const sent = ref(false);
-const focusOn = async (test: string) => { await nextTick(); root.value?.querySelector<HTMLElement>(`[data-test=${test}]`)?.focus(); };
+// The focus brings the field alone to the screen: the buttons under it are asked for with the whole block.
+const focusOn = async (test: string) => { await nextTick(); root.value?.querySelector<HTMLElement>(`[data-test=${test}]`)?.focus(); root.value?.scrollIntoView?.({ block: "nearest" }); };
 function ask() { confirming.value = true; void focusOn("archive-reason"); }
 function cancel() {
   if (props.busy) return;
