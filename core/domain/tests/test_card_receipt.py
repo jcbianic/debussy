@@ -3,7 +3,9 @@ of whoever it was told to starts (`read`), taken up when that one writes on the 
 neither, the recipient being out of a run. The recipient is the holder of the post now, after a relief. A question of the handler has no
 receipt. Through `Cards`, on an in-memory ledger."""
 
-from debussy.card import Cards, Change, NewCard, Write
+from debussy.agent import AssignmentTell, Birth
+from debussy.card import Ask, Cards, Change, NewCard, Write
+from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
 from debussy.session import Start, Tell
@@ -94,6 +96,31 @@ def test_the_recipient_starting_a_run_has_read_it(world):
     assert r.step == "read" and r.read_at == run.started_at and not r.resumed_at
 
 
+def test_the_answer_is_read_when_the_first_run_since_starts_not_the_last(world):
+    card, lander, line = asked(world)
+    answer(world, card, line)
+    world.sessions.sweep()
+    first = world.sessions.get(lander.ref).runs[-1].started_at
+    at_rest(world, lander)
+    world.at = shifted(first, 60)
+    world.sessions.tell(Tell(name=lander.ref, text="encore"))
+    world.sessions.sweep()
+    assert world.sessions.get(lander.ref).runs[-1].started_at > first
+    (r,) = receipts(world, card)
+    assert (r.step, r.read_at) == ("read", first)
+
+
+def test_only_the_first_line_of_the_recipient_after_the_answer_takes_it_up(world):
+    card, lander, line = asked(world)  # the question is a line of its own, before the answer
+    answer(world, card, line)
+    world.cards.write(card, Write(kind="note", text="Je continue."), Caller("session", world.cards.get(card).handler.id))
+    assert [(r.resumed_at, r.said) for r in receipts(world, card)] == [("", "")]
+    said = world.cards.write(card, Write(kind="note", text="Je reprends."), lander).entry
+    world.at = shifted(said.at, 60)
+    world.cards.write(card, Write(kind="note", text="J'ai fini."), lander)
+    assert [(r.resumed_at, r.said) for r in receipts(world, card)] == [(said.at, "Je reprends.")]
+
+
 def test_the_recipient_writing_on_the_card_has_resumed_and_the_receipt_ends_five_minutes_after(world):
     card, lander, line = asked(world)
     answer(world, card, line)
@@ -128,6 +155,58 @@ def test_the_answer_to_the_handler_s_question_has_no_receipt(world):
     line = world.cards.write(card, Write(kind="question", text="Et le reste ?"), handler).entry.id
     answer(world, card, line)
     assert receipts(world, card) == []
+
+
+def test_an_agent_of_another_owner_than_the_board_has_the_receipt_of_what_it_asked(world):
+    world.define("ac", BOARD)
+    card = str(world.cards.create(NewCard(title="Une carte", board="ac")).id)
+    asking = []
+    for name in ("aide-1", "aide-2"):
+        aide = world.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="aide", owner="director", cwd="/w")), DIRECTOR)
+        line = world.cards.write(card, Write(kind="question", text="Une page ou deux ?"), Caller("session", aide.session)).entry.id
+        answer(world, card, line)
+        asking.append((line, aide.session))
+    assert [(r.to, r.recipient) for r in receipts(world, card)] == asking
+
+
+def test_an_answer_whose_author_is_no_longer_known_has_no_receipt(world):
+    card, _, line = asked(world)
+    with world.cards._store.transaction():
+        gone = {"to": str(line), "for": "assignment:9999"}
+        world.journal.write(Entry(f"card:{card}", world.clock(), DIRECTOR, "answer", "Une seule.", data=gone, state="landing"))
+    assert receipts(world, card) == []
+
+
+def test_a_demand_is_told_to_no_one_even_when_an_agent_has_the_name_of_its_step(world):
+    asking = BOARD.replace('handler = "card-handler"\n', 'handler = "card-handler"\n[[types.artifacts]]\nid = "plan"\nlabel = "Le plan"\n')
+    world.define("ac", asking.replace('steward = "lander"\n', 'demandable = ["plan"]\n'))
+    world.assignments.tell(AssignmentTell(name="landing", text="x", birth=Birth(role="aide", owner="director", cwd="/w")), DIRECTOR)
+    card = str(world.cards.create(NewCard(title="Une carte", board="ac", ask=Ask(required=["plan"]))).id)
+    assert [e.data["for"] for e in world.journal.of(f"card:{card}") if e.kind == "demand"] == ["landing"]  # the step it is asked for
+    assert receipts(world, card) == []
+
+
+def test_the_receipts_are_read_in_as_many_statements_whatever_the_cards_and_their_answers(world):
+    def statements(cards: int, answers: int) -> list[int]:
+        w = type(world)()
+        w.define("ac", BOARD)
+        made = [str(w.cards.create(NewCard(title=f"Carte {i}", board="ac")).id) for i in range(cards)]
+        for card in made:
+            w.cards.set(card, Change.to_state("landing"))
+        w.cards.sweep()
+        lander = Caller("session", w.assignments.get(POST).assignment.current.id)
+        for card in made * answers:
+            answer(w, card, w.cards.write(card, Write(kind="question", text="Une page ou deux ?"), lander).entry.id)
+        took = []
+        for _ in ("its cards just moved", "nothing moved since"):
+            with w.ledger.metered() as m:
+                on = w.cards.reads.on_board("ac")
+            took.append(int(m.statements))
+        assert [len(p.answered) for col in on.columns for s in col.states for p in s.cards] == [answers] * cards
+        w.close()
+        return took
+
+    assert statements(1, 1) == statements(4, 3)  # before: one more an answer, whatever had moved
 
 
 def test_after_a_relief_the_receipt_follows_the_new_holder(world):

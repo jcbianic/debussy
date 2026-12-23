@@ -901,6 +901,21 @@ def told_at(lines: Iterable[Entry]) -> str:
     return max((e.at for e in lines if e.kind == "told"), default="")
 
 
+def told_back(lines: Iterable[Entry]) -> list[Entry]:
+    """The answers told to whoever asked: the lines that keep the assignment of the question's author (`for`: `model.Route.key`). A
+    demand's names the step it aims at."""
+    return [e for e in lines if e.data.get("for") and e.kind != "demand"]
+
+
+def taken_up(answer: Entry, journal: Iterable[Entry]) -> dict[str, Entry]:
+    """The first line each session wrote on the card after `answer`, by session, in its whole `journal`."""
+    first: dict[str, Entry] = {}
+    for e in journal:
+        if e.actor.kind == "session" and (e.id or 0) > (answer.id or 0):
+            first.setdefault(e.actor.ref, e)
+    return first
+
+
 def talking(lines: Iterable[Entry], handler: Lent | None, below: Sequence[Lent] = ()) -> bool:
     """Whether the Director's last message to the card's handler is not yet taken in (`in_discussion`), read from the card's lines."""
     return in_discussion(told_at(lines), handler, below)
@@ -1690,7 +1705,8 @@ class Judged:
     handled, deposited       whether its type gives it a handler; what it carries, and what was demanded of it, by type
     at, told, said, spoke    the stamps of the lines its activity is dated by, by their place; when the Director last told its handler
                              something; its last progress; when it last said where it is (ADR 0046), on a board that watches its cards
-    answers, provisional     the answers told to whoever asked; whether its title is still the one derived from its brief
+    answers, provisional     the answers told to whoever asked, each with who took it up (`taken_up`), of a card in progress; whether its
+                             title is still the one derived from its brief
     measure, ended, stay     its last measure, read against the ranges of its board; when it entered the end it rests in, delivered;
                              where its stay stands, once above its target (`overstays`)"""
 
@@ -1706,7 +1722,7 @@ class Judged:
     told: str = ""
     said: Entry | None = None
     spoke: str = ""
-    answers: Sequence[Entry] = ()
+    answers: Sequence[tuple[Entry, Mapping[str, Entry]]] = ()
     provisional: bool = False
     measure: CardMeasure | None = None
     ended: str = ""
@@ -1724,11 +1740,12 @@ def judged(
     spoke: str = "",
     titled: Entry | None = None,
     measured: Entry | None = None,
+    answers: Sequence[tuple[Entry, Mapping[str, Entry]]] = (),
     stay: tl.Stay | None = None,
 ) -> Judged:
     """`c` judged by its board's `cycles` (None: it is on none) on its `facts`, the `lines` they were read from and what its deposits hold
     (`held`). An archived card awaits nothing and was demanded nothing. `said`, `titled`, `measured`: its last line of progress, of a title
-    and of a measure; `spoke`, `stay`: read by the caller."""
+    and of a measure; `spoke`, `answers`, `stay`: read by the caller."""
     rules = cycles.cards if cycles is not None else None
     live = rules if c.archived_at is None else None
     type = rules.type_of(facts) if rules else None
@@ -1757,7 +1774,7 @@ def judged(
         told=told_at(lines),
         said=said,
         spoke=spoke,
-        answers=[e for e in lines if e.id is not None and e.data.get("for")],
+        answers=answers,
         provisional=provisional(titled),
         measure=card_measure(measured, rules.targets) if rules and measured else None,
         ended=tl.ended_at(lines, live.outcome) if live and delivered else "",

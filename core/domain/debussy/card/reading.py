@@ -66,7 +66,7 @@ from debussy.kernel.caller import Caller, director, is_director, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.errors import DomainError
 from debussy.kernel.text import clipped_title
-from debussy.session import Sessions, SessionView, TreeNode
+from debussy.session import Sessions, SessionState, SessionView, TreeNode
 
 
 @dataclass(frozen=True)
@@ -488,16 +488,17 @@ class Reading:
         kinds = {r: frozenset((*j.WEIGHED, j.PROTOTYPE_ANSWER, *r.weighed)) for r in {*rules.values()}}
         long = {c.id for c, y in cards if j.overstays(c, y, now)}
         with self._lock:
-            weighed = self._journals.of_each(owners, frozenset[str]().union(*kinds.values()))
+            read = self._journals.of_each(owners, frozenset[str]().union(*kinds.values()))
+            weighed = {o: [e for e in read[o] if e.kind in kinds[rules[c.id]]] for o, (c, _) in zip(owners, cards, strict=True)}
             held = self._artifacts.of_each(owners)
             said, titled = self._journals.last(owners, ("progress",)), self._journals.last(owners, j.TITLED)
             tracked = [d.owner(c.id) for c, _ in cards if rules[c.id].targets.usual]
             measured = self._journals.last(tracked, ("measured",)) if tracked else {}
-            whole = self._journals.of_each(map(d.owner, long)) if long else {}
+            told = {c.id: back for c, _ in cards if not rules[c.id].outcome(c.state) and (back := j.told_back(weighed[d.owner(c.id)]))}
+            whole = self._journals.of_each(map(d.owner, long | told.keys())) if long or told else {}
         facts: dict[int, Facts] = {}
         for c, _ in cards:
-            o, mine = d.owner(c.id), kinds[rules[c.id]]
-            weighed[o] = [e for e in weighed[o] if e.kind in mine]
+            o = d.owner(c.id)
             talking = j.talking(weighed[o], reach[o].current(), reach[o].below())
             facts[c.id] = self.facts(c, weighed[o], held[o], families.get(c.id, UNLINKED), talking=talking)
         spoke = self._spoke({c.id: ("progress", *rules[c.id].kinds(facts[c.id])) for c, _ in cards if rules[c.id].watched})
@@ -512,7 +513,8 @@ class Reading:
                 spoke=spoke.get(c.id, ""),
                 titled=titled.get(o),
                 measured=measured.get(o),
-                stay=tl.stay(whole[o], self.awaits(c, whole[o], held[o], y)) if o in whole else None,
+                answers=[(e, j.taken_up(e, whole[o])) for e in told.get(c.id, ())],
+                stay=tl.stay(whole[o], self.awaits(c, whole[o], held[o], y)) if c.id in long else None,
             )
             for c, y in cards
         }
@@ -1030,69 +1032,65 @@ class Reading:
         return found
 
     def _receipts(self, parts: Sequence[_Part], now: str) -> dict[int, builtins.list[AnswerReceipt]]:
-        """Where the answers told to whoever asked stand (`model.receipt`), for the cards in progress among the cards found that hold one (a
-        line of their journal keeping its decision, `for`): the recipient is the holder of the author's post now (`_holder`), the receipt
-        read from its sessions' runs and its lines on the card. The ones whose time is over (`until`) are left out. Locks released."""
-        lines = {c.id: (p.board, p.read.judged[c.id].answers) for p in parts for c in p.found if not p.cycles.cards.outcome(c.state)}
-        lines = {c: (board, given) for c, (board, given) in lines.items() if given}
-        if not lines:
+        """Where the answers told to whoever asked stand (`model.receipt`), for the cards in progress among the cards found that hold one
+        (`Judged.answers`): the recipient is the holder of the author's post now (`_holder`), the receipt read from its runs and its lines
+        on the card. The ones whose time is over (`until`) are left out before the runs are read. Locks released."""
+        told = {c.id: (p.board, p.read.judged[c.id].answers) for p in parts for c in p.found if not p.cycles.cards.outcome(c.state)}
+        told = {c: (board, given) for c, (board, given) in told.items() if given}
+        if not told:
             return {}
-        boards = sorted({board for board, _ in lines.values()})
-        cache: dict[str, builtins.list[AssignmentView]] = {
-            o: v.assignments for o, v in self._agents.owned_by([f"board:{b}" for b in boards]).items()
-        }
-        held = {(k, b): self._holder(k, b, cache) for b, given in lines.values() for k in {e.data["for"] for e in given}}
-        sessions = sorted({s for s in held.values() if s})
-        states, ran = self._sessions.states(sessions), self._sessions.runs_of(sessions)
-        names = self.names([Caller("session", s) for s in sessions])
+        reach = self._agents.reach(sorted({f"board:{board}" for board, _ in told.values()}), 1, labelled=False)
+        held = {(k, b): self._holder(k, f"board:{b}", reach) for b, given in told.values() for k in {e.data["for"] for e, _ in given}}
+        standing: builtins.list[tuple[int, Entry, SessionState, Entry | None]] = []
+        for card, (board, given) in told.items():
+            for e, taken in given:
+                if (who := held[(e.data["for"], board)]) is None:
+                    continue
+                resumed = taken.get(who.id)
+                until = d.receipt(e.at, "", resumed.at if resumed else "", who.live).until
+                if not until or until > now:
+                    standing.append((card, e, who, resumed))
+        since = sorted({who.id for _, e, who, _ in standing if who.run_started_at >= e.at})  # a run of it began since: from when
+        ran = self._sessions.runs_of(since) if since else {}
+        names = self.names([Caller("session", s) for s in sorted({who.id for _, _, who, _ in standing})])
         out: dict[int, builtins.list[AnswerReceipt]] = {}
-        for card, (board, given) in lines.items():
-            for e in given:
-                sid = held[(e.data["for"], board)]
-                if not sid or sid not in states:
-                    continue
-                who = Caller("session", sid)
-                read = min((at for s, _, at, _ in ran.get(sid, []) if s == sid and at >= e.at), default="")
-                after, _ = self._journals.lines(owners=[d.owner(card)], actor=who, after=e.id or 0, limit=1)
-                r = d.receipt(e.at, read, after[0].at if after else "", states[sid].live)
-                if r.until and r.until <= now:
-                    continue
-                out.setdefault(card, []).append(
-                    AnswerReceipt(
-                        line=e.id or 0,
-                        to=j.answered(e),
-                        recipient=sid,
-                        recipient_name=shown(who, names),
-                        step=r.step,
-                        at=e.at,
-                        read_at=read,
-                        resumed_at=after[0].at if after else "",
-                        said=clipped_title(after[0].text, 200) if after else "",
-                        lost_at=r.lost_at,
-                        until=r.until,
-                    )
+        for card, e, who, resumed in standing:
+            read = min((at for s, _, at, _ in ran.get(who.id, []) if s == who.id and at >= e.at), default="")
+            r = d.receipt(e.at, read, resumed.at if resumed else "", who.live)
+            out.setdefault(card, []).append(
+                AnswerReceipt(
+                    line=e.id or 0,
+                    to=j.answered(e),
+                    recipient=who.id,
+                    recipient_name=shown(Caller("session", who.id), names),
+                    step=r.step,
+                    at=e.at,
+                    read_at=read,
+                    resumed_at=resumed.at if resumed else "",
+                    said=clipped_title(resumed.text, 200) if resumed else "",
+                    lost_at=r.lost_at,
+                    until=r.until,
                 )
+            )
         return out
 
-    def _holder(self, key: str, board: str, cache: dict[str, builtins.list[AssignmentView]]) -> str:
+    def _holder(self, key: str, owner: str, reach: dict[str, Reach]) -> SessionState | None:
         """The session an answer told by the assignment `key` reaches now: the current one of the live assignment of the same post (same
         owner, `post_of(thread)`: the rule of `relief_rank`; an agent that holds none, the same name), the newest when none is live;
-        empty when there is none. `cache`: the assignments of each owner read, by owner."""
-        owner = f"board:{board}"
-        if owner not in cache:
-            cache[owner] = self._agents.owned_by([owner])[owner].assignments
-        me = next((a for a in cache[owner] if a.key == key), None)
+        None when there is none. `owner`: the board, looked in first; `reach`: what each owner read has, and `key`'s own when it is another."""
+        me = next(((a.thread, a.name) for a in reach[owner].assignments if a.key == key), None)
         if me is None:
             try:
-                me = self._agents.get(key, named=False).assignment
+                other = self._agents.get(key, named=False).assignment
             except DomainError:
-                return ""
-            if me.owner not in cache:
-                cache[me.owner] = self._agents.owned_by([me.owner])[me.owner].assignments
-        post = self._post_of(me.thread)
-        same = [a for a in cache[me.owner] if (self._post_of(a.thread) == post if post else a.name == me.name)]
-        best = min(same or [me], key=lambda a: (a.archived, -a.id))
-        return best.current.id if best.current else ""
+                return None
+            me, owner = (other.thread, other.name), other.owner
+            if owner not in reach:
+                reach |= self._agents.reach([owner], 1, labelled=False)
+        post, name = self._post_of(me[0]), me[1]
+        same = [a for a in reach[owner].assignments if (self._post_of(a.thread) == post if post else a.name == name)]
+        best = min(same, key=lambda a: (a.archived, -a.id), default=None)
+        return best.current if best is not None else None
 
     def facts(
         self,
