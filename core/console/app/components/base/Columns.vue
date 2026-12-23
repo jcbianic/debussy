@@ -90,7 +90,7 @@ const turns = computed(() => quotaTurns(drawn.value));
                       :to="cardTo(p.card)" :session-to="sessionTo" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseLaterTile>
       </section>
-      <BaseSplitGroup v-for="g in groupsOf(col, lane?.lot)" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ id: g.parent })" :tone="toneOf(g.parent)">
+      <BaseSplitGroup v-for="g in groupsOf(col, lane?.lot)" :key="g.parent" :group="g" :total="splitOf(g.parent)?.total" :tone="toneOf(g.parent)">
         <template #default="{ placed: p }">
           <p v-if="isOwed(p)" class="columns__state-empty" data-test="board-pinned-trace">{{ t('shell.columns.pinnedHere', { n: 1 }) }}</p>
           <BaseLaterTile v-else :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :meta="p.card.id === g.parent ? splitOf(g.parent) : undefined"
@@ -109,8 +109,7 @@ const turns = computed(() => quotaTurns(drawn.value));
                       :to="cardTo(p.card)" :session-to="sessionTo" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseLaterTile>
         <p v-if="pinnedIn(s) > 0" class="columns__state-empty" data-test="board-pinned-trace">{{ t('shell.columns.pinnedHere', { n: pinnedIn(s) }) }}</p>
-        <p v-if="col.states.length > 1 && s.grouped > 0" class="columns__state-empty" data-kind="above" data-test="split-above">{{ t('shell.split.above', { n: s.grouped }) }}</p>
-        <p v-else-if="!s.cards.length && !s.grouped && !(lane && s.total > 0)" class="columns__state-empty">—</p>
+        <p v-if="!s.cards.length && !s.grouped && !(lane && s.total > 0)" class="columns__state-empty">—</p>
       </div>
     </section>
     </template>

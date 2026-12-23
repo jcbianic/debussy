@@ -2273,7 +2273,7 @@ test("a card is put on the board in its first state, and moved by the CLI to a s
   assert.equal(debussy("card", "state", "--id", href.split("/").at(-1), "--to", "doing").status, 0);
   await page.reload();
   await page.locator("[data-test=board-state-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
-  assert.equal((await page.locator("[data-test=board-open-count]").innerText()).trim(), "1");
+  assert.equal((await page.locator("[data-test=board-open-count]").innerText()).trim(), "1 ouverte");
 });
 
 test("a board's header floats at the dock under the bar; its rail is a column of the page, docked at the bar with no box", EACH, async () => {
@@ -2328,7 +2328,7 @@ test("the stats fold of a board leads to its stays by state: the table, one row 
   const states = (await (await gateway(`/boards/${fluxId}`)).json()).board.states.filter((x) => !x.end).map((x) => x.label);
   assert.deepEqual(await page.locator("[data-test=stays-table] tbody tr td:first-child").allInnerTexts(), states);
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Le flux[\s\S]*Séjours par état/);
-  assert.equal(await page.locator("[data-test=stays-table] tbody tr").first().locator("td.stays__none").innerText(), "sans cible");
+  await page.locator("[data-test=stays-no-target]").waitFor();   // no state has a target: said once, no column of « sans cible »
   const types = (await (await gateway(`/cards/board/${fluxId}/stats`)).json()).by_type;
   const blocks = page.locator("[data-test=board-stats-types] > li");
   assert.equal(await blocks.count(), types.length);
@@ -3371,12 +3371,12 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   assert.deepEqual(seen, { inside: true, hit: true }, "the « Suit » marker of a narrow folded tile is seen and pressed");
   await unfoldIt.click();
   writeFileSync(gate, "");
-  // A folded tile that follows nothing stays on one line, as before the card.
+  // A folded tile that follows nothing holds its title and its signals: two lines at most.
   const plain = tile("Avant 1");
   await plain.scrollIntoViewIfNeeded();
   await plain.locator("button[aria-expanded=true]").dispatchEvent("click");
   const height = await plain.evaluate((el) => { el.scrollIntoView({ block: "center" }); return Math.round(el.getBoundingClientRect().height); });
-  assert.ok(height <= 40, `a folded tile that follows nothing is ${height} px high`);
+  assert.ok(height <= 64, `a folded tile that follows nothing is ${height} px high`);
   // Another board's card: its page.
   await page.evaluate(() => scrollTo(0, 0));
   await more.click();
@@ -4863,7 +4863,7 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   for (let i = 0; i < 100 && (await gateway("/boards/capacite")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   await page.goto(`${BASE}/boards/capacite`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
-  await text("Capacité : aucune").waitFor();
+  await text("Sans limite").waitFor();
   await page.locator("[data-test=board-awaiting-none]").waitFor();
   assert.equal(await page.locator("[data-test=board-line]").count(), 0);
   await page.click("[data-test=board-capacity-more]");
@@ -4890,7 +4890,7 @@ test("a board is paused from the button beside its pill: a card put on it waits 
   for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   await page.goto(`${BASE}/boards/pause`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
-  await text("Capacité : aucune").waitFor();
+  await text("Sans limite").waitFor();
   await page.click("[data-test=board-capacity-more]");
   await page.click("[data-test=board-capacity-more]");
   await text("0 / 2 actives").waitFor();
@@ -6839,7 +6839,7 @@ test("a board's team is in its header: the steward's pill, five faces with their
   assert.equal(labels.length, 4);
   assert.match(labels[0], /^Parler à SATIE \((au travail|au repos)\)$/);
   assert.equal(await page.locator(".page-head [data-test=board-steward-pill]").count(), 1);
-  assert.equal((await pills.locator("[data-test=board-recruit-more] .recruit-more__rest").innerText()).trim(), "···");
+  assert.equal((await pills.locator("[data-test=board-recruit-more]").innerText()).trim(), "", "nobody is left out: an icon, and the header's one « … » is « More actions »");
   assert.equal(await page.locator("[data-test=talk-button]").count(), 0);
   assert.equal(await page.locator("[data-test=page-rail] [data-test=board-recruit]").count(), 0);
   await pills.locator("[data-test=board-recruit-more]").click();
@@ -7682,7 +7682,7 @@ test("a video deposited on a card is played in the console, in its versions and 
   assert.match(await buffered.first().textContent(), /Le passage du milieu est confus\./);
 });
 
-test("a split is read on its board: its band above the columns, a halo with « k sur M ici » in each column that holds its sub-cards, the parent card as a meta tile at home and as a ghost elsewhere, none once a sub-card ended", EACH, async () => {
+test("a split is read on its board: its band above the columns, a halo in each column that holds its sub-cards, the parent card as a meta tile at home and as a chip on each sub-card, none once a sub-card ended", EACH, async () => {
   writeFileSync(join(instance, "boards", "decoupe.toml"),
     '[board]\nname = "Découpe"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nlabel = "Livrée"\nend = "success"\nwhen = { children = "ended" }\n');
   for (let i = 0; i < 100 && (await gateway("/boards/decoupe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
@@ -7701,11 +7701,10 @@ test("a split is read on its board: its band above the columns, a halo with « k
   const halo = (state) => page.locator(`[data-test=board-column-${state}] [data-test=split-group]`);
   await halo("scope").waitFor();
   assert.equal(await page.locator("[data-test=split-band] [data-test=split-count]").innerText(), "0/3");
-  assert.equal(await halo("scope").locator("[data-test=split-here]").innerText(), "1 sur 3 ici");
+  assert.match(await halo("scope").getAttribute("aria-label"), /: 1 sur 3 dans cette colonne$/);
   assert.equal(await halo("scope").locator("[data-test=board-card][data-meta]").count(), 1);
-  assert.equal(await halo("scope").locator("[data-test=split-ghost]").count(), 0);
-  assert.equal(await halo("build").locator("[data-test=split-here]").innerText(), "2 sur 3 ici");
-  assert.match(await halo("build").locator("[data-test=split-ghost]").innerText(), /Carte mère\s+n° \d+\s+0\/3/);
+  assert.match(await halo("build").getAttribute("aria-label"), /: 2 sur 3 dans cette colonne$/);
+  assert.deepEqual(await halo("build").locator("[data-test=board-card-up]").allInnerTexts(), [`↑ n° ${mother.id}`, `↑ n° ${mother.id}`]);
   assert.equal(await halo("build").locator("[data-test=board-card]").count(), 2);
   assert.equal(await page.locator("[data-test=board-column-scope] [data-test=board-state-scope] > [data-test=board-card]", { hasText: "Une carte ordinaire" }).count(), 1);
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Le modèle" }).count(), 1);
@@ -7726,15 +7725,14 @@ test("a split is read on its board: its band above the columns, a halo with « k
   for (const l of await halo("build").locator("[data-test=board-card] .cardtile__band b").all()) assert.ok((await l.boundingBox()).width > 0, "the band's label is still there");
   await wide.evaluate((e) => e.remove());
   await shot("decoupe-1-bureau");
-  assert.match(await halo("build").locator("[data-test=split-ghost]").getAttribute("href"), /^\/cards\/\d+$/);
   move(render, "done");
   await page.reload();
   await halo("build").waitFor();
-  assert.equal(await halo("build").locator("[data-test=split-here]").innerText(), "1 sur 3 ici");
+  assert.match(await halo("build").getAttribute("aria-label"), /: 1 sur 3 dans cette colonne$/);
   assert.equal(await page.locator("[data-test=board-column-done] [data-test=split-group]").count(), 0);
   assert.equal(await page.locator("[data-test=board-column-done] [data-test=board-card]", { hasText: "Le rendu" }).count(), 1);
-  assert.match(await halo("build").locator("[data-test=split-ghost]").innerText(), /1\/3/);
-  // on a phone the columns are almost as wide as the screen and snap, a halo reads whole
+  assert.equal(await page.locator("[data-test=split-band] [data-test=split-count]").innerText(), "1/3");
+  // on a phone a column takes the screen and snaps, a halo reads whole
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await halo("scope").waitFor();

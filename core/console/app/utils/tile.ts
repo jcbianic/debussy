@@ -127,7 +127,27 @@ export const tileMiss = (a: Pick<PlacedActivity, "missed">, { t }: Tongue): Reco
   stay: a.missed.includes("stay") ? t("shell.tile.miss.stay") : "",
 });
 
-export const tileOut = (p: Pick<PlacedCard, "out">, { t }: Tongue): string => (p.out > 0 ? t("shell.tile.out", { n: p.out }) : "");
+type Figure = PlacedCard["out"][number];
+const FIGURES: Record<Figure, MessageKey> = {
+  cost: tk("shell.tile.figure.cost"), lead: tk("shell.tile.figure.lead"), stay: tk("shell.tile.figure.stay"), lines: tk("shell.tile.figure.lines"),
+  concentration: tk("shell.tile.figure.concentration"), hotspots: tk("shell.tile.figure.hotspots"), coverage: tk("shell.tile.figure.coverage"), tests: tk("shell.tile.figure.tests"),
+  complexity: tk("shell.tile.figure.complexity"), debts: tk("shell.tile.figure.debts"), structure: tk("shell.tile.figure.structure"),
+};
+/** The figures out of range, as the brick names them: the only one by its name, several by their number, their names in `tip`. Null: none is. */
+export function tileOut(out: readonly Figure[], { t, label }: Tongue): { text: string; tip: string } | null {
+  if (!out.length) return null;
+  const names = out.map((f) => label(FIGURES[f]));
+  const text = out.length === 1 ? t("shell.tile.outOne", { name: names[0] }) : t("shell.tile.out", { n: out.length });
+  return { text, tip: out.length === 1 ? text : t("shell.tile.outList", { n: out.length, names: names.join(", ") }) };
+}
+
+/** How late a wait for its reader is, from how many times it covered its board's threshold (`late_by`, the brick's): on time, late, very late from
+ * four times on. Null: its board has no threshold, or it does not wait. */
+export function tileLate(lateBy: number | null | undefined, { t }: Tongue): { tone: "calm" | "warn" | "bad"; text: string } | null {
+  if (lateBy === null || lateBy === undefined) return null;
+  if (lateBy < 1) return { tone: "calm", text: t("shell.tile.late.onTime") };
+  return lateBy < 4 ? { tone: "warn", text: t("shell.tile.late.late") } : { tone: "bad", text: t("shell.tile.late.very") };
+}
 
 type WaitedOn = PlacedActivity["waits_on"][number];
 /** A delegation's report, as a link reads it: who writes it, in which session, and the mission it was given. */

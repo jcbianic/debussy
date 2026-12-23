@@ -24,7 +24,7 @@ test("what waits for the Director on a board is worded from the brick's tally, i
   assert.equal(boardNavItems([BOARD], { boards: { flux: { todo: 6 } }, awaiting: { flux: 4 } }, FR_TONGUE)[0]!.badge, tally.total);
 });
 
-const wc = (card: number, reason: string, since = "") => ({ card, title: `Carte ${card}`, reason, rank: 0, since, late: false, director: "", director_name: "", for_reader: true }) as BoardWaiting;
+const wc = (card: number, reason: string, since = "") => ({ card, title: `Carte ${card}`, reason, rank: 0, since, late: false, late_by: null, director: "", director_name: "", for_reader: true }) as BoardWaiting;
 
 const read = (cards: BoardWaiting[], paused = false) => ({ board: "flux", cards, paused });
 

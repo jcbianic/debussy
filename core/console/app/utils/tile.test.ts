@@ -2,16 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "./tile.ts";
-import { columnsNeed, splitFolded, tileFolded, tileFollow, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileOut, tileFaces, tileReports, tileSince, tileTheirs, tileTime, tileWait, quotaTurns, spanAt } from "./tile.ts";
+import { columnsNeed, splitFolded, tileFolded, tileFollow, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileLate, tileOut, tileFaces, tileReports, tileSince, tileTheirs, tileTime, tileWait, quotaTurns, spanAt } from "./tile.ts";
 import { ago, elapsed } from "./format.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: [], waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [] };
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, late_by: null, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: [], waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [] };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   held: [],
   card: { tuning: null, pull: "", pull_url: "", id: 1, title: "T", learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", director_name: "", state_label: "", type_label: "", director: "", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
-  activity: { ...QUIET, ...activity }, awaited, waiting, answered: [], outcome: "", out: 0, follows: [], blockers: [], unblocks: [], arrived: 0, title_provisional: false, for_reader: true,
+  activity: { ...QUIET, ...activity }, awaited, waiting, answered: [], outcome: "", out: [], follows: [], blockers: [], unblocks: [], arrived: 0, title_provisional: false, for_reader: true,
 });
 const waited = (verb: PlacedActivity["waits_on"][number]["verb"], more: Partial<PlacedActivity["waits_on"][number]> = {}) => ({ verb, label: "", n: 0, place: 0, why: "" as const, verdict: "", agent: "", agent_name: "", session: "", ...more });
 
@@ -297,11 +297,21 @@ test("a mother's fold follows `dense` until she has an order", () => {
   assert.equal(splitFolded({ ...FOLDS, splits: { 40: true } }, 40), true);
 });
 
-test("a tile says how many figures are out of range, in the reader's language, and says nothing when none is", () => {
-  assert.equal(tileOut({ out: 0 }, FR_TONGUE), "");
-  assert.equal(tileOut({ out: 1 }, FR_TONGUE), "1 hors plage");
-  assert.equal(tileOut({ out: 3 }, FR_TONGUE), "3 hors plage");
-  assert.equal(tileOut({ out: 3 }, tongueOf("en")), "3 out of range");
+test("one figure out of range is said by its name, several by their number with their names in the title, in the reader's language; none says nothing", () => {
+  const EN = tongueOf("en");
+  assert.equal(tileOut([], FR_TONGUE), null);
+  assert.deepEqual(tileOut(["lead"], FR_TONGUE), { text: "Délai hors plage", tip: "Délai hors plage" });
+  assert.deepEqual(tileOut(["lead"], EN), { text: "Lead time out of range", tip: "Lead time out of range" });
+  assert.deepEqual(tileOut(["cost", "lead", "tests"], FR_TONGUE), { text: "3 hors plage", tip: "3 hors plage : Coût, Délai, Tests ajoutés" });
+  assert.deepEqual(tileOut(["cost", "lead", "tests"], EN), { text: "3 out of range", tip: "3 out of range: Cost, Lead time, Tests added" });
+});
+
+test("a wait has three tones: on time under its board's threshold, late until four times it, very late beyond; none without a threshold", () => {
+  const EN = tongueOf("en");
+  assert.deepEqual([null, undefined].map((n) => tileLate(n, FR_TONGUE)), [null, null]);
+  assert.deepEqual([0, 1, 2, 3, 4, 6].map((n) => tileLate(n, FR_TONGUE)!.tone), ["calm", "warn", "warn", "warn", "bad", "bad"]);
+  assert.deepEqual([0, 2, 6].map((n) => tileLate(n, FR_TONGUE)!.text), ["dans les temps", "en retard", "très en retard"]);
+  assert.deepEqual([0, 2, 6].map((n) => tileLate(n, EN)!.text), ["on time", "late", "very late"]);
 });
 
 test("640: what a tile says of the cards followed, in French and in English: a board's name, an archived card, several", () => {

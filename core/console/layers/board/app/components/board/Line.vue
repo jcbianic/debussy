@@ -16,7 +16,8 @@ const shownOf = (g: BoardWaitingGroup) => (whole.value.includes(g.reason) || g.c
 const restOf = (g: BoardWaitingGroup) => g.cards.length - shownOf(g).length;
 /** How long each card has waited, by the stamp it waits since. */
 const waited = computed<Record<string, string>>((before) => keepSame(before, Object.fromEntries([...[...props.fold.yours, ...props.fold.held].flatMap(shownOf), ...props.fold.others.flatMap((o) => o.cards)].map((w) => [w.since, boardWaitSince(w.since, props.clock(), tongue.value)]))));
-const label = (w: BoardWaiting) => [w.title, `#${w.card}`, waited.value[w.since], w.late ? t("board.awaiting.late") : ""].filter(Boolean).join(", ");
+const late = (w: BoardWaiting) => tileLate(w.late_by, tongue.value);
+const label = (w: BoardWaiting) => [w.title, `#${w.card}`, waited.value[w.since], late(w)?.text].filter(Boolean).join(", ");
 </script>
 
 <template>
@@ -30,9 +31,9 @@ const label = (w: BoardWaiting) => [w.title, `#${w.card}`, waited.value[w.since]
         <h4 class="board-awaiting__title"><UIcon v-if="g.icon" :name="g.icon" class="icon-s" aria-hidden="true" />{{ g.label }} <span class="num">{{ g.cards.length }}</span></h4>
         <ul class="board-awaiting__cards">
           <li v-for="w in shownOf(g)" :key="w.card">
-            <NuxtLink :to="cardPath({ id: w.card })" class="board-awaiting__row" :aria-label="label(w)" :data-late="w.late || undefined" :data-test="`board-awaiting-card-${w.card}`">
+            <NuxtLink :to="cardPath({ id: w.card })" class="board-awaiting__row" :aria-label="label(w)" :data-late="late(w)?.tone" :data-test="`board-awaiting-card-${w.card}`">
               <b>{{ w.title }}</b>
-              <span class="board-awaiting__since"><span class="num">#{{ w.card }} · {{ waited[w.since] }}</span><BasePill v-if="w.late" tone="bad" outline>{{ t('board.awaiting.late') }}</BasePill></span>
+              <span class="board-awaiting__since"><span class="num">#{{ w.card }} · {{ waited[w.since] }}</span><small v-if="late(w)?.tone === 'calm'" class="board-awaiting__calm">{{ late(w)!.text }}</small><BasePill v-else-if="late(w)" :tone="late(w)!.tone as Tone" outline>{{ late(w)!.text }}</BasePill></span>
             </NuxtLink>
           </li>
         </ul>
