@@ -68,6 +68,9 @@ export default defineNuxtConfig({
   // The assets are compressed once, at the build (brotli at its best, and gzip), and served so to a browser that accepts it: entry.css
   // weighs 843 KB raw, 86 KB in brotli. Nothing is compressed per answer here, so serving one costs what serving the raw file did.
   nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" }, compressPublicAssets: { gzip: true, brotli: true } },
+  // No source map of the server: nothing reads one (Debussy runs it without `--enable-source-maps`), and writing them takes the build from 3 GB to 4 at its peak,
+  // over what the queue lets a job weigh on a machine of 16.
+  $production: { sourcemap: { server: false } },
   // Tailwind emits the theme of the Nuxt UI components the sources name (`UButton`, `<UPopover>`, every layer's, the extensions' too) and
   // of those they draw, not of all 125: 177 KB of utilities become 60, and every restyle matches fewer rules. A component is thus named
   // whole in the sources, never composed (`U${kind}`): ESLint's `debussy/u-named-whole`.

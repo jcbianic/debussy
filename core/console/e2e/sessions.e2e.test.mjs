@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import http from "node:http";
 import zlib from "node:zlib";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -459,6 +459,10 @@ test("the console's assets travel compressed as the browser accepts, and are kep
       assert.match(answer["cache-control"], /immutable/, `${asset}: its name changes with its content`);
     }
   }
+});
+
+test("the console's build writes no source map of its server, which nothing reads", EACH, () => {
+  assert.deepEqual(globSync("server/index.mjs*", { cwd: join(consoleDir, ".output") }), ["server/index.mjs"]);
 });
 
 test("at the hub, a page and the relay of /api travel as they were written: the loopback gains nothing by compressing them", EACH, async () => {

@@ -49,7 +49,7 @@ def test_a_fresh_checkout_installs_then_builds_from_its_sources(tmp_path):
     assert steps[0].argv == ("pnpm", "install", "--frozen-lockfile")
     c = tmp_path / "core" / "console"
     assert steps[0].marker == (c / "node_modules" / stack.LOCKED, stack.lock_key(c))
-    assert steps[1].env == {} and steps[1].marker == (c / ".output" / ".built-from", stack.sources_key(c))
+    assert steps[1].env == {"MIMALLOC_PURGE_DELAY": "0"} and steps[1].marker == (c / ".output" / ".built-from", stack.sources_key(c))
     script = json.loads((Path(__file__).parents[2] / "console" / "package.json").read_text())["scripts"]["build"].split()
     assert steps[1].argv == (f"{c}/node_modules/.bin/{script[0]}", *script[1:])  # not under `pnpm`, which a stopped start leaves at work
 
@@ -85,7 +85,7 @@ def test_the_console_is_built_with_the_layers_of_the_extensions_turned_on(tmp_pa
     s, layer = with_layer(tmp_path)
     assert [x.name for x in stack.prepare_steps(s)] == ["build"]
     [build] = stack.prepare_steps(s)
-    assert build.env == {stack.LAYERS: str(layer)}
+    assert build.env == {"MIMALLOC_PURGE_DELAY": "0", stack.LAYERS: str(layer)}
     assert build.marker == (c / ".output" / ".built-from", stack.sources_key(c, s.layers))
     [dev] = [x for x in stack.commands(s, dev=True) if x.name == "console"]
     assert dev.env[stack.LAYERS] == str(layer)
