@@ -1,7 +1,7 @@
 // The console's shell, seen as a person sees it (audit UX): the colour and the size of its words, the names of the folded sidebar, the new-card button
 // that covers nothing of a rail, a phone, an address no page has, and a board read in English.
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -235,14 +235,14 @@ test("in English, a tile says what its card waits for in English (UX 107)", EACH
   });
 });
 
-// Last: from here the instance's steward is played by a persona. The Instance page puts the upkeep in the payload, after the layout was drawn without it.
-test("the sidebar names the persona of the instance's steward, and the browser hydrates onto what the server drew (UX 99)", EACH, async () => {
-  mkdirSync(join(instance.instance, "personas"), { recursive: true });
-  writeFileSync(join(instance.instance, "personas", "satie.toml"), 'name = "Satie"\n');
-  mkdirSync(join(instance.instance, "agents"), { recursive: true });
-  writeFileSync(join(instance.instance, "agents", "instance-steward.toml"), 'instructions = "Tu tiens l\'instance."\n');
-  const edited = instance.debussy("agent", "edit", "--name", "instance-steward", "--persona", "satie");
-  assert.equal(edited.status, 0, `${edited.stderr}${edited.stdout}`);
+// Last: from here the instance's steward is an agent with a name of its own. The Instance page puts the upkeep in the payload, after the layout was drawn without it.
+test("the sidebar names the agent that holds the instance's post, and the browser hydrates onto what the server drew (UX 99)", EACH, async () => {
+  const made = instance.debussy("agent", "create", "--name", "Satie", "--json");
+  assert.equal(made.status, 0, made.stderr);
+  const file = join(instance.instance, "debussy.toml");
+  const said = readFileSync(file, "utf8");
+  assert.match(said, /^\[instance\]$/m);
+  writeFileSync(file, said.replace(/^\[instance\]$/m, `[instance]\nsteward = "${JSON.parse(made.stdout).id}"`));
   const page = await context.newPage();
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
