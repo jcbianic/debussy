@@ -1997,7 +1997,7 @@ test("the boards are a page of the instance: it lists them, says which files are
   await page.click("[data-test=instance-boards-link]");
   await page.waitForURL("**/instance/boards");
   await page.locator("[data-test=board-row]", { hasText: "Auto-amélioration" }).waitFor();   // by its name: its id is copied, never read
-  assert.match(await page.locator("[data-test=board-row]").innerText(), /Auto-amélioration[\s\S]*Brouillon → En attente/);
+  assert.match(await page.locator("[data-test=board-row]").innerText(), /Auto-amélioration[\s\S]*2 états, de Brouillon à En attente/);   // the course is a phrase, its chain the tip (UX 90)
   assert.match(await page.locator("[data-test=board-unloaded]").innerText(), new RegExp(`${DRAFT}\\.toml\\s+— .*au moins un état`));
   await page.fill("[data-test=board-search]", "zzz");
   await page.getByText("Aucun board ne correspond.").waitFor();
@@ -3512,7 +3512,7 @@ test("a board's journal opens on the glance: a verdict given meanwhile moves the
   const verdict = await gateway(`/cards/${id}/decisions`, { method: "POST", headers: json, body: JSON.stringify({ decision: "validation", option: "ok", seen }) });
   assert.ok(verdict.ok, `decide: ${verdict.status}`);
   await page.waitForFunction(([n]) => Number(document.querySelector("[data-test=journal-today-verdicts] b")?.textContent) === n, [verdicts + 1], { timeout: 8000 });
-  assert.equal(await box("verdicts").locator(`a[data-tone=ok]`, { hasText: `n° ${id}` }).count(), 1);
+  assert.equal(await box("verdicts").locator("[data-tone=ok] a", { hasText: `n° ${id}` }).count(), 1);
   await page.waitForFunction(([n]) => Number(document.querySelector("[data-test=journal-today-waiting] b")?.textContent) === n, [waiting - 1], { timeout: 8000 });
   assert.equal(await box("waiting").locator("a", { hasText: `n° ${id}` }).count(), 0);
   const today = page.locator("[data-test=journal-rhythm-day]").first();
