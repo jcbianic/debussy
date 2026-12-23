@@ -204,8 +204,9 @@ export function sessionFor(s: SessionView, owners: Owners, tongue: Tongue): Owne
 export function sessionOwner(s: SessionView, owners: Owners, tongue: Tongue): { label: string; to?: string } {
   const works = sessionFor(s, owners, tongue);
   if (!s.agent_name) return works ?? { label: ownerSession(s) || "—" };
-  if (!works || isDirectorKey(s.place)) return { label: tongue.t("shell.owner.mission", { name: s.agent_name }) };
-  return { label: tongue.t("shell.owner.missionOn", { name: s.agent_name, place: works.label }), ...(works.to ? { to: works.to } : {}) };
+  const { t } = tongue;
+  if (!works || isDirectorKey(s.place)) return { label: t("shell.owner.mission", { name: s.agent_name }) };
+  return { label: t("shell.owner.missionOn", { name: s.agent_name, place: works.label }), ...(works.to ? { to: works.to } : {}) };
 }
 
 export const sessionFileUrl = (session: string, name: string) => `/api/sessions/${encodeURIComponent(session)}/files/${encodeURIComponent(name)}`;

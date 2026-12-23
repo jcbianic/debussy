@@ -7,7 +7,8 @@ export interface Mission { owner: string; owner_name: string; thread: string; th
 /** What a mission is, in the reader's language: a post by what it holds and where (« Garde l'état « Atterrissage » · Boutique »), a card's own
  * mission « Handler » (its card is said beside it), else what whoever gave it wrote, else its agent. The titles of the ledger stay as they were born. */
 export function missionSaid(m: Mission, tongue: Tongue): string {
+  const { t } = tongue;
   if (m.thread.startsWith("stage:") && m.thread_name) return `${postSaid({ function: "stage-steward", post: m.thread_name }, tongue)} · ${m.owner_name}`;
-  if (m.owner.startsWith("card:") && !m.thread) return tongue.t("shell.owner.handler");
+  if (m.owner.startsWith("card:") && !m.thread) return t("shell.owner.handler");
   return m.title || m.role_name || m.name;
 }
