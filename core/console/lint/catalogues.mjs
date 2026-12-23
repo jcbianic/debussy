@@ -69,4 +69,26 @@ export function problems(catalogues, files) {
   return out;
 }
 
+// The registers and the plurals of the console's two languages (ADR 0082, D10). `TO_AN_AGENT`: what the Director says to an agent, whom one says « tu ».
+export const TO_AN_AGENT = ["card.author.message"];
+const TU = /(?<![\p{L}\p{N}_])(?:(?:tu|toi|ta|ton|tes|te)(?![\p{L}\p{N}_])|t['’](?=\p{L}))/iu;
+const FRENCH = /(?<![\p{L}\p{N}_])(?:re)?(?:déposer|vous|votre|vos|pour|avec|dans|une|les|aucune?)(?![\p{L}\p{N}_])/iu;
+
+/* French says « vous » to the Director; English holds no French; neither writes « (s) », and an English singular in « s » whose plural has none is reversed. */
+export function wording(catalogues) {
+  const out = [];
+  for (const { fr, en } of catalogues) {
+    for (const [key, said] of Object.entries(fr)) if (TU.test(said) && !TO_AN_AGENT.includes(key)) out.push(`« ${key} » (fr) says « tu » to the Director: the console says « vous » (${said})`);
+    for (const [language, messages] of Object.entries({ fr, en })) {
+      for (const [key, said] of Object.entries(messages)) if (said.includes("(s)")) out.push(`« ${key} » (${language}) writes « (s) »: give its two forms, « {n} mission | {n} missions »`);
+    }
+    for (const [key, said] of Object.entries(en)) {
+      if (FRENCH.test(said)) out.push(`« ${key} » (en) holds French: ${said}`);
+      const [one, other] = said.split("|").slice(-2).map((form) => form.trim());
+      if (other !== undefined && one.endsWith("s") && !other.endsWith("s")) out.push(`« ${key} » (en) has its plural reversed: the form for one comes first (${said})`);
+    }
+  }
+  return out;
+}
+
 export const everything = () => ({ catalogues: layers().map((l) => ({ prefix: l.prefix, fr: catalogue(l, "fr"), en: catalogue(l, "en") })), files: sources() });

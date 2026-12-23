@@ -18,10 +18,10 @@ const costs = (over: Partial<Record<string, unknown>> = {}) => ({
 
 test("the three figures are the total with its sessions, the median per session and the share of the delegations", () => {
   const [total, median, share] = agentCostFigures(costs(), fr);
-  assert.deepEqual([total!.value, total!.label], ["$10.00", "3 session(s)"]);
+  assert.deepEqual([total!.value, total!.label], ["$10.00", "3 sessions"]);
   assert.deepEqual([median!.value, median!.label], ["$1.50", "médiane par session"]);
   assert.deepEqual([share!.value, share!.label], ["40 %", "en délégations"]);
-  assert.deepEqual(agentCostFigures(costs(), en).map((f) => f.label), ["3 session(s)", "median per session", "in delegations"]);
+  assert.deepEqual(agentCostFigures(costs(), en).map((f) => f.label), ["3 sessions", "median per session", "in delegations"]);
 });
 
 test("a cost that is all delegated reads 100 %, and none at all reads 0 %, never NaN", () => {
@@ -67,14 +67,14 @@ const usual = (low: number | null, high: number | null, n: number) => ({ session
 test("with a usual range the band is drawn between its bounds, and the note gives the bounds, the sessions and the window, in both languages", () => {
   const c = agentCostChart(costs(usual(0.2, 2.6, 40)), fr, "UTC")!;
   assert.deepEqual(c.band, { low: 0.2, high: 2.6 });
-  assert.equal(c.note, "plage habituelle $0.20 – $2.60 · 40 session(s), 7 derniers jours");
-  assert.equal(agentCostChart(costs(usual(0.2, 2.6, 40)), en, "UTC")!.note, "usual range $0.20 – $2.60 · 40 session(s), last 7 days");
+  assert.equal(c.note, "plage habituelle $0.20 – $2.60 · 40 sessions, 7 derniers jours");
+  assert.equal(agentCostChart(costs(usual(0.2, 2.6, 40)), en, "UTC")!.note, "usual range $0.20 – $2.60 · 40 sessions, last 7 days");
 });
 
 test("a negative low bound starts the band at 0 and the note says « ≤ high », with no minus and no « 0 – »", () => {
   const c = agentCostChart(costs(usual(-0.4, 2.6, 40)), fr, "UTC")!;
   assert.deepEqual(c.band, { low: 0, high: 2.6 });
-  assert.equal(c.note, "plage habituelle ≤ $2.60 · 40 session(s), 7 derniers jours");
+  assert.equal(c.note, "plage habituelle ≤ $2.60 · 40 sessions, 7 derniers jours");
   assert.ok(!/−|-\d|0 –/.test(c.note));
 });
 
@@ -88,7 +88,7 @@ test("under the needed sessions the points stay, there is no band, and the note 
 });
 
 test("an open window says « all time » instead of a number of days", () => {
-  assert.equal(agentCostChart(costs({ ...usual(0.2, 2.6, 40), since: "" }), en, "UTC")!.note, "usual range $0.20 – $2.60 · 40 session(s), all time");
+  assert.equal(agentCostChart(costs({ ...usual(0.2, 2.6, 40), since: "" }), en, "UTC")!.note, "usual range $0.20 – $2.60 · 40 sessions, all time");
   assert.equal(agentCostChart(costs({ ...usual(null, null, 5), since: "" }), en, "UTC")!.note, "insufficient history (5/8) over all time");
 });
 

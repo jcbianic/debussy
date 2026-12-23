@@ -73,7 +73,7 @@ class Merges:
         with self._lock:
             a = self._type(c, held[artifact].deposit.type)
         if self._at_work(c):
-            raise refused("WORKING", f"carte {c.id} : un agent y travaille et peut encore pousser, arrête d'abord son run")
+            raise refused("WORKING", f"carte {c.id} : un agent y travaille et peut encore pousser, arrêtez d'abord son run")
         if (found := self._pull(url)) is not None and found.state in ("merged", "closed"):
             raise refused(found.state.upper(), f"la PR #{number} est déjà {'fusionnée' if found.state == 'merged' else 'fermée'}")
         with self._lock, self._transaction():
@@ -133,7 +133,7 @@ class Merges:
         found = self._pull(url)
         if found is None or not commit or not found.sha.startswith(commit):
             raise refused(
-                "MOVED", f"la PR #{number} n'est pas à la tête lue ({commit or 'inconnue'}) : pousse ou relis la diff, puis publie"
+                "MOVED", f"la PR #{number} n'est pas à la tête lue ({commit or 'inconnue'}) : poussez ou relisez la diff, puis publiez"
             )
         with self._lock, self._transaction():
             entries = self._entries(c.id)

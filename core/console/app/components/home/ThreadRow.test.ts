@@ -15,7 +15,7 @@ test("a row says its agent, its title and its age, and tells a screen reader its
 });
 
 test("the state is the border and the icon: yours, failed, working, in line, at rest, closed", async () => {
-  for (const [state, label] of [["director", "À toi"], ["failed", "Échoué"], ["agent", "En cours"], ["queued", "En file"], ["idle", "Au repos"], ["closed", "Clos"]] as const) {
+  for (const [state, label] of [["director", "À vous"], ["failed", "Échoué"], ["agent", "En cours"], ["queued", "En file"], ["idle", "Au repos"], ["closed", "Clos"]] as const) {
     const { find } = await mount(ThreadRow, { thread: thread({ state }) });
     assert.equal(find("li")!.getAttribute("data-state"), state);
     assert.equal(find("[data-test=thread-state]")!.getAttribute("title"), label);

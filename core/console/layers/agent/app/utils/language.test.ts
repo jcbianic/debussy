@@ -54,5 +54,5 @@ test("a document's mode, size, last edit and question are said in the reader's l
 
 test("the run bars say their runs, each agreeing with its number, at 0, 1 and 2", () => {
   const costs = (n: number) => ({ runs: { histogram: [{ runs: n, count: 1 }] } }) as unknown as Parameters<typeof runBars>[0];
-  assert.deepEqual([0, 1, 2].map((n) => runBars(costs(n), en)[0]!.label), ["0 run(s)", "1 run(s)", "2 run(s)"]);
+  assert.deepEqual([0, 1, 2].map((n) => runBars(costs(n), en)[0]!.label), ["0 runs", "1 run", "2 runs"]);
 });

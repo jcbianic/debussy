@@ -815,7 +815,7 @@ class Boards:
         if a is None or birth is None:
             raise not_found("STEWARD", f"le board {b.id} n'a pas de steward vivant {name!r}")
         if a.working:
-            raise refused("WORKING", f"{name} travaille : arrête d'abord son run")
+            raise refused("WORKING", f"{name} travaille : arrêtez d'abord son run")
         return self._relieve(b.id, a, birth, text, caller, why=why)
 
     def _relieved(self) -> builtins.list[str]:
@@ -1532,7 +1532,7 @@ class Boards:
             if any(x.working or (x.current and x.current.pending) for x in talks) or any(
                 s.live or s.pending for o in given for s in o.sessions
             ):  # all asked before any is archived: nothing brings one back
-                raise refused("WORKING", f"une conversation du lot {there.name!r} travaille : arrête d'abord son run")
+                raise refused("WORKING", f"une conversation du lot {there.name!r} travaille : arrêtez d'abord son run")
             for x in talks:
                 self._agents.archive(x.key, caller, "lot retiré")
         except BaseException:

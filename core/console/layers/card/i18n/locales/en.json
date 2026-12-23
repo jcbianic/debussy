@@ -461,7 +461,7 @@
       "never": "never reached",
       "noSession": "No handler",
       "again": "{label} visited {n} times",
-      "label": "The card's course",
+      "label": "The card's path",
       "diffWarn": "{n} repository without a base | {n} repositories without a base",
       "diffSeen": "All seen",
       "diffSeenAll": "all files seen",
@@ -705,7 +705,7 @@
       "title": "Delegations",
       "state": { "running": "works", "done": "gave back", "failed": "failed" },
       "head": {
-        "running": "{n} works | {n} work",
+        "running": "{n} is working | {n} are working",
         "done": "{n} gave back | {n} gave back",
         "failed": "{n} failed | {n} failed"
       },
@@ -1267,7 +1267,7 @@
     "forYou": {
       "label": "For you",
       "none": "nothing else",
-      "tidy": "Tidy the one dealt with | Tidy those dealt with",
+      "tidy": "Clear handled",
       "decisionOn": "on {piece} v{n} · your decision",
       "decisionInJournal": "in the journal · your decision",
       "talkAwaits": "awaits your answer",

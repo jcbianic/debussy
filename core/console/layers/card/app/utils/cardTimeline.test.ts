@@ -36,15 +36,15 @@ test("a phase's bar reads in time, never under 2 % so as to be seen", () => {
 test("the first sentence says how long, what it cost, and how long the Director has been awaited", () => {
   const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome, FR_TONGUE).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
   assert.equal(said(timeline({})), "En cours depuis *1 h 00*, *$1.70*.");
-  assert.equal(said(timeline({ waiting_s: 720, cost_usd: 0 })), "En cours depuis *1 h 00*. Elle t'attend depuis *12 min*.");
+  assert.equal(said(timeline({ waiting_s: 720, cost_usd: 0 })), "En cours depuis *1 h 00*. Elle vous attend depuis *12 min*.");
   assert.equal(said(timeline({ live: false, split: { work_s: 0, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 0 } })), "Archivée après *1 h 00*, *$1.70*.");
 });
 
 test("a card that is over says how it ended and how its time was shared, leaving out the parts at zero", () => {
   const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome, FR_TONGUE).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
-  assert.equal(said(timeline({}), "success"), "Livrée en *1 h 00*, *$1.70*. Elle a travaillé *25 min* (42 %), attendu ta réponse *30 min* (50 %) et attendu le système *5 min* (8 %).");
+  assert.equal(said(timeline({}), "success"), "Livrée en *1 h 00*, *$1.70*. Elle a travaillé *25 min* (42 %), attendu votre réponse *30 min* (50 %) et attendu le système *5 min* (8 %).");
   const five = { work_s: 1500, job_run_s: 300, job_queued_s: 120, wait_s: 1500, system_s: 180 };
-  assert.equal(said(timeline({ split: five }), "success"), "Livrée en *1 h 00*, *$1.70*. Elle a travaillé *25 min* (42 %), exécuté ses jobs *5 min* (8 %), attendu la file des jobs *2 min* (3 %), attendu ta réponse *25 min* (42 %) et attendu le système *3 min* (5 %).");
+  assert.equal(said(timeline({ split: five }), "success"), "Livrée en *1 h 00*, *$1.70*. Elle a travaillé *25 min* (42 %), exécuté ses jobs *5 min* (8 %), attendu la file des jobs *2 min* (3 %), attendu votre réponse *25 min* (42 %) et attendu le système *3 min* (5 %).");
   assert.equal(said(timeline({ split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 600 } }), "failure"), "Fermée après *1 h 00*, *$1.70*. Elle a travaillé *10 min* (50 %) et attendu le système *10 min* (50 %).");
   assert.equal(said(timeline({ live: false })).startsWith("Archivée après"), true);
 });

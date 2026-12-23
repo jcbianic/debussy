@@ -9,7 +9,7 @@ const draw = (more: Partial<CapacityView> = {}) => mount(Capacity, { capacity: {
 
 test("the runs, the messages waiting and the pause are drawn", async () => {
   const { find } = await draw({ paused: true });
-  assert.match(find("[data-test=capacity]")!.textContent ?? "", /1\/4 en cours.*2 message\(s\) en attente.*PAUSE/s);
+  assert.match(find("[data-test=capacity]")!.textContent ?? "", /1\/4 en cours.*2 messages en attente.*PAUSE/s);
 });
 
 test("with no budget the line is not there", async () => {

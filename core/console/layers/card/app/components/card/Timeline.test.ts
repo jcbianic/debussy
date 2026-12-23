@@ -57,7 +57,7 @@ test("a job row asked in the foreground says so, a detached one does not", async
 
 test("a card that is over says how it ended, and each phase says the length of its parts under its bar", async () => {
   const { find, findAll } = await mount(Timeline, { timeline: timeline({ live: false }), outcome: "success" });
-  assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /^Livrée en 1 h 00, \$1\.70\. Elle a travaillé 25 min \(42 %\), attendu ta réponse 30 min \(50 %\)/);
+  assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /^Livrée en 1 h 00, \$1\.70\. Elle a travaillé 25 min \(42 %\), attendu votre réponse 30 min \(50 %\)/);
   assert.equal(findAll("[data-test=card-phase-split]")[0]!.textContent, "Attente du Directeur 30 minTravail 10 minSystème 1 min");
 });
 

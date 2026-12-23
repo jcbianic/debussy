@@ -81,7 +81,7 @@ test("a live entry has no resume button", async () => {
 });
 
 test("a badge says what it counts to a screen reader, and wears its tone", async () => {
-  const { find, set } = await mount(RailLink, { item: { ...item, hint: "4 carte(s)", badge: 2, badgeLabel: "2 cartes vous attendent", badgeTone: "warn" }, path: "/", collapsed: false });
+  const { find, set } = await mount(RailLink, { item: { ...item, hint: "4 cartes", badge: 2, badgeLabel: "2 cartes vous attendent", badgeTone: "warn" }, path: "/", collapsed: false });
   const badge = find("[data-test=nav-instance-badge]")!;
   assert.equal(badge.querySelector(".sr-only")!.textContent, "2 cartes vous attendent");
   assert.equal(badge.getAttribute("data-tone"), "warn");

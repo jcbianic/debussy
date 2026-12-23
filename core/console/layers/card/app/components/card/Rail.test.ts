@@ -340,10 +340,10 @@ test("the folds' icons are distinct two by two, so that the gutter tells them ap
   assert.equal(new Set(icons).size, icons.length, icons.join(" "));
 });
 
-test("« En cours » carries the flag « t'attend » when a decision awaits, and Conversations does not when the handler does not", async () => {
+test("« En cours » carries the flag « vous attend » when a decision awaits, and Conversations does not when the handler does not", async () => {
   const { find } = await mount(Rail, { detail: fixture(), busy: false, failure: "" });
   const f = find("[data-test=card-rail-summary] .fold__head [data-test=fold-flag]")!;
-  assert.equal(f.textContent, "t'attend");
+  assert.equal(f.textContent, "vous attend");
   assert.equal(f.getAttribute("data-kind"), "awaits");
   assert.equal(find("[data-test=card-rail-agents] .fold__head [data-test=fold-flag]"), null);
 });

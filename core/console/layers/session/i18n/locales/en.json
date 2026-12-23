@@ -29,7 +29,7 @@
       "lost": "lost",
       "stopped": "stopped",
       "done": "done",
-      "pending": "{n} message(s) waiting"
+      "pending": "{n} message waiting | {n} messages waiting"
     },
     "capacity": {
       "running": "{running}/{cap} running",
@@ -40,7 +40,7 @@
       "budgetHeld": "BUDGET REACHED"
     },
     "capacityPill": {
-      "title": "{running} session(s) running of {cap} at once, {waiting} waiting",
+      "title": "{n} session running of {cap} at once, {waiting} waiting | {n} sessions running of {cap} at once, {waiting} waiting",
       "heading": "The instance's capacity",
       "said": "{running} running of {cap} at once",
       "saidWaiting": " · {n} waiting",
@@ -207,7 +207,7 @@
       "started": "Started",
       "fold": "Fold",
       "unfold": "Unfold",
-      "subs": "{n} sub-session(s)",
+      "subs": "{n} sub-session | {n} sub-sessions",
       "subOf": "sub-session of {name}"
     },
     "talk": {

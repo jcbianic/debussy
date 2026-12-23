@@ -46,7 +46,7 @@ test("the rail names its stages' status, its end and its decisions' in English",
   const course = [stage("Frame", "visited"), stage("Build", "current", { decisions: [decision("awaited")] }), stage("Ship", "never", { result: true, decisions: [{ ...decision("upcoming"), decision: "ship", label: "Ship it", pieces: [] }] })];
   await inLanguage("en", async () => {
     const { find } = await mount(Course, { detail: detail({ course: course as never, outcome: "" }) });
-    assert.equal(find("[data-test=card-course]")!.getAttribute("aria-label"), "The card's course");
+    assert.equal(find("[data-test=card-course]")!.getAttribute("aria-label"), "The card's path");
     assert.equal(text(find, "[data-test=card-stage-Frame] .card-stage__second"), "gone through");
     assert.equal(text(find, "[data-test=card-stage-Build] .card-stage__second"), "in progress");
     assert.equal(text(find, "[data-test=card-stage-Ship] .card-stage__second"), "never reached");

@@ -27,7 +27,7 @@ test("544:C9 a row per held card: its pills without figure, « au travail » for
   assert.equal(rows.length, 2);
   assert.equal(rows[0]!.querySelector("[data-test=board-gates-work]"), null);
   assert.equal(text(rows[1]!.querySelector("[data-test=board-gates-work]")), "au travail");
-  assert.match(text(rows[1]!), /main : handler, toi/);
+  assert.match(text(rows[1]!), /main : handler, vous/);
   assert.equal(rows[1]!.querySelector(".board-gates__hand")!.hasAttribute("data-you"), true);
   assert.match(text(find("[data-test=board-gates-ok-row]")), /#533 · #544/);
 });

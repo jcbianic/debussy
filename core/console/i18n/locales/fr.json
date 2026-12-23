@@ -267,7 +267,7 @@
     "question": {
       "reply": "Répondre",
       "cancel": "Annuler",
-      "placeholder": "Ta réponse",
+      "placeholder": "Votre réponse",
       "send": "Envoyer la réponse"
     },
     "receipt": {
@@ -383,7 +383,7 @@
       "title": "Accueil",
       "total": "{n} à traiter",
       "answers": {
-        "title": "Tes réponses",
+        "title": "Vos réponses",
         "sent": "Réponse envoyée",
         "again": "Redite à {name}",
         "notTold": "Réponse écrite, pas remise",
@@ -441,7 +441,7 @@
         "paused": "en pause",
         "resume": "Reprendre le board",
         "unfold": "Déplier les cartes en attente ({n})",
-        "awaiting": "t'attend",
+        "awaiting": "vous attend",
         "running": "en cours",
         "queued": "en file",
         "failedCards": "échouées",
@@ -449,12 +449,12 @@
         "cards": "Cartes en attente sur {name}"
       },
       "band": {
-        "label": "Ce qui t'attend, ce qui tourne",
-        "hand": "À toi",
+        "label": "Ce qui vous attend, ce qui tourne",
+        "hand": "À vous",
         "agent": "En cours",
         "queued": "En file",
         "failed": "Échoué",
-        "calm": "Rien ne t'attend",
+        "calm": "Rien ne vous attend",
         "reading": "Lecture…"
       },
       "demand": {
@@ -476,8 +476,8 @@
         "all": "Toutes",
         "howMany": "Combien",
         "text": "Demande",
-        "boardText": "Ce que tu veux changer sur ce board…",
-        "instanceText": "Ce que tu veux pour l'instance…",
+        "boardText": "Ce que vous voulez changer sur ce board…",
+        "instanceText": "Ce que vous voulez pour l'instance…",
         "learnHelp": "L'agent relit ces missions et propose son évolution dans une carte. Un seul apprentissage ouvert par agent.",
         "send": "Envoyer",
         "sent": "Demande envoyée. Elle est suivie dans les fils.",
@@ -496,7 +496,7 @@
         "label": "Filtrer par état",
         "typesLabel": "Filtrer par type",
         "all": "Tout",
-        "hand": "À toi",
+        "hand": "À vous",
         "agent": "En cours",
         "queued": "En file",
         "failed": "Échoué",
@@ -516,7 +516,7 @@
         "showTypes": "Tout afficher",
         "empty": {
           "all": "Aucun fil ouvert ni clos depuis 24 h.",
-          "hand": "Rien ne t'attend.",
+          "hand": "Rien ne vous attend.",
           "agent": "Aucun agent ne travaille sur un fil en ce moment.",
           "queued": "La file est vide.",
           "failed": "Aucun fil en échec.",
@@ -553,7 +553,7 @@
           "decide": "Trancher"
         },
         "reply": {
-          "placeholder": "Ta réponse à {agent}…",
+          "placeholder": "Votre réponse à {agent}…",
           "send": "Envoyer",
           "cancel": "Annuler"
         },

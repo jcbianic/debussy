@@ -330,7 +330,7 @@ const mine = (o: Record<string, unknown> = {}) => reads({
   cards: ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z"), wait(3, "debussy", "2026-11-17T10:00:00Z")]), ...o,
 });
 
-test("631:C2 the list is in groups under the six filters, the cards among them under « Tout » and « À toi », and a folded group stays folded from one filter to the other", async () => {
+test("631:C2 the list is in groups under the six filters, the cards among them under « Tout » and « À vous », and a folded group stays folded from one filter to the other", async () => {
   const { result, unmount } = await open(mine({ conversations: ref([thread("a", "director"), thread("b", "agent", "steward", { board: "site" }), thread("c", "closed")]) }));
   const keys = () => result.threadView.value.groups.map((g) => g.key).sort();
   assert.deepEqual(keys(), ["board:debussy", "board:site", "off"]);

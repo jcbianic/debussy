@@ -29,18 +29,18 @@
       "lost": "lost",
       "stopped": "stopped",
       "done": "done",
-      "pending": "{n} message(s) en attente"
+      "pending": "{n} message en attente | {n} messages en attente"
     },
     "capacity": {
       "running": "{running}/{cap} en cours",
-      "waiting": "{n} message(s) en attente | {n} message(s) en attente",
+      "waiting": "{n} message en attente | {n} messages en attente",
       "paused": "PAUSE",
       "budget": "budget {spent} / {budget} ({period})",
       "budgetNote": "dépensé = runs terminés",
       "budgetHeld": "BUDGET ATTEINT"
     },
     "capacityPill": {
-      "title": "{running} session(s) en cours sur {cap} à la fois, {waiting} en attente",
+      "title": "{n} session en cours sur {cap} à la fois, {waiting} en attente | {n} sessions en cours sur {cap} à la fois, {waiting} en attente",
       "heading": "Capacité de l'instance",
       "said": "{running} en cours sur {cap} à la fois",
       "saidWaiting": " · {n} en attente",
@@ -207,7 +207,7 @@
       "started": "Démarrée",
       "fold": "Replier",
       "unfold": "Déplier",
-      "subs": "{n} sous-session(s)",
+      "subs": "{n} sous-session | {n} sous-sessions",
       "subOf": "sous-session de {name}"
     },
     "talk": {

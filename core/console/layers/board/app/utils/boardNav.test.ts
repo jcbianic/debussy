@@ -31,10 +31,10 @@ test("a board's cards are spread by state in its columns' order, empty states in
 
 test("a board whose cards are counted shows how many and how they are spread; the others keep a plain entry", () => {
   const [flux] = boardNavItems([BOARD], { boards: { flux: { todo: 2, doing: 1, gone: 1 } }, awaiting: {} }, FR_TONGUE);
-  assert.equal(flux!.hint, "4 carte(s)");
+  assert.equal(flux!.hint, "4 cartes");
   assert.deepEqual(flux!.pipeline!.map((s) => s.n), [2, 1]);
   const [empty] = boardNavItems([BOARD], { boards: {}, awaiting: {} }, FR_TONGUE);
-  assert.equal(empty!.hint, "0 carte(s)");
+  assert.equal(empty!.hint, "0 carte");
   assert.deepEqual(empty!.pipeline!.map((s) => s.n), [0, 0]);
   assert.equal(boardNavItems([BOARD], undefined, FR_TONGUE)[0]!.pipeline, undefined);
   assert.equal(boardNavItems([UNREADABLE], { boards: { flux: { todo: 1 } }, awaiting: { flux: 2 } }, FR_TONGUE)[0]!.hint, "définition illisible");

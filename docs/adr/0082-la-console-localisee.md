@@ -64,12 +64,18 @@ rendu par `useLabel()`, est le seul point de traduction d'une clé portée par u
 - `debussy/layer-calls` refuse la clé d'une autre couche, comme son composable : la règle des couches, appliquée aux clés ;
 - `lint/catalogues.test.mjs` (lancé par `pnpm test`) : le préfixe de la couche, les mêmes clés en `fr` et en `en`, chaque clé employée,
   chaque clé employée connue. Il remplace `no-missing-keys` et `no-unused-keys` du plugin ESLint, qui ne lisent ni `tk`, ni les `.ts`, ni
-  les extensions (hors du dossier de la console) : on ne garde pas les deux.
+  les extensions (hors du dossier de la console) : on ne garde pas les deux. Il tient aussi le ton et les nombres (D10).
 
 **D9. Les tests.** Le harnais `node --test` installe le vrai vue-i18n en `fr`, avec les catalogues de toutes les couches et les mêmes
 `pluralRules` (`test/i18n.ts`) : `mount` et `mountComposable` le donnent à ce qu'ils montent (`$t`, `useI18n`, `<i18n-t>`), et une clé
 absente fait échouer le test. Les tests unitaires et les sélecteurs e2e gardent leurs textes français ; `inLanguage("en", fn)` sert aux
 rares cas anglais.
+
+**D10. Le ton et les nombres (audit UX #1482, points 105 et 110).** En français, Debussy dit « vous » au Directeur, partout : la console,
+les extensions, le `why` d'un refus. Seul un texte écrit pour un agent (le brouillon d'un message que le Directeur lui envoie) le tutoie, et
+sa clé est dans `TO_AN_AGENT`. Un nombre s'accorde par le pluriel de vue-i18n (`{n} carte | {n} cartes`), jamais par « (s) » ; un message
+en anglais ne garde aucun mot français. `wording` (`lint/catalogues.mjs`, tenu par `lint/catalogues.test.mjs`) refuse les trois, et un
+pluriel anglais dont les deux formes sont inversées. Le ton d'un refus du domaine, aucune garde ne le tient : la revue.
 
 ## Les conséquences
 

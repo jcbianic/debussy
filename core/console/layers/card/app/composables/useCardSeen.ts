@@ -1,4 +1,4 @@
-// `opened` is fixed when the page opens, so that reading it does not move the page off its tab; `arrived` likewise (« À toi » lists the pieces from the first sight, and a click does not move them). Read in the browser only: the server has no store, and the page it sends is the one that says nothing is new.
+// `opened` is fixed when the page opens, so that reading it does not move the page off its tab; `arrived` likewise (« À vous » lists the pieces from the first sight, and a click does not move them). Read in the browser only: the server has no store, and the page it sends is the one that says nothing is new.
 // The value kept before was the runs alone, a number: it is read as such, nothing is lost.
 export function useCardSeen(
   id: () => string, runs: () => number | undefined, open: () => boolean,

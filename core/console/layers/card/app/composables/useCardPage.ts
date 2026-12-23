@@ -12,7 +12,7 @@ export function useCardPage(id: Ref<string>) {
   const shownPiece = ref<{ type: string; version: number } | null>(null);   // the piece the reading shows and its version, read once shown: set below, from the tab and its version
   const seen = useCardSeen(() => id.value, () => (data.value ? data.value.handler?.runs ?? 0 : undefined), () => talking.value, { pieces: () => pieces.value, shown: () => shownPiece.value }, import.meta.client && !useNuxtApp().isHydrating);
   // The tab it opens on is fixed once what was read is known: a verdict taken, or a message read, must not move the page off its tab.
-  // Loaded directly (hydrating) it keeps the tab the server chose: what only the browser knows (a message not read, a piece new) goes into « À toi » and does not change the tab under the Director's eyes.
+  // Loaded directly (hydrating) it keeps the tab the server chose: what only the browser knows (a message not read, a piece new) goes into « À vous » and does not change the tab under the Director's eyes.
   // A card reached from the console (not hydrating), and a card after it, take their news before they are drawn.
   let direct = import.meta.client && useNuxtApp().isHydrating;
   const opening = ref<string | null>(null);

@@ -399,7 +399,7 @@
     },
     "page": {
       "plan": "Planning",
-      "openCards": "{n} open card(s)",
+      "openCards": "{n} open card | {n} open cards",
       "searchTitle": "Search a card",
       "gates": "Gates",
       "waiting": "Waiting",
@@ -818,7 +818,7 @@
       "allHidden": "all hidden from your bar"    },
     "list": {
       "title": "Boards",
-      "count": "{n} boards | {n} board | {n} boards",
+      "count": "{n} board | {n} boards",
       "gateway": "The gateway is not responding.",
       "searchLabel": "Search a board",
       "searchPlaceholder": "id or name",

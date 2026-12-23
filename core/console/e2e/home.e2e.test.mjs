@@ -122,7 +122,7 @@ async function threeToClose(run) {
     const made = await threadsCase(mine);
     const tab = await mine.newPage();
     await tab.goto(`${instance.url}/`);
-    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À vous/ }).click();
     const row = (title) => tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: title });
     await row(made.titles[0]).waitFor();
     const drawn = () => tab.locator("[data-test=home-threads] [data-test=thread]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-key")));

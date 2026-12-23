@@ -136,9 +136,9 @@ test("the four counters are the hand, what runs, what waits and what failed, eac
 
 test("calm turns the hand into a tick that says nothing awaits, in the ok tone and with no zero mark", () => {
   const [hand] = band({ calm: true }).counts;
-  assert.deepEqual([hand!.tone, hand!.zero, hand!.said], ["ok", false, "Rien ne t'attend"]);
+  assert.deepEqual([hand!.tone, hand!.zero, hand!.said], ["ok", false, "Rien ne vous attend"]);
   assert.equal(band({ calm: true }).calm, true);
-  assert.equal(band({ hand: 1 }).counts[0]!.said, "À toi");
+  assert.equal(band({ hand: 1 }).counts[0]!.said, "À vous");
 });
 
 test("while the reads are not done the counters have no figure, never a zero", () => {
@@ -173,12 +173,6 @@ test("in English, the band speaks English", () => {
   const b = homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: true, quota: null }, tongueOf("en"));
   assert.equal(b.counts[0]!.said, "Nothing awaits you");
   assert.equal(b.quota.said, "cannot be read");
-});
-
-test("the Home says « tu » everywhere: no « vous », « votre » or « vos » in its French", () => {
-  const fr = JSON.parse(readFileSync(new URL("../../i18n/locales/fr.json", import.meta.url), "utf8")) as { shell: { home: unknown } };
-  const said = JSON.stringify(fr.shell.home);
-  assert.doesNotMatch(said, /\b(vous|votre|vos)\b/i);
 });
 
 const TNOW = Date.parse("2026-11-27T12:00:00Z");

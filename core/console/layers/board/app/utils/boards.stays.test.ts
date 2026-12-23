@@ -79,7 +79,7 @@ test("the Director's wait is a percentage, titled with the raw median", () => {
 
 test("without a target one cell says so; with one, the target and « over / entries », warning from 1", () => {
   assert.equal(row().target, null);
-  assert.deepEqual(row({ target_s: 3600, over: 4 }).target, { text: "1 h 00", over: "4 / 12", warn: true, title: "4 entrée(s) sur 12 au-dessus de 1 h 00" });
+  assert.deepEqual(row({ target_s: 3600, over: 4 }).target, { text: "1 h 00", over: "4 / 12", warn: true, title: "Entrées au-dessus de 1 h 00 : 4 sur 12" });
   assert.equal(row({ target_s: 3600, over: 0 }).target!.warn, false);
 });
 

@@ -71,7 +71,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const justShut = () => Date.now() - shut < 600;
   const folded = ref<string[]>([]);
   const fold = (key: string) => { folded.value = folded.value.includes(key) ? folded.value.filter((k) => k !== key) : [...folded.value, key]; };
-  // Where cards are listed (« Tout », « À toi ») the list is reading until they are, and a card read that failed is a notice: it is never taken for « nothing ».
+  // Where cards are listed (« Tout », « À vous ») the list is reading until they are, and a card read that failed is a notice: it is never taken for « nothing ».
   const listRead = computed<"loading" | "ok">(() => (threadsRead.value === "loading" || (listsCards.value && cards.value === "loading") ? "loading" : "ok"));
   const listNotices = computed<HomeSource[]>(() => [...notices.value, ...(listsCards.value && cards.value === "failed" ? ["cards" as const] : [])]);
   const toggleType = (type: ThreadType) => { types.value = types.value.includes(type) ? types.value.filter((k) => k !== type) : THREAD_TYPES.filter((k) => k === type || types.value.includes(k)); };

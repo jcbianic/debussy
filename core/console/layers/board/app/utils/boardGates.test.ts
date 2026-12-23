@@ -18,7 +18,7 @@ test("544:C1 the tally counts cards, not reasons: a card with two reasons of a k
   assert.deepEqual(g.rows[0]!.kinds, ["missing", "stale"]);
 });
 
-test("544:C9 a card in discussion says so, the hand is the handler's, and « à toi » only when a question is the Director's", () => {
+test("544:C9 a card in discussion says so, the hand is the handler's, and « à vous » only when a question is the Director's", () => {
   const g = boardGates([card(1, [["talk", "handler"]]), card(2, [["question", "director"], ["missing", "handler"]])]);
   assert.deepEqual([g.rows[0]!.talk, g.rows[0]!.hands, g.rows[0]!.you], [true, ["handler"], false]);
   assert.deepEqual([g.rows[1]!.talk, g.rows[1]!.hands, g.rows[1]!.you], [false, ["handler", "director"], true]);

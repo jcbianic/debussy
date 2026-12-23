@@ -10,7 +10,7 @@ const FR_TONGUE = tongueOf("fr");
 const forYou = (more: Partial<CardDetail> = {}, news = { talk: false, pieces: [] as string[] }, kept: Parameters<typeof cardForYou>[3] = []) =>
   cardForYou({ course: COURSE, groups: [{ label: "", types: SHELVES }], awaited: [], waiting: [], handler: null, ...more } as never, news, FR_TONGUE, kept);
 
-test("« À toi » lists the answers open, then a decision awaited, then the conversations that wait, then the handler's unread message, then a new piece", () => {
+test("« À vous » lists the answers open, then a decision awaited, then the conversations that wait, then the handler's unread message, then a new piece", () => {
   const all = forYou(
     { awaited: [{ ...AWAITED, deposits: DEMO.versions[0]!.deposits }], waiting: [WAITING], handler: { name: "card-42", awaits: true } as never },
     { talk: true, pieces: ["framing", "pr"] },
@@ -18,8 +18,8 @@ test("« À toi » lists the answers open, then a decision awaited, then the con
   assert.deepEqual(all.map((i) => [i.kind, i.tab]), [["answer", "questions"], ["decision", "demo"], ["conversation", CARD_TALK_TAB], ["handler", CARD_TALK_TAB], ["piece", "framing"], ["piece", "pr"]]);
   assert.deepEqual([all[2]!.key, all[2]!.tab], ["conversation:14", CARD_TALK_TAB], "a line that waits opens the conversation, where it is a bubble");
   assert.equal(all[3]!.label, "Le handler", "the conversation says the role, not the name of the session (card-42)");
-  assert.equal(all[3]!.sub, "attend ta réponse");
-  assert.match(all[1]!.sub, /sur La démo v1 · ta décision/);
+  assert.equal(all[3]!.sub, "attend votre réponse");
+  assert.match(all[1]!.sub, /sur La démo v1 · votre décision/);
   assert.match(all[0]!.sub, /1 question ouverte/);
   const unread = forYou({ handler: { name: "card-42", awaits: false } as never }, { talk: true, pieces: [] });
   assert.deepEqual(unread.map((i) => [i.kind, i.tab, i.done, i.sub]), [["answer", "questions", false, "1 question ouverte"], ["handler", CARD_TALK_TAB, false, "a écrit"]]);
@@ -46,7 +46,7 @@ test("the handler that finishes while the page is open replaces its unread messa
   const read = forYou({ handler: { name: "card-42", awaits: false } as never }, { talk: true, pieces: ["pr"] });
   assert.deepEqual(read.map((i) => i.key), ["answer:questions", "handler", "piece:pr"]);
   const awaits = forYou({ handler: { name: "card-42", awaits: true } as never }, { talk: true, pieces: ["pr"] }, read);
-  assert.deepEqual(awaits.map((i) => [i.key, i.done, i.sub]), [["answer:questions", false, "1 question ouverte"], ["handler", false, "attend ta réponse"], ["piece:pr", false, "v2 nouvelle"]], "the same place, not ticked read, not added at the foot");
+  assert.deepEqual(awaits.map((i) => [i.key, i.done, i.sub]), [["answer:questions", false, "1 question ouverte"], ["handler", false, "attend votre réponse"], ["piece:pr", false, "v2 nouvelle"]], "the same place, not ticked read, not added at the foot");
   const first = forYou({ handler: null }, { talk: false, pieces: ["pr"] });
   const decided = forYou({ handler: { name: "card-42", awaits: true } as never, awaited: [{ ...AWAITED, deposits: DEMO.versions[0]!.deposits }], waiting: [WAITING] }, { talk: false, pieces: ["pr"] }, first);
   assert.deepEqual(decided.map((i) => i.kind), ["answer", "decision", "conversation", "piece"], "by priority: before the lower ones");
@@ -75,7 +75,7 @@ test("a ticked entry says what became of it: open, read, answered or decided", (
   assert.equal(cardForYouDone(item("decision", "demo"), "pr", FR_TONGUE), "tranché");
 });
 
-test("the next entry of « À toi » is the next one not dealt with after the one open, going round; none when all are", () => {
+test("the next entry of « À vous » is the next one not dealt with after the one open, going round; none when all are", () => {
   const e = (key: string, done = false) => ({ key, kind: "piece", tab: key, label: "", sub: "", done }) as never;
   assert.equal(cardForYouNext([e("a"), e("b", true), e("c")], "a"), "c");
   assert.equal(cardForYouNext([e("a"), e("b"), e("c", true)], "b"), "a", "round");
@@ -113,7 +113,7 @@ for (const [name, more, news, tab] of OPENINGS) {
     const d = detailOf(more);
     assert.equal(cardOpening(d, news), tab);
     const list = cardForYou(d, news, FR_TONGUE);
-    if (list.length && list[0]!.tab !== CARD_JOURNAL_TAB) assert.equal(cardOpening(d, news), list[0]!.tab, "the first entry of « À toi »");
+    if (list.length && list[0]!.tab !== CARD_JOURNAL_TAB) assert.equal(cardOpening(d, news), list[0]!.tab, "the first entry of « À vous »");
   });
 }
 
@@ -122,12 +122,12 @@ test("a verdict and a `question` at once: the verdict first, then `n` leads to t
   assert.equal(cardForYouNext(cardForYou(d, none, FR_TONGUE), "demo"), CARD_TALK_TAB);
 });
 
-test("a validation with no piece deposited is the first entry of « À toi », on the journal; two such decisions are two entries", () => {
+test("a validation with no piece deposited is the first entry of « À vous », on the journal; two such decisions are two entries", () => {
   const d = detailOf({ groups: [{ label: "", types: [FRAMING, PR] }] as never, awaited: [{ ...AWAITED, deposits: [] }, { ...AWAITED, id: "other", deposits: [] }] });
   const list = cardForYou(d, none, FR_TONGUE);
   assert.deepEqual(list.map((i) => [i.kind, i.tab]), [["decision", "journal"], ["decision", "journal"]]);
   assert.match(list[0]!.label, /Validation/);
-  assert.equal(list[0]!.sub, "au journal · ta décision");
+  assert.equal(list[0]!.sub, "au journal · votre décision");
 });
 
 test("532:H6 a card loaded directly opens on the tab the server drew, an unread message or a new piece does not move it; reached from the console it takes them", () => {

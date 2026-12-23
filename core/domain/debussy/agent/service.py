@@ -414,7 +414,7 @@ class Assignments:
             with self._lock:
                 at = self._need(k)
             if not self._at_rest(_own(at), at.entry.role):
-                raise refused("WORKING", f"{a.entry.name} travaille, ou une de ses délégations : arrête d'abord son run")
+                raise refused("WORKING", f"{a.entry.name} travaille, ou une de ses délégations : arrêtez d'abord son run")
         why = ("conversation faite" if word == "done" else "conversation abandonnée") if word else reason
         for s in self._sessions.find(owners=keys, archived=False):
             self._sessions.archive(s.id, caller, why)

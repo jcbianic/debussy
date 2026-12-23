@@ -1143,7 +1143,7 @@ class Cards:
             where = "la carte n'a pas de handler" if old is None else f"le board {c.board} n'en donne plus à ses cartes ([handler])"
             raise not_found("NO_HANDLER", f"carte {c.id} : {where}")
         if self._at_work(c):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
-            raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
+            raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrêtez d'abord le run")
         cwd, repositories, runner = self._pass.workplace(c)
         tell = self._pass.address(c, o, cwd, d.relieving(c, self._silent_since(c)), repositories, runner=runner)
         told = self._agents.tell(AgentRelief(key=old.key, tell=tell, why=reason), caller)

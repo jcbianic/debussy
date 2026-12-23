@@ -13,7 +13,7 @@ const tone = computed(() => {
   return c.running >= c.cap || c.waiting > 0 ? "warn" : "ok";
 });
 const fill = computed(() => (props.capacity && props.capacity.cap > 0 ? Math.min(100, (props.capacity.running / props.capacity.cap) * 100) : 0));
-const title = computed(() => (props.capacity ? t("session.capacityPill.title", { running: props.capacity.running, cap: props.capacity.cap, waiting: props.capacity.waiting }) : ""));
+const title = computed(() => (props.capacity ? t("session.capacityPill.title", { n: props.capacity.running, cap: props.capacity.cap, waiting: props.capacity.waiting }) : ""));
 </script>
 
 <template>

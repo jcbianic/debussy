@@ -22,7 +22,7 @@ test("544:C1 what suspends every decision counts once, whatever the number of de
   assert.equal(m.reasons.length, 3);
 });
 
-test("544:C1 each hand is named once, and the card is « à toi » only when a reason is the Director's", () => {
+test("544:C1 each hand is named once, and the card is « à vous » only when a reason is the Director's", () => {
   const handler = cardHeldModel([held(reason("missing", "handler"), reason("stale", "handler"))])!;
   assert.deepEqual([handler.hands, handler.you], [["handler"], false]);
   const both = cardHeldModel([held(reason("missing", "handler"), reason("question", "director"))])!;
