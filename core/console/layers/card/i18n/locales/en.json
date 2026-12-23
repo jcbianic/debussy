@@ -844,7 +844,10 @@
       "previousCompact": "‹ Previous",
       "next": "Next",
       "nextCompact": "Next · {n}/{of} ›",
-      "reviewCompact": "Review and send ›"
+      "reviewCompact": "Review and send ›",
+      "stateDraft": "Draft · not sent yet",
+      "drafts": "{n} draft | {n} drafts",
+      "without": "{n} unanswered | {n} unanswered"
     },
     "versions": {
       "none": "Nothing is deposited yet.",

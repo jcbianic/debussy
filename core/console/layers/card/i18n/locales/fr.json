@@ -844,7 +844,10 @@
       "previousCompact": "‹ Précédente",
       "next": "Suivant",
       "nextCompact": "Suivante · {n}/{of} ›",
-      "reviewCompact": "Revoir et envoyer ›"
+      "reviewCompact": "Revoir et envoyer ›",
+      "stateDraft": "Brouillon · pas encore envoyé",
+      "drafts": "{n} brouillon | {n} brouillons",
+      "without": "{n} sans réponse | {n} sans réponse"
     },
     "versions": {
       "none": "Rien n'est encore déposé.",
