@@ -50,7 +50,7 @@ def seen(w, c):
     on = w.cards.reads.on_board("jobs")
     board = next(p for col in on.columns for s in col.states for p in s.cards if str(p.card.id) == c).activity
     a = w.cards.get(c).activity
-    assert (board.word, board.waits_for, board.waits_on, board.since) == (a.word, a.waits_for, a.waits_on, a.since)
+    assert (board.word, board.waits_for, board.waits_text, board.since) == (a.word, a.waits_for, a.waits_text, a.since)
     assert board.jobs == a.jobs
     return a
 
@@ -61,13 +61,18 @@ def test_a_job_of_the_card_waits_in_line_then_runs_then_ends_and_the_card_follow
     ahead = jobs.queue.submit(["sleep"], "/w", DIRECTOR)
     asked = jobs.queue.submit(["debussy", "test"], "/w", mine)
     a = seen(jobs, c)
-    assert (a.word, a.waits_for, a.waits_on, a.since) == ("queued", "job", f"{asked.id} « debussy test », en file n° 1", asked.requested_at)
+    assert (a.word, a.waits_for, a.waits_text, a.since) == (
+        "queued",
+        "job",
+        f"{asked.id} « debussy test », en file n° 1",
+        asked.requested_at,
+    )
     assert not a.stalled
     jobs.executor.finish(ahead.id, 0)
     jobs.queue.sweep()
     started = jobs.queue.get(asked.id)
     a = seen(jobs, c)
-    assert (a.word, a.waits_for, a.waits_on, a.since) == ("running", "job", f"{asked.id} « debussy test », en cours", started.started_at)
+    assert (a.word, a.waits_for, a.waits_text, a.since) == ("running", "job", f"{asked.id} « debussy test », en cours", started.started_at)
     jobs.executor.finish(asked.id, 0)
     jobs.queue.sweep()
     assert seen(jobs, c).word == "idle"
@@ -82,14 +87,14 @@ def test_the_job_of_a_delegation_is_its_card_s_wait(jobs):
     jobs.sessions.sweep()
     asked = jobs.queue.submit(["debussy", "test"], "/w", Caller("session", jobs.sessions.get("relecture").session.id))
     a = seen(jobs, c)
-    assert (a.word, a.waits_for, a.waits_on) == ("running", "job", f"{asked.id} « debussy test », en cours")
+    assert (a.word, a.waits_for, a.waits_text) == ("running", "job", f"{asked.id} « debussy test », en cours")
 
 
 def test_a_long_command_is_cut_and_a_job_of_no_card_is_no_card_s_wait(jobs):
     c = card(jobs)
     long = jobs.queue.submit(["x" * 80], "/w", Caller("session", jobs.sessions.get("card-1").session.id))
     command = f"{'x' * 59}…"  # cut at 60 characters
-    assert seen(jobs, c).waits_on == f"{long.id} « {command} », en cours"
+    assert seen(jobs, c).waits_text == f"{long.id} « {command} », en cours"
     jobs.executor.finish(long.id, 0)
     jobs.queue.sweep()
     jobs.queue.submit(["sleep"], "/w", DIRECTOR)

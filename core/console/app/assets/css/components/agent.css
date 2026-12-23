@@ -53,10 +53,10 @@
 .agent-dsum__tally b { font: 600 18px/1 var(--sk-font-display); font-variant-numeric: tabular-nums; }
 .agent-dsum__sep { color: var(--sk-ink3); font-weight: 400; }
 .agent-dsum__k { color: var(--sk-ink2); font-weight: 500; }
-.agent-dsum__when { color: var(--sk-ink3); font: 500 10.5px/1 var(--sk-font-label); letter-spacing: 0.14em; text-transform: uppercase; }
+.agent-dsum__when { color: var(--sk-ink3); font: 500 12px/1 var(--sk-font-label); letter-spacing: 0.14em; text-transform: uppercase; }
 .agent-dsum__list { margin: 0; padding: 0; list-style: none; }
 .agent-drow, .agent-dcols { display: grid; grid-template-columns: minmax(0, 1fr) 15ch minmax(0, 1fr); grid-template-areas: "g n r"; align-items: stretch; }
-.agent-dcols { padding-bottom: 4px; color: var(--sk-ink3); font: 600 10px/1 var(--sk-font-label); letter-spacing: 0.14em; text-transform: uppercase; }
+.agent-dcols { padding-bottom: 4px; color: var(--sk-ink3); font: 600 12px/1 var(--sk-font-label); letter-spacing: 0.14em; text-transform: uppercase; }
 .agent-dcols > :nth-child(1) { grid-area: g; padding-right: 8px; text-align: right; }
 .agent-dcols > :nth-child(2) { grid-area: n; text-align: center; }
 .agent-dcols > :nth-child(3) { grid-area: r; padding-left: 8px; }
@@ -341,7 +341,7 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .version-content { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); }
 .version-content .agent-instructions { color: var(--sk-ink); }
 .version-content__perms { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 16px; margin: 0; padding-top: 12px; border-top: 1px solid var(--sk-line); }
-.version-content__perms dt, .version-content__moves dt { font: 600 10px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); }
+.version-content__perms dt, .version-content__moves dt { font: 600 12px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); }
 .version-content__perms dd, .version-content__moves dd { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; font-size: 13px; }
 .version-content__moves { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 6px 14px; margin: 0; }
 .version-content__moves dd { margin: 0; }
@@ -468,3 +468,13 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-head > .persona__face { flex: none; }
 .page[data-compact] .agent-head { gap: 8px; }
 .page[data-compact] .agent-head > .persona__face { width: 28px; height: 28px; font-size: 12px; }
+
+/* A phone: an agent is a card, its name and its line, then its cost; the places it holds are read on its page. */
+@media (max-width: 640px) {
+  .roster__table thead, .roster__table td:not(:first-child, .num) { display: none; }
+  .roster__table, .roster__table tbody { display: block; }
+  .roster__table tr { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
+  .roster__table td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .roster__table td.num { flex: none; }
+  .roster__department th { flex: 1; padding: 4px 0; border: 0; white-space: normal; }
+}

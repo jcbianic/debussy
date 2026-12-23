@@ -9,7 +9,7 @@ export type FigureReading = { key: string; label: string; icon?: string; reads?:
 export function cardFigureTargets(targets: readonly CardDetail["targets"][number][], tongue: Tongue): FigureReading[] {
   const { t } = tongue;
   return targets.map((g) => {
-    const say = (n: number) => (g.measure === "cost" ? usd(n) : lasting(n, tongue));
+    const say = (n: number) => (g.measure === "cost" ? usd(n, tongue) : lasting(n, tongue));
     const name = g.measure === "cost" ? t("card.targets.cost") : g.measure === "lead" ? t("card.targets.lead") : t("card.targets.stay", { state: g.state_label || g.state });
     const bounds = `${t("card.measure.target")} ≤ ${say(g.target)}`;
     const outWord = g.over ? `${t("card.measure.out")}, +${say(g.delta)}` : "";

@@ -5,6 +5,7 @@ import { changeSaid } from "../../../../app/utils/attention.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { errorCode } from "../../../../app/utils/gateway.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import type { Persona } from "~/utils/persona";
 import type { Tone } from "~/utils/tone";
 
 export type Instance = Schemas["Instance"];
@@ -303,9 +304,28 @@ export function stewardWork(sessions: readonly InstanceSession[]): { running: nu
   };
 }
 
-/** The pill's words: « à démarrer » until a subject has made the steward born, then what is at work, or that it rests. */
+type StewardAgent = Pick<Persona, "id" | "name" | "title">;
+/** Its name, when it has one: with no persona it is named by its id, or by its role, and the role alone is said. */
+const stewardOwn = (a: StewardAgent | null, role: string) => (a && a.name !== role && a.name !== a.id ? a.name : "");
+const stewardRole = (a: StewardAgent | null, { t }: Tongue) => a?.title || t("instance.steward");
+
+/** The instance's steward as the header and the sidebar name it, born or not: its persona, then its role (« Satie · Instance Steward »), as /agents does. */
+export function stewardNamed(a: StewardAgent | null, tongue: Tongue): string {
+  const role = stewardRole(a, tongue);
+  return [stewardOwn(a, role), role].filter(Boolean).join(" · ");
+}
+
+/** What the pill says whole, to a pointer and to a screen reader: the agent, never the instance, then where it stands. */
+export function stewardSaid(a: StewardAgent | null, sessions: readonly InstanceSession[], tongue: Tongue): string {
+  const role = stewardRole(a, tongue);
+  const own = stewardOwn(a, role);
+  const { t } = tongue;
+  return t("instance.stewardPill.said", { who: own ? `${own} (${role})` : role, text: stewardText(sessions, tongue) });
+}
+
+/** Where the steward stands: no conversation yet, what is at work, or that it rests. */
 export function stewardText(sessions: readonly InstanceSession[], { t }: Tongue): string {
-  if (!sessions.length) return t("instance.stewardPill.toStart");
+  if (!sessions.length) return t("instance.stewardPill.unborn");
   const { running, pending } = stewardWork(sessions);
   const parts = [running ? t("instance.stewardPill.running", { n: running }) : "", pending ? t("instance.stewardPill.pending", { n: pending }) : ""].filter(Boolean);
   return parts.length ? parts.join(" · ") : t("instance.stewardPill.rest");

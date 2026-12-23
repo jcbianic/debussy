@@ -24,7 +24,7 @@ test("the list draws the rows of its groups, one per thread", async () => {
 test("each state filter shows its count, « Tout » and « Clos » none, and choosing one emits it", async () => {
   const { find, findAll, emitted } = await mount(Threads, props(mixed));
   const buttons = findAll("[data-test=threads-scope] button");
-  assert.deepEqual(buttons.map((b) => b.textContent!.replace(/\s+/g, " ").trim()), ["Tout", "À toi 2", "En cours 1", "En file", "Échoué 1", "Clos"]);
+  assert.deepEqual(buttons.map((b) => b.textContent!.replace(/\s+/g, " ").trim()), ["Tout", "À vous 2", "En cours 1", "En file", "Échoué 1", "Clos"]);
   (buttons[4] as HTMLElement).click();
   assert.deepEqual(emitted.scope, [["failed"]]);
   assert.equal(find("[data-test=threads-scope] [aria-pressed=true]")!.textContent!.trim(), "Tout");
@@ -45,7 +45,7 @@ test("a type is toggled by its button, which says whether it is shown, and « To
 test("each filter has its empty state", async () => {
   const only = [conv("x", "talk", "idle", 5)];
   const says = async (scope: HomeScope) => (await mount(Threads, props(only, { scope }))).find("[data-test=threads-empty]")!.textContent!;
-  assert.match(await says("hand"), /Rien ne t'attend\./);
+  assert.match(await says("hand"), /Rien ne vous attend\./);
   assert.match(await says("queued"), /La file est vide/);
   assert.match(await says("failed"), /Aucun fil en échec/);
   assert.match(await says("closed"), /Aucun fil clos ces 7 derniers jours/);
@@ -69,12 +69,12 @@ test("631:C1 under « Tout » the cards that await are rows of their board's gro
   assert.equal(findAll("[data-test=hand-group-hand]").length, 3);
   assert.equal(find("[data-test=threads-empty]"), null);
   const mine = await mount(Threads, props([conv("a", "talk", "director", 125)], { scope: "hand" }));
-  assert.equal(mine.find("[data-test=hand-group-hand]"), null, "under « À toi » the count of rows says it");
+  assert.equal(mine.find("[data-test=hand-group-hand]"), null, "under « À vous » the count of rows says it");
 });
 
-test("563:C9 nothing that waits says « Rien ne t'attend. » with no header, and « Voir tous les fils » goes to « Tout »", async () => {
+test("563:C9 nothing that waits says « Rien ne vous attend. » with no header, and « Voir tous les fils » goes to « Tout »", async () => {
   const { find, emitted } = await mount(Threads, props([conv("x", "talk", "idle", 5)], { scope: "hand" }));
-  assert.match(find("[data-test=threads-empty]")!.textContent!, /Rien ne t'attend\./);
+  assert.match(find("[data-test=threads-empty]")!.textContent!, /Rien ne vous attend\./);
   assert.equal(find("[data-test=hand-group]"), null);
   (find("[data-test=threads-empty] button") as HTMLElement).click();
   assert.deepEqual(emitted.scope, [[""]]);
@@ -130,10 +130,10 @@ test("a row's gesture goes up as it is, and the composer asked and the pull requ
   assert.equal((emitted.act![0]![0] as { act: string }).act, "cancel");
 });
 
-test("563:C9 cards not read and nothing at the hand: the notice stands alone, « Rien ne t'attend. » is not said", async () => {
+test("563:C9 cards not read and nothing at the hand: the notice stands alone, « Rien ne vous attend. » is not said", async () => {
   const m = await mount(Threads, { ...props([conv("x", "talk", "idle", 5)], { scope: "hand" }), notices: ["cards"] });
   assert.ok(m.find("[data-test=threads-failed]"));
-  assert.ok(!/Rien ne t'attend/.test(m.find("[data-test=threads-empty]")!.textContent!));
+  assert.ok(!/Rien ne vous attend/.test(m.find("[data-test=threads-empty]")!.textContent!));
 });
 
 test("631:C4 the row of the conversation read is marked, and no other", async () => {

@@ -49,6 +49,20 @@ test("the hand of the band counts the cards that await, and the filters it press
   await unmount();
 });
 
+test("the title says the hand, the number of the sidebar and of the tile, and the instance's notices apart", async () => {
+  const cards = ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z")]);
+  const both = await open(reads({ cards, upkeep: ref({ attention: [attention("behind")] }) }));
+  assert.equal(both.result.title.value, "2 à vous · 1 avis de l'instance");
+  assert.equal(both.result.hand.value, both.result.band.value.counts[0]!.n);
+  await both.unmount();
+  const alone = await open(reads({ cards }));
+  assert.equal(alone.result.title.value, "2 à vous");
+  await alone.unmount();
+  const none = await open(reads({}));
+  assert.equal(none.result.title.value, "");
+  await none.unmount();
+});
+
 test("until the cards and the attention are read the band is loading, and a failed read is not loading", async () => {
   const loading = await open(reads({ cards: ref(undefined) }));
   assert.equal(loading.result.loading.value, true);
@@ -330,7 +344,7 @@ const mine = (o: Record<string, unknown> = {}) => reads({
   cards: ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z"), wait(3, "debussy", "2026-11-17T10:00:00Z")]), ...o,
 });
 
-test("631:C2 the list is in groups under the six filters, the cards among them under « Tout » and « À toi », and a folded group stays folded from one filter to the other", async () => {
+test("631:C2 the list is in groups under the six filters, the cards among them under « Tout » and « À vous », and a folded group stays folded from one filter to the other", async () => {
   const { result, unmount } = await open(mine({ conversations: ref([thread("a", "director"), thread("b", "agent", "steward", { board: "site" }), thread("c", "closed")]) }));
   const keys = () => result.threadView.value.groups.map((g) => g.key).sort();
   assert.deepEqual(keys(), ["board:debussy", "board:site", "off"]);
@@ -356,7 +370,7 @@ test("631:C1 « Tout » reads the cards too: the list is reading while they are,
   await failed.unmount();
 });
 
-test("631:C3 the rows under « À toi » add up to the hand of the band, a card counted once", async () => {
+test("631:C3 the rows under « À vous » add up to the hand of the band, a card counted once", async () => {
   const { result, unmount } = await open(mine());
   result.setScope("hand");
   assert.equal(result.threadView.value.groups.reduce((n, g) => n + g.rows.length, 0), 4);

@@ -18,7 +18,7 @@ const name = computed(() => props.repository!.folder.split("/").filter(Boolean).
 
 <template>
   <UPopover v-if="repository && (gap || open)" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="instance-pill" :data-tone="tone" :data-stale="stale || undefined" :aria-label="repositoryAria(repository, tongue)" data-test="repository-pill">
+    <button type="button" class="instance-pill" :data-tone="tone" :data-stale="stale || undefined" :aria-label="repositoryAria(repository, tongue)" :title="repositoryAria(repository, tongue)" data-test="repository-pill">
       <UIcon name="i-lucide-folder-git-2" class="icon-s" />
       <span class="instance-pill__dot" aria-hidden="true" />
       <span v-if="repository.behind" class="instance-pill__gap" data-test="repository-behind"><UIcon name="i-lucide-arrow-down" class="icon-s" />{{ repository.behind }}</span>

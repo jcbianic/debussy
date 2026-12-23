@@ -39,7 +39,7 @@ test("the sidebar's hints and badge agree at 0, 1 and 2, in French and in Englis
   const board = { id: "flux", name: "Flux", problem: "", paused: false, group: "", group_rank: 0, is_self: false, icon: "", color: "", states: [], columns: [], post: false } as unknown as BoardView;
   const hint = (n: number, tongue = en) => boardNavItems([board], { boards: { flux: { todo: n } }, awaiting: {} }, tongue)[0]!.hint;
   assert.deepEqual([0, 1, 2].map((n) => hint(n)), ["0 cards", "1 card", "2 cards"]);
-  assert.deepEqual([0, 1, 2].map((n) => hint(n, fr)), ["0 carte(s)", "1 carte(s)", "2 carte(s)"]);
+  assert.deepEqual([0, 1, 2].map((n) => hint(n, fr)), ["0 carte", "1 carte", "2 cartes"]);
   const badge = (n: number, tongue = en) => boardNavItems([board], { boards: { flux: { todo: 3 } }, awaiting: { flux: n } }, tongue)[0]!.badgeLabel;
   assert.deepEqual([1, 2].map((n) => badge(n)), ["1 card awaits you", "2 cards await you"]);
   assert.deepEqual([1, 2].map((n) => badge(n, fr)), ["1 carte vous attend", "2 cartes vous attendent"]);
@@ -49,7 +49,7 @@ test("the count of boards and the steps of a folded zone agree at 0, 1 and 2, in
   const boards = (language: typeof en) => [0, 1, 2].map((n) => language.t("board.list.count", { n }));
   const steps = (language: typeof en) => [0, 1, 2].map((n) => language.t("board.flow.steps", { n }));
   assert.deepEqual(boards(en), ["0 boards", "1 board", "2 boards"]);
-  assert.deepEqual(boards(fr), ["0 board(s)", "1 board(s)", "2 board(s)"]);
+  assert.deepEqual(boards(fr), ["0 board", "1 board", "2 boards"]);
   assert.deepEqual(steps(en), ["0 steps", "1 step", "2 steps"]);
   assert.deepEqual(steps(fr), ["0 étape", "1 étape", "2 étapes"]);
 });

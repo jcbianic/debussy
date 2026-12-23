@@ -1,15 +1,15 @@
 <script setup lang="ts">
 // the duration of a session that runs goes on until `now`
 import type { SessionRow, SortKey } from "../../utils/sessions";
-const { shortTime } = useFormat();
+const { shortTime, usd } = useFormat();
 
 const props = defineProps<{ rows: SessionRow[]; now: number; sort: TableSort; tree: boolean; selected?: string }>();
 const emit = defineEmits<{ sort: [key: SortKey]; toggle: [id: string]; select: [id: string] }>();
 const { t } = useI18n();
 const COLUMNS = computed<TableColumn[]>(() => [
-  { id: "status", label: t("session.table.status"), sort: "status" }, { id: "name", label: t("session.table.name"), sort: "name" },
-  { id: "thread", label: t("session.table.thread") }, { id: "cwd", label: t("session.table.cwd"), class: "sess-cwd" },
-  { id: "cost", label: t("session.table.cost"), align: "end", class: "num", sort: "cost" }, { id: "started", label: t("session.table.started"), class: "num sess-when", sort: "started" },
+  { id: "status", label: t("session.table.status"), class: "sess-status", sort: "status" }, { id: "name", label: t("session.table.name"), class: "sess-name", sort: "name" },
+  { id: "thread", label: t("session.table.thread"), class: "sess-thread" }, { id: "cwd", label: t("session.table.cwd"), class: "sess-cwd" },
+  { id: "cost", label: t("session.table.cost"), align: "end", class: "num sess-cost", sort: "cost" }, { id: "started", label: t("session.table.started"), class: "num sess-when", sort: "started" },
 ]);
 const { duration } = useFormat();
 const rowAttrs = (r: SessionRow) => ({

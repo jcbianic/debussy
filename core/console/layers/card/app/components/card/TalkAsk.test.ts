@@ -21,7 +21,7 @@ test("an ask that waits is a bubble of its author with the human accent: what it
   const ask = find("[data-test=card-ask-14]")!;
   assert.equal(ask.getAttribute("data-state"), "pending");
   assert.match(ask.textContent!, /card-42/);
-  assert.match(find("[data-test=card-ask-state]")!.textContent!, /Attend ta réponse\s*·\s*depuis 12 min/);
+  assert.match(find("[data-test=card-ask-state]")!.textContent!, /Attend votre réponse depuis 12 min/);
   assert.match(find(".card-talk-ask__text")!.textContent!, /Une page ou deux \?\s*Le tri change selon le choix\./);
   assert.ok(find(".card-talk-ask__text strong"), "what an agent writes is drawn as markdown");
 });

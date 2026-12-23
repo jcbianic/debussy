@@ -4,7 +4,7 @@ import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial,
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
   EXTENSIONS_NAV, extensionsAlert, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
-  INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instanceAlert, attentionCommands, instancePillTone, instanceRefusal,
+  INSTANCE_STEWARD_NAV, stewardNamed, stewardSaid, stewardText, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instanceAlert, attentionCommands, instancePillTone, instanceRefusal,
   type About, type Attention, type Updating, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
 import { isCurrent } from "../../../../app/utils/nav.ts";
@@ -183,7 +183,7 @@ test("each act has its button, and those that restart everything want a confirma
 });
 
 const upkeepAt = (state: Phase["state"], kind: Phase["kind"] = null, update: Updating | null = null): Upkeep => ({
-  sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, pace_held: "", queue_held: "", closed: null, quota_queued: 0, ledger: 74, reads: 74,
+  steward: null, sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, pace_held: "", queue_held: "", closed: null, quota_queued: 0, ledger: 74, reads: 74,
   phase: { state, kind, asked_at: "a", done_at: null, why: "", debussy: "", target: "", stage: "", pin: "" }, attention: [], update,
 });
 
@@ -340,6 +340,17 @@ test("the Instance Steward's entry goes to the instance's sessions, names its co
     assert.equal(isCurrent(INSTANCE_STEWARD_NAV, path), false, path);
     assert.equal(isCurrent({ match: "/instance" }, path), true, path);
   }
+});
+
+test("the steward is named by its persona then its role, and before any subject what is said is of it, never of the instance (UX 99)", () => {
+  const satie = { id: "a1", name: "Satie", title: "Instance Steward" };
+  assert.equal(stewardNamed(satie, FR_TONGUE), "Satie · Instance Steward");
+  assert.equal(stewardNamed({ ...satie, title: "" }, FR_TONGUE), "Satie · Instance Steward");
+  assert.equal(stewardNamed({ id: "instance-steward", name: "instance-steward", title: "" }, FR_TONGUE), "Instance Steward", "an id is no name");
+  assert.equal(stewardNamed(null, FR_TONGUE), "Instance Steward");
+  assert.equal(stewardText([], FR_TONGUE), "pas encore de conversation");
+  assert.equal(stewardSaid(satie, [], FR_TONGUE), "Satie (Instance Steward) : pas encore de conversation");
+  assert.equal(stewardSaid(null, [], FR_TONGUE), "Instance Steward : pas encore de conversation");
 });
 
 test("an extension's state is said, with a tone, and its cause when it is not loaded as declared", () => {

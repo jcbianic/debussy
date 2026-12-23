@@ -151,7 +151,8 @@
     "live": "The armed cards, read on their boards: nothing is moved here.",
     "nav": {
       "label": "Planning",
-      "yours": "{n} to arm for you"
+      "yours": "{n} to arm for you",
+      "waiting": "{n} waiting"
     },
     "issues": {
       "label": "Issues to take in",

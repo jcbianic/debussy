@@ -14,10 +14,10 @@ const now = Date.parse("2026-11-08T15:00:00Z");
 
 test("a run says its number, how long, its turns and its cost, and marks what it was asked read by it", async () => {
   const { find } = await mount(Run, { session: "s", run: run(), now });
-  assert.match(find(".chat__label")?.textContent ?? "", /run 2.*2 min.*14 tours.*\$0\.64/);
+  assert.match(find(".chat__label")?.textContent ?? "", /run 2.*2 min.*14 tours.*0,64\u00a0\$US/);
   assert.equal(find("[data-run]")?.getAttribute("data-run"), "2");
   assert.equal(find(".chat__said [data-test=bubble]")?.textContent, "Vas-y.");
-  assert.match(find(".chat__seen")?.textContent ?? "", /director · 08\/11 15:29 · lu par ce run/);
+  assert.match(find(".chat__seen")?.textContent ?? "", /Directeur · 08\/11 15:29 · lu par ce run/);
 });
 
 test("a run says what each model cost of it, a model it did not name marked as estimated", async () => {
@@ -27,7 +27,7 @@ test("a run says what each model cost of it, a model it did not name marked as e
   ];
   const { findAll } = await mount(Run, { session: "s", run: run({ models }), now });
   const shown = findAll("[data-test=run-model]");
-  assert.deepEqual(shown.map((m) => m.textContent), ["opus $0.50", "~sonnet $0.14"]);
+  assert.deepEqual(shown.map((m) => m.textContent), ["opus 0,50\u00a0$US", "~sonnet 0,14\u00a0$US"]);
   assert.equal(shown[1]?.getAttribute("title"), "modèle demandé : le run n'a pas dit lequel l'a servi");
   assert.equal(shown[0]?.getAttribute("title"), "claude-opus-5-5");
 });
@@ -57,7 +57,7 @@ test("a live run read again with more steps keeps the same dots element, so the 
 
 test("a run ended without an answer says its status", async () => {
   const { find } = await mount(Run, { session: "s", run: run({ status: "lost", failed: true, result: "" }), now });
-  assert.equal(find(".chat__none")?.textContent, "lost");
+  assert.equal(find(".chat__none")?.textContent, "perdue");
 });
 
 const ravel = { id: "lead", name: "Ravel", has_face: true };
@@ -80,7 +80,7 @@ test("a run still going has no time yet; with no persona the provider speaks", a
 test("what was asked is drawn by its sender: the Director to the right by their name and image, an agent to the left in a third bubble", async () => {
   const lead = { id: "lead", name: "Ravel", has_face: true };
   const said = { ...asked, id: 2, sender: "s9", sender_name: "alpha", body: "Passe-moi le brief." };
-  const who = { director: { name: "jc", has_avatar: true }, agents: { s9: lead } };
+  const who = { director: { key: "director", name: "jc", has_avatar: true }, agents: { s9: lead } };
   const { find, findAll } = await mount(Run, { session: "s", run: run({ asked: [asked, said] }), now, who });
   const [mine, theirs] = findAll(".chat__said");
   assert.equal(mine?.getAttribute("data-side"), "right");

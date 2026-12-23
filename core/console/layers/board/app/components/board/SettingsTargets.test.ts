@@ -14,7 +14,7 @@ test("a row per target: its measure, what it is set on (a type or a state, by la
   const { findAll } = await mounted();
   const rows = findAll("tbody tr").map((r) => [...r.querySelectorAll("td")].slice(0, 3).map(text));
   assert.deepEqual(rows, [
-    ["Coût", "Fonctionnalité", "$8.00"], ["Coût", "Bug", "$2.50"], ["Délai", "Fonctionnalité", "2 j"], ["Séjour", "Atterrissage", "15 min"], ["Séjour", "Revue", "1 h 30"],
+    ["Coût", "Fonctionnalité", "8,00 $US"], ["Coût", "Bug", "2,50 $US"], ["Délai", "Fonctionnalité", "2 j"], ["Séjour", "Atterrissage", "15 min"], ["Séjour", "Revue", "1 h 30 min"],
   ]);
 });
 

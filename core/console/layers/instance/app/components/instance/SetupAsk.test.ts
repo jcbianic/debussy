@@ -10,7 +10,7 @@ test("421:C4 it has the focus with the caret at the end of the prepared request,
   const field = find("textarea") as HTMLTextAreaElement;
   assert.equal(document.activeElement, field);
   assert.equal(field.selectionStart, field.value.length);
-  assert.equal(find("[data-test=setup-ask-hint]")!.textContent, "Tu poursuis la conversation sur la page du sujet.");
+  assert.equal(find("[data-test=setup-ask-hint]")!.textContent, "Vous poursuivez la conversation sur la page du sujet.");
 });
 
 test("421:C4 a suggestion is added to the request, which stays editable; sending and closing are events", async () => {

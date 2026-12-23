@@ -2,12 +2,13 @@
 // Tab strip of the artifacts, under the stage they belong to. The strip alone scrolls; what only the page knows arrives by the `tools` and `end` slots.
 import { type CardDetail, CARD_TALK_TAB } from "../../utils/cards.ts";
 
-const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract" | "demands" | "handler">>; tab: string; stage?: string; tools?: readonly string[]}>(), { tools: () => [], stage: undefined });
+const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract" | "demands" | "handler" | "for_reader" | "card">>; tab: string; stage?: string; tools?: readonly string[]}>(), { tools: () => [], stage: undefined });
 const emit = defineEmits<{ tab: [tab: string] }>();
 const { t } = useI18n();
 const bar = computed(() => cardArtifactBar(props.detail, props.tab, props.stage));
 const named = computed(() => props.detail.course.find((g) => g.stage === props.stage)?.label ?? "");
 const tongue = useTongue();
+const other = computed(() => (props.detail.for_reader === false ? props.detail.card?.director_name : ""));   // the Director it waits for, when they are not its reader
 const tabs = useTemplateRef<HTMLElement>("tabs");
 const shown = computed(() => [...bar.value.groups.flatMap((g) => g.tabs.map((x) => x.tab)), ...props.tools]);
 const entry = computed(() => (shown.value.includes(props.tab) ? props.tab : shown.value[0] ?? ""));
@@ -37,8 +38,8 @@ watch(() => props.tab, show, { flush: "post" });
         <span v-if="g.stage && stage === undefined" class="card-artifact-bar__stage" role="presentation" data-test="card-bar-stage">{{ g.stage }}</span>
         <button
           v-for="x in g.tabs" :id="`card-tab-${x.tab}`" :key="x.tab" type="button" role="tab" class="card-artifact-bar__tab" :aria-selected="tab === x.tab" :tabindex="stop(x.tab) ? 0 : -1"
-          :data-tab="x.tab" :data-test="`card-tab-${x.tab}`" @click="emit('tab', x.tab)"
-        >{{ x.label || t("card.tabs.diff") }}<span v-if="cardDemandMark(detail.demands ?? [], x.tab, tongue)" class="card-tab__ask" role="img" :aria-label="cardDemandMark(detail.demands ?? [], x.tab, tongue)" :title="cardDemandMark(detail.demands ?? [], x.tab, tongue)" :data-missing="detail.demands?.some((d) => d.type === x.tab && d.missing) || undefined"><UIcon name="i-lucide-hand-helping" /></span><i v-if="x.awaits" class="card-artifact-bar__dot" aria-hidden="true" /><span v-if="x.awaits" class="sr-only" data-test="card-bar-awaits">{{ t("card.bar.awaits") }}</span></button>
+          :data-tab="x.tab" :title="x.awaits ? (other ? t('card.bar.awaitsOther', { name: other }) : t('card.bar.awaits')) : undefined" :data-test="`card-tab-${x.tab}`" @click="emit('tab', x.tab)"
+        >{{ x.label || t("card.tabs.diff") }}<span v-if="cardDemandMark(detail.demands ?? [], x.tab, tongue)" class="card-tab__ask" role="img" :aria-label="cardDemandMark(detail.demands ?? [], x.tab, tongue)" :title="cardDemandMark(detail.demands ?? [], x.tab, tongue)" :data-missing="detail.demands?.some((d) => d.type === x.tab && d.missing) || undefined"><UIcon name="i-lucide-hand-helping" /></span><i v-if="x.awaits" class="card-artifact-bar__dot" :data-theirs="other ? '' : undefined" aria-hidden="true" /><span v-if="x.awaits" class="sr-only" data-test="card-bar-awaits">{{ other ? t("card.bar.awaitsOther", { name: other }) : t("card.bar.awaits") }}</span></button>
       </template>
       <span v-if="stage !== undefined && !bar.groups.some((g) => g.key)" class="card-artifact-bar__none" data-test="card-bar-none">{{ t("card.bar.none", { stage: named }) }}</span>
       <slot name="tools" :stop="stop" />

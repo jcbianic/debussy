@@ -32,6 +32,18 @@ test("the home step is an icon that says « Accueil » to a screen reader and le
   assert.equal(home?.textContent?.trim(), "");
 });
 
+test("one button opens what the header says of the machine and the instance, and going elsewhere closes it (UX 108)", async () => {
+  const { find, set } = await mount(Header, props());
+  const [button, more] = [find("[data-test=status-open]") as HTMLElement, find("#topbar-status")!];
+  assert.equal(button.textContent, "État");
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  button.click();
+  await set({ open: false });
+  assert.deepEqual([button.getAttribute("aria-expanded"), more.hasAttribute("data-open")], ["true", true]);
+  await set({ crumbs: [{ label: "Agents" }] });
+  assert.equal(more.hasAttribute("data-open"), false);
+});
+
 test("in English, the labels the screen reader hears are in English", async () => {
   await inLanguage("en", async () => {
     const { find } = await mount(Header, props({ narrow: true, aside: true }));

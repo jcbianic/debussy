@@ -22,7 +22,7 @@
     "copy": "Copier",
     "copied": "Copié",
     "empty": "Rien de tracé sur cette période.",
-    "capped": "Plafond du jour atteint sur {n} jour(s) : ces chiffres sont des minorants.",
+    "capped": "Plafond du jour atteint sur {n} jour : ces chiffres sont des minorants. | Plafond du jour atteint sur {n} jours : ces chiffres sont des minorants.",
     "byDay": "Activité par jour",
     "byDayLabel": "Temps actif par jour",
     "byDayTip": "{active}, {events} événements",

@@ -15,7 +15,7 @@ test("a row says its agent, its title and its age, and tells a screen reader its
 });
 
 test("the state is the border and the icon: yours, failed, working, in line, at rest, closed", async () => {
-  for (const [state, label] of [["director", "À toi"], ["failed", "Échoué"], ["agent", "En cours"], ["queued", "En file"], ["idle", "Au repos"], ["closed", "Clos"]] as const) {
+  for (const [state, label] of [["director", "À vous"], ["failed", "Échoué"], ["agent", "En cours"], ["queued", "En file"], ["idle", "Au repos"], ["closed", "Clos"]] as const) {
     const { find } = await mount(ThreadRow, { thread: thread({ state }) });
     assert.equal(find("li")!.getAttribute("data-state"), state);
     assert.equal(find("[data-test=thread-state]")!.getAttribute("title"), label);
@@ -176,7 +176,7 @@ test("631:C1 a card that awaits draws its gesture's icon: hand, hammer, alert", 
   }
   const talk = await mount(ThreadRow, { thread: thread({ state: "director" }) });
   assert.equal(talk.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-hand", "a conversation draws its state");
-  assert.equal(talk.find("[data-test=thread-state]")!.getAttribute("title"), "À toi");
+  assert.equal(talk.find("[data-test=thread-state]")!.getAttribute("title"), "À vous");
   const closed = await carded({ type: "request", state: "closed", outcome: "success", word: undefined });
   assert.equal(closed.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-check", "a card that awaits nothing draws its state");
 });

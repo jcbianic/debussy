@@ -79,14 +79,14 @@
       "askAgent": "Ask the agent a question"
     },
     "cost": {
-      "session": "{n} session(s)",
-      "runs": "{n} run(s)"
+      "session": "{n} session | {n} sessions",
+      "runs": "{n} run | {n} runs"
     },
     "version": {
       "back": "All versions",
       "fingerprint": "Fingerprint of the instructions and permissions",
       "born": "born {when}",
-      "missions": "{n} mission(s)",
+      "missions": "{n} mission | {n} missions",
       "skills": "Skills",
       "allowed": "Allowed tools",
       "disallowed": "Never allowed",
@@ -341,7 +341,7 @@
       "noAssignment": "No mission.",
       "agentRail": "Agent",
       "agentViewLabel": "The agent's view",
-      "affectationsMeta": "{n} mission(s) · {cost}",
+      "affectationsMeta": "{n} mission · {cost} | {n} missions · {cost}",
       "talkTitle": "Talk to the agent itself: it acts in the repository, with its tools",
       "undeclared": "Neither the core nor the instance declares this agent: its file was deleted, or it is declared elsewhere. Its missions remain.",
       "noAssignmentYet": "No mission has played it yet.",

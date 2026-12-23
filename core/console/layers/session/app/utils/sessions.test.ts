@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_SIZE, emptyNewSession, flatRows, isFiltered, isOngoing, isRunning, isTree, nextSort, ownerSession, parseTableState, sessionPath, sessionTab, sessionTabQuery,
+  DEFAULT_SIZE, emptyNewSession, flatRows, isFiltered, isOngoing, isRunning, isTree, nextSort, ownerSession, parseTableState, sessionPath, sessionStatusLabel, sessionTab, sessionTabQuery,
   SESSION_COMMANDS, SESSIONS_COMMANDS, sessionActs, sessionFileUrl, sessionPageActs, sessionTabs, statusTone, subSessionsQuery, toListQuery, toRouteQuery, treeRows, type SessionStatus, type SessionView, type TableState,
 } from "./sessions.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -152,4 +152,10 @@ test("the sessions' table declares the next page (n) and the previous one (p), e
 
 test("a session's file is served by its route, the name quoted", () => {
   assert.equal(sessionFileUrl("k", "x y.png"), "/api/sessions/k/files/x%20y.png");
+});
+
+test("a session's status is said in the reader's language, each its own word", () => {
+  const said = (l: "fr" | "en") => (["running", "done", "failed", "stopped", "held", "starting", "lost"] as SessionStatus[]).map((s) => sessionStatusLabel(s, tongueOf(l)));
+  assert.deepEqual(said("fr"), ["en cours", "terminée", "en échec", "arrêtée", "retenue", "démarre", "perdue"]);
+  assert.deepEqual(said("en"), ["running", "done", "failed", "stopped", "held", "starting", "lost"]);
 });

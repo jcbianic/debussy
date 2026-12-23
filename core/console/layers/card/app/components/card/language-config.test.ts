@@ -46,7 +46,7 @@ test("the rail names its stages' status, its end and its decisions' in English",
   const course = [stage("Frame", "visited"), stage("Build", "current", { decisions: [decision("awaited")] }), stage("Ship", "never", { result: true, decisions: [{ ...decision("upcoming"), decision: "ship", label: "Ship it", pieces: [] }] })];
   await inLanguage("en", async () => {
     const { find } = await mount(Course, { detail: detail({ course: course as never, outcome: "" }) });
-    assert.equal(find("[data-test=card-course]")!.getAttribute("aria-label"), "The card's course");
+    assert.equal(find("[data-test=card-course]")!.getAttribute("aria-label"), "The card's path");
     assert.equal(text(find, "[data-test=card-stage-Frame] .card-stage__second"), "gone through");
     assert.equal(text(find, "[data-test=card-stage-Build] .card-stage__second"), "in progress");
     assert.equal(text(find, "[data-test=card-stage-Ship] .card-stage__second"), "never reached");
@@ -79,7 +79,7 @@ test("what waits for the Director is said in English: the line at the foot, the 
     assert.match(text(find, "[data-test=card-waiting]"), /^A question is waiting for you\s*Answer$/);
     const [pending, session] = cardTalkAsks({ waiting: [WAITING, other], journal: [], groups: [] }, null);
     const ask = await mount(TalkAsk, { ask: pending, target: false, clock: () => Date.parse("2026-11-09T10:35:00Z") });
-    assert.match(text(ask.find, "[data-test=card-ask-state]"), /Waiting for your answer · for 30 min/);
+    assert.match(text(ask.find, "[data-test=card-ask-state]"), /Awaiting your answer for 30 min/);
     assert.equal(text(ask.find, "[data-test=card-ask-pick]"), "Answer this one");
     const aside = await mount(TalkAsk, { ask: session, target: false, clock: () => 0 });
     assert.equal(text(aside.find, "[data-test=card-ask-other]"), "A session answers; the Director has nothing to write.");

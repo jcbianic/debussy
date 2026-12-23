@@ -12,12 +12,12 @@ const FR_TONGUE = tongueOf("fr");
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
   word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0,
-  deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [],
+  deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: [], waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [],
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
 const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard> = {}): PlacedCard => ({
   card: { tuning: null, pull: "", pull_url: "", id: 12, title: "Le tableau des sessions", learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", state: "framing", state_at: "2026-11-09T11:48:00Z", board: "self", board_name: "Soi", requester: "director",
-    director: "", requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "", routine: "", parent: 0 },
+    director_name: "", state_label: "", type_label: "", director: "", requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...quiet, ...activity },
   awaited: [],
   held: [],
@@ -29,19 +29,46 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   blockers: [],
   unblocks: [],
   arrived: 0,
-  title_provisional: false,
+  title_provisional: false, for_reader: true,
   ...more,
 });
 const props = (p: PlacedCard, more = {}) => ({
-  placed: p, state: "Cadrage", clock: () => NOW, busy: false, folded: false, to: `/boards/${p.card.board}/cards/${p.card.id}`, cardHandlerTo: `/sessions/${p.activity.handler}`, ...more,
+  placed: p, state: "Cadrage", clock: () => NOW, busy: false, folded: false, to: `/boards/${p.card.board}/cards/${p.card.id}`, sessionTo: (id: string) => `/sessions/${id}`, ...more,
 });
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 const parts = (el: Element | null) => [...(el?.children ?? [])].map((c) => text(c)).filter(Boolean);
 
+const waitOn = (verb: PlacedCard["activity"]["waits_on"][number]["verb"], more: Partial<PlacedCard["activity"]["waits_on"][number]> = {}) => ({ verb, label: "", n: 0, place: 0, why: "" as const, verdict: "", agent: "", agent_name: "", session: "", ...more });
+
+test("a card that waits for another Director is neutral: their name, no pip, nothing late, and it opens instead of being decided", async () => {
+  const p = placed({ word: "awaits", late: true, since: "2026-11-09T09:00:00Z" });
+  const theirs = { ...p, for_reader: false, card: { ...p.card, director: "theo", director_name: "Théo Marchand" } };
+  const open = await mount(CardTile, props(theirs));
+  const tile = open.find("[data-test=board-card]")!;
+  assert.deepEqual([tile.getAttribute("data-activity"), tile.getAttribute("data-late")], ["theirs", null]);
+  assert.match(text(open.find("[data-test=board-card-band]"))!, /^Attend Théo Marchand/);
+  assert.deepEqual([open.find(".cardtile__late"), open.find("[data-test=board-decide]")], [null, null]);
+  assert.equal(text(open.find(".cardtile__foot")), "Ouvrir");
+  const folded = await mount(CardTile, props(theirs, { folded: true }));
+  assert.equal(folded.find(".cardtile__pip"), null);
+  const asks = { ...theirs, activity: { ...theirs.activity, word: "asks" as const } };
+  assert.equal(text((await mount(CardTile, props(asks))).find(".cardtile__foot")), "Ouvrir");
+  const own = await mount(CardTile, props(p));
+  assert.equal(own.find("[data-test=board-card]")!.getAttribute("data-late"), "true");
+  assert.notEqual(own.find("[data-test=board-decide]"), null);
+});
+
+test("the report of a delegation is a link to its session, under its agent's name, its mission in the title", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "running", waits_for: "delegation", waits_on: [waitOn("report", { agent: "zax93m", agent_name: "Vivaldi", session: "s-9", label: "Icônes Lucide" })] })));
+  assert.equal(text(find("[data-test=board-card-message]")), "Attend le rapport de Vivaldi");
+  const link = find("[data-test=board-card-report]")!;
+  assert.deepEqual([link.getAttribute("href"), link.getAttribute("title"), text(link)], ["/sessions/s-9", "Icônes Lucide", "Vivaldi"]);
+});
+
 test("a card that asks says it in its band, as it is the Director's turn, and offers to answer on its page", async () => {
   const { find } = await mount(CardTile, props(placed({ word: "asks", handler: "id-12", handler_name: "card-12" })));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "asks");
-  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["Réponse attendue", "depuis 12 min"]);
+  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["Réponse attendue", "vous attend depuis 12 min"]);
   assert.equal(find("[data-test=board-card-message]")!.getAttribute("data-kind"), "asks");
   assert.equal(find("[data-test=board-answer]")!.getAttribute("href"), "/boards/self/cards/12");
   assert.equal(text(find("[data-test=board-answer]")), "Répondre");
@@ -53,7 +80,7 @@ test("a card that awaits the Director says it in its band, since when, late or n
   const { find, findAll } = await mount(CardTile, props(placed({ word: "awaits", late: true, stalled: false, handler: "id-12", handler_name: "card-12", cost_usd: 0.38 }, { awaited: [FRAMING] })));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "awaits");
   assert.equal(find("[data-test=board-card]")!.hasAttribute("data-late"), true);
-  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["Verdict attendu", "en retard", "depuis 12 min"]);
+  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["Verdict attendu", "en retard", "vous attend depuis 12 min"]);
   const message = find("[data-test=board-card-message]")!;
   assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["awaits", "attend : Verdict de cadrage"]);
   assert.equal(find("[data-test=board-decide]")!.getAttribute("href"), null);
@@ -97,9 +124,9 @@ test("a card that awaits only a line waiting for the Director's answer shows tha
 });
 
 test("an idle card that owes a deposit says what its handler must deposit, and still offers to relaunch", async () => {
-  const { find } = await mount(CardTile, props(placed({ word: "idle", handler: "id-12", handler_name: "card-12", waits_for: "handler", waits_on: "redéposer « Le cadrage » (antérieur aux réponses)" })));
+  const { find } = await mount(CardTile, props(placed({ word: "idle", handler: "id-12", handler_name: "card-12", waits_for: "handler", waits_on: [waitOn("redeposit", { label: "Le cadrage", why: "answers" })] })));
   const message = find("[data-test=board-card-message]")!;
-  assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["quiet", "Son handler doit redéposer « Le cadrage » (antérieur aux réponses)"]);
+  assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["quiet", "Son handler doit redéposer « Le cadrage », antérieur aux réponses"]);
   assert.equal(text(find("[data-test=board-relaunch]")), "Relancer");
 });
 
@@ -129,13 +156,13 @@ test("a card at work says its last progress, and its skeleton its time, its cost
   assert.deepEqual(parts(find("[data-test=board-card-band]")), ["En cours", "depuis 12 min"]);
   const message = find("[data-test=board-card-message]")!;
   assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["progress", "Plan validé avancement · il y a 2 min"]);
-  assert.deepEqual(parts(find("[data-test=board-card-skeleton]")), ["n° 12", "3 h", "$1.24", "3"]);
+  assert.deepEqual(parts(find("[data-test=board-card-skeleton]")), ["n° 12", "âge 3 h", "1,24 $US", "3"]);
   assert.equal(text(find(".cardtile__cell")), "Ouvrir");
 });
 
 test("a card without sessions shows « — », never « $0.00 », and a stray shows the state no column names", async () => {
   const { find } = await mount(CardTile, props(placed(), { stray: true, state: "gone" }));
-  assert.deepEqual(parts(find("[data-test=board-card-skeleton]")), ["n° 12", "gone", "3 h", "—", "—"]);
+  assert.deepEqual(parts(find("[data-test=board-card-skeleton]")), ["n° 12", "gone", "âge 3 h", "—", "—"]);
   assert.ok(!find("[data-test=board-card-message]"));
   assert.equal(text(find("[data-test=board-card-band] b")), "À la main");
 });
@@ -144,7 +171,7 @@ test("a card that is done shows its state's label, when it was done, and the tim
   const p = placed({ word: "done", since: "2026-11-09T11:00:00Z" });
   const { find } = await mount(CardTile, props(p, { state: "Livrée" }));
   assert.deepEqual(parts(find("[data-test=board-card-band]")), ["Livrée", "il y a 1 h"]);
-  assert.equal(parts(find("[data-test=board-card-skeleton]"))[1], "2 h");
+  assert.equal(parts(find("[data-test=board-card-skeleton]"))[1], "a duré 2 h");
 });
 
 test("a card shows what was deposited, with how many files, even one, and nothing else", async () => {
@@ -169,7 +196,7 @@ test("folded, a card is one line: its title and its signals; it unfolds, and fol
   assert.equal(folded.find("[data-test=board-card]")!.hasAttribute("data-folded"), true);
   assert.equal(text(folded.find(".cardtile__title")), "Le tableau des sessions");
   assert.equal(folded.find(".cardtile__pip")!.getAttribute("aria-label"), "Verdict attendu");
-  assert.equal(text(folded.find("[data-test=board-card-signals]")), "$0.38");
+  assert.equal(text(folded.find("[data-test=board-card-signals]")), "0,38 $US");
   assert.equal(folded.find(".cardtile__foot"), null);
   (folded.find("[aria-expanded=false]") as HTMLButtonElement).click();
   assert.deepEqual(folded.emitted.fold, [[12]]);
@@ -178,8 +205,8 @@ test("folded, a card is one line: its title and its signals; it unfolds, and fol
   assert.deepEqual(open.emitted.fold, [[12]]);
 });
 
-test("its links are the page's to name: every link to the card goes where `to` says, the failed card's session where `cardHandlerTo` says", async () => {
-  const named = { to: "/elsewhere/cards/12", cardHandlerTo: "/elsewhere/id-12" };
+test("its links are the page's to name: every link to the card goes where `to` says, the failed card's session where `sessionTo` says", async () => {
+  const named = { to: "/elsewhere/cards/12", sessionTo: (id: string) => `/elsewhere/${id}` };
   const failed = placed({ word: "failed", handler: "id-12", handler_name: "card-12" });
   const { find } = await mount(CardTile, props(failed, named));
   assert.equal(find(".cardtile__title")!.getAttribute("href"), "/elsewhere/cards/12");
@@ -286,7 +313,7 @@ const JOB = { id: 12, command: "debussy test --detach", running: false, place: 1
 const GOING = { ...JOB, running: true, place: 0, started_at: "2026-11-09T11:58:00Z" };
 
 test("a card whose job is in line says « En file », and its job's mark says how long, and opens the job in the queue", async () => {
-  const { find } = await mount(CardTile, props(placed({ word: "queued", handler: "id-12", handler_name: "card-12", waits_for: "job", waits_on: "12 « debussy test --detach », en file n° 1", jobs: [JOB] })));
+  const { find } = await mount(CardTile, props(placed({ word: "queued", handler: "id-12", handler_name: "card-12", waits_for: "job", waits_on: [waitOn("job", { n: 12, label: "debussy test --detach", place: 1 })], jobs: [JOB] })));
   assert.deepEqual(parts(find("[data-test=board-card-band]")).slice(0, 1), ["En file"]);
   const mark = find("[data-test=board-card-job]")!;
   assert.deepEqual(parts(mark), ["Job 12", "en file 3 min"]);
@@ -332,13 +359,13 @@ test("a card with no job has no mark, folded or not", async () => {
 });
 
 test("an idle card that owes a deposit says what its handler must deposit, and still offers to relaunch", async () => {
-  const { find } = await mount(CardTile, props(placed({ word: "idle", handler: "id-12", handler_name: "card-12", waits_for: "handler", waits_on: "redéposer « Le cadrage » (antérieur aux réponses)" })));
-  assert.equal(text(find("[data-test=board-card-message]")), "Son handler doit redéposer « Le cadrage » (antérieur aux réponses)");
+  const { find } = await mount(CardTile, props(placed({ word: "idle", handler: "id-12", handler_name: "card-12", waits_for: "handler", waits_on: [waitOn("redeposit", { label: "Le cadrage", why: "answers" })] })));
+  assert.equal(text(find("[data-test=board-card-message]")), "Son handler doit redéposer « Le cadrage », antérieur aux réponses");
   assert.equal(text(find("[data-test=board-relaunch]")), "Relancer");
 });
 
 test("folded, a card running only a job shows its LED without a « 0 »", async () => {
-  const { find } = await mount(CardTile, props(placed({ word: "running", active: 0, waits_for: "job", waits_on: "415 « x », en cours depuis 3 min" }), { folded: true }));
+  const { find } = await mount(CardTile, props(placed({ word: "running", active: 0, waits_for: "job", waits_on: [waitOn("job", { n: 415, label: "x" })] }), { folded: true }));
   assert.equal(text(find(".cardtile__live")), "");
   assert.notEqual(find(".cardtile__led"), null);
 });
@@ -493,7 +520,7 @@ test("a card over its stay target marks the time since it entered its state", as
 test("folded, the over-target cost carries the mark, and a lead over its target adds a target icon with its words", async () => {
   const { find, findAll } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", cost_usd: 3.2, active: 1, missed: ["cost", "lead"] }), { folded: true }));
   const signals = find("[data-test=board-card-signals]")!;
-  assert.equal(signals.querySelector(".num[data-miss]")!.textContent, "$3.20");
+  assert.equal(signals.querySelector(".num[data-miss]")!.textContent, "3,20\u00a0$US");
   const icon = findAll("[data-test=board-card-signals] [data-icon=i-lucide-target]");
   assert.deepEqual(icon.map((i) => i.getAttribute("aria-label")), [tileMiss({ missed: ["lead"] }, FR_TONGUE).lead]);
   const calm = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", cost_usd: 3.2, active: 1, missed: ["cost"] }), { folded: true }));

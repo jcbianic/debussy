@@ -8,9 +8,10 @@ const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
 const { full, zoning, view, outline, outlineCounts, data, error, shelf, version, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, authorArchived, authorPrefill, read, feedback } = page;
 const { t } = useI18n();
+const tongue = useTongue();
 const aside = useAside();   // under 1100 px the rail is a panel: the review's bar asks the rail for its review
 const { director } = useDirectorSpeaker();
-const who = computed(() => directorVoice(director.value));
+const who = computed(() => directorVoice(director.value, tongue.value));
 const latest = () => navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, shelf.value!.versions.at(-1)!.n));
 await page.ready;
 useCrumbs(() => crumbs.value);

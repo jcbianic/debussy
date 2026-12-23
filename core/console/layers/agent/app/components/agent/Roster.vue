@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Roster } from "../../utils/roster";
+const { usd } = useFormat();
 
 const props = defineProps<{ roster: Roster }>();
 defineEmits<{ talk: [agent: string]; sort: [key: string] }>();

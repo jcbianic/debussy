@@ -288,7 +288,7 @@ function asServed(cards: HomeThread[], threads: HomeThread[]): HomeThread[] {
 /** A group of the Home's list: a board's rows, or those off the boards (`board` null). `count`: its rows still under the filter (one held on its way out is not counted), `hand`: those at the Director's hand, `oldest` the minutes of their longest wait (-1: none). */
 export interface HomeThreadGroup { key: string; board: HomeBoard | null; rows: HomeThread[]; count: number; hand: number; late: number; oldest: number }
 
-/** The list by board: the threads shown and, under « Tout » and « À toi », the cards that await. What `hold` holds keeps its place, drawn as the act left it. No group is empty. */
+/** The list by board: the threads shown and, under « Tout » and « À vous », the cards that await. What `hold` holds keeps its place, drawn as the act left it. No group is empty. */
 export function homeThreadGroups(threads: readonly HomeThread[], scope: HomeScope, cards: readonly Awaiting[], boards: readonly HomeBoard[], now: number, hold?: HomeHold | null): HomeThreadGroup[] {
   const waiting: HomeThread[] = (scope === "" || scope === "hand" ? cards : []).map((a) => ({
     key: `card:${a.card.id}`, type: "card", state: "director", agent: "", title: a.card.title, place: "", since: a.since, minutes: Math.max(0, Math.floor((now - at(a)) / 60_000)),

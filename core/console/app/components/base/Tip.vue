@@ -4,7 +4,7 @@
 // an entry's key, read by the browser alone, may come before the page hydrates. `disabled`: it says nothing for now, and what it wraps stays the same element.
 import { cloneVNode, Comment, type VNode } from "vue";
 
-const props = defineProps<{ text: string; off?: boolean; disabled?: boolean; kbds?: string[]; content?: { side?: "top" | "right" | "bottom" | "left" } }>();
+const props = defineProps<{ text: string; off?: boolean; disabled?: boolean; kbds?: string[]; delayDuration?: number; content?: { side?: "top" | "right" | "bottom" | "left" } }>();
 const slots = defineSlots<{ default: () => VNode[] }>();
 const made = ref(false);
 
@@ -24,6 +24,6 @@ const Alone = () => { const [one] = slots.default().filter((v) => v.type !== Com
 </script>
 
 <template>
-  <UTooltip v-if="made && !off" :text="text" :kbds="kbds" :content="content" :disabled="disabled"><slot /></UTooltip>
+  <UTooltip v-if="made && !off" :text="text" :kbds="kbds" :content="content" :delay-duration="delayDuration" :disabled="disabled"><slot /></UTooltip>
   <Alone v-else />
 </template>

@@ -9,7 +9,7 @@ const draw = (more: Partial<CapacityView> = {}) => mount(Capacity, { capacity: {
 
 test("the runs, the messages waiting and the pause are drawn", async () => {
   const { find } = await draw({ paused: true });
-  assert.match(find("[data-test=capacity]")!.textContent ?? "", /1\/4 en cours.*2 message\(s\) en attente.*PAUSE/s);
+  assert.match(find("[data-test=capacity]")!.textContent ?? "", /1\/4 en cours.*2 messages en attente.*PAUSE/s);
 });
 
 test("with no budget the line is not there", async () => {
@@ -20,14 +20,14 @@ test("with no budget the line is not there", async () => {
 test("under the budget it says spent over the ceiling and the period, neutral, with what spent counts", async () => {
   const { find } = await draw({ budget_usd: 10, period: "week", spent: 3.5 });
   const line = find("[data-test=capacity-budget]")!;
-  assert.match(line.textContent ?? "", /budget \$3\.50 \/ \$10\.00 \(7 j\)/);
+  assert.match(line.textContent ?? "", /budget 3,50\u00a0\$US \/ 10,00\u00a0\$US \(7 j\)/);
   assert.match(find("[data-test=capacity-budget-note]")!.textContent ?? "", /dépensé = runs terminés/);
   assert.equal(find("[data-test=capacity-budget-held]"), null);
 });
 
 test("a reached budget is a warning", async () => {
   const { find } = await draw({ budget_usd: 10, spent: 10, budget_held: true });
-  assert.match(find("[data-test=capacity-budget]")!.textContent ?? "", /\$10\.00 \/ \$10\.00 \(24 h\)/);
+  assert.match(find("[data-test=capacity-budget]")!.textContent ?? "", /10,00\u00a0\$US \/ 10,00\u00a0\$US \(24 h\)/);
   assert.ok(find("[data-test=capacity-budget-held]"));
 });
 

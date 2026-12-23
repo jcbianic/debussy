@@ -24,7 +24,7 @@ test("what waits for the Director on a board is worded from the brick's tally, i
   assert.equal(boardNavItems([BOARD], { boards: { flux: { todo: 6 } }, awaiting: { flux: 4 } }, FR_TONGUE)[0]!.badge, tally.total);
 });
 
-const wc = (card: number, reason: string, since = "") => ({ card, title: `Carte ${card}`, reason, rank: 0, since, late: false }) as BoardWaiting;
+const wc = (card: number, reason: string, since = "") => ({ card, title: `Carte ${card}`, reason, rank: 0, since, late: false, director: "", director_name: "", for_reader: true }) as BoardWaiting;
 
 const read = (cards: BoardWaiting[], paused = false) => ({ board: "flux", cards, paused });
 
@@ -43,8 +43,18 @@ test("what waits is folded in the order the Director reads it: what waits for hi
   assert.deepEqual(boardWaitingFold(read([wc(1, "barrier")]), false, FR_TONGUE).yours, []);
 });
 
+test("only the reader's cards are counted; those of another Director are grouped under their name, and what the machine holds stays there whoever's it is", () => {
+  const nora = { director: "nora", director_name: "Nora Lefèvre", for_reader: false };
+  const cards = [wc(1, "asks"), wc(2, "awaits"), { ...wc(3, "asks"), ...nora }, { ...wc(4, "awaits"), director: "theo", director_name: "Théo Marchand", for_reader: false }, { ...wc(5, "awaits"), ...nora }, { ...wc(6, "capacity"), ...nora }];
+  const fold = boardWaitingFold(read(cards), false, FR_TONGUE);
+  assert.equal(fold.count, 2);
+  assert.deepEqual(fold.others.map((o) => [o.label, o.cards.map((c) => c.card)]), [["Pour Nora Lefèvre (2)", [3, 5]], ["Pour Théo Marchand (1)", [4]]]);
+  assert.deepEqual([fold.yours.flatMap((g) => g.cards.map((c) => c.card)), fold.held.flatMap((g) => g.cards.map((c) => c.card))], [[1, 2], [6]]);
+  assert.equal(boardWaitingFold(read(cards), false, tongueOf("en")).others[0]!.label, "For Nora Lefèvre (2)");
+});
+
 test("a fold says whether it is still read, failed to be, or read, and whether the board is paused (the brick says it)", () => {
-  const empty = { yours: [], held: [], count: 0, heldCount: 0, paused: false };
+  const empty = { yours: [], others: [], held: [], count: 0, heldCount: 0, paused: false };
   assert.deepEqual(boardWaitingFold(null, false, FR_TONGUE), { read: "loading", ...empty });
   assert.deepEqual(boardWaitingFold(undefined, true, FR_TONGUE), { read: "failed", ...empty });
   const stale = boardWaitingFold(read([wc(3, "asks")]), true, FR_TONGUE);   // a read that failed after one succeeded keeps the last list, and never says nothing waits
@@ -60,7 +70,7 @@ test("what waits for the Director is counted in the words of the sidebar's badge
 
 test("since when a card waits is a duration, as the Accueil says it", () => {
   const at = Date.parse("2026-11-10T12:05:00Z");
-  assert.equal(boardWaitSince("2026-11-10T09:00:00Z", at, FR_TONGUE), "depuis 3 h 05");
+  assert.equal(boardWaitSince("2026-11-10T09:00:00Z", at, FR_TONGUE), "depuis 3 h 05 min");
   assert.equal(boardWaitSince("2026-11-10T12:00:00Z", at, FR_TONGUE), "depuis 5 min");
   assert.equal(boardWaitSince("", at, FR_TONGUE), "");
 });

@@ -17,8 +17,8 @@ test("an agent a row, with how many, the cost, the mean and the share, each open
   const { findAll } = await mount(CostDelegations, { costs: costs(given) });
   const rows = findAll("[data-test=agent-delegated]");
   assert.deepEqual(rows.map((r) => r.querySelector("a")!.getAttribute("href")), ["/agents/writer", "/agents/reviewer", "/agents/tester"]);
-  assert.match(rows[0]!.textContent!, /Rédactrice.*1.*\$5\.00.*\$5\.00.*36 %/);
-  assert.match(rows[1]!.textContent!, /reviewer.*2.*\$4\.00.*\$2\.00.*29 %/);
+  assert.match(rows[0]!.textContent!, /Rédactrice.*1.*5,00\u00a0\$US.*5,00\u00a0\$US.*36 %/);
+  assert.match(rows[1]!.textContent!, /reviewer.*2.*4,00\u00a0\$US.*2,00\u00a0\$US.*29 %/);
 });
 
 test("393:C6 a delegated agent shows its title, and none when it has none (393:C8)", async () => {
@@ -30,7 +30,7 @@ test("393:C6 a delegated agent shows its title, and none when it has none (393:C
 
 test("the own cost is told apart from the delegated one, and no delegation says so", async () => {
   const { find } = await mount(CostDelegations, { costs: costs(given) });
-  assert.match(find(".tiles")!.textContent!, /Propre\$2\.00[\s\S]*Délégué\$12\.00/);
+  assert.match(find(".tiles")!.textContent!, /Propre2,00\u00a0\$US[\s\S]*Délégué12,00\u00a0\$US/);
   const none = await mount(CostDelegations, { costs: costs([]) });
   assert.match(none.find("[data-test=agent-delegations]")!.textContent!, /Aucune délégation/);
   assert.equal(none.find("table"), null);

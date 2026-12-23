@@ -1,6 +1,9 @@
 <script setup lang="ts">
-defineProps<{ crumbs: Crumb[]; narrow: boolean; open: boolean; aside: boolean; asideOpen: boolean; paletteKeys?: string[]; director?: Voice | null }>();
+const props = defineProps<{ crumbs: Crumb[]; narrow: boolean; open: boolean; aside: boolean; asideOpen: boolean; paletteKeys?: string[]; director?: Voice | null }>();
 defineEmits<{ open: []; aside: []; palette: [] }>();
+// On a phone the pills of the machine, the instance and the versions stand behind one button (topbar.css); going elsewhere closes them.
+const status = ref(false);
+watch(() => props.crumbs, () => { status.value = false; });
 </script>
 
 <template>
@@ -18,7 +21,8 @@ defineEmits<{ open: []; aside: []; palette: [] }>();
       <button type="button" class="topbar__keys" :aria-label="$t('shell.header.commands')" :title="$t('shell.header.commands')" data-test="palette-open" @click="$emit('palette')">
         <UIcon name="i-lucide-command" class="icon-m" /><span v-if="paletteKeys?.length" class="topbar__kbds"><UKbd v-for="(k, i) in paletteKeys" :key="i" :value="k" /></span>
       </button>
-      <slot name="tools" />
+      <button type="button" class="topbar__status" :aria-expanded="status" aria-controls="topbar-status" data-test="status-open" @click="status = !status"><span class="topbar__status-dot" aria-hidden="true" />{{ $t('shell.header.status') }}</button>
+      <div id="topbar-status" class="topbar__more" :data-open="status || undefined"><slot name="tools" /></div>
       <span v-if="director" class="topbar__who" :title="director.name" data-test="director-who">
         <BasePersonaFace :voice="director" class="topbar__face" size="s" />
         <span class="topbar__name">{{ director.name }}</span>

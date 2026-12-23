@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ side: "in" | "out" | "other"; wait?: boolean; typing?: boolean; tone?: Tone; copy?: string }>();
+const props = defineProps<{ side: "in" | "out" | "other" | "peer"; wait?: boolean; typing?: boolean; tone?: Tone; copy?: string }>();
 const { t } = useI18n();
 const copied = ref(false);
 async function copyText() {

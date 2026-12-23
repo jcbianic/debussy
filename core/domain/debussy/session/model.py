@@ -384,6 +384,7 @@ class Working(NamedTuple):
     held_at: str = ""
     run_started_at: str = ""
     run_ended_at: str | None = None
+    title: str = ""
 
 
 @dataclass(frozen=True)

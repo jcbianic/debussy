@@ -4,6 +4,7 @@ import type { CardCost, CardDetail } from "../../utils/cards";
 import type { CardTimelineView } from "../../utils/cardTimeline";
 import type { CardMeasureModule } from "../../utils/cardMeasure";
 import { cardTimeAbsent, cardTimeCounts } from "../../utils/cardTime.ts";
+const { usd } = useFormat();
 
 const { t } = useI18n();
 const tongue = useTongue();

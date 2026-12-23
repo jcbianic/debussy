@@ -184,6 +184,7 @@ def wire(
         paused=settings.paused,
         terms=terms,
         labels=labels,
+        directors=settings.directors.names,
         pace=pace,
         runners=runners,
     )

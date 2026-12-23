@@ -79,14 +79,14 @@
       "askAgent": "Poser une question à l'agent"
     },
     "cost": {
-      "session": "{n} session(s)",
-      "runs": "{n} run(s)"
+      "session": "{n} session | {n} sessions",
+      "runs": "{n} run | {n} runs"
     },
     "version": {
       "back": "Toutes les versions",
       "fingerprint": "Empreinte des instructions et des permissions",
       "born": "née {when}",
-      "missions": "{n} mission(s)",
+      "missions": "{n} mission | {n} missions",
       "skills": "Skills",
       "allowed": "Outils permis",
       "disallowed": "Jamais permis",
@@ -96,7 +96,7 @@
       "made": "Instructions et permissions",
       "changes": "Changements depuis v{n}",
       "changesFirst": "Changements",
-      "delta": "{added} ajout(s), {removed} retrait(s)",
+      "delta": "ajouts : {added}, retraits : {removed}",
       "first": "Première version : rien avant elle.",
       "unchanged": "Rien n'a changé.",
       "missionsTitle": "Missions nées de cette version"
@@ -341,7 +341,7 @@
       "noAssignment": "Aucune mission.",
       "agentRail": "Agent",
       "agentViewLabel": "Vue de l'agent",
-      "affectationsMeta": "{n} mission(s) · {cost}",
+      "affectationsMeta": "{n} mission · {cost} | {n} missions · {cost}",
       "talkTitle": "Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils",
       "undeclared": "Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses missions restent.",
       "noAssignmentYet": "Aucune mission ne l'a encore joué.",
@@ -379,7 +379,7 @@
       "plug": "Brancher une source",
       "write": "Écrire un skill",
       "metaSources": "{n} source | {n} sources",
-      "metaSkills": "{n} skill(s) de l'instance ou tirés | {n} skill(s) de l'instance ou tirés",
+      "metaSkills": "{n} skill de l'instance ou tiré | {n} skills de l'instance ou tirés",
       "check": "Vérifier",
       "checkHint": "Relire les sources : leurs mises à jour",
       "reread": "Relire",

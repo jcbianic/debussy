@@ -22,7 +22,7 @@ const ages = computed<string[]>((before) => keepSame(before, props.sessions.map(
           <b>{{ s.title || s.name }}</b>
           <span class="instance-sessions__meta"><span class="mono">{{ s.name }}</span> · {{ ages[i] }}<template v-if="s.pending"> · {{ t("instance.sessions.pending", { n: s.pending }) }}</template></span>
         </NuxtLink>
-        <BasePill :tone="s.status === 'running' || s.status === 'starting' ? 'active' : s.status === 'failed' || s.status === 'lost' ? 'bad' : undefined" outline>{{ s.status }}</BasePill>
+        <SessionStatus :status="s.status" />
       </li>
     </ul>
     <BaseComposer v-model="draft" v-model:files="files" surface="instance-steward" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.sessions.new')"

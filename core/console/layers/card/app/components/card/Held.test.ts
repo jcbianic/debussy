@@ -24,7 +24,7 @@ test("544:C1 the rows are folded until the title is pressed, one per reason, eac
   toggle.click();
   await new Promise((r) => setTimeout(r));
   assert.equal(toggle.getAttribute("aria-expanded"), "true");
-  assert.deepEqual(findAll("[data-test=card-held-row]").map((r) => r.textContent!.replace(/\s+/g, " ").trim()), ["Mesures : manquantele handler dépose", "Questions : tes réponses attendentà toi de répondre"]);
+  assert.deepEqual(findAll("[data-test=card-held-row]").map((r) => r.textContent!.replace(/\s+/g, " ").trim()), ["Mesures : manquantele handler dépose", "Questions : vos réponses attendentà vous de répondre"]);
 });
 
 test("544:C4 a question a session answers says « le handler répond », and the foot names every decision it holds", async () => {
@@ -32,11 +32,11 @@ test("544:C4 a question a session answers says « le handler répond », and the
   find("[data-test=card-held-toggle]")!.dispatchEvent(new Event("click"));
   const row = text(findAll("[data-test=card-held-row]")[0]!);
   assert.match(row, /le handler répond/);
-  assert.doesNotMatch(row, /tes réponses/);
+  assert.doesNotMatch(row, /vos réponses/);
   assert.match(text(find("[data-test=card-held-toggle]")), /Valider le cadrage · Validation/);
 });
 
-test("544:C4 a question the Director owes tints the foot « toi », and the foot offers no second « Répondre »", async () => {
+test("544:C4 a question the Director owes tints the foot « vous », and the foot offers no second « Répondre »", async () => {
   const { find } = await mount(Held, { held: held(reason("question", "director", { label: "Questions", type: "questions" })) });
   assert.equal(find("[data-test=card-held]")!.hasAttribute("data-you"), true);
   assert.equal(find("[data-test=card-held-answer]"), null);

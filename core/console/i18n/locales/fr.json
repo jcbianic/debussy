@@ -31,10 +31,8 @@
       "step": "Étape visée",
       "remove": "Retirer",
       "askOptional": "Demander, facultatif",
-      "makeRequired": "Rendre obligatoire",
-      "requiredFor": "{kind} : obligatoire",
-      "lockBefore": "facultatif ; le cadenas l'exige avant « {step} »",
-      "requiredTitle": "Obligatoire"
+      "lockBefore": "Facultatif, sauf ce que vous exigez avant « {step} »",
+      "require": "Exiger"
     },
     "time": {
       "today": "Aujourd'hui",
@@ -46,7 +44,7 @@
       "seconds": "{n} s",
       "minutes": "{n} min",
       "minutesSeconds": "{m} min {s} s",
-      "hoursMinutes": "{h} h {m}",
+      "hoursMinutes": "{h} h {m} min",
       "days": "{n} j",
       "daysHours": "{d} j {h} h",
       "hours": "{n} h"
@@ -143,7 +141,8 @@
       "openNavigation": "Ouvrir la navigation",
       "breadcrumbs": "Fil d'Ariane",
       "commands": "Commandes et raccourcis clavier",
-      "openPanel": "Ouvrir le panneau"
+      "openPanel": "Ouvrir le panneau",
+      "status": "État"
     },
     "rail": {
       "details": "Détails",
@@ -267,7 +266,7 @@
     "question": {
       "reply": "Répondre",
       "cancel": "Annuler",
-      "placeholder": "Ta réponse",
+      "placeholder": "Votre réponse",
       "send": "Envoyer la réponse"
     },
     "receipt": {
@@ -353,8 +352,14 @@
       },
       "wait": {
         "handler": "Son handler doit {on}",
-        "delegation": "Attend le {on}",
-        "stage": "Son stage steward l'a en charge"
+        "delegation": "Attend le rapport de {who} | Attend les rapports de {who}",
+        "stage": "Son stage steward l'a en charge",
+        "deposit": "déposer « {label} »",
+        "redeposit": { "answers": "redéposer « {label} », antérieur aux réponses", "feedback": "redéposer « {label} », antérieur aux retours", "verdict": "redéposer « {label} », antérieur au verdict « {verdict} »" },
+        "move": "donner suite au verdict « {label} » : {verdict}",
+        "place": "Message à {name}, attend une place",
+        "below": "Message à une sous-session de {name}, attend une place",
+        "run": "Session {name}"
       },
       "keeperTitle": "Arrêtée, dite à {by} : ouvrir son panneau.",
       "keptBy": "gardée par {by}",
@@ -377,13 +382,16 @@
       "askTitle": "{label} : {mark}",
       "depositAsk": "Ouvrir {label}, {n} fichier : {mark} | Ouvrir {label}, {n} fichiers : {mark}",
       "outsideTeam": "Ouvrir la session de {name} (hors équipe)",
-      "seeQuota": "voir le quota"
+      "seeQuota": "voir le quota",
+      "sinceYou": "vous attend depuis {span}",
+      "age": "âge {span}",
+      "took": "a duré {span}",
+      "awaitsOther": "Attend {name}"
     },
     "home": {
       "title": "Accueil",
-      "total": "{n} à traiter",
       "answers": {
-        "title": "Tes réponses",
+        "title": "Vos réponses",
         "sent": "Réponse envoyée",
         "again": "Redite à {name}",
         "notTold": "Réponse écrite, pas remise",
@@ -441,7 +449,7 @@
         "paused": "en pause",
         "resume": "Reprendre le board",
         "unfold": "Déplier les cartes en attente ({n})",
-        "awaiting": "t'attend",
+        "awaiting": "vous attend",
         "running": "en cours",
         "queued": "en file",
         "failedCards": "échouées",
@@ -449,12 +457,12 @@
         "cards": "Cartes en attente sur {name}"
       },
       "band": {
-        "label": "Ce qui t'attend, ce qui tourne",
-        "hand": "À toi",
+        "label": "Ce qui vous attend, ce qui tourne",
+        "hand": "À vous",
         "agent": "En cours",
         "queued": "En file",
         "failed": "Échoué",
-        "calm": "Rien ne t'attend",
+        "calm": "Rien ne vous attend",
         "reading": "Lecture…"
       },
       "demand": {
@@ -476,8 +484,8 @@
         "all": "Toutes",
         "howMany": "Combien",
         "text": "Demande",
-        "boardText": "Ce que tu veux changer sur ce board…",
-        "instanceText": "Ce que tu veux pour l'instance…",
+        "boardText": "Ce que vous voulez changer sur ce board…",
+        "instanceText": "Ce que vous voulez pour l'instance…",
         "learnHelp": "L'agent relit ces missions et propose son évolution dans une carte. Un seul apprentissage ouvert par agent.",
         "send": "Envoyer",
         "sent": "Demande envoyée. Elle est suivie dans les fils.",
@@ -486,7 +494,7 @@
       "hand": {
         "said": "{label} : {n} ligne|{label} : {n} lignes",
         "saidLate": "{n} en retard",
-        "saidHand": "{n} à toi, la plus ancienne attend depuis {since}",
+        "saidHand": "{n} à vous, la plus ancienne attend depuis {since}",
         "oldest": "Attente la plus longue"
       },
       "threads": {
@@ -496,7 +504,7 @@
         "label": "Filtrer par état",
         "typesLabel": "Filtrer par type",
         "all": "Tout",
-        "hand": "À toi",
+        "hand": "À vous",
         "agent": "En cours",
         "queued": "En file",
         "failed": "Échoué",
@@ -516,7 +524,7 @@
         "showTypes": "Tout afficher",
         "empty": {
           "all": "Aucun fil ouvert ni clos depuis 24 h.",
-          "hand": "Rien ne t'attend.",
+          "hand": "Rien ne vous attend.",
           "agent": "Aucun agent ne travaille sur un fil en ce moment.",
           "queued": "La file est vide.",
           "failed": "Aucun fil en échec.",
@@ -553,7 +561,7 @@
           "decide": "Trancher"
         },
         "reply": {
-          "placeholder": "Ta réponse à {agent}…",
+          "placeholder": "Votre réponse à {agent}…",
           "send": "Envoyer",
           "cancel": "Annuler"
         },
@@ -588,7 +596,10 @@
           "delegated": "Délégation au travail",
           "review": "Relire"
         }
-      }
+      },
+      "total": "{n} à traiter",
+      "yours": "{n} à vous",
+      "notices": "{n} avis de l'instance"
     },
     "keys": {
       "page": "Page {page}"
@@ -906,6 +917,9 @@
     "notify": {
       "copied": "Copié",
       "copyFailed": "Copie impossible"
-    }
+    },
+    "director": { "name": "Directeur" },
+    "engine": { "name": "Moteur" },
+    "error": { "notFound": "Cette page n'existe pas", "failed": "Cette page n'a pas pu s'afficher" }
   }
 }

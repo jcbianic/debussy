@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BoardStewardState } from "../../utils/boardStewards";
+const { usd } = useFormat();
 
 defineProps<{ entry: BoardStewardState; chosen: string; target: string; now: number }>();
 defineEmits<{ choose: [name: string] }>();

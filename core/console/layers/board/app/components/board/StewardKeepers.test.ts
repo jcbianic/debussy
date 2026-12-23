@@ -12,8 +12,8 @@ test("a line per keeper: what it is doing, the cards it keeps and its cost", asy
   const { findAll } = await mount(StewardKeepers, { entry: entry(), chosen: "", target: "task-1", now: 0 });
   const rows = findAll("[data-test=steward-keepers] li").map(text);
   assert.equal(rows.length, 3);
-  assert.match(rows[0]!, /task-1 traite n° 57 2 cartes \$2\.10/);
-  assert.match(rows[1]!, /task-2 au repos · « Relancé\. » 1 carte \$2\.10/);
+  assert.match(rows[0]!, /task-1 traite n° 57 2 cartes 2,10\u00a0\$US/);
+  assert.match(rows[1]!, /task-2 au repos · « Relancé\. » 1 carte 2,10\u00a0\$US/);
   assert.match(rows[2]!, /task-3 en échec 0 carte/);
 });
 

@@ -25,7 +25,7 @@ html.dark {
 .journal__dayhead .journal-heat { width: 150px; height: 10px; }
 .journal-episode { display: grid; grid-template-columns: 46px 22px minmax(0, 1fr); gap: 0 8px; padding: 4px 0; }
 .journal-episode__time { display: flex; flex-direction: column; padding-top: 4px; color: var(--sk-ink2); font: 500 12px/1.25 var(--sk-font-mono); }
-.journal-episode__time small { color: var(--sk-ink3); font-size: 10.5px; }
+.journal-episode__time small { color: var(--sk-ink3); font-size: 11px; }
 .journal-episode__pastille { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 3px; border: 2px solid var(--sk-line2); border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); }
 .journal-episode__pastille > * { width: 12px; height: 12px; }
 .journal-episode__pastille[data-tone="ok"] { border-color: var(--sk-ok); background: var(--sk-ok); color: var(--sk-ground); }

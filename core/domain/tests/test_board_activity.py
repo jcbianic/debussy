@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import pytest
 
-from debussy.cycle import Cycles, DecisionView, Doing, Facts, Line, Wait, Works
+from debussy.cycle import Cycles, DecisionView, Doing, Facts, Line, Wait, WaitedOn, Works
 from debussy.cycle import model as c
 
 DOING = """
@@ -298,26 +298,50 @@ end = "success"
 """
 
 
+def said(d):
+    """What a doing waits for, in the words an agent reads."""
+    return ", ".join(x.words for x in d.waits_on)
+
+
+@pytest.mark.parametrize(
+    ("on", "words"),
+    [
+        (WaitedOn(verb="redeposit", label="La démo", why="answers"), "redéposer « La démo » (antérieur aux réponses)"),
+        (WaitedOn(verb="redeposit", label="La démo", why="feedback"), "redéposer « La démo » (antérieur aux retours du Directeur)"),
+        (
+            WaitedOn(verb="redeposit", label="La démo", why="verdict", verdict="Corriger"),
+            "redéposer « La démo » (antérieur au verdict « Corriger »)",
+        ),
+        (WaitedOn(verb="move", label="Validation", verdict="Corriger"), "verdict « Validation » : Corriger"),
+        (WaitedOn(verb="report", agent="a1", agent_name="Vivaldi", session="s1"), "rapport de Vivaldi (session s1)"),
+        (WaitedOn(verb="below", label="card-7"), "message à une sous-session de card-7, attend une place"),
+        (WaitedOn(verb="stage", label="Atterrissage"), "stage steward de l'état Atterrissage"),
+    ],
+)
+def test_what_a_card_waits_for_is_data_and_its_words_are_the_agents(on, words):
+    assert on.words == words
+
+
 def test_a_card_that_asks_waits_for_the_director_and_names_the_line(rules):
     d = doing(rules, ASKING)
-    assert (d.waits_for, d.waits_on) == ("director", "réponse à la question 3")
+    assert (d.waits_for, said(d)) == ("director", "réponse à la question 3")
 
 
 def test_a_card_with_open_questions_waits_for_the_director_and_names_the_questionnaire(rules):
     cards = rules.cards
     d = cards.doing(CALM, [], [], RESTING, at=AT, entered=ENTERED, now=NOW, opened=[8])
-    assert (d.waits_for, d.waits_on) == ("director", "réponse au questionnaire 8")
+    assert (d.waits_for, said(d)) == ("director", "réponse au questionnaire 8")
 
 
 def test_a_card_that_awaits_a_verdict_waits_for_the_director_and_names_the_decision(rules):
     d = doing(rules, AWAITING)
-    assert (d.waits_for, d.waits_on) == ("director", "framing")
+    assert (d.waits_for, said(d)) == ("director", "framing")
 
 
 def test_a_card_in_line_waits_for_the_queue_and_names_its_session(rules):
     cards = rules.cards
     d = cards.doing(CALM, [], [], Works(handled=True, turn=2), at=AT, entered=ENTERED, now=NOW, session="card-7")
-    assert (d.waits_for, d.waits_on) == ("queue", "session card-7")
+    assert (d.waits_for, said(d)) == ("queue", "session card-7")
 
 
 def test_a_card_in_line_whose_message_waits_with_no_gate_known_says_the_message_and_not_its_session(rules):
@@ -325,14 +349,14 @@ def test_a_card_in_line_whose_message_waits_with_no_gate_known_says_the_message_
     are what the card says, even when it also has a turn (before card 227 it said `session card-7`)."""
     held = Works(handled=True, turn=2, waits=(MESSAGE,))
     d = rules.cards.doing(CALM, [], [], held, at=AT, entered=ENTERED, now=NOW, session="card-7")
-    assert (d.waits_for, d.waits_on, d.waits_at) == ("queue", MESSAGE.what, SENT)
+    assert (d.waits_for, said(d), d.waits_at) == ("queue", MESSAGE.on.words, SENT)
 
 
 def test_a_card_in_line_that_knows_its_gate_names_the_gate_and_not_its_session(rules):
     why = "4 sessions en cours sur 4 : en attente d'une place"
-    held = Works(handled=True, turn=2, waits=(Wait("queue", why, "2026-11-09T10:20:00Z"),))
+    held = Works(handled=True, turn=2, waits=(Wait("queue", WaitedOn(verb="barrier", label=why), "2026-11-09T10:20:00Z"),))
     d = rules.cards.doing(CALM, [], [], held, at=AT, entered=ENTERED, now=NOW, session="card-7")
-    assert (d.waits_for, d.waits_on, d.waits_at) == ("queue", why, "2026-11-09T10:20:00Z")
+    assert (d.waits_for, said(d), d.waits_at) == ("queue", why, "2026-11-09T10:20:00Z")
 
 
 def test_a_card_whose_decision_is_green_waits_for_its_handler_to_deposit_what_the_next_state_asks(world):
@@ -340,7 +364,7 @@ def test_a_card_whose_decision_is_green_waits_for_its_handler_to_deposit_what_th
     # the demo was deposited (3) and « Validation » taken green after it (5): only the pull request lacks
     f = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={"validation": ("ok", 5)})
     d = cards.doing(f, cards.awaited(f), cards.waiting(f), RESTING, at=AT, entered=ENTERED, now=NOW)
-    assert (d.word, d.waits_for, d.waits_on) == ("idle", "handler", "déposer « La PR »")
+    assert (d.word, d.waits_for, said(d)) == ("idle", "handler", "déposer « La PR »")
 
 
 def test_a_card_that_lacks_a_decision_does_not_wait_for_its_handler(world):
@@ -353,18 +377,18 @@ def test_a_card_that_lacks_a_decision_does_not_wait_for_its_handler(world):
 def test_an_idle_card_that_lacks_nothing_waits_for_no_one(rules):
     taken = Facts(state="review", type="idea", deposits={"framing": 5}, decisions={"framing": ("go", 6)})
     d = doing(rules, taken)
-    assert (d.word, d.waits_for, d.waits_on) == ("idle", "", "")
+    assert (d.word, d.waits_for, said(d)) == ("idle", "", "")
 
 
 WATCH = '\n[watch]\nsteward = "gardien"\nstalled = "5m"\n'
 HOUR = "2026-11-09T11:20:00Z"  # an hour after the end of the last run
 SENT = "2026-11-09T10:30:00Z"
 DONE = Works(handled=True, handler_status="done", started_at=RAN[0], ended_at=RAN[1])
-WORKING = Wait("delegation", "rapport de reviewer (session relecture)", "2026-11-09T10:25:00Z", going=True)
-JOB_IN_LINE = Wait("job", "415 « debussy test », en file n° 2", SENT)
-JOB_RUNNING = Wait("job", "415 « debussy test », en cours", "2026-11-09T11:13:00Z", going=True)  # 7 minutes before HOUR
-MESSAGE = Wait("queue", "message à card-7, attend une place", SENT)
-TO_DELEGATION = Wait("queue", "message à relecture, attend une place", SENT)
+WORKING = Wait("delegation", WaitedOn(verb="report", agent="reviewer", session="relecture"), "2026-11-09T10:25:00Z", going=True)
+JOB_IN_LINE = Wait("job", WaitedOn(verb="job", n=415, label="debussy test", place=2), SENT)
+JOB_RUNNING = Wait("job", WaitedOn(verb="job", n=415, label="debussy test"), "2026-11-09T11:13:00Z", going=True)  # 7 minutes before HOUR
+MESSAGE = Wait("queue", WaitedOn(verb="place", label="card-7"), SENT)
+TO_DELEGATION = Wait("queue", WaitedOn(verb="place", label="relecture"), SENT)
 TAKEN = Facts(state="review", type="idea", deposits={"framing": 5}, decisions={"framing": ("go", 6)})
 OWING = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={"validation": ("ok", 5)})
 
@@ -373,15 +397,15 @@ OWING = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={
     ("works", "facts", "expected"),
     [
         # a delegation at work, its handler done: it goes on, and says who is awaited since when
-        (replace(DONE, waits=(WORKING,)), CALM, ("running", "delegation", WORKING.what, WORKING.since, False)),
+        (replace(DONE, waits=(WORKING,)), CALM, ("running", "delegation", WORKING.on.words, WORKING.since, False)),
         # a message for its handler waits a place: in line since it came
-        (replace(DONE, waits=(MESSAGE,)), CALM, ("queued", "queue", MESSAGE.what, SENT, False)),
+        (replace(DONE, waits=(MESSAGE,)), CALM, ("queued", "queue", MESSAGE.on.words, SENT, False)),
         # a message for a delegation
-        (replace(DONE, waits=(TO_DELEGATION,)), CALM, ("queued", "queue", TO_DELEGATION.what, SENT, False)),
+        (replace(DONE, waits=(TO_DELEGATION,)), CALM, ("queued", "queue", TO_DELEGATION.on.words, SENT, False)),
         # a job in line for a place: queued since it was asked
-        (replace(DONE, waits=(JOB_IN_LINE,)), CALM, ("queued", "job", JOB_IN_LINE.what, SENT, False)),
+        (replace(DONE, waits=(JOB_IN_LINE,)), CALM, ("queued", "job", JOB_IN_LINE.on.words, SENT, False)),
         # a job that runs for longer than the watch's threshold: running since it started, never stalled
-        (replace(DONE, waits=(JOB_RUNNING,)), CALM, ("running", "job", JOB_RUNNING.what, JOB_RUNNING.since, False)),
+        (replace(DONE, waits=(JOB_RUNNING,)), CALM, ("running", "job", JOB_RUNNING.on.words, JOB_RUNNING.since, False)),
         # a failed card is failed first, a job at work or not; but something works for it: never stalled
         (replace(DONE, handler_status="failed", waits=(JOB_RUNNING,)), CALM, ("failed", "", "", RAN[1], False)),
         # a failed card is failed first; its delegation at work keeps it from being stalled
@@ -399,7 +423,7 @@ OWING = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={
 def test_a_wait_outside_the_run_makes_the_card_running_or_queued_and_never_stalled(world, works, facts, expected):
     cards = _rules(world, (SHIPPING if facts is OWING else DOING) + WATCH).cards
     d = cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=HOUR)
-    assert (d.word, d.waits_for, d.waits_on, d.since, d.stalled) == expected
+    assert (d.word, d.waits_for, said(d), d.since, d.stalled) == expected
 
 
 CHAIN = """
@@ -446,7 +470,7 @@ def test_a_framing_older_than_the_answers_is_due_and_its_handler_is_to_deposit_i
     cards, doing_ = _chain(world)
     f = Facts(state="framing", type="idea", deposits={"framing": 3, "questions": 4}, interactive_at=5)
     d = doing_(f)
-    assert (d.word, d.waits_for, d.waits_on) == ("idle", "handler", STALE)
+    assert (d.word, d.waits_for, said(d)) == ("idle", "handler", STALE)
     assert cards.awaited(f) == []
     assert [x.id for x in cards.due(f)] == ["framing"]
 
@@ -455,14 +479,14 @@ def test_the_framing_deposited_again_after_the_answers_is_awaited_by_the_directo
     cards, doing_ = _chain(world)
     f = Facts(state="framing", type="idea", deposits={"framing": 8, "questions": 4}, interactive_at=5)
     d = doing_(f)
-    assert (d.word, d.waits_for, d.waits_on) == ("awaits", "director", "Verdict de cadrage")
+    assert (d.word, d.waits_for, said(d)) == ("awaits", "director", "Verdict de cadrage")
     assert [x.id for x in cards.awaited(f)] == ["framing"] and cards.due(f) == []
 
 
 def test_a_framing_never_deposited_is_due_as_absent(world):
     _, doing_ = _chain(world)
     d = doing_(Facts(state="framing", type="idea"))
-    assert (d.word, d.waits_for, d.waits_on) == ("idle", "handler", "déposer « Le cadrage »")
+    assert (d.word, d.waits_for, said(d)) == ("idle", "handler", "déposer « Le cadrage »")
 
 
 def test_an_open_questionnaire_asks_and_nothing_is_due(world):

@@ -22,7 +22,7 @@
     "copy": "Copy",
     "copied": "Copied",
     "empty": "Nothing traced over this period.",
-    "capped": "Daily cap reached on {n} day(s): these figures are lower bounds.",
+    "capped": "Daily cap reached on {n} day: these figures are lower bounds. | Daily cap reached on {n} days: these figures are lower bounds.",
     "byDay": "Activity by day",
     "byDayLabel": "Active time by day",
     "byDayTip": "{active}, {events} events",

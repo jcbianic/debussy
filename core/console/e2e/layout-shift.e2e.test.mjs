@@ -268,7 +268,7 @@ for (const mode of ["direct", "nav"]) {
       t.diagnostic(`${mode}: the handler has run ${runs} time(s); the card shows « Échange » (true) or an artifact (false): ${JSON.stringify(opened)}`);
       assert.ok(Number(runs) >= 1, "the fixture is not at rest: the handler has not spoken, so the card has no message to read");
       assert.ok(opened.length <= 1, `the tab changed after the first draw: ${JSON.stringify(opened)}`);
-      if (mode === "direct") assert.ok(await page.locator("[data-test=card-foryou-item][data-tab=echange]").count(), "the message not read is not in « À toi »: it was lost with the tab kept");
+      if (mode === "direct") assert.ok(await page.locator("[data-test=card-foryou-item][data-tab=echange]").count(), "the message not read is not in « À vous »: it was lost with the tab kept");
     } finally {
       await context.close();
     }

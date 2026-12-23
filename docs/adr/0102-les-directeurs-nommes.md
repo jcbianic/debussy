@@ -12,7 +12,7 @@ tout le monde, et deux décisions sur la même porte passent toutes les deux, m�
 
 **D1. Un Directeur nommé est un appelant `Caller("director", login)`, de clé `director:<login>`.** `director(login)` le fait (le login
 tient dans `[a-z][a-z0-9-]{0,31}`, sinon `ValueError`) ; `DIRECTOR` (`ref=''`) reste l'anonyme : la porte ouverte par la clé, un test de
-passerelle, les lignes d'avant T2. `shown` montre un Directeur nommé par son login.
+passerelle, les lignes d'avant T2. `shown` montre un Directeur nommé par son login. *(Amendé par l'audit UX, point 109 : par son nom.)*
 
 **D2. On reconnaît un Directeur par `is_director(...)`, jamais par une égalité.** Une égalité avec `DIRECTOR` ou `"director"` reste vraie
 pour l'anonyme et devient fausse sans bruit pour un nommé. `is_director` accepte un `Party` et une clé (`director`, `director:<login>`).
@@ -62,3 +62,13 @@ Le glossaire garde ce que le mot est ; le détail qu'il portait vit ici.
   login, si bien que le choix le suit d'une machine à l'autre ; un board est montré par défaut. Ce n'est ni une **pause** (qui arrête le
   board pour tous) ni un droit : le board tourne comme avant et tout autre accès reste ouvert. Le Directeur anonyme est refusé (`NO_LOGIN`),
   faute d'un login pour le garder (`Boards.hide`, `board/service.py`).
+
+## Amendement du 2026-12-23 (audit UX #1482, points 98, 102 et 109) : un Directeur se lit par son nom, et une vue dit pour qui elle compte
+
+**D1, amendé.** `shown` montre un Directeur nommé par le nom qu'il s'est donné ; par son login quand l'instance ne le connaît pas.
+Le nom n'est toujours pas dans le registre : `Directors.names()` le lit dans `directors.json` (un `stat`), le câblage le donne à
+`Sessions`, et `Sessions.names(clés)` le rend à côté des noms des sessions, sous la clé `director:<login>`. Une brique au-dessus demande donc
+les noms de tous les tiers d'une vue, sans trier les sessions. La clé reste le login : c'est elle qu'une commande et une adresse prennent.
+
+**D4, précisé.** Une vue de carte dit si elle compte pour qui la lit : `for_reader` sur `PlacedCard`, `CardDetail` et `WaitingCard`,
+calculé par `counts_for`. La console n'habille en « à vous » qu'une carte où il est vrai, et dit sinon qui elle attend (`director_name`).

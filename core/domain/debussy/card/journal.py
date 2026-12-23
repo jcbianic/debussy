@@ -137,6 +137,7 @@ from debussy.cycle import (
     StageShape,
     Targets,
     Usual,
+    WaitedOn,
     WaitingView,
     Works,
     fold,
@@ -1672,23 +1673,28 @@ def _waits(read: ActivityFacts) -> list[CycleWait]:
     """What a card waits for besides its handler's word: the delegations under it (reports, messages in line), its live jobs, and the
     message its handler waits a place for."""
     below, handler = read.below, read.handler
+
+    def on(s: Lent, verb: Literal["report", "place"]) -> WaitedOn:
+        if verb == "place" and s.held_why:
+            return WaitedOn(verb="barrier", label=s.held_why)
+        said = s.title if verb == "report" else s.name
+        return WaitedOn(verb=verb, label=said, session=s.id, agent=s.role, agent_name=read.agent_names.get(s.role, s.role))
+
     waits = [
-        CycleWait("delegation", f"rapport de {s.role} (session {s.name})", s.started_at, going=True)
+        CycleWait("delegation", on(s, "report"), s.started_at, going=True)
         if s.status in ("starting", "running") or s.tree_active
-        else CycleWait("queue", s.held_why or f"message à {s.name}, attend une place", s.held_at or s.pending_since or s.started_at)
+        else CycleWait("queue", on(s, "place"), s.held_at or s.pending_since or s.started_at)
         for s in below
         if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
     ]
     waits += [
-        CycleWait("job", f"{x.id} « {clipped(x.command)} », en cours", job_since(x), going=True)
+        CycleWait("job", WaitedOn(verb="job", n=x.id, label=clipped(x.command)), job_since(x), going=True)
         if running(x)
-        else CycleWait("job", f"{x.id} « {clipped(x.command)} », en file n° {x.place}", job_since(x))
+        else CycleWait("job", WaitedOn(verb="job", n=x.id, label=clipped(x.command), place=x.place), job_since(x))
         for x in read.jobs
     ]
     if handler is not None and handler.pending and handler.status not in ("starting", "running"):
-        waits.append(
-            CycleWait("queue", handler.held_why or f"message à {handler.name}, attend une place", handler.held_at or handler.pending_since)
-        )
+        waits.append(CycleWait("queue", on(handler, "place"), handler.held_at or handler.pending_since))
     return waits
 
 
@@ -1741,7 +1747,7 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         stalled=doing.stalled,
         kept_by=read.stage if doing.word == "handed" else kept,
         waits_for=doing.waits_for,
-        waits_on=doing.waits_on,
+        waits_on=list(doing.waits_on),
         waits_at=doing.waits_at,
         handler=handler.id if handler is not None else "",
         handler_name=handler.label if handler is not None else "",

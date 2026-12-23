@@ -55,7 +55,7 @@ test("calm: the hand becomes a tick that says nothing awaits you, in the ok tone
   assert.equal(hand.getAttribute("data-tone"), "ok");
   assert.equal(hand.hasAttribute("data-zero"), false);
   assert.equal(hand.querySelector(".band__n")!.textContent, "✓");
-  assert.match(hand.textContent!, /Rien ne t'attend/);
+  assert.match(hand.textContent!, /Rien ne vous attend/);
   assert.equal(find("[data-test=home-band]")!.getAttribute("data-calm"), "");
 });
 

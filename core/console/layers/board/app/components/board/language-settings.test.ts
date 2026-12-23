@@ -13,7 +13,7 @@ const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", 
 test("the banner says the file's state and the draft in English", async () => {
   await inLanguage("en", async () => {
     const ok = await mount(SettingsHealth, { health: health(), updated: "2026-11-08T13:05:00Z", busy: false });
-    assert.match(text(ok.find, "[data-test=board-health]"), /^The file reads: the active definition is its own\. Active definition of 08\/11/);
+    assert.match(text(ok.find, "[data-test=board-health]"), /^The file reads: the active definition is its own\. Active definition of Nov 8/);
     const warn = await mount(SettingsHealth, { health: health({ tone: "warn", draft: true }), updated: "", busy: false });
     assert.match(text(warn.find, "[data-test=board-health-draft]"), /^Draft not saved: the view shows the active definition, not the draft\.\s*Save\s*Back to the file$/);
   });

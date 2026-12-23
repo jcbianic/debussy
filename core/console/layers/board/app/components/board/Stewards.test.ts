@@ -62,7 +62,7 @@ test("the guard lists each task steward with its cards: link, state, try n of N,
   const { find, findAll } = await mount(Stewards, props({ watch: watching() }));
   const keepers = findAll("[data-test=board-watch-keeper]");
   assert.deepEqual(keepers.map((k) => k.querySelector("b")!.textContent), ["task-flux-1", "task-flux-2"]);
-  assert.match(keepers[0]!.textContent!, /\$0\.40/);
+  assert.match(keepers[0]!.textContent!, /0,40\u00a0\$US/);
   const cards = findAll("[data-test=board-watch-card]");
   assert.deepEqual(cards.map((c) => c.querySelector("a")!.getAttribute("href")), ["/cards/4", "/cards/7"]);
   assert.match(cards[0]!.textContent!, /Le tableau[\s\S]*build[\s\S]*essai 1\/2[\s\S]*signalée 19\/11 15:52/);

@@ -26,7 +26,7 @@ test("three sections in their order, Coût, Temps and Mesure, each under its tit
 test("the cost has its bar, the time its stacked bar, the measure its eight readings", async () => {
   const { find, findAll } = await mount(Figures, { detail: detail(), cost, timeline });
   assert.ok(find("[data-section=cost] [data-test=rail-cost-part]"));
-  assert.equal(find("[data-section=time] [data-test=time-total]")!.textContent, "1 h 00");
+  assert.equal(find("[data-section=time] [data-test=time-total]")!.textContent, "1 h");
   assert.equal(findAll("[data-section=measure] [data-test=measure-module]").length, 8);
 });
 
@@ -72,8 +72,8 @@ const angry = () => detail({
 
 test("rail: a card in its range shows the cost and the delay that sum it up and « Toutes dans la plage », with nothing out", async () => {
   const { find, findAll } = await mount(Figures, { detail: calm(), cost, timeline, rail: true });
-  assert.equal(find("[data-section=cost] [data-test=rail-cost-total]")!.textContent, "$10.00");
-  assert.equal(find("[data-section=time] [data-test=time-total]")!.textContent, "1 h 00");
+  assert.equal(find("[data-section=cost] [data-test=rail-cost-total]")!.textContent, "10,00\u00a0$US");
+  assert.equal(find("[data-section=time] [data-test=time-total]")!.textContent, "1 h");
   assert.match(find("[data-section=measure]")!.textContent!, /Toutes dans la plage/);
   assert.equal(findAll("[data-state=out]").length, 0);
   assert.equal(find("[data-attention]"), null);
@@ -112,10 +112,10 @@ test("the rail and the tab read a figure the same way: same words, same state", 
 test("the cost is a bar as wide as each part's cost, the models in a line, and the legend names each part's amount", async () => {
   const split = { card: 1, total_usd: 10, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 6 }, { part: "delegation", agent: "a", count: 2, cost_usd: 4 }], models: [], families: [{ family: "sonnet", cost_usd: 8, estimated: false }, { family: "opus", cost_usd: 2, estimated: false }], phases: [] } as unknown as CardCost;
   const { find, findAll } = await mount(Figures, { detail: detail(), cost: split, timeline });
-  assert.equal(find("[data-test=rail-cost-total]")!.textContent, "$10.00");
+  assert.equal(find("[data-test=rail-cost-total]")!.textContent, "10,00\u00a0$US");
   assert.match(find("[data-section=cost]")!.textContent!, /Sonnet 80 % · Opus 20 %/);
   assert.deepEqual(findAll("[data-test=rail-cost-part]").map((p) => [p.getAttribute("data-part"), (p as HTMLElement).style.flexGrow]), [["handler", "60"], ["delegation", "40"]]);
-  assert.match(find("[data-section=cost] .rail-legend")!.textContent!, /Handler\s*\$6\.00/);
+  assert.match(find("[data-section=cost] .rail-legend")!.textContent!, /Handler\s*6,00\u00a0\$US/);
 });
 
 

@@ -1,13 +1,12 @@
 import type { Schemas } from "~/utils/gateway.gen";
-import type { Tongue } from "./format.ts";
-import { tileSpan } from "./tile.ts";
+import { elapsed, type Tongue } from "./format.ts";
 
 export type CardJob = Schemas["CardJob"];
 
 export const jobPath = (id: number) => `/observability/queue?job=${id}`;
 
-const waited = (j: CardJob, now: number, tongue: Tongue) => tileSpan(j.requested_at, j.started_at || null, now, tongue);
-const ran = (j: CardJob, now: number, tongue: Tongue) => tileSpan(j.started_at, null, now, tongue);
+const waited = (j: CardJob, now: number, tongue: Tongue) => elapsed(j.requested_at, j.started_at || null, now, tongue);
+const ran = (j: CardJob, now: number, tongue: Tongue) => elapsed(j.started_at, null, now, tongue);
 
 export function jobTimes(j: CardJob, now: number, tongue: Tongue): string {
   const { t } = tongue;

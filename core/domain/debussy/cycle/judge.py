@@ -31,6 +31,7 @@ from debussy.cycle.model import (
     Option,
     State,
     Tested,
+    WaitedOn,
     Waiting,
     Wanted,
     brief,
@@ -68,13 +69,13 @@ class Owed(NamedTuple):
     feedback: int = 0  # the Director's comments on its last deposit (0: it predates the answers, or is absent)
 
     @property
-    def words(self) -> str:
-        """What the handler is told to do about it: deposit it, or deposit it again."""
+    def on(self) -> WaitedOn:
+        """What the card waits for of its handler: that he deposits it, or deposits it again, and why."""
         if self.verdict:
-            return f"redéposer « {self.label} » (antérieur au verdict « {self.verdict} »)"
-        if self.feedback:
-            return f"redéposer « {self.label} » (antérieur aux retours du Directeur)"
-        return f"redéposer « {self.label} » (antérieur aux réponses)" if self.stale else f"déposer « {self.label} »"
+            return WaitedOn(verb="redeposit", label=self.label, why="verdict", verdict=self.verdict)
+        if self.feedback or self.stale:
+            return WaitedOn(verb="redeposit", label=self.label, why="feedback" if self.feedback else "answers")
+        return WaitedOn(verb="deposit", label=self.label)
 
 
 def _asks_answers(t: CardType, type: str) -> bool:
@@ -677,7 +678,7 @@ class Cycle:
     def _reasons(self, t: CardType, x: Decision, f: Facts) -> tuple[Reason, ...]:
         """Why the decision `x`, asked, is not receivable: its pieces, then what suspends it. Empty: it is."""
         pieces_ = tuple(
-            Reason("stale" if o.stale else "missing", "handler", o.words, o.type, o.label, o.feedback) for o in self._due(t, x, f)
+            Reason("stale" if o.stale else "missing", "handler", o.on.words, o.type, o.label, o.feedback) for o in self._due(t, x, f)
         )
         return (*pieces_, *self._suspended(t, f))
 
@@ -821,16 +822,16 @@ class Cycle:
             first.setdefault(o.label, o)
         return tuple(first.values())
 
-    def _returned(self, f: Facts) -> str:
-        """The verdicts the card may be asked and that were taken not green, in words (`verdict « X » : option`), pieces or none: the
+    def _returned(self, f: Facts) -> tuple[WaitedOn, ...]:
+        """The verdicts the card may be asked and that were taken not green, each with the option taken, pieces or none: the
         handler's turn until the card comes back to its gate. Empty: none."""
         t = self.type_of(f)
         found = []
         for x in self._candidates(t, f.state):
             last = f.decisions.get(x.id)
             if last is not None and self._taken(t, x.id, f) and not ((o := x.option(last[0])) is not None and o.green):
-                found.append(f"verdict « {x.label} » : {o.label if o else last[0]}")
-        return ", ".join(found)
+                found.append(WaitedOn(verb="move", label=x.label, verdict=o.label if o else last[0]))
+        return tuple(found)
 
     def _sent_back(self, t: CardType, f: Facts) -> list[Owed]:
         """The pieces, deposited, of the verdicts the card may be asked and that were taken not green (`_taken`: since the last deposit,

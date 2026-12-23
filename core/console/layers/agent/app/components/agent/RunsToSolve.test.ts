@@ -18,9 +18,9 @@ test("its figures are the brick's, the unresolved and the work under way told ap
 test("a bar for each number of runs, from the least to the most", async () => {
   const { findAll, find } = await mount(RunsToSolve, { costs: costs(solved) });
   assert.deepEqual(findAll("[data-test=bar]").map((b) => b.getAttribute("title")), [
-    "1 run(s) : 2", "2 run(s) : 1", "3 run(s) : 0", "4 run(s) : 0", "5 run(s) : 1",
+    "1 run : 2", "2 runs : 1", "3 runs : 0", "4 runs : 0", "5 runs : 1",
   ]);
-  assert.match(find(".bars__axis")!.textContent!, /1 run\(s\).*5 run\(s\)/);
+  assert.match(find(".bars__axis")!.textContent!, /1 run.*5 runs/);
 });
 
 test("no assignment resolved says so and draws no chart", async () => {

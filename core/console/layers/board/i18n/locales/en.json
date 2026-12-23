@@ -126,9 +126,9 @@
       "account": "Connect the account"
     },
     "newCard": {
-      "submit": "Put",
+      "submit": "Create the card",
       "title": "Title",
-      "titleHelp": "leave empty: the handler will set it; it is born {where}",
+      "titleHelp": "Leave empty: the agent will suggest a title. The card is born {where}.",
       "bornIn": "in the state “{state}”",
       "bornInDefault": "in the board's birth state",
       "type": "Type",
@@ -143,7 +143,7 @@
     },
     "fab": {
       "new": "New card",
-      "board": "The card's board",
+      "board": "Board",
       "added": "Card no. {id} put on {name}",
       "see": "See"
     },
@@ -399,7 +399,7 @@
     },
     "page": {
       "plan": "Planning",
-      "openCards": "{n} open card(s)",
+      "openCards": "{n} open card | {n} open cards",
       "searchTitle": "Search a card",
       "gates": "Gates",
       "waiting": "Waiting",
@@ -818,7 +818,7 @@
       "allHidden": "all hidden from your bar"    },
     "list": {
       "title": "Boards",
-      "count": "{n} boards | {n} board | {n} boards",
+      "count": "{n} board | {n} boards",
       "gateway": "The gateway is not responding.",
       "searchLabel": "Search a board",
       "searchPlaceholder": "id or name",
@@ -998,7 +998,9 @@
       "none": "Nothing waits for you.",
       "held": "Held by the machine · {n}",
       "asks": "Answer",
-      "awaits": "Decide"
+      "awaits": "Decide",
+      "yours": "For you ({n})",
+      "others": "For {name} ({n})"
     },
     "library": {
       "kind": "Boards",

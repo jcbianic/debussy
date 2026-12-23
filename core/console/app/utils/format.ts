@@ -34,11 +34,6 @@ export function hour(iso: string | null | undefined, zone: string): string {
   return p ? `${p.hour}:${p.minute}` : "—";
 }
 
-export function shortTime(iso: string | null | undefined, zone: string): string {
-  const p = parts(iso, zone);
-  return p ? `${p.day}/${p.month} ${p.hour}:${p.minute}` : "—";
-}
-
 /** The names of the calendar, by language: written here, never asked of `Intl`, whose tables may differ between Node and a browser. */
 const NAMES: Record<Language, { months: string[]; short: string[]; weekdays: string[] }> = {
   fr: {
@@ -53,6 +48,17 @@ const NAMES: Record<Language, { months: string[]; short: string[]; weekdays: str
   },
 };
 
+/** When something happened, in a list or under a message. The one rule: the hour alone the day it is read (`now`, when the caller has it), else the short day
+ *  then the hour, « 14/12 08:55 » or « Dec 14, 08:55 »: never 14/12 in English, where nobody can tell the day from the month. */
+export function shortTime(iso: string | null | undefined, zone: string, { language }: Pick<Tongue, "language">, now?: number): string {
+  const p = parts(iso, zone);
+  if (!p) return "—";
+  const at = `${p.hour}:${p.minute}`;
+  if (now !== undefined && dayOf(iso, zone) === dayOf(now, zone)) return at;
+  return language === "en" ? `${NAMES.en.short[Number(p.month) - 1]} ${Number(p.day)}, ${at}` : `${p.day}/${p.month} ${at}`;
+}
+
+/** An instant in the middle of a sentence or on an axis, its month in letters: « 9 nov., 14:05 », « Nov 9, 14:05 ». */
 export function dayTime(at: string | number, zone: string, { language }: Tongue): string {
   const p = parts(at, zone);
   if (!p) return "—";
@@ -80,24 +86,40 @@ export function dayLabel(day: string, now: number, zone: string, { language, t }
 
 export const minutes = (a: string, b: string | number) => Math.round(((typeof b === "number" ? b : Date.parse(b)) - Date.parse(a)) / 60000);
 
-export const usd = (n: number) => `$${n.toFixed(2)}`;
+/** An amount in dollars, two decimals: « 1 234,50 $US », « $1,234.50 ». Written here as `Intl` writes it, so that Node and every browser agree. */
+export function usd(n: number, { language }: Pick<Tongue, "language">): string {
+  const [whole, cents] = Math.abs(n).toFixed(2).split(".") as [string, string];
+  const sign = Number(n.toFixed(2)) < 0 ? "-" : "";
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, language === "en" ? "," : "\u202F");
+  return language === "en" ? `${sign}$${grouped}.${cents}` : `${sign}${grouped},${cents}\u00A0$US`;
+}
 
-export function duration(start: string, end: string | null, now: number, { t }: Tongue): string {
+/** How long a run took, or takes: to the second under an hour, then as `lasting` says every other duration. */
+export function duration(start: string, end: string | null, now: number, tongue: Tongue): string {
+  const { t } = tongue;
   const from = Date.parse(start);
   const to = end === null ? now : Date.parse(end);
   if (Number.isNaN(from) || Number.isNaN(to)) return "—";
   const s = Math.max(0, Math.round((to - from) / 1000));
   if (s < 60) return t("shell.time.seconds", { n: s });
   if (s < 3600) return t("shell.time.minutesSeconds", { m: Math.floor(s / 60), s: String(s % 60).padStart(2, "0") });
-  return t("shell.time.hoursMinutes", { h: Math.floor(s / 3600), m: String(Math.floor((s % 3600) / 60)).padStart(2, "0") });
+  return lasting(s, tongue);
 }
 
+/** How long since a stamp, or between two, to the minute: what a tile, a rail and a page say of one wait, in the same words. */
+export function elapsed(start: string, end: string | null, now: number, tongue: Tongue): string {
+  const from = Date.parse(start);
+  const to = end === null ? now : Date.parse(end);
+  return Number.isNaN(from) || Number.isNaN(to) ? "—" : lasting(Math.max(1, (to - from) / 1000), tongue);
+}
+
+/** The one writing of a duration, its units always there: « 51 min », « 8 h 31 min » (never « 8 h 31 », which reads as a time), « 1 j 14 h ». Nothing is « — ». */
 export function lasting(seconds: number, { t }: Tongue): string {
   if (!(seconds > 0)) return "—";
-  const m = Math.max(1, Math.round(seconds / 60));
+  const m = Math.max(1, Math.floor(seconds / 60));
   if (m < 60) return t("shell.time.minutes", { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return t("shell.time.hoursMinutes", { h, m: String(m % 60).padStart(2, "0") });
+  if (h < 24) return m % 60 ? t("shell.time.hoursMinutes", { h, m: String(m % 60).padStart(2, "0") }) : t("shell.time.hours", { n: h });
   return h % 24 ? t("shell.time.daysHours", { d: Math.floor(h / 24), h: h % 24 }) : t("shell.time.days", { n: Math.floor(h / 24) });
 }
 
@@ -106,7 +128,7 @@ export const tokens = (n: number) => (n < 1000 ? String(n) : n < 1_000_000 ? `${
 export function ago(iso: string | null | undefined, now: number, { t }: Tongue): string {
   const at = Date.parse(iso ?? "");
   if (Number.isNaN(at)) return "—";
-  const s = Math.max(0, Math.round((now - at) / 1000));
+  const s = Math.max(0, Math.floor((now - at) / 1000));
   const unit = spanUnit(s);
   const n = Math.floor(s / unit);
   if (unit === 1) return t("shell.time.now");
@@ -114,7 +136,7 @@ export function ago(iso: string | null | undefined, now: number, { t }: Tongue):
   return unit === 3600 ? t("shell.time.agoHours", { n }) : t("shell.time.agoDays", { n });
 }
 
-export const spanUnit = (s: number): number => (s < 60 ? 1 : s < 3600 ? 60 : s < 86_400 ? 3600 : 86_400);
+const spanUnit = (s: number): number => (s < 60 ? 1 : s < 3600 ? 60 : s < 86_400 ? 3600 : 86_400);
 
 export function shortPath(path: string | null | undefined): string {
   const parts = (path ?? "").split("/").filter(Boolean);

@@ -84,7 +84,7 @@ test("the step after the card's birth is implicit: what it makes demandable is o
   await set({ form: { title: "x", brief: "", type: "", files: [], ask: { to: "build", picks: {} } } });
   (find("[data-test=ask-proto]")!.querySelectorAll("button")[0] as HTMLButtonElement).click();
   assert.deepEqual(forms.at(-1), { title: "x", brief: "", type: "", files: [], ask: { to: "build", picks: { proto: "optional" } } });
-  (find("[data-test=ask-proto]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
+  (find("[data-test=ask-proto] input") as HTMLInputElement).click();
   assert.deepEqual(forms.at(-1), { title: "x", brief: "", type: "", files: [], ask: { to: "build", picks: { proto: "required" } } });
 });
 
@@ -139,7 +139,7 @@ test("what is asked comes first and takes the focus, the title follows and says 
   const title = find("[data-test=board-new-card-title]")!;
   assert.ok(brief.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING);
   assert.ok(brief.hasAttribute("autofocus") && !title.hasAttribute("autofocus"));
-  assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /laisser vide : le handler le posera/);
+  assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /Laissez vide : l'agent proposera un titre/);
   assert.equal(find("[data-label=Titre]")!.hasAttribute("required"), false);
   const send = find("button[type=submit]") as HTMLButtonElement;
   assert.equal(send.disabled, true);

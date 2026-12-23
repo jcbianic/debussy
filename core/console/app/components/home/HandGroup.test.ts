@@ -18,7 +18,7 @@ test("563:C4 the header shows the board, its count, its late ones and its longes
   assert.equal(find("[data-test=hand-group-count]")!.textContent!.trim(), "3");
   assert.equal(find("[data-test=hand-group-late]")!.textContent!.trim(), "2");
   assert.match(find("[data-test=hand-group-oldest]")!.textContent!, /3 j/);
-  assert.equal(head.getAttribute("aria-label"), "Debussy : 3 lignes, 2 en retard, 3 à toi, la plus ancienne attend depuis 3 j.");
+  assert.equal(head.getAttribute("aria-label"), "Debussy : 3 lignes, 2 en retard, 3 à vous, la plus ancienne attend depuis 3 j.");
   assert.equal(head.getAttribute("aria-expanded"), "true");
 });
 

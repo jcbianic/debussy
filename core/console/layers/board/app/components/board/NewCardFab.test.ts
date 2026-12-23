@@ -33,6 +33,14 @@ test("the form has a tab per board, the one chosen pressed, each by its name alo
   assert.ok(find("[data-test=board-new-card-title]"));
 });
 
+test("the choice of the board has a visible label, the name of its group, and no help speaks of a handler (UX 116)", async () => {
+  const { find } = await mount(NewCardFab, props({ open: true }));
+  const group = find("[data-test=card-fab-boards]")!;
+  assert.ok(group.closest("[data-label=Board]"), "the group stands under its label");
+  assert.equal(group.getAttribute("aria-label"), "Board");
+  assert.equal(find("[data-label=Titre]")!.getAttribute("help"), "Laissez vide : l'agent proposera un titre. La carte naît dans l'état « Cadrage ».");
+});
+
 test("the form follows the board chosen: its birth state, and its types when it has several", async () => {
   const { find, findAll, set } = await mount(NewCardFab, props({ open: true }));
   assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /dans l'état « Cadrage »/);

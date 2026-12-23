@@ -1,6 +1,7 @@
 // Without Vue or Nuxt.
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { usd, type Tongue } from "../../../../app/utils/format.ts";
+import { tileTheirs } from "../../../../app/utils/tile.ts";
 import { type CardDetail, type CardCost, type CardLinkState, type CardStage, type CardGroup, type CardShelf, cardAnswerAwaited, cardVerdictPieces } from "./cards.ts";
 
 const COST_PARTS: Record<CardCost["parts"][number]["part"], MessageKey> = { handler: tk("card.cost.part.handler"), delegation: tk("card.cost.part.delegation"), direct: tk("card.cost.part.direct"), "sub-cards": tk("card.cost.part.subCards") };
@@ -9,14 +10,14 @@ const COST_FAMILIES: Record<string, string | MessageKey> = { opus: "Opus", sonne
 export const cardCostPartLabel = (p: CardCost["parts"][number], { label }: Tongue) => [label(COST_PARTS[p.part]), p.agent, p.count > 1 ? `×${p.count}` : ""].filter(Boolean).join(" · ");
 /** The family is marked when the run did not say which model served it (the one asked for stands in). */
 export const cardCostFamilyLabel = (f: CardCost["families"][number], { t, label }: Tongue) => `${f.family === "other" ? label(COST_FAMILIES.other as MessageKey) : (COST_FAMILIES[f.family] ?? f.family)}${f.estimated ? t("card.cost.estimated") : ""}`;
-export const cardCostBars = (rows: readonly { label: string; cost_usd: number }[], total: number) =>
-  rows.map((r, i) => ({ key: i, label: r.label, value: r.cost_usd, text: `${usd(r.cost_usd)} · ${total ? Math.round((r.cost_usd / total) * 100) : 0} %` }));
+export const cardCostBars = (rows: readonly { label: string; cost_usd: number }[], total: number, tongue: Tongue) =>
+  rows.map((r, i) => ({ key: i, label: r.label, value: r.cost_usd, text: `${usd(r.cost_usd, tongue)} · ${total ? Math.round((r.cost_usd / total) * 100) : 0} %` }));
 
 
 export type CardAgent = CardDetail["agents"][number];
 
 /** What waits is the brick's (`activity.word`, `awaited`, groups). */
-export type CardRailAction = { label: string; tab?: string; href?: string; decide?: true };
+export type CardRailAction = { label: string; tab?: string; href?: string; decide?: true; theirs?: true };
 
 export function cardLinkItems(shelf: Pick<CardShelf, "versions">): CardShelf["versions"][number]["deposits"] {
   return shelf.versions.flatMap((v) => v.deposits.at(-1) ?? []).reverse();
@@ -28,9 +29,11 @@ export function cardPulls(groups: readonly CardGroup[], links: Readonly<Record<n
     .map((d) => ({ id: d.id, title: links[d.id]!.title || d.name, url: d.url, state: links[d.id]!.state }));
 }
 
-export function cardRailAction(d: Pick<CardDetail, "card" | "activity" | "awaited" | "groups">, links: Readonly<Record<number, CardLinkState>>, { t }: Tongue): CardRailAction | null {
+export function cardRailAction(d: Pick<CardDetail, "card" | "activity" | "awaited" | "groups" | "for_reader">, links: Readonly<Record<number, CardLinkState>>, { t }: Tongue): CardRailAction | null {
   if (d.card.archived_at) return null;
   const word = d.activity.word;
+  // It waits for another Director: its reader may open what waits, nothing calls them to decide (ADR 0102 D4).
+  if (tileTheirs(d)) { const tab = (word === "asks" ? cardAnswerAwaited(d.groups)[0] : cardVerdictPieces(d.awaited, d.groups)[0])?.type; return tab ? { label: t("card.rail.look"), tab, theirs: true } : null; }
   if (word === "asks") { const tab = cardAnswerAwaited(d.groups)[0]?.type; return tab ? { label: t("card.rail.answer"), tab } : null; }
   if (word === "awaits") { const tab = cardVerdictPieces(d.awaited, d.groups)[0]?.type; return tab ? { label: t("card.rail.decide"), tab, decide: true } : null; }
   const open = cardPulls(d.groups, links).find((p) => p.state === "open");

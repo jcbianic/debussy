@@ -44,8 +44,8 @@ test("598:C2 a card that waits for the Director and a delivered one are marked, 
   gateway.on("GET /api/cards/board/flux", read);
   const { find } = await mount(LotCardsRegion, { board: "flux", lot: "1.9.0" });
   await settle();
-  assert.match(text(find("a[href='/cards/10']")!), /t'attend/i);
-  assert.doesNotMatch(text(find("a[href='/cards/11']")!), /t'attend/i);
+  assert.match(text(find("a[href='/cards/10']")!), /vous attend/i);
+  assert.doesNotMatch(text(find("a[href='/cards/11']")!), /vous attend/i);
   assert.match(text(find("a[href='/cards/20']")!), /livrée/i);
 });
 

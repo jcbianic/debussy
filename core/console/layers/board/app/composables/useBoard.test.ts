@@ -7,7 +7,7 @@ import { useBoard } from "./useBoard.ts";
 startEach(import.meta.url);
 
 const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], splits: [{ parent: 7, title: "Mère", cards: [], done: 0, total: 2, waiting: 0, columns: [] }], total: 0, open: 0, turns: { capacity, active: [1], queue: [2], paused } });
-const wait = (card: number, reason = "start") => ({ card, title: "T", reason, rank: 0, since: "", late: false });
+const wait = (card: number, reason = "start") => ({ card, title: "T", reason, rank: 0, since: "", late: false, director: "", director_name: "", for_reader: true });
 const owes = (id: number, word: string) => ({ card: { id, board: "b1", title: `Carte ${id}` }, word, since: "2026-11-19T10:00:00Z", late: false, why: "" });
 const open = async (capacity = 1, due: ReturnType<typeof owes>[] = []) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });

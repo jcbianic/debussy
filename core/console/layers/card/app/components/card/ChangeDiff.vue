@@ -4,6 +4,7 @@
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import { cardSamePull, type CardChange, type CardReviewComment } from "../../utils/cards.ts";
 const { t } = useI18n();
+const tongue = useTongue();
 
 const SEEN_KEY = "v";
 type Spot = { line: number; side: "new" | "old" };
@@ -19,7 +20,7 @@ const many = (c: { line: number; end_line?: number | null }) => !!c.end_line && 
 const mine = computed(() => (props.queued ?? []).flatMap((c, index) => (c.path === props.file.path && cardSamePull(c, props.file) ? [{ ...c, index }] : [])));   // `index`: its place in the whole queue, which `amend` and `discard` name
 const onFile = computed(() => props.file.comments.filter(cardReviewOnFile));   // sent on the whole file: they never go with the lines, nor into the old ones
 const queuedOnFile = computed(() => mine.value.filter(cardReviewOnFile));
-const director = directorVoice(null);
+const director = computed(() => directorVoice(null, tongue.value));
 const edgesOf = (cs: readonly { line: number; end_line?: number | null; side: string }[]) => {
   const per = cs.map((c) => cardRangeEdges(props.file.rows, { line: c.line, end_line: c.end_line ?? c.line, side: c.side }));
   return props.file.rows.map((_, i) => per.map((e) => e[i]).find((e) => e) ?? null);

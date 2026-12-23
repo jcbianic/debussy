@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BoardKeeper, BoardRelief, BoardStewardState, BoardStewardsView } from "../../utils/boardStewards";
+const { usd } = useFormat();
 
 const props = defineProps<{
   board: { id: string; name: string }; entry: BoardStewardState | undefined; face?: { id: string; name: string; has_face: boolean }; states: { id: string; label: string }[];

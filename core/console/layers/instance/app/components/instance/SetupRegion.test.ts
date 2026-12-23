@@ -24,7 +24,7 @@ for (const mode of ["home", "instance"] as const) {
     const { find, findAll } = await shown(mode, setup(3));
     assert.equal(findAll("[data-test^=setup-step-]").length, 7);
     assert.equal(find("[data-test=setup-step-proposal]")!.getAttribute("data-state"), "next");
-    assert.match(find("[data-test=setup-invite]")!.textContent!, /Satie lit ton dépôt et te propose un board et une équipe\. Il ne modifie rien et ne tire rien sans toi\./);
+    assert.match(find("[data-test=setup-invite]")!.textContent!, /Satie lit votre dépôt et vous propose un board et une équipe\. Il ne modifie rien et ne tire rien sans vous\./);
     assert.equal(find("[data-test=setup-propose]")!.textContent!.trim(), "Laisser l'intendant proposer");
     assert.equal(find("[data-test=setup-propose]")!.getAttribute("aria-expanded"), "false");
     assert.equal(find("[data-test=setup-ask]"), null);
@@ -51,7 +51,7 @@ test("421:C4 the suggestions add to the request; the send button is « Lancer l'
   await click(findAll("[data-test=setup-suggestion]")[0]!);
   assert.equal((find("[data-test=setup-ask] textarea") as HTMLTextAreaElement).value, "Analyse le dépôt acme/app et propose-moi un board et une équipe adaptés. Je travaille seul.");
   assert.equal(find("[data-test=setup-ask] .composer__send")!.getAttribute("aria-label"), "Lancer l'analyse");
-  assert.equal(find("[data-test=setup-ask-hint]")!.textContent, "Tu poursuis la conversation sur la page du sujet.");
+  assert.equal(find("[data-test=setup-ask-hint]")!.textContent, "Vous poursuivez la conversation sur la page du sujet.");
 });
 
 test("421:C4 Escape closes the composer and sends nothing; the button opens it again", async () => {
@@ -117,7 +117,7 @@ test("without a persona the steward is « l'intendant »", async () => {
   const s = setup(3);
   s.steps[2]!.detail = "";
   const { find } = await shown("home", s);
-  assert.match(find("[data-test=setup-invite]")!.textContent!, /^l'intendant lit ton dépôt/);
+  assert.match(find("[data-test=setup-invite]")!.textContent!, /^l'intendant lit votre dépôt/);
 });
 
 test("421:C4 a setup that cannot be read says so, with a way to read it again, and a bare Debussy draws nothing", async () => {

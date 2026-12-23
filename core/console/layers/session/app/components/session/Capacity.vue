@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Capacity } from "../../utils/sessions";
+const { usd } = useFormat();
 
 defineProps<{ capacity: Capacity }>();
 const tongue = useTongue();

@@ -3,7 +3,7 @@
   activity(board, cycles, cards, *, whole, population)   the one read of the activity of cards (card 234): the page, the list and the board say the same
   board(board, query, only, agent, live, receipts)             a board's cards not archived, placed at their state (`BoardReads.on_board`)
   facts, families, figures, journal, held, phases, awaits   what a card's journal and deposits say, and what the board's cycles make of it
-  card, names, board_names, learned, asked   a card seen as the console shows it, and the names it shows
+  card, names, board_names, words, learned, asked   a card seen as the console shows it, and the names and labels it shows
   walk, served, served_of   what each agent of a board serves, from one walk of the registry
 
 It holds no `Cards` and no lambda that reads one: it is given the objects it reads (the store, the lock, the journals, the artifacts, the
@@ -15,7 +15,7 @@ from __future__ import annotations
 import builtins
 import contextlib
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from functools import partial
@@ -33,6 +33,7 @@ from debussy.card.pass_ import MAX_DELEGATION_DEPTH, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
     AnswerReceipt,
+    BoardWords,
     CardActivity,
     CardColumn,
     CardHead,
@@ -61,7 +62,8 @@ from debussy.cycle import (
     WaitingView,
 )
 from debussy.journal import Entry, Journal
-from debussy.kernel.caller import Caller, is_director, shown
+from debussy.kernel.caller import Caller, director, is_director, shown
+from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError
 from debussy.kernel.text import clipped_title
@@ -127,6 +129,14 @@ class _Drawn:
     mothers: dict[int, CardEntry]
     by_parent: dict[int, builtins.list[CardEntry]]
     beyond: builtins.list[CardEntry]
+
+
+def parties(cards: Iterable[CardEntry]) -> Iterator[Caller]:
+    """Who the view of each of these cards names: its requester and, when it has one, its Director."""
+    for c in cards:
+        yield c.requester
+        if c.director:
+            yield director(c.director)
 
 
 def _busy(session: Lent | None) -> bool:
@@ -859,13 +869,13 @@ class Reading:
         now = self._clock()
         asking = {w.id for c, p in everyone for w in _for_the_director(p.read.asked[c.id])}
         names = self.names(
-            [*(c.requester for c, _ in everyone), *(e.actor for c, p in everyone for e in p.read.weighed[d.owner(c.id)] if e.id in asking)]
+            [*parties(c for c, _ in everyone), *(e.actor for c, p in everyone for e in p.read.weighed[d.owner(c.id)] if e.id in asking)]
         )
         personas = self.personas(e.actor for c, p in everyone for e in p.read.weighed[d.owner(c.id)] if e.id in asking)
         answered = self._receipts(parts, now) if receipts else {}
         freed = self._freed(parts)
         found = [c for c, _ in everyone]
-        boards, learned, where = self.board_names(p.board for p in parts), self.learned(found), self.asked(found)
+        boards, learned, where = self.words({p.board: p.cycles for p in parts}), self.learned(found), self.asked(found)
         return {
             c.id: PlacedCard(
                 card=CardHead.of(c, names, boards, learned, where),
@@ -1144,21 +1154,22 @@ class Reading:
         self,
         c: CardEntry,
         names: Mapping[str, str],
-        boards: Mapping[str, str] | None = None,
+        boards: Mapping[str, BoardWords] | None = None,
         agents: Mapping[str, str] | None = None,
         asked: Mapping[str, str] | None = None,
     ) -> CardView:
+        """A card as every view shows it. `names`: those of its `parties`; `boards`, `agents`, `asked`: read once by a caller that shows many."""
         return CardView.of(
             c,
             names,
-            boards if boards is not None else self.board_names([c.board]),
+            boards if boards is not None else self.words({c.board: None}),
             agents or self.learned([c]),
             asked if asked is not None else self.asked([c]),
         )
 
     def names(self, parties: Iterable[Caller]) -> dict[str, str]:
-        """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
-        return self._sessions.names(p.ref for p in parties if p.kind == "session")
+        """The names of `parties`, which a view shows by their names (`kernel.caller.shown`)."""
+        return self._sessions.names(party_key(p) for p in parties)
 
     def personas(self, parties: Iterable[Caller]) -> dict[str, AgentPersona | None]:
         """The persona of the agent that plays each session among `parties`, by its id (None when none does): one read of the sessions
@@ -1175,6 +1186,17 @@ class Reading:
             except DomainError:
                 found[owner] = None
         return {id: found[owner] for id, owner in owners.items()}
+
+    def words(self, boards: Mapping[str, Cycles | None]) -> dict[str, BoardWords]:
+        """What a person reads of each of these boards (their cycles when the caller has read them): a board that does not read is its id."""
+        found: dict[str, BoardWords] = {}
+        for id, name in self.board_names(boards).items():
+            try:
+                rules = (boards[id] or self._cycle_for(id)).cards
+                found[id] = BoardWords(name, {s.id: s.label for s in rules.states}, {t.id: t.label for t in rules.types})
+            except DomainError:
+                found[id] = BoardWords(name)
+        return found
 
     def board_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these boards, by id (the ledger's active definition: no file); a board that does not read is its id."""

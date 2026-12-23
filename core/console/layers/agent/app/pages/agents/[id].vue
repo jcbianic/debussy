@@ -2,6 +2,7 @@
 // « Demander une évolution » is offered only when the instance has a place of its own to receive it (`evolution.available`, ADR 0101)
 import { publicationOf, type Draft } from "../../utils/agentSettings";
 import { AGENT_COMMANDS, agentVersion, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
+const { usd } = useFormat();
 
 const { copy } = useNotify();
 const owners = useOwners();

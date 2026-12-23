@@ -6,6 +6,6 @@ export function usePlanNav(): ComputedRef<NavItem> {
     const yours = plan.value?.yours?.length ?? 0;
     const waiting = plan.value?.triage.length ?? 0;
     const base = { id: "plan", to: planPath(), match: planPath(), label: t("plan.nav.label"), icon: "i-lucide-list-checks", keys: ["g p"] };
-    return yours > 0 ? { ...base, badge: yours, badgeTone: "warn" as const, badgeLabel: t("plan.nav.yours", { n: yours }) } : { ...base, ...(waiting > 0 && { badge: waiting }) };
+    return yours > 0 ? { ...base, badge: yours, badgeTone: "warn" as const, badgeLabel: t("plan.nav.yours", { n: yours }) } : { ...base, ...(waiting > 0 && { badge: waiting, badgeLabel: t("plan.nav.waiting", { n: waiting }) }) };
   });
 }

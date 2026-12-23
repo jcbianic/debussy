@@ -114,7 +114,7 @@ for (const width of [1024, 390, 375]) {
   });
 }
 
-// Under « À toi » three conversations of the case, the pointer free to leave the list.
+// Under « À vous » three conversations of the case, the pointer free to leave the list.
 async function threeToClose(run) {
   const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
@@ -122,7 +122,7 @@ async function threeToClose(run) {
     const made = await threadsCase(mine);
     const tab = await mine.newPage();
     await tab.goto(`${instance.url}/`);
-    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À vous/ }).click();
     const row = (title) => tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: title });
     await row(made.titles[0]).waitFor();
     const drawn = () => tab.locator("[data-test=home-threads] [data-test=thread]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-key")));
@@ -162,7 +162,7 @@ async function reading(run, hands) {
     const made = await threadsCase(mine, hands);
     const tab = await mine.newPage();
     await tab.goto(`${instance.url}/`);
-    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: hands ? /^Tout/ : /^À toi/ }).click();
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: hands ? /^Tout/ : /^À vous/ }).click();
     const row = (title) => tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: title });
     const read = tab.locator("[data-test=home-read]");
     const title = (t) => read.locator(`[data-test=thread-title]:text("${t}")`);
@@ -346,7 +346,7 @@ test("631:C15 at 390 px the reading takes the list's place, « ← » gives it b
     await mine.route("**/api/cards/awaiting", (route) => route.fulfill({ json: { cards: [{ card: asked, since: line.at, word: "asks", waiting: [line] }] } }));
     const tab = await mine.newPage();
     await tab.goto(`${instance.url}/`);
-    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À vous/ }).click();
     const row = tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: titles[2] });
     const read = tab.locator("[data-test=home-read]");
     await row.waitFor();

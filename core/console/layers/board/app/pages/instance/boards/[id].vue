@@ -12,7 +12,7 @@ const { mode, data, error, file, flow, flowProblem, selected, lit, flowType, zon
 const talk = useBoardSteward(data, c.refresh, true);
 const narrow = useAside().narrow;
 const speaker = useDirectorSpeaker();
-const director = computed(() => directorVoice(speaker.director.value));
+const director = computed(() => directorVoice(speaker.director.value, tongue.value));
 const { docked } = useBoardDockedTalk(talk.open);
 const dropped = ref(false);
 const about = computed(() => { const s = dropped.value ? undefined : flow.value?.states.find((x) => x.id === selected.value); return s ? { id: s.id, label: s.label } : null; });

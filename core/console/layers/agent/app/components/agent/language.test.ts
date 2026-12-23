@@ -114,7 +114,7 @@ test("the costs tab speaks English: its figures, its table and its fold", async 
   } as never;
   await inLanguage("en", async () => {
     const { find, findAll } = await mount(Costs, { costs });
-    assert.deepEqual(findAll("[data-test=agent-cost-figures] small").map((f) => f.textContent), ["2 session(s)", "median per session", "in delegations"]);
+    assert.deepEqual(findAll("[data-test=agent-cost-figures] small").map((f) => f.textContent), ["2 sessions", "median per session", "in delegations"]);
     assert.equal(find("[data-test=agent-cost-figures] span:nth-child(3) b")!.textContent, "25%");
     assert.match(find("[data-test=agent-cost-table] caption")!.textContent!, /Cost of each session in the window/);
     assert.deepEqual(findAll("[data-test=agent-cost-table] th").map((h) => h.textContent), ["Started", "Cost"]);

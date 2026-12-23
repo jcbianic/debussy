@@ -53,10 +53,12 @@ type _useAct = Expect<Equal<ReturnType<typeof useAct>, { busy: Ref<boolean>; fai
 type _useFormat = Expect<Equal<ReturnType<typeof useFormat>, {
   zone: Ref<string>;
   hour: (iso: string | null | undefined) => string;
-  shortTime: (iso: string | null | undefined) => string;
+  shortTime: (iso: string | null | undefined, now?: number) => string;
   dayTime: (at: string | number) => string;
   duration: (start: string, end: string | null, now: number) => string;
   lasting: (seconds: number) => string;
+  elapsed: (start: string, end: string | null, now: number) => string;
+  usd: (n: number) => string;
   ago: (iso: string | null | undefined, now: number) => string;
 }>>;
 type _useNow = Expect<Equal<ReturnType<typeof useNow>, Ref<number>>>;

@@ -5,6 +5,7 @@ gateway serves them as JSON, the console reads them through the types generated 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -29,11 +30,12 @@ from debussy.cycle import (
     PieceView,
     RetypeView,
     StepView,
+    WaitedOn,
     WaitingView,
 )
 from debussy.git import Issue
 from debussy.journal import Entry, FileRef
-from debussy.kernel.caller import key, shown
+from debussy.kernel.caller import director, key, shown
 from debussy.kernel.views import UsualRangeView, View
 from debussy.session import Attachment, SessionView
 
@@ -154,6 +156,15 @@ class Pulled(BaseModel, Born["CardView"]):
     brief: str = ""
 
 
+@dataclass(frozen=True)
+class BoardWords:
+    """What a person reads of a board and of what it declares: its name, and the label of each of its states and card types, by id."""
+
+    name: str
+    states: Mapping[str, str] = field(default_factory=dict)
+    types: Mapping[str, str] = field(default_factory=dict)
+
+
 class CardHead(View):
     """A card as a list of many shows it: all it says of itself but its brief, whose size nothing bounds and which its own page alone
     draws. The console reads a board's cards again at each move of the ledger: their briefs would weigh more than all the rest."""
@@ -163,6 +174,9 @@ class CardHead(View):
     board: str = ""
     board_name: str = ""  # its board's name, what a person reads (empty on no board; its id when the board does not read)
     state: str = ""
+    state_label: str = (
+        ""  # its state as its board names it, what a person reads (the state itself on no board, or when the board does not read)
+    )
     state_at: str = ""  # when it entered its state (empty: it has none)
     created_at: str
     updated_at: str
@@ -170,6 +184,7 @@ class CardHead(View):
     requester_name: str = "director"
     archived_at: str | None = None  # set: archived, out of the default lists and off its board; its journal says by whom and why
     type: str = ""
+    type_label: str = ""  # its type as its board names it (the type itself when the board does not read or declares it no longer)
     issue: str = ""
     issue_url: str = ""
     pull: str = ""
@@ -181,6 +196,7 @@ class CardHead(View):
     asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key; empty: not a request
     asked_from_name: str = ""
     director: str = ""  # the login of the card's Director (ADR 0102); empty: a shared card
+    director_name: str = ""  # their display name, what a person reads (the login when the instance does not know it); empty: a shared card
     theme: str = ""
     lot: str = ""
     tuning: Tuning | None = None  # what it asked of its handler's agent at its creation (ADR 0115), the values chosen alone; None: nothing
@@ -190,17 +206,19 @@ class CardHead(View):
         cls,
         c: CardEntry,
         names: Mapping[str, str],
-        boards: Mapping[str, str] | None = None,
+        boards: Mapping[str, BoardWords] | None = None,
         agents: Mapping[str, str] | None = None,
         asked: Mapping[str, str] | None = None,
     ) -> Self:
-        """`names`: the names of the sessions among its parties (`Sessions.names`); `boards`: the boards' names, by id; `agents`: the agents' names, by id; `asked`: the names of the places requests were asked from, by key."""
+        """`names`: the names of its requester and of its Director, by key (`Sessions.names`); `boards`: the boards' words, by id; `agents`: the agents' names, by id; `asked`: the names of the places requests were asked from, by key."""
+        words = (boards or {}).get(c.board) or BoardWords(c.board)
         return cls(
             id=c.id,
             title=c.title,
             board=c.board,
-            board_name=(boards or {}).get(c.board) or c.board,
+            board_name=words.name,
             state=c.state,
+            state_label=words.states.get(c.state, c.state),
             state_at=c.state_at,
             created_at=c.created_at,
             updated_at=c.updated_at,
@@ -208,6 +226,7 @@ class CardHead(View):
             requester_name=shown(c.requester, names),
             archived_at=c.archived_at,
             type=c.type,
+            type_label=words.types.get(c.type, c.type),
             issue=c.issue,
             issue_url=issue_url(c.issue),
             pull=c.pull,
@@ -219,6 +238,7 @@ class CardHead(View):
             asked_from=c.asked_from,
             asked_from_name=(asked or {}).get(c.asked_from) or c.asked_from,
             director=c.director,
+            director_name=shown(director(c.director), names) if c.director else "",
             theme=c.theme,
             lot=c.lot,
             tuning=Tuning.model_validate_json(c.tuning) if c.tuning else None,
@@ -236,7 +256,7 @@ class CardView(CardHead):
         cls,
         c: CardEntry,
         names: Mapping[str, str],
-        boards: Mapping[str, str] | None = None,
+        boards: Mapping[str, BoardWords] | None = None,
         agents: Mapping[str, str] | None = None,
         asked: Mapping[str, str] | None = None,
     ) -> Self:
@@ -914,7 +934,7 @@ class CardActivity(View):
     stalled: bool = False
     kept_by: str = ""  # the steward that holds the card now (its assignment's name): the stage steward of `handed`, or the task steward its stop under way was told to; empty: none
     waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`, `stage`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
-    waits_on: str = ""
+    waits_on: list[WaitedOn] = []  # as data, which the console writes in its reader's language (`waits_text`: in French, for an agent)
     waits_at: str = (
         ""  # since when it waits for it, when that has a stamp of its own (the barrier that holds its handler); empty: dated by `since`
     )
@@ -940,6 +960,11 @@ class CardActivity(View):
         Literal["cost", "lead", "stay"]
     ] = []  # the figures the pass judged over their target (ADR 0078), read from what it kept, never recomputed
     jobs: list[CardJob] = []
+
+    @property
+    def waits_text(self) -> str:
+        """What it waits for in words, for an agent and the CLI; empty: nothing is identified."""
+        return ", ".join(x.words for x in self.waits_on)
 
 
 class CardAgent(View):
@@ -1317,6 +1342,7 @@ class CardDetail(View):
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView
+    for_reader: bool = True  # as `PlacedCard.for_reader`
     lot: CardLot | None = None
     lots: list[str] = []
     title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
@@ -1656,6 +1682,7 @@ class PlacedCard(View):
     finished itself."""
 
     card: CardHead
+    for_reader: bool = True  # it counts for whoever reads it (`model.counts_for`, ADR 0102 D4): False, it waits for another Director
     title_provisional: bool = False
     activity: CardActivity
     awaited: list[DecisionView] = []
@@ -1720,7 +1747,8 @@ class WaitingCard(View):
     """A card of a board that waits, and why (`reason`): `asks` it asks the Director an answer, `awaits` it awaits his verdict (and `late`
     when it has waited as long as its board's threshold: the card's `activity.late`), `capacity` its board is full, `start` its handler will be started by the
     next pass, `state` its state is full, `paused` its board or its state is paused, `barrier` a barrier of Session holds its handler
-    (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
+    (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits. `director`: the
+    card's Director (their login; empty: shared) and `director_name`; `for_reader`: it counts for whoever reads (`model.counts_for`)."""
 
     card: int
     title: str
@@ -1728,6 +1756,9 @@ class WaitingCard(View):
     rank: int = 0
     since: str = ""
     late: bool = False
+    director: str = ""
+    director_name: str = ""
+    for_reader: bool = True
 
 
 class WaitingCards(View):

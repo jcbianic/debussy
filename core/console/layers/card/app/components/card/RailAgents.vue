@@ -35,12 +35,12 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
         <b>{{ a.name }}</b>
         <BaseRole :title="a.title" :description="a.description" />
         <small>{{ t("card.agents.interventions", { n: a.interventions }) }}</small>
-        <BasePill>{{ a.status }}</BasePill>
+        <SessionStatus v-if="a.sessions[0]" :status="a.sessions[0].status" />
       </button>
       <button type="button" class="rail-agent-toggle" :aria-expanded="unfolded.has(a.id)" :aria-label="t('card.rail.sessionsOf', { name: a.name })" :data-test="`sessions-toggle-${a.id}`" @click="unfold(a.id)">{{ unfolded.has(a.id) ? "▾" : "▸" }} {{ a.sessions.length }}</button>
       <BaseTalkButton :name="a.name" @talk="talk(a.id)" />
       <ul v-if="unfolded.has(a.id)" class="rail-agent-sessions" :data-test="`sessions-of-${a.id}`">
-        <li v-for="s in listed(a)" :key="s.id"><SessionLink :session="s" /><BasePill>{{ s.status }}</BasePill></li>
+        <li v-for="s in listed(a)" :key="s.id"><SessionLink :session="s" /><SessionStatus :status="s.status" /></li>
         <li v-if="a.sessions.length > SHOWN">
           <button type="button" class="rail-agent-toggle" :data-test="`sessions-older-${a.id}`" @click="older(a.id)">{{ everything.has(a.id) ? t("card.rail.fold") : t("card.rail.olderSessions", { n: a.sessions.length - SHOWN }) }}</button>
         </li>

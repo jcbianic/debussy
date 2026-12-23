@@ -297,7 +297,7 @@ test("what is asked for the next step goes up with the decision, and the block i
   const { find, emitted } = await mount(Decisions, { ...BASE, types, steps });
   (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
   await nextTick();
-  (find("[data-test=ask-shots]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
+  (find("[data-test=ask-shots] input") as HTMLInputElement).click();
   await nextTick();
   (find("[data-test=ask-proto]")!.querySelectorAll("button")[0] as HTMLButtonElement).click();
   await nextTick();
@@ -315,10 +315,9 @@ test("a pick taken back asks nothing: the decision goes up without a demand", as
   const { find, emitted } = await mount(Decisions, { ...BASE, types, steps });
   (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
   await nextTick();
-  const buttons = () => find("[data-test=ask-shots]")!.querySelectorAll("button");
-  (buttons()[1] as HTMLButtonElement).click();
+  (find("[data-test=ask-shots] input") as HTMLInputElement).click();
   await nextTick();
-  (buttons()[0] as HTMLButtonElement).click();
+  (find("[data-test=ask-shots] button") as HTMLButtonElement).click();
   await nextTick();
   (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
@@ -424,4 +423,12 @@ test("560:C3 an option that asks for a note goes with an empty note once comment
   await set({ carried: { pieces: 1, diff: 0, going: 1 } });
   (find("[data-test=card-option-validation-fix]") as HTMLElement).click();
   assert.deepEqual(emitted.decide, [[{ decision: "validation", option: "fix", note: "" }]]);
+});
+
+test("a decision that waits for another Director stays possible, every option a secondary button", async () => {
+  const looks = async (more: object) => [...(await mount(Decisions, { ...BASE, ...more })).find("[data-test=card-decision-bar]")!.querySelectorAll("[data-test^=card-option-validation-]")].map((b) => b.getAttribute("variant") ?? b.className);
+  const [own, theirs] = [await looks({}), await looks({ other: true })];
+  assert.equal(theirs.length, own.length);
+  assert.notDeepEqual(theirs, own);
+  assert.ok(!theirs.some((x) => /solid/.test(x)), theirs.join());
 });

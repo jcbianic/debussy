@@ -13,8 +13,8 @@ test("the figures are worded: money in dollars, the delivery as a duration, the 
   const { findAll } = await mount(StatsFacts, { stats });
   const facts = Object.fromEntries(findAll("dl dt").map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]));
   assert.deepEqual(facts, {
-    "Coût 24 h": "$1.50", "Coût 7 j": "$4.00", "Coût total": "$12.35", "Par carte terminée": "$2.00",
-    "Livraison médiane (30 j)": "2 h 05", "Taux d'échec (30 j)": "25 %", "Réussies": "3", "Échouées": "1", "En cours": "2",
+    "Coût 24 h": "1,50\u00a0$US", "Coût 7 j": "4,00\u00a0$US", "Coût total": "12,35\u00a0$US", "Par carte terminée": "2,00\u00a0$US",
+    "Livraison médiane (30 j)": "2 h 05 min", "Taux d'échec (30 j)": "25 %", "Réussies": "3", "Échouées": "1", "En cours": "2",
   });
 });
 
@@ -23,7 +23,7 @@ test("what has nothing to be drawn from shows « — », and no read yet says so
   const { findAll, find } = await mount(StatsFacts, { stats: empty });
   const values = findAll("dl dd").map((dd) => dd.textContent);
   assert.deepEqual(values.slice(3, 6), ["—", "—", "—"]);
-  assert.equal(values[0], "$0.00");
+  assert.equal(values[0], "0,00\u00a0$US");
   const none = await mount(StatsFacts, { stats: null });
   assert.equal(none.find("[data-test=board-stats-none]")!.textContent, "Chiffres pas encore lus.");
   assert.equal(find("[data-test=board-stats-none]"), null);
@@ -40,7 +40,7 @@ test("a board shows « Par type » under its facts, a cell per cost and per lead
   assert.equal(findAll("dl dt").length, 9);
   assert.equal(find("table"), null);
   const rows = findAll("[data-test=board-stats-types] > li").map((li) => [li.querySelector("b")!.textContent, ...[...li.querySelectorAll("[data-test=type-spread]")].map((c) => c.querySelector("[data-test=type-median]")!.textContent + " " + c.querySelector("[data-test=type-range]")!.textContent)]);
-  assert.deepEqual(rows, [["Moyenne", "$1.80 cible ≤ $2.00", "2 h 00 non suivie"], ["Petite", "— non suivie", "— non suivie"]]);
+  assert.deepEqual(rows, [["Moyenne", "1,80\u00a0$US cible ≤ 2,00\u00a0$US", "2 h non suivie"], ["Petite", "— non suivie", "— non suivie"]]);
   assert.equal(findAll("[data-test=type-points] li").length, 2);
   assert.equal(findAll("[data-test=type-none]").length, 2);
   assert.equal(find("[data-miss]"), null);

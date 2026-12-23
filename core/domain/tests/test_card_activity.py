@@ -412,7 +412,7 @@ def _full(w):
 
 def _both(w, c):
     """What the card and its board say of its wait, which are the same."""
-    pair = [(a.word, a.waits_for, a.waits_on, a.since) for a in (w.cards.get(c).activity, placed(w, c).activity)]
+    pair = [(a.word, a.waits_for, a.waits_text, a.since) for a in (w.cards.get(c).activity, placed(w, c).activity)]
     assert pair[0] == pair[1]
     return pair[0]
 
@@ -438,7 +438,7 @@ def test_a_delegation_born_while_the_capacity_is_full_is_queued_then_at_work_for
     act.agent.finish(act.sessions.get("a").runs[-1].id)
     act.sessions.sweep()
     word, who, what, since = _both(act, c)
-    assert (word, who, what) == ("running", "delegation", "rapport de reviewer (session relecture)")
+    assert (word, who, what) == ("running", "delegation", f"rapport de reviewer (session {act.sessions.get('relecture').session.id})")
     assert since == act.sessions.get("relecture").session.started_at
 
 

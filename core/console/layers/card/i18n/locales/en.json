@@ -42,8 +42,8 @@
       "group": "Column {label}",
       "previous": "Previous card in the column",
       "next": "Next card in the column",
-      "previousTitle": "Previous: {n} · {title}",
-      "nextTitle": "Next: {n} · {title}",
+      "previousTitle": "Previous: #{n} · {title}",
+      "nextTitle": "Next: #{n} · {title}",
       "first": "First card in the column {label}",
       "last": "Last card in the column {label}"
     },
@@ -151,7 +151,9 @@
       "step": "step {at}/{of}",
       "sessionsOf": "{name}'s sessions",
       "fold": "fold",
-      "olderSessions": "+ {n} older"
+      "olderSessions": "+ {n} older",
+      "awaitsOther": "awaiting {name}",
+      "look": "Open"
     },
     "gates": { "open": "open", "who": { "handler": "held by the handler", "children": "held by the sub-cards", "blockers": "held by other cards", "director": "held by the Director" } },
     "agents": {
@@ -284,10 +286,11 @@
       "issue": "issue {issue}",
       "pull": "PR {pull}",
       "archived": "archived",
-      "director": "Director {login}",
+      "director": "Director: {name}",
       "shared": "shared",
-      "since": "for {time}",
-      "notFound": "Card not found: {id}"
+      "since": "in {state} for {time}",
+      "notFound": "Card not found: {id}",
+      "sinceNoState": "stateless for {time}"
     },
     "timeline": {
       "title": "Where the time went",
@@ -436,7 +439,7 @@
     },
     "asks": {
       "label": "What waits for an answer",
-      "waits": "Waiting for your answer · for {time}",
+      "waits": "Awaiting your answer for {time}",
       "done": "Answered",
       "other": "A session answers; the Director has nothing to write.",
       "pick": "Answer this one",
@@ -461,7 +464,7 @@
       "never": "never reached",
       "noSession": "No handler",
       "again": "{label} visited {n} times",
-      "label": "The card's course",
+      "label": "The card's path",
       "diffWarn": "{n} repository without a base | {n} repositories without a base",
       "diffSeen": "All seen",
       "diffSeenAll": "all files seen",
@@ -705,7 +708,7 @@
       "title": "Delegations",
       "state": { "running": "works", "done": "gave back", "failed": "failed" },
       "head": {
-        "running": "{n} works | {n} work",
+        "running": "{n} is working | {n} are working",
         "done": "{n} gave back | {n} gave back",
         "failed": "{n} failed | {n} failed"
       },
@@ -795,7 +798,8 @@
     },
     "expected": {
       "label": "Answer awaited",
-      "ask": ": {label} — {open}"
+      "ask": ": {label} — {open}",
+      "labelOther": "Answer awaited from {name}"
     },
     "questions": {
       "open": "{n} open question | {n} open questions"
@@ -1000,7 +1004,8 @@
       "unfold": "Unfold",
       "none": "Nothing deposited at {stage}",
       "stageTabs": "Pieces of the {stage} stage, then the tools",
-      "unfoldTitle": "Unfold the rail (f)"
+      "unfoldTitle": "Unfold the rail (f)",
+      "awaitsOther": "Awaiting {name}'s answer"
     },
     "dash": {
       "description": "Description",
@@ -1267,7 +1272,7 @@
     "forYou": {
       "label": "For you",
       "none": "nothing else",
-      "tidy": "Tidy the one dealt with | Tidy those dealt with",
+      "tidy": "Clear handled",
       "decisionOn": "on {piece} v{n} · your decision",
       "decisionInJournal": "in the journal · your decision",
       "talkAwaits": "awaits your answer",

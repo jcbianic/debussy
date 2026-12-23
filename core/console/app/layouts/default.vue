@@ -9,11 +9,13 @@ const { director: who } = useDirectorSpeaker();
 const { extensionNav } = useAppConfig();
 const boardsNav = useBoardNav();
 const planNav = usePlanNav();
+const drawn = ref(false);   // the upkeep is read in the browser, or put in the payload by a page the layout is drawn before: the sidebar names who holds the instance's post once mounted, onto its role that the server drew
+onMounted(() => { drawn.value = true; });
 const operationNav = [useAgentNav(), useLibraryNav(), useObservabilityNav()];
 const sections = computed<NavSection[]>(() => [
   { id: "home", items: [homeEntry(hand.value, tongue.value), ...extensionEntries(extensionNav, about.value?.extensions, tongue.value), planNav.value] },
   { id: "boards", label: t("shell.sidebar.boards"), items: boardsNav.value.items },
-  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: t("instance.steward") }] },
+  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: stewardNamed(drawn.value ? steward.agent.value : null, tongue.value) }] },
 ]);
 
 provide(MENTIONS, useMentions());
@@ -175,14 +177,14 @@ await settledReads();
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
-                 :palette-keys="paletteKeys" :director="directorVoice(who)" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
+                 :palette-keys="paletteKeys" :director="directorVoice(who, tongue)" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools><ClientOnly>
           <template #fallback><div class="topbar__late" /></template>
           <div class="topbar__late">
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :providers="providers ?? []" :quota="quota" :vibe="vibeQuota" :clock="clock" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" :queued="quotaQueued" :relaunching="relaunching" :tried="tried" @open="readAccount()" @logout="leave" @pace="pace" @relaunch="relaunch(quotaQueued)" @settled="dismiss()" />
-          <InstanceStewardPill v-model="steward.draft.value" v-model:files="steward.files.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
+          <InstanceStewardPill v-model="steward.draft.value" v-model:files="steward.files.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :agent="steward.agent.value" :busy="steward.starting.value"
                               :failure="steward.startFailure.value" :clock="clock" @start="steward.start" />
           <InstanceDraftPill v-model:open="instanceDraft.open.value" :draft="instanceDraft.draft.value ?? null" :state="instanceDraft.state.value" :force="instanceDraft.force.value" :publishing="instanceDraft.publishing.value" :failure="instanceDraft.failure.value || restartFailure"
                              @publish="instanceDraft.publish" @restart="restartInstance" />

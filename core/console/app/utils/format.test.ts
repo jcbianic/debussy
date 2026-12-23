@@ -1,12 +1,30 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, dayLabel, dayOf, dayTime, duration, hour, lasting, localZone, shortId, shortPath, shortTime, tokens, usd, zoneOr } from "./format.ts";
+import { ago, dayLabel, dayOf, dayTime, duration, hour, lasting, localZone, shortId, shortPath, shortTime, tokens, usd, zoneOr, elapsed } from "./format.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const english = tongueOf("en");
 
-test("usd prints two decimals", () => assert.equal(usd(0.034), "$0.03"));
+test("usd is written as each language writes it, two decimals and the thousands apart", () => {
+  assert.deepEqual([0.034, 1234.5, 1234567, -2.5, -0.001].map((n) => usd(n, english)), ["$0.03", "$1,234.50", "$1,234,567.00", "-$2.50", "$0.00"]);
+  assert.deepEqual([0.034, 1234.5, -2.5].map((n) => usd(n, FR_TONGUE)), ["0,03\u00a0$US", "1\u202f234,50\u00a0$US", "-2,50\u00a0$US"]);
+});
+
+test("shortTime says the hour alone the day it is read, and never 14/12 in English", () => {
+  const at = "2026-12-14T08:55:00Z";
+  assert.deepEqual([shortTime(at, "UTC", FR_TONGUE), shortTime(at, "UTC", english)], ["14/12 08:55", "Dec 14, 08:55"]);
+  const day = (iso: string) => shortTime(at, "Europe/Paris", english, Date.parse(iso));
+  assert.equal(day("2026-12-14T20:00:00Z"), "09:55");
+  assert.equal(day("2026-12-14T23:30:00Z"), "Dec 14, 09:55");   // already the 15th for the reader
+});
+
+test("elapsed says a span to the minute, as every duration", () => {
+  const now = Date.parse("2026-11-09T12:00:00Z");
+  assert.equal(elapsed("2026-11-09T03:29:00Z", null, now, FR_TONGUE), "8 h 31 min");
+  assert.equal(elapsed("2026-11-09T03:29:00Z", "2026-11-09T03:29:10Z", now, FR_TONGUE), "1 min");
+  assert.equal(elapsed("x", null, now, FR_TONGUE), "—");
+});
 
 test("shortId keeps the first eight characters", () => {
   assert.equal(shortId("81b7ec4a-8b54-45e2-bd11-b6e005bd53a5"), "81b7ec4a");
@@ -14,17 +32,17 @@ test("shortId keeps the first eight characters", () => {
 });
 
 test("shortTime reads the ledger's stamp in the zone it is given", () => {
-  assert.equal(shortTime("2026-11-08T15:00:04Z", "UTC"), "08/11 15:00");
-  assert.equal(shortTime("2026-11-08T15:00:04Z", "Asia/Tokyo"), "09/11 00:00");
-  assert.equal(shortTime(null, "UTC"), "—");
-  assert.equal(shortTime("n'importe quoi", "UTC"), "—");
+  assert.equal(shortTime("2026-11-08T15:00:04Z", "UTC", FR_TONGUE), "08/11 15:00");
+  assert.equal(shortTime("2026-11-08T15:00:04Z", "Asia/Tokyo", FR_TONGUE), "09/11 00:00");
+  assert.equal(shortTime(null, "UTC", FR_TONGUE), "—");
+  assert.equal(shortTime("n'importe quoi", "UTC", FR_TONGUE), "—");
 });
 
 test("duration says how long between two stamps, or until now when it has not ended", () => {
   const now = Date.parse("2026-11-08T11:55:00Z");
   assert.equal(duration("2026-11-08T09:00:04Z", "2026-11-08T09:00:49Z", now, FR_TONGUE), "45 s");
   assert.equal(duration("2026-11-08T09:00:04Z", "2026-11-08T09:03:40Z", now, FR_TONGUE), "3 min 36 s");
-  assert.equal(duration("2026-11-08T09:00:00Z", "2026-11-08T11:54:00Z", now, FR_TONGUE), "2 h 54");
+  assert.equal(duration("2026-11-08T09:00:00Z", "2026-11-08T11:54:00Z", now, FR_TONGUE), "2 h 54 min");
   assert.equal(duration("2026-11-08T11:42:00Z", null, now, FR_TONGUE), "13 min 00 s");
   assert.equal(duration("n'importe quoi", null, now, FR_TONGUE), "—");
 });
@@ -53,7 +71,7 @@ test("shortPath keeps the last two segments of a long path", () => {
 });
 
 test("a time spent is said short", () => {
-  assert.deepEqual([0, 30, 3060, 14_940, 136_800, 86_400].map((s) => lasting(s, FR_TONGUE)), ["—", "1 min", "51 min", "4 h 09", "1 j 14 h", "1 j"]);
+  assert.deepEqual([0, 30, 3060, 14_940, 136_800, 86_400].map((s) => lasting(s, FR_TONGUE)), ["—", "1 min", "51 min", "4 h 09 min", "1 j 14 h", "1 j"]);
 });
 
 test("a date is read in the language, to the minute, in the zone it is given", () => {
@@ -77,9 +95,9 @@ test("in English, a time is said in English", () => {
   assert.deepEqual(["11:55", "09:10"].map((at) => ago(`2026-11-08T${at}:00Z`, now, english)), ["5 min ago", "2 h ago"]);
   assert.equal(ago("2026-11-05T12:00:00Z", now, english), "3 d ago");
   assert.equal(ago(null, now, english), "—");
-  assert.deepEqual([30, 3060, 14_940, 136_800, 86_400].map((s) => lasting(s, english)), ["1 min", "51 min", "4 h 09", "1 d 14 h", "1 d"]);
+  assert.deepEqual([30, 3060, 14_940, 136_800, 86_400].map((s) => lasting(s, english)), ["1 min", "51 min", "4 h 09 min", "1 d 14 h", "1 d"]);
   assert.equal(duration("2026-11-08T09:00:04Z", "2026-11-08T09:03:40Z", Date.now(), english), "3 min 36 s");
-  assert.equal(duration("2026-11-08T09:00:00Z", "2026-11-08T11:54:00Z", Date.now(), english), "2 h 54");
+  assert.equal(duration("2026-11-08T09:00:00Z", "2026-11-08T11:54:00Z", Date.now(), english), "2 h 54 min");
 });
 
 test("in French, the durations and the relative times are said in French", () => {
@@ -99,8 +117,8 @@ test("an hour is read in the zone it is given: winter and summer time", () => {
 });
 
 test("shortTime and dayTime follow the zone", () => {
-  assert.equal(shortTime("2026-11-08T15:00:04Z", PARIS), "08/11 16:00");
-  assert.equal(shortTime("2026-11-08T23:30:00Z", PARIS), "09/11 00:30");
+  assert.equal(shortTime("2026-11-08T15:00:04Z", PARIS, FR_TONGUE), "08/11 16:00");
+  assert.equal(shortTime("2026-11-08T23:30:00Z", PARIS, FR_TONGUE), "09/11 00:30");
   assert.equal(dayTime("2026-11-09T13:05:00Z", "UTC", FR_TONGUE), "9 nov., 13:05");
   assert.equal(dayTime("2026-11-09T13:05:00Z", PARIS, FR_TONGUE), "9 nov., 14:05");
   assert.equal(dayTime("2026-07-01T09:05:00Z", PARIS, FR_TONGUE), "1 juil., 11:05");

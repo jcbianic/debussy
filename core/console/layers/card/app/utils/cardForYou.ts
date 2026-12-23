@@ -41,7 +41,7 @@ function waits(d: CardWaitsOn, news: CardNews): Wait[] {
   return now;
 }
 
-/** A card loaded directly keeps the tab the server drew, so it knows nothing: what is unread goes into « À toi » and the tab does not move under the Director's eyes. */
+/** A card loaded directly keeps the tab the server drew, so it knows nothing: what is unread goes into « À vous » and the tab does not move under the Director's eyes. */
 export const cardOpeningNews = (direct: boolean, seen: { opened: boolean; arrived: readonly string[] }): CardNews => (direct ? { talk: false, pieces: [] } : { talk: seen.opened, pieces: seen.arrived });
 
 export function cardOpening(d: CardWaitsOn, news: CardNews): string {

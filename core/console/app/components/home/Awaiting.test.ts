@@ -75,7 +75,7 @@ test("the closed quota's line counts the cards in line, says when they resume an
   const line = find("[data-test=home-attention-quota]")!;
   assert.equal(line.tagName, "DIV", "a button cannot live inside a link");
   assert.match(line.textContent!, /Quota atteint \(7 jours\) : 3 cartes en file/);
-  assert.match(line.textContent!, /Rien ne démarre ; tout repart seul à \d{2}:\d{2} \(dans 1 h 3\d\)\./);
+  assert.match(line.textContent!, /Rien ne démarre ; tout repart seul à \d{2}:\d{2} \(dans 1 h 3\d min\)\./);
   assert.equal(find("[data-test=home-quota-see]")!.getAttribute("href"), "/observability/quota");
   (find("[data-test=home-quota-relaunch]") as HTMLButtonElement).click();
   assert.equal(emitted.relaunch?.length, 1);
@@ -120,7 +120,7 @@ test("a reply typed in a question is relayed with its card", async () => {
   assert.deepEqual(emitted.reply, [[1, { kind: "answer", to: 4, text: "Oui." }]]);
 });
 
-test("« Tes réponses » lists each answer given with its receipt; « Non reçue » appears with the clock, and « Lui redire » emits", async () => {
+test("« Vos réponses » lists each answer given with its receipt; « Non reçue » appears with the clock, and « Lui redire » emits", async () => {
   const answered = [given(9), given(10, { step: "resumed", lost_at: "", until: "2026-11-17T12:05:00Z", said: "Je relance." })];
   const { find, findAll, emitted, set } = await mount(Awaiting, props({ groups: [], answered, now: NOW - 60_000 }));
   assert.equal(findAll("[data-test=home-answers] [data-test=receipt]").length, 2);
@@ -131,7 +131,7 @@ test("« Tes réponses » lists each answer given with its receipt; « Non reçu
   assert.deepEqual(emitted.retell, [[9, 7]]);
 });
 
-test("an answer resumed past its `until` leaves « Tes réponses »", async () => {
+test("an answer resumed past its `until` leaves « Vos réponses »", async () => {
   const { find } = await mount(Awaiting, props({ groups: [], answered: [given(10, { step: "resumed", lost_at: "", until: "2026-11-17T11:59:00Z" })] }));
   assert.equal(find("[data-test=home-answers]"), null);
 });

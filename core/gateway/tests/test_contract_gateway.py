@@ -272,7 +272,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("PUT", "/account/pace", {"mode": "x", "kind": "y"}, 422, {"code": "PACING"}),
     ("GET", "/account/quota/history", None, 200, {"period": "24h", "series": []}),
     ("GET", "/director", None, 200, {"director": True, "asks": "login"}),
-    ("GET", "/director/persona", None, 200, {"name": "Directeur", "has_avatar": False}),
+    ("GET", "/director/persona", None, 200, {"key": "director", "name": "", "has_avatar": False}),
     ("GET", "/director/avatar", None, 404, {"code": "AVATAR"}),
     ("PUT", "/director/avatar", None, 409, {"code": "NO_DIRECTORS"}),
     ("DELETE", "/director/avatar", None, 409, {"code": "NO_DIRECTORS"}),

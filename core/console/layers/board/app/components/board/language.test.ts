@@ -88,6 +88,6 @@ test("what waits on a board is grouped in English, the rank and the date as the 
   await inLanguage("en", async () => {
     const fold = boardWaitingFold({ paused: false, cards: [{ card: 7, title: "Une carte", reason: "capacity", rank: 2, since: "2026-11-10T10:00:00Z", late: false }] } as never, false, tongueOf("en"));
     const { find } = await mount(Line, { board: "flux", fold, clock: () => Date.parse("2026-11-10T13:05:00Z") });
-    assert.match(text(find, "[data-test=board-line]"), /Held by the machine · 1\s*Board full\s*no\. 2\s*Une carte\s*for 3 h 05/);
+    assert.match(text(find, "[data-test=board-line]"), /Held by the machine · 1\s*Board full\s*no\. 2\s*Une carte\s*for 3 h 05 min/);
   });
 });

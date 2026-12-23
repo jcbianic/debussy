@@ -815,7 +815,7 @@ class Boards:
         if a is None or birth is None:
             raise not_found("STEWARD", f"le board {b.id} n'a pas de steward vivant {name!r}")
         if a.working:
-            raise refused("WORKING", f"{name} travaille : arrête d'abord son run")
+            raise refused("WORKING", f"{name} travaille : arrêtez d'abord son run")
         return self._relieve(b.id, a, birth, text, caller, why=why)
 
     def _relieved(self) -> builtins.list[str]:
@@ -1532,7 +1532,7 @@ class Boards:
             if any(x.working or (x.current and x.current.pending) for x in talks) or any(
                 s.live or s.pending for o in given for s in o.sessions
             ):  # all asked before any is archived: nothing brings one back
-                raise refused("WORKING", f"une conversation du lot {there.name!r} travaille : arrête d'abord son run")
+                raise refused("WORKING", f"une conversation du lot {there.name!r} travaille : arrêtez d'abord son run")
             for x in talks:
                 self._agents.archive(x.key, caller, "lot retiré")
         except BaseException:
@@ -2054,12 +2054,12 @@ class Boards:
         return self._journals.write(Entry(f"board:{board}", self._clock(), caller, kind, text, data=data or {}))
 
     def _actors(self, lines: builtins.list[Entry]) -> dict[str, str]:
-        """The names of the sessions that signed these lines of the journal, which it shows by their names."""
-        return self._agents.names(x.actor.ref for x in lines if x.actor.kind == "session")
+        """The names of those who signed these lines of the journal, which it shows by their names."""
+        return self._agents.names(party_key(x.actor) for x in lines)
 
     def _names(self, *boards: BoardEntry) -> dict[str, str]:
-        """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""
-        return self._agents.names(b.requester.ref for b in boards if b.requester.kind == "session")
+        """The names of those who asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""
+        return self._agents.names(party_key(b.requester) for b in boards)
 
     def _drafted(self) -> BoardFiles:
         """The files a verb writes (and the Director's editor reads): the draft's. The pass reads the root's `_folder()`: what runs is what was

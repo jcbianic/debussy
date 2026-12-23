@@ -31,7 +31,7 @@ POST /director/logins/{login}/invite {name}
 POST /director/logins/{login}/revoke
                        the logins as GET gives them, the login revoked: its badges are refused at the next request. From the hub's machine
                        alone (else 409 NOT_AT_HUB); the last active login is refused (409 LAST_LOGIN: it is reset instead), an unknown one 404
-GET  /director/persona {name, has_avatar}: how the badge's Director is shown in a conversation: their name, else « Directeur », and
+GET  /director/persona {key, name, has_avatar}: the badge's Director in a conversation: their key, their name (empty: anonymous) and
                        whether they have an image
 GET  /director/avatar  their image (404 while there is none); PUT: the image as the body, its content type given (PNG, JPEG or
                        WebP, 512 KB at most: 422 otherwise); DELETE: removed. Behind the door, as every route but the four above
@@ -62,6 +62,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from debussy.kernel.caller import DIRECTOR, Caller, director
+from debussy.kernel.caller import director as named
+from debussy.kernel.caller import key as key_of
 from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, not_found
 from debussy.kernel.errors import refused as refusal
@@ -83,7 +85,6 @@ SCRYPTS = 2  # password checks at once, at most: each takes 32 MiB
 UNAUTHENTICATED = "la passerelle ne répond qu'au Directeur"
 WRONG_KEY = "cette clé n'est pas celle du Directeur"
 WRONG_LOGIN = "login ou mot de passe incorrect"
-ANONYMOUS = "Directeur"
 
 
 class Director(BaseModel):
@@ -98,6 +99,7 @@ IMAGE_BODY = {"requestBody": {"required": True, "content": {"image/*": {"schema"
 
 
 class Persona(View):
+    key: str
     name: str
     has_avatar: bool
 
@@ -298,7 +300,9 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
     def persona(request: Request) -> Persona:
         login = _who(request, directors) if directors else None
         shown = next((x for x in directors.logins() if x.login == login), None) if directors and login else None
-        return Persona(name=shown.name if shown else ANONYMOUS, has_avatar=bool(shown and shown.has_avatar))
+        return Persona(
+            key=key_of(named(login) if login else DIRECTOR), name=shown.name if shown else "", has_avatar=bool(shown and shown.has_avatar)
+        )
 
     @r.get("/director/avatar", response_class=Response, responses={200: {"content": {"image/*": {}}}})
     def avatar(request: Request) -> Response:

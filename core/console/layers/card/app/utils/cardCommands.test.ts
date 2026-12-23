@@ -75,7 +75,7 @@ test("`[` and `]` are commands of the page, given only with an act", () => {
   assert.deepEqual(seen, [-1, 1]);
 });
 
-test("`n` is a command of the page, to the next « À toi » entry, given only with an act", () => {
+test("`n` is a command of the page, to the next « À vous » entry, given only with an act", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.forYou.next")?.keys, ["n"]);
   assert.equal(cardActs()["card.forYou.next"], undefined);
   let n = 0;

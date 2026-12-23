@@ -30,23 +30,23 @@ test("a state with no entry is « — » in every figure, its row and its label 
 });
 
 test("durations have two units at most", () => {
-  assert.equal(row().median, "1 h 20");
+  assert.equal(row().median, "1 h 20 min");
   assert.equal(row({ net_p90_s: 183_600 }).p90.text, "2 j 3 h");
 });
 
 test("the gap to the 30 days before is signed, says « était » and a word for the screen reader", () => {
   const d = row().delta!;
-  assert.equal(d.text, "−1 h 45 (était 3 h 05)");
-  assert.match(d.label, /en baisse de 1 h 45, était 3 h 05/);
+  assert.equal(d.text, "−1 h 45 min (était 3 h 05 min)");
+  assert.match(d.label, /en baisse de 1 h 45 min, était 3 h 05 min/);
   const up = row({ net_median_before_s: 3600, net_change_s: 1200, change: "up" }).delta!;
-  assert.equal(up.text, "+20 min (était 1 h 00)");
+  assert.equal(up.text, "+20 min (était 1 h)");
   assert.match(up.label, /en hausse de 20 min/);
 });
 
 test("the brick's `same` reads « ±0 », whatever the figures", () => {
   const d = row({ net_median_before_s: 4790, net_change_s: 10, change: "same" }).delta!;
-  assert.equal(d.text, "±0 (était 1 h 20)");
-  assert.match(d.label, /stable, était 1 h 20/);
+  assert.equal(d.text, "±0 (était 1 h 19 min)");
+  assert.match(d.label, /stable, était 1 h 19 min/);
 });
 
 test("the gap carries no tone: a drop is read, never alarmed", () => {
@@ -62,7 +62,7 @@ test("no median of the 30 days before: the gap is « — »", () => {
 test("the p90 is flagged over as the brick says, never by comparing it to the target", () => {
   assert.equal(row().p90.over, false);
   assert.equal(row({ target_s: 5000, over: 2, p90_over: true }).p90.over, true);
-  assert.match(row({ target_s: 5000, over: 2, p90_over: true }).p90.title, /p90 au-dessus de la cible \(1 h 23\)/);
+  assert.match(row({ target_s: 5000, over: 2, p90_over: true }).p90.title, /p90 au-dessus de la cible \(1 h 23 min\)/);
 });
 
 test("contradiction: the brick says p90_over false for a p90 above the target, nothing is marked", () => {
@@ -79,13 +79,13 @@ test("the Director's wait is a percentage, titled with the raw median", () => {
 
 test("without a target one cell says so; with one, the target and « over / entries », warning from 1", () => {
   assert.equal(row().target, null);
-  assert.deepEqual(row({ target_s: 3600, over: 4 }).target, { text: "1 h 00", over: "4 / 12", warn: true, title: "4 entrée(s) sur 12 au-dessus de 1 h 00" });
+  assert.deepEqual(row({ target_s: 3600, over: 4 }).target, { text: "1 h", over: "4 / 12", warn: true, title: "Entrées au-dessus de 1 h : 4 sur 12" });
   assert.equal(row({ target_s: 3600, over: 0 }).target!.warn, false);
 });
 
 test("a state with a target and no entry shows « — » beside the target", () => {
   const t = row({ entries: 0, returns: 0, net_median_s: null, net_p90_s: null, net_median_before_s: null, raw_median_s: null, wait_share: null, target_s: 3600, over: null }).target!;
-  assert.equal(t.text, "1 h 00");
+  assert.equal(t.text, "1 h");
   assert.equal(t.over, "—");
   assert.equal(t.warn, false);
 });

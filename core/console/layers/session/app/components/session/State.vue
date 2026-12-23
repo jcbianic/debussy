@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Capacity, StatusFilter, Summary } from "../../utils/sessions";
+const { usd } = useFormat();
 
 const props = defineProps<{ summary: Summary; capacity: Capacity; status: StatusFilter }>();
 const emit = defineEmits<{ filter: [status: StatusFilter] }>();

@@ -9,6 +9,7 @@ const types = [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le
 const steps = [{ state: "build", label: "Construction", demandable: ["shots", "proto"] }, { state: "validation", label: "À valider", demandable: ["proto", "plan"] }];
 const unfold = async (find: (s: string) => Element | null) => { (find("[data-test=ask-toggle]") as HTMLButtonElement).click(); await nextTick(); };
 const buttons = (find: (s: string) => Element | null, type: string) => [...find(`[data-test=ask-${type}]`)!.querySelectorAll("button")] as HTMLButtonElement[];
+const require = (find: (s: string) => Element | null, type: string) => find(`[data-test=ask-${type}] input`) as HTMLInputElement;
 const offered = (findAll: (s: string) => Element[]) => findAll("[data-test^=ask-]:not([data-test=ask]):not([data-test=ask-step]):not([data-test=ask-toggle]):not([data-test=ask-summary])").map((e) => e.getAttribute("data-test"));
 
 test("it is folded by default, a line saying what is asked", async () => {
@@ -42,19 +43,20 @@ test("unfolded, each type the step makes demandable is a chip that says its stat
   assert.equal(find("[data-test=ask-shots]")!.getAttribute("data-how"), "");
   assert.equal(find("[data-test=ask-proto]")!.getAttribute("data-how"), "optional");
   assert.equal(buttons(find, "shots")[0]!.textContent, "Les captures");
+  assert.equal(find("[data-test=ask-shots] label")!.textContent, "Exiger", "a labelled box, not a padlock alone (UX 116)");
 });
 
-test("the chip toggles none and optional; the padlock toggles required; the others are kept", async () => {
+test("the chip toggles none and optional; the box « Exiger » toggles required; the others are kept", async () => {
   const forms: unknown[] = [];
   const { find, set } = await mount(Ask, { types, steps, form: { to: "build", picks: { proto: "optional" } }, "onUpdate:form": (f: unknown) => forms.push(f) });
   await unfold(find);
   buttons(find, "shots")[0]!.click();
   assert.deepEqual(forms.at(-1), { to: "build", picks: { proto: "optional", shots: "optional" } });
-  buttons(find, "shots")[1]!.click();
+  require(find, "shots").click();
   assert.deepEqual(forms.at(-1), { to: "build", picks: { proto: "optional", shots: "required" } });
   await set({ form: { to: "build", picks: { proto: "optional", shots: "required" } } });
-  assert.equal(buttons(find, "shots")[1]!.getAttribute("aria-pressed"), "true");
-  buttons(find, "shots")[1]!.click();
+  assert.equal(require(find, "shots").checked, true);
+  require(find, "shots").click();
   assert.deepEqual(forms.at(-1), { to: "build", picks: { proto: "optional", shots: "optional" } });
   buttons(find, "shots")[0]!.click();
   assert.deepEqual(forms.at(-1), { to: "build", picks: { proto: "optional", shots: "" } });
@@ -104,12 +106,12 @@ test("flat: no fold, no summary, no step choice; the chips are there at once and
   assert.deepEqual(forms.at(-1), { to: "build", picks: {} });
 });
 
-test("flat: the help says the padlock requires it before the step, in the reader's language", async () => {
+test("flat: the help says what is required before the step, in the reader's language", async () => {
   const { find } = await mount(Ask, { types, steps, flat: true, form: { to: "build", picks: {} } });
-  assert.equal(find("[data-test=ask-help]")!.textContent, "facultatif ; le cadenas l'exige avant « Construction »");
+  assert.equal(find("[data-test=ask-help]")!.textContent, "Facultatif, sauf ce que vous exigez avant « Construction »");
   await inLanguage("en", async () => {
     const en = await mount(Ask, { types, steps, flat: true, form: { to: "build", picks: {} } });
-    assert.equal(en.find("[data-test=ask-help]")!.textContent, "optional; the padlock requires it before “Construction”");
+    assert.equal(en.find("[data-test=ask-help]")!.textContent, "Optional, except what you require before “Construction”");
   });
 });
 
@@ -121,12 +123,12 @@ test("flat: the chips form a group named by the label and described by the help"
   assert.ok(find("[data-test=ask-label]")!.id);
 });
 
-test("flat: the chip and the padlock do what they do folded", async () => {
+test("flat: the chip and the box do what they do folded", async () => {
   const forms: unknown[] = [];
   const { find } = await mount(Ask, { types, steps, flat: true, form: { to: "build", picks: {} }, "onUpdate:form": (f: unknown) => forms.push(f) });
   buttons(find, "shots")[0]!.click();
   assert.deepEqual(forms.at(-1), { to: "build", picks: { shots: "optional" } });
-  buttons(find, "shots")[1]!.click();
+  require(find, "shots").click();
   assert.deepEqual(forms.at(-1), { to: "build", picks: { shots: "required" } });
 });
 

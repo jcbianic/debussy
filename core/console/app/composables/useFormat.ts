@@ -16,10 +16,12 @@ export function useFormat() {
   return {
     zone,
     hour: (iso: string | null | undefined) => hour(iso, zone.value),
-    shortTime: (iso: string | null | undefined) => shortTime(iso, zone.value),
+    shortTime: (iso: string | null | undefined, now?: number) => shortTime(iso, zone.value, tongue.value, now),
     dayTime: (at: string | number) => dayTime(at, zone.value, tongue.value),
     duration: (start: string, end: string | null, now: number) => duration(start, end, now, tongue.value),
     lasting: (seconds: number) => lasting(seconds, tongue.value),
+    elapsed: (start: string, end: string | null, now: number) => elapsed(start, end, now, tongue.value),
+    usd: (n: number) => usd(n, tongue.value),
     ago: (iso: string | null | undefined, now: number) => ago(iso, now, tongue.value),
   };
 }

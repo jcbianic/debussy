@@ -23,7 +23,7 @@ test("523:C2 a stage says its name and duration on its first line, its sub-state
   const course = COURSE.map((g) => (g.stage === "build" ? { ...g, seconds: 25_500, steps: [step("plan", "visited"), step("implement", "visited", "impl.", again), step("review", "visited")] } : g.result ? { ...g, seconds: 600 } : g)) as unknown as CardDetail["course"];
   const { find } = await mount(Course, PROPS({ course }));
   const build = find("[data-test=card-stage-build]")!;
-  assert.equal(text(build.querySelector(".card-stage__first")), "Construction 7 h 05");
+  assert.equal(text(build.querySelector(".card-stage__first")), "Construction 7 h 05 min");
   assert.match(text(build.querySelector(".card-stage__second")), /^passée · impl\. ×2/);
   assert.equal(text(build.querySelector(".card-stage__again")), "impl. ×2");
   assert.equal(text(build.querySelector(".sr-only")), "impl. visitée 2 fois", "said in words for a reader");
@@ -34,11 +34,11 @@ test("523:C2 a stage says its name and duration on its first line, its sub-state
   assert.equal(find("[data-test=card-stage-framing] .card-stage__again"), null);
 });
 
-test("523:C3 a decision: tinted and « attend ta décision » when awaited, a tick and its option once taken, dotted and « à venir » to come", async () => {
+test("523:C3 a decision: tinted and « attend votre décision » when awaited, a tick and its option once taken, dotted and « à venir » to come", async () => {
   const { find } = await mount(Course, PROPS());
   const row = (id: string) => find(`[data-test=card-frieze-${id}]`)!;
   assert.equal(row("validation").getAttribute("data-status"), "awaited");
-  assert.match(row("validation").textContent!, /attend ta décision/);
+  assert.match(row("validation").textContent!, /attend votre décision/);
   assert.equal(row("framing").getAttribute("data-status"), "taken");
   assert.match(row("framing").textContent!, /Verdict de cadrage.*Go/);
   assert.ok(row("framing").querySelector("[data-test=card-frieze-tick]"), "a tick");
@@ -85,7 +85,7 @@ const asked = (type: string, required = false) => ({ type, type_label: type, sta
 test("536:T3 the rail draws under each stage its pieces, then its tray; the stages are pressed buttons, not tabs", async () => {
   const { find, findAll } = await mount(Course, WISHES(), { head: () => "HEAD" });
   const nav = find("[data-test=card-course]")!;
-  assert.equal(nav.children[1]!.textContent, "HEAD", "« À toi » follows « Échange »");
+  assert.equal(nav.children[1]!.textContent, "HEAD", "« À vous » follows « Échange »");
   assert.deepEqual(findAll("[data-test=card-course] [data-row]").map((li) => li.getAttribute("data-row")), ["stage:framing", "line:questions", "line:framing", "line:plan", "tray:framing", "decision:framing", "stage:build", "stage:validation", "line:demo", "line:pr", "decision:validation"]);
   assert.equal(nav.querySelectorAll("[role=tab], [role=tablist]").length, 0, "nothing is a tab: a line holds buttons");
   assert.deepEqual(findAll("[data-stage]").map((b) => [b.tagName, b.getAttribute("aria-pressed")]), [["BUTTON", "true"], ["BUTTON", "false"], ["BUTTON", "false"]], "the stage chosen is pressed");
@@ -202,21 +202,21 @@ test("523:C4 a stage's accessible name says its status, its time and its states 
   const again = { visits: [{ entered: "a", left: "b" }, { entered: "c", left: "d" }] };
   const course = COURSE.map((g) => (g.stage === "build" ? { ...g, seconds: 25_500, steps: [step("plan", "visited"), step("implement", "visited", "impl.", again)] } : g)) as unknown as CardDetail["course"];
   const { find } = await mount(Course, { ...PROPS({ course }), stage: "build" });
-  assert.equal(stageButton(find, "build").getAttribute("aria-label"), "Construction, passée, 7 h 05, impl. visitée 2 fois");
+  assert.equal(stageButton(find, "build").getAttribute("aria-label"), "Construction, passée, 7 h 05 min, impl. visitée 2 fois");
   assert.equal(stageButton(find, "framing").getAttribute("aria-label"), "Cadrage, passée");
 });
 
 test("544:C1 the tag of a piece the Gate waits on says why, in the words of the Director", async () => {
   const held = (type: string, kind: string, count: number) => [{ id: "validation", label: "V", on: [], options: [], reasons: [{ kind, who: "handler", what: "", type, label: "", count, line: 0 }] }];
-  for (const [kind, count, say] of [["missing", 0, "manquante"], ["stale", 0, "déposée avant tes réponses"], ["stale", 3, "déposée avant tes retours"]] as const) {
+  for (const [kind, count, say] of [["missing", 0, "manquante"], ["stale", 0, "déposée avant vos réponses"], ["stale", 3, "déposée avant vos retours"]] as const) {
     const { find } = await mount(Course, PROPS({ held: held("framing", kind, count) }));
     assert.equal(find("[data-test=card-line-framing] .card-line__tag")!.textContent!.trim(), say);
   }
 });
 
-test("630 « Échange » leads the rail, above « À toi », with the handler's session; it says the talk tab and lights up on it", async () => {
+test("630 « Échange » leads the rail, above « À vous », with the handler's session; it says the talk tab and lights up on it", async () => {
   const handler = { id: "s1", name: "card-42", status: "idle" };
-  const { find, emitted, set } = await mount(Course, { ...PROPS({ handler }), tab: "demo" }, { head: () => "À toi" });
+  const { find, emitted, set } = await mount(Course, { ...PROPS({ handler }), tab: "demo" }, { head: () => "À vous" });
   const talk = find("[data-test=card-rail-talk]") as HTMLButtonElement;
   assert.ok(find("[data-test=card-course]")!.firstElementChild!.contains(talk), "first line of the rail");
   assert.equal(text(talk), "Échange");

@@ -24,11 +24,11 @@ function watching(t: TestContext) {
 
 const placed = {
   held: [],
-  card: { tuning: null, pull: "", pull_url: "", id: 12, title: "Le tableau des sessions", state: "todo", state_at: "", board: "flux", board_name: "Flux", learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", requester: "director", director: "", requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
-  activity: { word: "failed", late: false, stalled: false, handler: "s-1", handler_name: "A", since: "2026-11-09T09:00:00Z", active: 0, cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [] },
-  awaited: [], waiting: [], answered: [], outcome: "", out: 0, follows: [], blockers: [], unblocks: [], arrived: 0, title_provisional: false,
+  card: { tuning: null, pull: "", pull_url: "", id: 12, title: "Le tableau des sessions", state: "todo", state_at: "", board: "flux", board_name: "Flux", learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", requester: "director", director: "", director_name: "", state_label: "", type_label: "", requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
+  activity: { word: "failed", late: false, stalled: false, handler: "s-1", handler_name: "A", since: "2026-11-09T09:00:00Z", active: 0, cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: [], waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [] },
+  awaited: [], waiting: [], answered: [], outcome: "", out: 0, follows: [], blockers: [], unblocks: [], arrived: 0, title_provisional: false, for_reader: true,
 } as unknown as PlacedCard;
-const props = (rank: number, o: Record<string, unknown> = {}) => ({ placed, to: "/cards/12", folded: false, rank, state: "À faire", clock: () => Date.parse("2026-11-09T10:00:00Z"), busy: false, cardHandlerTo: "/s/1", ...o });
+const props = (rank: number, o: Record<string, unknown> = {}) => ({ placed, to: "/cards/12", folded: false, rank, state: "À faire", clock: () => Date.parse("2026-11-09T10:00:00Z"), busy: false, sessionTo: (id: string) => `/s/${id}`, ...o });
 const whole = (m: Awaited<ReturnType<typeof mount>>) => !!m.find(".cardtile__foot");
 
 test("the first tiles of a list are whole at once, and wait for nothing", async (t) => {

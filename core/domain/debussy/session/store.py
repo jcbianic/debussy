@@ -628,7 +628,7 @@ class SessionStore:
             " r.result, r.missing, r.status, r.rate_limits, r.ended_at,"
             " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
             " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
-            " h.sender_kind, h.sender_ref, s.hold_code, s.hold_why, s.hold_at, r.started_at"
+            " h.sender_kind, h.sender_ref, s.hold_code, s.hold_why, s.hold_at, r.started_at, s.title"
             " FROM sessions s LEFT JOIN runs r ON r.session_id = s.id AND r.n = (SELECT MAX(x.n) FROM runs x WHERE x.session_id = s.id)"
             " LEFT JOIN messages h ON h.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered')"
             " WHERE s.id IN (SELECT value FROM json_each(?))",
@@ -659,6 +659,7 @@ class SessionStore:
                 held_at=r[20],
                 run_started_at=r[21] or "",
                 run_ended_at=r[13],
+                title=r[22],
             )
             for r in rows
         ]

@@ -8,7 +8,7 @@ export type TreeMessage = Schemas["TreeMessage"];
 export type TreeLink = Schemas["TreeLink"];
 export type Tree = Schemas["Tree"];
 
-const nodeCost = (s: TreeNode, { t }: Tongue): string => (s.tree_cost_usd > s.cost_usd ? t("session.tree.subTree", { cost: usd(s.cost_usd), tree: usd(s.tree_cost_usd) }) : usd(s.cost_usd));
+const nodeCost = (s: TreeNode, tongue: Tongue, { t } = tongue): string => (s.tree_cost_usd > s.cost_usd ? t("session.tree.subTree", { cost: usd(s.cost_usd, tongue), tree: usd(s.tree_cost_usd, tongue) }) : usd(s.cost_usd, tongue));
 
 const partyHue = (p: Party | undefined, hues: Map<string, string>): string => (p?.id === DIRECTOR ? "director" : hues.get(p?.role ?? "") ?? roleHue(p?.role ?? ""));
 

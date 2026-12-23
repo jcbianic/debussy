@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
-import { readFileSync } from "node:fs";
 import { homeBand, homeBoardLines, homeGesture, homeThreadGesture, homeCanClose, homeCardThreads, homeGroups, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreads, THREAD_TYPES, type HomeScope } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -136,9 +135,9 @@ test("the four counters are the hand, what runs, what waits and what failed, eac
 
 test("calm turns the hand into a tick that says nothing awaits, in the ok tone and with no zero mark", () => {
   const [hand] = band({ calm: true }).counts;
-  assert.deepEqual([hand!.tone, hand!.zero, hand!.said], ["ok", false, "Rien ne t'attend"]);
+  assert.deepEqual([hand!.tone, hand!.zero, hand!.said], ["ok", false, "Rien ne vous attend"]);
   assert.equal(band({ calm: true }).calm, true);
-  assert.equal(band({ hand: 1 }).counts[0]!.said, "À toi");
+  assert.equal(band({ hand: 1 }).counts[0]!.said, "À vous");
 });
 
 test("while the reads are not done the counters have no figure, never a zero", () => {
@@ -173,12 +172,6 @@ test("in English, the band speaks English", () => {
   const b = homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: true, quota: null }, tongueOf("en"));
   assert.equal(b.counts[0]!.said, "Nothing awaits you");
   assert.equal(b.quota.said, "cannot be read");
-});
-
-test("the Home says « tu » everywhere: no « vous », « votre » or « vos » in its French", () => {
-  const fr = JSON.parse(readFileSync(new URL("../../i18n/locales/fr.json", import.meta.url), "utf8")) as { shell: { home: unknown } };
-  const said = JSON.stringify(fr.shell.home);
-  assert.doesNotMatch(said, /\b(vous|votre|vos)\b/i);
 });
 
 const TNOW = Date.parse("2026-11-27T12:00:00Z");
@@ -407,7 +400,7 @@ test("631:C1 off the boards takes its place among the groups that await by its l
   assert.deepEqual(groupsOf([wait(1, "debussy", "2026-11-26T10:00:00Z")], threads).map((g) => [g.key, g.oldest]), [["off", 3000], ["board:debussy", 1560]]);
 });
 
-test("631:C2 the cards that await are rows of their board under « Tout » and « À toi » only", () => {
+test("631:C2 the cards that await are rows of their board under « Tout » and « À vous » only", () => {
   const cards = [wait(1, "debussy", "2026-11-26T10:00:00Z", { word: "asks" })];
   for (const scope of ["", "hand"] as const) assert.deepEqual(groupsOf(cards, homeThreads([], HNOW), scope).map((g) => g.rows.map((r) => [r.key, r.type, r.state, r.card, r.board])), [[["card:1", "card", "director", 1, "debussy"]]], scope);
   for (const scope of ["agent", "queued", "failed", "closed"] as const) assert.deepEqual(groupsOf(cards, homeThreads([], HNOW), scope), [], scope);
@@ -431,7 +424,7 @@ test("563:C4 a group keeps the order given and counts its longest wait, the grou
   assert.equal(groups[1]!.rows[0]!.late, true);
 });
 
-test("563:C4 under « Tout » and « À toi » a recent answer stays before an older verdict, the conversations of the board placed by their wait without moving a card", () => {
+test("563:C4 under « Tout » and « À vous » a recent answer stays before an older verdict, the conversations of the board placed by their wait without moving a card", () => {
   const cards = [wait(1, "debussy", "2026-11-27T11:00:00Z", { word: "asks" }), wait(2, "debussy", "2026-11-27T02:00:00Z"), wait(3, "site", "2026-11-27T11:30:00Z")];
   const threads = homeThreads([conv("older", "steward", "director", 300, { board: "debussy" }), conv("newer", "steward", "director", 10, { board: "debussy" })], HNOW);
   for (const scope of ["", "hand"] as const) {

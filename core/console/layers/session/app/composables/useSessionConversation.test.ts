@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ref } from "vue";
 import { directorVoice } from "../../../../app/utils/persona.ts";
 import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
 import { useSessionConversation } from "./useSessionConversation.ts";
 
 startEach(import.meta.url);
@@ -117,7 +118,7 @@ test("the Director is drawn with their name and image in the chat", async () => 
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   const { result, unmount } = await open();
   assert.deepEqual(result.chat.value?.who?.director, director);
-  assert.equal(directorVoice(result.chat.value?.who?.director).face, "/api/director/avatar");
+  assert.equal(directorVoice(result.chat.value?.who?.director, tongueOf("fr")).face, "/api/director/avatar");
   await unmount();
 });
 

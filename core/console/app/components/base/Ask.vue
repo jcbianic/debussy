@@ -42,9 +42,7 @@ function aim(e: Event) { form.value = { ...form.value, to: (e.target as HTMLSele
       <div class="ask__chips" :role="flat ? 'group' : undefined" :aria-labelledby="flat ? `${id}-label` : undefined" :aria-describedby="flat ? `${id}-help` : undefined">
         <div v-for="kind in offered" :key="kind.id" class="ask__chip" :data-how="how(kind.id)" role="group" :aria-label="kind.label" :data-test="`ask-${kind.id}`">
           <button type="button" class="ask__pick" :aria-pressed="how(kind.id) !== ''" :title="how(kind.id) ? t('shell.ask.remove') : t('shell.ask.askOptional')" @click="pick(kind.id, how(kind.id) ? '' : 'optional')">{{ kind.label }}</button>
-          <button type="button" class="ask__lock" :aria-pressed="how(kind.id) === 'required'" :aria-label="t('shell.ask.requiredFor', { kind: kind.label })" :title="how(kind.id) === 'required' ? t('shell.ask.requiredTitle') : t('shell.ask.makeRequired')" @click="pick(kind.id, how(kind.id) === 'required' ? 'optional' : 'required')">
-            <UIcon :name="how(kind.id) === 'required' ? 'i-lucide-lock' : 'i-lucide-lock-open'" />
-          </button>
+          <label class="ask__require"><input type="checkbox" :checked="how(kind.id) === 'required'" @change="pick(kind.id, how(kind.id) === 'required' ? 'optional' : 'required')">{{ t('shell.ask.require') }}</label>
         </div>
       </div>
       <p v-if="flat" :id="`${id}-help`" class="ask__help" data-test="ask-help">{{ t('shell.ask.lockBefore', { step: step?.label }) }}</p>

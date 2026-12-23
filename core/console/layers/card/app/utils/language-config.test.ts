@@ -42,12 +42,12 @@ test("the friction chips and the waits agree at 0, 1 and 2, in French and in Eng
 });
 
 test("the timeline's sentence, its phases and its rows are said in English", () => {
-  assert.equal(said(cardTimelineSummary(timeline({}), "", en)), "In progress for *1 h 00*, *$1.70*.");
-  assert.equal(said(cardTimelineSummary(timeline({ waiting_s: 720, cost_usd: 0 }), "", en)), "In progress for *1 h 00*. It has been waiting for you for *12 min*.");
-  assert.equal(said(cardTimelineSummary(timeline({}), "success", en)), "Delivered in *1 h 00*, *$1.70*. It worked for *25 min* (42 %), waited for your answer for *30 min* (50 %) and waited for the system for *5 min* (8 %).");
-  assert.equal(said(cardTimelineSummary(timeline({ live: false, split: { work_s: 0, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 0 } }), "", en)), "Archived after *1 h 00*, *$1.70*.");
+  assert.equal(said(cardTimelineSummary(timeline({}), "", en)), "In progress for *1 h*, *$1.70*.");
+  assert.equal(said(cardTimelineSummary(timeline({ waiting_s: 720, cost_usd: 0 }), "", en)), "In progress for *1 h*. It has been waiting for you for *12 min*.");
+  assert.equal(said(cardTimelineSummary(timeline({}), "success", en)), "Delivered in *1 h*, *$1.70*. It worked for *25 min* (42 %), waited for your answer for *30 min* (50 %) and waited for the system for *5 min* (8 %).");
+  assert.equal(said(cardTimelineSummary(timeline({ live: false, split: { work_s: 0, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 0 } }), "", en)), "Archived after *1 h*, *$1.70*.");
   assert.equal(cardPhaseLabel(phase({ state: "", label: "" }), en), "Before its first state");
-  assert.equal(cardPhaseWindow(phase({ open: true }), "UTC", en), "09/11 10:00 → now");
+  assert.equal(cardPhaseWindow(phase({ open: true }), "UTC", en), "Nov 9, 10:00 → now");
   assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "failed" }), en), "card-1 · run 2 failed");
   assert.equal(cardRowText(row({ kind: "wait", text: "Verdict", open: true }), en), "Director's wait: Verdict (ongoing)");
   assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "odd" }), en), "card-1 · run 2 odd", "a status the console does not know is shown as it is");
@@ -69,7 +69,7 @@ test("a demand, an outcome, a pull request's state, a tab and a trail are said i
 });
 
 test("the rail's first gesture and the quality rows are said in English, and an absent reading says so", () => {
-  const detail = { card: { archived_at: null }, activity: { word: "awaits" }, awaited: [{ deposits: [{ id: 1, type: "demo" }] }], groups: [{ label: "", types: [{ type: "demo", form: "file", count: 1, versions: [{ n: 1, decision: null, deposits: [{ id: 1, type: "demo" }] }] }] }] } as unknown as Parameters<typeof cardRailAction>[0];
+  const detail = { for_reader: true, card: { archived_at: null }, activity: { word: "awaits" }, awaited: [{ deposits: [{ id: 1, type: "demo" }] }], groups: [{ label: "", types: [{ type: "demo", form: "file", count: 1, versions: [{ n: 1, decision: null, deposits: [{ id: 1, type: "demo" }] }] }] }] } as unknown as Parameters<typeof cardRailAction>[0];
   assert.equal(cardRailAction(detail, {}, en)?.label, "Decide");
   assert.equal(cardRailAction(detail, {}, fr)?.label, "Décider");
   const r = (metric: string, card: unknown, repo: unknown, files: string[] = [], reads = "absent") => ({ metric, card, repo, files, head: null, reads, why: "" });

@@ -21,6 +21,7 @@ a session of the hub: it runs as the same user and reads the key (ADR 0018, ADR 
                                         the key as the caller just read it (the gateway names the cookie by it), not read again
     d.revoke(login)                     its badges closed; the login stays, revoked, never given again
     d.logins()                          [Login]: login, name, state (invited, active, revoked), whether it has an image
+    d.names()                           each login's display name by its key (`director:<login>`), revoked ones included: what `caller.shown` reads
     d.avatar(login), set_avatar(login, data, type), clear_avatar(login)
     d.migrated()                        the login made of the former `director.login`, once, for `debussy start` to say"""
 
@@ -41,7 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from debussy.kernel.caller import LOGIN
+from debussy.kernel.caller import LOGIN, director, key
 from debussy.kernel.errors import invalid, not_found, refused
 
 NAME_MAX = 60
@@ -181,6 +182,10 @@ class Directors:
         sole = _sole(accounts)
         return [Login(login, a["name"], a["state"], self.avatar(login) is not None, login == sole) for login, a in accounts.items()]
 
+    def names(self) -> dict[str, str]:
+        """How a person reads each Director, by its key (`caller.key`): one `stat`, no image looked for. A revoked login keeps its name on what it signed."""
+        return {key(director(login)): a["name"] or login for login, a in self._read()["logins"].items()}
+
     def migrated(self) -> str | None:
         """The login made of the former `director.login`, the first time it is asked; None after."""
         if not self._read().get("migrated"):
@@ -272,7 +277,8 @@ class Directors:
                 self._take_over(kept)
             except OSError, ValueError, KeyError, TypeError:
                 raise refused(
-                    "DIRECTORS_UNREADABLE", f"{FILE} ne se lit plus : rétablis-le ou déplace-le, il garde la mémoire des logins révoqués"
+                    "DIRECTORS_UNREADABLE",
+                    f"{FILE} ne se lit plus : rétablissez-le ou déplacez-le, il garde la mémoire des logins révoqués",
                 ) from None
             yield kept
             self._write(path, json.dumps(kept, indent=1) + "\n")

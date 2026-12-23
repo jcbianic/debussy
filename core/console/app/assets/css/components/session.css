@@ -36,7 +36,7 @@
 .sess-state__none { margin: 0; font-size: 13px; color: var(--sk-ink2); }
 
 .sess-peek { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
-.sess-peek__label { font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); }
+.sess-peek__label { font: 600 12px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); }
 .sess-peek__name { margin: 0; font: 600 18px/1.2 var(--sk-font-display); overflow-wrap: anywhere; }
 .sess-peek__status { display: flex; align-items: center; gap: 10px; margin: 0; }
 .sess-peek__actions { padding-top: 12px; border-top: 1px solid var(--sk-line); }
@@ -122,7 +122,7 @@
 .call__name { flex: none; color: var(--sk-ink); font-weight: 600; }
 .call__arg { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--sk-ink3); font-family: var(--sk-font-mono); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .call__failed { flex: none; color: var(--sk-bad); font-size: 11.5px; font-weight: 600; }
-.cut-pill { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 7px 0 4px; border: 1px dashed var(--sk-line2); border-radius: 99px; color: var(--sk-ink3); font: 10.5px var(--sk-font-mono); white-space: nowrap; }
+.cut-pill { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 7px 0 4px; border: 1px dashed var(--sk-line2); border-radius: 99px; color: var(--sk-ink3); font: 11px var(--sk-font-mono); white-space: nowrap; }
 .call__line:hover .cut-pill { border-color: var(--sk-ink3); color: var(--sk-ink2); }
 .cut { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; color: var(--sk-ink3); font: 11px var(--sk-font-mono); white-space: nowrap; }
 .cut::before, .cut::after { content: ""; flex: 1; border-top: 1px dashed var(--sk-line2); }
@@ -136,7 +136,7 @@
 .blk[data-out] { background: var(--sk-surface); }
 .blk[data-bad] { border-color: color-mix(in oklab, var(--sk-bad) 45%, var(--sk-line)); }
 .blk__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 28px; padding: 2px 4px 2px 10px; border-bottom: 1px solid var(--sk-line); color: var(--sk-ink3); font: 11px var(--sk-font-mono); }
-.blk__label { color: var(--sk-ink2); font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.blk__label { color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
 .blk__key { color: var(--sk-ink2); }
 .blk__size { margin-left: auto; white-space: nowrap; }
 .btn-q { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border: 0; border-radius: 6px; background: none; color: var(--sk-ink2); font: 11.5px var(--sk-font-ui); cursor: pointer; }
@@ -168,7 +168,7 @@
 .sess-changes .disclosure__label { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
 .sess-changes__name { display: flex; flex-direction: column; min-width: 0; }
 .sess-changes__name b, .sess-changes__name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sess-changes__name small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 400; }
+.sess-changes__name small { color: var(--sk-ink3); font-size: 11px; font-weight: 400; }
 .sess-changes__run { color: var(--sk-ink3); font-size: 11px; font-weight: 400; }
 .sess-add { color: var(--sk-ok); font-style: normal; }
 .sess-del { color: var(--sk-bad); font-style: normal; }
@@ -194,10 +194,10 @@
 .seq__life { stroke: var(--sk-line2); stroke-dasharray: 2 4; }
 .seq__head-box { fill: var(--sk-surface); stroke: var(--sk-role); }
 .seq__name { fill: var(--sk-ink); font-weight: 600; font-size: 12.5px; }
-.seq__role { fill: var(--sk-role); font: 600 10.5px var(--sk-font-mono); }
-.seq__sub { fill: var(--sk-ink2); font-size: 10.5px; }
-.seq__cost { fill: var(--sk-ink2); font: 10px var(--sk-font-mono); }
-.seq__time { fill: var(--sk-ink3); font: 10.5px var(--sk-font-mono); }
+.seq__role { fill: var(--sk-role); font: 600 11px var(--sk-font-mono); }
+.seq__sub { fill: var(--sk-ink2); font-size: 11px; }
+.seq__cost { fill: var(--sk-ink2); font: 11px var(--sk-font-mono); }
+.seq__time { fill: var(--sk-ink3); font: 11px var(--sk-font-mono); }
 .seq__bar { fill: color-mix(in oklab, var(--sk-role) 22%, var(--sk-surface)); stroke: var(--sk-role); }
 .seq__bar[data-open] { stroke-dasharray: 3 2; }
 .seq__label { fill: var(--sk-ink); font-size: 11.5px; }
@@ -227,7 +227,7 @@
 .linkpanel__meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 4px; font: 11.5px var(--sk-font-mono); color: var(--sk-ink2); }
 .linkpanel__acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
 .linkpanel__brief { margin: 0 0 6px; padding: 5px 8px; border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.linkpanel__brief b { display: block; font: 600 10.5px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sk-ink3); }
+.linkpanel__brief b { display: block; font: 600 12px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sk-ink3); }
 .linkpanel__wait[data-pending] { color: var(--sk-warn); font-weight: 600; }
 .linkpanel__body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 
@@ -358,3 +358,14 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 .pile__at--grew { color: var(--sk-ink); font-weight: 600; transition: color .2s; }
 @media (max-width: 640px) { .pile { padding-left: 6px; } .pile__at { min-width: 38px; } }
 
+
+/* A phone: a session is a card of two lines, its name, then its status and its cost. */
+@media (max-width: 640px) {
+  .sess-table thead, .sess-table :is(.sess-thread, .sess-cwd, .sess-when) { display: none; }
+  .sess-table, .sess-table tbody { display: block; }
+  .sess-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
+  .sess-table td { padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .sess-table .sess-name { grid-area: 1 / 1 / 2 / 3; }
+  .sess-table .sess-tree { display: flex; margin-left: 0; }
+  .sess-table .sess-tree__leaf { display: none; }
+}

@@ -13,7 +13,7 @@ test("each session of the instance leads to its page, the newest first, with its
   const { findAll } = await mount(Sessions, { sessions, busy: false, failure: "", clock: () => NOW, modelValue: "", files: [] });
   const rows = findAll("[data-test=instance-session-row]");
   assert.deepEqual(rows.map((r) => r.querySelector("a")!.getAttribute("href")), ["/observability/sessions/i2", "/observability/sessions/i1"]);
-  assert.match(rows[0]!.textContent!, /Le README[\s\S]*instance-2[\s\S]*\+1 en attente[\s\S]*running/);
+  assert.match(rows[0]!.textContent!, /Le README[\s\S]*instance-2[\s\S]*\+1 en attente[\s\S]*en cours/);
   assert.match(rows[1]!.textContent!, /il y a 5 min/);
   assert.equal(rows[0]!.querySelector(".pill")!.getAttribute("data-tone"), "active");
 });

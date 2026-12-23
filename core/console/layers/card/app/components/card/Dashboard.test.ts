@@ -207,7 +207,7 @@ test("the timeline's tab draws the journal told as time once it is read, and say
   assert.match(find("[data-test=card-panel]")!.textContent!, /Chronologie[\s\S]*La chronologie se lit/);
   assert.equal(find("[data-test=card-timeline]"), null);
   await set({ timeline });
-  assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /En cours depuis 1 h 00\./);
+  assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /En cours depuis 1 h\./);
   assert.equal(find("[data-test=journal]"), null);
 });
 
@@ -670,7 +670,7 @@ test("a contact beyond the handler of a delegation under the centre, clicked in 
   assert.deepEqual(emitted["update:centre"], [["d1"]]);
 });
 
-test("523:C5 « À toi » (the page's slot) heads the rail; none given, no block", async () => {
+test("523:C5 « À vous » (the page's slot) heads the rail; none given, no block", async () => {
   const { find } = await mount(Dashboard, props(), { "for-you": () => h("i", { "data-test": "card-foryou" }) } as never);
   const column = find("[data-test=card-course]")!;
   assert.equal(column.children[1]!.querySelector("[data-test=card-foryou]") !== null, true, "in the rail, after « Échange »");
@@ -954,8 +954,8 @@ test("532 a click on a tab notes its place; once the tab changed the window is s
   } finally { window.scrollBy = old; }
 });
 
-// « À toi » precedes the bar and its entries carry the same `data-tab`: the gap is that of the element clicked, not of the first one drawn.
-test("532 a click on a bar tab that « À toi » also lists measures the tab clicked, not the entry", async () => {
+// « À vous » precedes the bar and its entries carry the same `data-tab`: the gap is that of the element clicked, not of the first one drawn.
+test("532 a click on a bar tab that « À vous » also lists measures the tab clicked, not the entry", async () => {
   const scrolled: number[] = [];
   const old = window.scrollBy;
   window.scrollBy = ((_: number, y: number) => { scrolled.push(y); }) as typeof window.scrollBy;
@@ -972,7 +972,7 @@ test("532 a click on a bar tab that « À toi » also lists measures the tab cli
     tab.getClientRects = drawn;
     await set({ tab: "questions" });
     await settle();
-    assert.deepEqual(scrolled, [40], "the tab clicked, not the entry of « À toi »");
+    assert.deepEqual(scrolled, [40], "the tab clicked, not the entry of « À vous »");
   } finally { window.scrollBy = old; }
 });
 

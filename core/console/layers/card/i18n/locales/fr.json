@@ -42,8 +42,8 @@
       "group": "Colonne {label}",
       "previous": "Carte précédente de la colonne",
       "next": "Carte suivante de la colonne",
-      "previousTitle": "Précédente : {n} · {title}",
-      "nextTitle": "Suivante : {n} · {title}",
+      "previousTitle": "Précédente : n° {n} · {title}",
+      "nextTitle": "Suivante : n° {n} · {title}",
       "first": "Première carte de la colonne {label}",
       "last": "Dernière carte de la colonne {label}"
     },
@@ -118,7 +118,7 @@
       "agents": "Conversations",
       "evolve": "Demander une évolution",
       "awaitsOne": "1 attend",
-      "awaitsYou": "t'attend",
+      "awaitsYou": "vous attend",
       "newMessage": "nouveau",
       "cost": "Coût",
       "metrics": "Métriques",
@@ -151,7 +151,9 @@
       "step": "étape {at}/{of}",
       "sessionsOf": "Sessions de {name}",
       "fold": "replier",
-      "olderSessions": "+ {n} plus anciennes"
+      "olderSessions": "+ {n} plus anciennes",
+      "awaitsOther": "attend {name}",
+      "look": "Ouvrir"
     },
     "gates": { "open": "ouverte", "who": { "handler": "tenue par le handler", "children": "tenue par les sous-cartes", "blockers": "tenue par d'autres cartes", "director": "tenue par le Directeur" } },
     "agents": {
@@ -284,10 +286,11 @@
       "issue": "issue {issue}",
       "pull": "PR {pull}",
       "archived": "archivée",
-      "director": "Directeur {login}",
+      "director": "Directeur : {name}",
       "shared": "partagée",
-      "since": "depuis {time}",
-      "notFound": "Carte introuvable : {id}"
+      "since": "dans {state} depuis {time}",
+      "notFound": "Carte introuvable : {id}",
+      "sinceNoState": "sans état depuis {time}"
     },
     "timeline": {
       "title": "Où est passé le temps",
@@ -309,14 +312,14 @@
       "closed": "Fermée après ",
       "going": "En cours depuis ",
       "archived": "Archivée après ",
-      "awaitsYou": " Elle t'attend depuis ",
+      "awaitsYou": " Elle vous attend depuis ",
       "then": " Puis ",
       "afterDelivered": " après livraison.",
       "afterClosed": " après fermeture.",
       "afterTitle": "Après livraison",
       "afterClosedTitle": "Après fermeture",
       "it": " Elle a ",
-      "waitedYou": "attendu ta réponse ",
+      "waitedYou": "attendu votre réponse ",
       "worked": "travaillé ",
       "ranJobs": "exécuté ses jobs ",
       "waitedJobs": "attendu la file des jobs ",
@@ -436,7 +439,7 @@
     },
     "asks": {
       "label": "Ce qui attend une réponse",
-      "waits": "Attend ta réponse · depuis {time}",
+      "waits": "Attend votre réponse depuis {time}",
       "done": "Répondue",
       "other": "Une session répond ; le Directeur n'a rien à écrire.",
       "pick": "Répondre à celle-ci",
@@ -444,7 +447,7 @@
       "toOther": "En réponse à : {text} · Autre…",
       "drop": "Ne répondre à aucune question",
       "reply": "Répondre",
-      "placeholder": "Ta réponse",
+      "placeholder": "Votre réponse",
       "refer": "Une question vous attend | {n} questions vous attendent",
       "open": "Répondre",
       "badge": "Question en attente"
@@ -455,7 +458,7 @@
       "tray": "Demander un artefact de plus : {stage}",
       "trayLead": "un artefact de plus",
       "dismiss": "Fermer",
-      "tag": { "expected": "attendue", "optional": "facultative", "deposited": "déposée", "asked": "demandée", "required": "exigée", "missing": "manquante", "answers": "déposée avant tes réponses", "feedback": "déposée avant tes retours" },
+      "tag": { "expected": "attendue", "optional": "facultative", "deposited": "déposée", "asked": "demandée", "required": "exigée", "missing": "manquante", "answers": "déposée avant vos réponses", "feedback": "déposée avant vos retours" },
       "current": "en cours",
       "visited": "passée",
       "never": "jamais atteinte",
@@ -468,7 +471,7 @@
       "diffProgress": "{seen} fichier vu sur {n} | {seen} fichiers vus sur {n}"
     },
     "frieze": {
-      "awaitsDecision": "attend ta décision",
+      "awaitsDecision": "attend votre décision",
       "held": "non recevable",
       "upcoming": "à venir"
     },
@@ -684,7 +687,7 @@
     },
     "files": {
       "sent": "{n} commentaire envoyé | {n} commentaires envoyés",
-      "pending": "{n} commentaire(s) en file"
+      "pending": "{n} commentaire en file | {n} commentaires en file"
     },
     "join": {
       "label": "La conversation de {name}",
@@ -795,7 +798,8 @@
     },
     "expected": {
       "label": "Réponse attendue",
-      "ask": ": {label} — {open}"
+      "ask": ": {label} — {open}",
+      "labelOther": "Réponse attendue de {name}"
     },
     "questions": {
       "open": "{n} question ouverte | {n} questions ouvertes"
@@ -990,7 +994,7 @@
     },
     "bar": {
       "label": "Les artefacts de la carte",
-      "awaits": "Attend ta réponse",
+      "awaits": "Attend votre réponse",
       "prev": "Artefact précédent",
       "next": "Artefact suivant",
       "position": "Place de l'artefact ouvert",
@@ -1000,7 +1004,8 @@
       "unfold": "Déplier",
       "none": "Rien de déposé à {stage}",
       "stageTabs": "Pièces de l'étape {stage}, puis les outils",
-      "unfoldTitle": "Déplier le rail (f)"
+      "unfoldTitle": "Déplier le rail (f)",
+      "awaitsOther": "Attend la réponse de {name}"
     },
     "dash": {
       "description": "Description",
@@ -1246,7 +1251,7 @@
       "label": "Ce qu'elle attend",
       "state": "non recevable · {count} raison | non recevable · {count} raisons",
       "hand": "main :",
-      "hands": { "handler": "handler", "director": "toi" },
+      "hands": { "handler": "handler", "director": "vous" },
       "kind": {
         "missing": "pièce manquante | pièces manquantes",
         "stale": "pièce à redéposer | pièces à redéposer",
@@ -1255,22 +1260,22 @@
       },
       "row": {
         "missing": "{label} : manquante",
-        "stale": "{label} : déposée avant tes retours",
-        "staleAnswers": "{label} : déposée avant tes réponses",
-        "question": "{label} : tes réponses attendent",
+        "stale": "{label} : déposée avant vos retours",
+        "staleAnswers": "{label} : déposée avant vos réponses",
+        "question": "{label} : vos réponses attendent",
         "questionHandler": "{label} : en attente de réponse",
-        "talk": "ton message est en cours de traitement"
+        "talk": "votre message est en cours de traitement"
       },
-      "who": { "missing": "le handler dépose", "stale": "le handler redépose", "question": "à toi de répondre", "questionHandler": "le handler répond", "talk": "le handler traite" }
+      "who": { "missing": "le handler dépose", "stale": "le handler redépose", "question": "à vous de répondre", "questionHandler": "le handler répond", "talk": "le handler traite" }
     },
     "awaitingAlone": "À vous : {n}",
     "forYou": {
-      "label": "À toi",
+      "label": "À vous",
       "none": "rien d'autre",
       "tidy": "Ranger la traitée | Ranger les traitées",
-      "decisionOn": "sur {piece} v{n} · ta décision",
-      "decisionInJournal": "au journal · ta décision",
-      "talkAwaits": "attend ta réponse",
+      "decisionOn": "sur {piece} v{n} · votre décision",
+      "decisionInJournal": "au journal · votre décision",
+      "talkAwaits": "attend votre réponse",
       "handlerSaid": "a écrit",
       "tryPrototype": "à essayer",
       "talkWith": "Le handler",
@@ -1280,7 +1285,7 @@
       "opened": "ouverte",
       "answered": "répondu",
       "decided": "tranché",
-      "next": "prochain « À toi »"
+      "next": "prochain « À vous »"
     },
     "feedback": {
       "label": "Revue en attente",

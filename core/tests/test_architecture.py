@@ -699,7 +699,7 @@ INTERFACE = {
         5,
     ),
     "cycle": (
-        60,  # card 641: `Blocked` and `Blocker`, the `blockers` condition a board's grammar builds and a card's facts carry
+        61,  # UX 104, 107: + `WaitedOn`, what a card waits for as data, which each edge writes in its reader's language
         110,  # card 642: `CycleRules.sub_card_gates`, what a new sub-card makes news again; `CycleRules.clamp` gone, a mother no longer follows her sub-cards; card 641: `blockers`, what a card's linked cards are to its board, `lost`, those that will not arrive, `blocked`, whether a
         # card waits for them alone, then `waits` and `unblocks`, what the screens say of linked cards (`Cycle`, `CycleRules`), then `arrived`, the cards a page says arrived, which `waits` cannot
         # tell once the gate is passed
@@ -1588,7 +1588,7 @@ def test_the_gateway_caller_guard_bites(world):
         "    cards = bricks().cards\n"
         "    return cards.set(id, 'x')\n"
         "def f(id):\n"
-        "    return bricks().cards.get(id)\n"
+        "    return bricks().cards.diff(id)\n"
     )
     assert verbs_without_who(source, world.debussy) == [6, 8, 11]
 

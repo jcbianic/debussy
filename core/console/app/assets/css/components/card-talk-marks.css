@@ -7,7 +7,7 @@
 .card-talk-mark .enc { --sk-enc-tint: var(--sk-accent); position: relative; display: flex; align-items: center; gap: 8px; grid-column: 1; max-width: 100%; min-height: 34px; padding: 4px 10px 4px 4px; border: 1px solid var(--sk-line2); border-radius: 10px; background: var(--sk-float); color: var(--sk-ink); text-align: left; box-shadow: 0 1px 2px color-mix(in oklab, var(--sk-shadow) 25%, transparent); transition: border-color .15s, box-shadow .2s ease-out; }
 .card-talk-mark .enc:hover { border-color: color-mix(in oklab, var(--sk-enc-tint) 60%, var(--sk-line2)); box-shadow: 0 4px 14px -6px var(--sk-cast); }
 .card-talk-mark .enc__ico { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 7px; background: color-mix(in oklab, var(--sk-enc-tint) 14%, transparent); color: color-mix(in oklab, var(--sk-enc-tint) 85%, var(--sk-ink)); }
-.card-talk-mark .enc__kind { flex: none; color: var(--sk-ink3); font: 500 10.5px var(--sk-font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.card-talk-mark .enc__kind { flex: none; color: var(--sk-ink3); font: 500 12px var(--sk-font-mono); letter-spacing: .12em; text-transform: uppercase; }
 .card-talk-mark .enc__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-size: 13px; font-weight: 500; text-decoration: none; }
 .card-talk-mark a.enc__title:hover { text-decoration: underline; }
 .card-talk-mark .enc__title[data-pruned] { color: var(--sk-ink3); font-weight: 400; text-decoration: line-through; }

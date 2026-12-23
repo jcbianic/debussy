@@ -41,6 +41,8 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const cardsWaiting = computed(() => (reads.cards.value ?? []).filter((a) => !threaded.value.has(a.card.board)).length);
   const counts = computed(() => homeThreadCounts(threads.value, cardsWaiting.value));
   const total = computed(() => counts.value.hand + items.value.length);
+  /** What the title says: the Director's hand, the number of the sidebar and of its tile, then the instance's notices apart. */
+  const title = computed(() => [counts.value.hand ? t("shell.home.yours", { n: counts.value.hand }) : "", items.value.length ? t("shell.home.notices", { n: items.value.length }) : ""].filter(Boolean).join(" · "));
   const calm = computed(() => cards.value === "ok" && attention.value === "ok" && threadsRead.value === "ok" && total.value === 0);
   const scope = ref<HomeScope>("");
   const types = ref<ThreadType[]>([...THREAD_TYPES]);
@@ -71,7 +73,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const justShut = () => Date.now() - shut < 600;
   const folded = ref<string[]>([]);
   const fold = (key: string) => { folded.value = folded.value.includes(key) ? folded.value.filter((k) => k !== key) : [...folded.value, key]; };
-  // Where cards are listed (« Tout », « À toi ») the list is reading until they are, and a card read that failed is a notice: it is never taken for « nothing ».
+  // Where cards are listed (« Tout », « À vous ») the list is reading until they are, and a card read that failed is a notice: it is never taken for « nothing ».
   const listRead = computed<"loading" | "ok">(() => (threadsRead.value === "loading" || (listsCards.value && cards.value === "loading") ? "loading" : "ok"));
   const listNotices = computed<HomeSource[]>(() => [...notices.value, ...(listsCards.value && cards.value === "failed" ? ["cards" as const] : [])]);
   const toggleType = (type: ThreadType) => { types.value = types.value.includes(type) ? types.value.filter((k) => k !== type) : THREAD_TYPES.filter((k) => k === type || types.value.includes(k)); };
@@ -206,7 +208,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (a.act === "pull") return openPull(a.thread.card ?? 0);
     if (a.thread.type === "learning" && a.thread.card) return readPull(a.thread.card);
   };
-  return { setup: reads.setup, conversation: reads.conversation, failed, drafts, pointer: held.pointer, hold: held.hold, reading, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, folded, fold, listRead, listNotices };
+  return { setup: reads.setup, conversation: reads.conversation, failed, drafts, pointer: held.pointer, hold: held.hold, reading, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, title, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, folded, fold, listRead, listNotices };
 }
 
 const heldWhy = (a: { why?: string } | undefined): string => a?.why ?? "";

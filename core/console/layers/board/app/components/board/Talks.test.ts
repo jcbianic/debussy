@@ -16,9 +16,9 @@ test("a conversation is a row: its title, its name in small, its status, what wa
   assert.equal(rows(r).length, 2);
   assert.equal(first!.querySelector(".board-talks__title")!.textContent, "Les cartes bloquées");
   assert.equal(first!.querySelector("small")!.textContent, "steward-flux.2");
-  assert.equal(first!.querySelector("[data-test=status]")!.textContent, "running");
+  assert.equal(first!.querySelector("[data-test=status]")!.textContent, "en cours");
   assert.match(first!.textContent!, /\+2/);
-  assert.match(first!.textContent!, /\$1\.50/);
+  assert.match(first!.textContent!, /1,50\u00a0\$US/);
   assert.equal(first!.getAttribute("aria-current"), "true");
   assert.equal(second!.querySelector(".board-talks__title")!.textContent, "Steward du board Le flux");
   assert.equal(second!.getAttribute("aria-current"), null);
@@ -151,7 +151,7 @@ test("635:C1 compact: a row is its title, its state as an icon and its cost, wit
   assert.ok(live!.querySelector(".board-talks__live"));
   assert.equal(live!.querySelector(".board-talks__yours"), null);
   assert.equal(calm!.querySelector(".board-talks__yours, .board-talks__live, .board-talks__tag"), null);
-  assert.match(calm!.textContent!, /Calme\s*\$0\.50/);
+  assert.match(calm!.textContent!, /Calme\s*0,50\u00a0\$US/);
   assert.equal(done!.querySelector(".board-talks__yours"), null);
   assert.ok(done!.querySelector(".board-talks__tag"));
   assert.equal(yours!.querySelector("[data-test=board-talk-done]")!.getAttribute("aria-label"), "C'est fait Attend");

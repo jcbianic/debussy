@@ -259,7 +259,7 @@ def rest(w):
 
 def waits(w):
     a = w.cards.get("1").activity
-    return a.word, a.waits_for, a.waits_on
+    return a.word, a.waits_for, a.waits_text
 
 
 def listed(w):

@@ -11,7 +11,7 @@ const props = (statuses: Record<string, number>, status = "all") => ({ summary: 
 test("the statuses present are counted, the most pressing first, and their sum heads the fold", async () => {
   const { find, findAll } = await mount(State, props({ done: 3, running: 2, failed: 1, held: 0 }));
   const rows = findAll("[data-test=state] button").map((b) => [b.querySelector("[data-test=status]")!.textContent, b.querySelector("b")!.textContent]);
-  assert.deepEqual(rows, [["running", "2"], ["failed", "1"], ["done", "3"]]);
+  assert.deepEqual(rows, [["en cours", "2"], ["en échec", "1"], ["terminée", "3"]]);
   assert.equal(find(".fold__head .num")!.textContent, "6");
 });
 

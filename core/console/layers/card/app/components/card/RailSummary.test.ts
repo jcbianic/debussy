@@ -8,17 +8,27 @@ const NOW = Date.parse("2026-11-14T12:00:00Z");
 const stage = (id: string, from: number, ...status: string[]) => ({ stage: id, label: "", status: "current", seconds: 0, result: false, decisions: [], pieces: [], steps: status.map((s, i) => ({ state: `s${from + i}`, label: `Étape ${from + i}`, status: s, visits: [], seconds: 0 })) });
 const detail = (word: string, more: Partial<CardDetail> = {}): CardDetail => ({
   card: { id: 1, archived_at: null, state: "build" },
-  activity: { word, since: "2026-11-14T11:00:00Z", progress: "", cost_usd: 1.5, jobs: [] },
-  awaited: [], waiting: [], course: [stage("a", 0, "visited", "current"), stage("b", 2, "never")], groups: [],
+  activity: { word, since: "2026-11-14T11:00:00Z", progress: "", cost_usd: 1.5, jobs: [], waits_for: "", waits_on: [] },
+  for_reader: true, awaited: [], waiting: [], course: [stage("a", 0, "visited", "current"), stage("b", 2, "never")], groups: [],
   ...more,
 }) as unknown as CardDetail;
+const on = (verb: string, more: object) => ({ verb, label: "", n: 0, place: 0, why: "", verdict: "", agent: "", agent_name: "", session: "", ...more });
+
+test("a card that waits for another Director says their name, without a call, and offers to open what waits", async () => {
+  const card = { id: 1, archived_at: null, state: "build", director: "theo", director_name: "Théo Marchand" } as never;
+  const groups = [{ label: "", types: [{ type: "framing", label: "Le cadrage", form: "file", count: 1, versions: [], open: 0 }] }] as never;
+  const { find } = await mount(RailSummary, { detail: detail("awaits", { for_reader: false, card, groups, awaited: [{ id: "x", label: "Validation", deposits: [{ type: "framing" }] }] as never }), links: {}, clock: () => NOW });
+  assert.match(find("[data-test=rail-activity]")!.textContent!, /^\s*Attend Théo Marchand\s*depuis 1 h$/);
+  assert.equal(find("[data-test=rail-summary]")!.getAttribute("data-word"), "theirs");
+  assert.equal(find("[data-test=rail-action]")!.textContent!.trim(), "Ouvrir");
+});
 
 test("it says what the card does and since when, where it is on its course, and what it cost", async () => {
   const { find, findAll } = await mount(RailSummary, { detail: detail("running"), links: {}, clock: () => NOW });
   assert.match(find("[data-test=rail-activity]")!.textContent!, /En cours\s*depuis 1 h/);
   assert.match(find("[data-test=rail-course]")!.textContent!, /Étape 1\s*étape 2\/3/);
   assert.deepEqual(findAll(".rail-steps i").map((i) => i.getAttribute("data-status")), ["visited", "current", "never"]);
-  assert.equal(find("[data-test=rail-total]")!.textContent, "$1.50");
+  assert.equal(find("[data-test=rail-total]")!.textContent, "1,50\u00a0$US");
   assert.equal(find("[data-test=rail-action]"), null);
 });
 
@@ -61,25 +71,27 @@ test("an open pull request is opened in another tab, with its link, not by the c
 });
 
 test("its last progress is said when nothing is awaited; a card with no course says no step", async () => {
-  const { find } = await mount(RailSummary, { detail: detail("running", { activity: { word: "running", since: "", progress: "Plan validé.", cost_usd: 0, jobs: [] } as never, course: [] }), links: {}, clock: () => NOW });
+  const { find } = await mount(RailSummary, { detail: detail("running", { activity: { word: "running", since: "", progress: "Plan validé.", cost_usd: 0, jobs: [], waits_for: "", waits_on: [] } as never, course: [] }), links: {}, clock: () => NOW });
   assert.equal(find("[data-test=rail-sub]")!.textContent, "Plan validé.");
   assert.equal(find("[data-test=rail-course]"), null);
 });
 
 test("a card whose handler was stopped for a missing tool says why, in place of its last progress", async () => {
-  const stopped = detail("failed", { activity: { word: "failed", since: "", progress: "Plan validé.", cost_usd: 0, jobs: [], failure: "outils manquants : Bash" } as never });
+  const stopped = detail("failed", { activity: { word: "failed", since: "", progress: "Plan validé.", cost_usd: 0, jobs: [], waits_for: "", waits_on: [], failure: "outils manquants : Bash" } as never });
   const { find } = await mount(RailSummary, { detail: stopped, links: {}, clock: () => NOW });
   assert.match(find("[data-test=rail-activity]")!.textContent!, /En échec/);
   assert.equal(find("[data-test=rail-sub]")!.textContent, "outils manquants : Bash");
 });
 
 test("what a card waits for besides the Director is said under its title, after what it awaits", async () => {
-  const { find } = await mount(RailSummary, { detail: detail("queued", { activity: { word: "queued", since: "", progress: "Plan validé.", cost_usd: 0, jobs: [], waits_for: "delegation", waits_on: "run de card-42" } as never, course: [] }), links: {}, clock: () => NOW });
-  assert.equal(find("[data-test=rail-sub]")!.textContent, "Attend le run de card-42");
+  const { find } = await mount(RailSummary, { detail: detail("queued", { activity: { word: "queued", since: "", progress: "Plan validé.", cost_usd: 0, jobs: [], waits_for: "delegation", waits_on: [on("report", { agent_name: "Vivaldi", session: "s-9", label: "Relire" })] } as never, course: [] }), links: {}, clock: () => NOW });
+  assert.equal(find("[data-test=rail-sub]")!.textContent, "Attend le rapport de Vivaldi");
+  const link = find("[data-test=rail-report]")!;
+  assert.deepEqual([link.getAttribute("href"), link.getAttribute("title")], ["/observability/sessions/s-9", "Relire"]);
 });
 
 const job = (more: Record<string, unknown>) => ({ id: 1, command: "debussy test --detach", running: false, place: 0, requested_at: "2026-11-14T11:56:00Z", started_at: "", long_at: "2026-11-14T12:16:00Z", ...more });
-const withJobs = (jobs: unknown[], more: Record<string, unknown> = {}) => detail("queued", { activity: { word: "queued", since: "", progress: "", cost_usd: 0, waits_for: "job", waits_on: "415 « x », en file n° 2", jobs, ...more } as never, course: [] });
+const withJobs = (jobs: unknown[], more: Record<string, unknown> = {}) => detail("queued", { activity: { word: "queued", since: "", progress: "", cost_usd: 0, waits_for: "job", waits_on: [on("job", { n: 415, label: "x", place: 2 })], jobs, ...more } as never, course: [] });
 
 test("the live jobs are listed in the domain's order, each a link to its panel with its place, its two durations and its command", async () => {
   const running = job({ id: 415, running: true, requested_at: "2026-11-14T11:55:00Z", started_at: "2026-11-14T11:58:00Z", command: "debussy run --detach full" });
@@ -100,12 +112,12 @@ test("a wait in line past its long_at is warn, as on the tile", async () => {
 });
 
 test("a card without a live job lists none", async () => {
-  const { find } = await mount(RailSummary, { detail: withJobs([], { waits_for: "", waits_on: "" }), links: {}, clock: () => NOW });
+  const { find } = await mount(RailSummary, { detail: withJobs([], { waits_for: "", waits_on: [] }), links: {}, clock: () => NOW });
   assert.equal(find("[data-test=rail-jobs]"), null);
 });
 
 test("a handed card says in the rail that its stage steward has it, never the state's id", async () => {
-  const { find } = await mount(RailSummary, { detail: detail("handed", { activity: { word: "handed", since: "", progress: "", cost_usd: 0, jobs: [], waits_for: "stage", waits_on: "landing", kept_by: "stage-x" } as never, course: [] }), links: {}, clock: () => NOW });
+  const { find } = await mount(RailSummary, { detail: detail("handed", { activity: { word: "handed", since: "", progress: "", cost_usd: 0, jobs: [], waits_for: "stage", waits_on: [on("stage", { label: "landing" })], kept_by: "stage-x" } as never, course: [] }), links: {}, clock: () => NOW });
   assert.equal(find("[data-test=rail-activity] b")!.textContent, "En charge");
   assert.equal(find("[data-test=rail-sub]")!.textContent, "Son stage steward l'a en charge");
 });

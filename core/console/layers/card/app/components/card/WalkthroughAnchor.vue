@@ -11,7 +11,7 @@ const props = defineProps<{ anchor: CardWalkthroughAnchor; commit?: string; open
 const emit = defineEmits<{ unfold: [part: number]; hover: [on: boolean]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number]; list: [] }>();
 type Spot = { line: number; side: "new" | "old" };
 const { range, dragging, draft, keep, can, step, close, stop, ask, down, over, up, leave } = trackCardSpotDrag(() => props.anchor.hunk);
-const director = directorVoice(null);
+const director = computed(() => directorVoice(null, tongue.value));
 const endOf = (c: { line: number; end_line?: number | null; side: string }): Spot => ({ line: c.end_line ?? c.line, side: c.side as "new" | "old" });
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.anchor.hunk, c, endOf(c));
 const sent = computed(() => props.anchor.comments.filter((c) => !c.outdated && whole(c)));

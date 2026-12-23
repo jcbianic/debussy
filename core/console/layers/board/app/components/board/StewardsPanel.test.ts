@@ -42,7 +42,7 @@ test("a task steward's panel gives its context and title, who it is, its status 
   assert.ok(find(".steward-who__cost [data-test=steward-cost]"), "the cost sits in its own column, whose line wraps");
   assert.equal(find("[data-test=stewards-status]")!.getAttribute("data-status"), "running");
   assert.equal(text(find("[data-test=steward-since]")), "1 au travail · 1 au repos");
-  assert.equal(text(find("[data-test=steward-cost]")), "$4.20");
+  assert.equal(text(find("[data-test=steward-cost]")), "4,20\u00a0$US");
 });
 
 test("a stage steward's panel names its state, its agent and its keeper; the archivist says what it is", async () => {
