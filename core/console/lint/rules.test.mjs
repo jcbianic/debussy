@@ -7,8 +7,10 @@ import stylelint from "stylelint";
 import { NARROW, ROOT, WHY, WIDE, plugin } from "./debussy.mjs";
 import { declaredInterface, owners } from "./nuxt-maps.mjs";
 
+// An instance computes the configuration of a folder once: the tests share them.
 const eslint = new ESLint({ cwd: ROOT });
 const EXTENSIONS = resolve(ROOT, "../../extensions");
+const installed = new ESLint({ cwd: EXTENSIONS, overrideConfigFile: resolve(ROOT, "eslint.extensions.config.mjs") });   // the layers outside this folder have their own, with the i18n rules alone
 
 async function eslintRules(path, code) {
   const [r] = await eslint.lintText(code, { filePath: resolve(ROOT, path) });
@@ -265,7 +267,8 @@ test("a layer's interface is drawn by the others, whatever the name's prefix say
 
 test("a name the script or the template declares is not the interface of another layer, whatever it is called", async () => {
   const { values } = owners();
-  const [name] = [...values].find(([n, to]) => to !== "shell" && !/^use[A-Z]/.test(n) && /^[a-z]+$/.test(n)) ?? [];
+  const [name] = [...values].find(([n, to]) => to !== "shell" && to !== "board" && /^[a-z]+$/.test(n)) ?? [];
+  assert.ok(name, "a name of another layer that reads as a word");
   assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue(`const props = defineProps<{ ${name}: string }>();`, `<p>{{ ${name} }}{{ props.${name} }}</p>`)), []);
   assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue(`const ${name} = 1;\ndefineExpose({ ${name} });`, `<p>{{ ${name} }}</p>`)), []);
   assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue("", `<p v-for="${name} in [1]" :key="${name}">{{ ${name} }}</p>`)), []);
@@ -316,7 +319,6 @@ test("a template of a migrated folder says its text through the catalogue; a sym
 });
 
 test("a text written in a template of an extension's console layer is refused, in the probe's and in an installed extension's", async () => {
-  const installed = new ESLint({ cwd: EXTENSIONS, overrideConfigFile: resolve(ROOT, "eslint.extensions.config.mjs") });   // the layers outside this folder have their own, with the i18n rules alone
   const rules = async (path, code) => (await installed.lintText(code, { filePath: resolve(EXTENSIONS, path) })).flatMap((r) => r.messages.map((m) => m.ruleId ?? m.message));
   assert.ok((await eslintRules("e2e/probe/debussy_probe/console/app/components/Bad.vue", vue("", "<p>Bonjour</p>"))).includes(RAW));
   assert.deepEqual(await rules("some/debussy_some/console/app/components/Bad.vue", vue("", "<p>Bonjour</p>")), [RAW]);
@@ -333,7 +335,6 @@ test("a Nuxt UI component named by composition is refused, in the console and in
   ]) assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue(script, template))).includes(U), `${script} ${template}`);
   assert.ok((await eslintRules("app/utils/bad.ts", "export const name = (kind: string) => `UButton${kind}`;\n")).includes(U));
   assert.deepEqual((await eslintRules("layers/card/app/components/card/Good.vue", vue("const c = resolveComponent('UButton');\nconst n = 2;", "<component :is=\"c\" :title=\"`Un ${n}`\" />"))).filter((r) => r === U), []);
-  const installed = new ESLint({ cwd: EXTENSIONS, overrideConfigFile: resolve(ROOT, "eslint.extensions.config.mjs") });
   const [r] = await installed.lintText(vue("const kind = 'Badge';", "<component :is=\"`U${kind}`\" />"), { filePath: resolve(EXTENSIONS, "some/debussy_some/console/app/components/Bad.vue") });
   assert.ok(r.messages.some((m) => m.ruleId === U));
 });
@@ -438,9 +439,10 @@ test("the board's layer names nothing of the plan's: not its composables, not it
 const names = (n, from = 0) => Array.from({ length: n }, (_, i) => `p${from + i}`);
 const typed = (n) => names(n).map((p) => `${p}: string;`).join(" ");
 const THING = "layers/session/app/components/session/Thing.vue";
-async function narrowRules(path, script, wide = {}) {
-  const only = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => ruleId === "debussy/narrow-interface",
-    overrideConfig: [{ files: ["**/*.vue"], rules: { "debussy/narrow-interface": ["error", { wide }] } }] });
+const narrow = (wide) => new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => ruleId === "debussy/narrow-interface",
+  overrideConfig: [{ files: ["**/*.vue"], rules: { "debussy/narrow-interface": ["error", { wide }] } }] });
+const debtless = narrow({});
+async function narrowRules(path, script, only = debtless) {
   const [r] = await only.lintText(vue(script), { filePath: resolve(ROOT, path) });
   return r.messages.map((m) => m.message);
 }
@@ -473,7 +475,7 @@ test("a region is held as a presenter is", async () => {
 });
 
 test("WIDE is a debt that only shrinks: its exact count passes, a bigger one fails, a smaller one fails and asks to lower it", async () => {
-  const wide = { SessionThing: 22 };
+  const wide = narrow({ SessionThing: 22 });
   assert.deepEqual(await narrowRules(THING, `defineProps<{ ${typed(22)} }>();`, wide), []);
   const grown = await narrowRules(THING, `defineProps<{ ${typed(23)} }>();`, wide);
   assert.equal(grown.length, 1);
