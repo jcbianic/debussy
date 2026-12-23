@@ -21,7 +21,7 @@ const days = computed<Day[]>((before) => keepSame(before, journalDays(props.line
   ...d, stats: props.digest?.days.find((x) => x.day === d.day), episodes: d.episodes.map((e) => ({ e, waits: journalEpisodeWaits(e, waitsOf.value.get(e.owner)) })),
 }))));
 const episodes = computed(() => days.value.flatMap((d) => d.episodes));
-const drawn = fromTop(() => episodes.value.length, { first: 24, step: 12 });
+const drawn = fromTop(() => episodes.value.length, { first: 24 });
 const shown = computed(() => firstRows(days.value, "episodes", drawn.value));
 const folded = computed(() => episodes.value.filter((x) => x.e.lines.some((l) => l.weight === "trace")).map((x) => x.e.id));   // those `journalFold` gives a summary
 const opened = reactive(new Set<number>());

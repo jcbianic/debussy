@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { idling } from "../../../test/idle.ts";
 import { mount } from "../../../test/mount.ts";
 import { h, type Component } from "vue";
 import { listsDrawnTo } from "../../utils/fromTop.ts";
@@ -34,7 +35,8 @@ test("a click on a row of a table to choose from says the row; one on another ta
   assert.deepEqual(emitted.select, [[{ n: 2 }]]);
 });
 
-test("a long table is drawn from its first fifty rows, which alone set its columns, then whole", async () => {
+test("a long table is drawn from its first fifty rows, which alone set its columns, then whole", async (t) => {
+  idling(t);
   const { findAll } = await table({ rows: rows(120) });
   const first = findAll("tbody tr").length;
   assert.equal(first, 50);

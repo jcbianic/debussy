@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { idling } from "../../../test/idle.ts";
 import { mount } from "../../../test/mount.ts";
 import { h, nextTick, ref } from "vue";
 import { listsDrawnTo } from "../../utils/fromTop.ts";
@@ -252,7 +253,8 @@ test("without a line yet, a journal says it is being read, and that it is empty 
 /** A card's line each, so an episode each, `n` of them a minute apart, the newest last. */
 const many = (n: number) => Array.from({ length: n }, (_, i) => line(i + 1, new Date(NOW - (n - i) * 60_000).toISOString(), { owner: `card:${i + 1}`, ...(i % 2 ? {} : { kind: "progress", role: "reports", weight: "trace", text: `Étape ${i + 1}.` }) }));
 
-test("a long journal is drawn from its newest episodes, the others after; « Tout déplier » opens those not drawn yet too", async () => {
+test("a long journal is drawn from its newest episodes, the others after; « Tout déplier » opens those not drawn yet too", async (t) => {
+  idling(t);
   const { find, findAll } = await mount(Journal, { lines: many(60), clock: () => NOW, scope: "*" });
   const drawn = () => findAll("[data-test=journal-episode]").length;
   assert.deepEqual([drawn(), findAll("[data-test=journal-owner]")[0]!.textContent], [24, "n° 60 · Le tri"]);

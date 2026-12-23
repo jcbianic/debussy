@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { idling } from "../../../../../test/idle.ts";
 import { mount } from "../../../../../test/mount.ts";
 import { listsDrawnTo } from "../../../../../app/utils/fromTop.ts";
 import ShortcutTable from "./ShortcutTable.vue";
@@ -56,7 +57,8 @@ test("UX 95: a command several pages declare says which, and where its key is an
   assert.equal(find('[data-test="shortcut-session.tree"] small'), null);
 });
 
-test("a long table is drawn from its top, its sections as they come; what is typed in a field draws its row again alone", async () => {
+test("a long table is drawn from its top, its sections as they come; what is typed in a field draws its row again alone", async (t) => {
+  idling(t);
   const sections = [{ title: "Aller à", entries: Array.from({ length: 28 }, (_, i) => entry(`go.${i}`)) }, { title: "Page Carte", entries: Array.from({ length: 12 }, (_, i) => entry(`card.${i}`)) }, { title: "Page Session", entries: [entry("session.tree")] }];
   const { findAll, set, updates } = await mount(ShortcutTable, { sections, draft: {} });
   const drawn = () => [findAll(".shortcuts__row").length, findAll(".shortcuts__title").map((h) => h.textContent)];

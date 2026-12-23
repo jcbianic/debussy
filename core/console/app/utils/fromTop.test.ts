@@ -1,9 +1,10 @@
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSSRApp, defineComponent, h } from "vue";
 import { renderToString } from "vue/server-renderer";
+import { idling } from "../../test/idle.ts";
 import { mount } from "../../test/mount.ts";
-import { firstRows, fromTop, listsDrawnTo } from "./fromTop.ts";
+import { firstRows, fromTop, listsDrawnTo, wholeOnDemand } from "./fromTop.ts";
 
 const List = defineComponent({
   props: { n: { type: Number, required: true } },
@@ -12,15 +13,6 @@ const List = defineComponent({
     return () => h("ul", Array.from({ length: drawn.value }, (_, i) => h("li", { key: i }, `rang ${i}`)));
   },
 });
-
-/** The browser's idle turns, given by the test. Installed by each test, not by a hook, which would run for every file of the process. */
-function idling(t: TestContext) {
-  const asked = new Map<number, () => void>();
-  let n = 0;
-  t.after(() => { Reflect.deleteProperty(globalThis, "requestIdleCallback"); Reflect.deleteProperty(globalThis, "cancelIdleCallback"); });
-  Object.assign(globalThis, { requestIdleCallback: (then: () => void) => { asked.set(++n, then); return n; }, cancelIdleCallback: (id: number) => { asked.delete(id); } });
-  return { asked, turn: () => { const all = [...asked.values()]; asked.clear(); for (const then of all) then(); } };
-}
 
 const rows = (m: Awaited<ReturnType<typeof mount>>) => m.findAll("li").length;
 
@@ -80,6 +72,16 @@ test("before the page is scrolled to a place, its lists are drawn down to it and
   await listsDrawnTo(9000);
   assert.equal(rows(m), 30, "a place the whole page does not reach");
   m.unmount();
+});
+
+test("the end of the page, the browser's search, a selection of all and a print find every list whole; another key does not", async (t) => {
+  idling(t);
+  const page = new EventTarget();
+  wholeOnDemand(page);
+  const after = async (e: Event) => { const m = await mount(List, { n: 30 }); page.dispatchEvent(e); await m.set({}); await new Promise((r) => setTimeout(r)); const n = rows(m); m.unmount(); return n; };
+  const key = (key: string, mods: KeyboardEventInit = {}) => after(new KeyboardEvent("keydown", { key, ...mods }));
+  assert.deepEqual([await key("End"), await key("f", { ctrlKey: true }), await key("F", { metaKey: true }), await key("a", { metaKey: true }), await key("ArrowDown", { metaKey: true }), await after(new Event("beforeprint"))], [30, 30, 30, 30, 30, 30]);
+  assert.deepEqual([await key("f"), await key("ArrowDown"), await key("k", { metaKey: true })], [4, 4, 4]);
 });
 
 test("where the browser gives no idle turn (Safari), the slices come by a timer", async () => {

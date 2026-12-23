@@ -2,7 +2,7 @@
 // `fromTop(total)` says how many of its rows are drawn, about two screens of them at first, on the server too, then the rest by slices whenever the
 // browser is idle, so that the page's search, its keyboard and its links soon find every row. Each row is a component of its own, or a slice would
 // draw the ones before it again. Whatever scrolls the page by itself has its lists drawn down to there first (`listsDrawnTo`): the router, to where a
-// page returned to was left (plugins/return.client.ts), and a journal, to one of its days.
+// page returned to was left (plugins/return.client.ts), and a journal, to one of its days. What takes the page as a whole has them whole (`wholeOnDemand`).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComputedRef } from "vue";
 
 const NEVER_IDLE_MS = 100;   // a browser that is never idle draws its slice all the same: ten a second, a third of its time at most
@@ -17,6 +17,13 @@ export async function listsDrawnTo(top = Infinity): Promise<void> {
   while (!there() && [...lists].map((more) => more(top === Infinity)).includes(true)) await nextTick();
 }
 
+/** The page's lists drawn whole before the browser takes the page as a whole: at its end, in its own search, when all of it is selected or printed. */
+export function wholeOnDemand(page: EventTarget): void {
+  const whole = () => { void listsDrawnTo(); };
+  page.addEventListener("beforeprint", whole);
+  page.addEventListener("keydown", (e) => { const { key, ctrlKey, metaKey } = e as KeyboardEvent; if (key === "End" || ((ctrlKey || metaKey) && /^(a|f|ArrowDown)$/i.test(key))) whole(); }, { capture: true });
+}
+
 /** `then` once the browser is idle; the returned function asks it no more. */
 function onceIdle(then: () => void): () => void {
   if (typeof requestIdleCallback === "undefined") { const timer = setTimeout(then, 16); return () => clearTimeout(timer); }   // Safari has none
@@ -24,8 +31,8 @@ function onceIdle(then: () => void): () => void {
   return () => cancelIdleCallback(asked);
 }
 
-/** How many rows of a list of `total()` are drawn: `first` of them, then `step` more at a time. */
-export function fromTop(total: () => number, { first, step = 20 }: { first: number; step?: number }): ComputedRef<number> {
+/** How many rows of a list of `total()` are drawn: `first` of them, then `step` more at a time (as many, unless each row is long to draw: a frame costs as much for a few rows as for many). */
+export function fromTop(total: () => number, { first, step = first }: { first: number; step?: number }): ComputedRef<number> {
   const upTo = ref(first);
   const draw = (rows: number) => { upTo.value = Math.max(first, Math.min(rows, total())); };
   const more = (all = false) => { const held = upTo.value; draw(all ? total() : held + step); return upTo.value > held; };
