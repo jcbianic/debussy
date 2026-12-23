@@ -1684,10 +1684,10 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.locator(`#rail nav a[data-test=nav-board-${SELF}]`).click();
   await page.waitForURL(new RegExp(`/boards/${SELF}$`));
   await page.click("[data-test=board-new-card]");
-  assert.equal(await page.locator("button:has-text('Poser')").isDisabled(), true);
+  assert.equal(await page.locator("button:has-text('Créer la carte')").isDisabled(), true);
   await page.fill("[data-test=board-new-card-title]", "Le tableau des cartes");
   await page.fill("[data-test=board-new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.\n\n## Détails\n\n" + Array.from({ length: 10 }, (_, i) => `- le point **${i + 1}** de la demande`).join("\n"));
-  await page.click("button:has-text('Poser')");
+  await page.click("button:has-text('Créer la carte')");
   await page.locator("[data-test=board-state-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/cards/1");
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
@@ -1847,7 +1847,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   page.off("request", onRead);
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
-  await page.click("button:has-text('Poser')");
+  await page.click("button:has-text('Créer la carte')");
   const search = page.locator("[data-test=board-search]");
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
   await search.fill("tableau");
@@ -2221,7 +2221,7 @@ test("on a wide screen the board's three columns share the whole width beside it
 test("a card is put on the board in its first state, and moved by the CLI to a state its board allows, as its handler does", EACH, async () => {
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte du flux");
-  await page.click("button:has-text('Poser')");
+  await page.click("button:has-text('Créer la carte')");
   await page.locator("[data-test=board-state-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   const href = await boardCard("Une carte du flux").locator("a").first().getAttribute("href");
   assert.equal(debussy("card", "state", "--id", href.split("/").at(-1), "--to", "doing").status, 0);
@@ -2551,7 +2551,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte à concevoir");
   await page.click("[data-test=board-new-card-type] button:has-text('Avec conception')");
-  await page.click("button:has-text('Poser')");
+  await page.click("button:has-text('Créer la carte')");
   await page.locator("[data-test=board-state-todo] [data-test=board-card] a", { hasText: "Une carte à concevoir" }).click();
   await openFold("Réglages");
   await page.locator("[data-test=card-facts]", { hasText: "Avec conception" }).waitFor();
@@ -4959,7 +4959,7 @@ test("the floating button puts a card on a board from a page that is none, and s
   assert.equal(await tab.getAttribute("aria-pressed"), "true");
   await page.fill("[data-test=board-new-card-title]", "Une carte du bouton flottant");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-1-dialog.png") });   // for a demo, not a check
-  await page.click("button:has-text('Poser')");
+  await page.click("button:has-text('Créer la carte')");
   await page.locator("[data-slot=title]", { hasText: /Carte n° \d+ posée sur Auto-amélioration/ }).waitFor();
   if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-2-toast.png") }); }
   await page.getByText("Voir", { exact: true }).click();
@@ -5876,10 +5876,10 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une idée à demander");
   const dialog = page.locator("[role=dialog]:not([data-test=rail-peek])");
-  await dialog.locator("[data-test=ask-framing] .ask__lock").click();
+  await dialog.locator("[data-test=ask-framing] .ask__require input").click();
   await dialog.locator("[data-test=ask-proto] .ask__pick").click();
   await shot("1-creation");
-  await page.click("button:has-text('Poser')");
+  await page.click("button:has-text('Créer la carte')");
   await page.locator("[data-test=board-card] a", { hasText: "Une idée à demander" }).click();
   await page.waitForURL(/\/cards\/\d+$/);
   const id = page.url().match(/cards\/(\d+)$/)[1];
@@ -5899,7 +5899,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await shot("3-verdict-replie");
   await verdict.locator("[data-test=ask-toggle]").click();
   await verdict.locator("[data-test=ask-step]").selectOption("validation");
-  await verdict.locator("[data-test=ask-shots] .ask__lock").click();
+  await verdict.locator("[data-test=ask-shots] .ask__require input").click();
   await shot("3-verdict");
   await page.click("[data-test=card-option-framing-go]");
   await openFold("Demandes");

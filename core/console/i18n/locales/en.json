@@ -31,10 +31,8 @@
       "step": "Target step",
       "remove": "Remove",
       "askOptional": "Ask, optional",
-      "makeRequired": "Make required",
-      "requiredFor": "{kind}: required",
-      "lockBefore": "optional; the padlock requires it before “{step}”",
-      "requiredTitle": "Required"
+      "lockBefore": "Optional, except what you require before “{step}”",
+      "require": "Require"
     },
     "time": {
       "today": "Today",
@@ -143,7 +141,8 @@
       "openNavigation": "Open the navigation",
       "breadcrumbs": "Breadcrumbs",
       "commands": "Commands and keyboard shortcuts",
-      "openPanel": "Open the panel"
+      "openPanel": "Open the panel",
+      "status": "Status"
     },
     "rail": {
       "details": "Details",
@@ -920,6 +919,7 @@
       "copyFailed": "Copy failed"
     },
     "director": { "name": "Director" },
-    "engine": { "name": "Engine" }
+    "engine": { "name": "Engine" },
+    "error": { "notFound": "This page does not exist", "failed": "This page could not be shown" }
   }
 }

@@ -32,7 +32,7 @@ export const UTooltip = element("UTooltip", "span", ["text", "content", "disable
 export const ClientOnly = element("ClientOnly", "div", [], () => ({ "data-client-only": "" }));   // marked, so that a test says what the server does not draw
 export const USkeleton = element("USkeleton", "div", [], () => ({ "data-skeleton": "" }));
 export const UKbd = element("UKbd", "kbd", ["value"], (p) => ({ textContent: p.value }));
-export const UFormField = element("UFormField", "label", ["label"], (p) => ({ "data-label": p.label }));
+export const UFormField = element("UFormField", "div", ["label"], (p) => ({ "data-label": p.label }));
 export const UAlert = element("UAlert", "p", ["title"], (p) => ({ role: "alert", textContent: p.title }));
 export const UPopover = defineComponent({
   name: "UPopover", props: ["open", "content", "mode"], emits: ["update:open"],

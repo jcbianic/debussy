@@ -31,10 +31,8 @@
       "step": "Étape visée",
       "remove": "Retirer",
       "askOptional": "Demander, facultatif",
-      "makeRequired": "Rendre obligatoire",
-      "requiredFor": "{kind} : obligatoire",
-      "lockBefore": "facultatif ; le cadenas l'exige avant « {step} »",
-      "requiredTitle": "Obligatoire"
+      "lockBefore": "Facultatif, sauf ce que vous exigez avant « {step} »",
+      "require": "Exiger"
     },
     "time": {
       "today": "Aujourd'hui",
@@ -143,7 +141,8 @@
       "openNavigation": "Ouvrir la navigation",
       "breadcrumbs": "Fil d'Ariane",
       "commands": "Commandes et raccourcis clavier",
-      "openPanel": "Ouvrir le panneau"
+      "openPanel": "Ouvrir le panneau",
+      "status": "État"
     },
     "rail": {
       "details": "Détails",
@@ -920,6 +919,7 @@
       "copyFailed": "Copie impossible"
     },
     "director": { "name": "Directeur" },
-    "engine": { "name": "Moteur" }
+    "engine": { "name": "Moteur" },
+    "error": { "notFound": "Cette page n'existe pas", "failed": "Cette page n'a pas pu s'afficher" }
   }
 }

@@ -147,7 +147,7 @@ test("a demand is made from the rail at any time: types, a step, then « Demande
   assert.ok(send().disabled);
   (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
   await set({});
-  (find("[data-test=ask-shots]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
+  (find("[data-test=ask-shots] input") as HTMLInputElement).click();
   await set({});
   const step = find("[data-test=ask-step]") as HTMLSelectElement;
   assert.deepEqual([...step.options].map((o) => o.value), ["validation"]);
@@ -167,7 +167,7 @@ test("a demand the board refuses stays in the form, with its reason", async () =
   const { find, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
   (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
   await set({});
-  (find("[data-test=ask-shots]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
+  (find("[data-test=ask-shots] input") as HTMLInputElement).click();
   await set({});
   await set({ asking: true });
   await set({ asking: false, askFailure: "une demande vise une étape à venir" });
