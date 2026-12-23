@@ -147,7 +147,9 @@ for (const path of [() => `/boards/${BOARD}`, () => `/cards/${card}`]) {
     const { page } = await visit(path());
     const rail = page.locator("#page-rail");
     await rail.waitFor();
-    for (const fold of await rail.locator("button[aria-expanded=false]").all()) await fold.click({ timeout: 2000 }).catch(() => {});
+    const folded = rail.locator("button[aria-expanded=false]:not([aria-haspopup])");   // its sections and an agent's sessions; not the icons of the folded rail, hidden while it is open
+    await folded.evaluateAll((buttons) => { for (const b of buttons) b.click(); });
+    await folded.first().waitFor({ state: "detached" });
     await page.locator("[data-test=card-fab]").waitFor();
     const end = await rail.evaluate((e) => e.scrollHeight - e.clientHeight);
     for (let at = 0; at <= end + 40; at += 40) {
