@@ -1242,13 +1242,13 @@ class Reading:
                 shown[key] = titles[int(ref)]
         return shown
 
-    def walk(self, board: str, *, with_board: bool = False) -> tuple[builtins.list[CardEntry], dict[str, Any]]:
-        """The one walk of the registry `served` and `agent_work` share: the board's cards neither archived nor at an end state, and what
+    def walk(self, board: str, *, with_board: bool = False) -> tuple[builtins.list[int], dict[str, Any]]:
+        """The one walk of the registry `served` and `agent_work` share: the board's cards neither archived nor at an end state, by number, and what
         their owners (plus the board's, if `with_board`) reach, at any depth, in one grouped read then one per level of delegations."""
         ends = [s.id for s in self._cycle_for(board).cards.states if s.end]
         with self._lock:
-            live = self._store.listed(board=board, outside=ends)
-        owners = [*([f"board:{board}"] if with_board else []), *(d.owner(c.id) for c in live)]
+            live = self._store.alive(board, ends)
+        owners = [*([f"board:{board}"] if with_board else []), *map(d.owner, live)]
         return live, (self._agents.reach(owners, MAX_DELEGATION_DEPTH) if owners else {})
 
     def served(self, board: str) -> dict[str, tuple[builtins.list[int], bool]]:
@@ -1258,11 +1258,11 @@ class Reading:
         return self.served_of(*self.walk(board))
 
     @staticmethod
-    def served_of(live: Sequence[CardEntry], reached: Mapping[str, Any]) -> dict[str, tuple[builtins.list[int], bool]]:
+    def served_of(live: Sequence[int], reached: Mapping[str, Any]) -> dict[str, tuple[builtins.list[int], bool]]:
         links = [
-            (c.id, a.role, _busy(a.current) if a.depth == 0 else any(_busy(s) for s in a.sessions))
-            for c in live
-            for a in reached[d.owner(c.id)].assignments
+            (n, a.role, _busy(a.current) if a.depth == 0 else any(_busy(s) for s in a.sessions))
+            for n in live
+            for a in reached[d.owner(n)].assignments
         ]
         return d.served(links)
 

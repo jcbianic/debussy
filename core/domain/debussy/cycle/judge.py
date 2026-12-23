@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Literal, NamedTuple
 
 from debussy.artifact import ArtifactType
@@ -196,8 +197,13 @@ class Cycle:
     # `_candidates` per (type, state): a pure function of the definition, worked out once and not per card.
     _candidate_cache: dict[tuple[str, str], tuple[Decision, ...]] = field(default_factory=dict, init=False, repr=False, compare=False)
 
+    @cached_property
+    def _states(self) -> dict[str, State]:
+        """The states by their id: asked several times of every card a board shows."""
+        return {s.id: s for s in self.states}
+
     def state(self, id: str) -> State | None:
-        return next((s for s in self.states if s.id == id), None)
+        return self._states.get(id)
 
     def type(self, id: str) -> CardType | None:
         """A card type by its id; "" is the first, the default (None when the board declares none)."""

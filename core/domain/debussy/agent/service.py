@@ -1751,15 +1751,15 @@ class Assignments:
         brick above shows of the assignments it owns, and through `Owned.current`, the session of the one in a role. Two
         reads of the ledger whatever the number of owners: what a page that polls many owners at once reads. Each agent's current session is the pick `Sessions.held` makes, applied to the sessions read.
         `archived=False`: the agents on duty alone (with all their sessions, archived ones too); without it, the cost grows with the owner's history.
-        `working=True`: only the owners a live session works for are read, the others come back empty."""
-        parsed = self._owners(dict.fromkeys(owners))
-        read = parsed
+        `working=True`: only the owners a live session works for are read and answered: the others are left out, one that does not read or is gone too."""
+        asked_for = dict.fromkeys(owners)
         if working:  # outside the lock; `archived=None`: a session at rest is at work by a sub-session, archived or not
             alive = self._sessions.find(statuses=("held", "starting", "running"), archived=None)
             served = {root for root, _, _ in self.roots(s.id for s in alive).values()}
-            read = {text: o for text, o in parsed.items() if text in served}
+            asked_for = {text: None for text in asked_for if text in served}
+        parsed = self._owners(asked_for)
         with self._lock:
-            found = self._store.listed(owners=list(read.values()), archived=archived) if read else []
+            found = self._store.listed(owners=list(parsed.values()), archived=archived) if parsed else []
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
             asked = [key(a.entry.requester) for a in found]
             names = self._sessions.names(asked) if asked else {}

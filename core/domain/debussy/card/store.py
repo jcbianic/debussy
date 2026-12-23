@@ -291,8 +291,9 @@ def _near(folded: str, text: str) -> bool:
 def _outside(states: Mapping[str, Sequence[str]], at: bool = False) -> tuple[str, str]:
     """The test that a card is at none of the `states` of its board (by board; `at`: at one of them), and its argument: their pairs of board and state."""
     pairs = json.dumps([[b, s] for b, each in states.items() for s in each])
-    exists = "SELECT 1 FROM json_each(?) WHERE json_extract(value, '$[0]') = cards.board AND json_extract(value, '$[1]') = cards.state"
-    return f"{'' if at else 'NOT '}EXISTS ({exists})", pairs
+    # read once into a set, then asked of each card: a subquery on the card's own columns would read every pair again for each card
+    ended = "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)"
+    return f"(board, state) {'' if at else 'NOT '}IN ({ended})", pairs
 
 
 def _where(
@@ -457,6 +458,17 @@ class CardStore:
         """The cards of these boards not archived that are sub-cards, in order."""
         sql = "SELECT * FROM cards WHERE board IN (SELECT value FROM json_each(?)) AND parent<>0 AND archived_at IS NULL ORDER BY id"
         return [_card(r) for r in self._db.execute(sql, (json.dumps(list(boards)),))]
+
+    def heads(self, board: str, *, archived: bool = False) -> list[tuple[int, str, str, str, str, bool]]:
+        """The cards of the board not archived (`archived`: the archived ones too), newest first, by what a caller who follows them all
+        reads: number, title, state, when it entered it, type, whether archived. Not `listed`: no brief, no card made of a row."""
+        sql = f"SELECT id, title, state, state_at, type, archived_at FROM cards WHERE board=?{'' if archived else ' AND archived_at IS NULL'} ORDER BY id DESC"
+        return [(int(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), r[5] is not None) for r in self._db.execute(sql, (board,))]
+
+    def alive(self, board: str, ends: Sequence[str]) -> list[int]:
+        """The numbers of the cards of the board neither archived nor at one of `ends`, newest first."""
+        where, args = _where(board, "", "", False, ends)
+        return [int(r[0]) for r in self._db.execute(f"SELECT id FROM cards{where} ORDER BY id DESC", args)]
 
     def sub_links(self, board: str) -> set[tuple[int, int]]:
         """The sub-cards of the board not archived, each with its parent card."""

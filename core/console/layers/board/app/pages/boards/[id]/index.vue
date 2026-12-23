@@ -63,8 +63,7 @@ const listed = useBoardList();
 const shown = computed(() => data.value?.board ?? listed.boards.value.find((x) => x.id === id.value));
 useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name, never its id
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
-const { ready: limitsReady, limits } = useLimits();
-if (import.meta.server) await limitsReady;   // in the browser, nothing is waited for: the page is drawn at once
+const { limits } = useLimits();   // Nuxt waits for it before it draws; awaited here, what is read below would be asked only once it answered
 const narrowed = () => !!search.value || !!agent.value || !!lot.value;
 const { dense, folds, fold, foldSplit, foldAll } = useBoardFolds(id.value, () => splits.value, narrowed);
 // The cards cut into lanes, one a lot (card 597): not offered on a post's board, which has no lots.

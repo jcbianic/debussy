@@ -378,9 +378,8 @@ def test_at_work_only_the_owners_a_live_session_works_for_are_read_in_the_order_
     world.agent.finish(world.sessions.get("lead-8").runs[-1].id)
     world.sessions.sweep()
     owned = world.assignments.owned_by(["ticket:9", "ticket:8", "ticket:7"], working=True)
-    assert list(owned) == ["ticket:9", "ticket:8", "ticket:7"]
-    assert [[a.name for a in o.assignments] for o in owned.values()] == [["lead-9"], [], ["lead-7"]]
-    assert owned["ticket:8"].sessions == []
+    assert {o: [a.name for a in x.assignments] for o, x in owned.items()} == {"ticket:9": ["lead-9"], "ticket:7": ["lead-7"]}
+    assert list(owned) == ["ticket:9", "ticket:7"]  # nobody works for ticket:8
 
 
 def test_more_owners_than_a_query_may_chain_are_read_at_once(world):
