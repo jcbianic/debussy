@@ -15,7 +15,7 @@ const whole = ref<string[]>([]);   // the groups shown whole, by reason
 const shownOf = (g: BoardWaitingGroup) => (whole.value.includes(g.reason) || g.cards.length <= FIRST + 1 ? g.cards : g.cards.slice(0, FIRST));
 const restOf = (g: BoardWaitingGroup) => g.cards.length - shownOf(g).length;
 /** How long each card has waited, by the stamp it waits since. */
-const waited = computed<Record<string, string>>((before) => keepSame(before, Object.fromEntries([...props.fold.yours, ...props.fold.others, ...props.fold.held].flatMap(shownOf).map((w) => [w.since, boardWaitSince(w.since, props.clock(), tongue.value)]))));
+const waited = computed<Record<string, string>>((before) => keepSame(before, Object.fromEntries([...[...props.fold.yours, ...props.fold.held].flatMap(shownOf), ...props.fold.others.flatMap((o) => o.cards)].map((w) => [w.since, boardWaitSince(w.since, props.clock(), tongue.value)]))));
 const label = (w: BoardWaiting) => [w.title, `#${w.card}`, waited.value[w.since], w.late ? t("board.awaiting.late") : ""].filter(Boolean).join(", ");
 </script>
 
