@@ -1012,7 +1012,7 @@ What the console shows while it cannot reach its server, and what the Director's
 _Avoid_: Loading screen, splash, loader
 
 **Hub** (of the waiting screen):
-The waiting screen filled with the console's links, each hung on a thing of the lake, by one gesture (`g l`, Appearance) that also empties it; the rest waits
+The waiting screen filled with the console's links, each hung on a thing of the lake, by one gesture (`g l`, Appearance) that also empties it, and each time the Director's door opens; the rest waits
 on its shore. In a phone, an ultra-wide or an instance's own scene the links stand in a column. French: *le lac*.
 _Avoid_: Home, menu, launcher
 

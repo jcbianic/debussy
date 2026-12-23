@@ -232,7 +232,7 @@ test("the door is served on the curtain's scene: the first bytes carry both, and
   assert.doesNotMatch(html, /id="rail"/);
 });
 
-test("413:C7 the door asks the Director's login, and the key founds nothing once one exists", EACH, async () => {
+test("413:C7, 651:C9 the door asks the Director's login, and the key founds nothing once one exists", EACH, async () => {
   const keyRefused = await fetch(`${BASE}/api/director/found`, { method: "POST", headers: json, body: JSON.stringify({ key, login: "bob", password: "un mot de passe" }) });
   assert.deepEqual([keyRefused.status, (await keyRefused.json()).code], [409, "EXISTS"]);
   const before = errors.length;
@@ -254,6 +254,7 @@ test("413:C7 the door asks the Director's login, and the key founds nothing once
   await page.locator("[role=alert]", { hasText: "login ou mot de passe incorrect" }).waitFor();
   page.off("request", onRequest);
   assert.equal(posts.length, 1);
+  assert.equal(await page.locator("[data-test=curtain-hub]").count(), 0, "a refused password opens no lake");
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
   assert.equal(await page.inputValue("[data-test=director-login]"), "jc");
   await page.fill("[data-test=director-password]", "un mot de passe");
@@ -263,7 +264,7 @@ test("413:C7 the door asks the Director's login, and the key founds nothing once
   errors.splice(before).forEach((e) => assert.match(e, /401/));
 });
 
-test("an invitation: the Director chooses their password at /welcome, and the console opens under their login, name and image", EACH, async () => {
+test("651:C3 an invitation: the Director chooses their password at /welcome, and the console opens under their login, name and image", EACH, async () => {
   // `debussy director invite` needs the hub's terminal (3 without one): the same verb, through the domain
   const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('bob', 'Bob'))"], { cwd: core, env, encoding: "utf8" });
   assert.equal(invited.status, 0, invited.stderr);
@@ -277,6 +278,10 @@ test("an invitation: the Director chooses their password at /welcome, and the co
   await visit.fill("[data-test=welcome-again]", "le mot de passe de bob");
   await visit.click("[data-test=welcome-give]");
   await visit.locator("[data-test=director-who]", { hasText: "Bob" }).waitFor();
+  await visit.locator("[data-test=hub-resume]").waitFor();
+  await visit.keyboard.press("Escape");
+  await visit.locator("[data-test=curtain-hub]").waitFor({ state: "detached" });
+  await visit.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
   const again = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret, password: "le mot de passe de bob" }) });
   assert.equal(again.status, 401);
   await context.close();
@@ -487,7 +492,8 @@ const watchFrames = (target) => target.addInitScript(() => {
   window.__frames = [];
   window.__watch = () => {
     const scene = !!document.querySelector("[data-test=curtain]"), title = !!document.querySelector("h1.page-title");
-    window.__frames.push({ scene, title });
+    const rising = [...document.querySelectorAll("[data-test=curtain] .curtain__layer--rise")].some((e) => e.getAnimations().some((a) => a.playState === "running"));
+    window.__frames.push({ scene, title, rising });
     requestAnimationFrame(window.__watch);
   };
 });
@@ -613,7 +619,7 @@ test("the door in a browser that never signed in shows the lake", EACH, async ()
   });
 });
 
-test("the door gives way to the page asked for: the scene fades over it, no frame is bare, and the scene ends detached", EACH, async () => {
+test("651:C6 the door gives way to the lake over the page asked for: the scene fades over it, no frame is bare, the moon does not rise again, and the scene ends detached", EACH, async () => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const door = await context.newPage();
   try {
@@ -621,19 +627,54 @@ test("the door gives way to the page asked for: the scene fades over it, no fram
     await door.goto(`${BASE}/login?then=%2Fobservability%2Fsessions`);
     await door.locator("[data-test=director-door]").waitFor();
     await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    const rising = () => [...document.querySelectorAll("[data-test=curtain] .curtain__layer--rise")].some((e) => e.getAnimations().some((a) => a.playState === "running"));
+    await door.waitForFunction(rising);
+    await door.waitForFunction(`!(${rising})()`);   // the door's moon is up
     await door.fill("[data-test=director-login]", "jc");
     await door.fill("[data-test=director-password]", "un mot de passe");
     await door.evaluate(() => { window.__frames = []; window.__watch(); });
     await door.click("[data-test=director-give]");
     await door.waitForURL(/\/observability\/sessions$/);
     await door.locator("h1.page-title").waitFor();
+    await door.locator("[data-test=director-door]").waitFor({ state: "detached", timeout: 5_000 });
+    await door.locator("[data-test=hub-resume]").waitFor();
+    await door.waitForTimeout(500);   // past the instance's name, which writes the drawing again
+    await door.keyboard.press("Escape");
     await door.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
     const frames = await door.evaluate(() => window.__frames);
     assert.ok(frames.every((f) => f.scene || f.title), `a frame had neither the scene nor the title: ${JSON.stringify(frames)}`);
     assert.ok(frames.some((f) => f.scene && f.title), "the scene faded over the page already drawn");
+    assert.equal(frames.filter((f) => f.rising).length, 0, "the moon rose again");
   } finally {
     await context.close();
   }
+});
+
+test("651:C6 an instance's scene without a loop: its moon, once up, does not rise again from the door to the lake", EACH, async () => {
+  await withScene(sceneOf("moon").replace('class="curtain__layer"', 'class="curtain__layer curtain__layer--rise"'), async () => {
+    const { context, page: door } = await visitor();
+    try {
+      await watchFrames(door);
+      await door.goto(`${BASE}/observability/sessions`);
+      await door.waitForFunction(() => (localStorage.getItem("debussy-curtain-kept") ?? "").includes("curtain__layer--rise"));
+      await context.clearCookies();
+      await door.goto(`${BASE}/login`);
+      await door.locator("[data-test=director-door]").waitFor();
+      await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await door.locator("[data-test=curtain] .curtain__layer--rise").waitFor({ state: "attached" });
+      await door.waitForTimeout(3_500);   // the moon's 2.5 s and its lag: nothing of the scene runs any more
+      await door.fill("[data-test=director-login]", "jc");
+      await door.fill("[data-test=director-password]", "un mot de passe");
+      await door.evaluate(() => { window.__frames = []; window.__watch(); });
+      await door.click("[data-test=director-give]");
+      await door.locator("[data-test=hub-resume]").waitFor();
+      await door.waitForTimeout(500);
+      assert.equal(await door.locator("[data-test=curtain-hub] .curtain__world .curtain__haze").count(), 0, "the instance's scene, not the lake");
+      assert.equal(await door.evaluate(() => window.__frames.filter((f) => f.rising).length), 0, "the moon rose again");
+    } finally {
+      await context.close();
+    }
+  });
 });
 
 test("a session that ends on a page leads to the door on the scene, and the door leads back to that page", EACH, async () => {
@@ -653,6 +694,7 @@ test("a session that ends on a page leads to the door on the scene, and the door
     await open.click("[data-test=director-give]");
     await open.waitForURL(/\/observability\/assignments$/);
     await open.locator("h1.page-title").waitFor();
+    await open.click("[data-test=hub-resume]");
     await open.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
     const frames = await open.evaluate(() => window.__frames);
     assert.ok(frames.every((f) => f.scene || f.title), `a frame had neither the scene nor the title: ${JSON.stringify(frames)}`);
@@ -4311,7 +4353,7 @@ test("the curtain fills any window at a whole scale, the moon and its reflection
   }
 });
 
-test("cold start: `/` without a session leads to the door, and the login brings back to the Accueil", EACH, async () => {
+test("651:C1 cold start: `/` without a session leads to the door, and the login brings back to the Accueil", EACH, async () => {
   const { context, page: door } = await visitor({ login: false });
   try {
     await door.goto(BASE);
@@ -4323,7 +4365,98 @@ test("cold start: `/` without a session leads to the door, and the login brings 
     await door.click("[data-test=director-give]");
     await door.waitForURL((u) => u.pathname === "/");
     await door.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
+    await door.waitForFunction(() => document.activeElement?.getAttribute("data-test") === "hub-link-home");
+    await door.keyboard.press("Enter");   // a link to the page already there
     await door.locator("[data-test=curtain]").waitFor({ state: "detached" });
+    await door.keyboard.press("g");
+    await door.keyboard.press("l");
+    await door.locator("[data-test=hub-resume]").waitFor();
+    await door.keyboard.press("Escape");
+    await door.locator("[data-test=curtain]").waitFor({ state: "detached" });
+    await door.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
+  } finally {
+    await context.close();
+  }
+});
+
+test("651:C2, 651:C4, 651:C5, 651:C7, 651:C8, 651:C10, 651:C11 the door opens the lake over the page asked for, and nothing else does: a reload, a new tab", EACH, async () => {
+  const { id } = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Sous le lac", board: SELF }) })).json();
+  for (const phone of [false, true]) {
+    const { context, page: door } = await visitor({ login: false, ...(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true } : {}) });
+    const lake = door.locator("[data-test=curtain-hub]");
+    const focused = (name) => door.waitForFunction((n) => document.activeElement?.getAttribute("data-test") === n, name);
+    const onCard = async (tab = door) => {
+      await tab.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await tab.locator("[data-test=card-meta]", { hasText: `n° ${id}` }).waitFor();
+      assert.equal(new URL(tab.url()).pathname, `/cards/${id}`);
+    };
+    const throughTheDoor = async () => {
+      await context.clearCookies();
+      await door.goto(`${BASE}/cards/${id}`);
+      await door.waitForURL((u) => u.pathname === "/login");
+      await door.locator("[data-test=director-door]").waitFor();
+      await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await door.fill("[data-test=director-login]", "jc");
+      await door.fill("[data-test=director-password]", "un mot de passe");
+      await door.click("[data-test=director-give]");
+      await door.locator("[data-test=hub-resume]").waitFor();
+      await onCard();
+      await focused("hub-resume");
+    };
+    const reloadedWithout = async (tab = door) => {
+      await tab.reload();
+      await onCard(tab);
+      assert.equal(await tab.locator("[data-test=curtain-hub]").count(), 0);
+    };
+    try {
+      await throughTheDoor();
+      await reloadedWithout();   // left open
+      await throughTheDoor();
+      if (phone) {
+        assert.equal(await lake.getAttribute("data-hung"), null, "the links stand in a column");
+        await door.tap("[data-test=hub-resume]");
+      } else await door.keyboard.press("Enter");
+      await lake.waitFor({ state: "detached" });
+      await onCard();
+      await reloadedWithout();   // put away
+      const other = await context.newPage();
+      await other.goto(`${BASE}/cards/${id}`);
+      await onCard(other);
+      assert.equal(await other.locator("[data-test=curtain-hub]").count(), 0);
+      await other.close();
+      if (phone) continue;
+      await door.keyboard.press("g");
+      await door.keyboard.press("l");
+      await focused("hub-link-home");
+      await door.keyboard.press("g");
+      await door.keyboard.press("l");
+      await lake.waitFor({ state: "detached" });
+      await throughTheDoor();
+      await door.click("[data-test=hub-link-home]");
+      await door.waitForURL((u) => u.pathname === "/");
+      await lake.waitFor({ state: "detached" });
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test("651:C2, 651:C4 the door on /observability opens the lake too, and its sign, which leads back where one is, puts it away", EACH, async () => {
+  const { context, page: door } = await visitor({ login: false });
+  try {
+    await door.goto(`${BASE}/observability`);
+    await door.waitForURL((u) => u.pathname === "/login");
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await door.fill("[data-test=director-login]", "jc");
+    await door.fill("[data-test=director-password]", "un mot de passe");
+    await door.click("[data-test=director-give]");
+    await door.waitForURL((u) => u.pathname === "/observability/sessions");
+    await door.locator("[data-test=hub-resume]").waitFor();
+    await door.waitForFunction(() => document.activeElement?.getAttribute("data-test") === "hub-resume");
+    await door.click("[data-test=hub-link-observability]");
+    await door.locator("[data-test=curtain-hub]").waitFor({ state: "detached", timeout: 5_000 });
+    assert.equal(new URL(door.url()).pathname, "/observability/sessions");
   } finally {
     await context.close();
   }

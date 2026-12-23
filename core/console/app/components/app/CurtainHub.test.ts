@@ -113,3 +113,32 @@ test("closed: Escape is not listened to", async () => {
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   assert.equal(emitted["update:open"], undefined);
 });
+
+const focusedTest = () => (document.activeElement as HTMLElement).dataset.test;
+
+test("opened on a page asked for: Resume has the focus, the first sign the openings after", async () => {
+  const { set } = await mount(CurtainHub, { open: true, hub: HUB, resume: true });
+  await nextTick();
+  assert.equal(focusedTest(), "hub-resume");
+  await set({ open: false });
+  await set({ open: true });
+  await nextTick();
+  assert.equal(focusedTest(), "hub-link-home");
+});
+
+test("a link to the page already there, or to the section it is in, puts the lake away; another one is left to the router", async () => {
+  const { find, emitted } = await mount(CurtainHub, { open: true, hub: HUB });
+  for (const link of ["home", "board-a"]) find(`[data-test=hub-link-${link}]`)!.addEventListener("click", (e) => e.preventDefault());   // the router's part: happy-dom would follow the link at once
+  const click = (id: string) => (find(`[data-test=hub-link-${id}] .hub__label`) as HTMLElement).click();
+  try {
+    window.history.replaceState(null, "", "/homeward");
+    click("home");
+    click("board-a");
+    assert.equal(emitted["update:open"], undefined);
+    window.history.replaceState(null, "", "/home?vue=x");
+    click("home");
+    window.history.replaceState(null, "", "/home/first-tab");   // the section redirects back here: no route moves
+    click("home");
+    assert.deepEqual(emitted["update:open"], [[false], [false]]);
+  } finally { window.history.replaceState(null, "", "/"); }
+});

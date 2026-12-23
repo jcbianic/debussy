@@ -52,12 +52,16 @@ test("413:C3 the link opens « Créer le premier login » and the key leaves the
   await second.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 });
 
-test("413:C4 the first login opens the console under its name, and the printed link is dead", EACH, async () => {
+test("413:C4, 651:C3 the first login opens the console under its name, and the printed link is dead", EACH, async () => {
   await fill({ login: "jc", name: "Jean", password: PASSWORD, again: PASSWORD });
   await page.click("[data-test=found-give]");
   await page.waitForURL(`${hub.url}/`);
   await hydrated();
   assert.match(await page.locator("[data-test=director-who]").textContent(), /Jean/);
+  await page.locator("[data-test=hub-resume]").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-test=curtain-hub]").waitFor({ state: "detached" });
+  await page.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
   assert.match(hub.debussy("director", "list").stdout, /jc\s+active/);
   assert.notEqual(hub.key(), first);   // the key that was printed signs nothing any more
   assert.equal((await found(first)).status, 409);

@@ -203,8 +203,6 @@
       "allSourcesN": "All sources ({n})"
     },
     "observability": {
-      "title": "Observability",
-      "empty": "Nothing to observe yet.",
       "label": "Observability"
     },
     "pager": {
