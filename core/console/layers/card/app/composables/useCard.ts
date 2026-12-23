@@ -9,7 +9,7 @@ export function useCard(id: Ref<string>) {
   const api = useCardsApi();
   // Drawn from what it read alone (`fresh`, as every reader of `card-<n>`): the page fixes on its first answer what the Director read (ADR 0102),
   // the tab and the version it opens on, which a kept answer of the page seen before would fix on the past.
-  const { ready, data, refresh, error } = usePolledRead(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id], fresh: true });
+  const { ready, data, refresh, error } = usePolledRead(...readOf(() => cardReads(api).detail(id.value)), { fresh: true });
 
   const { busy, failure, run } = useAct();
   const setType = (to: string) => run(async () => { await api.setType(id.value, to); await refresh(); });

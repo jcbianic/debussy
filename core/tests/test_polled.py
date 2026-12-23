@@ -3,7 +3,11 @@ World's adapters (the runner, the boards' files, GitHub, the machine). The reads
 composable reaches (`usePolledRead`, `usePolling`) is read from its source, so a new one is held the day it is written, and each is asked
 of the gateway once warm, inside `touching()` (core/conftest.py). Those that touch something today are named, with why: the lists only
 shrink. A read of files the gateway's mark stamps (`MARKED`) is read again when the mark moves, as a read of the ledger (ADR 0087,
-amended); one that touches what nothing stamps (`TOUCHING`) keeps its period."""
+amended); one that touches what nothing stamps (`TOUCHING`) keeps its period.
+
+A read a page asks ahead (`…Reads`, its meta's `reads`) is held as a polled one: asked of whoever rests a pointer on a link, it must cost
+as little, and its answer is drawn, not asked again, while the mark does not move. One that says `outside: true` is asked only once the
+reader goes there."""
 
 from __future__ import annotations
 
@@ -11,7 +15,9 @@ import functools
 import os
 import re
 import subprocess
+from collections.abc import Collection
 from pathlib import Path
+from typing import NamedTuple
 
 from fastapi.testclient import TestClient
 
@@ -24,6 +30,19 @@ from debussy.session import Start, Tell
 from debussy_gateway.app import create_app
 
 CONSOLE = Path(__file__).resolve().parents[1] / "console"
+
+Read = tuple[str, str]  # its `use…Api`, and the method of it that asks
+
+
+class Once(NamedTuple):
+    """A read written once: what it asks, whether it says `outside: true`, and those of its arguments its key does not say."""
+
+    asks: set[Read]
+    outside: bool
+    unsaid: list[str]
+
+
+Written = dict[Read, Once]  # by its `…Reads` and its name
 
 # The polled reads that touch the outside today, and why: a debt to pay, or a read made for it. A read listed that no longer touches
 # anything leaves the list.
@@ -81,14 +100,38 @@ def api_routes(sources: dict[str, str]) -> dict[str, dict[str, str]]:
     return routes
 
 
-def polled_reads(text: str) -> list[tuple[str, set[tuple[str, str]]]]:
-    """Each polled read of a file (`usePolledRead`, `usePolling`): its call, and the api methods it reads again and again, as (its
-    `use…Api`, the method), through the functions of the file it names and the `useRead` a `refresh` reads again."""
-    apis = dict(re.findall(r"const (\w+) = (use\w+Api)\(\)", text))
+def written_reads(text: str) -> Written:
+    """The reads a file writes once (`export const boardReads = (api = useBoardsApi()) => ({ detail: … })`), for the composable that holds
+    each and the page that asks it ahead."""
+    written: Written = {}
+    for reads, api, body in re.findall(r"^export const (\w+Reads) = \(api = (use\w+Api)\(\)\) => \(\{$(.*?)^\}\);$", text, re.M | re.S):
+        for name, args, key, read in re.findall(r"^  (\w+): \((.*?)\) => \(\{\s*key: (.*?),\s*fetch: (.*?)(?=^  \S|\Z)", body, re.M | re.S):
+            asks = {(api, m) for m in re.findall(r"\bapi\.(\w+)\(", read)}
+            unsaid = [a for a in re.findall(r"(\w+)(?:\??:| =) ", args) if not re.search(rf"\b{a}\b", key)]
+            written[reads, name] = Once(asks, "outside: true" in read, unsaid)
+    return written
+
+
+def _names(text: str) -> set[str]:
+    """The names a text uses. What a string says is none, but what a template puts in it (`${id}`; one that holds another is taken whole);
+    nor is what it asks of another (`api.quota`), but a `refresh`."""
+
+    def put(template: re.Match[str]) -> str:
+        said = template.group(1)
+        return " ".join(re.findall(r"\$\{([^}]*)\}", said)) if said.count("${") == said.count("}") else template.group(0)
+
+    code = re.sub(r"`([^`]*)`", put, re.sub(r'"[^"\n]*"', "", text))
+    return set(re.findall(r"(?<![\w)\]?!]\.)\b\w+\b|\brefresh\b", code))
+
+
+def polled_reads(text: str, written: Written) -> list[tuple[str, set[Read]]]:
+    """Each polled read of a file (`usePolledRead`, `usePolling`): its call, and what it asks again and again, through the functions of the
+    file it names, the `useRead` a `refresh` reads again, and the reads written once."""
+    made = dict(re.findall(r"const (\w+) = (use\w+Api|\w+Reads)\(", text))
     reads = []
     for call in (_call(text, m.end() - 1) for m in re.finditer(r"\b(?:usePolledRead|usePolling)\(", text)):
         reach, expanded = [call], set[str]()
-        while names := set(re.findall(r"\b(\w+)\b", " ".join(reach))) - expanded:
+        while names := _names(" ".join(reach)) - expanded:
             expanded |= names
             if "refresh" in names:
                 reach += [_call(text, m.end() - 1) for m in re.finditer(r"\buseRead\(", text)]
@@ -98,25 +141,58 @@ def polled_reads(text: str) -> list[tuple[str, set[tuple[str, str]]]]:
                 )
                 if found:
                     reach.append(found.group(0))
-        reads.append((call, {(apis[o], m) for o, m in re.findall(r"\b(\w+)\.(\w+)\(", " ".join(reach)) if o in apis}))
+        asked: set[Read] = set()
+        # `api.detail(`, `reads.detail(`, `boardReads(api).detail(`
+        for o, m in re.findall(r"\b(\w+)(?:\(\w*\))?\.(\w+)\(", " ".join(reach)):
+            read = made.get(o, o), m
+            asked |= written[read].asks if read in written else {read} if o in made else set()
+        reads.append((call, asked))
     return reads
 
 
 @functools.cache
-def console_reads() -> tuple[tuple[str, str, frozenset[str]], ...]:
-    """Each polled read of the console's layers (its file, its call, the routes it reads again and again), from their source, read once for a
-    worker; one whose route cannot be read fails."""
+def console_files() -> dict[str, str]:
+    """The sources of the console's layers, each by its path, read once for a worker."""
     layers = CONSOLE / "layers"
-    routes = api_routes({f.stem: f.read_text() for f in layers.glob("*/app/composables/use*Api.ts")})
     files = [f for f in [*layers.rglob("*.ts"), *layers.rglob("*.vue")] if ".test." not in f.name and "node_modules" not in f.parts]
-    reads = [(str(f.relative_to(CONSOLE)), *read) for f in files for read in polled_reads(f.read_text())]
-    unread = sorted({f"{api}.{method}" for *_, calls in reads for api, method in calls if method not in routes.get(api, {})})
-    assert not unread, f"polled, but no GET route read for: {unread}"
-    return tuple((file, call, frozenset(routes[api][method] for api, method in calls)) for file, call, calls in reads)
+    return {f.relative_to(CONSOLE).as_posix(): f.read_text() for f in files}
+
+
+@functools.cache
+def console_routes() -> dict[str, dict[str, str]]:
+    return api_routes({Path(f).stem: text for f, text in console_files().items() if re.search(r"/app/composables/use\w+Api\.ts$", f)})
+
+
+@functools.cache
+def console_written() -> Written:
+    written: Written = {}
+    for f, text in console_files().items():
+        if re.search(r"/app/composables/\w+Reads\.ts$", f):
+            read = written_reads(text)
+            assert read and len(read) == len(re.findall(r"^  \w+: ", text, re.M)), f"{f}: a read is not of the form this guard reads"
+            written |= read
+    return written
+
+
+def routes_of(asked: Collection[Read]) -> frozenset[str]:
+    """The routes these reads ask; one whose route cannot be read in the console's source fails."""
+    routes = console_routes()
+    unread = sorted(f"{api}.{method}" for api, method in asked if method not in routes.get(api, {}))
+    assert not unread, f"polled, or asked ahead, but no GET route read for: {unread}"
+    return frozenset(routes[api][method] for api, method in asked)
+
+
+@functools.cache
+def console_reads() -> tuple[tuple[str, str, frozenset[str]], ...]:
+    """Each polled read of the console's layers: its file, its call, the routes it reads again and again."""
+    written = console_written()
+    return tuple((f, call, routes_of(asked)) for f, text in console_files().items() for call, asked in polled_reads(text, written))
 
 
 def polled_routes() -> set[str]:
-    return set().union(*(routes for *_, routes in console_reads()))
+    """Every route the console reads again and again, or ahead of a reader who has only pointed at a link."""
+    ahead = {read for once in console_written().values() if not once.outside for read in once.asks}
+    return set().union(routes_of(ahead), *(routes for *_, routes in console_reads())) | {"/limits"}  # the shell's own, of no layer's api
 
 
 def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, demo_folder, tmp_path):
@@ -248,29 +324,65 @@ export const useThingsApi = (gateway = useGateway()) => ({
   const rereadOpen = () => Promise.all(open.map(readOne));
   const readOne = async (id: string) => { one.value = await api.detail(id); };
   usePolling(() => Promise.all([refresh(), rereadOpen()]), { key: "things" });
-  const file = usePolledRead(() => "file", () => api.file(id.value));
+  const file = usePolledRead(() => `the-edit-of-${id.value}`, () => api.file(id.value));
+  const value = () => api.edit(id.value, "y");
   async function edit() {
     await api.edit(id.value, "x");
   }
 }
 """
 
-    def calls(text: str) -> list[set[tuple[str, str]]]:
-        return [read for _, read in polled_reads(text)]
+    def calls(text: str) -> list[set[Read]]:
+        return [asked for _, asked in polled_reads(text, {})]
 
     assert calls(composable) == [{("useThingsApi", "list"), ("useThingsApi", "detail")}, {("useThingsApi", "file")}]
     assert calls(composable.replace("refresh(), ", "")) == [{("useThingsApi", "detail")}, {("useThingsApi", "file")}]
 
 
+def test_the_reads_written_once_are_read_from_the_consoles_source():
+    written = written_reads("""export const thingReads = (api = useThingsApi()) => ({
+  list: () => ({ key: "things", fetch: () => api.list() }),
+  /** Its file. */
+  file: (id: string, page = 1) => ({
+    key: `thing-file-${id}`,
+    fetch: () => api.file(id, page).then((file) => ({ ...file, id })), outside: true,
+  }),
+});
+""")
+    file, listing = ("useThingsApi", "file"), ("useThingsApi", "list")
+    assert written == {("thingReads", "list"): ({listing}, False, []), ("thingReads", "file"): ({file}, True, ["page"])}
+    text = """const reads = thingReads(api);
+const list = usePolledRead(...readOf(() => reads.list()), { ms: 1000 });
+const asked = () => thingReads(api).file(id.value);
+const file = usePolledRead(() => asked().key, () => asked().fetch(), { outside: true });
+const gone = usePolledRead(...readOf(() => reads.gone()));
+"""
+    assert [calls for _, calls in polled_reads(text, written)] == [{listing}, {file}, {("thingReads", "gone")}], (
+        "one that is not written is no route"
+    )
+
+
+def test_the_key_of_a_read_written_once_says_all_that_it_asks():
+    """What was asked ahead under a key is drawn by whoever holds it: a page of a list, a search, a version its key left out would be drawn
+    for another."""
+    unsaid = {".".join(read): once.unsaid for read, once in console_written().items() if once.unsaid}
+    assert not unsaid, f"arguments their keys do not say: {unsaid}"
+
+
 def test_a_polled_read_outside_the_ledger_says_so_and_only_it_does():
     """A read of the ledger, or of the files the gateway's mark stamps (`MARKED`), is read again when the gateway says the mark moved
     (ADR 0087, amended); nothing says another file, a stream or the machine moved: a read of a route `TOUCHING` names keeps its period,
-    `outside: true`, and no other read says it."""
-    wrong = []
-    for file, call, routes in console_reads():
+    `outside: true`, and no other read says it. A read written once says it where it is written too, for the page that asks it ahead; one
+    that nothing polls may say it of a file nothing stamps."""
+    wrong = [
+        f"{'.'.join(read)}: {sorted(routes_of(once.asks))}, and does not say it"
+        for read, once in console_written().items()
+        if not once.outside and routes_of(once.asks) & set(TOUCHING)
+    ]
+    for f, call, routes in console_reads():
         touching, says = routes & set(TOUCHING), re.search(r"\boutside: true\b", call) is not None
         if bool(touching) != says:
-            wrong.append(f"{file}: {sorted(touching) or 'the ledger alone'}, outside: {says}")
+            wrong.append(f"{f}: {sorted(touching) or 'the ledger alone'}, outside: {says}")
     assert not wrong, "\n".join(sorted(wrong))
 
 
@@ -279,7 +391,7 @@ def test_each_polled_read_keeps_its_own_routes_and_options():
 const list = usePolledRead("things", () => api.list(), { ms: 1000 });
 const trace = usePolledRead("trace", () => api.trace(id), { outside: true });
 """
-    (first, one), (second, two) = polled_reads(text)
+    (first, one), (second, two) = polled_reads(text, {})
     assert one == {("useThingsApi", "list")} and "outside" not in first
     assert two == {("useThingsApi", "trace")} and "outside: true" in second
 

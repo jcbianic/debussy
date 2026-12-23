@@ -2,14 +2,11 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const tongue = useTongue();
   const api = useBoardsApi();
   const boards = useBoardList();
-  const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  const cards = usePolledRead(() => `board-cards-${id.value}`, async () => {
-    const sought = !!search.value.trim() || !!lot.value; // what this answer is asked under, read before it is awaited
-    return { ...(await api.cards(id.value, search.value, agent.value, lot.value)), sought };
-  }, { watch: [id, search, agent, lot] });
-  // What waits, whatever the reason, is the brick's reading of every card of the board: the search narrows the cards, never this.
-  const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
-  const owed = usePolledRead(() => `board-awaiting-${id.value}`, () => api.awaiting(id.value), { watch: [id] });
+  const reads = boardReads(api);
+  const detail = usePolledRead(...readOf(() => reads.detail(id.value)));
+  const cards = usePolledRead(...readOf(() => reads.cards(id.value, search.value, agent.value, lot.value)));
+  const waited = usePolledRead(...readOf(() => reads.waiting(id.value)));
+  const owed = usePolledRead(...readOf(() => reads.awaiting(id.value)));
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh(), waited.refresh(), owed.refresh()]);
 

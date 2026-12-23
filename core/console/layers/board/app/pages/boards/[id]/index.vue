@@ -4,7 +4,14 @@ import { boardGates, boardGateCards } from "../../../utils/boardGates";
 import type { BoardTab } from "../../../utils/boardAddress";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
-definePageMeta({ crumbs: [{ param: "id" }], commands: { page: BOARD_COMMANDS.page, list: [...BOARD_COMMANDS.list, ...CLONE_COMMANDS.list] } });   // the clone's commands are given by its region, only while its tab is open
+definePageMeta({
+  crumbs: [{ param: "id" }],
+  commands: { page: BOARD_COMMANDS.page, list: [...BOARD_COMMANDS.list, ...CLONE_COMMANDS.list] },   // the clone's commands are given by its region, only while its tab is open
+  reads: ({ params, query }) => {
+    const id = String(params.id), read = boardReads();
+    return [read.detail(id), read.cards(id, boardSearch(query), boardAgent(query), boardLot(query)), read.waiting(id), read.awaiting(id), read.stewards(id), read.recruits(id), limitsRead()];
+  },
+});
 const route = useRoute();
 const router = useRouter();
 const tongue = useTongue();

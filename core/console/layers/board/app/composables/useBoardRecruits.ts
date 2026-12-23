@@ -3,7 +3,7 @@
 export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: MaybeRefOrGetter<string>, bounded: MaybeRefOrGetter<boolean> = true, boardName: MaybeRefOrGetter<string> = "") {
   const tongue = useTongue();
   const api = useBoardsApi();
-  const recruited = useRead(() => `board-recruits-${toValue(board)}`, () => api.recruits(toValue(board)), { default: () => [] });
+  const recruited = useRead(...readOf(() => boardReads(api).recruits(toValue(board))), { default: () => [] });
   watch(() => toValue(changed), (now, was) => { if (was) void recruited.refresh(); });
   const recruits = recruited.data;
 

@@ -1,0 +1,12 @@
+// The reads a board's page draws its first screen from, each written once: its composables hold them, and the page's meta asks them ahead
+// (`reads`, useRead).
+export const boardReads = (api = useBoardsApi()) => ({
+  detail: (id: string) => ({ key: `board-${id}`, fetch: () => api.detail(id) }),
+  /** `sought`: whether the answer is narrowed, by the search or by a lot. */
+  cards: (id: string, search = "", agent = "", lot = "") => ({ key: `board-cards-${id}${boardFilterQuery(search, agent, lot)}`, fetch: () => api.cards(id, search, agent, lot).then((read) => ({ ...read, sought: !!search.trim() || !!lot })) }),
+  /** What waits, whatever the reason, is the brick's reading of every card of the board: the search narrows the cards, never this. */
+  waiting: (id: string) => ({ key: `board-waiting-${id}`, fetch: () => api.waiting(id) }),
+  awaiting: (id: string) => ({ key: `board-awaiting-${id}`, fetch: () => api.awaiting(id) }),
+  stewards: (id: string) => ({ key: `board-stewards-${id}`, fetch: () => api.stewards(id) }),
+  recruits: (id: string) => ({ key: `board-recruits-${id}`, fetch: () => api.recruits(id) }),
+});

@@ -5,10 +5,10 @@ import type { CardDetail } from "../utils/cards";
  *  browser it reads nothing: the page does, and this follows its answer, in Nuxt's payload: `useNuxtData` would count the layout among the key's
  *  readers for good, and the page seen again would decide on the answer it kept (STALE, ADR 0102). */
 export function useCardTrail(card: () => string, server: boolean = import.meta.server) {
-  const tongue = useTongue(), api = useCardsApi(), route = useRoute(), payload = useNuxtApp().payload;
-  if (server && card()) useRead(`card-${card()}`, () => api.detail(card()), { fresh: true });
+  const tongue = useTongue(), reads = cardReads(), route = useRoute(), payload = useNuxtApp().payload;
+  if (server && card()) useRead(...readOf(() => reads.detail(card())), { fresh: true });
   return computed(() => {
-    const read = card() ? (payload.data[`card-${card()}`] as CardDetail | undefined) : undefined;
+    const read = card() ? (payload.data[reads.detail(card()).key] as CardDetail | undefined) : undefined;
     return read ? { path: route.path, crumbs: cardTrail(read.card, read.board_name, tongue.value, cardMother(read)) } : null;
   });
 }
