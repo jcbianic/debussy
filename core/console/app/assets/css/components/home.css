@@ -156,9 +156,10 @@
 .thread[data-trace="closed"] .thread__state, .thread[data-trace][data-outcome="done"] .thread__outcome { color: var(--sk-ok); }
 .thread[data-outcome="dropped"] .thread__state { color: var(--sk-ink3); }
 .thread__refused { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 12px 10px 48px; padding: 7px 10px; border: 1px solid var(--sk-bad); border-radius: var(--sk-radius); background: var(--sk-docked); color: var(--sk-bad); font-size: 12.5px; line-height: 1.35; }
+.thread__direct { flex: none; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .thread__place { display: inline-flex; flex: none; max-width: 120px; overflow: hidden; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .thread__place span { overflow: hidden; text-overflow: ellipsis; }
-.thread__age { flex: none; min-width: 44px; color: var(--sk-ink2); font: 12px var(--sk-font-mono); text-align: right; }
+.thread__age { flex: none; min-width: 44px; color: var(--sk-ink2); font: 12px var(--sk-font-mono); text-align: right; white-space: nowrap; }
 .thread__late { display: inline-grid; flex: none; margin-right: -4px; color: var(--sk-bad); }
 .thread__menu { position: relative; z-index: 1; flex: none; }
 .thread__menu .icon-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; }
@@ -247,6 +248,7 @@
   .thread__menu { order: 4; margin: -4px 0; }
   .thread__agent { order: 7; font-size: 12px; line-height: 18px; }
   .thread__step { order: 7; height: 18px; }
+  .thread__direct { order: 7; line-height: 18px; }
   .thread__frees { order: 10; margin-left: 52px; }
   .thread__frees > span:not(.iconify) { display: none; }
   .thread__place { order: 8; flex: 0 1 auto; min-width: 0; max-width: 160px; margin-left: auto; }

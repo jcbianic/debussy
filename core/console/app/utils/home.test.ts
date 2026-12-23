@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
-import { homeBand, homeBoardLines, homeGesture, homeThreadGesture, homeCanClose, homeCardThreads, homeGroups, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreads, THREAD_TYPES, type HomeScope } from "./home.ts";
+import { homeBand, homeBoardLines, homeGesture, homeThreadGesture, homeCanClose, homeCardThreads, homeDirectThreads, homeGroups, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreads, THREAD_TYPES, type HomeScope } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -261,6 +261,26 @@ test("a thread is titled by its current session (the Director's opening line), e
   assert.equal(title({ current: { id: "s", title: "Ouverture" }, title: "Mission" }), "Ouverture");
   assert.equal(title({ current: { id: "s", title: "" }, title: "Mission" }), "Mission");
   assert.equal(title({ current: null, title: "", label: "Agent · k" }), "Agent · k");
+});
+
+const session = (name: string, status: string, o: Record<string, unknown> = {}) => ({ id: `s-${name}`, name, label: name, title: "", status, owner: "director", requester: "director:alice", started_at: ago(600), ended_at: ["running", "starting", "held"].includes(status) ? null : ago(120), archived: false, archived_at: null, pending: 0, ...o }) as never;
+
+test("UX 7: a session a Director started, with nothing above, is a thread; a failed one falls under « Échoué », a finished one under « Clos »", () => {
+  const threads = homeDirectThreads([session("demo-vendredi", "done"), session("meili-typesense", "failed"), session("ci-lente", "running"), session("retenue", "held")], TNOW);
+  const under = (scope: "" | "failed" | "closed" | "agent" | "queued" | "hand") => homeThreadView(threads, scope, ["conversation"]).rows.map((t) => t.title);
+  assert.deepEqual(under("failed"), ["meili-typesense"]);
+  assert.deepEqual(under("closed"), ["demo-vendredi"]);
+  assert.deepEqual([under("agent"), under("queued"), under("hand")], [["ci-lente"], ["retenue"], []], "none is at the Director's hand by itself: the counter stays what waits for them");
+  assert.deepEqual(threads.map((t) => t.minutes), [120, 120, 600, 600], "since it ended, or since it started");
+  assert.ok(threads.every((t) => t.direct && t.session && !t.card));
+});
+
+test("UX 7: a direct session told something works again, one archived is closed since then; it is spoken to by its own door and closed on its own page", () => {
+  const [told, away] = homeDirectThreads([session("a", "done", { pending: 1 }), session("b", "failed", { archived: true, archived_at: ago(30), title: "Comparer les moteurs" })], TNOW);
+  assert.equal(told!.state, "agent");
+  assert.deepEqual([away!.state, away!.minutes, away!.title], ["closed", 30, "Comparer les moteurs"]);
+  assert.equal(told!.door!.kind, "instance");
+  assert.equal(homeCanClose(told!), false);
 });
 
 const SELF = { id: "self", name: "Medicis", is_self: true, states: [

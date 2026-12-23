@@ -284,6 +284,18 @@ test("631:C6 changing the filter or a type lets the held rows go", async () => {
   await unmount();
 });
 
+test("UX 7: the Director's direct sessions are threads beside the conversations, counted by the band, and a reply goes by their session", async () => {
+  gateway.on("POST /api/sessions/s9/messages", { outcome: "resumed", why: "" });
+  const direct = ref([{ id: "s9", name: "meili-typesense", label: "meili-typesense", title: "", status: "failed", started_at: new Date().toISOString(), ended_at: new Date().toISOString(), archived: false, archived_at: null, pending: 0 }]);
+  const { result, unmount } = await open(reads({ conversations: ref([thread("b", "director")]), direct }));
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.title), ["Titre b", "meili-typesense"]);
+  assert.deepEqual(result.band.value.counts.map((c) => c.n), [1, 0, 0, 1]);
+  result.pick("failed");
+  await result.act({ act: "send", thread: result.threadView.value.rows[0]!, text: "Recommence." });
+  assert.deepEqual(gateway.to("POST /api/sessions/s9/messages")[0]!.body, { text: "Recommence." });
+  await unmount();
+});
+
 test("the band counts the threads: what runs, what waits in line and what failed, and the hand adds the cards, a thread of the Director's counted once", async () => {
   const { result, unmount } = await open(reads({
     cards: ref([wait(1, "site", "2026-11-17T10:00:00Z")]),

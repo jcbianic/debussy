@@ -71,7 +71,7 @@ from debussy.cycle import Post
 from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.instance.setup import SETUP_THREAD
 from debussy.instance.updating import Updating
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, is_director, key
 from debussy.kernel.clock import now, seconds
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, ID, INSTANCE_KEYS, VERSION, Channel, Instance, Language, read
@@ -126,7 +126,10 @@ class Conversation(View):
 
 
 class Conversations(View):
+    """The conversations, and the Directors' `direct` sessions: those one of them started off every agent, board and session."""
+
     conversations: list[Conversation] = Field(default_factory=list)
+    direct: list[SessionView] = Field(default_factory=list)
 
 
 class ReloadedAgent(View):
@@ -257,11 +260,12 @@ class Upkeep:
         """The agents that hold posts with no file in the instance, each with its template to pull (what the attention says)."""
         return self._agents.unfilled()
 
-    def conversations(self) -> Conversations:
+    def conversations(self, caller: Caller = DIRECTOR) -> Conversations:
         """The conversations the Director may take up, in one read from the ledger and the agents' names alone: theirs with any agent
         (`talk`), the working boards' (`Boards.conversations`) and the Instance Steward's own subjects and discussions, its commits left
         out (they are the steward's, never the Director's to answer). Open ones, and those closed for less than `WINDOW_DAYS`: a
-        conversation closed is dated by its `hand.since`. Newest first within each kind, no other order is told."""
+        conversation closed is dated by its `hand.since`. Newest first within each kind, no other order is told. With them, the sessions
+        a Director started themselves (`_direct`)."""
         talks = [
             Conversation(kind="talk", assignment=a)
             for a in self._agents.list(owner="director", archived=None, named=False).assignments
@@ -272,7 +276,22 @@ class Upkeep:
         today = self._clock()
         recent = [c for c in found if not c.assignment.archived or seconds(c.assignment.hand.since, today) < WINDOW_DAYS * 86400]
         names = self._agents.agent_names({c.about for c in recent if c.about})
-        return Conversations(conversations=[c.model_copy(update={"about_name": names[c.about]}) if c.about else c for c in recent])
+        return Conversations(
+            conversations=[c.model_copy(update={"about_name": names[c.about]}) if c.about else c for c in recent],
+            direct=self._direct(caller, today),
+        )
+
+    def _direct(self, caller: Caller, today: str) -> list[SessionView]:
+        """The sessions a Director started that nothing above owns (no agent, board, card nor session), newest first among the last
+        `SHOWN`: a named Director's own and the anonymous one's, all of them for the anonymous one. Those over for more than `WINDOW_DAYS` are out."""
+        mine = {key(DIRECTOR), key(caller)}
+        return [
+            s
+            for s in self._sessions.find(owner=key(DIRECTOR), archived=None, limit=SHOWN)
+            if is_director(s.requester)
+            and (not caller.ref or s.requester in mine)
+            and (s.busy or seconds(s.archived_at or s.ended_at or s.started_at, today) < WINDOW_DAYS * 86400)
+        ]
 
     def avatars(self) -> list[AvatarView]:
         """The avatars pulled whose image changed in their library (what the attention says, one line each)."""

@@ -81,3 +81,13 @@ test("631:C15 the head has « ← » back to the list and the agent's face, its 
   assert.equal(find(".read__head .persona__initial")!.textContent, "R");
   assert.equal((await show({ agent: "" })).find(".persona__initial"), null);
 });
+
+test("UX 7: a direct session is read as the Director's own, its age labelled, named by its title where an agent would be; it is closed on its own page", async () => {
+  const { find } = await show({ direct: true, agent: "", title: "meili-typesense", state: "agent" });
+  assert.match(find(".read__meta")!.textContent!, /votre session directe\s*depuis 2 h 05/);
+  assert.match(find("[data-test=read-state]")!.textContent!, /meili-typesense travaille/);
+  assert.match(find("textarea")!.getAttribute("placeholder")!, /meili-typesense/);
+  const failed = await show({ direct: true, agent: "", state: "failed" });
+  assert.equal(failed.find("[data-act=close-done]"), null);
+  assert.match(failed.find("[data-test=read-state]")!.textContent!, /Échoué/);
+});

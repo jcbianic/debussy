@@ -523,6 +523,7 @@
       "threads": {
         "title": "Fils",
         "scope": "Hors board",
+        "direct": "votre session directe",
         "late": "En retard",
         "label": "Filtrer par état",
         "typesLabel": "Filtrer par type",
@@ -558,6 +559,7 @@
         "hidden": "{n} fil clos depuis plus de 24 h, masqué.|{n} fils clos depuis plus de 24 h, masqués.",
         "seeWeek": "Voir les 7 derniers jours",
         "age": "Dernier fait",
+        "since": "depuis {span}",
         "page": "Ouvrir la page du fil (⌘ clic)",
         "tell": " : {type}, {state}",
         "notice": {

@@ -318,7 +318,7 @@ def test_update_check_serves_the_last_check_or_a_fresh_one_and_an_unreachable_up
 
 
 def test_the_instance_lists_its_conversations_each_with_whose_turn_it_is(demo):
-    assert demo.get("/instance/conversations").json() == {"conversations": []}
+    assert demo.get("/instance/conversations").json() == {"conversations": [], "direct": []}
     subject = demo.post("/instance/sessions", json={"text": "Un sujet."}).json()
     [one] = demo.get("/instance/conversations").json()["conversations"]
     assert one["kind"] == "instance" and one["assignment"]["name"] == subject["name"] and one["assignment"]["hand"]["who"]

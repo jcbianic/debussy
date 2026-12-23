@@ -523,6 +523,7 @@
       "threads": {
         "title": "Threads",
         "scope": "Off board",
+        "direct": "your direct session",
         "late": "Late",
         "label": "Filter by state",
         "typesLabel": "Filter by type",
@@ -558,6 +559,7 @@
         "hidden": "{n} thread closed for over 24 h, hidden.|{n} threads closed for over 24 h, hidden.",
         "seeWeek": "See the last 7 days",
         "age": "Last fact",
+        "since": "for {span}",
         "page": "Open the thread's page (⌘ click)",
         "tell": ": {type}, {state}",
         "notice": {

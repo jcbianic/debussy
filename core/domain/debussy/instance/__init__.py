@@ -15,8 +15,9 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.draft(); keeper.publish(caller, follow)  # what waits in the draft (ADR 0063 D3 amended), and its publication, the Director's alone: a pull request merged, then `align`
     keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
                                               # what still waits for `restart` (upkeep.py)
-    keeper.conversations()                    # the conversations the Director may take up in one read (`Conversations`): theirs with an agent, the working
-                                              # boards', the steward's subjects and discussions (not its commits); the open ones and those closed for under 7 days
+    keeper.conversations(caller)              # the conversations the Director may take up in one read (`Conversations`): theirs with an agent, the working
+                                              # boards', the steward's subjects and discussions (not its commits); the open ones and those closed for under 7 days;
+                                              # and the sessions a Director started that nothing above owns (`direct`)
     keeper.palettes(); keeper.preview_palette(word, source); keeper.pull_palette(word, source, version)
                                               # the kind `palette` of the library (ADR 0093, D3): the palettes pulled and offered, a screen written
                                               # nowhere, and the file copied under `palettes/<word>.toml`; the Director's alone

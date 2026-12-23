@@ -10,6 +10,7 @@ type Host = Schemas["HostView"];
 type Quota = { level: Schemas["Quota"]["level"]; reading: { windows: { reset: boolean; used: number }[] } | null };
 type Line = Schemas["BoardLine"];
 type Conversation = Schemas["Conversation"];
+type Direct = Schemas["SessionView"];
 
 export type HomeRead = "loading" | "failed" | "ok";
 type Reading<T> = Readonly<Ref<T>>;
@@ -25,6 +26,8 @@ export interface HomeReads {
   quota: Reading<Quota | null | undefined>;
   answered?: Reading<Schemas["AnsweredCard"][] | undefined>; refresh?: () => Promise<unknown>;
   conversations: Reading<readonly Conversation[] | undefined>; conversationsError: Reading<unknown>;
+  /** The sessions the Director started that nothing above owns, read with the conversations. */
+  direct?: Reading<readonly Direct[] | undefined>;
   refreshThreads?: () => Promise<unknown>;
   openDemand?: () => void; fresh?: Reading<{ session: string; card: number } | null>;
   relaunch?: () => void; relaunching?: Reading<boolean>; refusedAt?: Reading<string>;
@@ -165,7 +168,7 @@ export const THREAD_TYPES: readonly ThreadType[] = ["conversation", "board", "in
 export type ThreadState = Conversation["assignment"]["hand"]["who"];
 export interface HomeStep { at: number; of: number; label: string }
 export type ThreadOutcome = "success" | "failure" | "done" | "dropped";
-export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; board?: string; card?: number; step?: HomeStep | null; outcome?: ThreadOutcome | ""; said?: string; late?: boolean; word?: string; why?: string; door?: HomeDoor; waiting?: Schemas["WaitingLine"][]; unblocks?: Awaiting["unblocks"]; served?: number; working?: boolean; trace?: HomeTrace }
+export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; board?: string; card?: number; step?: HomeStep | null; outcome?: ThreadOutcome | ""; said?: string; late?: boolean; word?: string; why?: string; door?: HomeDoor; waiting?: Schemas["WaitingLine"][]; unblocks?: Awaiting["unblocks"]; served?: number; working?: boolean; trace?: HomeTrace; direct?: boolean }
 /** What the Director just did to a row held in its place: closed, or replied to. */
 export type HomeTrace = "closed" | "said";
 /** What does not move (`useThreadHold`): the order of the keys as they were, and the rows touched, each as the act left it. */
@@ -178,8 +181,8 @@ export type ThreadAct =
   | { act: "send" | "draft"; thread: HomeThread; text: string }
   | { act: "answer"; card: number; reply: AskReply };
 export const homeOpensInPanel = (th: Pick<HomeThread, "card">): boolean => !th.card;
-/** A closing the server would take: neither closed, at work nor in line, and no delegation still working. */
-export const homeCanClose = (th: HomeThread): boolean => !th.card && !th.working && !["closed", "agent", "queued"].includes(th.state);
+/** A closing the server would take: neither closed, at work nor in line, no delegation still working; a direct session is no assignment, and closes on its own page. */
+export const homeCanClose = (th: HomeThread): boolean => !th.card && !th.direct && !th.working && !["closed", "agent", "queued"].includes(th.state);
 export const homeCanReply = (th: HomeThread): boolean => (th.door ? th.door.kind !== "instance" || !!th.session : !!th.waiting?.length);
 export interface HomeDoor { kind: Conversation["kind"]; agent: string; board: string; name: string; about: string }
 
@@ -205,6 +208,25 @@ export function homeThreads(conversations: readonly Conversation[], now: number)
   }
   return threads;
 }
+
+const DIRECT_STATE: Record<Direct["status"], ThreadState> = {
+  held: "queued", starting: "agent", running: "agent", done: "closed", stopped: "closed", failed: "failed", lost: "failed",
+};
+
+/** The Director's direct sessions as threads: one is spoken to by its own door and closed on its own page. A finished one is closed, never at the Director's hand: it asked nothing of them by ending. */
+export function homeDirectThreads(sessions: readonly Direct[], now: number): HomeThread[] {
+  return sessions.map((s) => {
+    const state: ThreadState = s.archived ? "closed" : s.pending && s.status !== "held" ? "agent" : DIRECT_STATE[s.status];
+    const since = (state === "closed" && s.archived_at) || (state === "closed" || state === "failed" ? s.ended_at : "") || s.started_at;
+    return {
+      key: `session:${s.id}`, type: "conversation", direct: true, state, agent: "", title: s.title || s.label || s.name, place: "", since,
+      minutes: Math.max(0, Math.floor((now - (Date.parse(since) || now)) / 60_000)), session: s.id, door: { kind: "instance", agent: "", board: "", name: s.name, about: "" },
+    };
+  });
+}
+
+/** Where a thread is held, unless its title already says it: a board is named once per row. */
+export const homePlaceSaid = (th: Pick<HomeThread, "place" | "title">): string => (th.title.toLowerCase().includes(th.place.toLowerCase()) ? "" : th.place);
 
 type CardListing = Schemas["CardListing"];
 export interface HomeCardBoard { id: string; name: string; is_self: boolean; states: readonly { id: string; label: string; end: "" | "success" | "failure" }[] }
