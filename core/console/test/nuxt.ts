@@ -9,6 +9,7 @@ type Answer = unknown | ((call: Call) => unknown);
 export const gateway = {
   routes: new Map<string, Answer>(),
   calls: [] as Call[],
+  mark: "",   // what its answers say of the ledger (`x-debussy-mark`); "": nothing
   on(route: string, answer: Answer) { this.routes.set(route, answer); },
   failure(statusCode: number, detail: string, code?: string) { return Object.assign(new Error(detail), { statusCode, data: { detail, ...(code ? { code } : {}) } }); },
   to(route: string) { return this.calls.filter((c) => `${c.method} ${c.path}` === route); },
@@ -26,20 +27,21 @@ async function fetcher(path: string, o: { method?: string; query?: Record<string
 }
 /* Calls the hooks as ofetch does: `onResponse` for any answer, `onResponseError` for an error status before it throws, `onRequestError` for a request that got no answer at all. */
 type Hooks = {
-  onResponse?: (ctx: { response: { status: number } }) => unknown;
+  onResponse?: (ctx: { response: { status: number; ok: boolean; headers: Headers }; options: { method: string } }) => unknown;
   onResponseError?: (ctx: { response: { status: number } }) => unknown;
   onRequestError?: (ctx: { error: Error }) => unknown;
 };
 fetcher.create = (o: Hooks) =>
   async (path: string, opts?: Parameters<typeof fetcher>[1]) => {
+    const answered = (status: number) => o.onResponse?.({ response: { status, ok: status < 300, headers: new Headers(gateway.mark ? { "x-debussy-mark": gateway.mark } : {}) }, options: { method: opts?.method ?? "GET" } });
     try {
       const out = await fetcher(path, opts);
-      await o.onResponse?.({ response: { status: 200 } });
+      await answered(200);
       return out;
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode;
       if (status === undefined) await o.onRequestError?.({ error: e as Error });
-      else { await o.onResponse?.({ response: { status } }); await o.onResponseError?.({ response: { status } }); }
+      else { await answered(status); await o.onResponseError?.({ response: { status } }); }
       throw e;
     }
   };
@@ -67,7 +69,7 @@ export const nuxt = {
 };
 
 export function reset() {
-  gateway.routes.clear(); gateway.calls.length = 0;
+  gateway.routes.clear(); gateway.calls.length = 0; gateway.mark = "";
   Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.onNavigate = undefined; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.held.length = 0; nuxt.kept = false; nuxt.reloads = 0; nuxt.hydrating = false; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
 }
 

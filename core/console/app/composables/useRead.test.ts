@@ -29,8 +29,9 @@ const asked = (key: string, outside?: boolean) => {
   const answers: ((v: unknown) => void)[] = [];
   return { key, outside, fetch: () => new Promise<unknown>((r) => { answers.push(r); }), get times() { return answers.length; }, says: async (v: unknown) => { answers.at(-1)!(v); await behind(); } };
 };
-/** What a page that arrives does with `read`: draws what the tab keeps, else asks it, joining the read under way if the rule says so. */
-const arrives = (rule: Rule, tab: App, read: { key: string; fetch: () => Promise<unknown> }, o: { fresh?: boolean } = {}) => {
+/** What a page that arrives, and reads on, does with `read`: draws what the tab keeps, else asks it, joining the read under way if the rule says so. */
+const arrives = (rule: Rule, tab: App, read: { key: string; fetch: () => Promise<unknown> }, more: { fresh?: boolean; polled?: boolean } = {}) => {
+  const o = { polled: true, ...more };
   tab._asyncData[read.key] = { _deps: 1, execute: async () => { (tab as unknown as { executed: string[] }).executed.push(read.key); } } as unknown as App["_asyncData"][string];
   return rule.cached(o)(read.key, tab, initial) ?? rule.noted(tab, read.key, read.fetch);
 };
@@ -201,6 +202,61 @@ test("in the browser, an answer of the ledger holds no longer than an open page'
   arrives(rule, tab, board);
   await behind();
   assert.deepEqual(tab.executed, ["plain", "board", "board"], "what a view judges by the time, a card late, is read again");
+});
+
+test("in the browser, a reader that does not read on has what holds read again behind it, but the arrival's own: nothing else would correct it for its whole visit", async () => {
+  const { rule, later } = open();
+  const tab = app(), agent = asked("agent");
+  rule.ahead(tab, agent);
+  await agent.says({ missing: ["a skill"] });
+  later(1_999);
+  assert.deepEqual(arrives(rule, tab, agent, { polled: false }), { missing: ["a skill"] });
+  await behind();
+  assert.deepEqual(tab.executed, [], "read for this arrival");
+  later(1);
+  for (const o of [{ polled: false }, { polled: false, fresh: true }]) assert.deepEqual(arrives(rule, tab, agent, o), { missing: ["a skill"] }, "drawn at once all the same");
+  await behind();
+  assert.deepEqual(tab.executed, ["agent", "agent"], "a folder the mark says nothing of, or a move not said yet");
+});
+
+test("in the browser, what a page seen again draws is as old as when it was asked, for its poll to count from there; what the server drew is new", async () => {
+  const { rule, later } = open();
+  const tab = app(), board = asked("board");
+  rule.ahead(tab, board);
+  await board.says({ at: 1 });
+  later(29_000);
+  assert.equal(rule.age("board"), 0, "nobody draws it");
+  arrives(rule, tab, board);
+  assert.equal(rule.age("board"), 29_000);
+  void rule.noted(tab, "board", async () => ({ at: 2 }));
+  assert.equal(rule.age("board"), 0, "read again");
+  later(500);
+  assert.deepEqual([rule.age("board"), rule.age("drawn by the server")], [500, 0]);
+  tab._asyncData.board!._deps = 0;
+  rule.left(tab, "board");
+  assert.equal(rule.age("board"), 0, "nobody draws it any longer");
+});
+
+test("in the browser, an answer asked ahead before the tab's act and come after it is not drawn: it may say the state before the act", async () => {
+  const { feed, rule } = open();
+  const tab = app(), board = asked("board");
+  rule.ahead(tab, board);
+  feed.acted();
+  await board.says({ archived: false });
+  assert.ok(arrives(rule, tab, board) instanceof Promise);
+  assert.equal(board.times, 2);
+});
+
+test("in the browser, the answers of the links only pointed at are kept apart: however many, they never push out those of the page left", async () => {
+  const { rule } = open(2);
+  const tab = app({ data: { board: 1, cards: 2 }, reads: { board: 0, cards: 0 } });
+  for (const key of ["board", "cards"]) rule.left(tab, key);
+  for (const key of ["row 1", "row 2", "row 3"]) { const row = asked(key); rule.ahead(tab, row); await row.says({ of: key }); }
+  assert.deepEqual(tab.payload.data, { "board": 1, "cards": 2, "row 3": { of: "row 3" } });
+  arrives(rule, tab, { key: "row 3", fetch: async () => 0 });
+  tab._asyncData["row 3"]!._deps = 0;
+  rule.left(tab, "row 3");   // opened, then left: among the pages'
+  assert.deepEqual(tab.payload.data, { "cards": 2, "row 3": { of: "row 3" } });
 });
 
 test("in the browser, what a reader read of a key asked ahead holds as well; another key's answer, the same object, says nothing of it", async () => {

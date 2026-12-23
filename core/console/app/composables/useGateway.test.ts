@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, nuxt, startEach } from "../../test/composable.ts";
+import { LEDGER } from "../utils/polling.ts";
 import { useAskedPage, useGateway } from "./useGateway.ts";
 import { readRule } from "./useRead.ts";
 
@@ -60,5 +61,17 @@ test("a write that succeeded is an act of the tab: an answer kept from before it
   await Promise.resolve();
   rule.left(tab, "b");
   assert.deepEqual([kept("a"), kept("b")], [undefined, 2], "left before the act: read; after it: drawn");
+  await unmount();
+});
+
+test("a write leaves the ledger at the mark its answer says; a read's says when it was read, no more", async () => {
+  LEDGER.said("m0");
+  for (const route of ["GET /api/limits", "POST /api/cards/2/archive"]) gateway.on(route, {});
+  const { result, unmount } = await mountComposable(() => useGateway());
+  gateway.mark = "m1";
+  await result("/api/limits");
+  assert.equal(LEDGER.mark, "m0");
+  await result("/api/cards/2/archive", { method: "POST" });
+  assert.equal(LEDGER.mark, "m1");
   await unmount();
 });
