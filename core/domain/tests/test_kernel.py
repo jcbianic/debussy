@@ -289,6 +289,22 @@ def test_a_step_settled_runs_again_only_once_the_mark_moved_or_after_a_refusal()
     assert step.due() is None, "the next run, refused nothing, settles"
 
 
+def test_a_step_settled_with_a_clock_runs_again_once_it_is_30_s_old_or_the_clock_went_back():
+    now = ["2026-11-10T10:00:00Z"]
+    step = Settled(lambda: "1.0", lambda: now[0])
+    first = step.due()
+    assert first == "1.0"
+    now[0] = "2026-11-10T10:00:10Z"  # the run takes 10 s: its age counts from its start
+    step.ran(first)
+    now[0] = "2026-11-10T10:00:29Z"
+    assert step.due() is None
+    now[0] = "2026-11-10T10:00:30Z"
+    assert step.due() == "1.0"
+    step.ran("1.0")
+    now[0] = "2026-11-10T09:00:00Z"
+    assert step.due() == "1.0", "a clock set back runs it again rather than hold it for an hour"
+
+
 def test_a_transaction_keeps_all_or_nothing():
     n = Notes(":memory:")
     with n.transaction():

@@ -125,7 +125,7 @@ une par seconde pour toutes les consoles ouvertes (et une par seconde à la port
 lecture de ces routes ne le fait pas bouger, sans quoi chacune réveillerait la suivante : un brouillon remis là où il est déjà ne
 réécrit pas la réf de sa branche, un `fetch` qui n'apporte rien ne réécrit pas celle du distant, et le tampon lit le fichier d'une réf,
 jamais son dossier, dont un verrou change l'heure. Les étapes de la passe gardent le repère du ledger seul (D7) : ce qu'elles décident
-ne lit pas ces fichiers.
+ne lit pas ces fichiers. Exception (amendement du 2026-12-23) : la lecture des fichiers des boards, qui ajoute ce tampon à son repère.
 
 **D4, précisée.** Une lecture de fichiers que le repère tamponne ne dit pas `outside: true` : elle se relit quand le repère bouge, comme
 une lecture du ledger (D3). Ce sont les routes que `MARKED` nomme (core/tests/test_polled.py), chacune avec ce qu'elle lit et ce que le
@@ -163,3 +163,43 @@ s'il a bougé (`streaming`, `utils/polling.ts`). Le relais de la console ferme a
 La première, qui le lit entier, donne maintenant sa lecture aux deux autres tant que le ledger n'a pas bougé. Une carte en liste ne porte
 plus son brief (`CardHead`) : rien ne borne sa taille, et seule la page de la carte le montre. `card list --json`, que lisent les
 agents, le garde.
+
+## Amendement du 2026-12-23 : la passe de Board se règle, avec un âge maximal
+
+La passe de Board (`Boards.sweep`) relisait les boards à chaque tour : mesurée avec la lecture des fichiers des boards, 71 % du temps de la
+passe (carte 653).
+
+**D7, élargie.** Une étape qui lit aussi l'horloge peut se régler si elle a un âge maximal : `Settled`, à qui l'on donne l'horloge de la
+brique, la refait quand le repère a bougé, après un refus, ou 30 s (`AGE_S`) après le **début** de son dernier tour ; une horloge qui
+recule la refait aussi. La passe de Board quitte la liste de ce qui « reste hors du saut ».
+
+| Ce que la passe lit | Ce qui la réveille |
+|---|---|
+| Cartes, sessions, jobs, preuves, capacités, postes et routines coupés, pauses d'un board | le repère du ledger : au tour suivant |
+| Un message ou une carte de routine refusés (la pause, un agent illisible) | `refused()` : au tour suivant |
+| L'heure : `every`, `after`, `stalled`, `silent`, les cibles | l'âge : 30 s au plus |
+| Le quota ou la pause qui retient une routine, `[archive]` | l'âge : 30 s au plus |
+
+Une routine retenue (quota, pause) n'est pas un refus : elle peut l'être des heures, et la passe ne se réglerait jamais. Le retard de 30 s
+au plus sur ce que l'heure seule dit est accepté : les délais d'un board se règlent en minutes, 1 min au plus court.
+
+*Pas d'échéance calculée par règle.* Elle serait plus précise, mais une échéance oubliée ferait taire un steward sans que rien ne le dise ;
+avec un âge maximal, une entrée oubliée ne coûte que 30 s.
+
+**La lecture des fichiers des boards** (`Boards.sync`) se règle aussi, sur le repère du ledger **et** le tampon des fichiers (`Keeper.stamp`,
+que `build.py` lui donne : `boards/`, `agents/`, la racine, le brouillon), avec le même âge maximal.
+
+| Ce que la lecture lit | Ce qui la réveille |
+|---|---|
+| Les fichiers de `boards/` et d'`agents/`, le brouillon enregistré | le tampon : au tour suivant |
+| Les sessions et les postes, pour les relèves | le repère du ledger : au tour suivant |
+| Une relève refusée (la pause, un agent illisible) | `refused()` : au tour suivant |
+| Les templates d'une bibliothèque, un brouillon écrit mais pas encore enregistré | l'âge : 30 s au plus |
+
+Un fichier refusé pour de bon (un id non émis, un agent sans fichier) n'est pas un refus : il tiendrait la lecture éveillée pour toujours.
+C'est le tampon qui la réveille quand le fichier manquant arrive. `POST /instance/reload`, qui appelle la même lecture, ne lit donc rien
+quand rien n'a bougé ; un refus perdu parce qu'il croise la passe attend au plus 30 s.
+
+`test_board_sync_at_rest.py` tient le saut, le réveil par le tampon et par une relève refusée ; `test_settings_build.py` tient le réveil par
+le tampon sur l'assemblage réel. `test_board_pass_at_rest.py` tient le saut, le réveil par l'âge et les refus ;
+`test_a_step_settled_with_a_clock_runs_again_once_it_is_30_s_old_or_the_clock_went_back` tient l'âge.

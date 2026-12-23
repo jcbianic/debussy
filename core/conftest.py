@@ -42,6 +42,7 @@ from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive, read
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.stamp import stat_stamp
 from debussy.library import FILE, Upstream, inverted
 from debussy.plan import Plan
 from debussy.queue import FakeExecutor, Pressure, Queue
@@ -753,6 +754,7 @@ class World:
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
             clock=clock,
+            stamp=outside(ledger, "the instance's files (stamp)", lambda: stat_stamp(folders=[self.folder, self.folder.parent / "agents"])),
             ids=self.registry,
             draft=self.draft,
         )

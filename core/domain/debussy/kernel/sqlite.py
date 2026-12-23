@@ -26,7 +26,8 @@ per request. `metered()` counts what a scope took of the ledger (`LedgerTime`: i
 private database with no possible reader, the scope does nothing.
 
 `mark()` says where the file stands, and moves at every commit to it (ADR 0087); `Settled` keeps the mark a step of the pass that reads
-the ledger alone last ran whole at, so that it runs again only once the mark moved (ADR 0087, D7).
+the ledger alone last ran whole at, so that it runs again only once the mark moved; a step the time brings back too, at the latest
+`AGE_S` after (ADR 0087, D7).
 
     ledger = Ledger("runtime/debussy.sqlite", MIGRATIONS)
     with ledger.lock, ledger.transaction(): ledger.db.execute(...)      # kept, or nothing is"""
@@ -47,6 +48,7 @@ from pathlib import Path
 from typing import Any, Literal, cast, overload
 
 from debussy.kernel.caller import Party
+from debussy.kernel.clock import seconds
 from debussy.kernel.errors import refused
 
 # Many parties in one parameter (a chain of ORs stops at 1000): `(x_kind, x_ref) IN {PAIRS}`, bound to `pairs(parties)`.
@@ -382,26 +384,35 @@ class Ledger:
             self.db.execute("PRAGMA foreign_keys=ON")
 
 
+# The longest a step that reads the clock stays settled: how late what only the time says may come (ADR 0087, D7).
+AGE_S = 30
+
+
 class Settled:
     """Where a step of the engine's pass whose decisions read the ledger alone last settled (ADR 0087, D7): it runs again only once the
     ledger's mark moved since its last run that nothing refused. The mark is read before the step's reads, so a commit that lands while
     it runs moves the mark past it; a run that acted wrote, so the next pass runs it once more, finds nothing and settles. An act refused
     by what the ledger does not say (Debussy's pause, a file that does not read) leaves the run unsettled (`refused`), and so does a run
-    that raised: the next pass tries again. The pass runs it on one thread at a time; a refusal heard from a verb's own telling between
-    two runs is harmless: the next `due` forgets it, and the verb answered its caller."""
+    that raised: the next pass tries again. A step given a clock reads more than the ledger (the time, what a file or the quota says): it
+    also runs once `AGE_S` passed since its last run started, or the clock went back. The pass runs it on one thread at a time; a refusal
+    heard from a verb's own telling between two runs is harmless: the next `due` forgets it, and the verb answered its caller. A step a
+    verb runs too (`Boards.sync`, at `instance reload`) may lose a refusal when it crosses the pass: the age brings it back."""
 
-    def __init__(self, mark: Callable[[], str]):
-        """`mark`: where the ledger stands (`Ledger.mark`)."""
-        self._mark = mark
+    def __init__(self, mark: Callable[[], str], clock: Callable[[], str] | None = None):
+        """`mark`: where the ledger stands (`Ledger.mark`); `clock`: the brick's, for a step the time brings back."""
+        self._mark, self._clock = mark, clock
         self._at: str | None = None  # the mark the last settled run started at
+        self._started = self._since = ""  # when the run going on started, and the last settled one
         self._refused = False
 
     def due(self) -> str | None:
-        """The mark this run starts at, to hand back to `ran`; None while nothing was written since the last settled run."""
+        """The mark this run starts at, to hand back to `ran`; None while nothing was written since the last settled run, and it is not
+        too old."""
         at = self._mark()
-        if at == self._at:
+        now = self._clock() if self._clock else ""
+        if at == self._at and (not self._clock or 0 <= seconds(self._since, now) < AGE_S):
             return None
-        self._refused = False
+        self._refused, self._started = False, now
         return at
 
     def refused(self) -> None:
@@ -410,7 +421,7 @@ class Settled:
 
     def ran(self, at: str) -> None:
         """The run that started at the mark `at` went to its end: settled there, unless one of its acts was refused."""
-        self._at = None if self._refused else at
+        self._at, self._since = None if self._refused else at, self._started
 
 
 def _statements(script: str) -> Iterator[str]:
