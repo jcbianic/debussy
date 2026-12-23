@@ -81,7 +81,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
     <CardReviewBar :count="feedback.count.value" @open="asideShow(aside, 'card-rail-feedback')"><CardFeedbackRegion :card="id" /></CardReviewBar>
     <template #rail>
       <BaseFold name="card-theme" :title="t('card.theme.title')" icon="i-lucide-tag">
-        <CardTheme :theme="data.card.theme" :busy="theming.busy.value" :failure="theming.failure.value" :suggestions="theming.suggestions.value" @set="theming.set" />
+        <CardTheme :theme="data.card.theme" :busy="theming.busy.value" :failure="theming.failure.value" :suggestions="theming.suggestions.value" @set="theming.set" @suggest="theming.suggest" />
       </BaseFold>
       <BaseFold v-if="data.card.board" name="card-lot" :title="t('card.lot.title')" icon="i-lucide-package">
         <CardLotRegion :id="id" />

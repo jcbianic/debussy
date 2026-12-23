@@ -13,7 +13,7 @@ export const useCardsApi = (gateway = useGateway()) => ({
   list: (query: Record<string, string | number> = {}) => gateway<CardListing>("/api/cards", { query }),
   /** A listing per board asked, in their order. */
   ofBoards: (boards: readonly string[], limit: number) => gateway<CardListing[]>("/api/cards/of-boards", { query: { board: boards, limit } }),
-  awaiting: () => gateway<CardsAwaiting>("/api/cards/awaiting"),
+  awaiting: (board?: string) => gateway<CardsAwaiting>("/api/cards/awaiting", { query: { board } }),
   board: (board: string) => gateway<Schemas["CardsOnBoard"]>(`/api/cards/board/${encodeURIComponent(board)}`),
   lines: () => gateway<Schemas["BoardLines"]>("/api/cards/stats"),
   /** Outside the ledger: read from refs, never fetched, read again by the page's period. */
