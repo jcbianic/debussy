@@ -22,7 +22,7 @@ test("the expected account, the login and the logout say their words in English"
     assert.match(text((await mount(Expected, { ...props, expected: OTHER })).find("[data-test=account-expected]")), /Claude Code is connected to marie@example.org, but this instance expects jean@example.org.*Reconnect Claude Code to jean@example.org/);
     assert.equal(text((await mount(Expected, { ...props, expected: { ...NONE, email: "jean@example.org" } })).find("[data-test=account-expect-none]")), "Stop expecting an account");
     assert.equal(text((await mount(Logout, { busy: false })).find("[data-test=account-logout]")), "Log out");
-    assert.equal((await mount(Link, { current: false, collapsed: true })).find("[data-test=account-link]")!.getAttribute("aria-label"), "Account");
+    assert.equal((await mount(Link, { current: false, collapsed: true })).find("[data-test=account-link]")!.getAttribute("aria-label"), "Accounts");
   });
 });
 

@@ -7,18 +7,14 @@ const draft = defineModel<string>({ required: true });
 const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ start: []; evolve: [] }>();
 const { t } = useI18n();
+const tongue = useTongue();
 const { ago } = useFormat();
-const named = computed(() => {   // the persona, then the role; a steward its file does not name is its role alone, never its id
-  const role = props.steward?.title || t("instance.steward");
-  const name = props.steward?.name;
-  return name && name !== role && name !== props.steward!.id ? `${name} · ${role}` : role;
-});
 const ages = computed<string[]>((before) => keepSame(before, props.sessions.map((s) => ago(s.ended_at ?? s.started_at, props.clock()))));   // from the page's clock: a tick redraws only an age it changed
 </script>
 
 <template>
   <section id="instance-sessions" class="instance-panel instance-panel--wide" data-test="instance-sessions">
-    <header class="instance-panel__head"><h2>{{ named }}</h2><BasePill v-if="sessions.length" outline>{{ sessions.length }}</BasePill>
+    <header class="instance-panel__head"><h2>{{ stewardNamed(steward, tongue) }}</h2><BasePill v-if="sessions.length" outline>{{ sessions.length }}</BasePill>
       <UButton v-if="evolve" size="sm" color="neutral" variant="outline" icon="i-lucide-sprout" :label="t('instance.sessions.evolve')" data-test="instance-evolve" @click="$emit('evolve')" />
     </header>
     <template v-if="!sessions.length">

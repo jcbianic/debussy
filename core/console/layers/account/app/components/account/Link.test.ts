@@ -13,5 +13,5 @@ test("it leads to the account's page, marked current there, an icon alone when t
   await set({ current: true, collapsed: true });
   assert.equal(a.getAttribute("aria-current"), "page");
   assert.equal(a.textContent, "");
-  assert.equal(a.getAttribute("aria-label"), "Compte");
+  assert.equal(a.getAttribute("aria-label"), "Comptes");
 });
