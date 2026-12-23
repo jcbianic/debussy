@@ -235,7 +235,7 @@ html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
 .facts dt { color: var(--sk-ink2); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .facts__link { color: inherit; text-decoration: underline; text-decoration-color: var(--sk-line2); text-underline-offset: 3px; }
-.facts__link:hover { text-decoration-color: currentcolor; }
+.facts__link:hover { text-decoration-color: currentColor; }
 .facts dd[data-tone="warn"] { color: var(--sk-warn); font-weight: 650; }
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }

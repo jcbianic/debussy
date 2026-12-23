@@ -29,9 +29,8 @@ test("a delegation is « pour » what its mother mission works for, a link to it
   assert.deepEqual(ownerShown(owners, "assignment:12", "lead-1", FR_TONGUE, { key: "director", name: "" }), { icon: "i-lucide-briefcase", label: "pour le Directeur" });
 });
 
-test("who asked is a name: a Director's, never their login; « Directeur » when nobody names them", () => {
+test("who asked is a name: a Director's own, « Directeur » when they are anonymous", () => {
   assert.equal(requesterShown("director:ines", "Inès Haddad", FR_TONGUE), "Inès Haddad");
-  assert.equal(requesterShown("director:ines", "ines", FR_TONGUE), "Directeur");
   assert.equal(requesterShown("director", "director", tongueOf("en")), "Director");
   assert.equal(requesterShown("s-1", "Bach · Panier", FR_TONGUE), "Bach · Panier");
 });

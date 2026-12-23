@@ -52,8 +52,8 @@ test("a mission's session says whose mission it is and on what, a link, and who 
   assert.equal(text.match(/Bach/g)!.length, 1);
 });
 
-test("a mission for the Director names no ticket, a delegation says for whom, and an unknown login is « Directeur »", async () => {
-  const own = await mount(Meta, { session: { ...mission, place: "director", place_name: "", for_name: "Vivaldi", requester_name: "ines" } as SessionView, owners });
+test("a mission for the Director names no ticket, a delegation says for whom, and an anonymous Director is « Directeur »", async () => {
+  const own = await mount(Meta, { session: { ...mission, place: "director", place_name: "", for_name: "Vivaldi", requester: "director", requester_name: "director" } as SessionView, owners });
   assert.equal(own.find("[data-test=owner]")!.textContent, "Mission de Bach");
   assert.match(own.find("[data-test=meta]")!.textContent!, /pour Vivaldi.*demandée par Directeur/);
 });

@@ -21,5 +21,5 @@ export function ownerShown(owners: Owners, key: string, name: string, tongue: To
   return { icon: kind === "assignment" ? "i-lucide-briefcase" : "i-lucide-circle-dot", label: name || key };
 }
 
-/** Who asked for something: a Director by their name, « Directeur » when they are anonymous or their account is gone, anyone else by the name the view gives. */
-export const requesterShown = (key: string, name: string, { t }: Tongue): string => (isDirectorKey(key) && (!name || key.split(":").includes(name)) ? t("shell.owner.director") : name || key);
+/** Who asked for something, by the name the view gives (a Director's own, for a named one); an anonymous Director is « Directeur ». */
+export const requesterShown = (key: string, name: string, { t }: Tongue): string => (isDirectorKey(key) && !key.includes(":") ? t("shell.owner.director") : name || key);
