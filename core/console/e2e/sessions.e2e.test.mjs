@@ -6429,7 +6429,7 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   assert.match((await points.first().getAttribute("aria-label")) ?? "", /\d\d:\d\d · \d+,\d\d\s\$US$/);
   const usual = costs.locator("[data-test=agent-cost-usual]");   // the note says the usual range once the agent has run enough sessions (8), else why there is no band: how many it has run by now depends on the tests before this one
   const said = await usual.innerText();
-  assert.match(said, /^(histoire insuffisante \(\d+\/8\) sur |plage habituelle .+ · \d+ session\(s\), )/);
+  assert.match(said, /^(histoire insuffisante \(\d+\/8\) sur |plage habituelle .+ · \d+ sessions?, )/);
   if (said.startsWith("histoire")) assert.equal(await costs.locator(".line-chart__band").count(), 0);
   assert.equal(await costs.locator("[data-tone], [data-test=agent-cost-chart] .warn").count(), 0);
   assert.equal(await costs.locator("[data-test=agent-costs-detail]").getAttribute("data-open"), null);

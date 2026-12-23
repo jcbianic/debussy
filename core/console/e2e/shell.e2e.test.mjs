@@ -234,3 +234,21 @@ test("in English, a tile says what its card waits for in English (UX 107)", EACH
     await page.close();
   });
 });
+
+// Last: from here the instance's steward is played by a persona. The Instance page puts the upkeep in the payload, after the layout was drawn without it.
+test("the sidebar names the persona of the instance's steward, and the browser hydrates onto what the server drew (UX 99)", EACH, async () => {
+  mkdirSync(join(instance.instance, "personas"), { recursive: true });
+  writeFileSync(join(instance.instance, "personas", "satie.toml"), 'name = "Satie"\n');
+  mkdirSync(join(instance.instance, "agents"), { recursive: true });
+  writeFileSync(join(instance.instance, "agents", "instance-steward.toml"), 'instructions = "Tu tiens l\'instance."\n');
+  const edited = instance.debussy("agent", "edit", "--name", "instance-steward", "--persona", "satie");
+  assert.equal(edited.status, 0, `${edited.stderr}${edited.stdout}`);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${instance.url}/instance`);
+  await page.locator("nav").getByText("Satie · Instance Steward").first().waitFor();
+  assert.deepEqual(errors, []);
+  await page.close();
+});
