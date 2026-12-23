@@ -2,14 +2,14 @@
 as many threads, they handed the GIL to each other at every row SQLite stepped, and the burst cost six to thirteen times their sum (4 s of
 CPU cold, for 0.3 s of work). So a GET that reads the ledger takes its turn in the **readers' lane**: one read at a time, and one that has
 held the lane `LEASE` moves to the one slot beside it, so that a slow read holds the others up a lease at most and two reads run at once at
-most. A read outside the ledger (`OUTSIDE`: it starts a process or reaches the network, and would hold the lane while it waits), every other
-method and every async route keep anyio's default limiter, beside the lane: a write never waits for a read, and the ledger's lock is
-untouched (ADR 0095 D2, D3).
+most. A read outside the ledger (`OUTSIDE`: it starts a process, reaches the network or reads a history of streams, and would hold the lane
+while it waits), every other method and every async route keep anyio's default limiter, beside the lane: a write never waits for a read, and
+the ledger's lock is untouched (ADR 0095 D2, D3).
 
     Route        the class of every route of the gateway's routers: a sync endpoint made a coroutine that runs it in ONE hop of the
                  threadpool (FastAPI then checks and writes the answer on the loop, where it took a second hop), in its turn for a GET
                  of the ledger; drawn by FastAPI when it is first read, not when the app is made
-    OUTSIDE      the GETs read beside the lane, each with its why: a list that only shrinks
+    OUTSIDE      the GETs read beside the lane, each with its why; the suite's guard and a measure alone add to it (below)
     in_lane      the path of the GET that runs in the lane, in its thread ("" elsewhere): the suite's guard faults a process started or
                  a connection made under it
     bounded()    anyio's default limiter bounded to `THREADS`, for the event loop that serves
@@ -38,7 +38,8 @@ LEASE = 0.1  # s: a read that held the lane this long moves beside it; no read o
 # asks 5 reads outside at once; 8 leaves 3 for writes while they wait on their processes (with 4, six slow reads held a write 2 s).
 THREADS = 8
 # The GETs read beside the lane, by path: what each waits on besides the ledger. The suite faults a GET of the lane that starts a process or
-# reaches the network (`core/conftest.py`, `unlaned`): an entry is born of that fault, and leaves when its GET no longer waits.
+# reaches the network (`core/conftest.py`, `unlaned`): an entry is born of that fault, or of a measure when it reads files by the thousand,
+# and leaves when its GET no longer waits.
 OUTSIDE = {
     "/account": "the harness's CLI asked who is logged in",
     "/account/found": "the harness's CLI asked who is logged in",
@@ -61,6 +62,7 @@ OUTSIDE = {
     "/palettes/{word}/preview": "the look read in the library's copy, by the module Git",
     "/personas/{word}/upstream": "the persona read in the library's copy, by the module Git",
     "/plan/issues": "GitHub",
+    "/skills/sources/usage": "the stream of each run that ended since it was last asked: every run's, the first time",
     "/styles": "each look read in the library's copy, by the module Git",
     "/styles/{word}/preview": "the look read in the library's copy, by the module Git",
     "/templates/{word}/preview": "the template read in the library's copy, by the module Git",

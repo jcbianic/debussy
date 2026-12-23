@@ -5,6 +5,7 @@
   observe(ref, n)          the run from its order: not taken, it waits (`Events.waiting`); not taken and its runner silent, it is
                            cancelled and withdrawn (`Events.withdrawn`)
   verbatim(ref)            the run's whole trace, read again from the stream the runner pushed (None: the order is not taken)
+  skills(ref)              the skills it called, from the same stream (none: the order is not taken)
   kill(ref)                an order not taken is cancelled
 
 It is given to `Harnesses` (`remote=`), which sends it every run of a session that works at a runner. It names no harness."""
@@ -13,8 +14,9 @@ from __future__ import annotations
 
 import contextlib
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from pathlib import Path
 
 from pydantic import TypeAdapter
 
@@ -70,10 +72,12 @@ class Remote:
 
     def verbatim(self, ref: Ref) -> RunTrace | None:
         """The run's whole trace, read again from the stream the runner pushed; None when the order was not taken or the harness has no reader."""
-        order = self._order(ref.run)
-        if order is None or not order.taken_at or ref.harness not in self._readers:
-            return None
-        return self._readers[ref.harness].whole(self._runners.stream(order.id))
+        pushed = self._pushed(ref)
+        return self._readers[ref.harness].whole(pushed) if pushed is not None else None
+
+    def skills(self, ref: Ref) -> Sequence[str]:
+        pushed = self._pushed(ref)
+        return self._readers[ref.harness].skills(pushed) if pushed is not None else ()
 
     def ready(self, harness: str, runner: str = "") -> str:
         return "" if harness in self._readers else f"le harnais {harness!r} n'est pas encore à l'atelier"
@@ -103,6 +107,13 @@ class Remote:
     def _order(self, run: str) -> Order | None:
         found = [o for o in self._runners.orders_of(run) if o.kind in (LAUNCH, SEND)]
         return found[-1] if found else None
+
+    def _pushed(self, ref: Ref) -> Path | None:
+        """The stream the runner pushed of a run; None when its order was not taken or its harness has no reader."""
+        order = self._order(ref.run)
+        if order is None or not order.taken_at or ref.harness not in self._readers:
+            return None
+        return self._runners.stream(order.id)
 
     def _waiting(self, ref: Ref, order: Order | None) -> Events:
         """An order not taken waits; its runner silent, it is cancelled (the runner will not take it later) and the run withdrawn."""

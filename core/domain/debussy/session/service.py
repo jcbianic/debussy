@@ -47,11 +47,14 @@ and a verb called under it could not release it before its launch or its kill.""
 from __future__ import annotations
 
 import builtins
+import contextlib
 import hashlib
 import json
 import os
 import secrets
+import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -206,6 +209,7 @@ class Sessions:
             new_id,
         )
         self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
+        self._history = threading.Lock()  # the streams of ended runs read for their skills, by one ask at a time (`skill_calls`)
 
     def tell(self, req: Tell, caller: Caller = DIRECTOR) -> Told:
         paused, pace, terms = self._paused(), self._pace(self._runner_of(req)), self._terms_of(req)
@@ -574,14 +578,16 @@ class Sessions:
         """The skills the runs of the sessions of `role` (all of them when empty) called, archived ones too, each with its calls and the
         start of the run of its last call. A run's stream is read once, after its end, and what it called kept (table `run_skills`);
         a live run is read at each call and never kept. Streams are read with the lock released: the first read of an instance reads
-        its whole history, none is repeated after."""
-        with self._lock:
-            ended, live = self._store.runs_to_read(role)
-            refs = {r.id: self._ref(r, self._need(r.session)) for r in [*ended, *live]}
-        read = {r.id: self._called(refs[r.id]) for r in [*ended, *live]}
-        for i in range(0, len(ended), 100):
-            with self._lock, self._store.transaction():
-                self._store.keep_run_skills((r.id, read[r.id]) for r in ended[i : i + 100])
+        its whole history, none is repeated after; who asks for all of them meanwhile waits for it, and finds it kept. A role's few are
+        read at once, by the side of it: at worst twice, and kept once."""
+        with contextlib.nullcontext() if role else self._history:
+            with self._lock:
+                ended, live = self._store.runs_to_read(role)
+                refs = {r.id: self._ref(r, self._need(r.session)) for r in [*ended, *live]}
+            read = {id: Counter(self._runner.skills(ref)) for id, ref in refs.items()}
+            for i in range(0, len(ended), 100):
+                with self._lock, self._store.transaction():
+                    self._store.keep_run_skills((r.id, read[r.id]) for r in ended[i : i + 100])
         with self._lock:
             kept = self._store.kept_skills(role)
         return [SkillCalls(name=n, calls=c, last=at) for n, c, at in d.skills_added(kept, [(r.started_at, read[r.id]) for r in live])]
@@ -633,13 +639,6 @@ class Sessions:
                 else ServerTool(tool=tool, ok=got.ok + ok, ko=got.ko + ko, roles=[*got.roles, role], last=max(got.last, last))
             )
         return ServerUsage(days=series, tools=list(tools.values()), since=since, before=ServerCalls(ok=before[0], ko=before[1]))
-
-    def _called(self, ref: Ref) -> dict[str, int]:
-        calls: dict[str, int] = {}
-        for c in self._runner.observe(ref).trace.calls:
-            if c.skill:
-                calls[c.skill] = calls.get(c.skill, 0) + 1
-        return calls
 
     def list(
         self,

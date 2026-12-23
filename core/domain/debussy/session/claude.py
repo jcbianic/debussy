@@ -36,7 +36,7 @@ from typing import Any
 
 from debussy.kernel import dotenv
 from debussy.kernel.work import Work
-from debussy.session.local import StreamReader, Supervised, skill_set
+from debussy.session.local import StreamReader, Supervised, holding, skill_set
 from debussy.session.places import PlaceKey, keyed
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Traits, at
 from debussy.session.stream import Step, Summary, parse_stream
@@ -111,6 +111,9 @@ class ClaudeLocal:
 
     def verbatim(self, ref: Ref) -> RunTrace | None:
         return read_whole(self._runs.file(ref.run, "jsonl"))
+
+    def skills(self, ref: Ref) -> Sequence[str]:
+        return read_skills(self._runs.file(ref.run, "jsonl"))
 
     def stream(self, run: str) -> Path:
         """The file a run's stream is written to: what a runner pushes to its Hub."""
@@ -298,4 +301,9 @@ def read_whole(path: Path) -> RunTrace | None:
     return parse_stream(lines, whole=True)[2]
 
 
-READER = StreamReader(read_stream, read_whole)
+def read_skills(path: Path) -> tuple[str, ...]:
+    """The skills a run called, a name a call, from the lines of its stream that name the tool."""
+    return tuple(c.skill for c in parse_stream(holding(path, '"Skill"'))[2].calls if c.skill)
+
+
+READER = StreamReader(read_stream, read_whole, read_skills)

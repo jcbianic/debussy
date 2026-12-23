@@ -4,6 +4,7 @@ for the tests, and `remote` is Claude Code at a runner. Each case runs on all of
 import os
 import stat
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import ClassVar
@@ -42,6 +43,8 @@ out({"type": "assistant", "message": {"content": [{"type": "text", "text": "je t
 if os.environ.get("BIG"):  # a long input and a long answer, for the cases that read a run whole
     out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t3", "name": "Write", "input": {"file_path": "/w/big.py", "content": "w" * 5000}}]}})
     out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t3", "content": "o" * 7000}]}})
+for name in os.environ.get("SKILLS", "").split():  # the skills it calls, for the case that names them
+    out({"type": "assistant", "message": {"content": [{"type": "text", "text": 'je prends "Skill"'}, {"type": "tool_use", "id": name, "name": "Skill", "input": {"skill": name}}]}})
 gate = os.path.join(os.environ["GATES"], os.environ["DEBUSSY_TOKEN"])
 while not os.path.exists(gate):
     time.sleep(0.02)
@@ -82,6 +85,8 @@ open(os.path.join(os.environ["GATES"], "token"), "w").write(os.environ["DEBUSSY_
 say("je travaille")
 if os.environ.get("BIG"):
     effect("write_file", {{"filePath": "/w/big.py", "content": "w" * 5000}}, "o" * 7000)
+for name in os.environ.get("SKILLS", "").split():
+    effect("skill", {{"name": name}}, "")
 gate = os.path.join(os.environ["GATES"], os.environ["DEBUSSY_TOKEN"])
 while not os.path.exists(gate):
     time.sleep(0.02)
@@ -110,6 +115,8 @@ class Fake:
         self.runner.say(run, "je travaille")
         if os.environ.get("BIG"):
             self.runner.write(run, "/w/big.py", "w" * 5000, output="o" * 7000)
+        for name in os.environ.get("SKILLS", "").split():
+            self.runner.call(run, "Skill", name, skill=name)
 
     def transcript(self, ref: Ref) -> str:
         self.runner.transcript(ref.run, "local:cd/projects/p/s-1.jsonl")
@@ -233,6 +240,10 @@ class _Turning:
     def verbatim(self, ref: Ref) -> RunTrace | None:
         self._turn()
         return self._hub.verbatim(replace(ref, harness="claude", runner=self._runner))
+
+    def skills(self, ref: Ref) -> Sequence[str]:
+        self._turn()
+        return self._hub.skills(replace(ref, harness="claude", runner=self._runner))
 
     def kill(self, ref: Ref) -> None:
         self._hub.kill(ref)
@@ -431,6 +442,16 @@ def test_a_run_read_whole_gives_every_input_and_output_in_full_and_a_run_without
     big = next(c for c in whole.calls if c.name == "Write")
     assert big.input == {"file_path": "/w/big.py", "content": "w" * 5000} and big.output == "o" * 7000
     assert adapter.runner.verbatim(Ref("ghost", harness=adapter.harness)) is None
+
+
+def test_the_skills_a_run_called_are_its_trace_s_a_name_a_call_and_a_run_without_a_stream_called_none(adapter, monkeypatch):
+    monkeypatch.setenv("SKILLS", "tdd verify tdd")
+    ref = adapter.runner.launch(launch("r-1"))
+    adapter.started(ref)
+    adapter.end(ref, "fini")
+    trace = adapter.until_ended(ref).trace
+    assert [*adapter.runner.skills(ref)] == [c.skill for c in trace.calls if c.skill] == ["tdd", "verify", "tdd"]
+    assert [*adapter.runner.skills(Ref("ghost", harness=adapter.harness))] == []
 
 
 @pytest.mark.proves("515:C3")

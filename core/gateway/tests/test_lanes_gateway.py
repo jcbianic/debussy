@@ -20,6 +20,7 @@ from fastapi.exceptions import FastAPIError
 from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
+from debussy.session import Start, Tell
 from debussy_gateway import lanes
 from debussy_gateway.app import create_app
 
@@ -64,8 +65,12 @@ class Visits:
 
 
 def asked(visits: Visits, play: Callable[[httpx.AsyncClient], object]) -> None:
+    asked_of(visits.app, play)
+
+
+def asked_of(app: FastAPI, play: Callable[[httpx.AsyncClient], object]) -> None:
     async def run() -> None:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=visits.app), base_url="http://gateway") as client:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gateway") as client:
             await play(client)  # type: ignore[misc]
 
     asyncio.run(run())
@@ -118,6 +123,32 @@ def test_a_read_that_held_the_lane_a_lease_moves_beside_it_and_two_reads_run_at_
 
     asked(visits, play)
     assert visits.most == 2
+
+
+def test_the_reads_of_the_ledger_answer_while_the_history_of_the_skills_is_read(world, monkeypatch):
+    """The first GET /skills/sources/usage of an instance reads the stream of every run it ever had."""
+    monkeypatch.setattr(lanes, "LEASE", 60.0)  # nothing moves beside: what would hold the lane would hold it to the end
+    run = world.sessions.tell(Tell(name="one", text="go", owner="ticket:1", role="lead", start=Start(cwd="/w"))).run
+    world.agent.finish(run, result="ok")
+    world.sweep()
+    reading, gate, skills = threading.Event(), threading.Event(), world.agent.skills
+
+    def held(ref: object) -> object:
+        reading.set()
+        assert gate.wait(5)
+        return skills(ref)
+
+    world.agent.skills = held
+
+    async def play(client: httpx.AsyncClient) -> None:
+        usage = asyncio.ensure_future(client.get("/skills/sources/usage"))
+        assert await asyncio.to_thread(reading.wait, 5)
+        reads = await asyncio.wait_for(asyncio.gather(client.get("/boards"), client.get("/sessions"), client.get("/cards")), 5)
+        assert [r.status_code for r in reads] == [200, 200, 200] and not usage.done()
+        gate.set()
+        assert (await usage).status_code == 200
+
+    asked_of(create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0, found=dict), play)
 
 
 def test_a_read_in_the_lane_that_starts_a_process_is_a_fault():

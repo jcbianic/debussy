@@ -40,7 +40,7 @@ from typing import Any
 
 from debussy.kernel import dotenv
 from debussy.kernel.work import Work
-from debussy.session.local import Supervised, skill_set
+from debussy.session.local import Supervised, holding, skill_set
 from debussy.session.places import PlaceKey, keyed
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Traits, at
 from debussy.session.stream import Step, Summary
@@ -121,6 +121,10 @@ class VibeLocal:
     def verbatim(self, ref: Ref) -> RunTrace | None:
         stream = self._runs.file(ref.run, "jsonl")
         return read_whole_run(stream, self._runs.file(ref.run, "out") / "export.json")
+
+    def skills(self, ref: Ref) -> Sequence[str]:
+        lines = holding(self._runs.file(ref.run, "jsonl"), '"skill"')  # its tool, as Vibe names it
+        return tuple(c.skill for c in parse_vibe(lines, None).trace.calls if c.skill)
 
     def _run(self, launch: Launch, *, resume: bool, native: str) -> Ref:
         if why := self.ready(TRAITS.harness):

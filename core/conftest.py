@@ -852,7 +852,7 @@ class World:
         self.draft = draft
         self.ledger = ledger = open_ledger(ledger_at or ":memory:")
         self.agent = FakeAgent()
-        for verb in ("launch", "send", "observe", "kill"):
+        for verb in ("launch", "send", "observe", "skills", "kill"):
             setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
         self.paused = False
         self.at = ""
