@@ -576,10 +576,6 @@ class BoardStore:
         args += [limit or -1, offset] if page else []
         return [_board(r) for r in self._db.execute(f"SELECT * FROM boards{where} ORDER BY id{page}", args)]
 
-    def counted(self, *, query: str = "") -> int:
-        where, args = _where(query)
-        return int(self._db.execute(f"SELECT COUNT(*) FROM boards{where}", args).fetchone()[0])
-
 
 def _board(r: sqlite3.Row) -> BoardEntry:
     return BoardEntry(

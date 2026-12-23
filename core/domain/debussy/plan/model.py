@@ -19,8 +19,6 @@ from pydantic import ConfigDict
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.views import View
 
-TRIAGES = ("raw", "unclear", "ready", "dropped", "merged")
-
 
 @dataclass(frozen=True)
 class Intake:

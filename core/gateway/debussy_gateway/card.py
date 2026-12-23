@@ -200,10 +200,6 @@ class CardWhy(BaseModel):
     reason: str = ""
 
 
-class CardText(BaseModel):
-    text: str
-
-
 class CardSay(BaseModel):
     text: str = ""
     files: list[Attachment] = []

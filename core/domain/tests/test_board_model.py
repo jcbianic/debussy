@@ -166,7 +166,7 @@ def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     assert (
         d.steward is not None
         and d.steward.agent == m.STEWARD_ROLE
-        and (d.repositories, d.default_repository) == ((), "")
+        and (d.repositories, [r.repository for r in d.repositories if r.default]) == ((), [])
         and d.cards.states[0].when == ()
     )
     assert d.cards.types == () and d.cards.type("") is None  # no type declared: the board takes no card (ADR 0030)
@@ -225,14 +225,14 @@ repository = "acme/api"
 def test_a_board_declares_its_repositories():
     d = grammar.parse(minimal(REPOSITORIES))
     assert d.repositories == (Repository("app", "acme/app", "l'app mobile", True), Repository("api", "acme/api", "", False))
-    assert d.default_repository == "acme/app"
+    assert [r.repository for r in d.repositories if r.default] == ["acme/app"]
     second_first = REPOSITORIES.replace("default = true", "").replace('repository = "acme/api"', 'repository = "acme/api"\ndefault = true')
-    assert grammar.parse(minimal(second_first)).default_repository == "acme/api"
+    assert [r.repository for r in grammar.parse(minimal(second_first)).repositories if r.default] == ["acme/api"]
 
 
 def test_no_repositories_is_the_product_by_default():
     d = grammar.parse(minimal())
-    assert (d.repositories, d.default_repository) == ((), "")
+    assert (d.repositories, [r.repository for r in d.repositories if r.default]) == ((), [])
 
 
 @pytest.mark.parametrize(

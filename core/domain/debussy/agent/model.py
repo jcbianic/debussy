@@ -8,7 +8,7 @@ the chain of owners above it, ADR 0071), or something of a brick above, which Ag
 when all its sessions are.
 
 A **version of an agent** is what it was when an assignment was born: its instructions and its permissions (`fingerprint`, ADR 0042
-D2); its versions are its assignments grouped by it (`versions`), and what changes from one agent to another, `changed`."""
+D2); its versions are its assignments grouped by it (`versions`)."""
 
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ from datetime import date, timedelta
 from math import isqrt
 from typing import Any, NamedTuple, Protocol
 
-from debussy.agent import conversation
 from debussy.kernel.caller import DIRECTOR, KIND, OF_THE_DIRECTOR, Caller, Owner, is_director
 from debussy.kernel.clock import instant
 from debussy.kernel.errors import invalid, not_found, refused
@@ -74,11 +73,6 @@ def placed(place: Owner, name: str, title: str) -> str:
     if name and place.ref.isdigit():
         return f"#{place.ref} {name}"
     return title or name
-
-
-def talk_name(id: str, n: int = 1) -> str:
-    """The name of the `n`th conversation with the agent `id` (ADR 0050): `talk-<id>`, `talk-<id>.2`…"""
-    return conversation.name("talk", id, n)
 
 
 def checked_role(role: str) -> str:
@@ -287,13 +281,6 @@ def fingerprint(agent: str, args: str = "") -> str:
     return hashlib.sha256(json.dumps(kept, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()[:FINGERPRINT]
 
 
-def changed(before: str, after: str) -> list[str]:
-    """What makes a version (`VERSIONED`) that differs from the agent `before` to the agent `after` (each kept whole, `Agent.kept`),
-    read as `fingerprint` reads them: none, the same version."""
-    a, b = _versioned(before), _versioned(after)
-    return [k for k in VERSIONED if a.get(k) != b.get(k)]
-
-
 def _versioned(agent: str, args: str = "") -> dict[str, Any]:
     """What makes the version of an agent kept whole (`agent`), else of its words for Claude Code (`args`), each read as it counts."""
     words: dict[str, Any] = json.loads(agent) if agent else _from_claude_code(json.loads(args) if args else [])
@@ -323,17 +310,7 @@ class Version:
     """A version of an agent and the assignments born of it, newest first."""
 
     number: int
-    fingerprint: str
     assignments: tuple[Listed, ...]
-
-    @property
-    def since(self) -> str:
-        """When the first assignment of it was born."""
-        return self.assignments[-1].entry.born_at
-
-    @property
-    def cost_usd(self) -> float:
-        return sum(a.cost_usd for a in self.assignments)
 
 
 def versions(assignments: Sequence[Listed]) -> list[Version]:
@@ -342,7 +319,7 @@ def versions(assignments: Sequence[Listed]) -> list[Version]:
     born: dict[str, list[Listed]] = {}
     for a in reversed(assignments):
         born.setdefault(fingerprint(a.entry.agent, a.entry.args), []).append(a)
-    found = [Version(n, f, tuple(reversed(mine))) for n, (f, mine) in enumerate(born.items(), 1)]
+    found = [Version(n, tuple(reversed(mine))) for n, mine in enumerate(born.values(), 1)]
     return found[::-1]
 
 

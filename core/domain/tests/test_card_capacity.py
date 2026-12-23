@@ -185,7 +185,7 @@ def test_a_paused_board_starts_nobody_and_queues_every_card_that_waits(capacity)
     running = d.Turns(capacity, (1,), (2, 3))
     assert running.starts == (2, 3) and running.queue == ()
     held = d.Turns(capacity, (1,), (2, 3), paused=True)
-    assert (held.free, held.starts, held.queue, held.spare) == (0, (), (2, 3), 0)
+    assert (held.free, held.starts, held.queue) == (0, (), (2, 3))
     assert (held.rank(2), held.rank(3)) == (1, 2)
     assert held.active == (1,)
 
