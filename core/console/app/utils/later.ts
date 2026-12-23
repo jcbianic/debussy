@@ -19,8 +19,8 @@ const soon: HydrationStrategy = (hydrate, forEach) => {
   return stop;
 };
 
-/** `component`, hydrated `soon`. It says the events of `component`, so that Vue draws it again for its props alone, not for a listener its page made anew. */
-export function later<C extends Component>(component: C): C {
+/** `component`, hydrated `soon`. It says the `events` of `component` (or those it is given: a component that hands its listeners down says none), so that Vue draws it again for its props alone, not for a listener its page made anew. */
+export function later<C extends Component>(component: C, events = (component as { emits?: string[] }).emits): C {
   const drawn = defineAsyncComponent({ loader: () => Promise.resolve(component), hydrate: soon, delay: 0, suspensible: false });
-  return Object.assign(drawn, { emits: (component as { emits?: string[] }).emits }) as unknown as C;
+  return Object.assign(drawn, { emits: events }) as unknown as C;
 }

@@ -989,6 +989,7 @@
     },
     "awaiting": {
       "label": "{n} carte vous attend | {n} cartes vous attendent",
+      "rest": "Voir les {n} autres",
       "since": "depuis {span}",
       "late": "en retard",
       "loading": "Lecture en cours…",
