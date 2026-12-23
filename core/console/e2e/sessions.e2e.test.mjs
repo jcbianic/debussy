@@ -2871,14 +2871,14 @@ test("459 T2 the bar of the artifacts: the name of the piece open, ‹ › and n
   await page.goto(`${BASE}/cards/${id}?vue=framing`);
   await hydrated();
   assert.equal(await bar.isVisible(), true);
-  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-diff", "card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "no tab of a piece: the card's tools alone");
+  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "no tab of a piece: the card's tools alone, and no Diff on a card that touches no code (UX 50)");
   const open = () => page.locator("[data-test=card-bar-open]").innerText();
   assert.equal(await open(), "Cadrage");
-  assert.equal(await pos(), "Artefact 1 sur 2");   // what it counts is said, so it is not read as a version (UX 49)
+  assert.equal(await pos(), "Artefact1sur2");
   assert.equal(await page.locator("[data-test=card-bar-prev]").isDisabled(), true);
   await page.click("[data-test=card-bar-next]");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "plan");
-  assert.equal(await pos(), "Artefact 2 sur 2");
+  assert.equal(await pos(), "Artefact2sur2");
   assert.equal(await focused(), true);
   await page.click("[data-test=card-line-framing]");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
@@ -2888,7 +2888,7 @@ test("459 T2 the bar of the artifacts: the name of the piece open, ‹ › and n
   // The sheet of a framing is wider than its column by the margin of the threads: the column, a paragraph, is what is measured, and the sheet is centred.
   const text = page.locator(".card-doc--md, .source[data-view=formatted]").first();
   const sheet = await text.boundingBox();
-  const [t, p] = [await text.locator("p").first().boundingBox(), await page.locator("[data-test=card-panel]").boundingBox()];
+  const [t, p] = [await text.locator("p:not(.source__hint)").first().boundingBox(), await page.locator("[data-test=card-panel]").boundingBox()];
   assert.ok(t.width > 400 && t.width < 900, `the measure is ${t.width}px`);
   assert.ok(Math.abs((sheet.x - p.x) - (p.x + p.width - sheet.x - sheet.width)) < 4, "centred");
   await page.click("[data-test=card-bar-review]");
