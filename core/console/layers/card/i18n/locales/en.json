@@ -459,7 +459,8 @@
       "placeholder": "Your answer",
       "refer": "A question is waiting for you | {n} questions are waiting for you",
       "open": "Answer",
-      "badge": "Question waiting"
+      "badge": "Question waiting",
+      "waitsOther": "Awaiting {name}'s answer for {time}"
     },
     "course": {
       "ask": "Ask for “{label}”",

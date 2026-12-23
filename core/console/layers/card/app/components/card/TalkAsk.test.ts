@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { ADVICE, WAITING, journalLine } from "../../../test/fixtures.ts";
 import { cardTalkAsks } from "../../utils/cardTalk.ts";
 import TalkAsk from "./TalkAsk.vue";
@@ -24,6 +25,12 @@ test("an ask that waits is a bubble of its author with the human accent: what it
   assert.match(find("[data-test=card-ask-state]")!.textContent!, /Attend votre réponse depuis 12 min/);
   assert.match(find(".card-talk-ask__text")!.textContent!, /Une page ou deux \?\s*Le tri change selon le choix\./);
   assert.ok(find(".card-talk-ask__text strong"), "what an agent writes is drawn as markdown");
+});
+
+test("an ask that waits for another Director names them, in both languages, never « votre » (UX 98)", async () => {
+  const said = async () => (await mount(TalkAsk, props({ theirs: "Théo Marchand" }))).find("[data-test=card-ask-state]")!.textContent!;
+  assert.match(await said(), /Attend la réponse de Théo Marchand depuis 12 min/);
+  await inLanguage("en", async () => assert.match(await said(), /Awaiting Théo Marchand's answer for 12 min/));
 });
 
 test("an ask that waits and is not the target offers « Répondre à celle-ci »; the target does not, and says so", async () => {

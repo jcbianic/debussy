@@ -262,7 +262,9 @@
       "zoom": "Zoom",
       "zoomOut": "Zoom out",
       "zoomReset": "Zoom to 100%",
-      "zoomIn": "Zoom in"
+      "zoomIn": "Zoom in",
+      "full": "Full screen",
+      "exit": "Leave full screen (Esc)"
     },
     "job": {
       "label": "Job {id}",

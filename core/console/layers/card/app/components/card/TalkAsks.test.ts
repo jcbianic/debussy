@@ -308,3 +308,10 @@ test("631:C13 a handler's thread that cannot be read keeps the asks and the fiel
   assert.ok(start.querySelector("[data-test=card-ask-14]"));
   assert.doesNotMatch(start.textContent!, /Pas de handler|La conversation se lit/);
 });
+
+test("on another Director's card, the asks of the thread say whose answer they wait for (UX 98)", async () => {
+  const theirs = detail({ waiting: [WAITING], for_reader: false });
+  theirs.card = { ...theirs.card, director_name: "Théo Marchand" };
+  const { find } = await mount(TalkAsks, props({ detail: theirs }));
+  assert.match(find("[data-test=card-ask-state]")!.textContent!, /Attend la réponse de Théo Marchand/);
+});

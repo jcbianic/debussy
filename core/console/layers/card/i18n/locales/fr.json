@@ -459,7 +459,8 @@
       "placeholder": "Votre réponse",
       "refer": "Une question vous attend | {n} questions vous attendent",
       "open": "Répondre",
-      "badge": "Question en attente"
+      "badge": "Question en attente",
+      "waitsOther": "Attend la réponse de {name} depuis {time}"
     },
     "course": {
       "ask": "Demander « {label} »",

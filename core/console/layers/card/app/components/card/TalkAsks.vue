@@ -36,7 +36,7 @@ function note() {
 function send(artifact: number, answers: { question: string; option: string; note: string }[], closing: string, files: File[]) {
   emit("answer", { answers: answers.map((a) => ({ artifact, ...a })), ...(closing ? { closing } : {}), ...(files.length ? { files } : {}) });
 }
-const bubble = (a: Ask) => ({ ask: a, target: a.id === target.value?.id, clock: props.clock, busy: props.answering, failure: props.answerFailure, drafts: answerDrafts.value[String(a.id)] ?? {}, contexts: contexts.value });
+const bubble = (a: Ask) => ({ ask: a, target: a.id === target.value?.id, clock: props.clock, theirs: props.detail.for_reader ? "" : props.detail.card.director_name, busy: props.answering, failure: props.answerFailure, drafts: answerDrafts.value[String(a.id)] ?? {}, contexts: contexts.value });
 const pick = (id: number) => { chosen.value = id; dismissed.value = false; };
 const aim = (ask: number, question: CardQuestion) => { other.value = { ask, question }; };
 const field = computed(() => ({ target: other.value ? null : target.value, other: other.value?.question.text ?? null, about: `card:${props.detail.card.id}`, busy: target.value && !other.value ? props.replying : props.telling, failure: target.value && !other.value ? props.replyFailure : props.told }));

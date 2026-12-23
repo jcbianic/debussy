@@ -6,9 +6,11 @@ import type { CardQuestion } from "../../utils/cards";
 
 const { t } = useI18n();
 const { lasting } = useFormat();
-const props = defineProps<{ ask: Ask; target: boolean; clock: () => number; busy?: boolean; failure?: string }>();
+const props = defineProps<{ ask: Ask; target: boolean; clock: () => number; busy?: boolean; failure?: string; theirs?: string }>();
+// `theirs`: the name of the Director it waits for, when they are not its reader (UX 98).
+const asked = computed(() => lasting(cardAge(props.ask.at, props.clock())));
 // How long it waits, from the page's clock in a computed: a tick redraws the bubble only when the word changes.
-const waits = computed(() => (props.ask.state === "pending" ? t("card.asks.waits", { time: lasting(cardAge(props.ask.at, props.clock())) }) : ""));
+const waits = computed(() => (props.ask.state === "pending" ? props.theirs ? t("card.asks.waitsOther", { name: props.theirs, time: asked.value }) : t("card.asks.waits", { time: asked.value }) : ""));
 const emit = defineEmits<{ pick: [id: number]; send: [artifact: number, answers: { question: string; option: string; note: string }[], closing: string, files: File[]]; other: [artifact: number, question: CardQuestion] }>();
 const drafts = defineModel<Record<string, CardAnswerDraft>>("drafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });

@@ -59,7 +59,7 @@ function onKey(e: KeyboardEvent) {
         <button type="button" class="viewer__level num" :aria-label="$t('shell.viewer.zoomReset')" data-test="viewer-zoom-level" @click="zoom = viewerZoomed(zoom, 0)">{{ zoom }} %</button>
         <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-zoom-in" :aria-label="$t('shell.viewer.zoomIn')" :disabled="zoom === VIEWER_ZOOMS[VIEWER_ZOOMS.length - 1]" data-test="viewer-zoom-in" @click="zoom = viewerZoomed(zoom, 1)" />
       </span>
-      <UButton size="xs" color="neutral" variant="ghost" :icon="full ? 'i-lucide-minimize' : 'i-lucide-maximize'" :aria-label="full ? 'Quitter le plein écran (Échap)' : 'Plein écran'" :aria-pressed="full" data-test="viewer-full" @click="full = !full" />
+      <UButton size="xs" color="neutral" variant="ghost" :icon="full ? 'i-lucide-minimize' : 'i-lucide-maximize'" :aria-label="full ? $t('shell.viewer.exit') : $t('shell.viewer.full')" :aria-pressed="full" data-test="viewer-full" @click="full = !full" />
     </div>
     <slot :zoom="zoom" />
   </div>
