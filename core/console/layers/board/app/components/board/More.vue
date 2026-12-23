@@ -1,6 +1,6 @@
 <script setup lang="ts">
-withDefaults(defineProps<{ configurable: boolean; removable?: boolean; editable?: boolean; to: string }>(), { editable: true });
-const emit = defineEmits<{ edit: []; copy: []; remove: [] }>();
+withDefaults(defineProps<{ configurable: boolean; removable?: boolean; editable?: boolean; to: string; withTeam?: boolean; armText?: string }>(), { editable: true, armText: "" });
+const emit = defineEmits<{ edit: []; copy: []; remove: []; team: []; arm: [] }>();
 const { t } = useI18n();
 const open = ref(false);
 const root = ref<HTMLElement>();
@@ -31,12 +31,16 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", away));
 const edit = () => { hide(true); emit("edit"); };
 const copy = () => { hide(true); emit("copy"); };
 const remove = () => { hide(true); emit("remove"); };
+const team = () => { hide(true); emit("team"); };
+const arm = () => { hide(true); emit("arm"); };
 </script>
 
 <template>
   <span ref="root" class="board-more" @focusout="leave">
     <UButton icon="i-lucide-ellipsis" color="neutral" :variant="editable ? 'outline' : 'ghost'" :size="editable ? undefined : 'xs'" :aria-label="t('board.more.label')" :title="t('board.more.title')" aria-haspopup="menu" :aria-expanded="open" data-test="board-more" @click="toggle" @keydown="onTrigger" />
     <div v-if="open" class="board-more__menu" role="menu" :aria-label="t('board.more.menu')" data-test="board-more-menu" @keydown="onMenu">
+      <button v-if="armText" type="button" role="menuitem" tabindex="-1" data-test="board-arm-open" @click="arm"><UIcon name="i-lucide-git-pull-request-arrow" class="icon-m" />{{ armText }}</button>
+      <button v-if="withTeam" type="button" role="menuitem" tabindex="-1" data-test="board-team-open" @click="team"><UIcon name="i-lucide-users" class="icon-m" />{{ t('board.more.team') }}</button>
       <button v-if="editable" type="button" role="menuitem" tabindex="-1" data-test="board-edit-open" @click="edit"><UIcon name="i-lucide-pencil" class="icon-m" />{{ t('board.more.edit') }}</button>
       <button type="button" role="menuitem" tabindex="-1" data-test="board-copy-id" @click="copy"><UIcon name="i-lucide-copy" class="icon-m" />{{ t('board.more.copyId') }}</button>
       <NuxtLink v-if="configurable" :to="to" role="menuitem" tabindex="-1" data-test="board-configure" @click="hide()"><UIcon name="i-lucide-settings-2" class="icon-m" />{{ t('board.more.configure') }}</NuxtLink>

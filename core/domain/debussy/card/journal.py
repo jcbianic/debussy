@@ -1762,6 +1762,7 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         word=doing.word,
         since=doing.since,
         late=doing.late,
+        late_by=doing.late_by,
         stalled=doing.stalled,
         kept_by=read.stage if doing.word == "handed" else kept,
         waits_for=doing.waits_for,

@@ -49,7 +49,7 @@ test("the head of a board is the holder of its steward's post, none without one;
 });
 
 test("393:C3 a recruit's face says its title after its name, and nothing more without one", () => {
-  assert.equal(boardRecruitText({ ...recruit("ravel"), title: "Product Owner" }, "quiet", FR_TONGUE), "Parler à RAVEL, Product Owner (au repos)");
+  assert.equal(boardRecruitText({ ...recruit("ravel"), title: "Product Owner" }, "quiet", FR_TONGUE), "Parler à RAVEL · Product Owner (au repos)");
   assert.equal(boardRecruitText({ ...recruit("ravel"), title: "" }, "quiet", FR_TONGUE), "Parler à RAVEL (au repos)");
 });
 

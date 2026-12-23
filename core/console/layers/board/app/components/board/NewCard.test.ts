@@ -18,6 +18,7 @@ test("a card's form updates the page's model, field by field, and is sent once i
   });
   const send = find("button[type=submit]") as HTMLButtonElement;
   assert.equal(send.disabled, true);
+  assert.equal(send.textContent!.trim(), "Créer la carte");
   await fill(find("[data-test=board-new-card-title]"), "Le tableau");
   assert.deepEqual(forms.at(-1), { title: "Le tableau", brief: "", type: "", files: [], ask: ASK });
   await set({ form: { title: "Le tableau", brief: "", type: "", files: [], ask: ASK } });
@@ -60,6 +61,16 @@ test("the form says in which state the card is born", async () => {
   assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /dans l'état « Cadrage »/);
   await set({ born: "" });
   assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /état de naissance du board/);
+});
+
+test("a state with no label of its own is never said by its id", async () => {
+  const state = (label: string) => ({ id: "framing", label, start: true, demandable: [] });
+  const { find, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "", files: [], ask: ASK }, states: [state("framing")], born: "framing" });
+  const help = () => find("[data-label=Titre]")!.getAttribute("help")!;
+  assert.match(help(), /état de naissance du board/);
+  assert.doesNotMatch(help(), /framing/);
+  await set({ states: [state("Cadrage")], born: "Cadrage" });
+  assert.match(help(), /dans l'état « Cadrage »/);
 });
 
 const STATES = [

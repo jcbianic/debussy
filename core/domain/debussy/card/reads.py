@@ -103,7 +103,7 @@ class _Doing:
     word: str
     failure: str
     since: str
-    late: bool
+    late_by: int | None
     paused: bool
     turn: int
     placed: PlacedCard | None
@@ -114,7 +114,7 @@ class _Doing:
         shown = d.waits_for_the_director(a.word, a.failure) or bool(p.answered)
         c = p.card
         return _Doing(
-            c.id, c.title, c.director, c.director_name, a.word, a.failure, a.since, a.late, a.paused, a.turn, p if shown else None
+            c.id, c.title, c.director, c.director_name, a.word, a.failure, a.since, a.late_by, a.paused, a.turn, p if shown else None
         )  # fmt: skip
 
 
@@ -157,7 +157,7 @@ def _figure(targets: Targets, type: str, points: Sequence[st.Point], measure: st
     if target is None:
         u = next((x for x in targets.usual if x.name == measure), None)
         if u is None:
-            return TypeFigure(median=median, count=len(points), points=_latest([TypePoint(card=p.card, value=p.value) for p in points]))
+            return TypeFigure(median=median, count=len(points), points=[TypePoint(card=p.card, value=p.value) for p in points])
         r = targets.learn({measure: [p.value for p in reversed(points)]})[measure]
         sides = []
         for p in points:
@@ -166,20 +166,22 @@ def _figure(targets: Targets, type: str, points: Sequence[st.Point], measure: st
                 TypePoint(card=p.card, value=p.value, side=("above" if seen.delta > 0 else "below") if seen.out else "", out=seen.out)
             )
         short = r.low is None and r.high is None
-        return TypeFigure(median=median, low=r.low, high=r.high, n=r.n, kind="usual", short=short, count=len(sides), points=_latest(sides))
+        return TypeFigure(median=median, low=r.low, high=r.high, n=r.n, kind="usual", short=short, count=len(sides), points=sides)
     sides = []
     for p in points:
         read = {"cost": p.value} if measure == "cost" else {"lead_s": p.value}
         (gap,) = targets.gaps(type, "", **{"cost": None, "lead_s": None, "stay_s": None, **read})
         sides.append(TypePoint(card=p.card, value=p.value, side="above" if gap.over else "below", out=gap.over))
-    return TypeFigure(median=median, high=target, n=0, kind="target", count=len(sides), points=_latest(sides))
+    return TypeFigure(median=median, high=target, n=0, kind="target", count=len(sides), points=sides)
 
 
-def _latest(points: list[TypePoint]) -> list[TypePoint]:
-    """`points` (oldest first) with the last one marked as the type's latest: the brick says which card a screen sets forward."""
+def _drawn(f: TypeFigure, titles: Mapping[int, str]) -> TypeFigure:
+    """`f` with the points of the cards `titles` names alone, each by its title, and the last one (they are oldest first) marked as the
+    type's latest: the brick says which card a screen sets forward."""
+    points = [p.model_copy(update={"title": titles[p.card]}) for p in f.points if p.card in titles]
     if points:
         points[-1].latest = True
-    return points
+    return f.model_copy(update={"points": points})
 
 
 def _tally(board: str, cards: Sequence[AwaitingCard]) -> AwaitingBoard:
@@ -363,7 +365,9 @@ class BoardReads:
             for c, outcome in kept
         ]
         at = self._clock()
-        return BoardStats.of(board, st.tally(seen, runs, at), self._by_type(cycles, seen))
+        return BoardStats.of(
+            board, st.tally(seen, runs, at), self._by_type(cycles, seen, {c.id: c.title for c, _ in kept if not c.archived_at})
+        )
 
     def delivered(self, board: str, query: str = "") -> BoardDelivered:
         """What the board has delivered (`BoardDelivered`, ADR 0111): its cards at a successful end, archived ones too (but those archived
@@ -380,6 +384,7 @@ class BoardReads:
 
         types = {t.id: t.label for t in cycles.cards.types}
         known = {c.id: c for c in every}
+        costs = self._reading.costs(shown)
         return BoardDelivered(
             board=board,
             board_name=name,
@@ -395,6 +400,7 @@ class BoardReads:
                     state=c.state,
                     state_label=rd.state_label(cycles, c),
                     delivered_at=c.state_at,
+                    cost_usd=costs[c.id],
                     archived=c.archived_at is not None,
                     parent=c.parent,
                     asked_from=c.asked_from,
@@ -456,9 +462,9 @@ class BoardReads:
         full = on.queue
         theirs = [] if paused else _yours(on)
 
-        def said(x: _Doing, reason: WaitReason, rank: int = 0, late: bool = False) -> WaitingCard:
+        def said(x: _Doing, reason: WaitReason, rank: int = 0, late_by: int | None = None) -> WaitingCard:
             return WaitingCard(
-                card=x.id, title=x.title, reason=reason, rank=rank, since=x.since, late=late,
+                card=x.id, title=x.title, reason=reason, rank=rank, since=x.since, late=bool(late_by), late_by=late_by,
                 director=x.director, director_name=x.director_name, for_reader=d.counts_for(x.director, caller),
             )  # fmt: skip
 
@@ -477,7 +483,7 @@ class BoardReads:
                 reason = "start" if x.word == "unstarted" else "barrier"
             waits.append(said(x, reason, x.turn))
         held = sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
-        director = [said(x, x.word, late=x.late) for x in theirs]  # type: ignore[arg-type]
+        director = [said(x, x.word, late_by=x.late_by) for x in theirs]  # type: ignore[arg-type]
         return WaitingCards(board=board, cards=[*sorted(director, key=lambda w: not w.for_reader), *held], paused=paused)
 
     def lines(self, caller: Caller = DIRECTOR) -> BoardLines:
@@ -848,8 +854,9 @@ class BoardReads:
         return "/".join(stands)
 
     @staticmethod
-    def _by_type(cycles: Cycles, seen: Sequence[st.Seen]) -> builtins.list[TypeStats]:
-        """Every type of a board, in its order (ADR 0078), each with its history, its medians and the range it is read against."""
+    def _by_type(cycles: Cycles, seen: Sequence[st.Seen], titles: Mapping[int, str]) -> builtins.list[TypeStats]:
+        """Every type of a board, in its order (ADR 0078), each with its history, its medians and the range it is read against; `titles`
+        names the cards drawn, those not archived."""
         targets = cycles.cards.targets
         cost, lead = dict(targets.cost), dict(targets.lead)
         rows = []
@@ -860,8 +867,8 @@ class BoardReads:
                     type=t.id,
                     label=t.label,
                     cards=h.cards,
-                    cost=_figure(targets, t.id, h.cost, "cost", cost.get(t.id)),
-                    lead=_figure(targets, t.id, h.lead, "lead", lead.get(t.id)),
+                    cost=_drawn(_figure(targets, t.id, h.cost, "cost", cost.get(t.id)), titles),
+                    lead=_drawn(_figure(targets, t.id, h.lead, "lead", lead.get(t.id)), titles),
                 )
             )
         return rows

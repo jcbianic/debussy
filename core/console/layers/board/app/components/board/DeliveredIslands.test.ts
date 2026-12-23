@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { DeliveredTile } from "../../utils/boardDelivered.ts";
 import DeliveredIslands from "./DeliveredIslands.vue";
 
-const card = (id: number, theme: string) => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, parent: 0, asked_from: "" });
+const card = (id: number, theme: string) => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, cost_usd: 0, parent: 0, asked_from: "" });
 const tile = (theme: string, tint: string, ...ids: number[]): DeliveredTile => ({ theme, name: theme || "Sans thème", count: ids.length, tint, cards: ids.map((i) => card(i, theme)) });
 const tiles = [tile("La conversation", "red", 3, 2), tile("Le quota", "orange", 1), tile("", "", 4)];
 

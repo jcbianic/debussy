@@ -247,7 +247,8 @@
       "seeAll": "voir les {n}",
       "strays": "Hors de leur chemin",
       "straysText": "Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le Steward du board les replace, ou changez leur type depuis leur page.",
-      "noState": "sans état"
+      "noState": "sans état",
+      "tabs": "Colonnes du board"
     },
     "composer": {
       "send": "Envoyer",
@@ -317,7 +318,11 @@
       "stalledTold": "Signalée à {keeper} à {hour}, essai {n}/{tries}",
       "stalledNotYet": "Pas encore signalée",
       "stalled": "sans un mot",
-      "late": "en retard",
+      "late": {
+        "onTime": "dans les temps",
+        "late": "en retard",
+        "very": "très en retard"
+      },
       "see": "voir {name}",
       "number": "n° {n}",
       "timeTitle": "Temps de la carte",
@@ -410,7 +415,22 @@
       "sinceYou": "vous attend depuis {span}",
       "age": "âge {span}",
       "took": "a duré {span}",
-      "awaitsOther": "Attend {name}"
+      "awaitsOther": "Attend {name}",
+      "outOne": "{name} hors plage",
+      "outList": "{n} hors plage : {names}",
+      "figure": {
+        "cost": "Coût",
+        "lead": "Délai",
+        "stay": "Séjour",
+        "lines": "Lignes nettes",
+        "concentration": "Gros fichiers qui grossissent",
+        "hotspots": "Points chauds touchés",
+        "coverage": "Couverture du patch",
+        "tests": "Tests ajoutés",
+        "complexity": "Fonctions complexes",
+        "debts": "Dettes déclarées",
+        "structure": "Mouvements de structure"
+      }
     },
     "home": {
       "title": "Accueil",
@@ -756,7 +776,7 @@
       "sentBack": "renvoyée au handler",
       "facts": {
         "movedTitle": "Cartes qui ont changé d'état",
-        "moved": "{n} ont bougé",
+        "moved": "{n} a bougé | {n} ont bougé",
         "greenTitle": "Verdicts verts",
         "sentBackTitle": "Cartes renvoyées",
         "endedTitle": "Livrées et fermées",
@@ -793,8 +813,6 @@
     "split": {
       "mother": "Carte mère {parent}",
       "motherLabel": "Carte mère",
-      "motherNo": "Carte mère n° {parent}",
-      "number": "n° {n}",
       "progress": "{n} terminée sur {total} | {n} terminées sur {total}",
       "progressShort": "{n}/{total}",
       "fold": "Replier les sous-cartes de la carte mère {parent}",
@@ -803,11 +821,9 @@
       "unfoldShort": "Déplier",
       "waiting": "{n} vous attend | {n} vous attendent",
       "ended": "{n} terminée | {n} terminées",
-      "ghost": "{who} : {title}, {count}",
       "groupAria": "Carte mère {parent} : {here} sur {total} dans cette colonne",
-      "here": "{here} sur {total} ici",
       "subTitle": "n° {id} · {title}",
-      "above": "{n} plus haut, avec sa mère | {n} plus haut, avec leur mère"
+      "up": "↑ n° {n}"
     },
     "talk": {
       "with": "Converser avec {name}",

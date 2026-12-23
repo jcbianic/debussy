@@ -151,3 +151,11 @@ tout cela, et les états de fin repliés aux plus récentes.
 Un mot de plus, `blocked` : la carte serait `idle`, et la gate de l'état suivant de son parcours n'est tenue que par les cartes qui la
 bloquent. Elle attend, personne n'a rien à faire. Un amont fermé ou archivé avant l'état nommé n'est plus attendu : la carte reste
 `idle`. `failed` et `unstarted` l'emportent. La console ne propose pas « Relancer ».
+
+## Amendement (audit UX, point 20) : un retard a un degré
+
+Une heure et quatre jours d'attente se disaient du même « en retard ». `Doing` porte `late_by`, le nombre entier de fois que l'attente a
+couvert le seuil du board (0 : dans les temps) ; None quand le board n'a pas de seuil ou que la carte n'attend pas le Directeur. `late`
+s'en déduit (`late_by` ≥ 1). Entier, il ne change qu'à chaque seuil franchi : une vue relue ne bouge pas à la minute. La console en fait
+trois tons : neutre sous le seuil, ambre jusqu'à quatre fois, rouge à partir de quatre. Le core ne fixe toujours aucun seuil ; les
+exemples de boards (`docs/examples/`) passent d'une heure à une demi-journée.

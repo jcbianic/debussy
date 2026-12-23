@@ -10,11 +10,11 @@ import ColumnsFixture from "../../../test/fixtures/ColumnsFixture.vue";
 import { columnOrder } from "../../utils/columnOrder.ts";
 import { TILES_AT_ONCE } from "../../utils/near.ts";
 
-const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: [], waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] };
+const quiet: PlacedActivity = { word: "manual", since: "", late: false, late_by: null, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: [], waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] };
 const placed = (id: number, at: string, awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   held: [],
   card: { tuning: null, pull: "", pull_url: "", id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", board_name: "Flux", learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", requester: "director", director_name: "", state_label: "", type_label: "", director: "", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
-  activity: { ...quiet, ...activity }, awaited, waiting: [], answered: [], outcome: "", out: 0, follows: [], blockers: [], unblocks: [], arrived: 0, title_provisional: false, for_reader: true,
+  activity: { ...quiet, ...activity }, awaited, waiting: [], answered: [], outcome: "", out: [], follows: [], blockers: [], unblocks: [], arrived: 0, title_provisional: false, for_reader: true,
 });
 const COLUMNS: CardColumn[] = [
   { id: "todo", label: "À faire", count: 1, groups: [], drain: true, states: [
@@ -76,10 +76,10 @@ test("a card shows what it awaits, as its board names it, and nothing when it aw
 
 test("a card out of range is marked on its tile in its column, and the one in range is not", async () => {
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, groups: [], drain: false, states: [
-    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [{ ...placed(1, "review"), out: 2 }, placed(2, "review")] },
+    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [{ ...placed(1, "review"), out: ["cost"] }, placed(2, "review")] },
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
-  assert.deepEqual(findAll("[data-out]").map((x) => x.getAttribute("aria-label")), ["2 hors plage"]);
+  assert.deepEqual(findAll("[data-out]").map((x) => x.getAttribute("aria-label")), ["Coût hors plage"]);
 });
 
 test("each card is drawn as it is doing, and its relaunch is the page's to do", async () => {
@@ -209,25 +209,24 @@ const withGroups = (groups: { todo?: SplitGroup[]; work?: SplitGroup[] }, ordina
 }));
 const inState = (id: number, state: string) => { const p = placed(id, state, []); return p; };
 
-test("a group is a halo above the column's own cards: « k sur M ici », the parent card in her meta tile, the sub-cards after her", async () => {
+test("a group is a halo above the column's own cards: the parent card in her meta tile, the sub-cards after her", async () => {
   const columns = withGroups({ todo: [{ parent: 40, here: 2, cards: [inState(40, "todo"), inState(42, "todo"), inState(43, "todo")] }] }, { todo: [placed(1, "todo")] });
   const { find, findAll } = await mount(Columns, props({ columns, splits: [SPLIT40] }));
   const col = find("[data-test=board-column-todo]")!;
   const halo = col.querySelector("[data-test=split-group]")!;
-  assert.equal(text(halo.querySelector("[data-test=split-here]")), "2 sur 3 ici");
   assert.deepEqual([...halo.querySelectorAll("[data-test=board-card]")].map((c) => c.hasAttribute("data-meta")), [true, false, false]);
   assert.deepEqual([...halo.querySelectorAll(".cardtile__title")].map(text).slice(1), ["Carte 42", "Carte 43"]);
-  assert.equal(halo.querySelector("[data-test=split-ghost]") === null, true);
   assert.equal(halo.compareDocumentPosition(col.querySelector("[data-test=board-state-todo] [data-test=board-card]")!) & Node.DOCUMENT_POSITION_FOLLOWING, Node.DOCUMENT_POSITION_FOLLOWING);
   assert.equal(findAll("[data-test=board-card]").length, 4);
 });
 
-test("in a column that holds only sub-cards, the parent card's ghost stands in her place", async () => {
-  const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [inState(41, "doing")] }] });
+const subOf = (id: number, state: string) => { const p = inState(id, state); return { ...p, card: { ...p.card, parent: 40 } }; };
+
+test("in a column that holds only sub-cards, no trace of their mother stands in for her: each says « ↑ n° 40 », a link to her page", async () => {
+  const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [subOf(41, "doing")] }] });
   const { find } = await mount(Columns, props({ columns, splits: [SPLIT40] }));
   const halo = find("[data-test=board-column-work] [data-test=split-group]")!;
-  assert.equal(halo.querySelector("[data-test=split-ghost]")!.getAttribute("href"), "/boards/flux/cards/40");
-  assert.equal(text(halo.querySelector("[data-test=split-ghost-count]")), "1/3");
+  assert.deepEqual([...halo.querySelectorAll("[data-test=board-card-up]")].map((a) => [text(a), a.getAttribute("href")]), [["↑ n° 40", "/boards/flux/cards/40"]]);
   assert.equal(halo.querySelectorAll("[data-test=board-card][data-meta]").length, 0);
   assert.equal(find("[data-test=board-column-work] [data-test=split-state-empty]") === null, true);
 });
@@ -242,29 +241,22 @@ test("a halo has the colour of its split's band row", async () => {
 test("the halos come in the order the brick gives them, and no card is drawn twice", async () => {
   const columns = withGroups({ todo: [{ parent: 40, here: 1, cards: [inState(40, "todo"), inState(41, "todo")] }, { parent: 50, here: 1, cards: [inState(51, "todo")] }] }, { todo: [placed(1, "todo")] });
   const { findAll } = await mount(Columns, props({ columns, splits: [SPLIT40, { ...SPLIT40, parent: 50 }] }));
-  assert.deepEqual(findAll("[data-test=split-group-parent]").map(text), ["n° 40", "n° 50"]);
+  assert.deepEqual(findAll("[data-test=split-group]").map((g) => g.getAttribute("aria-label")), ["Carte mère 40 : 1 sur 3 dans cette colonne", "Carte mère 50 : 1 sur 3 dans cette colonne"]);
   const titles = findAll("[data-test=board-card] .cardtile__title").map(text);
   assert.equal(new Set(titles).size, titles.length);
 });
 
-test("where a state has sub-cards grouped above, it points up to them, with their parent card", async () => {
+test("a state whose cards are all grouped above says nothing of them, and is not said empty; the pinned one keeps its note", async () => {
   const columns = withGroups({ work: [{ parent: 40, here: 2, cards: [inState(41, "doing"), inState(42, "doing")] }] }, {}, { doing: 2 });
-  const { find } = await mount(Columns, props({ columns, splits: [SPLIT40] }));
-  assert.equal(text(find("[data-test=board-state-doing] [data-test=split-above]")), "2 plus haut, avec leur mère");
-  assert.equal(find("[data-test=board-state-doing] .columns__state-empty:not([data-test=split-above])") === null, true);
-  assert.equal(find("[data-test=board-state-review] [data-test=split-above]") === null, true);
+  const { find } = await mount(Columns, props({ columns, splits: [SPLIT40], owed: [42] }));
+  assert.equal(find("[data-test=board-state-doing] .columns__state-empty"), null);
+  assert.equal(text(find("[data-test=board-state-review] .columns__state-empty")), "—");
+  assert.equal(text(find("[data-test=split-group] [data-test=board-pinned-trace]")), "1 carte épinglée en tête");
 });
 
-test("a single grouped sub-card points up to her parent card", async () => {
-  const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [inState(41, "doing")] }] }, {}, { doing: 1 });
-  const { find } = await mount(Columns, props({ columns, splits: [SPLIT40] }));
-  assert.equal(text(find("[data-test=split-above]")), "1 plus haut, avec sa mère");
-});
-
-test("a column that has one state does not point up to its own halo", async () => {
+test("a column of one state whose cards are all in its halo is not said empty", async () => {
   const columns = withGroups({ todo: [{ parent: 40, here: 1, cards: [inState(40, "todo"), inState(41, "todo")] }] }, {}, { todo: 2 });
   const { find } = await mount(Columns, props({ columns, splits: [SPLIT40] }));
-  assert.equal(find("[data-test=split-above]") === null, true);
   assert.equal(find("[data-test=board-state-todo] .columns__state-empty") === null, true);
 });
 
@@ -285,7 +277,6 @@ test("a halo's tile is folded as its state's board says, and its fold is the pag
 test("no halo folds and none has a way to be flattened: a board with no group draws its columns as before", async () => {
   const { find } = await mount(Columns, props({ board: "flux", splits: [SPLIT40] }));
   assert.equal(find("[data-test=split-group]") === null, true);
-  assert.equal(find("[data-test=split-above]") === null, true);
   assert.equal(find("[data-test=board-column-todo] [data-test=split-group], .splitgroup [aria-expanded]") === null, true);
 });
 
@@ -301,7 +292,7 @@ test("the halos of a column follow the rows of the bands, not the parents' numbe
   const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [inState(42, "doing")] }, { parent: 41, here: 1, cards: [inState(43, "doing")] }] });
   const { findAll } = await mount(Columns, props({ columns, splits: [narrow, wide] }));
   assert.deepEqual(findAll("[data-test=split-band] [data-test=split-tag]").map(text), ["Carte mère 41", "Carte mère 40"]);
-  assert.deepEqual(findAll("[data-test=split-group-parent]").map(text), ["n° 41", "n° 40"]);
+  assert.deepEqual(findAll("[data-test=split-group] [data-test=board-card]").map((c) => c.querySelector(".cardtile__title")!.textContent!.trim()), ["Carte 43", "Carte 42"]);
   assert.deepEqual(findAll("[data-test=split-group]").map((g) => g.getAttribute("data-tone")), ["family", "family-2"]);
 });
 
@@ -416,14 +407,12 @@ test("475:C6 a sub-card at the Director pins and her halo keeps a trace; the mot
   const sub42 = await mount(Columns, props({ columns, splits: [SPLIT40], owed: [42] }));
   assert.deepEqual(pinned(sub42.find, "work"), ["Carte 42"]);
   assert.equal(text(sub42.find("[data-test=split-group] [data-test=board-pinned-trace]")), "1 carte épinglée en tête");
-  assert.equal(text(sub42.find("[data-test=split-here]")), "2 sur 3 ici");
   const mother = withGroups({ work: [{ parent: 40, here: 1, cards: [{ ...placed(40, "doing", [], { word: "awaits" }) }, inState(41, "doing")] }] });
   const m = await mount(Columns, props({ columns: mother, splits: [SPLIT40], owed: [40] }));
   const tile = m.find("[data-test=board-pinned] [data-test=board-card]")!;
   assert.equal(tile.hasAttribute("data-meta"), false);
   assert.equal(tile.getAttribute("data-activity"), "awaits");
   assert.equal(m.find("[data-test=split-group] [data-meta]"), null);
-  assert.equal(m.find("[data-test=split-ghost]"), null);
   assert.ok(m.find("[data-test=split-group] [data-test=board-pinned-trace]"));
 });
 

@@ -37,6 +37,8 @@ class Tally:
     budget_per_card: float | None
     delivery_median: int | None
     failure_rate: float | None
+    ended_30d: int
+    failed_30d: int
     delivered: int
     failed: int
     running: int
@@ -50,6 +52,7 @@ def tally(cards: Sequence[Seen], runs: Sequence[tuple[str, float]], now: str) ->
     recent = [c for c in ended if seconds(c.ended, now) <= MONTH]
     delivered = [round(seconds(c.born, c.ended)) for c in recent if c.outcome == "success"]
     median = _median(delivered)
+    failed = sum(c.outcome == "failure" for c in recent)
     day, week = _costs(runs, now)
     return Tally(
         cost_24h=day,
@@ -57,7 +60,9 @@ def tally(cards: Sequence[Seen], runs: Sequence[tuple[str, float]], now: str) ->
         cost=round(sum(cost for _, cost in runs), 6),
         budget_per_card=round(sum(c.cost for c in ended) / len(ended), 6) if ended else None,
         delivery_median=None if median is None else round(median),
-        failure_rate=sum(c.outcome == "failure" for c in recent) / len(recent) if recent else None,
+        failure_rate=failed / len(recent) if recent else None,
+        ended_30d=len(recent),
+        failed_30d=failed,
         delivered=sum(c.outcome == "success" for c in ended),
         failed=sum(c.outcome == "failure" for c in ended),
         running=len(cards) - len(ended),

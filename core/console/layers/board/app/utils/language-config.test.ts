@@ -38,8 +38,8 @@ test("what a state or a link requires is said in English", () => {
 test("the sidebar's hints and badge agree at 0, 1 and 2, in French and in English", () => {
   const board = { id: "flux", name: "Flux", problem: "", paused: false, group: "", group_rank: 0, is_self: false, icon: "", color: "", states: [], columns: [], post: false } as unknown as BoardView;
   const hint = (n: number, tongue = en) => boardNavItems([board], { boards: { flux: { todo: n } }, awaiting: {} }, tongue)[0]!.hint;
-  assert.deepEqual([0, 1, 2].map((n) => hint(n)), ["0 cards", "1 card", "2 cards"]);
-  assert.deepEqual([0, 1, 2].map((n) => hint(n, fr)), ["0 carte", "1 carte", "2 cartes"]);
+  assert.deepEqual([0, 1, 2].map((n) => hint(n)), ["0 cards · 0 open", "1 card · 1 open", "2 cards · 2 open"]);
+  assert.deepEqual([0, 1, 2].map((n) => hint(n, fr)), ["0 carte · 0 ouverte", "1 carte · 1 ouverte", "2 cartes · 2 ouvertes"]);
   const badge = (n: number, tongue = en) => boardNavItems([board], { boards: { flux: { todo: 3 } }, awaiting: { flux: n } }, tongue)[0]!.badgeLabel;
   assert.deepEqual([1, 2].map((n) => badge(n)), ["1 card awaits you", "2 cards await you"]);
   assert.deepEqual([1, 2].map((n) => badge(n, fr)), ["1 carte vous attend", "2 cartes vous attendent"]);

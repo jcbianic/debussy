@@ -195,7 +195,7 @@ whose grammar is this module's:
     [activity]                          # optional: how the board weighs its cards' activity (ADR 0023)
     first = "failed"                    # optional: "awaits" (default) or "failed", which a card shows when it awaits the Director
                                         # and its handler failed
-    late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
+    late = 720                          # optional: minutes after which a card awaiting the Director is late (default: never)
 
     [artifacts]                         # optional: how the cards of the board order their artifacts (card 556); reading order only, no gate
     first = ["review"]                  # optional: the artifact types that come first in each step of a card, in this order, each a type a card

@@ -9,13 +9,30 @@ const chosen = computed(() => props.boards.find((b) => b.id === board.value));
 const type = computed(() => chosen.value?.types.find((ty) => ty.id === form.value.type) ?? chosen.value?.types[0]);
 watch(board, () => { const { tuning: _other, ...rest } = form.value; form.value = rest; });
 const { t } = useI18n();
+/** The button stands above any action bar docked at the window's foot under it (`data-foot-bar`), written straight to its style: a scroll draws nothing again. */
+const fab = ref<HTMLElement>();
+const lift = () => {
+  if (!fab.value) return;
+  const bars = [...document.querySelectorAll<HTMLElement>("[data-foot-bar]")].map((bar) => bar.getBoundingClientRect());
+  fab.value.style.setProperty("--sk-fab-lift", `${boardFabLift(fab.value.getBoundingClientRect(), bars, window.innerHeight)}px`);
+};
+let watching: ResizeObserver | undefined;
+onMounted(() => {
+  lift();
+  window.addEventListener("scroll", lift, { passive: true });
+  if (typeof ResizeObserver === "undefined") return;
+  watching = new ResizeObserver(lift);   // the page grows when what it reads comes, its bars with it; the window's own size too
+  watching.observe(document.body);
+  watching.observe(document.documentElement);
+});
+onBeforeUnmount(() => { window.removeEventListener("scroll", lift); watching?.disconnect(); });
 defineEmits<{ submit: [] }>();
 </script>
 
 <template>
   <div v-if="boards.length">
     <UTooltip :text="t('board.fab.new')" :content="{ side: 'left' }">
-      <button type="button" class="card-fab" :aria-label="t('board.fab.new')" data-test="card-fab" @click="open = true"><UIcon name="i-lucide-plus" /></button>
+      <button ref="fab" type="button" class="card-fab" :aria-label="t('board.fab.new')" data-test="card-fab" @click="open = true"><UIcon name="i-lucide-plus" /></button>
     </UTooltip>
     <BoardNewCard v-model:open="open" v-model:form="form" :types="chosen?.types ?? []" :states="chosen?.states ?? []" :born="chosen?.states.find((s) => s.start)?.label" :busy="busy" :error="error" :ready="!!chosen" trigger="" @submit="$emit('submit')">
       <template #top>

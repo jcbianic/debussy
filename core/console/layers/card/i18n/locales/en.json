@@ -1099,7 +1099,7 @@
       "refresh": "Refresh"
     },
     "panel": {
-      "diffHint": "What the card changed: a file on the left, its diff on the right.",
+      "diffHint": "The list of files, then the diff of the chosen file.",
       "metricsHint": "The card's measure: what it changed, and where the repository stands.",
       "contractHint": "What the framing promises: a criterion per line, and the proofs it announces.",
       "timelineHint": "The card's journal told through time, state by state.",

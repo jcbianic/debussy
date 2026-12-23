@@ -5,7 +5,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { BoardDelivered, DeliveredCard } from "../../utils/boardDelivered.ts";
 import DeliveredNetwork from "./DeliveredNetwork.vue";
 
-const card = (id: number, theme: string, more: Partial<DeliveredCard> = {}): DeliveredCard => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, parent: 0, asked_from: "", ...more });
+const card = (id: number, theme: string, more: Partial<DeliveredCard> = {}): DeliveredCard => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, cost_usd: 0, parent: 0, asked_from: "", ...more });
 const view = (): BoardDelivered => ({
   board: "flux", board_name: "Flux", total: 4,
   themes: [{ theme: "Quota", cards: 2 }, { theme: "Cadence", cards: 1 }, { theme: "", cards: 1 }],

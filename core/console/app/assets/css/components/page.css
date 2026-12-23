@@ -85,7 +85,8 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page__peek-body .fold__body { padding-top: 8px; }
 .page__scrim { position: fixed; inset: 0; z-index: 49; background: var(--sk-scrim); }
 @media (max-width: 1100px) {
-  .page[data-rail] { grid-template-columns: minmax(0, 1fr); }
+  .page[data-rail] { --sk-bleed-r: 28px; grid-template-columns: minmax(0, 1fr); }
+  .page[data-rail] .page__main { padding-right: 0; }   /* no column beside it to stand off from: the page's own margin is enough */
   .page__rail { position: fixed; z-index: 50; top: 0; right: 0; bottom: 0; width: min(360px, 90vw); max-height: none; border-width: 0 0 0 var(--sk-stroke); border-radius: 0; transform: translateX(102%); visibility: hidden; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s .22s; box-shadow: -12px 0 40px -12px var(--sk-drawer-shadow); }
   .page[data-rail-wide] .page__rail { width: min(var(--sk-rail), 90vw); }
   .page__rail[data-drawer] { transform: none; visibility: visible; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }

@@ -34,6 +34,14 @@ savent rien, la passerelle ne change pas, rien n'est écrit au registre. L'ordre
 et le repli par défaut d'un état ; replier ou déplier une mère efface les gestes faits sur ses sous-cartes, et « Tout replier / Tout
 déplier » remet à zéro les mères du board affiché. Le reste du hors périmètre tient.
 
+## Amendement (audit UX, points 19 et 21) : la mère se dit une fois
+
+Une mère était écrite jusqu'à quatre fois sur son board : le bandeau, l'en-tête du halo (« n° 16, 2 sur 3 ici »), un fantôme de sa tuile dans
+chaque colonne où elle n'est pas, et sa tuile méta. **Le bandeau la dit seul** : son titre et sa barre. Le halo garde son contour et sa
+couleur, sans en-tête ; le compte « 2 sur 3 dans cette colonne » reste au lecteur d'écran. **Le fantôme disparaît** ; chaque sous-carte porte
+à la place une puce « ↑ n° 16 » vers sa mère. La tuile méta reste dans la colonne où la mère se trouve : c'est sa carte. Une sous-carte
+repliée tient sur deux lignes, son titre puis ses signaux, et non plus sur une.
+
 ## Amendement du 2026-11-24 (carte 163) : le board déclare le type de ses mères, la veille les épargne
 
 **Le constat.** La mère 146 du board Debussy est restée de type `work` après son découpage : elle portait une construction à elle, ne

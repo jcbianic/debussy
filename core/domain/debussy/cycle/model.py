@@ -652,12 +652,14 @@ class Works:
 
 @dataclass(frozen=True)
 class Doing:
-    """What a card is doing now: its activity (`word`), since when (a stamp) and whether it has awaited the Director longer than its
-    board allows (`late`), and whether it is stalled."""
+    """What a card is doing now: its activity (`word`), since when (a stamp), how late it is and whether it is stalled. `late_by` is how
+    many times over its board's threshold it has waited for the Director, whole (0: within it); None when the board has no threshold or
+    the card does not wait for him. `late`: it is past the threshold."""
 
     word: ActivityWord
     since: str
     late: bool = False
+    late_by: int | None = None
     stalled: bool = False
     waits_for: str = field(
         default="", compare=False
@@ -720,7 +722,8 @@ class Activity:
         if word in ("running", "queued") and not works.turn and (w := works.wait):
             since = w.since
         since = works.paused if word == "paused" else since
-        return Doing(word, since, word in DIRECTOR_WORDS and bool(self.late) and minutes(since, now) >= self.late)
+        late_by = int(minutes(since, now) // self.late) if self.late and word in DIRECTOR_WORDS else None
+        return Doing(word, since, late=bool(late_by), late_by=late_by)
 
 
 def activity(

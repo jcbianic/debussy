@@ -4,7 +4,7 @@ import { deliveredShape, deliveredShapeQuery, deliveredTiles, deliveredFilter, d
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const card = (id: number, theme: string) => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, parent: 0, asked_from: "" });
+const card = (id: number, theme: string) => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, cost_usd: 0, parent: 0, asked_from: "" });
 const view = (themes: [string, number][], cards: BoardDelivered["cards"] = []): BoardDelivered => ({
   board: "flux", board_name: "Flux", total: themes.reduce((n, [, c]) => n + c, 0), themes: themes.map(([theme, cards]) => ({ theme, cards })), cards, parents: [],
 });
@@ -30,20 +30,18 @@ test("a board that delivered nothing has no tile", () => {
   assert.deepEqual(deliveredTiles(view([]), FR_TONGUE), []);
 });
 
-test("`?shape=` is read: the network by default on a wide screen, the islands on a narrow one, an odd value is the default", () => {
-  assert.equal(deliveredShape({}, false), "network");
-  assert.equal(deliveredShape({}, true), "islands");
-  assert.equal(deliveredShape({ shape: "islands" }, false), "islands");
-  assert.equal(deliveredShape({ shape: "network" }, true), "network");
-  assert.equal(deliveredShape({ shape: ["islands"] }, false), "islands");
-  assert.equal(deliveredShape({ shape: "cube" }, false), "network");
+test("`?shape=` is read: the list by default, on any screen, an odd value too; the network when the address asks for the axis only it has", () => {
+  assert.equal(deliveredShape({}), "list");
+  assert.equal(deliveredShape({ shape: "network" }), "network");
+  assert.equal(deliveredShape({ shape: ["islands"] }), "islands");
+  assert.equal(deliveredShape({ shape: "cube" }), "list");
+  assert.equal(deliveredShape({ axis: "release" }), "network");
 });
 
-test("the shape is written only when it is not the one the screen would give", () => {
-  assert.deepEqual(deliveredShapeQuery("network", false), {});
-  assert.deepEqual(deliveredShapeQuery("islands", false), { shape: "islands" });
-  assert.deepEqual(deliveredShapeQuery("islands", true), {});
-  assert.deepEqual(deliveredShapeQuery("network", true), { shape: "network" });
+test("the shape is written only when it is not the list, and the axis leaves with the network", () => {
+  assert.deepEqual(deliveredShapeQuery("list"), { shape: undefined, axis: undefined });
+  assert.deepEqual(deliveredShapeQuery("islands"), { shape: "islands", axis: undefined });
+  assert.deepEqual(deliveredShapeQuery("network"), { shape: "network" });
 });
 
 const mk = (id: number, o: Partial<DeliveredCard> = {}): DeliveredCard => ({ ...card(id, ""), ...o });

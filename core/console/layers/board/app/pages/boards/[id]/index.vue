@@ -32,12 +32,9 @@ const lensWanted = computed(() => tab.value === "delivered" && !data.value?.boar
 const releases = useBoardReleases(id, () => lensWanted.value);
 const lens = computed(() => deliveredLens({ wanted: lensWanted.value, reading: releases.reading.value, failure: releases.failure.value, read: releases.releases.value }));
 const delivered = useBoardDelivered(id, search, () => tab.value === "delivered" && !data.value?.board.problem, () => releases.releases.value);
-// The shape of the delivered (`?shape=`): the network, or the islands on a phone screen unless the URL says otherwise.
-const phone = ref(false);
-onMounted(() => { phone.value = window.matchMedia(`(max-width: ${DELIVERED_NARROW - 1}px)`).matches; });
-const shape = computed(() => deliveredShape(route.query, phone.value));
+const shape = computed(() => deliveredShape(route.query));
 const chooseAxis = (on: boolean) => router.replace({ query: { ...route.query, axis: undefined, ...deliveredAxisQuery(on) } });
-const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, shape: undefined, ...deliveredShapeQuery(s, phone.value) } });
+const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, ...deliveredShapeQuery(s) } });
 const veille = useBoardStewards(id, () => !!data.value?.board.problem);
 // A link to its Routines (a card's mark, its page: `?rail=routines&routine=`) is read in the browser only, once the board is read and its fold drawn: the address is cleared, the section shown
 // (the rail says how: open, a popover, the drawer) and the routine ringed. On the server, `asideShow` would write its request into the payload.
@@ -172,7 +169,7 @@ useCrumbName(id, () => shown.value?.name);
 
 <template>
   <AppPage v-if="data" :rail-label="$t('board.one')" :needs="lotTalk.docked.value ? Infinity : columnsNeed(columns.length)">
-    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BoardAbout :text="data.board.description" /><BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="$t('board.page.openCards', { n: openCards })">{{ openCards }}</BasePill></template>
+    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BoardAbout :text="data.board.description" /><BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="$t('board.page.openCards', { n: openCards })">{{ $t('board.page.open', { n: openCards }) }}</BasePill></template>
     <template #meta>
       <BaseMeta v-if="data.board.problem" data-test="board-meta"><span>{{ $t('board.unreadableShort') }}</span></BaseMeta>
     </template>
@@ -189,7 +186,7 @@ useCrumbName(id, () => shown.value?.name);
       </BoardRecruitPills>
       <UButton v-if="!data.board.problem && (tab === 'cards' || tab === 'clone')" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" :aria-label="$t('board.tools.search')" :title="$t('board.page.searchTitle')" data-test="board-search-jump" @click="focusSearch" />
       <BaseSegmented class="page-head__compact" :model-value="tab" :options="tabs" :label="$t('board.tools.tab')" data-test="board-tab-compact" @update:model-value="showTab" />
-      <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" @edit="editLook" @copy="copy(data.board.id)" @remove="removal.open.value = true" />
+      <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" :with-team="recruited.recruits.value.length > 0" :arm-text="boardArmPlace(data.board) === 'menu' ? boardArmText(data.board, tongue) : ''" @team="teamOpen = true" @arm="armOpen = true" @edit="editLook" @copy="copy(data.board.id)" @remove="removal.open.value = true" />
     </template>
     <template #tools>
       <BoardTools v-model:search="search" :agent="filtered" :turns="turns" :awaiting="awaiting" :presets="data.board.presets" :preset="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value"
@@ -198,6 +195,14 @@ useCrumbName(id, () => shown.value?.name);
     <div class="board-dock" :data-docked="lotTalk.docked.value || undefined">
       <div class="board-dock__page">
       <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
+      <BoardArm
+        v-if="boardArmPlace(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :pull="boardArmPullOffered(data.board)" :groups="data.board.issues"
+        :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues(true)" @submit="b.arm"
+      >
+        <template #pull>
+          <BoardArmPullRegion :board="data.board.id" :open="armOpen" @armed="armOpen = false; b.refresh()" />
+        </template>
+      </BoardArm>
       <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
       <template v-if="tab === 'journal'">
         <BaseJournalToday v-if="digest" :digest="digest" :day="today" :clock="clock" :owner-to="ownerTo" />
@@ -250,14 +255,7 @@ useCrumbName(id, () => shown.value?.name);
                 <BoardTuningRegion v-if="cardType?.handler?.tunable" :tuning="newCard.tuning" :board="data.board.id" :type="cardType.id" @update:tuning="(v) => (newCard = { ...newCard, tuning: v })" />
               </template>
             </BoardNewCard>
-            <BoardArm
-              v-if="boardArmOffered(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :pull="boardArmPullOffered(data.board)" :groups="data.board.issues"
-              :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues(true)" @submit="b.arm"
-            >
-              <template #pull>
-                <BoardArmPullRegion :board="data.board.id" :open="armOpen" @armed="armOpen = false; b.refresh()" />
-              </template>
-            </BoardArm>
+            <UButton v-if="boardArmPlace(data.board) === 'column'" icon="i-lucide-git-pull-request-arrow" :label="boardArmText(data.board, tongue)" color="neutral" variant="outline" data-test="board-arm" @click="armOpen = true" />
           </template>
         </BaseColumns>
       </template>

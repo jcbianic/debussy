@@ -10,7 +10,7 @@ const facts = computed(() => (props.stats ? boardStatsFacts(props.stats, tongue.
 <template>
   <template v-if="stats">
     <BaseFacts :facts="facts" data-test="board-stats" />
-    <BoardStatsTypes :types="stats.by_type" />
+    <BoardStatsTypes :types="stats.by_type" :board="stats.board" />
   </template>
   <p v-else class="board-none" data-test="board-stats-none">{{ t('board.stats.none') }}</p>
 </template>

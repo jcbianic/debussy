@@ -37,8 +37,8 @@
       "resume": "Reprendre le board",
       "pause": "Mettre le board en pause",
       "limited": "{active} / {capacity} actives",
-      "none": "Capacité : aucune",
-      "noneActive": "Capacité : aucune · {active} actives",
+      "none": "Sans limite",
+      "noneActive": "Sans limite · {n} active | Sans limite · {n} actives",
       "queued": "{n} en file",
       "paused": "En pause"
     },
@@ -100,7 +100,8 @@
       "edit": "Modifier",
       "configure": "Configurer",
       "copyId": "Copier l'id",
-      "remove": "Supprimer"
+      "remove": "Supprimer",
+      "team": "L'équipe"
     },
     "tuning": {
       "title": "Harnais, modèle, effort",
@@ -226,7 +227,8 @@
       "working": "{n} agent au travail sur {all} | {n} agents au travail sur {all}",
       "rest": "{n} autre agent | {n} autres agents",
       "openRest": "{rest} : l'équipe entière",
-      "openAll": "L'équipe entière"
+      "openAll": "L'équipe entière",
+      "count": "{n}/{all} au travail"
     },
     "remove": {
       "title": "Supprimer le board",
@@ -294,7 +296,7 @@
       "median": "Séjour net médian",
       "versus": "vs 30 j préc.",
       "p90": "p90",
-      "wait": "Attente Directeur",
+      "wait": "Attente du Directeur",
       "target": "Cible",
       "over": "Au-dessus",
       "returns": "{n} ret.",
@@ -305,7 +307,10 @@
       "noEntry": "Aucune entrée sur 30 jours",
       "p90Over": "p90 au-dessus de la cible ({target})",
       "waitTitle": "{share} d'un séjour brut médian de {raw}",
-      "overTitle": "Entrées au-dessus de {target} : {over} sur {n}"
+      "overTitle": "Entrées au-dessus de {target} : {over} sur {n}",
+      "noTarget": "Aucune cible de séjour : en fixer une dans [targets].",
+      "noCompare": "Aucune comparaison : pas de séjour terminé dans les 30 jours précédents.",
+      "totals": "Totaux du board"
     },
     "stats": {
       "none": "Chiffres pas encore lus.",
@@ -314,24 +319,30 @@
       "costTotal": "Coût total",
       "perCard": "Par carte terminée",
       "median": "Livraison médiane (30 j)",
-      "failureRate": "Taux d'échec (30 j)",
-      "delivered": "Réussies",
-      "failed": "Échouées",
-      "running": "En cours",
-      "typeCost": "Coût",
-      "typeLead": "Délai",
+      "failureRate": "Échec (30 j)",
+      "delivered": "{n} livrée | {n} livrées",
+      "failed": "{n} en échec | {n} en échec",
+      "typeCost": "Coût médian",
+      "typeLead": "Délai médian",
       "noTarget": "sans cible",
       "rangeUsual": "plage habituelle {low} – {high}",
       "rangeTarget": "cible ≤ {high}",
       "rangeShort": "histoire insuffisante ({n}/{need})",
-      "rangeNone": "non suivie",
-      "pointTitle": "Carte {card} · {value}",
-      "pointReading": "carte {card}, {value}",
-      "pointAbove": "carte {card}, {value}, au-dessus",
-      "pointBelow": "carte {card}, {value}, au-dessous",
-      "sentence": "{measure}, {type} : médiane {median}, {range}, {n} carte | {measure}, {type} : médiane {median}, {range}, {n} cartes",
+      "rangeNone": "pas de cible",
+      "pointTitle": "{title} · {value}",
+      "pointReading": "{title}, {value}",
+      "pointAbove": "{title}, {value}, au-dessus",
+      "pointBelow": "{title}, {value}, au-dessous",
+      "sentence": "{type} : {measure} {median}, {range}, {n} carte | {type} : {measure} {median}, {range}, {n} cartes",
       "typeNone": "Aucune carte terminée",
-      "pointsList": "Cartes terminées, de la plus ancienne à la plus récente"
+      "pointsList": "Cartes terminées, de la plus ancienne à la plus récente",
+      "failureCards": "{n} carte | {n} cartes",
+      "failureOf": "{cards} sur {n} terminée | {cards} sur {n} terminées",
+      "cards": "Cartes",
+      "open": "{n} ouverte | {n} ouvertes",
+      "targets": "Cibles",
+      "min": "min {value}",
+      "max": "max {value}"
     },
     "table": {
       "course": "{first} | {n} états, de {first} à {last}",
@@ -423,7 +434,8 @@
       "noAgentCard": "{name} n'a aucune carte en cours sur ce board.",
       "talkSpeech": "Dire à l'agent, à propos du board",
       "talkStart": "Pas encore de conversation sur ce board : le premier message la fait naître. L'agent lit le board et son dépôt ; on lui demande de n'y rien écrire.",
-      "askGuard": "Ajoute une garde [watch] à ce board."
+      "askGuard": "Ajoute une garde [watch] à ce board.",
+      "open": "{n} ouverte | {n} ouvertes"
     },
     "minutes": {
       "minutes": "{n} min",
@@ -705,7 +717,6 @@
     },
     "arm": {
       "title": "Armer une carte",
-      "trigger": "Armer une carte",
       "groupLabel": "Groupe d'issues",
       "reread": "Relire",
       "searchLabel": "Chercher une issue",
@@ -752,7 +763,9 @@
         "consequence": "La carte naîtra en {state} sur {head} ; ses commits iront sur cette PR, aucune autre ne sera ouverte.",
         "draftStays": "La PR reste en brouillon.",
         "submit": "Armer la PR #{n}"
-      }
+      },
+      "fromIssue": "Armer depuis une issue",
+      "fromPull": "Armer depuis une PR"
     },
     "flow": {
       "problem": "Le brouillon ne se lit pas, le dessin est celui d'avant : {problem}",
@@ -995,7 +1008,6 @@
       "label": "{n} carte vous attend | {n} cartes vous attendent",
       "rest": "Voir les {n} autres",
       "since": "depuis {span}",
-      "late": "en retard",
       "loading": "Lecture en cours…",
       "failed": "Ce qui attend sur ce board n'a pas pu être lu : l'absence d'une carte ne dit rien.",
       "paused": "Board en pause : ce qui vous attend n'y est pas compté.",
@@ -1354,7 +1366,6 @@
         "demandable": "{n} demandable | {n} demandables",
         "decisions": "{n} décision | {n} décisions",
         "journal": "{n} journal | {n} journaux",
-        "first": "passe d'abord : {first}",
         "pool": "pool {n}",
         "steward": "{name}",
         "cost": "coût {n}",
@@ -1362,7 +1373,9 @@
         "stay": "séjour {n}",
         "held": "{n} retenue | {n} retenues",
         "preset": "actif : {name}",
-        "heavy": "{n} lourde | {n} lourdes"
+        "heavy": "{n} lourde | {n} lourdes",
+        "firstAwaits": "les cartes qui vous attendent passent d'abord",
+        "firstFailed": "les échecs passent d'abord"
       },
       "reason": {
         "clone": "{places} : pas cloné ici",
@@ -1465,7 +1478,8 @@
       "shape": {
         "label": "Forme",
         "network": "Réseau",
-        "islands": "Îlots"
+        "islands": "Îlots",
+        "list": "Liste"
       },
       "filters": {
         "theme": "Thème",
@@ -1477,18 +1491,23 @@
         "clear": "Effacer"
       },
       "release": {
-        "label": "Release",
         "unreleased": "Pas encore publiée",
         "none": "Sans release",
         "reading": "Lecture des releases…",
         "unanswered": "GitHub n'a pas répondu : les cartes sont montrées sans leur release.",
-        "axis": "Axe release"
+        "axis": "Axe release",
+        "read": "Lire les releases"
       },
       "mother": {
         "none": "Sans mère",
         "delivered": "Mère livrée",
         "open": "Mère en cours",
         "closed": "Mère close"
+      },
+      "column": {
+        "card": "Carte",
+        "delivered": "Livrée",
+        "cost": "Coût"
       }
     }
   }

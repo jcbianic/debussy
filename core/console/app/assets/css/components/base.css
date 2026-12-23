@@ -369,10 +369,6 @@ html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
 .splitband__fold[aria-expanded="false"] { background: color-mix(in oklab, var(--sk-band) 18%, transparent); border-color: var(--sk-band); }
 .splitband__progress { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .splitband__pill { padding: 1px 8px; border-radius: 99px; background: var(--sk-human); color: var(--sk-human-on); font: 700 11.5px var(--sk-font-ui); white-space: nowrap; }
-@media (width <= 720px) {
-  .columns[data-split] { grid-template-columns: repeat(var(--sk-cols, 1), minmax(84vw, 1fr)); scroll-snap-type: x mandatory; }
-  .columns[data-split] .columns__column { scroll-snap-align: start; }
-}
 
 .cardtile[data-meta] .cardtile__band { color: var(--sk-band); }
 .cardtile__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--sk-ink2); font-size: 12px; }
@@ -381,13 +377,6 @@ html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
 .splitgroup { --sk-band: var(--sk-family); position: relative; display: flex; flex-direction: column; gap: 6px; margin: 0 -4px; padding: 6px 6px 8px 10px; border: 2px solid var(--sk-band); border-radius: 10px; background: color-mix(in oklab, var(--sk-band) 9%, var(--sk-sunk)); }
 .splitgroup[data-tone="family-2"] { --sk-band: var(--sk-family-2); }
 .splitgroup::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; border-radius: 8px 0 0 8px; background: var(--sk-band); }
-.splitgroup__head { display: flex; align-items: center; gap: 6px; min-height: 26px; color: var(--sk-band); font: 700 11px var(--sk-font-mono); }
-.splitgroup__here { color: var(--sk-ink2); font-weight: 600; }
-.splitgroup__ghost { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1.5px dashed var(--sk-band); border-radius: var(--sk-radius); color: var(--sk-ink2); font-size: 12.5px; text-decoration: none; }
-.splitgroup__ghost:hover { background: color-mix(in oklab, var(--sk-band) 10%, transparent); color: var(--sk-ink); }
-.splitgroup__ghost-label { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
-.splitgroup__ghost-label .icon-s { flex: none; color: var(--sk-band); }
-.splitgroup__ghost-count { flex: none; padding: 0 7px; border: 1.5px solid var(--sk-band); border-radius: 99px; color: var(--sk-band); font: 600 12px var(--sk-font-mono); }
 .splitbar { display: inline-flex; gap: 3px; min-width: 0; max-width: 100%; }
 .splitbar i { flex: 0 1 14px; min-width: 4px; height: 7px; border-radius: 2px; background: var(--sk-line2); }
 .splitbar i[data-kind="done"] { background: var(--sk-ok); }
@@ -400,21 +389,23 @@ html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
 
 .cardtile { content-visibility: auto; contain-intrinsic-size: auto 260px; position: relative; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; overflow: clip; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); font-size: 13.5px; cursor: grab; }
 .cardtile:active { cursor: grabbing; }
-.cardtile__band { display: flex; align-items: center; gap: 7px; min-height: 30px; margin: -10px -12px 0; padding: 3px 6px 3px 12px; border-bottom: 1px solid var(--sk-line); color: var(--sk-ink2); font-size: 12px; }
-.cardtile__band b { font: 600 12px var(--sk-font-ui); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cardtile__band { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-height: 30px; margin: -10px -12px 0; padding: 3px 36px 3px 12px; border-bottom: 1px solid var(--sk-line); color: var(--sk-ink2); font-size: 12px; }
+.cardtile__band b { font: 600 12px var(--sk-font-ui); min-width: 0; overflow-wrap: anywhere; }
 .cardtile__band > .iconify { flex: none; }
-.cardtile__since { flex: 0 4 auto; min-width: 0; overflow: hidden; margin-left: auto; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }   /* a long wait yields before the name of what the card does */
-.cardtile__late { padding: 1px 6px; border-radius: var(--sk-round); background: var(--sk-human-on); color: var(--sk-human); font: 700 12px var(--sk-font-ui); white-space: nowrap; }
+.cardtile__band > .cardtile__fold { position: absolute; top: 2px; right: 6px; }
+.cardtile__since { flex: 0 4 auto; min-width: 0; overflow: hidden; margin-left: auto; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }   /* a long wait takes the next line, and is cut only there */
+.cardtile__late { padding: 1px 6px; border-radius: var(--sk-round); background: var(--sk-docked); color: var(--sk-warn); font: 700 12px var(--sk-font-ui); white-space: nowrap; }
 .cardtile__stalled { padding: 0 6px; border: 1px solid currentColor; border-radius: var(--sk-round); color: var(--sk-warn); font: 700 12px var(--sk-font-ui); white-space: nowrap; }
 .cardtile__late::first-letter, .cardtile__stalled::first-letter { text-transform: uppercase; }
 /* The keeper of a stalled card names an assignment: longer than the tile's band lets it be, it takes a line of its own below the band's others and is cut there
    (its title says all), never drawn past the tile, where it could not be clicked. A handed card's keeper is no badge: a link in its message, a flag once folded. */
 .cardtile__keeper { min-width: 0; max-width: 100%; overflow: hidden; background: none; cursor: pointer; text-overflow: ellipsis; }
-.cardtile__band:has(.cardtile__keeper) { flex-wrap: wrap; }
 .cardtile__band .cardtile__keeper { order: 1; }
 .cardtile__keeper:hover, .cardtile__keeper:focus-visible { background: color-mix(in sRGB, currentColor 12%, transparent); }
-.cardtile[data-late] { box-shadow: inset 3px 0 0 var(--sk-warn); }
-.cardtile[data-late] .cardtile__since { font-weight: 700; opacity: 1; }
+.cardtile[data-late="bad"] .cardtile__late { color: var(--sk-bad); }
+.cardtile[data-late="warn"] { box-shadow: inset 3px 0 0 var(--sk-warn); }
+.cardtile[data-late="bad"] { box-shadow: inset 3px 0 0 var(--sk-bad); }
+.cardtile:is([data-late="warn"], [data-late="bad"]) .cardtile__since { font-weight: 700; opacity: 1; }
 /* A figure over its board's target (ADR 0078): bold and `--sk-warn`, with the target icon the markup gives it; indicative, so never `--sk-bad`, and still: no animation. The band's
    time keeps the band's colour where the band is solid (asks, awaits, failed): bold alone, its own colour is on that colour. */
 .cardtile [data-out] { color: var(--sk-warn); font-weight: 700; opacity: 1; }
@@ -467,6 +458,9 @@ button.cardtile__link { padding: 0; border: 0; background: none; font: inherit; 
 /* A tile far from the screen has about the height it will have once whole: what is seen does not move when those above it are drawn (NearTile.vue). */
 .cardtile[data-far]:not([data-folded]) { min-height: 190px; }
 .cardtile__skeleton { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin: 0; color: var(--sk-ink3); font-size: 12px; }
+.cardtile__up { color: var(--sk-family); font-weight: 600; text-decoration: none; }
+.splitgroup[data-tone="family-2"] .cardtile__up { color: var(--sk-family-2); }
+a.cardtile__up:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cardtile__skeleton span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cardtile__deposits { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
 .cardtile__job { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; font-size: 12px; color: var(--sk-ink2); }
@@ -509,9 +503,12 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .cardtile__cell[data-kind="asks"] { background: color-mix(in oklab, var(--sk-info) 13%, transparent); color: var(--sk-info); }
 .cardtile__cell[data-kind="relaunch"] { background: color-mix(in oklab, var(--sk-accent) 13%, transparent); color: var(--sk-accent); }
 
-.cardtile[data-folded] { contain-intrinsic-size: auto 36px; padding: 4px 4px 4px 10px; }
-.cardtile__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
-.cardtile__row .cardtile__title { display: block; overflow: hidden; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
+/* A folded tile: its title, on two lines at most, then its signals and its cost on one smaller line, never wrapped, so that a drawn tile does not grow with them. */
+.cardtile[data-folded] { contain-intrinsic-size: auto 52px; padding: 5px 4px 5px 10px; }
+.cardtile__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1px 8px; }
+.cardtile__row .cardtile__title { font-size: 13.5px; }
+.cardtile__row > .cardtile__signals { grid-area: 2 / 1; min-width: 0; min-height: 20px; overflow: clip; overflow-clip-margin: 4px; white-space: nowrap; }
+.cardtile__row > .cardtile__fold { grid-area: 1 / 2 / span 2; }
 .cardtile[data-folded]:is([data-activity="asks"], [data-activity="awaits"]) .cardtile__title { font-weight: 700; }
 .cardtile__signals { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
 .cardtile__follow { container-type: inline-size; margin: 0; font-size: 12px; line-height: 20px; }
@@ -524,23 +521,14 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .cardtile__follow-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cardtile__follow .cardtile__more { flex: none; margin: -2px 0; padding: 1px 5px; border-radius: var(--sk-round); font-weight: 600; }
 .cardtile__follow .cardtile__more:hover, .cardtile__follow .cardtile__more[aria-expanded="true"] { background: color-mix(in oklab, var(--sk-ink) 10%, transparent); color: var(--sk-ink); }
-.cardtile__signals .cardtile__follow-to { gap: 3px; min-height: 24px; margin: 0 -4px; padding: 0 4px; }
+.cardtile__signals .cardtile__follow-to { flex: none; gap: 3px; min-height: 24px; margin: 0 -4px; padding: 0 4px; }
 .cardtile__follow-to [data-lost], .followlist [data-lost] > :is(.iconify, small) { color: var(--sk-warn); font-weight: 600; }
 /* A handed tile tints its signals: the icon of a lost card keeps the warning's colour. */
 .cardtile .cardtile__signals .cardtile__follow-to [data-lost] .iconify { color: var(--sk-warn); }
 @container (width < 230px) { .cardtile__signals .cardtile__follow-to > :not(:first-child), .cardtile__signals .cardtile__follow-pip .cardtile__more { display: none; } }
 @container (width < 190px) { .cardtile__follow-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-/* A folded tile that says what it follows, and it alone: « Déplier » never leaves it, and where the tile is narrow its signals take a second line. One line each, never
- * wrapped, so that its height is its width's alone and a drawn tile does not grow. What does not fit is cut at the end: the marker, first and never squeezed, stays. */
+/* A folded tile that follows a card says so in its signals: narrow, it leaves the marker alone, first and never squeezed. */
 .cardtile[data-folded]:has(.cardtile__follow-pip) { container-type: inline-size; }
-.cardtile__row:has(.cardtile__follow-pip) { grid-template-columns: minmax(2ch, 1fr) minmax(0, auto) auto; }
-.cardtile__row:has(.cardtile__follow-pip) > .cardtile__signals { min-width: 0; overflow: clip; overflow-clip-margin: 4px; white-space: nowrap; }
-.cardtile__row:has(.cardtile__follow-pip) .cardtile__follow-to { flex: none; }
-@container (width < 300px) {
-  .cardtile__row:has(.cardtile__follow-pip) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
-  .cardtile__row:has(.cardtile__follow-pip) > .cardtile__signals { grid-area: 2 / 1; justify-self: end; max-width: 100%; }
-  .cardtile__row:has(.cardtile__follow-pip) > .cardtile__fold { grid-area: 1 / 2 / span 2; }
-}
 .followlist { width: max-content; max-width: min(320px, calc(100vw - 24px)); padding: 6px; color: var(--sk-ink); font-size: 12px; }
 .followlist p { margin: 0; padding: 3px 8px 5px; color: var(--sk-ink2); }
 .followlist a { display: grid; grid-template-columns: 14px auto minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 6px; color: inherit; text-decoration: none; }
@@ -728,3 +716,17 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .columns[data-lanes] .columns__column { grid-row: var(--sk-row); grid-column: var(--sk-col); }
 .columns__start { grid-row: var(--sk-row); grid-column: var(--sk-col); min-width: 220px; }
 .columns__lane { grid-row: var(--sk-row); grid-column: 1 / -1; min-width: 0; }
+
+/* On a phone a screen holds one column: the columns snap, their tabs lead from one to the next, and a mother's band writes her whole title. */
+.columns__tabs { display: none; }
+@media (max-width: 640px) {
+  .columns__tabs { position: sticky; top: var(--sk-head-bottom, var(--sk-bar-h)); z-index: 4; display: flex; gap: 4px; margin-bottom: 8px; padding: 6px 0; overflow-x: auto; background: var(--sk-ground); scrollbar-width: none; }
+  .columns__tabs button { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+  .columns__tabs button[aria-current] { border-color: var(--sk-ink); color: var(--sk-ink); font-weight: 600; }
+  .columns, .columns__track { grid-template-columns: repeat(var(--sk-cols, 1), 100%); }
+  .columns { container-type: inline-size; scroll-snap-type: x mandatory; }
+  .columns__column, .columns__start, .columns__headcell { min-width: 0; scroll-snap-align: start; }
+  .columns__heads { position: static; }
+  .splitband__lead { max-width: calc(100cqw - 24px); }
+  .splitband__title { flex-basis: 100%; white-space: normal; }
+}
