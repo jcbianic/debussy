@@ -4,6 +4,8 @@ import { nextTick } from "vue";
 
 /** How many tiles of a list are drawn whole at once, seen or not: those a tall screen shows, folded or not. */
 export const TILES_AT_ONCE = { open: 8, folded: 30 } as const;
+/** And how many rows of the Home's list of threads, all its groups together (components/home/ThreadRow.vue). */
+export const ROWS_AT_ONCE = 12;
 
 /** Calls `then` once, when `el` comes within `rootMargin` of the screen; the returned function waits no more. `now`: all who wait are called. */
 function watching(rootMargin: string) {

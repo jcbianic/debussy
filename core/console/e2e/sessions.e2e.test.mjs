@@ -9838,6 +9838,7 @@ test("a reply written in place under a conversation at the Director's hand sends
   await row.waitFor();
   assert.ok((await row.locator("[data-test=thread-said]").innerText()).length > 0, "what the agent said is shown above the composer");
   const run = heldRun("thread");
+  await row.scrollIntoViewIfNeeded();   // far from the screen, a row has no field yet
   await row.locator("textarea").fill(`Continue. ${run.words}`);
   await row.locator("textarea").press("Control+Enter");
   await page.locator("[data-test=thread][data-state=agent]", { hasText: "Ouvre le fil de réponse." }).waitFor();
@@ -9854,6 +9855,7 @@ test("631:C6 ✓ on the row of a thread closes a conversation as done: it says �
   await page.goto(BASE);
   const row = page.locator("[data-test=thread]", { hasText: "Un fil à clore." });
   await page.locator("[data-test=thread][data-state=director]", { hasText: "Un fil à clore." }).waitFor();
+  await row.scrollIntoViewIfNeeded();   // far from the screen, a row has no closing yet
   await row.locator("[data-act=close-done]").click();
   await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).waitFor();
   const closed = page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." });

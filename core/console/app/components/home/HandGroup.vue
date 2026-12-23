@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { HomeFailed, HomeScope, HomeThread, HomeThreadGroup, ThreadAct } from "~/utils/home";
 
-const props = withDefaults(defineProps<{ group: HomeThreadGroup; scope: HomeScope; folded: boolean; composing?: string; fresh?: { session: string; card: number } | null; pulls?: Readonly<Record<number, string>>; drafts?: Readonly<Record<string, string>>; busy?: boolean; failed?: HomeFailed | null; current?: string }>(), { current: "", composing: "", fresh: null, pulls: () => ({}), drafts: () => ({}), busy: false, failed: null });
+const props = withDefaults(defineProps<{ group: HomeThreadGroup; above?: number; scope: HomeScope; folded: boolean; composing?: string; fresh?: { session: string; card: number } | null; pulls?: Readonly<Record<number, string>>; drafts?: Readonly<Record<string, string>>; busy?: boolean; failed?: HomeFailed | null; current?: string }>(), { above: 0, current: "", composing: "", fresh: null, pulls: () => ({}), drafts: () => ({}), busy: false, failed: null });
 const emit = defineEmits<{ fold: [key: string]; open: [thread: HomeThread]; page: [thread: HomeThread]; act: [a: ThreadAct] }>();
 const { t } = useI18n();
 const { lasting } = useFormat();
@@ -28,7 +28,7 @@ const said = computed(() => {
       <span v-if="group.hand" class="hand-group__oldest num" :title="t('shell.home.hand.oldest')" data-test="hand-group-oldest"><UIcon name="i-lucide-hourglass" class="icon-s" />{{ since }}</span>
     </button>
     <ul v-if="!folded" class="threads__list">
-      <HomeThreadRow v-for="th in group.rows" :key="th.key" :thread="th" :composing="composing === th.key" :fresh="homeIsFresh(th, fresh)" :pull="th.card ? pulls[th.card] : undefined" :busy="busy" :draft="drafts[th.key]" :failed="failed" :current="th.key === current" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
+      <HomeThreadRow v-for="(th, i) in group.rows" :key="th.key" :thread="th" :far="above + i >= ROWS_AT_ONCE" :composing="composing === th.key" :fresh="homeIsFresh(th, fresh)" :pull="th.card ? pulls[th.card] : undefined" :busy="busy" :draft="drafts[th.key]" :failed="failed" :current="th.key === current" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
     </ul>
   </section>
 </template>

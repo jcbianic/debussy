@@ -1,8 +1,11 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { createSSRApp, h } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { i18n, inLanguage } from "../../../test/i18n.ts";
 import { mount } from "../../../test/mount.ts";
 import type { HomeThread } from "../../utils/home.ts";
-import { inLanguage } from "../../../test/i18n.ts";
+import { allNear } from "../../utils/near.ts";
 import ThreadRow from "./ThreadRow.vue";
 
 const thread = (o: Partial<HomeThread> = {}): HomeThread => ({ key: "assignment:a1", type: "conversation", state: "agent", agent: "Ravel", title: "Découper les PR", place: "", since: "2026-11-27T10:00:00Z", minutes: 125, session: "s1", ...o });
@@ -290,4 +293,82 @@ test("631:C10 631:C12 a refusal is written under the row it concerns: the closin
   const answering = await mount(ThreadRow, { thread: thread({ key: "card:3", card: 3, state: "director" }), failed: { key: "card:3", act: "send", why: "non" } });
   assert.match(answering.find("[data-test=thread-refused]")!.textContent!, /Réponse refusée : non/);
   assert.equal((await mount(ThreadRow, { thread: thread(), failed: { key: "assignment:other", act: "close", why: "x" } })).find("[role=alert]"), null);
+});
+
+// A row far from the screen: what comes near is said by the test. Installed by each test, not by a hook, which would run for every file of the process.
+let observed: Element[] = [], cb: (seen: { isIntersecting: boolean; target: Element }[]) => void = () => {};
+function watching(t: TestContext) {
+  observed = [];
+  const before = globalThis.IntersectionObserver;
+  t.after(() => { globalThis.IntersectionObserver = before; });
+  Object.assign(globalThis, { IntersectionObserver: class {
+    constructor(f: typeof cb) { cb = f; }
+    observe(el: Element) { observed.push(el); }
+    unobserve(el: Element) { observed = observed.filter((x) => x !== el); }
+    disconnect() { observed = []; }
+  } });
+}
+const near = (seen = true) => cb([{ isIntersecting: seen, target: observed[0]! }]);
+const words = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
+const talk = thread({ state: "director", door: DOOR, said: "Tu valides ?", place: "Équipe RH", late: true });
+const awaited = thread({ type: "request", state: "director", session: "", card: 9, place: "Requêtes", word: "failed", why: "outil manquant", step: { at: 1, of: 4, label: "Diff proposé" } });
+
+test("a row far from the screen says all that it says whole, and draws of what is pressed on it its words alone, until it comes near; then it is whole for good", async (t) => {
+  watching(t);
+  for (const [th, light] of [[talk, ["thread-open"]], [awaited, ["thread-open", "thread-go"]]] as const) {
+    const drawn = (of: Awaited<ReturnType<typeof mount>>) => ({
+      far: of.find("li")!.hasAttribute("data-far"), said: words(of.find("li")), titles: of.findAll("[data-test=thread-state], [data-test=thread-type]").map((el) => el.getAttribute("title")),
+      pressed: of.findAll("button, textarea").map((el) => el.getAttribute("data-test") ?? el.getAttribute("data-act") ?? el.tagName),
+    });
+    const near1 = await mount(ThreadRow, { thread: th });
+    const whole = drawn(near1);
+    assert.deepEqual([whole.far, observed.length], [false, 0], "one near waits for nothing");
+    const m = await mount(ThreadRow, { thread: th, far: true });
+    const far = drawn(m);
+    assert.deepEqual([far.far, far.titles, far.pressed], [true, whole.titles, light]);
+    for (const word of [th.agent, th.title, th.said, th.why, th.step?.label, th.place]) if (word) assert.ok(far.said.includes(word), word);
+    near(false);
+    await m.set({});
+    assert.deepEqual(drawn(m), far, "still far");
+    near();
+    await m.set({});
+    assert.deepEqual([drawn(m), observed.length], [whole, 0]);
+  }
+});
+
+test("far or near, a click on its title opens it, and the keyboard's focus stays there when it is drawn whole", async (t) => {
+  watching(t);
+  const m = await mount(ThreadRow, { thread: talk, far: true });
+  const title = m.find("[data-test=thread-open]") as HTMLElement;
+  title.focus();
+  title.click();
+  assert.equal(m.emitted.open!.length, 1);
+  near();
+  await m.set({});
+  assert.equal(m.find("li")!.hasAttribute("data-far"), false);
+  assert.equal(document.activeElement, m.find("[data-test=thread-open]"));
+});
+
+test("the place of what a far row does not draw is kept, and gone it waits for nothing", async (t) => {
+  watching(t);
+  const m = await mount(ThreadRow, { thread: talk, far: true });
+  assert.deepEqual([".thread__close", ".thread__menu", ".thread__reply .composer"].map((s) => m.find(s)!.matches(":empty")), [true, true, true]);
+  m.unmount();
+  assert.equal(observed.length, 0);
+  const idle = await mount(ThreadRow, { thread: thread({ state: "agent" }), far: true });
+  assert.deepEqual([idle.find(".thread__close"), idle.find(".composer")], [null, null], "none for what it will not draw");
+});
+
+test("the browser takes the light row the server drew, and draws it whole after: its HTML is never at odds", async (t) => {
+  watching(t);
+  const page = () => { const app = createSSRApp({ render: () => h(ThreadRow, { thread: talk, far: true }) }); app.use(i18n); return app; };
+  const el = document.createElement("div");
+  el.innerHTML = await renderToString(page());
+  const said: unknown[] = [], warn = console.warn, error = console.error;
+  console.warn = console.error = (...a: unknown[]) => { said.push(a[0]); };
+  const app = page();
+  try { app.mount(el); assert.ok(el.querySelector("[data-far]")); await allNear(); } finally { console.warn = warn; console.error = error; }
+  assert.deepEqual(said.filter((x) => String(x).includes("ydration")), []);
+  assert.ok(el.querySelector("[data-test=thread-menu]"));
+  app.unmount();
 });

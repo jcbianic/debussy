@@ -1,8 +1,16 @@
 <script setup lang="ts">
+// A thread's row among many: the first of the list are drawn whole, each other (`far`) light until it comes near the screen, then whole for good (utils/near.ts).
+// Light, it says all it says whole, for the page's search, the keyboard and a screen reader, at the same height; what it leaves out, whose place the stylesheet
+// keeps, is the icons of its state and its type, its closing, its menu and its reply's field. Its element and its title's button stay the same: the focus stays.
 import type { HomeFailed, HomeGestureKind, HomeThread, ThreadAct, ThreadState, ThreadType } from "~/utils/home";
 
-const props = withDefaults(defineProps<{ thread: HomeThread; composing?: boolean; fresh?: boolean; pull?: string; draft?: string; busy?: boolean; failed?: HomeFailed | null; current?: boolean }>(), { current: false, composing: false, fresh: false, pull: undefined, draft: "", busy: false, failed: null });
+const props = withDefaults(defineProps<{ thread: HomeThread; far?: boolean; composing?: boolean; fresh?: boolean; pull?: string; draft?: string; busy?: boolean; failed?: HomeFailed | null; current?: boolean }>(), { far: false, current: false, composing: false, fresh: false, pull: undefined, draft: "", busy: false, failed: null });
 const emit = defineEmits<{ open: [thread: HomeThread]; page: [thread: HomeThread]; act: [a: ThreadAct] }>();
+const root = useTemplateRef<HTMLElement>("root");
+const near = ref(!props.far);
+let wait: (() => void) | undefined;
+onMounted(() => { if (!near.value && root.value) wait = whenNear(root.value, () => { near.value = true; }); });
+onBeforeUnmount(() => wait?.());
 const replying = computed(() => homeCanReply(props.thread) && (props.composing || props.thread.state === "director"));
 const { t } = useI18n();
 const { lasting } = useFormat();
@@ -40,10 +48,10 @@ const click = (e: MouseEvent) => {
 </script>
 
 <template>
-  <li class="thread" :data-state="thread.state" data-test="thread" :data-key="thread.key" :aria-current="current || undefined" :data-fresh="fresh || undefined" :data-outcome="(closed && thread.outcome) || undefined" :data-trace="thread.trace">
+  <li ref="root" class="thread" :data-far="!near || undefined" :data-state="thread.state" data-test="thread" :data-key="thread.key" :aria-current="current || undefined" :data-fresh="fresh || undefined" :data-outcome="(closed && thread.outcome) || undefined" :data-trace="thread.trace">
     <div class="thread__line">
-      <span class="thread__state" :data-s="thread.state" :title="turn ? gestureWord : told" data-test="thread-state"><UIcon :name="icon" class="icon-s" /><span v-if="turn" class="sr-only">{{ gestureWord }}</span></span>
-      <span class="thread__type" :title="type" data-test="thread-type"><UIcon :name="TYPES[thread.type]" class="icon-s" /></span>
+      <span class="thread__state" :data-s="thread.state" :title="turn ? gestureWord : told" data-test="thread-state"><UIcon v-if="near" :name="icon" class="icon-s" /><span v-if="turn" class="sr-only">{{ gestureWord }}</span></span>
+      <span class="thread__type" :title="type" data-test="thread-type"><UIcon v-if="near" :name="TYPES[thread.type]" class="icon-s" /></span>
       <span class="thread__main">
         <span v-if="thread.agent" class="thread__agent" data-test="thread-agent">{{ thread.agent }}</span>
         <button type="button" class="thread__open" :title="t('shell.home.threads.page')" data-test="thread-open" @click="click">{{ thread.title }}<span class="sr-only">{{ t('shell.home.threads.tell', { type, state: told }) }}</span></button>
@@ -64,12 +72,14 @@ const click = (e: MouseEvent) => {
         <BaseDep v-for="u in thread.unblocks" :id="u.id" :key="u.id" :to="cardPath(u)" :partial="u.still.length > 0" />
       </span>
       <button v-if="go" type="button" class="thread__go" data-test="thread-go" @click="emit('page', thread)">{{ go }} →</button>
-      <HomeThreadClose v-if="closable" :busy="busy" :about="thread.title" @close="(outcome) => emit('act', { act: 'close', thread, outcome })" />
+      <span v-if="closable && !near" class="thread__close" />
+      <HomeThreadClose v-else-if="closable" :busy="busy" :about="thread.title" @close="(outcome) => emit('act', { act: 'close', thread, outcome })" />
       <span v-if="thread.late" class="thread__late" :title="t('shell.home.threads.late')" data-test="thread-late"><UIcon name="i-lucide-alarm-clock" class="icon-s" /></span>
       <time class="thread__age num" :title="t('shell.home.threads.age')" data-test="thread-age">{{ t('shell.home.threads.since', { span: lasting(Math.max(60, thread.minutes * 60)) }) }}</time>
-      <HomeThreadMenu :thread="thread" :pull="pull" @open="emit('open', thread)" @page="emit('page', thread)" @opened="emit('act', { act: 'opened', thread })" @relaunch="emit('act', { act: 'relaunch', thread })" @pull="emit('act', { act: 'pull', thread })" @decide="emit('act', { act: 'decide', thread })" />
+      <span v-if="!near" class="thread__menu" />
+      <HomeThreadMenu v-else :thread="thread" :pull="pull" @open="emit('open', thread)" @page="emit('page', thread)" @opened="emit('act', { act: 'opened', thread })" @relaunch="emit('act', { act: 'relaunch', thread })" @pull="emit('act', { act: 'pull', thread })" @decide="emit('act', { act: 'decide', thread })" />
     </div>
     <p v-if="rowRefusal" class="thread__refused" role="alert" data-test="thread-refused"><UIcon name="i-lucide-circle-alert" class="icon-s" />{{ rowRefusal }}</p>
-    <HomeThreadReply v-if="replying" :thread="thread" :draft="draft" :busy="busy" :failure="sendRefusal" :cancellable="composing" :compact="!!thread.card" @draft="(text) => emit('act', { act: 'draft', thread, text })" @send="(text) => emit('act', { act: 'send', thread, text })" @answer="(card, reply) => emit('act', { act: 'answer', card, reply })" @cancel="emit('act', { act: 'cancel', thread })" />
+    <HomeThreadReply v-if="replying" :thread="thread" :far="!near" :draft="draft" :busy="busy" :failure="sendRefusal" :cancellable="composing" :compact="!!thread.card" @draft="(text) => emit('act', { act: 'draft', thread, text })" @send="(text) => emit('act', { act: 'send', thread, text })" @answer="(card, reply) => emit('act', { act: 'answer', card, reply })" @cancel="emit('act', { act: 'cancel', thread })" />
   </li>
 </template>
