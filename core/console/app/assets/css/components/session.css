@@ -52,8 +52,8 @@
 .chat { container: chat / inline-size; position: relative; display: flex; flex-direction: column; height: calc(100dvh - 190px); min-height: 420px; min-width: 0; }
 /* A session's page fills the window, less the bar: the thread takes what the header leaves and its composer rests at the bottom, so that the last thing said is above it at once. In a window too low for both, the page scrolls as any other. */
 @media (min-height: 700px) and (min-width: 1101px) {
-  .page:has(> .page__main > .chat) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 0; }
-  .page:has(> .page__main > .chat) > .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; padding-bottom: 12px; }
+  .page[data-fit="session"] { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 0; }
+  .page[data-fit="session"] > .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; padding-bottom: 12px; }
   .page__main > .chat { flex: 1; height: auto; min-height: 0; }
 }
 .page__main > .notice + .chat { margin-top: 12px; }

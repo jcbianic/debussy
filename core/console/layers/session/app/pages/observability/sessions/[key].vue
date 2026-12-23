@@ -33,7 +33,7 @@ useHead({ title: computed(() => name.value) });
 </script>
 
 <template>
-  <AppPage v-if="data && chat" :rail-label="t('session.page.rail')">
+  <AppPage v-if="data && chat" :data-fit="tab === 'chat' ? 'session' : undefined" :rail-label="t('session.page.rail')">
     <template #title>{{ data.session.label || data.session.name }}</template>
     <template #meta>
       <SessionTitle :title="data.session.title" :busy="annotating.busy.value" :failure="annotating.failure.value" :max="limits?.session.title" @save="retitle" />
