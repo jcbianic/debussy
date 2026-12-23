@@ -125,3 +125,13 @@ test("561 the drawer (narrow) is drawn whole whatever the fold, and keeps its cr
   assert.equal(wide.find(".rail__text"), null);
   assert.ok(wide.find("#rail")!.hasAttribute("data-collapsed"));
 });
+
+test("going from an entry to another draws again those two alone, not the others", async () => {
+  const items = ["a", "b", "c", "d"].map((id) => entry(id));
+  const { find, set, updates } = await mount(Sidebar, props(brand, { sections: [{ id: "x", label: "X", items }], path: "/a" }));
+  updates();
+  await set({ path: "/c" });
+  assert.equal(find("[data-test=nav-c]")!.getAttribute("aria-current"), "page");
+  assert.equal(find("[data-test=nav-a]")!.getAttribute("aria-current"), null);
+  assert.equal(updates().RailLink, 2);
+});

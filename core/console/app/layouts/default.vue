@@ -33,10 +33,11 @@ const cardShown = useCardTrail(() => (String(route.name ?? "").startsWith("cards
 const trail = computed(() => (said.value?.path === route.path ? said.value : cardShown.value));
 const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "observability-sessions-key" ? String(route.params.key) : ""));
 const tongue = useTongue();
+const speaker = computed(() => directorVoice(who.value, tongue.value));
 const { to: arriving, late: arrivingLate } = useArrival();
 const place = computed(() => arriving.value ?? route);   // where the Director is going, as soon as he clicked: the sidebar and the crumbs answer before the page
 const here = computed(() => navPath(place.value.path, trail.value));
-const crumbs = computed(() => shapeCrumbs(trail.value?.path === place.value.path ? trail.value.crumbs : (!arriving.value && homeCrumbs.value) || resolveCrumbs(place.value.meta.crumbs, place.value.params, crumbNames.value, tongue.value), tongue.value));
+const crumbs = computed<Crumb[]>((before) => keepSame(before, shapeCrumbs(trail.value?.path === place.value.path ? trail.value.crumbs : (!arriving.value && homeCrumbs.value) || resolveCrumbs(place.value.meta.crumbs, place.value.params, crumbNames.value, tongue.value), tongue.value)));
 
 const { palette: colours, palettes, style, styles, curtain, curtains, loadPulled } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
@@ -153,14 +154,14 @@ const { bound, catalogue, run } = useKeymap({
   chosen: () => shortcuts.value?.chosen,
 });
 provideKeyboard({ bound, catalogue });   // the pages read the keymap and the catalogue (useKeyboard)
-// What the sidebar and the header draw of the keymap, made when it moves: a list made in the template would be a new one at each render of
-// the layout, drawing the whole sidebar again for nothing.
-const keyedSections = computed(() => sections.value.map((s) => ({ ...s, items: navWithKeys(s.items, bound.value) })));
-const footLinks = computed(() => navWithKeys([instanceLink.value, extensionsNav.value], bound.value));
+// What the sidebar and the header draw of the keymap: an arrival moves it four times (the page left takes its commands back, the next one
+// says its own), and says the same of the sidebar each time (`keepSame`): it draws again the entries whose place changes, not all of them.
+const keyedSections = computed<typeof sections.value>((before) => keepSame(before, sections.value.map((s) => ({ ...s, items: navWithKeys(s.items, bound.value) }))));
+const footLinks = computed<NavItem[]>((before) => keepSame(before, navWithKeys([instanceLink.value, extensionsNav.value], bound.value)));
 const HUNG: Record<string, Landmark> = { home: "house", plan: "moon", library: "peaks", observability: "boat", organisation: "heron" };
 const hub = computed(() => hubOf(keyedSections.value, footLinks.value, (item, section) => (section.id === "boards" ? "bank" : HUNG[item.id])));
-const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
-const paletteKeys = computed(() => commandKbds(bound.value, "palette"));
+const foldKeys = computed<string[]>((before) => keepSame(before, commandKbds(bound.value, "sidebar")));
+const paletteKeys = computed<string[]>((before) => keepSame(before, commandKbds(bound.value, "palette")));
 const { scene: curtainScene } = useInstanceCurtain();
 const kept = useCurtain(() => ({ scene: curtainScene.value, name: about.value ? (about.value.instance?.name ?? null) : undefined, version: about.value?.debussy, language: language.value }));
 const reach = useReachable();
@@ -174,8 +175,8 @@ await settledReads();
     <AppSidebar :sections="keyedSections" :brand="brand" :path="here" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value"
                 :fold-keys="foldKeys" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">
       <template #foot>
-        <AppRailLink :item="footLinks[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppRailLink :item="footLinks[1]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="footLinks[0]!" :current="isCurrent(footLinks[0]!, here)" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="footLinks[1]!" :current="isCurrent(footLinks[1]!, here)" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="here.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
         <AppAppearance v-model:palette="colours" v-model:style="style" v-model:curtain="curtain" v-model:mode="mode" v-model:language="language" :curtains="curtains" :populated="hubOpen" :reduced="reducedMotion" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPulled" @toggle="hubOpen = !hubOpen" />
       </template>
@@ -183,7 +184,7 @@ await settledReads();
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
-                 :palette-keys="paletteKeys" :director="directorVoice(who, tongue)" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
+                 :palette-keys="paletteKeys" :director="speaker" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools><ClientOnly>
           <template #fallback><div class="topbar__late" /></template>
           <div class="topbar__late">

@@ -33,7 +33,7 @@ const choose = (e: MouseEvent) => {
         <template v-for="item in section.items" :key="item.id">
           <p v-if="item.heading && !folded" class="rail__heading" :data-test="`nav-${item.id}-heading`">{{ item.heading }}</p>
           <hr v-else-if="item.heading || item.divider" class="rail__divider" :data-test="`nav-${item.id}-divider`">
-          <AppRailLink :item="item" :path="path" :collapsed="folded" @resume="$emit('resume', $event)" />
+          <AppRailLink :item="item" :current="isCurrent(item, path)" :collapsed="folded" @resume="$emit('resume', $event)" />
         </template>
       </section>
     </nav>
