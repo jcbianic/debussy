@@ -150,3 +150,55 @@ test("a reply writes the draft of the field as a line naming the line it answers
   await settle();
   await unmount();
 });
+
+/** The gateway holds its answer to the send until `answer`, or refuses it with `refuse`. */
+const hold = (route: string) => {
+  let answer!: () => void, refuse!: () => void;
+  const held = new Promise((yes, no) => { answer = () => yes({}); refuse = () => no(gateway.failure(409, "carte archivée")); });
+  gateway.on(`POST /api/cards/1/${route}`, () => held);
+  return { answer: () => answer(), refuse: () => refuse() };
+};
+type Card = ReturnType<typeof useCard>;
+const SENDS = [
+  { name: "a message to the handler", route: "handler", send: (c: Card) => c.tell(), act: (c: Card) => c.telling, body: { text: "Voir." } },
+  { name: "a reply", route: "journal", send: (c: Card) => c.reply({ kind: "answer", to: 14 }), act: (c: Card) => c.replying, body: { kind: "answer", to: 14, text: "Voir." } },
+];
+for (const { name, route, send, act, body } of SENDS) {
+  test(`${name} leaves the field as it is sent: the thread may draw it before the send is answered, and what is written meanwhile stays`, async () => {
+    gateway.on("GET /api/cards/1", { seen: 1 });
+    const { answer } = hold(route);
+    const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+    result.message.value = "Voir."; result.files.value = [new File(["bonjour"], "n.txt")];
+    const going = send(result);
+    await settle();
+    gateway.on("GET /api/cards/1", { seen: 2 });
+    await result.refresh();   // what the change stream asks (ADR 0087), the send still unanswered
+    assert.equal(result.data.value?.seen, 2, "the card is read again");
+    assert.equal(act(result).busy.value, true);
+    assert.equal(result.message.value, "");
+    assert.deepEqual(result.files.value, []);
+    result.message.value = "Et aussi.";
+    answer();
+    assert.equal(await going, true);
+    assert.equal(result.message.value, "Et aussi.");
+    assert.deepEqual(gateway.to(`POST /api/cards/1/${route}`).map((c) => c.body), [{ ...body, files: [{ name: "n.txt", data: "Ym9uam91cg==" }] }]);
+    await unmount();
+  });
+
+  test(`${name} refused comes back in the field with its files, before what was written since`, async () => {
+    gateway.on("GET /api/cards/1", {});
+    const { refuse } = hold(route);
+    const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+    const [first, second] = [new File(["1"], "1.txt"), new File(["2"], "2.txt")];
+    result.message.value = "Voir. "; result.files.value = [first];
+    const going = send(result);
+    await settle();
+    result.message.value = "Et aussi."; result.files.value = [second];
+    refuse();
+    assert.equal(await going, false);
+    assert.equal(act(result).failure.value, "carte archivée");
+    assert.equal(result.message.value, "Voir. \n\nEt aussi.");
+    assert.deepEqual(result.files.value, [first, second]);
+    await unmount();
+  });
+}

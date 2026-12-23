@@ -11,7 +11,7 @@ export function useSession(key: Ref<string>) {
   const annotating = useAct();
 
   const send = () => sending.run(async () => {
-    await sendSessionDraft({ text: draft, files }, async (said, sent) => api.tell(key.value, said, await Promise.all(sent.map(toUpload))));
+    await sendDraft({ text: draft, files }, async (said, sent) => api.tell(key.value, said, await Promise.all(sent.map(toUpload))));
     await refresh();
   });
   const stop = () => stopping.run(async () => { await api.stop(key.value, "arrêtée depuis la console"); await refresh(); });

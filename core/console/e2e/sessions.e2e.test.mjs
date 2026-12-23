@@ -7402,6 +7402,24 @@ test("476:C4 C6 a worktree whose folder is gone puts the alert dot on the Clone 
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+/** Six messages sent from `field` with Enter, each drawn in `thread` and gone from the field. The first answer is held until its message is drawn: the thread is read again by the change stream, whatever the send does (ADR 0087). */
+async function sendSix(field, thread, what) {
+  let answer;
+  const drawn = new Promise((r) => { answer = r; });
+  const late = async (route) => { if (route.request().method() !== "POST") return route.fallback(); const response = await route.fetch(); await drawn; await route.fulfill({ response }); };
+  await page.route("**/api/**", late);
+  try {
+    for (let i = 1; i <= 6; i++) {
+      await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
+      await field.locator("xpath=ancestor::form").locator("button[type=submit]:enabled").waitFor();   // Enter sends nothing while the message before still goes
+      await field.press("Enter");
+      await thread.getByText(`${what} ${i} :`).first().waitFor();
+      assert.equal(await field.inputValue(), "", `${what}: Enter leaves the text in the area`);
+      answer();
+    }
+  } finally { answer(); await page.unroute("**/api/**", late); }
+}
+
 test("on a 560 px window the send button of the session page and of the board steward stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", EACH, async () => {
   const before = errors.length;   // the refused sends below are logged by the browser: 409, expected
   await page.setViewportSize({ width: 1280, height: 560 });
@@ -7416,21 +7434,7 @@ test("on a 560 px window the send button of the session page and of the board st
   const converse = async (field, thread, what) => {
     posts = 0;
     sent.length = 0;
-    // The first answer is held until its message is drawn: the thread is read again by the change stream, whatever the send does (ADR 0087).
-    let answer;
-    const drawn = new Promise((r) => { answer = r; });
-    const late = async (route) => { if (route.request().method() !== "POST") return route.fallback(); const response = await route.fetch(); await drawn; await route.fulfill({ response }); };
-    await page.route("**/api/**", late);
-    try {
-      for (let i = 1; i <= 6; i++) {
-        await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
-        await field.locator("xpath=ancestor::form").locator("button[type=submit]:enabled").waitFor();   // Enter sends nothing while the message before still goes
-        await field.press("Enter");
-        await thread.getByText(`${what} ${i} :`).first().waitFor();
-        assert.equal(await field.inputValue(), "", `${what}: Enter leaves the text in the area`);
-        answer();
-      }
-    } finally { answer(); await page.unroute("**/api/**", late); }
+    await sendSix(field, thread, what);
     await inView(field, `${what}, long thread`);
     await page.locator(".chat__scroll").first().evaluate((e) => { e.scrollTop = 0; });
     const down = page.locator(".chat__down");
@@ -7498,11 +7502,7 @@ test("on a card's Échange at 560 px tall the send button stays in view, with a 
   await hydrated();
   const tell = page.locator("[data-test=card-tell]");
   await tell.waitFor();
-  for (let i = 1; i <= 6; i++) {
-    await tell.fill(`Échange ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
-    await tell.press("Enter");
-    await page.locator("[data-test=chat]", { hasText: `Échange ${i} :` }).waitFor();
-  }
+  await sendSix(tell, page.locator("[data-test=chat]"), "Échange");
   const inView = () => tell.evaluate((el) => { const b = el.closest("form").querySelector("button[type=submit]").getBoundingClientRect(); return [b.top, b.bottom, innerHeight]; });
   const [top, bottom, height] = await inView();
   assert.ok(top >= 0 && bottom <= height, `long thread: the button is at ${top}-${bottom} in a window of ${height}`);
@@ -7512,6 +7512,7 @@ test("on a card's Échange at 560 px tall the send button stays in view, with a 
     await tell.fill("Un message refusé.");
     await tell.press("Enter");
     await tell.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
+    assert.equal(await tell.inputValue(), "Un message refusé.", "a refused message comes back in the area");
     const [t, b, h] = await inView();
     assert.ok(t >= 0 && b <= h, `failure: the button is at ${t}-${b} in a window of ${h}`);
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-560.png") });   // for a demo, not a check
