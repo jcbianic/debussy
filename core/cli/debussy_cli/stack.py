@@ -377,12 +377,14 @@ def _blame(s: Site, log: str) -> None:
 
 
 def _build(s: Site, env: Mapping[str, str], marker: Path) -> Command:
-    """The console's build for the site `s` (marker at `marker`): with layers, it carries its fallback, the build without them."""
-    build = Command("build", ("pnpm", "build"), s.console_dir, {**s.build_env, **env}, marker=(marker, built_for(s)))
+    """The console's build for the site `s` (marker at `marker`): with layers, it carries its fallback, the build without them. Nuxt is run
+    itself, so that a start stopped while it builds stops the build: `pnpm build`, killed, leaves it at work, and Nuxt refuses any other."""
+    argv = (str(s.console_dir.absolute() / "node_modules" / ".bin" / "nuxt"), "build")  # run in that folder, whatever names it
+    build = Command("build", argv, s.console_dir, {**s.build_env, **env}, marker=(marker, built_for(s)))
     if not s.layers:
         return build
     bare = replace(s, layers=(), layer_names=())
-    fallback = Command("build-bare", ("pnpm", "build"), s.console_dir, dict(env), marker=(marker, built_for(bare)))
+    fallback = Command("build-bare", argv, s.console_dir, dict(env), marker=(marker, built_for(bare)))
     return replace(build, fallback=fallback, on_failure=lambda log: _blame(s, log), on_success=lambda: forgive(s.runtime))
 
 

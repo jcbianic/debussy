@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import signal
@@ -29,7 +30,8 @@ def console(tmp_path, *, modules=True, built=False):
     (c / "app" / "app.vue").write_text("<template />")
     (c / "pnpm-lock.yaml").write_text("lock v1")
     if modules:
-        (c / "node_modules").mkdir()
+        (c / "node_modules" / ".bin").mkdir(parents=True)
+        (c / "node_modules" / ".bin" / "nuxt").touch()
         (c / "node_modules" / stack.LOCKED).write_text(stack.lock_key(c))
     if built:
         (c / ".output" / "server").mkdir(parents=True)
@@ -47,6 +49,15 @@ def test_a_fresh_checkout_installs_then_builds_from_its_sources(tmp_path):
     c = tmp_path / "core" / "console"
     assert steps[0].marker == (c / "node_modules" / stack.LOCKED, stack.lock_key(c))
     assert steps[1].env == {} and steps[1].marker == (c / ".output" / ".built-from", stack.sources_key(c))
+    script = json.loads((Path(__file__).parents[2] / "console" / "package.json").read_text())["scripts"]["build"].split()
+    assert steps[1].argv == (f"{c}/node_modules/.bin/{script[0]}", *script[1:])  # not under `pnpm`, which a stopped start leaves at work
+
+
+def test_a_checkout_named_by_a_relative_path_is_built_by_its_own_nuxt(tmp_path, monkeypatch):
+    c = console(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    (build,) = stack.prepare_steps(settings(Path(".")))
+    assert build.argv[0] == f"{c}/node_modules/.bin/nuxt"  # run in the console's folder, from where a relative path leads nowhere
 
 
 def test_a_build_from_other_sources_is_redone_as_after_a_pull(tmp_path):
