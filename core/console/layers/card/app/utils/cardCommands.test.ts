@@ -187,7 +187,7 @@ test("each view of the card's own has its command, said in both languages, with 
   assert.deepEqual(mine.map((c) => [c.id, c.keys]), ids.map((id) => [id, []]));
   assert.deepEqual(mine.map((c) => tongueOf("fr").label(c.label)), ["Échange", "Diff", "Journal", "Chronologie", "Métriques", "Aller à l'artefact…"]);
   assert.deepEqual(mine.map((c) => tongueOf("en").label(c.label)), ["Talk", "Diff", "Journal", "Timeline", "Metrics", "Go to the artifact…"]);
-  const opened: string[] = [], acts = cardViewActs((tab) => opened.push(tab), () => opened.push("artifacts"));
+  const opened: string[] = [], acts: Record<string, (() => void) | undefined> = cardViewActs((tab) => opened.push(tab), () => opened.push("artifacts"));
   for (const id of ids) acts[id]!();
   assert.deepEqual(opened, ["echange", "diff", "journal", "timeline", "metrics", "artifacts"]);
   assert.deepEqual(Object.values(cardViewActs()).filter(Boolean), [], "no card, no act");

@@ -68,7 +68,7 @@ export const cardFollows = (d: Pick<CardDetail, "card" | "activity" | "split">):
   (d.split && d.activity.word === "idle" && d.split.parent === d.card.id && d.split.done < d.split.total ? d.split : null);
 
 export const cardSplitText = (s: Pick<NonNullable<CardDetail["split"]>, "done" | "total" | "waiting">, { t }: Tongue): string =>
-  [t("card.split.count", { done: s.done, total: s.total }), ...(s.waiting ? [t("card.split.waiting", { n: s.waiting }, s.waiting)] : [])].join(" · ");
+  [t("card.split.count", { done: s.done, total: s.total }), ...(s.waiting ? [t("card.split.waiting", { n: s.waiting })] : [])].join(" · ");
 
 /** Why a card stands still: its handler's last run ended without the deposit it owes. Said only of a handler that ran. */
 export function cardStalled(d: Pick<CardDetail, "activity" | "handler">, { t }: Tongue): string {

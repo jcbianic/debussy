@@ -6,7 +6,7 @@ import { stubClipboard } from "../../../../../test/clipboard.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
 import Run from "./Run.vue";
 
-const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [], preamble: "", text: "Vas-y." };
+const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [], preamble: "", text: "Vas-y.", report: null };
 const run = (more: Partial<ChatRun> = {}): ChatRun => ({
   n: 2, id: "r2", applied: true, status: "done", live: false, failed: false, start: "2026-11-08T14:29:00Z", end: "2026-11-08T14:31:00Z", cost: 0.64, models: [], debussy: "0.2.0-nightly.3@acf5069", turns: 14,
   asked: [asked], steps: [{ say: "je lis", say_size: 6, say_cut: false, tool: null }], result: "C'est **fait**.", ...more,

@@ -168,7 +168,7 @@ test("a sub-card's trail names the card it was cut from, between its board and i
   const mother = cardMother({ card, split } as never);
   assert.deepEqual(mother, { id: 16, title: "Tunnel de commande" });
   assert.deepEqual(cardCrumbs(card, "Boutique", "echange", [], FR_TONGUE, mother).map((c) => c.label), ["Boutique", "Tunnel de commande", "Simulateur d'échéances", "Échange"]);
-  assert.equal(cardArtifactCrumbs(card, "Boutique", "framing", "Cadrage", 1, FR_TONGUE, mother)[1]!.to, "/cards/16");
+  assert.deepEqual(cardArtifactCrumbs(card, "Boutique", "framing", "Cadrage", 1, FR_TONGUE, mother)[1], { label: "Tunnel de commande", to: "/cards/16" });
   assert.equal(cardMother({ card: { id: 16 }, split } as never), null, "the mother has none");
   assert.equal(cardMother({ card, split: null } as never), null);
 });
