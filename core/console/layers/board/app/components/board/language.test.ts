@@ -79,7 +79,7 @@ test("the rail says its definition and its delay in English", async () => {
   const detail = { board: { id: "flux", name: "Flux", updated_at: "2026-01-01T10:00:00Z", watch: {}, steward: null, types: [], states: [], activity: { first: "", late: 5 }, issues: [], repositories: [], recipes: [] }, definition: "", clones: [{ path: "/w/flux", designated: false, present: true, repository: "product" }], steward: null, conversations: [], sessions: [], journal: [] } as unknown as BoardDetail;
   await inLanguage("en", async () => {
     const { find } = await mount(Rail, { detail });
-    assert.match(text(find, "[data-test=board-facts]"), /Definition[\s\S]*Delay\s*after 5 min waiting for the Director/);
+    assert.match(text(find, "[data-test=board-facts]"), /Definition[\s\S]*Late after\s*5 min waiting for the Director/);
     assert.equal(text(find, "[data-test=board-clone-link]"), "See the clone");
   });
 });

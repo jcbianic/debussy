@@ -199,10 +199,11 @@ def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(act, 
         handler = act.cards.get(card).handler
         assert handler is not None
         act.cards.deposits.deposit(card, "framing", [_file(tmp_path)], Caller("session", handler.id))
-    assert not act.cards.get(c).activity.late
+    assert not act.cards.get(c).activity.late and act.cards.get(c).activity.late_by == 0
     tick(act, 1)
     assert act.cards.get(c).activity.late and placed(act, c, "late").activity.late
-    assert not act.cards.get(never).activity.late
+    assert placed(act, c, "late").activity.late_by == 1
+    assert not act.cards.get(never).activity.late and act.cards.get(never).activity.late_by is None
     act.cards.write(c, _go(act, c))
     assert not act.cards.get(c).activity.late
 

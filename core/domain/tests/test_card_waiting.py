@@ -176,9 +176,9 @@ def test_the_longest_wait_comes_first_in_a_group_and_a_late_one_says_so(world):
     first, second = new(world), new(world)
     ask(world, first)
     ask(world, second)
-    assert yours(world) == [first, second] and not any(w.late for w in world.cards.reads.waiting("wait").cards)
+    assert yours(world) == [first, second] and {(w.late, w.late_by) for w in world.cards.reads.waiting("wait").cards} == {(False, 0)}
     tick(world, 1)
-    assert all(w.late for w in world.cards.reads.waiting("wait").cards)
+    assert all(w.late and w.late_by for w in world.cards.reads.waiting("wait").cards)
 
 
 def test_a_card_that_is_answered_or_given_its_verdict_leaves_the_line(world, tmp_path):

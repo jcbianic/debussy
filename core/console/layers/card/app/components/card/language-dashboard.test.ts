@@ -22,7 +22,7 @@ test("a card's page draws its description and its panels in English", async () =
     assert.equal(talk.find("[data-test=card-tell]")!.getAttribute("data-test"), "card-tell");
     const handled = await mount(Dashboard, { ...props, tab: "echange", lecture: "relations", detail: detail({ handler: { id: "s1", name: "card-42", status: "idle" } as never }) });
     assert.match(text(handled.find, "[data-test=card-talk-view]"), /Conversation.*Tree.*Star/);
-    assert.match(text((await mount(Dashboard, { ...props, tab: "diff" })).find, "[data-test=card-panel]"), /^DiffWhat the card changed: a file on the left, its diff on the right\./);
+    assert.match(text((await mount(Dashboard, { ...props, tab: "diff" })).find, "[data-test=card-panel]"), /^DiffThe list of files, then the diff of the chosen file\./);
     assert.match(text((await mount(Dashboard, { ...props, tab: "metrics" })).find, "[data-test=card-panel]"), /^MetricsThe card's measure: what it changed, and where the repository stands\.CostReading the cost…TimeReading the timeline…Measurenot measured yet/);
     assert.match(text((await mount(Dashboard, { ...props, tab: "timeline" })).find, "[data-test=card-panel]"), /^TimelineThe card's journal told through time, state by state\..*Reading the timeline…/);
   });

@@ -201,6 +201,12 @@ test("every palette's docked colour is opaque, in both modes: what is docked at 
   }
 });
 
+test("the shell's top bar is opaque whatever the style: it lies on the docked colour and no style redraws it, so no card reads through it once scrolled", () => {
+  const bar = /^\.topbar \{([^}]*)\}/m.exec(css("components/topbar.css"))![1]!;
+  assert.match(bar, /background:\s*var\(--sk-docked\);/);
+  for (const { id } of STYLES) assert.ok(!/--sk-docked|\.topbar/.test(css(`theme/styles/${id}.css`)), `${id} leaves the bar its ground`);
+});
+
 test("the verdict banner is opaque and in front of what sticks on a card's page, whatever the skin", () => {
   const card = css("components/card.css").replace(/\/\*[\s\S]*?\*\//g, "");
   const rule = (selector: string) => card.match(new RegExp(`^${selector.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";

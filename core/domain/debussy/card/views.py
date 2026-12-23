@@ -931,6 +931,9 @@ class CardActivity(View):
     word: ActivityWord
     since: str = ""
     late: bool = False
+    late_by: int | None = (
+        None  # how many times over its board's threshold it has waited (0: within it); None: no threshold, or it waits for nobody
+    )
     stalled: bool = False
     kept_by: str = ""  # the steward that holds the card now (its assignment's name): the stage steward of `handed`, or the task steward its stop under way was told to; empty: none
     waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`, `stage`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
@@ -1693,7 +1696,7 @@ class PlacedCard(View):
     waiting: list[WaitingLine] = []
     answered: list[AnswerReceipt] = []  # the answers told to whoever asked, not yet shown for long enough after their resumption
     outcome: str = ""
-    out: int = 0
+    out: list[Tracked] = []  # its figures out of their range, by name (`journal.outside`)
     follows: list[FollowedCard] = []
     blockers: list[WaitedCard] = []  # the cards it waits for, by number
     arrived: int = 0  # the cards that block it and it no longer waits for
@@ -1761,6 +1764,7 @@ class WaitingCard(View):
     rank: int = 0
     since: str = ""
     late: bool = False
+    late_by: int | None = None
     director: str = ""
     director_name: str = ""
     for_reader: bool = True
@@ -1777,10 +1781,11 @@ class WaitingCards(View):
 
 
 class TypePoint(View):
-    """One card of a type's history: the `card`, its `value` (dollars for a cost, seconds for a lead) and its `side` against the figure's
+    """One card of a type's history: the `card` and its `title`, its `value` (dollars for a cost, seconds for a lead) and its `side` against the figure's
     range, `above` or `below` it ("": the figure has no range). A value that meets a target exactly is `below`."""
 
     card: int
+    title: str = ""
     value: float
     side: Literal["above", "below", ""] = ""
     out: bool = (
@@ -1803,7 +1808,9 @@ class TypeFigure(View):
     short: bool = False  # a tracked figure with too little history for a range (`kind` usual, no bound): a screen says « histoire insuffisante (n/need) »
     need: int = USUAL_MIN
     count: int = 0
-    points: list[TypePoint] = []
+    points: list[
+        TypePoint
+    ] = []  # those of its cards still on the board: an archived one weighs in the median and the range, and is not drawn
 
 
 class TypeStats(View):
@@ -1895,7 +1902,7 @@ class BoardStats(View):
     """What a board has cost and delivered, from its cards' sessions' runs and its journal's stamps: `cost_24h_usd`, `cost_7d_usd`,
     `cost_usd` (for ever) the cost of the runs started within each window; `budget_per_card_usd` the mean cost of a card that ended;
     `delivery_median_s` the median seconds from a card's birth to its success, the Director's wait included, and `failure_rate` the
-    share of cards that ended in failure, both over the last 30 days; `delivered`, `failed`, `running` the cards by outcome. None:
+    share of cards that ended in failure (`failed_30d` of the `ended_30d` that ended), both over the last 30 days; `delivered`, `failed`, `running` the cards by outcome. None:
     nothing to draw it from. `by_type`: every type, in the board's order, each with its figures."""
 
     board: str
@@ -1905,6 +1912,8 @@ class BoardStats(View):
     budget_per_card_usd: float | None = None
     delivery_median_s: int | None = None
     failure_rate: float | None = None
+    ended_30d: int = 0
+    failed_30d: int = 0
     delivered: int
     failed: int
     running: int
@@ -1920,6 +1929,8 @@ class BoardStats(View):
             budget_per_card_usd=t.budget_per_card,
             delivery_median_s=t.delivery_median,
             failure_rate=t.failure_rate,
+            ended_30d=t.ended_30d,
+            failed_30d=t.failed_30d,
             delivered=t.delivered,
             failed=t.failed,
             running=t.running,
@@ -1936,7 +1947,7 @@ class DeliveredTheme(View):
 
 class DeliveredCard(View):
     """A delivered card as the board's Delivered reads it: its theme, its type and the state it ended in (each with its label),
-    `delivered_at` when it reached it, `parent` its mother (0: none) and `asked_from` where it was asked from (empty: none)."""
+    `delivered_at` when it reached it, `cost_usd` what it cost, `parent` its mother (0: none) and `asked_from` where it was asked from (empty: none)."""
 
     id: int
     title: str
@@ -1946,6 +1957,7 @@ class DeliveredCard(View):
     state: str
     state_label: str
     delivered_at: str
+    cost_usd: float
     archived: bool
     parent: int = 0
     asked_from: str = ""

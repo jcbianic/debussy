@@ -39,8 +39,8 @@ const sinceTexts = computed<Record<string, string>>((before) => keepSame(before,
     </div>
     <div class="journal-today__wait" data-test="journal-today-waiting" :data-empty="today.waiting.length ? undefined : 'true'">
       <b class="num">{{ today.waiting.length }}</b>
-      <span v-if="today.waiting.length">{{ t('shell.journal.glance.waiting', { n: today.waiting.length }) }}<template v-if="today.waits"> {{ t('shell.journal.glance.waitsToday', { n: today.waits, duration: journalDuration(today.longest, tongue) }) }}</template></span>
-      <span v-else>{{ t('shell.journal.glance.nobody') }}<template v-if="today.waits"> {{ t('shell.journal.glance.waitsToday', { n: today.waits, duration: journalDuration(today.longest, tongue) }) }}</template></span>
+      <span v-if="today.waiting.length">{{ t('shell.journal.glance.waiting', { n: today.waiting.length }) }}<template v-if="today.waits">{{ " " }}{{ t('shell.journal.glance.waitsToday', { n: today.waits, duration: journalDuration(today.longest, tongue) }) }}</template></span>
+      <span v-else>{{ t('shell.journal.glance.nobody') }}<template v-if="today.waits">{{ " " }}{{ t('shell.journal.glance.waitsToday', { n: today.waits, duration: journalDuration(today.longest, tongue) }) }}</template></span>
       <p><BaseJournalChip v-for="w in boxes.waiting.shown" :key="`${w.owner}${w.since}`" :of="w" :to="ownerTo?.(w.owner)" :titled="titled" tone="wait" :what="w.what.join(', ')" :since="sinceTexts[w.since]" /><NuxtLink v-if="boxes.waiting.rest" :to="moreTo!('waiting')" class="journal-today__rest" data-test="journal-today-rest">{{ t('shell.journal.glance.others', { n: boxes.waiting.rest }) }}</NuxtLink></p>
     </div>
     </div>

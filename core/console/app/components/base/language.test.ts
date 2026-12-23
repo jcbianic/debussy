@@ -13,8 +13,10 @@ const band = (done: number, waiting: number) => ({ split: { parent: 5, title: "L
 
 test("the day's facts agree with their numbers, in both languages", async () => {
   const d = day([{ end: "success" }, { end: "failure" }, { end: "failure" }], 2);
+  assert.match((await facts({ ...d, moved: ["a"] }))!, /1 a bougé/);
   assert.match((await facts(d))!, /2 ont bougé.*1 livrée, 2 fermées.*2 attentes, max 2 h 10/);
   await inLanguage("en", async () => {
+    assert.match((await facts({ ...d, moved: ["a"] }))!, /1 moved/);
     assert.match((await facts(d))!, /2 moved.*1 delivered, 2 closed.*2 waits, max 2 h 10/);
     assert.match((await facts(day([{ end: "success" }], 1)))!, /1 delivered.*1 wait, max/);
   });

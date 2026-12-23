@@ -62,7 +62,7 @@ end = "failure"
 fold = true
 
 [activity]
-late = 60
+late = 720
 
 [targets]  # indicatif (ADR 0078) : rien n'est refusé ; une carte qui dépasse est signalée au steward du board
 cost = { s = 2, m = 8, l = 20 }  # en dollars, par taille

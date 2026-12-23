@@ -215,8 +215,6 @@
 .card-feedback__acts { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 .card-feedback__acts > * { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .card-feedback__acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .card-feedback__acts > * { justify-content: center; padding-inline: 6px; } .card-feedback__acts > :last-child { grid-column: 1 / -1; } }
-/* Across the screen the floating « + » would sit over the bar's right end (the finish button, the last segments): the bar keeps clear of it, as the card's foot does. */
-@media (max-width: 1100px) { .card-progress { padding-right: var(--sk-fab-clear); } }
 @media (max-width: 900px) { .card-shots { grid-template-columns: minmax(0, 1fr); } }
 
 .card-keys { display: flex; flex-direction: column; width: min(380px, 92vw); max-height: min(62vh, 520px); color: var(--sk-ink); }

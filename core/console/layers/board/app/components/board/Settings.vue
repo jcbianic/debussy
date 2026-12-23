@@ -7,6 +7,7 @@ import type { BoardFamily, BoardFamilyId } from "../../utils/boardSettings";
 const props = defineProps<{ detail: BoardDetail; families: BoardFamily[]; places: Record<string, number> | null; linked: boolean; recruits: readonly BoardRecruit[]; routines: readonly BoardRoutine[] }>();
 defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
+const route = useRoute();
 const tab = ref("");
 const opened = reactive<Record<string, boolean>>({});
 let landing: { id: string; until: number } | null = null;
@@ -49,6 +50,8 @@ onMounted(() => {
   for (const e of ["wheel", "touchstart", "keydown"]) addEventListener(e, leave, { passive: true });
   if (typeof ResizeObserver !== "undefined" && root.value) { watcher = new ResizeObserver(onResize); watcher.observe(root.value); watcher.observe(document.body); }
   read();
+  const asked = route.hash.slice(1);   // `#targets`: another page leads to one of its sections
+  if (props.families.some((f) => f.id === asked)) void goto(asked);
 });
 onBeforeUnmount(() => { removeEventListener("scroll", onScroll); for (const e of ["wheel", "touchstart", "keydown"]) removeEventListener(e, leave); watcher?.disconnect(); cancelAnimationFrame(frame); });
 defineExpose({ goto });

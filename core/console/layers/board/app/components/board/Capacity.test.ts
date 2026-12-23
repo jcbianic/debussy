@@ -16,7 +16,7 @@ test("the pill has a square per place: a card at work (ringed when it awaits the
 
 test("a board without a limit draws no place, only who works, and its minus has nothing to take away", async () => {
   const { find, findAll } = await mount(Capacity, props({ turns: { capacity: 0, active: [1], queue: [], paused: false } }));
-  assert.equal(find("[data-test=board-capacity-text]")!.textContent, "Capacité : aucune · 1 actives");
+  assert.equal(find("[data-test=board-capacity-text]")!.textContent, "Sans limite · 1 active");
   assert.equal(findAll("[data-test=board-capacity-free]").length, 0);
   assert.equal(button(find, "board-capacity-less").disabled, true);
 });

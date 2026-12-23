@@ -135,3 +135,21 @@ test("where Modifier is not offered the button is discreet (ghost, small); with 
   const full = await mount(More, props());
   assert.equal(trigger(full.find).getAttribute("variant"), "outline");
 });
+
+test("the team and an arming that is not in the column are items of this one menu, each asked of the page", async () => {
+  const { find, emitted, set } = await mount(More, props({ withTeam: true, armText: "Armer depuis une PR" }));
+  trigger(find).click();
+  await nextTick();
+  assert.deepEqual([...find("[data-test=board-more-menu]")!.querySelectorAll("[role=menuitem]")].map((i) => i.textContent!.trim()), ["Armer depuis une PR", "L'équipe", "Modifier", "Copier l'id", "Configurer"]);
+  (find("[data-test=board-arm-open]") as HTMLElement).click();
+  await nextTick();
+  trigger(find).click();
+  await nextTick();
+  (find("[data-test=board-team-open]") as HTMLElement).click();
+  await nextTick();
+  assert.deepEqual([emitted.arm, emitted.team], [[[]], [[]]]);
+  await set({ withTeam: false, armText: "" });
+  trigger(find).click();
+  await nextTick();
+  assert.deepEqual([find("[data-test=board-arm-open]"), find("[data-test=board-team-open]")], [null, null]);
+});

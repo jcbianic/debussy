@@ -1099,7 +1099,7 @@
       "refresh": "Actualiser"
     },
     "panel": {
-      "diffHint": "Ce que la carte a modifié : un fichier à gauche, son diff à droite.",
+      "diffHint": "La liste des fichiers, puis le diff du fichier choisi.",
       "metricsHint": "La mesure de la carte : ce qu'elle a changé, et où en est le dépôt.",
       "contractHint": "Ce que le cadrage promet : un critère par ligne, et les preuves qu'il annonce.",
       "timelineHint": "Le journal de la carte raconté dans le temps, état par état.",

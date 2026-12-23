@@ -29,12 +29,19 @@ test("a board's cards are spread by state in its columns' order, empty states in
   assert.deepEqual(boardPipeline({ ...BOARD, columns: [{ id: "x", label: "X", states: ["todo"], drain: false }] }, {}), [{ id: "todo", label: "À faire", n: 0, progress: 0 }]);
 });
 
+test("a board's entry says its cards and those still open, the ended ones apart, in both languages", () => {
+  const ending = { ...BOARD, states: BOARD.states.map((s) => (s.id === "doing" ? { ...s, end: "success" as const } : s)) };
+  const said = (todo: number, doing: number, l: "fr" | "en") => boardNavItems([ending], { boards: { flux: { todo, doing } }, awaiting: {} }, tongueOf(l))[0]!.hint;
+  assert.deepEqual([said(15, 5, "fr"), said(1, 1, "fr"), said(1, 0, "fr")], ["20 cartes · 15 ouvertes", "2 cartes · 1 ouverte", "1 carte · 1 ouverte"]);
+  assert.deepEqual([said(15, 5, "en"), said(1, 0, "en")], ["20 cards · 15 open", "1 card · 1 open"]);
+});
+
 test("a board whose cards are counted shows how many and how they are spread; the others keep a plain entry", () => {
   const [flux] = boardNavItems([BOARD], { boards: { flux: { todo: 2, doing: 1, gone: 1 } }, awaiting: {} }, FR_TONGUE);
-  assert.equal(flux!.hint, "4 cartes");
+  assert.equal(flux!.hint, "4 cartes · 4 ouvertes");
   assert.deepEqual(flux!.pipeline!.map((s) => s.n), [2, 1]);
   const [empty] = boardNavItems([BOARD], { boards: {}, awaiting: {} }, FR_TONGUE);
-  assert.equal(empty!.hint, "0 carte");
+  assert.equal(empty!.hint, "0 carte · 0 ouverte");
   assert.deepEqual(empty!.pipeline!.map((s) => s.n), [0, 0]);
   assert.equal(boardNavItems([BOARD], undefined, FR_TONGUE)[0]!.pipeline, undefined);
   assert.equal(boardNavItems([UNREADABLE], { boards: { flux: { todo: 1 } }, awaiting: { flux: 2 } }, FR_TONGUE)[0]!.hint, "définition illisible");

@@ -190,7 +190,7 @@ onBeforeUnmount(() => clearTimeout(forgetting));
       </section>
       </div>
     </div>
-    <div v-if="($slots.verdict || refer || expected.length || detail.held.length || detail.contract?.judged) && !(inBox && !refer && !$slots.verdict) && !detail.card.archived_at" class="card-foot">
+    <div v-if="($slots.verdict || refer || expected.length || detail.held.length || detail.contract?.judged) && !(inBox && !refer && !$slots.verdict) && !detail.card.archived_at" class="card-foot" data-foot-bar>
       <CardWaiting v-if="refer" :lines="detail.waiting" :other="detail.for_reader ? '' : detail.card.director_name" @open="talkView = 'chat'; emit('tab', CARD_TALK_TAB)" />
       <CardExpected v-if="expected.length && !inBox" :shelves="expected" :other="detail.for_reader ? '' : detail.card.director_name" @open="(t) => emit('tab', t)" />
       <CardContractTally v-if="detail.contract?.judged" :tally="detail.contract.tally" />

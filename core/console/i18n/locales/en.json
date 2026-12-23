@@ -247,7 +247,8 @@
       "seeAll": "see all {n}",
       "strays": "Off their path",
       "straysText": "These cards are at a state their type does not go through (or that the board no longer declares), or their type is no longer declared: the board's steward puts them back, or change their type from their page.",
-      "noState": "no state"
+      "noState": "no state",
+      "tabs": "Board columns"
     },
     "composer": {
       "send": "Send",
@@ -317,7 +318,11 @@
       "stalledTold": "Reported to {keeper} at {hour}, try {n}/{tries}",
       "stalledNotYet": "Not reported yet",
       "stalled": "silent",
-      "late": "late",
+      "late": {
+        "onTime": "on time",
+        "late": "late",
+        "very": "very late"
+      },
       "see": "see {name}",
       "number": "no. {n}",
       "timeTitle": "The card's time",
@@ -410,7 +415,22 @@
       "sinceYou": "awaiting you for {span}",
       "age": "age {span}",
       "took": "took {span}",
-      "awaitsOther": "Awaiting {name}"
+      "awaitsOther": "Awaiting {name}",
+      "outOne": "{name} out of range",
+      "outList": "{n} out of range: {names}",
+      "figure": {
+        "cost": "Cost",
+        "lead": "Lead time",
+        "stay": "Stay",
+        "lines": "Net lines",
+        "concentration": "Large files that grow",
+        "hotspots": "Hotspots touched",
+        "coverage": "Patch coverage",
+        "tests": "Tests added",
+        "complexity": "Complex functions",
+        "debts": "Declared debts",
+        "structure": "Structure moves"
+      }
     },
     "home": {
       "title": "Home",
@@ -793,8 +813,6 @@
     "split": {
       "mother": "Mother card {parent}",
       "motherLabel": "Mother card",
-      "motherNo": "Mother card no. {parent}",
-      "number": "no. {n}",
       "progress": "{n} ended of {total} | {n} ended of {total}",
       "progressShort": "{n}/{total}",
       "fold": "Fold the sub-cards of mother card {parent}",
@@ -803,11 +821,9 @@
       "unfoldShort": "Unfold",
       "waiting": "{n} waits for you | {n} wait for you",
       "ended": "{n} ended | {n} ended",
-      "ghost": "{who} : {title}, {count}",
       "groupAria": "Mother card {parent}: {here} of {total} in this column",
-      "here": "{here} of {total} here",
       "subTitle": "no. {id} · {title}",
-      "above": "{n} higher up, with its mother | {n} higher up, with their mother"
+      "up": "↑ no. {n}"
     },
     "talk": {
       "with": "Talk with {name}",

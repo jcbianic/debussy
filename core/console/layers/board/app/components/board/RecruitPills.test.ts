@@ -17,7 +17,7 @@ test("the header draws three faces with their state, then « +N »; a face opens
   assert.deepEqual(emitted.open, [["lucie"]]);
   const more = find("[data-test=board-recruit-more]")!;
   assert.equal(more.querySelector(".recruit-more__rest")!.textContent, "+1");
-  assert.equal(more.querySelector(".recruit-more__all")!.textContent, "1/5");
+  assert.equal(more.querySelector(".recruit-more__all")!.textContent, "1/5 au travail");
   assert.equal(more.getAttribute("title"), "1 agent au travail sur 5");
   assert.equal(more.getAttribute("aria-label"), "1 autre agent : l'équipe entière");
   assert.equal(more.getAttribute("aria-keyshortcuts"), "e");
@@ -26,10 +26,16 @@ test("the header draws three faces with their state, then « +N »; a face opens
 test("on an unreadable board the faces carry no state, and with every agent in view « +N » still leads to the team", async () => {
   const { find, findAll } = await mount(RecruitPills, { shown: [recruit("satie")], more: 0, all: 2, working: null, atWork: null });
   assert.equal(findAll("[data-test=board-recruit-pill]")[0]!.getAttribute("aria-label"), "Parler à SATIE");
-  assert.equal(find("[data-test=board-recruit-more] .recruit-more__rest")!.textContent, "···");
+  assert.doesNotMatch(find("[data-test=board-recruit-more]")!.textContent!, /[·…]/, "the one « … » of the header is « More actions »");
   assert.equal(find("[data-test=board-recruit-more]")!.getAttribute("aria-label"), "L'équipe entière");
-  assert.equal(find("[data-test=board-recruit-more] .recruit-more__all")!.textContent, "2");
+  assert.equal(find("[data-test=board-recruit-more] .recruit-more__all")!.textContent, "2 agents");
   assert.equal(find("[data-test=board-recruit-more]")!.getAttribute("title"), "2 agents");
+});
+
+test("a face names the agent that holds the post, then its role", async () => {
+  const { find } = await mount(RecruitPills, { shown: [{ ...recruit("a1b2c3"), agent_name: "Chopin", title: "ux-designer" }], more: 0, all: 7, working: 0, atWork: [] });
+  assert.equal(find("[data-test=board-recruit-pill]")!.getAttribute("aria-label"), "Parler à Chopin · ux-designer (au repos)");
+  assert.equal(find("[data-test=board-recruit-more] .recruit-more__all")!.textContent, "0/7 au travail");
 });
 
 test("a board with nobody on its team draws nothing", async () => {

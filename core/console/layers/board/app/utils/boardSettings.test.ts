@@ -1,8 +1,8 @@
+import { tongueOf } from "../../../../test/i18n.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardFile } from "./boards.ts";
 import { boardHealth, boardProblemFamily, boardLine, boardAlerts, boardDockAt, boardSettings, boardTally, boardPostHolders, boardPostTally, boardReasons } from "./boardSettings.ts";
-import { tongueOf } from "../../../../test/i18n.ts";
 
 const file = (status: BoardFile["status"], problem = ""): BoardFile => ({ path: "/i/boards/b.toml", status, problem, text: "" });
 const board = (more = {}) => ({ problem: "", ...more });
@@ -327,4 +327,12 @@ test("533:C1 the tile's facts count the distinct artifacts a deposit asks (requi
   const a = (id: string, ...by: string[]) => ({ id, gates: by.map((b) => ({ by: b })) });
   const types = [{ artifacts: [a("spec", "deposit"), a("proto", "demand"), a("pr", "deposit", "verdict")], decisions: [], journal: [] }, { artifacts: [a("pr", "deposit"), a("demo", "demand", "verdict"), a("q")], decisions: [], journal: [] }];
   assert.deepEqual(says(fam(boardSettings(detail({}, { types }), PLACED, [], []), "artifacts")), [["required", 2], ["demandable", 2]]);
+});
+
+test("the tile of the activity says which cards come first, in words of the reader's language and never in the file's", () => {
+  const first = (word: string) => fam(boardSettings(detail({}, { activity: { first: word, late: 60 } }), { board: 1, activity: 2 }, [], []), "activity").facts;
+  const text = (word: string, tongue: ReturnType<typeof tongueOf>) => first(word).map((f) => tongue.label(f.key as never));
+  assert.deepEqual([text("awaits", tongueOf("fr")), text("failed", tongueOf("fr"))], [["les cartes qui vous attendent passent d'abord"], ["les échecs passent d'abord"]]);
+  assert.deepEqual([text("awaits", tongueOf("en")), text("failed", tongueOf("en"))], [["cards awaiting you come first"], ["failures come first"]]);
+  assert.deepEqual(first(""), []);
 });

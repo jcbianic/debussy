@@ -176,7 +176,7 @@ def test_open_questions_come_before_the_verdict_they_hold_back(rules):
 
 
 def test_a_card_that_asks_is_dated_by_its_earliest_open_question_and_is_late_as_the_board_says(world, rules):
-    assert asking(rules, opened=(8, 3)) == Doing("asks", AT[3], False)
+    assert asking(rules, opened=(8, 3)) == Doing("asks", AT[3])
     assert asking(rules, opened=(99,)).since == ENTERED  # a line `at` does not hold dates nothing
     world.define("late", DOING + "\n[activity]\nlate = 1\n")
     assert asking(world.boards.cycles("late"), now="2027-01-01T00:00:00Z").late is True
@@ -186,10 +186,10 @@ def test_a_card_asks_since_its_earliest_waiting_line_and_awaits_since_its_decisi
     assert doing(rules, AWAITING).since == AT[5]
     assert doing(rules, ASKING).since == AT[3]
     both = Facts(state="building", type="idea", deposits={"framing": 5}, lines=(Line(3, "question"),))
-    assert doing(rules, both) == Doing("asks", AT[3], False)
+    assert doing(rules, both) == Doing("asks", AT[3])
     assert doing(rules, Facts(state="building", type="idea", deposits={"framing": 8}, lines=(Line(3, "question"),))).since == AT[3]
     answered = Facts(state="building", type="idea", deposits={"framing": 5}, lines=(Line(3, "question"), Line(8, "answer", 3)))
-    assert doing(rules, answered) == Doing("awaits", AT[8], False)
+    assert doing(rules, answered) == Doing("awaits", AT[8])
     early = Facts(state="building", type="idea", deposits={"framing": 8}, lines=(Line(3, "question"), Line(5, "answer", 3)))
     assert doing(rules, early).since == AT[8]
     assert (
@@ -218,20 +218,28 @@ def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(world
     assert not doing(late, CALM).late  # it awaits no one
 
 
+def test_how_late_a_card_is_counts_the_times_it_waited_its_boards_threshold_and_is_none_without_one(world, rules):
+    world.define("late", DOING + "\n[activity]\nlate = 30\n")
+    late = world.boards.cycles("late")
+    waited = {"10:34:59": 0, "10:35:00": 1, "11:05:00": 2, "13:05:00": 6}  # it waits since 10:05
+    assert {at: doing(late, AWAITING, now=f"2026-11-09T{at}Z").late_by for at in waited} == waited
+    assert doing(late, CALM).late_by is None and doing(rules, AWAITING).late_by is None
+
+
 def test_a_card_is_never_late_when_its_board_sets_no_threshold(rules):
-    assert doing(rules, AWAITING, now="2027-01-01T00:00:00Z") == Doing("awaits", AT[5], False)
+    assert doing(rules, AWAITING, now="2027-01-01T00:00:00Z") == Doing("awaits", AT[5])
 
 
 def test_a_card_on_no_board_has_no_end_state_awaits_first_and_is_never_late():
     none = Cycles.none()
     assert none.cards.states == []
     cards = none.cards
-    assert cards.doing(CALM, [], [], Works(), at={}, entered=ENTERED, now=NOW) == Doing("manual", ENTERED, False)
+    assert cards.doing(CALM, [], [], Works(), at={}, entered=ENTERED, now=NOW) == Doing("manual", ENTERED)
     assert cards.doing(Facts(state="shipped"), [], [], Works(active=1), at={}, entered=ENTERED, now=NOW).word == "running"
     framing = DecisionView(id="framing", label="Cadrage", on=["framing"], options=[])
     failed = Works(handled=True, handler_status="failed")
     long_after = "2027-01-01T00:00:00Z"
-    assert cards.doing(AWAITING, [framing], [], failed, at=AT, entered=ENTERED, now=long_after) == Doing("awaits", AT[5], False)
+    assert cards.doing(AWAITING, [framing], [], failed, at=AT, entered=ENTERED, now=long_after) == Doing("awaits", AT[5])
 
 
 def test_since_when_a_card_awaits_is_the_earliest_of_its_decisions_not_before_the_last_answer():

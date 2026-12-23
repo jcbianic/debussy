@@ -85,7 +85,7 @@ def test_a_board_counts_its_cards_by_outcome_and_averages_what_a_finished_card_c
     s = stats(world)
     assert (s.delivered, s.failed, s.running) == (1, 1, 1)
     assert s.budget_per_card_usd == 2.0
-    assert s.failure_rate == 0.5
+    assert (s.failure_rate, s.failed_30d, s.ended_30d) == (0.5, 1, 2)
 
 
 def test_the_median_delivery_is_the_odd_ones_middle_and_the_even_ones_mean_creation_to_the_end_state(world):
@@ -107,6 +107,7 @@ def test_the_delivery_and_the_failure_rate_look_at_the_last_30_days_only(world):
     world.at = "2026-12-20T12:00:00Z"
     s = world.cards.reads.stats("stats")
     assert (s.delivery_median_s, s.failure_rate, s.delivered, s.failed) == (None, None, 1, 1)
+    assert (s.failed_30d, s.ended_30d) == (0, 0)
 
 
 def test_a_card_archived_before_its_end_is_in_no_count_and_one_archived_after_stays(world):

@@ -21,18 +21,18 @@ export function deliveredTiles(view: BoardDelivered, { t }: Tongue): DeliveredTi
   }));
 }
 
-export type DeliveredShape = "network" | "islands";
-export const DELIVERED_NARROW = 760;
+export type DeliveredShape = "list" | "network" | "islands";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
-/** The shape the URL asks for; without a valid one, the network, or the islands on a narrow screen. */
-export function deliveredShape(query: RouteQuery, narrow: boolean): DeliveredShape {
+/** The shape the URL asks for; without a valid one, the list, or the network when the URL asks for the axis only it has. */
+export function deliveredShape(query: RouteQuery): DeliveredShape {
   const v = Array.isArray(query.shape) ? query.shape[0] : query.shape;
-  return v === "network" || v === "islands" ? v : narrow ? "islands" : "network";
+  return v === "network" || v === "islands" ? v : deliveredAxis(query) ? "network" : "list";
 }
 
-/** What goes into the URL for a shape: nothing when it is the one the screen gives anyway, so that the address stays plain. */
-export const deliveredShapeQuery = (shape: DeliveredShape, narrow: boolean): Record<string, string> => (shape === (narrow ? "islands" : "network") ? {} : { shape });
+/** What a choice of shape writes into the URL: nothing for the list, so that the address stays plain; the axis of the releases goes with the network. */
+export const deliveredShapeQuery = (shape: DeliveredShape): Record<string, string | undefined> =>
+  ({ shape: shape === "list" ? undefined : shape, ...(shape !== "network" && { axis: undefined }) });
 
 export type MotherState = "none" | "delivered" | "open" | "closed";
 const MOTHERS: readonly MotherState[] = ["none", "delivered", "open", "closed"];
@@ -123,7 +123,7 @@ export function releaseAxis(view: BoardDelivered): { columns: string[]; of: Reco
   return { columns: [...view.release_tags, "unreleased", "none"], of: Object.fromEntries(view.cards.map((c) => [c.id, c.release ?? "none"])) };
 }
 
-export function deliveredAxis(query: Record<string, string | (string | null)[] | null | undefined>): boolean {
+export function deliveredAxis(query: RouteQuery): boolean {
   return (Array.isArray(query.axis) ? query.axis[0] : query.axis) === "release";
 }
 

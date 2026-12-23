@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardView } from "./boards.ts";
-import { boardLineSpan, boardsOpenToCards, cardFabBoard, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardStewardText, boardIcon, boardCloneText, boardConfigPath, boardPath, boardLotPath, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, boardArmPullOffered, BOARD_POST_MODEL_TEXT } from "./boards.ts";
+import { boardLineSpan, boardsOpenToCards, cardFabBoard, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardStewardText, boardIcon, boardCloneText, boardConfigPath, boardPath, boardLotPath, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardFabLift, boardArmPlace, boardArmText, boardArmPullOffered, BOARD_POST_MODEL_TEXT } from "./boards.ts";
 import { boardNavItems } from "./boardNav.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD, state } from "../../test/fixtures.ts";
@@ -77,13 +77,13 @@ const TURNS = { capacity: 3, active: [1, 2], queue: [4, 5], paused: false };
 test("a capacity is said as the places taken over the places it has and what waits; without a limit, only who works", () => {
   assert.equal(boardCapacityText(TURNS, FR_TONGUE), "2 / 3 actives · 2 en file");
   assert.equal(boardCapacityText({ capacity: 3, active: [1], queue: [], paused: false }, FR_TONGUE), "1 / 3 actives");
-  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [], paused: false }, FR_TONGUE), "Capacité : aucune");
-  assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [], paused: false }, FR_TONGUE), "Capacité : aucune · 2 actives");
+  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [], paused: false }, FR_TONGUE), "Sans limite");
+  assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [], paused: false }, FR_TONGUE), "Sans limite · 2 actives");
 });
 
 test("a paused board says so before its capacity, which stays readable", () => {
   assert.equal(boardCapacityText({ ...TURNS, paused: true }, FR_TONGUE), "En pause · 2 / 3 actives · 2 en file");
-  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [4], paused: true }, FR_TONGUE), "En pause · Capacité : aucune");
+  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [4], paused: true }, FR_TONGUE), "En pause · Sans limite");
 });
 
 test("a steward's pill says in its tooltip what a click does", () => {
@@ -185,13 +185,29 @@ test("a card is armed from an issue only on a board that has issue groups and a 
   const group = { id: "backlog", label: "À cadrer", criteria: "", state: "open", assignee: "", milestone: "", status: "", repository: "app", connected: false, kind: "issues", labels: [] };
   const type = { id: "carte" } as BoardView["types"][number];
   const bare = { ...BOARD, repositories: [] };
-  assert.equal(boardArmOffered({ ...bare, issues: [group], types: [type] }), true);
-  assert.equal(boardArmOffered({ ...bare, issues: [], types: [type] }), false);
-  assert.equal(boardArmOffered({ ...bare, issues: [group], types: [] }), false);
+  assert.equal(boardArmPlace({ ...bare, issues: [group], types: [type] }), "column");
+  assert.equal(boardArmPlace({ ...bare, issues: [], types: [type] }), "");
+  assert.equal(boardArmPlace({ ...bare, issues: [group], types: [] }), "");
   assert.equal(boardArmPullOffered({ ...bare, types: [type] }), false);
   assert.equal(boardArmPullOffered({ ...BOARD, types: [type] }), true);
-  assert.equal(boardArmOffered({ ...BOARD, issues: [], types: [type] }), true);
+  assert.equal(boardArmPlace({ ...BOARD, issues: [], types: [type], repositories: BOARD.repositories.map((r) => ({ ...r, product: false })) }), "column");
   assert.equal(boardArmPullOffered({ ...BOARD, types: [] }), false);
+});
+
+test("a board with no issue group and no repository of its own offers no arming in its column: it moves under « More actions », named by its source", () => {
+  const type = { id: "work", label: "Travail" } as BoardView["types"][number];
+  const inherited = { ...BOARD, issues: [], types: [type], repositories: BOARD.repositories.map((r) => ({ ...r, product: true })) };
+  assert.equal(boardArmPlace(inherited), "menu");
+  assert.deepEqual(["fr", "en"].map((l) => boardArmText(inherited, tongueOf(l as "fr" | "en"))), ["Armer depuis une PR", "Arm from a pull request"]);
+  assert.deepEqual(["fr", "en"].map((l) => boardArmText({ issues: [{} as BoardView["issues"][number]] }, tongueOf(l as "fr" | "en"))), ["Armer depuis une issue", "Arm from an issue"]);
+});
+
+test("the floating button rises above the highest bar docked at the window's foot under it, and above no other", () => {
+  const fab = { left: 314, right: 366 };
+  const bar = (top: number, bottom: number, left = 0, right = 390) => ({ left, right, top, bottom });
+  assert.equal(boardFabLift(fab, [], 844), 0);
+  assert.equal(boardFabLift(fab, [bar(804, 844), bar(690, 832)], 844), 154);
+  assert.equal(boardFabLift(fab, [bar(300, 400), bar(900, 940), bar(804, 844, 0, 300)], 844), 0);   // in the page's flow, below the window, beside the button
 });
 
 test("a board is deleted only once its name is typed exactly", () => {

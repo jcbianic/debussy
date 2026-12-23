@@ -25,7 +25,7 @@ const look = computed(() => {
 const { zone } = useFormat();
 const quotaReset = inject(QUOTA_RESET, ref(""));
 const label = computed(() => (theirs.value ? look.value.label : tileBand(a.value, props.state, tongue.value, props.quotaTurn)));
-const late = computed(() => a.value.late && !theirs.value);
+const late = computed(() => (theirs.value ? null : tileLate(a.value.late_by, tongue.value)));
 // What it says of time, read from the page's clock (`clock`) in computeds: a tick that leaves its words as they were draws nothing again.
 const message = computed<TileMessage | null>((before) => keepSame(before, tileMessage(props.placed, clock, tongue.value, { reset: quotaReset.value, zone: zone.value, turn: props.quotaTurn })));
 // Its time words, from the instant since which they read as they do (`spanAt`): a tick moves that instant only when they change.
@@ -36,7 +36,7 @@ const time = computed(() => tileTime(props.placed, timeAt.value, tongue.value));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));
 const miss = computed(() => tileMiss(a.value, tongue.value));
 const deposits = computed(() => a.value.deposited.map((x) => ({ x, ...tileDeposit(x, tongue.value) })));
-const out = computed(() => tileOut(props.placed, tongue.value));
+const out = computed(() => tileOut(props.placed.out, tongue.value));
 const job = computed(() => a.value.jobs[0] ?? null);
 const jobText = computed(() => (job.value ? jobTimes(job.value, clock(), tongue.value) : ""));
 const jobPip = computed(() => (job.value ? jobSpan(job.value, clock(), tongue.value) : ""));
@@ -53,6 +53,7 @@ const stay = (live: () => boolean) => { const first = live(); return computed(()
 const hasMessage = stay(() => !!message.value), hasQuestion = stay(() => !!question.value), hasDeposits = stay(() => a.value.deposited.length > 0), hasJob = stay(() => !!job.value), hasOut = stay(() => !!out.value), hasFollows = stay(() => props.placed.follows.length > 0);
 const waits = computed(() => tileWaits(props.placed));
 const waitsText = computed(() => t("shell.tile.waits.title", { cards: waits.value.map((b) => `${b.id} (${b.state})`).join(", ") }));
+const mother = computed(() => t("shell.split.mother", { parent: card.value.parent }));
 // The other cards of its board have its address, but for their number.
 const cardTo = (id: number) => props.to.replace(/[^/]+$/, String(id));
 const crowded = computed(() => !!props.faces.handler || props.faces.others.length > 0 || props.faces.more.length > 0);
@@ -113,10 +114,11 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
       <span v-if="meta.waiting > 0" class="cardtile__meta-waiting" data-test="split-waiting">{{ t('shell.split.waiting', { n: meta.waiting }) }}</span>
     </p>
   </article>
-  <article v-else ref="root" class="cardtile" :data-activity="theirs ? 'theirs' : a.word" :data-provisional="placed.title_provisional || undefined" :data-late="late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" :data-steady="steady || undefined" data-test="board-card">
+  <article v-else ref="root" class="cardtile" :data-activity="theirs ? 'theirs' : a.word" :data-provisional="placed.title_provisional || undefined" :data-late="late?.tone" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" :data-steady="steady || undefined" data-test="board-card">
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
+        <span v-if="card.parent" class="cardtile__up num" :title="mother" data-test="board-card-up">{{ t('shell.split.up', { n: card.parent }) }}</span>
         <BaseCardFollow v-if="hasFollows" :follows="placed.follows" folded />
         <slot name="mark" :card="card" />
         <span v-if="waits[0]" class="cardtile__waiting num" role="img" :title="waitsText" :aria-label="waitsText" data-test="board-card-waits"><UIcon name="i-lucide-lock" class="icon-s" /><b>{{ waits[0].id }}{{ waits.length > 1 ? ` +${waits.length - 1}` : "" }}</b></span>
@@ -127,7 +129,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__keeper cardtile__stalled" :title="t('shell.tile.keeperTitle', { by: a.kept_by })" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.keptBy', { by: a.kept_by }) }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">{{ t('shell.tile.stalled') }}</span>
         <span v-if="job" class="cardtile__jobpip num" role="img" :title="jobLabel" :aria-label="jobLabel" :data-long="jobIsLong || undefined"><UIcon name="i-lucide-cog" class="icon-s" />{{ jobPip }}</span>
-        <span v-if="out" class="num" role="img" :title="out" :aria-label="out" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ placed.out }}</span>
+        <span v-if="out" class="num" role="img" :title="out.tip" :aria-label="out.tip" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ placed.out.length }}</span>
         <UIcon v-if="miss.lead" name="i-lucide-target" class="icon-s" role="img" :title="miss.lead" :aria-label="miss.lead" data-miss />
         <span class="num" :data-miss="miss.cost ? '' : undefined" :title="miss.cost || undefined" :aria-label="miss.cost || undefined">{{ tileCost(a, tongue) }}</span>
       </span>
@@ -140,7 +142,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <span v-if="a.word === 'running'" class="cardtile__led" />
         <UIcon v-else :name="look.icon" class="icon-s" />
         <b>{{ label }}</b>
-        <span v-if="late" class="cardtile__late">{{ t('shell.tile.late') }}</span>
+        <span v-if="late && late.tone !== 'calm'" class="cardtile__late">{{ late.text }}</span>
         <slot v-if="!crowded" name="mark" :card="card" />
         <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__keeper cardtile__stalled" :title="t('shell.tile.keeperTitle', { by: a.kept_by })" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.keptBy', { by: a.kept_by }) }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">{{ t('shell.tile.stalled') }}</span>
@@ -151,7 +153,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
       </div>
       <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
       <BaseCardFollow v-if="hasFollows" :follows="placed.follows" :folded="false" />
-      <p v-if="out && hasOut" class="cardtile__out" role="img" :aria-label="out" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ out }}</p>
+      <p v-if="out && hasOut" class="cardtile__out" role="img" :title="out.tip" :aria-label="out.tip" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ out.text }}</p>
       <p v-if="waits.length" class="deps" data-test="board-card-waits">
         <span v-if="a.word === 'blocked'" class="cardtile__go" :title="t('shell.tile.waits.goTitle')"><UIcon name="i-lucide-check" class="icon-s" />{{ t('shell.tile.waits.go') }}</span>
         {{ t('shell.tile.waits.for') }}
@@ -182,6 +184,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
       </p>
       <p class="cardtile__skeleton" data-test="board-card-skeleton">
         <span class="num">{{ t('shell.tile.number', { n: card.id }) }}</span>
+        <NuxtLink v-if="card.parent" :to="cardTo(card.parent)" class="cardtile__up num" :title="mother" data-test="board-card-up">{{ t('shell.split.up', { n: card.parent }) }}</NuxtLink>
         <span v-if="stray || labelled" class="num" data-test="board-card-state">{{ state }}</span>
         <span class="num" :title="miss.lead || t('shell.tile.timeTitle')" :aria-label="miss.lead || undefined" :data-miss="miss.lead ? '' : undefined"><UIcon :name="miss.lead ? 'i-lucide-target' : 'i-lucide-hourglass'" class="icon-s" />{{ time }}</span>
         <span class="num" :title="miss.cost || t('shell.tile.costTitle')" :aria-label="miss.cost || undefined" :data-miss="miss.cost ? '' : undefined"><UIcon :name="miss.cost ? 'i-lucide-target' : 'i-lucide-coins'" class="icon-s" />{{ tileCost(a, tongue) }}</span>

@@ -2,7 +2,7 @@
 
 const props = defineProps<{ delivered: BoardDelivered | null; failure: string; filtered: boolean; shape: DeliveredShape; whole?: BoardDelivered | null; filter?: DeliveredFilter; axis?: boolean; lens?: "closed" | "reading" | "unanswered" | "ready" }>();
 defineEmits<{ clear: []; shape: [DeliveredShape]; filter: [filter: DeliveredFilter]; axis: [on: boolean]; lens: [] }>();
-const SHAPES = [{ id: "network", label: tk("board.delivered.shape.network") }, { id: "islands", label: tk("board.delivered.shape.islands") }] as const;
+const SHAPES = [{ id: "list", label: tk("board.delivered.shape.list") }, { id: "network", label: tk("board.delivered.shape.network") }, { id: "islands", label: tk("board.delivered.shape.islands") }] as const;
 const tongue = useTongue();
 const { zone } = useFormat();
 const options = computed(() => (props.whole && props.filter ? deliveredOptions(props.whole, props.filter, zone.value, tongue.value) : null));
@@ -23,7 +23,8 @@ const tiles = computed(() => (props.delivered ? deliveredTiles(props.delivered, 
       <button v-for="s in SHAPES" :key="s.id" type="button" class="delivered-shapes__choice" :aria-pressed="shape === s.id" data-test="delivered-shape" @click="$emit('shape', s.id)">{{ tongue.label(s.label) }}</button>
       <button v-if="shape === 'network'" type="button" class="delivered-shapes__choice" :aria-pressed="!!axis" data-test="delivered-axis" @click="$emit('axis', !axis)">{{ $t('board.delivered.release.axis') }}</button>
     </div>
-    <BoardDeliveredNetwork v-if="shape === 'network'" :delivered="delivered" :axis="axis && lens === 'ready'" />
+    <BoardDeliveredList v-if="shape === 'list'" :cards="delivered.cards" />
+    <BoardDeliveredNetwork v-else-if="shape === 'network'" :delivered="delivered" :axis="axis && lens === 'ready'" />
     <BoardDeliveredIslands v-else :tiles="tiles" />
   </template>
 </template>

@@ -636,10 +636,15 @@ def test_a_cost_lead_or_stay_above_its_target_is_out_with_the_figures_of_the_mea
     assert sig(board, current) == (1, 2, 0, 0, USUAL_MIN)  # the lead is over its target; the measure's figure is inside its range
 
 
-def tiles(w) -> dict[int, int]:
+def outside(w) -> dict[int, list[str]]:
     """`PlacedCard.out` of every card the board places, by number."""
     on = w.cards.reads.on_board("reference")
     return {p.card.id: p.out for col in on.columns for s in col.states for p in s.cards} | {p.card.id: p.out for p in on.strays}
+
+
+def tiles(w) -> dict[int, int]:
+    """How many figures each card the board places has out of its range."""
+    return {card: len(out) for card, out in outside(w).items()}
 
 
 def test_a_tile_counts_the_figures_out_of_range_as_the_page_of_the_card_does(board, repo):
@@ -653,7 +658,11 @@ def test_a_tile_counts_the_figures_out_of_range_as_the_page_of_the_card_does(boa
         figures = tiles(board)
         for n in (inside, above, never):
             assert figures[int(n)] == board.cards.get(n).signal.out
-    assert [tiles(board)[int(n)] for n in (inside, above, never)] == [1, 2, 1]
+    assert [outside(board)[int(n)] for n in (inside, above, never)] == [
+        ["lead"],
+        ["lead", "lines"],
+        ["lead"],
+    ]  # which, not only how many (UX 29)
 
 
 def test_a_tile_in_range_or_never_measured_is_unmarked_and_follows_the_last_measure(board, repo):
@@ -701,8 +710,8 @@ def test_the_list_counts_the_cards_marked_on_every_page_and_marks_each_as_its_ti
     for when in ("2026-12-01T00:00:00Z", "2030-01-01T00:00:00Z"):
         board.at = when
         whole = listed(board)
-        figures = tiles(board)  # the tile's count, `PlacedCard.out`: one rule for the tile and the list
-        assert {c.id: len(whole.outs.get(c.id, [])) for c in whole.cards} == {c.id: figures[c.id] for c in whole.cards}
+        figures = outside(board)  # the tile's figures, `PlacedCard.out`: one rule for the tile and the list
+        assert {c.id: whole.outs.get(c.id, []) for c in whole.cards} == {c.id: figures[c.id] for c in whole.cards}
         assert whole.out == sum(1 for n in whole.outs.values() if n)
         assert (
             all(whole.outs.values()) and whole.has_out

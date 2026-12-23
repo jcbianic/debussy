@@ -15,8 +15,10 @@ export const boardNavItems = (boards: readonly Listed[], counts: Readonly<BoardC
     const by = counts && !b.problem ? (counts.boards[b.id] ?? {}) : null;
     const waiting = counts && !b.problem && !b.paused ? (counts.awaiting[b.id] ?? 0) : 0;   // the brick leaves a paused board out: so does the console, until it is read again
     const total = by ? Object.values(by).reduce((sum, k) => sum + k, 0) : 0;
+    const ends = new Set(b.states.filter((s) => s.end).map((s) => s.id));
+    const open = by ? Object.entries(by).reduce((sum, [state, k]) => sum + (ends.has(state) ? 0 : k), 0) : 0;   // a card in no state of the board is open too
     const paused = b.paused && !b.problem;
-    const hint = b.problem ? t("board.unreadableShort") : paused ? "" : by ? t("board.nav.cards", { n: total }) : "";
+    const hint = b.problem ? t("board.unreadableShort") : paused ? "" : by ? `${t("board.nav.cards", { n: total })} · ${t("board.page.open", { n: open })}` : "";
     const opens = n === 0 ? b.group !== "" : b.group_rank !== own[n - 1]!.group_rank;
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
       ...(opens && b.group && { heading: b.group }), ...(opens && !b.group && n > 0 && { divider: true }), ...(b.is_self && { tag: boardSelfTag }),

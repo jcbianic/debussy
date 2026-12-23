@@ -7,7 +7,7 @@ import { tongueOf } from "../../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const NOW = Date.parse("2026-11-10T12:05:00Z");
-const wait = (card: number, title: string, reason: string, rank = 0, late = false) => ({ card, title, reason, rank, since: "2026-11-10T09:00:00Z", late, director: "", director_name: "", for_reader: true });
+const wait = (card: number, title: string, reason: string, rank = 0, late_by: number | null = null) => ({ card, title, reason, rank, since: "2026-11-10T09:00:00Z", late: !!late_by, late_by, director: "", director_name: "", for_reader: true });
 const fold = (cards: ReturnType<typeof wait>[], o: { paused?: boolean; failed?: boolean } = {}) => boardWaitingFold({ board: "flux", cards, paused: !!o.paused } as never, !!o.failed, FR_TONGUE);
 const props = (f: ReturnType<typeof fold>) => ({ board: "flux", fold: f, clock: () => NOW });
 
@@ -24,7 +24,7 @@ test("what waits for the Director comes first, under its verbs, then a rule and 
 });
 
 test("a card that waits for him is a whole link to its card, with how long, and a late one says so", async () => {
-  const { find } = await mount(Line, props(fold([wait(2, "Une question", "asks", 0, true), wait(3, "Un verdict", "awaits")])));
+  const { find } = await mount(Line, props(fold([wait(2, "Une question", "asks", 0, 1), wait(3, "Un verdict", "awaits")])));
   const late = find("[data-test=board-awaiting-card-2]")!;
   assert.equal(late.getAttribute("href"), "/cards/2");
   assert.ok(late.hasAttribute("data-late"));
@@ -95,4 +95,13 @@ test("a long group shows those that waited longest and the rest on demand; its c
   await set({});
   assert.deepEqual(drawn(), [30, 8]);
   assert.equal(find("[data-test=board-awaiting-rest-awaits]"), null);
+});
+
+test("a wait on time, one twice over its board's threshold and one six times over have three tones and three words", async () => {
+  const cards = [wait(1, "A", "awaits", 0, 0), wait(2, "B", "awaits", 0, 2), wait(3, "C", "awaits", 0, 6)];
+  const { find } = await mount(Line, props(fold(cards)));
+  const row = (n: number) => find(`[data-test=board-awaiting-card-${n}]`)!;
+  assert.deepEqual([1, 2, 3].map((n) => row(n).getAttribute("data-late")), ["calm", "warn", "bad"]);
+  assert.deepEqual([1, 2, 3].map((n) => row(n).querySelector(".pill")?.getAttribute("data-tone") ?? null), [null, "warn", "bad"]);
+  assert.deepEqual([1, 2, 3].map((n) => row(n).querySelector(".board-awaiting__since > :last-child")!.textContent), ["dans les temps", "en retard", "très en retard"]);
 });

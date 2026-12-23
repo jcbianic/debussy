@@ -7,7 +7,7 @@ import LotCardsRegion from "./LotCardsRegion.vue";
 
 startEach(import.meta.url);
 
-const placed = (id: number, title: string, extra: Record<string, unknown> = {}) => ({ card: { id, board: "flux", title, state: "doing", lot: "1.9.0" }, awaited: [], outcome: "", out: 0, held: [], waiting: [], answered: [], title_provisional: false, activity: {}, ...extra });
+const placed = (id: number, title: string, extra: Record<string, unknown> = {}) => ({ card: { id, board: "flux", title, state: "doing", lot: "1.9.0" }, awaited: [], outcome: "", out: [], held: [], waiting: [], answered: [], title_provisional: false, activity: {}, ...extra });
 const at = (state: string, label: string, cards: ReturnType<typeof placed>[], extra: Record<string, unknown> = {}) => ({ state, label, cards, end: "", fold: false, grouped: 0, start: false, total: cards.length, ...extra });
 const read = () => ({
   board: "flux", open: 5, splits: [], state_lines: {},

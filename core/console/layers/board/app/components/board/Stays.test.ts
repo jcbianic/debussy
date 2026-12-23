@@ -58,3 +58,22 @@ test("the list for a narrow screen carries the same rows, the overshoot visible"
   assert.match(first(cards[1]!), /—/);
   assert.match(first(cards[0]!), /sans cible/);
 });
+
+const heads = (find: (s: string) => Element | null) => [...find("[data-test=stays-table] thead tr")!.querySelectorAll("th")].map((th) => th.textContent);
+
+test("a column no state fills is replaced by a note: no target, with the way to set one; nothing to compare with", async () => {
+  const bare = { ...stays, states: [state("go", "Go", { net_median_before_s: null, net_change_s: null, change: null }), state("build", "Build", { entries: 0, returns: 0, ...none })] };
+  const { find, findAll } = await mount(Stays, { stays: bare });
+  assert.deepEqual(heads(find), ["État", "Entrées", "Séjour net médian", "p90", "Attente du Directeur"]);
+  assert.deepEqual(findAll("[data-test=stays-table] tbody tr").map((tr) => tr.querySelectorAll("td").length), [5, 5]);
+  assert.equal(first(find("[data-test=stays-no-target]")), "Aucune cible de séjour : en fixer une dans [targets]. Cibles");
+  assert.equal(find("[data-test=stays-no-target] a")!.getAttribute("href"), "/instance/boards/abc123#targets");
+  assert.match(first(find("[data-test=stays-no-compare]")), /^Aucune comparaison/);
+  assert.doesNotMatch(first(find("[data-test=stays-cards]")), /sans cible|était/);
+});
+
+test("a column one state fills is drawn for all, with no note", async () => {
+  const { find } = await mount(Stays, { stays });
+  assert.equal(heads(find).length, 8);
+  assert.deepEqual([find("[data-test=stays-no-target]"), find("[data-test=stays-no-compare]")], [null, null]);
+});

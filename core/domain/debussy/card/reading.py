@@ -891,7 +891,7 @@ class Reading:
                 waiting=j.waiting(_for_the_director(p.read.asked[c.id]), p.read.weighed[d.owner(c.id)], names, personas),
                 answered=answered.get(c.id, []),
                 outcome=p.cycles.cards.outcome(c.state),
-                out=len(self._out(c, p.cycles, measured.get(d.owner(c.id)), p.read.activity[c.id].cost_usd, now, ends)),
+                out=self._out(c, p.cycles, measured.get(d.owner(c.id)), p.read.activity[c.id].cost_usd, now, ends),
                 follows=(follows or {}).get(c.id, []),
                 blockers=(waited := _waited(p, p.read.facts[c.id])),
                 arrived=len(p.read.facts[c.id].blockers) - len(waited),
