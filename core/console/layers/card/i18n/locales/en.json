@@ -254,7 +254,7 @@
     },
     "filters": {
       "label": "Cards shown",
-      "current": "Active",
+      "current": "Not archived",
       "mine": "Yours",
       "archived": "Archived",
       "frozen": "Frozen"
@@ -397,7 +397,12 @@
       "target": "target",
       "detail": "Detail",
       "which": "Which | Which ones",
+      "outside": "{name} out of range",
+      "outsideTitle": "Out of range: {names}",
       "name": {
+        "cost": "Cost",
+        "lead": "Lead time",
+        "stay": "Stay",
         "lines": "Net lines",
         "concentration": "Large files that grow",
         "hotspots": "Hotspots touched",

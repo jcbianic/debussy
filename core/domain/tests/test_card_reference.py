@@ -702,7 +702,7 @@ def test_the_list_counts_the_cards_marked_on_every_page_and_marks_each_as_its_ti
         board.at = when
         whole = listed(board)
         figures = tiles(board)  # the tile's count, `PlacedCard.out`: one rule for the tile and the list
-        assert {c.id: whole.outs.get(c.id, 0) for c in whole.cards} == {c.id: figures[c.id] for c in whole.cards}
+        assert {c.id: len(whole.outs.get(c.id, [])) for c in whole.cards} == {c.id: figures[c.id] for c in whole.cards}
         assert whole.out == sum(1 for n in whole.outs.values() if n)
         assert (
             all(whole.outs.values()) and whole.has_out
@@ -710,7 +710,7 @@ def test_the_list_counts_the_cards_marked_on_every_page_and_marks_each_as_its_ti
         for offset in range(0, whole.total):
             page = listed(board, limit=1, offset=offset)
             assert page.out == whole.out and len(page.cards) == 1
-    assert [whole.outs[int(n)] for n in (inside, above, never)] == [1, 2, 1]
+    assert [whole.outs[int(n)] for n in (inside, above, never)] == [["lead"], ["lead", "lines"], ["lead"]]
 
 
 def test_a_list_with_nothing_out_counts_zero_and_marks_none(board, repo):

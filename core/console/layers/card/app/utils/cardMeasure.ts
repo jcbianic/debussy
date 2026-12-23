@@ -64,7 +64,16 @@ function cardQualityFigure(f: Schemas["MeasureFigure"], metric = "", { t, label 
 
 
 type Metric = CardMeasureRow["metric"];
+export type Tracked = NonNullable<Schemas["CardListing"]["outs"]>[string][number];
 const NAMES: Record<Metric, MessageKey> = { lines: tk("card.measure.name.lines"), concentration: tk("card.measure.name.concentration"), hotspots: tk("card.measure.name.hotspots"), coverage: tk("card.measure.name.coverage"), tests: tk("card.measure.name.tests"), complexity: tk("card.measure.name.complexity"), debts: tk("card.measure.name.debts"), structure: tk("card.measure.name.structure") };
+const TRACKED: Record<Tracked, MessageKey> = { cost: tk("card.measure.name.cost"), lead: tk("card.measure.name.lead"), stay: tk("card.measure.name.stay"), ...NAMES };
+
+/** A card's figures out of their range, on a badge: alone, by its name (« Délai hors plage »); several, their count. The title names them all. */
+export function cardOutside(names: readonly Tracked[], { t, label }: Tongue): { label: string; title: string } | null {
+  const said = names.map((n) => label(TRACKED[n]));
+  if (!said.length) return null;
+  return { label: said.length === 1 ? t("card.measure.outside", { name: said[0] }) : t("shell.tile.out", { n: said.length }), title: t("card.measure.outsideTitle", { names: said.join(", ") }) };
+}
 const ICONS: Record<Metric, string> = { lines: "i-lucide-text", concentration: "i-lucide-weight", hotspots: "i-lucide-flame", coverage: "i-lucide-shield-check", tests: "i-lucide-flask-conical", complexity: "i-lucide-route", debts: "i-lucide-receipt", structure: "i-lucide-network" };
 const CAUSES: Record<Exclude<CardMeasureRow["why"], "">, MessageKey> = { fast: tk("card.measure.fast"), unreadable: tk("card.measure.unreadable"), baseless: tk("card.measure.noReference"), no_patch: tk("card.measure.noPatch") };
 const GAPS = new Set<Metric>(["lines", "tests", "complexity", "debts"]); // the figure of these is a gap: signed
