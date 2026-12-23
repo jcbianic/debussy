@@ -385,6 +385,7 @@ def _where(
     roots: bool = False,
     owners: tuple[Owner, ...] = (),
     places: Mapping[str, str] | None = None,
+    named: tuple[Owner, ...] = (),
 ) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
@@ -409,9 +410,16 @@ def _where(
         like = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         shown, shown_args = _shown(places or {})
         columns = [(c, []) for c in _SEARCHED] + [(shown, shown_args)]
-        terms.append("(" + " OR ".join(f"LOWER(COALESCE({c}, '')) LIKE ? ESCAPE '\\'" for c, _ in columns) + ")")
+        terms.append(
+            "("
+            + " OR ".join(
+                [*(f"LOWER(COALESCE({c}, '')) LIKE ? ESCAPE '\\'" for c, _ in columns), f"(s.owner_kind, s.owner_ref) IN {PAIRS}"]
+            )
+            + ")"
+        )
         for _, bound in columns:
             args += [*bound, like]
+        args.append(pairs(named))
     return (" WHERE " + " AND ".join(terms) if terms else ""), args
 
 
@@ -587,6 +595,7 @@ class SessionStore:
         query: str = "",
         roots: bool = False,
         places: Mapping[str, str] | None = None,
+        named: tuple[Owner, ...] = (),
         sort: str = "started",
         asc: bool = False,
         limit: int = 0,
@@ -594,10 +603,10 @@ class SessionStore:
     ) -> list[Listed]:
         """Sessions as a read shows them, newest first, in one query. Each argument given narrows the list: `status` is one status,
         `statuses` any of several; `owners` any of several; `archived` True or False keeps only the archived or the other ones; `query`
-        is a text searched in the name, id, folder, role, thread and owner (case ignored); `roots` keeps the roots of their trees (no
+        is a text searched in the name, id, folder, role, thread and owner (case ignored), the sessions of the owners `named` found with it; `roots` keeps the roots of their trees (no
         session owns them). `sort` is a key of `SORTS`, descending unless `asc`, the newest first among equals. `limit` caps the count
         (0: all) after `offset` skipped some. Each says what its tree does and costs (`trees`)."""
-        where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots, owners, places)
+        where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots, owners, places, named)
         sql = _LISTED + where + f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}, s.started_at DESC, s.rowid DESC"
         if limit:
             sql += " LIMIT ?"
@@ -709,10 +718,15 @@ class SessionStore:
         query: str = "",
         roots: bool = False,
         places: Mapping[str, str] | None = None,
+        named: tuple[Owner, ...] = (),
     ) -> int:
         """How many sessions `listed` would find with the same arguments, whatever its limit and offset."""
-        where, args = _where("", status, statuses, owner, role, thread, archived, query, roots, owners, places)
+        where, args = _where("", status, statuses, owner, role, thread, archived, query, roots, owners, places, named)
         return int(self._db.execute("SELECT COUNT(*)" + _FROM + where, args).fetchone()[0])
+
+    def owners(self) -> list[str]:
+        """Every owner that holds a session, once."""
+        return [f"{r[0]}:{r[1]}" for r in self._db.execute("SELECT DISTINCT owner_kind, owner_ref FROM sessions WHERE owner_ref != ''")]
 
     def by_status(self) -> dict[str, int]:
         """How many sessions not archived are in each status (a status nobody is in is left out)."""

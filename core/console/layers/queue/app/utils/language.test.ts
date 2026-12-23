@@ -13,8 +13,8 @@ const job = (over: Partial<QueueJob> = {}): QueueJob => ({
 test("a job's state, how it ended and where a ceiling comes from are said in English, and in French", () => {
   assert.deepEqual((["queued", "running", "done", "cancelled", "expired"] as const).map((s) => queueStateWords(s, en)), ["waiting", "running", "done", "cancelled", "timed out"]);
   assert.equal(queueStateWords("queued", fr), "en attente");
-  assert.equal(queueEnded(job(), en), "done, code 0");
-  assert.equal(queueEnded(job({ returncode: 2, ending: "failed" }), en), "failed, code 2");
+  assert.equal(queueEnded(job(), en), "succeeded");
+  assert.equal(queueEnded(job({ returncode: 2, ending: "failed" }), en), "failed (code 2)");
   assert.equal(queueEnded(job({ state: "expired", returncode: null, ending: "expired" }), en), "timed out, stopped");
   assert.equal(queueEnded(job({ lost: true, ending: "lost" }), en), "lost: its process has gone");
   assert.equal(queueEnded(job({ stopped_by: "memory", ending: "memory", peak_mib: 6144, mem_limit_mib: 4096 }), en), "killed by the queue: memory 6 GiB over 4 GiB");

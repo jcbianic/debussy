@@ -13,12 +13,14 @@ const askable = computed(() => {
   return Number.isInteger(n) && n >= bounds.value.min && n <= bounds.value.max && n * 60 !== props.ceilings?.timeout_s;
 });
 const gio = ref("");
-watch(() => props.ceilings?.mem_mib, (m) => { if (m !== undefined) gio.value = String(m / 1024); }, { immediate: true });
+// two decimals are typed: the field untouched is the ceiling already there, whatever its rounding dropped
+const kept = computed(() => (props.ceilings ? String(Math.round((props.ceilings.mem_mib / 1024) * 100) / 100) : ""));
+watch(kept, (g) => { gio.value = g; }, { immediate: true });
 const memMib = computed(() => (String(gio.value).trim() === "" ? NaN : Math.round(Number(gio.value) * 1024)));
 const memAskable = computed(() => {
   const c = props.ceilings;
   const n = memMib.value;
-  return !!c && Number.isInteger(n) && (n === 0 || (n >= c.mem_min_mib && n <= c.mem_max_mib)) && n !== c.mem_mib;
+  return !!c && Number.isInteger(n) && (n === 0 || (n >= c.mem_min_mib && n <= c.mem_max_mib)) && n !== c.mem_mib && String(gio.value) !== kept.value;
 });
 const hold = computed<"bad" | "warn">(() => (props.ceilings?.hold_at === "warn" ? "warn" : "bad"));
 const HOLDS = computed(() => [{ id: "bad", label: t("queue.holdBad"), hint: t("queue.holdBadHint") }, { id: "warn", label: t("queue.holdWarn"), hint: t("queue.holdWarnHint") }] as const);
@@ -55,7 +57,8 @@ const HOLDS = computed(() => [{ id: "bad", label: t("queue.holdBad"), hint: t("q
           <UInput v-model="gio" type="number" step="any" size="sm" class="queue-set__minutes" min="0" :max="ceilings.mem_max_mib / 1024" :aria-label="t('queue.mem')" data-test="queue-mem" />
           <UButton color="neutral" size="xs" :label="t('queue.apply')" :disabled="busy || !memAskable" data-test="queue-mem-apply" @click="emit('set', { mem_mib: memMib })" />
         </div>
-        <p class="queue-set__source" data-test="queue-mem-source">{{ t("queue.memBounds", { min: queueGio(ceilings.mem_min_mib, tongue), max: queueGio(ceilings.mem_max_mib, tongue) }) }} · {{ queueSourceWords(ceilings.mem_source, tongue) }}</p>
+        <p class="queue-set__source" data-test="queue-mem-source">{{ t("queue.memBounds", { min: queueGio(ceilings.mem_min_mib, tongue), max: queueGio(ceilings.mem_max_mib, tongue) }) }} </p>
+        <p class="queue-set__source" data-test="queue-mem-now">{{ queueMemWords(ceilings, tongue) }}</p>
         <UButton v-if="ceilings.mem_source === 'ledger'" color="neutral" variant="link" size="xs" :disabled="busy" data-test="queue-mem-reset" @click="emit('reset', ['mem'])">{{ t("queue.resetEnv") }}</UButton>
       </div>
 

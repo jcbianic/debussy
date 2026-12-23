@@ -891,7 +891,7 @@ class Reading:
                 waiting=j.waiting(_for_the_director(p.read.asked[c.id]), p.read.weighed[d.owner(c.id)], names, personas),
                 answered=answered.get(c.id, []),
                 outcome=p.cycles.cards.outcome(c.state),
-                out=self._out(c, p.cycles, measured.get(d.owner(c.id)), p.read.activity[c.id].cost_usd, now, ends),
+                out=len(self._out(c, p.cycles, measured.get(d.owner(c.id)), p.read.activity[c.id].cost_usd, now, ends)),
                 follows=(follows or {}).get(c.id, []),
                 blockers=(waited := _waited(p, p.read.facts[c.id])),
                 arrived=len(p.read.facts[c.id].blockers) - len(waited),
@@ -920,11 +920,13 @@ class Reading:
                     found.setdefault(card, []).append(UnblockedCard(id=n, still=[*still]))
         return found
 
-    def _out(self, c: CardEntry, cycles: Cycles, measured: Entry | None, cost: float, now: str, ends: Mapping[int, str | None]) -> int:
-        """How many figures of `c` are out of their range: the page's count (`CardDetail.signal`), the tile's and the list's, one rule.
+    def _out(
+        self, c: CardEntry, cycles: Cycles, measured: Entry | None, cost: float, now: str, ends: Mapping[int, str | None]
+    ) -> builtins.list[ms.Tracked]:
+        """The figures of `c` out of their range, by name: what the page counts (`CardDetail.signal`), the tile's and the list's, one rule.
         `ends`: where the delivered cards of the list ended (`_ends`), read once for all of them."""
         targets = cycles.cards.targets
-        return j.signal(j.card_measure(measured, targets) if measured else None, self.figures(c, cycles, cost, now, ends)).out
+        return j.outside(j.card_measure(measured, targets) if measured else None, self.figures(c, cycles, cost, now, ends))
 
     def _ends(self, placed: Sequence[tuple[CardEntry, Cycles]]) -> dict[int, str | None]:
         """When each delivered card among `placed` (card, its board's cycles) entered the end it rests in (`ended_at`): the `state` lines
@@ -935,9 +937,9 @@ class Reading:
         lines = self._journals.of_each([d.owner(c.id) for c, _ in done], ["state"])
         return {c.id: tl.ended_at(lines.get(d.owner(c.id), ()), y.cards.outcome) for c, y in done}
 
-    def outs(self, cards: Sequence[CardEntry]) -> dict[int, int]:
+    def outs(self, cards: Sequence[CardEntry]) -> dict[int, builtins.list[ms.Tracked]]:
         """The figures out of range of each of `cards` that sits on a board that reads and tracks some (an archived card, one off a
-        board, a board without targets: none), as its tile counts them (`_out`): the last `measured` lines in one read whatever the
+        board, a board without targets: none), as its tile names them (`_out`): the last `measured` lines in one read whatever the
         number of cards and of boards, and their costs in another. The ledger alone."""
         live = [c for c in cards if c.board and not c.archived_at]
         boards: dict[str, Cycles] = {}

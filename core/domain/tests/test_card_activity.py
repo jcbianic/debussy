@@ -234,6 +234,18 @@ def test_a_card_whose_handler_the_budget_holds_is_queued(act):
     assert (d.activity.word, d.activity.since) == ("queued", d.handler.started_at)  # read as the capacity's hold, no new rule in Card
 
 
+def test_a_sub_card_at_rest_and_its_parent_say_their_activity_in_the_list_as_every_card_does(act):
+    c = new(act)
+    pieces = act.cards.split(c, Split(cards=[SubCard(title="Une"), SubCard(title="Deux")]))
+    for p in pieces:
+        end_run(act, f"card-{p.id}")
+    page = act.cards.list(board="act", activity=True)
+    found = {i: a.word for i, a in page.activity.items()}
+    assert set(found) == {int(c), *(p.id for p in pieces)}
+    assert [found[p.id] for p in pieces] == ["idle", "idle"]
+    assert found[int(c)] == act.cards.get(c).activity.word
+
+
 def test_a_failed_handler_relaunched_while_the_capacity_is_full_is_queued(act):
     c = new(act)
     end_run(act, rc=1, error=True)

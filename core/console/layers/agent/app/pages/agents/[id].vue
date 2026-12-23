@@ -114,7 +114,7 @@ useHead({ title: computed(() => data.value?.agent.shown ?? "") });
     </template>
     <template v-else-if="tab === 'costs'">
       <div class="agent-costs__window"><BaseSegmented :model-value="period" :options="windows" :label="$t('agent.costs.window')" data-test="agent-cost-window" @update:model-value="showWindow" /></div>
-      <AgentCosts v-if="costs.data.value" :costs="costs.data.value" @pick="(session) => navigateTo(sessionPath({ id: session }))" />
+      <AgentCosts v-if="costs.data.value" :costs="costs.data.value" :clock="() => now" @pick="(session) => navigateTo(sessionPath({ id: session }))" />
       <BaseNotice v-else-if="costs.error.value" tone="bad" icon="i-lucide-unplug">{{ $t('agent.costs.unreadable') }}</BaseNotice>
     </template>
     <template v-else>

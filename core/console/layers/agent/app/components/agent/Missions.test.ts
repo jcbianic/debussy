@@ -11,7 +11,7 @@ const session = (o: Partial<SessionView>): SessionView =>
   ({ id: "id-0002", name: "lead-7", status: "done", started_at: "2026-11-09T10:00:00Z", archived: false, ...o }) as SessionView;
 const mission = (o: Partial<AssignmentView>): AssignmentView =>
   ({
-    id: 2, key: "assignment:2", name: "lead-7", role: "lead", owner: "ticket:7", owner_name: "ticket:7", requester: "id-0001",
+    id: 2, key: "assignment:2", name: "lead-7", role: "lead", owner: "ticket:7", place: "", place_name: "", thread: "", thread_name: "", owner_name: "ticket:7", requester: "id-0001",
     requester_name: "", title: "", model: "", effort: "", cwd: "", born_at: "2026-11-09T10:00:00Z",
     current: session({}), sessions: 1, cost_usd: 0.2, archived: false, ...o,
   }) as AssignmentView;

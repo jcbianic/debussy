@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, aimedDay, dayLabel, dayOf, dayTime, daysUntil, duration, hour, lasting, localZone, shortId, shortPath, shortTime, tokens, usd, zoneOr, elapsed } from "./format.ts";
+import { ago, aimedDay, dayLabel, dayOf, dayTime, daysUntil, duration, hour, lasting, localZone, shortId, shortPath, shortTime, decimal, usd, whole, zoneOr, elapsed } from "./format.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -57,10 +57,9 @@ test("duration says how long between two stamps, or until now when it has not en
   assert.equal(duration("n'importe quoi", null, now, FR_TONGUE), "—");
 });
 
-test("tokens are short: units, thousands, millions", () => {
-  assert.equal(tokens(950), "950");
-  assert.equal(tokens(118_400), "118.4k");
-  assert.equal(tokens(1_000_000), "1.0M");
+test("a whole number groups its thousands as the reader's language does", () => {
+  assert.deepEqual([950, 26_400, 1_000_000].map((n) => whole(n, { language: "fr" })), ["950", "26\u202F400", "1\u202F000\u202F000"]);
+  assert.equal(whole(26_400, { language: "en" }), "26,400");
 });
 test("ago says since when, in words", () => {
   const now = Date.parse("2026-11-08T12:00:00Z");
@@ -165,3 +164,8 @@ test("a zone is a valid IANA name or the fallback", () => {
 });
 
 test("the runtime's zone is the one `pnpm test` fixes", () => assert.equal(localZone(), PARIS));
+
+test("a measure of an axis is whole from ten up, else has two decimals at most, in the reader's language", () => {
+  assert.deepEqual([0, 50, 2.5, 0.123, 1234.5].map((n) => decimal(n, { language: "fr" })), ["0", "50", "2,5", "0,12", "1\u202F235"]);
+  assert.equal(decimal(2.5, { language: "en" }), "2.5");
+});

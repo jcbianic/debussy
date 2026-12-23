@@ -116,8 +116,7 @@
       "owner": "Pour",
       "number": "Version",
       "since": "Depuis",
-      "sessionShort": "Session",
-      "sessionHint": "Une mission travaille dans une session Claude Code. Quand le contexte de la session atteint son seuil, la mission continue dans une session neuve et les précédentes sont archivées. Le lien ouvre la session en cours."
+      "stateHint": "L'état de la session en cours de la mission ; la mission y mène. Quand le contexte de cette session atteint son seuil, la mission continue dans une session neuve et les précédentes sont archivées."
     },
     "costs": {
       "empty": "Aucune session n'a commencé dans cette fenêtre.",
@@ -136,7 +135,8 @@
       "tableWhen": "Début",
       "tableCost": "Coût",
       "table": "Coût de chaque session de la fenêtre",
-      "delegatedShare": "en délégations",
+      "delegatedShare": "confié à d'autres agents",
+      "live": "en cours, coût provisoire",
       "usual": "plage habituelle {range} · {sessions}, {window}",
       "insufficient": "{note} {window}",
       "lastDays": "{n} derniers jours",
@@ -339,6 +339,7 @@
       "archived": "archivée",
       "renewed": "{n}ᵉ session",
       "renewedTitle": "a changé de session {n} fois, à son seuil : les précédentes sont archivées",
+      "noSession": "aucune session encore",
       "none": "aucune encore",
       "declared": "déclarée",
       "due": "nouvelle session au prochain tour"

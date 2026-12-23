@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable, Sequence
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -236,6 +236,20 @@ def delegation_team(cards: card.Cards, boards: board.Boards) -> Callable[[str], 
     return team
 
 
+def named_stages(boards: board.Boards, keys: Sequence[str]) -> dict[str, str]:
+    """What a person reads of a state a board gave a steward, by `board:<id>#stage:<state>`, for Agent (which names no board): its label. A
+    board whose definition no longer reads names none."""
+    asked: dict[str, list[str]] = {}
+    for owner, thread in (k.split("#", 1) for k in keys if k.startswith("board:") and "#stage:" in k):
+        asked.setdefault(owner, []).append(thread.removeprefix("stage:"))
+    found: dict[str, str] = {}
+    for owner, states in asked.items():
+        with suppress(DomainError):
+            labels = {s.id: s.label for s in boards.cycles(owner.partition(":")[2]).cards.states}
+            found |= {f"{owner}#stage:{s}": labels[s] for s in states if s in labels}
+    return found
+
+
 def team_members(cards: card.Cards, boards: board.Boards) -> Callable[[str], tuple[str, list[str]] | None]:
     """The whole team of an owner, for Agent's documents (card 420): the owner's board (as `delegation_team` finds it) as `board:<id>`, and
     its team bounded or not. None for an owner that leads to no board, or to one that does not exist."""
@@ -346,7 +360,12 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         works=lambda id: cards.works(id),
         denied=card.DENIED,
         reads=git.READS,
-        places=lambda owners: {**boards.named(owners), **plans.named(owners), **{o: k.title for o, k in cards.known(owners).items()}},
+        places=lambda owners: {
+            **boards.named(owners),
+            **named_stages(boards, owners),
+            **plans.named(owners),
+            **{o: k.title for o, k in cards.known(owners).items()},
+        },
         threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
         members=lambda owner: team_members(cards, boards)(owner),

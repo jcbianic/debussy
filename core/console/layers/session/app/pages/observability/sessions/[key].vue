@@ -7,6 +7,7 @@ const tongue = useTongue();
 const route = useRoute();
 const router = useRouter();
 const { copy } = useNotify();
+const owners = useOwners();
 const key = computed(() => String(route.params.key));
 const tab = computed(() => sessionTab(route.query));
 const showTab = (t: SessionTab) => router.replace({ query: sessionTabQuery(t) });
@@ -32,16 +33,17 @@ useHead({ title: computed(() => name.value) });
 </script>
 
 <template>
-  <AppPage v-if="data && chat" :rail-label="t('session.page.rail')">
+  <AppPage v-if="data && chat" :data-fit="tab === 'chat' ? 'session' : undefined" :rail-label="t('session.page.rail')">
     <template #title>{{ data.session.label || data.session.name }}</template>
     <template #meta>
       <SessionTitle :title="data.session.title" :busy="annotating.busy.value" :failure="annotating.failure.value" :max="limits?.session.title" @save="retitle" />
-      <SessionMeta :session="data.session" :persona="persona" @copy="copy" />
+      <SessionMeta :session="data.session" :persona="persona" :owners="owners" @copy="copy" />
     </template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" :label="t('session.page.view')" data-test="session-tab" @update:model-value="showTab" />
       <SessionStatus :status="data.session.status" />
     </template>
+    <SessionFailure :status="data.session.status" :chat="chat" :clock="clock" />
     <SessionVerbatimRegion v-if="tab === 'chat'" v-slot="{ reads, read, retry }" :session="data.session.id" :chat="chat">
       <SessionChat :chat="chat" :session="data.session.id" :now="now" :reads="reads" @unfold="read" @retry="retry">
         <template #footer>
@@ -55,7 +57,7 @@ useHead({ title: computed(() => name.value) });
       </template>
     </SessionTreeView>
     <template #rail>
-      <SessionRail :detail="data" :trace="trace" :chat="chat" :now="now" :busy="railBusy" :failure="railFailure" @stop="stop" @archive="archive" />
+      <SessionRail :detail="data" :owners="owners" :trace="trace" :chat="chat" :now="now" :busy="railBusy" :failure="railFailure" @stop="stop" @archive="archive" />
     </template>
   </AppPage>
   <AppPage v-else>

@@ -2,6 +2,8 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import { ownerShown, type OwnerShown, type Owners } from "../../../../app/utils/owner.ts";
+import { isDirectorKey } from "../../../../app/utils/role.ts";
 import type { Tone } from "~/utils/tone";
 
 export type RunStatus = Schemas["RunStatus"];
@@ -189,5 +191,22 @@ export function treeRows(roots: readonly SessionView[], subs: Readonly<Record<st
 }
 
 export const flatRows = (sessions: readonly SessionView[]): SessionRow[] => sessions.map((session) => ({ session, depth: 0, open: false, ownerSession: ownerSession(session) }));
+
+/** What a session works for in the end, whatever the delegations between; undefined when only an id would say it. */
+export function sessionFor(s: SessionView, owners: Owners, tongue: Tongue): OwnerShown | undefined {
+  const key = s.place || s.owner;
+  if (key.startsWith("assignment:") || isSessionKey(key)) return undefined;
+  return ownerShown(owners, key, s.place ? s.place_name : s.owner_name, tongue);
+}
+
+/** Who holds a session, in a sentence: « Mission de Bach sur #41 Panier », a link to what the mission works for; the session above, for a
+ * sub-session; else its owner as every page names it. Never a mission's key. */
+export function sessionOwner(s: SessionView, owners: Owners, tongue: Tongue): { label: string; to?: string } {
+  const works = sessionFor(s, owners, tongue);
+  if (!s.agent_name) return works ?? { label: ownerSession(s) || "—" };
+  const { t } = tongue;
+  if (!works || isDirectorKey(s.place)) return { label: t("shell.owner.mission", { name: s.agent_name }) };
+  return { label: t("shell.owner.missionOn", { name: s.agent_name, place: works.label }), ...(works.to ? { to: works.to } : {}) };
+}
 
 export const sessionFileUrl = (session: string, name: string) => `/api/sessions/${encodeURIComponent(session)}/files/${encodeURIComponent(name)}`;

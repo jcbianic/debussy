@@ -210,7 +210,12 @@
       "allSourcesN": "All sources ({n})"
     },
     "observability": {
+      "blocked": "{n} card blocked: it waits for you | {n} cards blocked: they wait for you",
       "label": "Observability"
+    },
+    "chart": {
+      "all": "All the series",
+      "alone": "{label} alone"
     },
     "pager": {
       "navigation": "Pagination",
@@ -934,7 +939,12 @@
       }
     },
     "owner": {
-      "director": "Director"
+      "director": "Director",
+      "for": "for {name}",
+      "forDirector": "for the Director",
+      "mission": "{name}’s mission",
+      "missionOn": "{name}’s mission on {place}",
+      "handler": "Handler"
     },
     "copyId": {
       "title": "Copy the id {id}",

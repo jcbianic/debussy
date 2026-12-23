@@ -933,7 +933,7 @@ test("creating a session lands on its page and the answer comes", EACH, async ()
   assert.match(await page.locator("[data-test=status]").innerText(), /terminée/);
   assert.match(await page.locator("[data-test=meta] [data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);
   const head = await page.locator("[data-test=meta]").innerText();
-  assert.match(head, /owner director/);
+  assert.match(head, /Directeur/);   // whom it is for, by name; the CLI's own word is not shown
   assert.match(head, /fil fil-1/);
   // the Director's session has no agent: its provider speaks, by its logo and name
   assert.match(await page.locator(".chat__agent .persona__head").first().innerText(), /^Claude/);
@@ -1027,7 +1027,7 @@ test("folded, the sidebar keeps its section headers in the page, drawn as a rule
   await page.waitForSelector("#rail:not([data-collapsed])");
 });
 
-test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", EACH, async () => {
+test("the index shows the session's characteristics: thread, whom it is for, model, cost; its row, chosen, shows the rest in the rail", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   const r = row("demo");
   await r.waitFor();
@@ -1041,8 +1041,8 @@ test("the index shows the session's characteristics: thread, folder, model, cost
   await choose(r);
   const peek = page.locator("[data-test=peek]");
   assert.match(await peek.locator("[data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);
-  assert.match(await peek.innerText(), /Owner\s+director/);
-  assert.match(await peek.innerText(), /Demandée par\s+jc/);   // the Director who asked, by their login (ADR 0102)
+  assert.match(await peek.innerText(), /Pour\s+Directeur/);
+  assert.match(await peek.innerText(), /Demandée par\s+jc/);   // the Director who asked, by their name (here the same word as their login)
   await page.click("[data-test=peek-close]");
   await page.locator("[data-test=state]").waitFor();
 });
@@ -1153,7 +1153,7 @@ test("the rail says where the session works, how full its context is, its permis
   assert.doesNotMatch(await env.innerText(), /e2e-branch/);   // Debussy asks git nothing of it (ADR 0063)
   assert.match(await page.locator("[data-test=context]").innerText(), /50 %/);
   assert.match(await env.innerText(), /Modèle\s+Opus 5\.5/);   // the model served (its init: claude-opus-5-5), not the alias asked
-  assert.match(await page.locator("[data-test=access]").innerText(), /bypassPermissions/);
+  assert.match(await page.locator("[data-test=access]").innerText(), /toutes permissions/);
   assert.match(await page.locator("[data-test=access]").innerText(), /Bash/);
   assert.match(await page.locator("[data-test=skills]").innerText(), /tdd/);
   await page.getByRole("button", { name: /Connecteurs/ }).click();
@@ -1214,6 +1214,7 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.emulateMedia({ reducedMotion: null });
   await page.goto(`${BASE}/observability/host`);
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").innerText(), "1");
+  assert.equal(await page.locator("[data-test=tab-count-Sessions]").getAttribute("title"), "1 session en cours");
   await page.locator("[data-test=tab-count-Sessions]").waitFor({ state: "detached", timeout: 20000 });
   await page.goto(`${BASE}/observability/sessions/demo`);
   await said("Réponse à : un run un peu long [lent]").waitFor({ timeout: 20000 });
@@ -1236,6 +1237,53 @@ test("stopping interrupts the run and keeps the session; archiving takes it off 
   await page.locator("[data-test=show-archived]").check();
   await row("demo").waitFor();
   assert.match(await row("demo").innerText(), /archivée/);
+});
+
+test("a session's page fits the window: the last bubble is whole above the composer, and a failed one says why and when", EACH, async () => {
+  const wide = page.viewportSize();
+  const settled = async (n) => { for (let i = 0; i < 150; i++) { const d = await (await gateway("/sessions/panne")).json(); if (d.runs?.length === n && !["running", "starting"].includes(d.session.status)) return d; await new Promise((ok) => setTimeout(ok, 200)); } throw new Error(`run ${n} of panne did not end`); };
+  const long = Array.from({ length: 30 }, (_, i) => `ligne ${i + 1}`).join("\n");
+  assert.ok((await gateway("/sessions", { method: "POST", headers: json, body: JSON.stringify({ name: "panne", text: long, start: { cwd: tmp } }) })).ok);
+  await settled(1);
+  assert.ok((await gateway("/sessions/panne/messages", { method: "POST", headers: json, body: JSON.stringify({ text: `${long}\n[échec]` }) })).ok);
+  const { session } = await settled(2);
+  assert.equal(session.status, "failed");
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${BASE}/observability/sessions/${session.id}`);
+    await hydrated();
+    const last = page.locator("[data-test=chat] [data-test=bubble]").last();
+    await last.getByText("API Error: 529").waitFor();
+    await page.waitForTimeout(400);   // the thread goes to its end once the page is drawn
+    const [bubble, foot, thread] = [await last.boundingBox(), await page.locator(".chat__footer").boundingBox(), await page.locator("[data-test=chat]").boundingBox()];
+    assert.ok(bubble.y >= thread.y && bubble.y + bubble.height <= foot.y, `the last bubble ends at ${bubble.y + bubble.height}, the composer starts at ${foot.y}`);
+    assert.ok(foot.y + foot.height <= 900, `the composer ends at ${foot.y + foot.height}, under the window`);
+    assert.match(await page.locator("[data-test=session-failure]").innerText(), /^Le dernier run a échoué à \d\d:\d\d : API Error: 529 overloaded_error\. Un message relance un run\.$/);
+    assert.match(await page.locator("[data-test=metrics]").innerText(), /Ouverte depuis[\s\S]*Temps de run/i);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "session-failed.png") });   // for a demo, not a check
+  } finally {
+    await page.setViewportSize(wide);
+    await gateway(`/sessions/${session.id}/archive`, { method: "POST", headers: json, body: "{}" });
+  }
+});
+
+test("the table of sessions shows its cost and its start whole at 1440 px, the rail open", EACH, async () => {
+  const wide = page.viewportSize();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${BASE}/observability/sessions?archived=1`);
+    await hydrated();
+    await page.locator("[data-test=session-row]").first().waitFor();
+    await page.locator("[data-test=page-rail]").waitFor();
+    const main = await page.locator(".page__main").boundingBox();
+    const scroller = await page.locator("[data-test=sessions]").evaluate((t) => { let e = t; while (e && getComputedStyle(e).overflowX === "visible") e = e.parentElement; return e?.scrollLeft ?? 0; });
+    assert.equal(scroller, 0);
+    for (const name of ["Coût", "Démarrée"]) {
+      const head = await page.locator("[data-test=sessions] th", { hasText: name }).boundingBox();
+      assert.ok(head.x >= main.x && head.x + head.width <= main.x + main.width, `« ${name} » ends at ${head.x + head.width}, the page at ${main.x + main.width}`);
+    }
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "sessions-table.png") });   // for a demo, not a check
+  } finally { await page.setViewportSize(wide); }
 });
 
 test("an archived session is woken by a message, and stays archived", EACH, async () => {
@@ -1873,10 +1921,8 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
   await page.goto(`${BASE}/observability/cards`);
-  assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
-  await page.goto(`${BASE}/observability/host`);   // the badges of Cartes and Missions are on every tab of the page, so their tabs do not jump from one to the next
-  await page.locator("[data-test=tab-count-Cartes]").waitFor();
-  assert.match(await page.locator("[data-test=tab-count-Missions]").innerText(), /^[\d–]+$/);
+  await cardRow("Le tableau des cartes").waitFor();
+  assert.equal(await page.locator("[data-test=tab-count-Missions]").count(), 0);   // a badge counts what asks for attention, never a total
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "observability-badges.png") });   // for a demo, not a check
   await page.goto(`${BASE}/cards/2?vue=journal`);
   await page.waitForURL("**/cards/2?vue=journal");
@@ -1887,10 +1933,9 @@ test("the list shows the cards, each opening in its board; a card is archived in
 
 test("the archived cards are listed apart; one is unarchived from its page and is back on its board", EACH, async () => {
   await page.goto(`${BASE}/observability/cards`);
-  await page.locator("[data-test=card-filters] button", { hasText: "Archivées" }).click();
+  await page.locator("[data-test=card-filters]").getByRole("button", { name: "Archivées", exact: true }).click();
   await page.waitForURL("**/observability/cards?archived=1");
   await cardRow("Une carte de trop").waitFor();
-  assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
   assert.equal(await cardRow("Le tableau des cartes").count(), 0);
   await cardRow("Une carte de trop").locator("a").click();
   await page.waitForURL("**/cards/2");
@@ -4135,7 +4180,6 @@ test("Observabilité opens on its first tab, the Sessions; its tab Machine shows
   await page.click("[data-test=tab-Machine]");
   await page.waitForURL(/\/observability\/host$/);
   assert.equal(await page.locator("[data-test=tab-Machine]").getAttribute("aria-current"), "page");
-  await page.locator("[data-test=tab-count-Cartes]").waitFor();
   await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
   await page.locator("[data-test=host-history] svg").first().waitFor();   // the gateway's pass sampled the machine when it started; a machine that reports its thermal pressure draws a second chart
@@ -4989,16 +5033,15 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
     tops.push((await page.locator("nav.tabs").boundingBox()).y);
   }
   assert.equal(new Set(tops).size, 1, `the tabs moved: ${tops}`);
-  await page.goto(`${BASE}/observability/assignments`);
-  assert.match(await page.locator("[data-test=tab-count-Missions]").innerText(), /^\d+$/);
 });
 
-test("the row of tabs of Observabilité fades where tabs are left to see: at 1200 px the last ones, then the first ones once scrolled; none when all fit", EACH, async () => {
+test("the row of tabs of Observabilité fades where tabs are left to see: at 1120 px the last ones, then the first ones once scrolled; none when all fit", EACH, async () => {
+  await page.setViewportSize({ width: 1120, height: 800 });   // the rail open, the badges out: only what asks for attention has one
   await page.goto(`${BASE}/observability/sessions`);
   const row = page.locator("nav.tabs");
   await hydrated();   // the fade is measured by the browser, once the page is its own
   const { scrollWidth, clientWidth } = await row.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
-  assert.ok(scrollWidth > clientWidth, `the six tabs overflow at 1200 px (${scrollWidth} > ${clientWidth})`);
+  assert.ok(scrollWidth > clientWidth, `the six tabs overflow at 1120 px (${scrollWidth} > ${clientWidth})`);
   assert.equal(await row.getAttribute("data-fade"), "end");
   assert.notEqual(await row.evaluate((el) => getComputedStyle(el).maskImage), "none");
   await row.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
@@ -6420,6 +6463,7 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
     cost = await (await gateway(`/cards/${id}/cost`)).json().catch(() => undefined);
     if (!(cost?.parts.length > 1 && cost.total_usd > 0.05)) await new Promise((r) => setTimeout(r, 200));
   }
+  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // the handler woken by its delegate has ended: a session that runs is a hollow point, its cost said provisional
   await page.goto(`${BASE}/agents/card-handler?view=costs`);
   if (page.url().includes("/login")) {   // run alone, the browser is not yet at the door's other side
     await page.goto(`${BASE}/login#${key}`);
@@ -7060,7 +7104,7 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     assert.equal(await page.locator("[data-test=queue-paused]").count(), 0);
     await page.locator("[data-test=tab-mark-File]").waitFor({ state: "detached" });
     await page.goto(`${BASE}/observability/host`);
-    assert.equal(await page.locator("[data-test=tab-count-File]").innerText(), "1");
+    await page.locator("[data-test=tab-count-File]").waitFor({ state: "detached" });   // it runs: the badge counts what waits
   } finally {   // whatever the test left: the line runs again and the job is stopped
     await page.unroute("**/api/host").catch(() => {});
     await gateway("/queue/resume", { method: "POST", headers: json, body: "{}" }).catch(() => {});
@@ -9747,6 +9791,11 @@ test("the console shows no emitted id: no page of the Director's reads one of th
     await page.goto(`${BASE}${path}`);
     await hydrated();
     await page.waitForLoadState("networkidle");
+    if (path === "/observability/sessions") {   // with the preview of a mission's session open in the rail
+      await page.locator("[data-test=session-row]", { hasText: "Une carte à quai" }).first().locator("[data-test=status]").click();
+      await page.locator("[data-test=peek]").waitFor();
+      assert.match(await page.locator("[data-test=peek]").innerText(), /Une carte à quai/);
+    }
     // The text a person reads, the sessions' and assignments' labels included.
     const seen = await page.evaluate(() => {
       const body = document.body.cloneNode(true);

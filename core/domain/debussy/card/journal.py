@@ -636,6 +636,13 @@ def card_measure(e: Entry, targets: Targets | None = None) -> CardMeasure:
     )
 
 
+def outside(measure: CardMeasure | None, gaps: Sequence[Gap]) -> list[ms.Tracked]:
+    """The figures of a card that are out of their range, by name, in the order a card shows them: the targets it is over, then the tracked
+    figures of its last measure that Cycle says are `out`. What a tile and a list name; `signal` counts them."""
+    names = {g.measure for g in gaps if g.over} | {r.metric for r in (measure.rows if measure else []) if r.side is not None and r.out}
+    return [t for t in ms.TRACKABLE if t in names]
+
+
 def signal(measure: CardMeasure | None, gaps: Sequence[Gap]) -> RangeSignal:
     """How many figures of a card are out of their range, the one count the rail and the tab both tell (card 262): the tracked figures
     of its last measure that Cycle says are `out` and the targets (cost, lead, stay) it is over, among those read. A tracked figure with
@@ -643,7 +650,7 @@ def signal(measure: CardMeasure | None, gaps: Sequence[Gap]) -> RangeSignal:
     rows = [r for r in (measure.rows if measure else []) if r.side is not None]
     bare = [r for r in rows if r.state == "short"]
     return RangeSignal(
-        out=(out := sum(r.out for r in rows) + sum(g.over for g in gaps)),
+        out=(out := len(outside(measure, gaps))),
         of=(of := len(rows) + len(gaps)),
         others=of - out,
         outside=out > 0,

@@ -116,8 +116,7 @@
       "owner": "For",
       "number": "Version",
       "since": "Since",
-      "sessionShort": "Session",
-      "sessionHint": "A mission works in a Claude Code session. When the session's context reaches its threshold, the mission goes on in a new session and the earlier ones are archived. The link opens the current session."
+      "stateHint": "The state of the mission's current session; the mission leads to it. When that session's context reaches its threshold, the mission goes on in a new session and the previous ones are archived."
     },
     "costs": {
       "empty": "No session started in this window.",
@@ -136,7 +135,8 @@
       "tableWhen": "Started",
       "tableCost": "Cost",
       "table": "Cost of each session in the window",
-      "delegatedShare": "in delegations",
+      "delegatedShare": "handed to other agents",
+      "live": "running, cost so far",
       "usual": "usual range {range} · {sessions}, {window}",
       "insufficient": "{note} {window}",
       "lastDays": "last {n} days",
@@ -339,6 +339,7 @@
       "archived": "archived",
       "renewed": "session {n}",
       "renewedTitle": "changed session {n} times, at its threshold: the earlier ones are archived",
+      "noSession": "no session yet",
       "none": "none yet",
       "declared": "declared",
       "due": "new session at the next turn"

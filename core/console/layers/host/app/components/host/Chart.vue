@@ -20,8 +20,8 @@ const periods = computed(() => HOST_PERIODS.map((p) => ({ id: p.id, label: tongu
     </div>
     <p class="host-history__status" role="status" data-test="host-history-status">{{ hostHistoryStatus(history, zone, tongue) }}</p>
     <BaseLineChart v-if="history.points.length" :start="history.start" :end="history.end" :series="series" :unit="t('host.unit')"
-                   :label="t('host.chartLabel')" />
-    <BaseLineChart v-if="thermal" :start="history.start" :end="history.end" :series="thermal.series" :max="thermal.max" :grid="thermal.grid"
+                   :label="t('host.chartLabel')" isolable />
+    <BaseLineChart v-if="thermal" :start="history.start" :end="history.end" :series="thermal.series" isolable :max="thermal.max" :grid="thermal.grid"
                    :unit="thermal.max === 4 ? t('host.thermal.chart.unitPressure') : t('host.thermal.chart.unitCelsius')"
                    :label="thermal.max === 4 ? t('host.thermal.chart.labelPressure') : t('host.thermal.chart.labelCelsius')" data-test="host-history-thermal" />
   </section>

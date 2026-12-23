@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
+import { inLanguage, tongueOf } from "../../../test/i18n.ts";
 import Tabs from "./Tabs.vue";
 
 test("a link per tab, in their order, under a named navigation", async () => {
@@ -38,6 +39,23 @@ test("a count with a mark says the number and shows the icon", async () => {
   const { find } = await mount(Tabs, { tabs: [{ to: "/a", label: "File" }], label: "Observabilité", counts: { File: { count: 2, mark: "file en pause" } } });
   assert.equal(find("[data-test=tab-count-File]")!.textContent, "2");
   assert.equal(find("[data-test=tab-mark-File]")!.getAttribute("aria-label"), "file en pause");
+});
+
+test("each badge says what it counts, to the mouse and to a screen reader, in both languages; a badge of a mark alone says the mark only", async () => {
+  const counts = (language: "fr" | "en") => {
+    const { t } = tongueOf(language);
+    return { Sessions: { count: 7, title: t("session.runningCount", { n: 7 }) }, Cartes: { count: 2, title: t("shell.observability.blocked", { n: 2 }) }, File: { count: 1, title: t("queue.waitingCount", { n: 1 }) } };
+  };
+  const tabs = ["Sessions", "Cartes", "Missions", "File"].map((label) => ({ to: `/${label}`, label }));
+  const said = async (language: "fr" | "en") => {
+    const { findAll, find } = await mount(Tabs, { tabs, label: "Observabilité", counts: counts(language) });
+    assert.equal(find("[data-test=tab-count-Missions]"), null);
+    return findAll(".tabs__count").map((b) => { assert.equal(b.getAttribute("aria-label"), b.getAttribute("title")); return b.getAttribute("title"); });
+  };
+  assert.deepEqual(await said("fr"), ["7 sessions en cours", "2 cartes bloquées : elles vous attendent", "1 job en attente"]);
+  assert.deepEqual(await inLanguage("en", () => said("en")), ["7 sessions running", "2 cards blocked: they wait for you", "1 job waiting"]);
+  const { find } = await mount(Tabs, { tabs, label: "Observabilité", counts: { File: { mark: "file en pause" } } });
+  assert.equal(find("[data-test=tab-count-File]")!.getAttribute("aria-label"), null);
 });
 
 function layout(scrollWidth: number, clientWidth: number, scrollLeft = { value: 0 }) {

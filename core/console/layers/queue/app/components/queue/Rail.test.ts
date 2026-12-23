@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import type { QueueCeilings } from "../../utils/queue.ts";
 import Rail from "./Rail.vue";
 
@@ -74,7 +75,7 @@ test("the memory of a job is typed in Gio and sent in MiB, only within the bound
   const type = async (v: string) => { field.value = v; field.dispatchEvent(new Event("input")); await nextTick(); };
   assert.equal(field.value, "4");
   assert.equal(apply(), true);
-  assert.match(find("[data-test=queue-mem-source]")!.textContent!, /0 : sans limite.*valeur par défaut/);
+  assert.match(find("[data-test=queue-mem-source]")!.textContent!, /0 : sans limite/);
   await type("8");
   assert.equal(apply(), false);
   click(find("[data-test=queue-mem-apply]"));
@@ -92,6 +93,27 @@ test("the memory of a job is typed in Gio and sent in MiB, only within the bound
   assert.equal(apply(), true);
   await type("");
   assert.equal(apply(), true);
+});
+
+test("the memory in force is said rounded, with what the default is, and the field holds two decimals without offering to set them", async () => {
+  const mem = ceilings({ mem_mib: 4021 });
+  const { find, set } = await mount(Rail, { ...base, ceilings: mem });
+  const now = () => find("[data-test=queue-mem-now]")!.textContent;
+  assert.equal(now(), "3,93 Gio (par défaut : ¼ de la mémoire)");
+  assert.equal((find("[data-test=queue-mem]") as HTMLInputElement).value, "3.93");
+  assert.equal(find("[data-test=queue-mem-apply]")!.hasAttribute("disabled"), true);
+  await set({ ceilings: ceilings({ mem_mib: 0, mem_source: "ledger" }) });
+  assert.equal(now(), "sans limite (réglé ici)");
+  await inLanguage("en", async () => {
+    const en = await mount(Rail, { ...base, ceilings: mem });
+    assert.equal(en.find("[data-test=queue-mem-now]")!.textContent, "3.93 GiB (default: ¼ of the memory)");
+  });
+});
+
+test("the levels that hold the line are said in words, never by the machine's keys", async () => {
+  const words = async () => (await mount(Rail, base)).findAll("[data-test=queue-hold] button").map((b) => b.textContent);
+  assert.deepEqual(await words(), ["Quand la machine sature", "Dès qu'elle est chargée"]);
+  await inLanguage("en", async () => assert.deepEqual(await words(), ["When the machine is saturated", "As soon as it is loaded"]));
 });
 
 test("a memory ceiling of no limit shows 0 in the field", async () => {

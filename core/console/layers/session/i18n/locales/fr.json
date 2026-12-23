@@ -2,6 +2,7 @@
   "session": {
     "title": "Sessions",
     "one": "Session",
+    "runningCount": "{n} session en cours | {n} sessions en cours",
     "commands": {
       "chat": "Conversation",
       "tree": "Arbre",
@@ -54,6 +55,7 @@
       "default": "valeur par défaut"
     },
     "ceilings": {
+      "envHint": "celle de DEBUSSY_CAP au démarrage",
       "less": "Une session de moins à la fois",
       "more": "Une session de plus à la fois",
       "perTime": "sessions à la fois · {source}",
@@ -80,7 +82,12 @@
       "calls": "{n} appel | {n} appels",
       "unused": "non utilisé"
     },
+    "access": {
+      "bypassPermissions": "toutes permissions"
+    },
     "context": {
+      "tokens": "{used} / {window} tokens",
+      "used": "{used} tokens",
       "left": "Reste",
       "unknown": "fenêtre inconnue"
     },
@@ -89,7 +96,7 @@
       "ongoing": "En cours",
       "ended": "Terminées",
       "search": "Chercher une session",
-      "placeholder": "Nom, ID, owner, rôle, fil, dossier…",
+      "placeholder": "Nom, agent, carte, fil…",
       "status": "Statut",
       "archived": "Archivées"
     },
@@ -103,7 +110,6 @@
       "next": "Lien suivant"
     },
     "meta": {
-      "owner": "owner {name}",
       "requester": "demandée par {name}",
       "thread": "fil {thread}"
     },
@@ -129,7 +135,8 @@
     },
     "fact": {
       "title": "Titre",
-      "owner": "Owner",
+      "owner": "Pour",
+      "agent": "Agent",
       "requester": "Demandée par",
       "model": "Modèle",
       "modelUndeclared": "non déclaré",
@@ -138,7 +145,8 @@
       "thread": "Fil",
       "runs": "Runs",
       "started": "Démarrée",
-      "duration": "Durée",
+      "open": "Ouverte depuis",
+      "runTime": "Temps de run",
       "cost": "Coût",
       "turns": "Tours",
       "waiting": "En attente"
@@ -202,7 +210,8 @@
       "status": "Statut",
       "name": "Nom",
       "thread": "Fil",
-      "cwd": "Dossier · modèle",
+      "for": "Pour",
+      "asked": "pour {name}",
       "cost": "Coût",
       "started": "Démarrée",
       "fold": "Replier",
@@ -267,6 +276,10 @@
       "notes": "{n} remarque | {n} remarques",
       "tools": "{n} outil | {n} outils",
       "failures": "{n} échec | {n} échecs"
+    },
+    "failure": {
+      "said": "Le dernier run a échoué à {when} : {why}. Un message relance un run.",
+      "silent": "Le dernier run a échoué à {when}, sans dire pourquoi. Un message relance un run."
     },
     "page": {
       "rail": "Session",
@@ -343,6 +356,7 @@
     },
     "runners": {
       "hub": "siège",
+      "hubHint": "la machine qui héberge l'instance",
       "shared": "travail partagé",
       "protocol": "protocole {n}",
       "heard": "entendu {when}",

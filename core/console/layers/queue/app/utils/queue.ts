@@ -37,9 +37,9 @@ export function queueRemaining(j: QueueJob, now: number, tongue: Tongue): string
   return left > 0 ? t("queue.left", { time: lasting(left, tongue) }) : t("queue.state.expired");
 }
 
-export function queueGio(mib: number, { t, language }: Tongue): string {
+export function queueGio(mib: number, { t, language }: Tongue, decimals = 1): string {
   const gio = mib / 1024;
-  return t("queue.size", { n: Number.isInteger(gio) ? gio : language === "fr" ? gio.toFixed(1).replace(".", ",") : gio.toFixed(1) });
+  return t("queue.size", { n: Number.isInteger(gio) ? gio : language === "fr" ? gio.toFixed(decimals).replace(".", ",") : gio.toFixed(decimals) });
 }
 
 /** a dash for a job never measured (too short, or from before the measure); Mio under a tenth of a Gio */
@@ -74,6 +74,12 @@ export function queueTone(j: QueueJob): Tone {
 
 const SOURCE_WORDS = { ledger: tk("queue.source.ledger"), env: tk("queue.source.env"), default: tk("queue.source.default") } as const;
 export const queueSourceWords = (source: QueueCeilings["cap_source"], { label }: Tongue): string => label(SOURCE_WORDS[source]);
+
+/** the memory a job may weigh now, and where it comes from: by default a quarter of the machine's, which the figure alone would not say */
+export function queueMemWords(c: Pick<QueueCeilings, "mem_mib" | "mem_source">, tongue: Tongue): string {
+  const { t } = tongue;
+  return t("queue.memNow", { size: c.mem_mib ? queueGio(c.mem_mib, tongue, 2) : t("queue.memNone"), source: c.mem_source === "default" ? t("queue.memDefault") : queueSourceWords(c.mem_source, tongue) });
+}
 
 /** the gateway keeps seconds */
 export const queueMinutes = (seconds: number): number => Math.round(seconds / 60);

@@ -1571,8 +1571,8 @@ class CardListing(View):
     state_label: str = ""
     activity: dict[int, CardActivity] = {}
     outs: dict[
-        int, int
-    ] = {}  # with `activity`: of each card of the page that has figures out of their range, how many (`PlacedCard.out`, one rule); the others are not named
+        int, list[Tracked]
+    ] = {}  # with `activity`: of each card of the page that has figures out of their range, which (`PlacedCard.out`, one rule); the others are not named
     has_out: bool = False  # with `activity`: whether any card of the whole list has a figure out of range (the head of the list says it, nothing is compared)
     out: int = 0  # with `activity`: how many cards of the whole list, every page, have one or more figures out of range; a count of cards, not a score
 

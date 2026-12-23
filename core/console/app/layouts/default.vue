@@ -54,7 +54,12 @@ const libraryTerm = () => libraryFilterOf(route.query).q;
 const agentLibrary = useAgentLibrary(onLibrary, libraryTerm);
 const libraryReads = [agentLibrary, useBoardLibraryTally(onLibrary, libraryTerm), useInstanceSkinsTally(onLibrary, libraryTerm)];
 provideLibraryBar({ said: agentLibrary.said, tallies: Object.assign({}, ...libraryReads.map((r) => r.tallies)), sources: () => agentLibrary.sources.value?.map((s) => s.source), changed: () => Promise.all(libraryReads.map((r) => r.refresh())) });   // the sources plugged, as the selector of the bar and the address's `?source=` know them
-provideObservabilityCounts(browserReads(() => ({ [tk("session.title")]: useSessionRunning(), [tk("card.title")]: useCardCount(onObservability), [tk("agent.assignments")]: useAssignmentCount(onObservability), [tk("queue.title")]: useQueueRunning(onObservability) }), onObservability()));
+// One rule for the tabs of Observabilité: what asks for attention, or no badge (`useObservabilityCounts`). The cards' is the rail's own count, those that wait for the Director; the missions have none.
+const awaitingOff = useBoardAwaiting();
+provideObservabilityCounts({
+  ...browserReads(() => ({ [tk("session.title")]: useSessionRunning(), [tk("queue.title")]: useQueueWaiting(onObservability) }), onObservability()),
+  [tk("card.title")]: () => (awaitingOff.value ? { count: awaitingOff.value, title: t("shell.observability.blocked", { n: awaitingOff.value }) } : undefined),
+});
 provideOwners({ card: cardOwner, board: boardOwner });
 // The header's tools are read in the browser, once the page is drawn, and drawn there under one `<ClientOnly>`: a key a page reads at the server (the upkeep on the Instance page) would else reach the browser in the payload, which would hydrate the header onto other data (card 596, ADR 0104 D1). Nothing here is read by the server: the Home (`/`) is `ssr: false`, so `onHome()` only says where the browser reads them at once.
 const { host, hostError, capacity, capacityError, ceilings, steward, providers, vibeQuota, quotaQueued, quota, reloadQuota, pace, relaunch, relaunching, tried, refusedAt, dismiss, restartInstance, restartFailure } = browserReads(() => {
@@ -83,7 +88,6 @@ const { awaiting, stats, conversations } = browserReads(() => ({
   stats: useCardStats(onHome),
   conversations: useInstanceConversations(onHome),   // the Home's threads: the instance's conversations, one call; read on every page since the rail and the tab's title count those at the Director's hand (a read of the ledger alone, on `/changes`); the server reads it on the Home alone
 }), onHome());
-const awaitingOff = useBoardAwaiting();
 const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value : homeHandOff(awaitingOff.value, conversations.conversations.value, now.value)));
 const { boards } = useBoardList();
 provideEvolution(boards);

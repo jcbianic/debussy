@@ -24,11 +24,11 @@ test("the jobs, the history and the output say their words in English", async ()
     assert.equal(text((await mount(Jobs, { working: [], waiting: [], now, chosen: null, busy: false })).find("[data-test=queue-idle]")), "Nothing is running.");
     const done = job({ state: "done", ended_at: "2026-11-11T10:01:00Z", returncode: 0, ending: "ok" });
     const history = await mount(History, { jobs: [done], chosen: null, now });
-    assert.equal(text(history.find("[data-test=queue-ended]")), "done, code 0");
-    assert.match(text(history.find("[data-test=queue-history]")), /^Recently finished 1OutcomeCommandForWaitRunPeak/);
+    assert.equal(text(history.find("[data-test=queue-ended]")), "succeeded");
+    assert.match(text(history.find("[data-test=queue-history]")), /^Recently finished 1OutcomeCommandForFinishedWaitRunPeak/);
     assert.equal(text((await mount(History, { jobs: [], chosen: null, now })).find("[data-test=queue-history-empty]")), "No job has finished yet.");
     assert.equal(text((await mount(Result, { job: job({ state: "queued" }), text: "", failed: false, truncated: false, now })).find("[data-test=queue-output-empty]")), "It has not started.");
-    assert.match(text((await mount(Result, { job: job(), text: "ok", failed: false, truncated: false, now })).find("[data-test=queue-result]")), /^Job 1 .*Command.*Directory.*For.*Peak.*Wait.*Run.*Time left.*Output.*Follow the end.*Copy.*Raw file/);
+    assert.match(text((await mount(Result, { job: job(), text: "ok", failed: false, truncated: false, now })).find("[data-test=queue-result]")), /^Job 1 .*Command.*Directory.*For.*Asked.*Started.*Peak.*Wait.*Run.*Time left.*Output.*Follow the end.*Copy.*Raw file/);
     const cancel = await mount(Cancel, { busy: false });
     assert.equal(text(cancel.find("[data-test=queue-cancel]")), "Cancel");
   });
@@ -44,7 +44,7 @@ test("the rail says its settings, their bounds and where each comes from in Engl
     assert.equal(text(find("[data-test=queue-cap-source]")), "set here");
     assert.equal(text(find("[data-test=queue-cap-reset]")), "Put the environment's value back");
     assert.equal(text(find("[data-test=queue-timeout-source]")), "from 1 min to 1440 min · default value");
-    assert.equal(text(find("[data-test=queue-mem-source]")), "0: no limit · from 0.1 GiB to 32 GiB · default value");
+    assert.equal(text(find("[data-test=queue-mem-source]")), "0: no limit · from 0.1 GiB to 32 GiB");
     assert.equal(text(find("[data-test=queue-hold-source]")), "the environment's value");
     assert.equal(text((await mount(Rail, { ceilings: null, busy: false, failure: "" })).find("[data-test=queue-ceilings-none]")), "The settings cannot be read: the gateway is not answering.");
   });

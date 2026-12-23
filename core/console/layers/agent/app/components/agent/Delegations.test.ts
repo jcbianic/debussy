@@ -12,7 +12,7 @@ const session = (o: Partial<SessionView>): SessionView =>
   ({ id: "id-0002", name: "relecture", status: "done", started_at: "2026-11-09T10:00:00Z", archived: false, ...o }) as SessionView;
 const delegation = (o: Partial<AssignmentView>): AssignmentView =>
   ({
-    id: 2, key: "assignment:2", name: "relecture", role: "satie", owner: "assignment:1", owner_name: "ravel-7", requester: "id-0001",
+    id: 2, key: "assignment:2", name: "relecture", role: "satie", owner: "assignment:1", place: "", place_name: "", thread: "", thread_name: "", owner_name: "ravel-7", requester: "id-0001",
     requester_name: "ravel-7", title: "", model: "", effort: "", cwd: "", born_at: "2026-11-09T10:00:00Z",
     current: session({}), sessions: 1, cost_usd: 0.2, archived: false, ...o,
   }) as AssignmentView;

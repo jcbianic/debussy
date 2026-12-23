@@ -60,3 +60,10 @@ test("a hollow point is an empty circle, off the line", async () => {
   assert.equal(findAll(".line-chart__point--hollow").length, 1);
   assert.equal(find("polyline")!.getAttribute("points")!.split(" ").length, 2);
 });
+
+test("the vertical axis is labelled at its bottom, its middle and its top: 0, 50 and 100 % for shares, else in the chart's own words", async () => {
+  const ticks = async (more = {}) => (await mount(LineChart, { ...base, series: series(piece(10, 20)), ...more })).findAll("[data-test=chart-ticks] span").map((s) => s.textContent);
+  assert.deepEqual(await ticks(), ["100 %", "50 %", "0"]);
+  assert.deepEqual(await ticks({ min: 0, max: 4 }), ["4", "2", "0"]);
+  assert.deepEqual(await ticks({ min: 0, max: 1, tick: (v: number) => `${v} $` }), ["1 $", "0.5 $", "0 $"]);
+});

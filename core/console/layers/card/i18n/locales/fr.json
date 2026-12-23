@@ -254,7 +254,7 @@
     },
     "filters": {
       "label": "Cartes montrées",
-      "current": "Actives",
+      "current": "Non archivées",
       "mine": "À vous",
       "archived": "Archivées",
       "frozen": "Gelées"
@@ -397,7 +397,12 @@
       "target": "cible",
       "detail": "Détail",
       "which": "Lequel | Lesquels",
+      "outside": "{name} hors plage",
+      "outsideTitle": "Hors plage : {names}",
       "name": {
+        "cost": "Coût",
+        "lead": "Délai",
+        "stay": "Séjour",
         "lines": "Lignes nettes",
         "concentration": "Gros fichiers qui grossissent",
         "hotspots": "Points chauds touchés",

@@ -5,6 +5,8 @@
 .queue-count { color: var(--sk-ink3); font-weight: 500; }
 .queue-command { font: 500 12.5px/1.4 var(--sk-font-mono); color: var(--sk-ink); overflow-wrap: anywhere; }
 .queue-command--cut { display: block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.queue-owner a { color: var(--sk-accent); text-decoration: none; }
+.queue-owner a:hover, .queue-owner a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 .queue-section td:has(.queue-owner) { white-space: normal; min-width: 12ch; max-width: 22ch; }
 tr[data-chosen] { background: var(--sk-raised); }
 

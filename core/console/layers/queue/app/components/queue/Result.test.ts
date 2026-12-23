@@ -17,11 +17,19 @@ test("a failed job shows its command, where it ran, who asked, how it ended with
   assert.match(facts, /make test/);
   assert.match(facts, /\/w\/repo/);
   assert.match(facts, /Directeur/);
-  assert.match(find("[data-test=queue-ended]")!.textContent!, /échoué, code 3/);
+  assert.match(find("[data-test=queue-ended]")!.textContent!, /échoué \(code 3\)/);
   assert.match(facts, /1 Gio/);
   assert.match(find("[data-test=queue-waited]")!.textContent!, /5 s/);
   assert.match(find("[data-test=queue-ran]")!.textContent!, /1 min/);
   assert.equal(find("[data-test=queue-output-text]")!.textContent, "Error: boom\n");
+});
+
+test("the facts say when the job was asked, started and finished, in the reader's zone; what has not happened yet is not said", async () => {
+  const { find, set } = await mount(Result, props());
+  const at = (what: string) => find(`[data-test=queue-${what}]`)?.textContent;
+  assert.deepEqual([at("asked"), at("started"), at("at")], ["11:00", "11:00", "11:01"]);
+  await set({ job: job({ state: "queued", started_at: null, ended_at: null }), now: Date.parse("2026-11-12T10:02:00Z") });
+  assert.deepEqual([at("asked"), at("started"), at("at")], ["11/11 11:00", undefined, undefined]);
 });
 
 test("a job that has not started says so, and a running one says the time it has left", async () => {

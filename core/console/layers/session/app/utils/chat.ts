@@ -94,3 +94,15 @@ const ICONS: Record<string, string> = {
   Bash: "i-lucide-terminal", Skill: "i-lucide-sparkles", Agent: "i-lucide-bot", WebFetch: "i-lucide-globe", WebSearch: "i-lucide-globe",
 };
 export const toolIcon = (name: string) => ICONS[name] ?? "i-lucide-wrench";
+
+/** How long the runs of a session took together, in ms, the one that goes on until `now`: what it worked, not what it stayed open. */
+export const chatRunTime = (runs: readonly Pick<ChatRun, "start" | "end">[], now: number): number =>
+  runs.reduce((sum, r) => sum + Math.max(0, (r.end ? Date.parse(r.end) : now) - Date.parse(r.start)), 0);
+
+const WHY_MAX = 200;
+/** Why the last run of a failed session failed, in one line: the first line of its result, its full stop off (a sentence goes on after it). */
+export function chatFailure(last: Pick<ChatRun, "result" | "end" | "start"> | null): { at: string; why: string } | null {
+  if (!last) return null;
+  const line = last.result.trim().split("\n")[0]!.trim().replace(/\.$/, "");
+  return { at: last.end ?? last.start, why: line.length > WHY_MAX ? `${line.slice(0, WHY_MAX)}…` : line };
+}

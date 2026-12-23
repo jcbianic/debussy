@@ -964,7 +964,7 @@ def test_relations_lists_the_director_the_handler_and_each_delegation_with_what_
     assert (got["card"], got["root_name"], [p["name"] for p in got["parties"]]) == (
         1,
         "card-handler · T",
-        ["Directeur", "card-handler · T", "architect · pour card-handler", "developer · pour card-handler"],
+        ["Directeur", "card-handler · T", "architect · #1 T", "developer · #1 T"],
     )
     assert len(got["exchanges"]) == 3
     assert cli("card", "relations", "--id", "9").exit_code == 1

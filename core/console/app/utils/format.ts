@@ -111,11 +111,14 @@ export function aimedDay(day: string, now: number, zone: string, { language, t }
 
 export const minutes = (a: string, b: string | number) => Math.round(((typeof b === "number" ? b : Date.parse(b)) - Date.parse(a)) / 60000);
 
+/** A measure of a chart's axis: whole from ten up, else two decimals at most, « 2,5 », « 2.5 ». */
+export const decimal = (n: number, tongue: Pick<Tongue, "language">): string => (Math.abs(n) >= 10 || Number.isInteger(n) ? whole(n, tongue) : String(Number(n.toFixed(2))).replace(".", tongue.language === "en" ? "." : ","));
+
 /** An amount in dollars, two decimals: « 1 234,50 $US », « $1,234.50 ». Written here as `Intl` writes it, so that Node and every browser agree. */
 export function usd(n: number, { language }: Pick<Tongue, "language">): string {
-  const [whole, cents] = Math.abs(n).toFixed(2).split(".") as [string, string];
+  const [dollars, cents] = Math.abs(n).toFixed(2).split(".") as [string, string];
   const sign = Number(n.toFixed(2)) < 0 ? "-" : "";
-  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, language === "en" ? "," : "\u202F");
+  const grouped = whole(Number(dollars), { language });
   return language === "en" ? `${sign}$${grouped}.${cents}` : `${sign}${grouped},${cents}\u00A0$US`;
 }
 
@@ -148,7 +151,8 @@ export function lasting(seconds: number, { t }: Tongue): string {
   return h % 24 ? t("shell.time.daysHours", { d: Math.floor(h / 24), h: h % 24 }) : t("shell.time.days", { n: Math.floor(h / 24) });
 }
 
-export const tokens = (n: number) => (n < 1000 ? String(n) : n < 1_000_000 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1_000_000).toFixed(1)}M`);
+/** A whole number, its thousands grouped as the reader's language does: « 26 400 », « 26,400 ». Written here for the same reason as `usd`. */
+export const whole = (n: number, { language }: Pick<Tongue, "language">): string => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, language === "en" ? "," : "\u202F");
 
 export function ago(iso: string | null | undefined, now: number, { t }: Tongue): string {
   const at = Date.parse(iso ?? "");

@@ -4,6 +4,7 @@
 .agent-what { display: block; max-width: 44ch; overflow: hidden; color: var(--sk-ink); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }  /* what the mission was given: cut, so that its columns stay in view */
 .agent-mono { font-family: var(--sk-font-mono); }
 .agent-owner { display: inline-flex; align-items: center; gap: 6px; }
+.agent-owner__name { max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-session { display: inline-flex; align-items: center; gap: 8px; }
 .agent-link { color: var(--sk-ink); text-decoration: none; }
 .agent-link:hover { text-decoration: underline; text-underline-offset: 3px; }

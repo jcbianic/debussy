@@ -15,6 +15,7 @@ const table = useSessionTable();
 const { listing, rows, total, bounds, error, state, text, open, subs, selected } = table;
 await table.ready;
 const now = useNow();
+const owners = useOwners();
 const { copy } = useNotify();
 const tree = computed(() => isTree(state.value));
 useCommands(() => sessionPageActs(bounds.value.page, bounds.value.pages, table.setPage));   // n, p: the next page, the previous one (ADR 0031)
@@ -44,7 +45,7 @@ async function create() {
       <SessionFilters v-model:query="text" :status="state.status" :archived="state.archived" @update:status="table.setStatus" @update:archived="table.setArchived" />
       <BaseEmpty v-if="!rows.length">{{ isFiltered(state) ? t('session.page.noMatch') : t('session.page.none') }}</BaseEmpty>
       <template v-else>
-        <SessionTable :rows="rows" :now="now" :sort="{ key: state.sort, asc: state.asc }" :tree="tree" :selected="selected?.id"
+        <SessionTable :rows="rows" :now="now" :sort="{ key: state.sort, asc: state.asc }" :tree="tree" :owners="owners" :selected="selected?.id"
                       @sort="table.setSort" @toggle="table.toggle" @select="table.select" />
         <BasePager :page="bounds.page" :pages="bounds.pages" :from="bounds.from" :to="bounds.to" :total="total" :size="state.size" :sizes="SIZES"
                    @page="table.setPage" @size="table.setSize" />
@@ -56,7 +57,7 @@ async function create() {
         <SessionCeilings :ceilings="ceilings.ceilings.value" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" @budget="ceilings.setBudget" @no-budget="ceilings.clearBudget" />
       </BaseFold>
       <SessionRunnersRegion />
-      <SessionPeek v-if="selected" :session="selected" :sub-sessions="open.has(selected.id) ? (subs[selected.id] ?? []) : undefined" :now="now"
+      <SessionPeek v-if="selected" :session="selected" :owners="owners" :sub-sessions="open.has(selected.id) ? (subs[selected.id] ?? []) : undefined" :now="now"
                    @close="table.select(selected.id)" @copy="copy" @select="table.select" @toggle="table.toggle" />
       <SessionState v-else-if="listing" :summary="listing.summary" :capacity="listing.capacity" :status="state.status" @filter="table.setStatus" />
     </template>

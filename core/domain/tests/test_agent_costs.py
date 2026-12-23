@@ -289,3 +289,10 @@ def test_points_are_the_sessions_of_the_window_oldest_first_with_their_id_and_fo
     assert all(p.session and p.session == world.sessions.get(p.session).session.id for p in got.points)
     assert [p.cost_usd for p in costs(world, version=2).points] == [2.5, 0.5]
     assert costs(world, since="2026-11-12").points == []
+
+
+def test_a_session_that_runs_is_a_point_whose_cost_is_not_whole(world):
+    lead(world, 1, "2026-11-03", 1.5)
+    born = world.assignments.tell(AssignmentTell(name="lead-live", text="x", birth=Birth(role="lead", owner="ticket:9")), DIRECTOR)
+    assert {p.session: p.live for p in costs(world, since="").points}[born.session] is True
+    assert [p.live for p in costs(world, since="").points].count(True) == 1

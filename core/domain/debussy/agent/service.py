@@ -115,7 +115,7 @@ from debussy.agent.views import (
 from debussy.documents import Kept, edits
 from debussy.ids import Ids, is_issued
 from debussy.journal import Entry, Journal
-from debussy.kernel.caller import DIRECTOR, Caller, Owner, is_director, key
+from debussy.kernel.caller import DIRECTOR, Called, Caller, Owner, is_director, key
 from debussy.kernel.clock import now
 from debussy.kernel.draft import Draft, Gestures, Touched
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -194,7 +194,8 @@ class Assignments:
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
         it, read by the bricks above (a read of their ledger: this brick names none of them); `recruits`: the agents their teams list that hold no post where they do (ADR 0079), read as `posts` is, so never by asking this brick; `works`: the work of the posts an agent
         holds, as a brick above says it (ADR 0042, D9); `places`: what the owners of a conversation held elsewhere are called (an owner's key
-        to its name, none for one it does not know), by the brick above that names them; `relief`: the instance's thresholds (none: the default one's);
+        to its name, none for one it does not know), by the brick above that names them, and what a thread
+        of one holds (`<owner>#<thread>`) by the brick that gave it; `relief`: the instance's thresholds (none: the default one's);
         `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own).
         A file of `agents/` at the form of an emitted id is adopted when it is read (`Ids.admits`, ADR 0076 amended)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
@@ -1497,12 +1498,16 @@ class Assignments:
             given = [g for g in given if g[1] != id and d.within(g[2], first, last)]
             trees = self._store.measured([g[0] for g in given])
             runs = {_own(a): 0 for a in held if d.within(a.entry.born_at, first, last)}
-            for owner, _, _, n, _ in sessions:
+            for owner, _, _, n, _, _ in sessions:
                 if owner in runs:
                     runs[owner] += n
         ended = {key(d.parse_owner(o.owner)): o.outcome for w in self._works(id) for o in w.owners}
-        chosen = [(at, cost) for _, at, cost, _, _ in sessions if d.within(at, first, last)]
-        points = [CostPoint(session=sid, at=at, cost_usd=cost) for _, at, cost, _, sid in reversed(sessions) if d.within(at, first, last)]
+        chosen = [(at, cost) for _, at, cost, _, _, _ in sessions if d.within(at, first, last)]
+        points = [
+            CostPoint(session=sid, at=at, cost_usd=cost, live=live)
+            for _, at, cost, _, sid, live in reversed(sessions)
+            if d.within(at, first, last)
+        ]
         own = round(sum(c for _, c in chosen), 4)
         given_trees = d.delegated([(role, trees.get(i, (0.0, []))[0]) for i, role, _ in given], own)
         return AgentCosts(
@@ -1690,9 +1695,10 @@ class Assignments:
         party (`kernel.caller.shown`)."""
         return self._sessions.names(ids)
 
-    def labels(self, owners: Sequence[str]) -> dict[str, str]:
-        """What a person reads of the sessions each of these owners holds, `<agent> · <what it holds> · <where>` (`model.label`): the agent
-        by its name, its thread by the words of its owners (`threads`), where by what `places` names (a delegation: « pour <agent> »).
+    def labels(self, owners: Sequence[str]) -> dict[str, Called]:
+        """What a person reads of the sessions each of these owners holds (`kernel.caller.Called`): their label, `<agent> · <what it holds> ·
+        <where>` (`model.label`), the agent by its name, its thread by the words of its owners (`threads`), where by what `places` names; a
+        delegation's by what it works for in the end (`model.placed`), the agent it was asked by apart (`for_name`), which the edges word.
         Worked out from what the assignment kept, never from a name; an owner that is not an assignment is left out. A read of the ledger
         and of the agents' files; it asks no verb that shows a party except through `places`, whose own reads may reach Session again: a
         read of labels that this very thread is making answers none (`_busy`), so the calculation never turns in a circle. The lock is not
@@ -1705,26 +1711,30 @@ class Assignments:
         finally:
             self._busy.on = False
 
-    def _labelled(self, owners: Sequence[str]) -> dict[str, str]:
-        with self._lock:  # two reads of `assignments` whatever the number of owners: the owners, then their parents
+    def _labelled(self, owners: Sequence[str]) -> dict[str, Called]:
+        with self._lock:  # two reads of `assignments` whatever the number of owners: the owners, then those above them
             asked = {o: int(o[11:]) for o in dict.fromkeys(owners) if o.startswith("assignment:") and o[11:].isdigit()}
             read = self._store.entries(list(dict.fromkeys(asked.values())))
             found = {o: read[i] for o, i in asked.items() if i in read}
-            parents = {int(e.owner.ref) for e in found.values() if e.owner.kind == "assignment" and e.owner.ref.isdigit()}
-            above = self._store.entries(sorted(parents))
-        placed = [e.owner for e in found.values() if not (is_director(e.owner) or e.owner.kind == "assignment")]
-        named = self._places([f"{p.kind}:{p.ref}" for p in placed]) if placed else {}
-        agents = {e.role for e in [*found.values(), *above.values()]}
+            above = self._store.above([asked[o] for o, e in found.items() if e.owner.kind == "assignment"])
+        ends = {o: above[asked[o]][1] if asked[o] in above else e.owner for o, e in found.items()}
+        placed = {key(p): p for p in ends.values() if p.kind != "assignment"}
+        named = self._places([k for k, p in placed.items() if not is_director(p)]) if placed else {}
+        agents = {e.role for e in found.values()} | {role for role, _ in above.values()}
         agents |= {e.thread.partition(":")[2] for e in found.values() if e.thread.startswith("about:")}
         who = self.agent_names(agents)
-        said: dict[str, str] = {}
+        said: dict[str, Called] = {}
         for o, e in found.items():
-            if e.owner.kind == "assignment":
-                up = above.get(int(e.owner.ref)) if e.owner.ref.isdigit() else None
-                where = f"pour {who[up.role]}" if up is not None else ""
-            else:
-                where = named.get(f"{e.owner.kind}:{e.owner.ref}", "")
-            said[o] = d.label(who[e.role], d.said(e.thread, self._threads, who), where)
+            end, name = ends[o], named.get(key(ends[o]), "")
+            asker = above.get(asked[o])
+            where = d.placed(end, name, e.title) if e.owner.kind == "assignment" else name
+            said[o] = Called(
+                d.label(who[e.role], d.said(e.thread, self._threads, who), where),
+                who[e.role],
+                who[asker[0]] if asker else "",
+                key(end) if name or is_director(end) else "",
+                name,
+            )
         return said
 
     def last_said(self, key: str) -> str:
@@ -1840,7 +1850,7 @@ class Assignments:
             for a in reaching:
                 sessions = held[root].get(a.id, [])
                 if a.depth == 0 and (current := d.held(sessions, a.role)) is not None and a.key in said:
-                    sessions = [replace(s, label=said[a.key]) if s is current else s for s in sessions]
+                    sessions = [replace(s, label=said[a.key].label) if s is current else s for s in sessions]
                 reached.append(
                     Reached(
                         depth=a.depth,
@@ -2327,9 +2337,21 @@ class Assignments:
         return {k: v for k, v in self._places(asked).items() if v} if asked else {}
 
     def _named[V: AssignmentView](self, views: Sequence[V], names: Mapping[str, str] | None = None) -> builtins.list[V]:
-        """These views, each owner shown by the name the brick above gives it (`names`, or one ask of the port for them all)."""
-        names = self._owner_names(v.owner for v in views) if names is None else names
-        return [v.model_copy(update={"owner_name": names[v.owner]}) if v.owner in names else v for v in views]
+        """These views, each owner shown by the name the brick above gives it (`names`, or one ask of the port for them all), a delegation
+        with what it works for in the end, a thread with what its owner calls what it holds."""
+        with self._lock:
+            above = self._store.above([v.id for v in views if v.owner.startswith("assignment:")])
+        ends = {id: end for id, (_, end) in above.items() if end.kind != "assignment"}
+        asked = [key(e) for e in ends.values()] + ([v.owner for v in views] if names is None else [])
+        asked += [f"{v.owner}#{v.thread}" for v in views if ":" in v.thread]
+        names = {**self._owner_names(asked), **(names or {})}
+        shown = []
+        for v in views:
+            end = key(ends[v.id]) if v.id in ends else ""
+            place = {"place": end, "place_name": names.get(end, "")} if end in names or is_director(end) else {}
+            told = {"owner_name": names.get(v.owner, v.owner_name), "thread_name": names.get(f"{v.owner}#{v.thread}", "")}
+            shown.append(v.model_copy(update=told | place))
+        return shown
 
     def _shown(self, a: Listed, names: Mapping[str, str], current: SessionView | None, personas: Mapping[str, str]) -> AssignmentView:
         """An assignment as it is read; `personas`: what a person reads of its agents, `agent_names` asked once by the caller for all it

@@ -57,7 +57,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from debussy.kernel.caller import DIRECTOR, Bearer, Caller, Owner, engine, is_director, shown
+from debussy.kernel.caller import DIRECTOR, Bearer, Called, Caller, Owner, engine, is_director, pair, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -159,9 +159,10 @@ def _launcher() -> str:
     return f"{version}@{commit}" if commit else version
 
 
-type LabelsFor = Callable[[Sequence[str]], Mapping[str, str]]
+type LabelsFor = Callable[[Sequence[str]], Mapping[str, Called]]
 """What a brick above says of how to read the sessions of each owner (`<kind>:<ref>`), given once at the wiring and read with the lock
-released: the owner's label, which shows a session instead of its name; an owner it says nothing of keeps its sessions' names. It must
+released: the owner's label, which shows a session instead of its name, who plays, for whom and for what (`kernel.caller.Called`); an owner
+it says nothing of keeps its sessions' names. It must
 never ask Session to show a party (`names`), or the calculation turns in a circle."""
 
 
@@ -603,11 +604,11 @@ class Sessions:
         offset: int = 0,
     ) -> Listing:
         """The sessions, newest first, narrowed by what is given: `status` is one status or a group (`ongoing`, `ended`), `query` a text
-        searched in the name, id, folder, role, thread and owner, `roots` the roots of their trees, the ones no session owns (each
+        searched in the name, id, folder, role, thread and owner, and in what a person reads of the owner (`Called`: the agent, what it works for), `roots` the roots of their trees, the ones no session owns (each
         session says how many sub-sessions it has: they are listed with `owner="session:<name>"`, and what its tree does and costs). By default the ones not archived; `archived=None` for all. `sort` orders
         by `started`, `cost`, `status` (what runs first) or `name`, descending unless `asc`. A page: `limit` sessions (0: all) after
         `offset` skipped some; `total` says how many match, whatever the page; `summary` is the state of all the sessions."""
-        capacity = self.capacity()
+        capacity, named = self.capacity(), self._named(query)
         with self._lock:
             groups = d.STATUS_GROUPS
             if status and status not in d.SESSION_STATUSES and status not in groups:
@@ -625,6 +626,7 @@ class Sessions:
                 "archived": archived,
                 "query": query,
                 "roots": roots,
+                "named": named,
                 "places": self._roots,  # a search finds a session by the path the views show, not only by its key
             }
             found = self._store.listed(**narrowed, sort=sort, asc=asc, limit=limit, offset=offset)
@@ -801,17 +803,27 @@ class Sessions:
         said = self._labels(o for _, o in named.values())
         people = {k for k in keys if is_director(k)} - {party_key(DIRECTOR)}
         known = self._directors() if people else {}
-        return {**{id: said.get(o, n) for id, (n, o) in named.items()}, **{k: known[k] for k in people if k in known}}
+        return {**{id: said[o].label if o in said else n for id, (n, o) in named.items()}, **{k: known[k] for k in people if k in known}}
 
-    def _labels(self, owners: Iterable[str]) -> Mapping[str, str]:
+    def _named(self, query: str) -> tuple[Owner, ...]:
+        """The owners a person would name with this text: its words are in their label, their agent or what they work for. Lock released."""
+        text = query.strip().lower()
+        if not text:
+            return ()
+        with self._lock:
+            owners = self._store.owners()
+        said = self._labels(owners).items()
+        return tuple(Owner(*pair(o)) for o, c in said if any(text in v.lower() for v in (c.label, c.agent_name, c.for_name, c.place_name)))
+
+    def _labels(self, owners: Iterable[str]) -> Mapping[str, Called]:
         """The labels the owners give (`labels`), none without a seam; read with the lock released, before anything that shows a party."""
         asked = sorted(set(owners))
         return self._say(asked) if self._say is not None and asked else {}
 
     def _labelled(self, views: builtins.list[SessionView]) -> builtins.list[SessionView]:
-        """`views` with the label their owner gives, a session whose owner says nothing keeping its name. Lock released."""
+        """`views` with what their owner says of them (`Called`), a session whose owner says nothing keeping its name. Lock released."""
         said = self._labels(v.owner for v in views)
-        return [v.model_copy(update={"label": said[v.owner]}) if v.owner in said else v for v in views]
+        return [v.model_copy(update=vars(said[v.owner])) if v.owner in said else v for v in views]
 
     def tree(self, key: str, under: Mapping[str, str] = {}) -> Tree:
         """The family of a session: from `key` up through its owners (while an owner is a session) to the root, then the whole tree below
