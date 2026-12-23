@@ -147,8 +147,8 @@
 .source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; white-space: pre; display: flex; align-items: baseline; }
 .source__table--lines .source__cell code { display: block; padding: 0 12px 0 22px; font: inherit; flex: none; }
 /* The Formatted view is one page: row, cell and unit are `display: block` with no padding, so that the blocks' margins merge through them as they do in the document. */
-.source__table--md > .source__row:first-child .md > :first-child { margin-top: 0; }
-.source__table--md > .source__row:last-child .md > :last-child { margin-bottom: 0; }
+.source__table--md .md[data-first] > :first-child { margin-top: 0; }
+.source__table--md .md[data-last] > :last-child { margin-bottom: 0; }   /* the last unit, unless its thread follows it */
 .source__n { position: relative; padding: 0 10px; color: var(--sk-ink3); font: 12px/20px var(--sk-font-mono); text-align: right; white-space: nowrap; user-select: none; }
 .source--margin .source__n { cursor: pointer; }
 .source--margin .source__n:hover { color: var(--sk-ink); }

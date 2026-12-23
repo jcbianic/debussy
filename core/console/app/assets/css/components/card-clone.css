@@ -224,7 +224,7 @@
 .clone-off__arm:hover:not(:disabled) { background: color-mix(in sRGB, var(--sk-accent) 86%, var(--sk-ink)); }
 .clone-off__arm:disabled { opacity: .55; cursor: not-allowed; }
 .clone-off__arm[aria-busy="true"] { background: none; color: var(--sk-accent); opacity: 1; cursor: progress; }
-.clone-off__arm[aria-busy="true"] .icon-s { animation: clone-off-spin 1s linear 30; }
+.clone-off__arm[aria-busy="true"] .clone-off__arm-icon { animation: clone-off-spin 1s linear 30; }   /* not `.icon-s`: the shell writes `aria-busy` on <main> at each navigation, and Chrome would restyle every small icon of the page */
 .clone-off__gesture { display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 4px 0 8px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink3); }
 .clone-off__sep { width: 9px; height: 9px; opacity: .6; }
 .clone-off__copy { display: grid; place-items: center; width: 24px; height: 22px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--sk-ink3); cursor: pointer; }
@@ -243,7 +243,7 @@
   .clone-off__act { grid-column: 1 / -1; justify-content: flex-start; }
   .clone-off__subject { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .clone-off__row { transition: none; } .clone-off__arm[aria-busy="true"] .icon-s { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .clone-off__row { transition: none; } .clone-off__arm[aria-busy="true"] .clone-off__arm-icon { animation: none; } }
 
 /* The spent group: the worktrees of finished cards, *à nettoyer*; quiet, like the off group but never warn-coloured as a whole. */
 .clone-spent { display: grid; gap: 6px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); }

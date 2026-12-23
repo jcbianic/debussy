@@ -105,6 +105,12 @@ test("the slot unit draws the text unit by unit, given the lines of each block a
   assert.equal(plain.findAll("li").length, 3);
 });
 
+test("the slot unit is told which unit is the first and which the last", async () => {
+  const ends = { unit: (p: { from: number; first: boolean; last: boolean }) => h("i", `${p.from}${p.first ? " first" : ""}${p.last ? " last" : ""}`) } as never;
+  assert.deepEqual((await mount(Markdown, { text: "un\n\ndeux\n\ntrois" }, ends)).findAll("i").map((e) => e.textContent), ["1 first", "3", "5 last"]);
+  assert.deepEqual((await mount(Markdown, { text: "seul" }, ends)).findAll("i").map((e) => e.textContent), ["1 first last"]);
+});
+
 test("`page` makes the root a page to read, as one document or unit by unit; without it the class stays as it was", async () => {
   const unit = { unit: (p: { unit: MdUnit; under: number }) => h(MarkdownBlock, { block: p.unit.block, under: p.under, unit: p.unit }) } as never;
   assert.equal((await mount(Markdown, { text: "a", page: true })).find(".md")?.className, "md md--page");

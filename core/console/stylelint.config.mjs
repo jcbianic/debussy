@@ -46,18 +46,24 @@ export default {
     // No `::highlight()` of no ancestor, or of one every element has (`html`, `body`, `:root`): every element of every page is matched
     // against it at every restyle (four of them made a whole restyle of /boards twice as slow). Scope it to the block that paints the
     // highlight (`.source ::highlight(…)`).
+    // No structural pseudo-class above a subject nothing names (`.a:last-child .b > :first-child`): every element is matched against it, so Chrome minds the ends of every
+    // element, and what comes or goes at one (the bar of an arrival, in <main>) restyles all that its neighbour holds: 4 900 elements on a board. The component says which is
+    // the last (`.b[data-last] > :last-child`).
     // No bare `[data-state]`: Reka sets it on every trigger (a sidebar link with a tooltip, a dialog's button), which would take the look meant for one block.
     "selector-disallowed-list": [[
       "/:has\\(.*\\)[^,]*[\\s>+~]\\*/",
       "/:has\\(.*\\)[^,()]*[\\s>+~](:not\\(|[a-z][a-z0-9]*(:[^\\s>+~,]*)?\\s*(,|$))/",
       "/\\.(shell|page)(\\[[^\\]]*\\])*:has\\(.*\\)\\s+[^\\s,]/",
       "/(^|,)\\s*((html|body|:root)\\s*[\\s>]\\s*)?\\*?::highlight\\(/",
+      "/:(first|last|only|nth)-[^,]*[\\s>+~](\\*|:(not|first|last|only|nth)[^\\s>+~,]*)\\s*(,|$)/",
       "/(^|,)(?![^(]*\\))[^.,]*\\[data-state/",
     ], {
       message: (selector) => (/(^|,)(?![^(]*\))[^.,]*\[data-state/.test(selector)
         ? "no `[data-state]` without a class before it: Reka writes that attribute on every trigger of a tooltip, a popover or a dialog; scope it (`.pill[data-state=…]`)"
         : /::highlight\(/.test(selector)
         ? "no `::highlight()` of no ancestor (nor under html, body, :root): every element is matched against it at every restyle; scope it to the block that paints it (`.source ::highlight(…)`)"
+        : /:(first|last|only|nth)-[^,]*[\s>+~](\*|:(not|first|last|only|nth)[^\s>+~,]*)\s*(,|$)/.test(selector)
+        ? "no `:first-child`, `:last-child` or `:nth-child()` above a subject nothing names: what comes or goes at an end restyles all that its neighbour holds; the component says it (`.b[data-last] > :last-child`)"
         : "no `:has(…) > *`, nor `> :not(…)`, nor a bare tag, nor `.page:has(…) .part`: Chrome restyles far more than what changed; name what is styled by its class, or put an attribute on the subject (`.a[data-b] > *`)"),
     }],
   },

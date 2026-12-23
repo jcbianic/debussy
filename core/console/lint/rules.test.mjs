@@ -161,6 +161,15 @@ test("a :has() whose subject's every child or descendant is styled is refused; a
   }
 });
 
+test("a structural pseudo-class above a subject nothing names is refused; an attribute above it, or a subject with a name, is not", async () => {
+  for (const css of [".a > .b:first-child .c > :first-child { margin: 0; }\n", ".a:last-child > :last-child { margin: 0; }\n", ".a:nth-child(2) * { margin: 0; }\n", ".a:not(:last-child) > :not(.b, .c) { margin: 0; }\n", ".a:last-child > *, .b { margin: 0; }\n"]) {
+    assert.ok((await styleRules("app/assets/css/components/bad.css", css)).includes("selector-disallowed-list"), css);
+  }
+  for (const css of [".a[data-last] > :last-child { margin: 0; }\n", ".a > :first-child :is(svg, .b) { margin: 0; }\n", ".a > li:last-child .c { margin: 0; }\n", ".a:last-child, .b > * { margin: 0; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/good.css", css), [], css);
+  }
+});
+
 test("a ::highlight() of no ancestor, or of one every element has, is refused; one under the block that paints it is not", async () => {
   for (const css of ["::highlight(x) { color: red; }\n", "*::highlight(x) { color: red; }\n", ".a, ::highlight(x) { color: red; }\n",
     "html ::highlight(x) { color: red; }\n", ":root ::highlight(x) { color: red; }\n", "body > ::highlight(x) { color: red; }\n", "body *::highlight(x) { color: red; }\n"]) {

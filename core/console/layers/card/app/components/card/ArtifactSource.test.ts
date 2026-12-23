@@ -80,6 +80,13 @@ test("the Formatted view is a page to read: the root and each unit's text carry 
   assert.ok(findAll(".md-units .md").length > 0 && findAll(".md-units .md").every((e) => e.classList.contains("md--page")));
 });
 
+test("the Formatted view says its first and its last unit, whose outer margins the sheet drops; a thread under the last one keeps its own", async () => {
+  const ends = (findAll: (s: string) => Element[]) => findAll(".md-units .md").map((e) => [e.hasAttribute("data-first"), e.hasAttribute("data-last")]);
+  assert.deepEqual(ends((await mount(ArtifactSource, of({ formatted: true }))).findAll), [[true, false], [false, false], [false, true]]);
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [sent] };
+  assert.deepEqual(ends((await mount(ArtifactSource, of({ formatted: true, deposit }))).findAll), [[true, false], [false, false], [false, false]]);
+});
+
 test("a capture has no margin: the rows are read, none is commentable", async () => {
   const { find, findAll } = await mount(ArtifactSource, of({ form: "captures" }));
   assert.equal(rows(findAll).length, 4);
