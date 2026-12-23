@@ -20,7 +20,7 @@ test("each session of the instance leads to its page, the newest first, with its
 
 test("without any, it says what one is for; a new one may start without a subject", async () => {
   const { find, emitted } = await mount(Sessions, { sessions: [], busy: false, failure: "", clock: () => NOW, modelValue: "", files: [] });
-  assert.match(find(".instance-panel__text")!.textContent!, /Une session par sujet/);
+  assert.match(find(".instance-panel__hint")!.textContent!, /Une session par sujet/);
   const start = find("button[type=submit]") as HTMLButtonElement;
   assert.equal(start.getAttribute("aria-label"), "Nouvelle session");
   assert.equal(start.disabled, false);
@@ -46,4 +46,20 @@ test("the request for an evolution is offered beside the new subject when the in
   assert.match(find("[data-test=instance-evolve]")!.textContent!, /Demander une évolution/);
   (find("[data-test=instance-evolve]") as HTMLButtonElement).click();
   assert.equal(emitted.evolve?.length, 1);
+});
+
+test("UX 89: the section is the steward's, by its persona and its role, never its id; without a subject it says so before its help", async () => {
+  const base = { sessions: [], busy: false, failure: "", clock: () => NOW, modelValue: "", files: [] };
+  const satie = { id: "a7k2qx", name: "Satie", title: "Instance Steward", has_face: true };
+  const { find, findAll, set } = await mount(Sessions, { ...base, steward: satie });
+  assert.equal(find("h2")!.textContent, "Satie · Instance Steward");
+  assert.doesNotMatch(find("[data-test=instance-sessions]")!.textContent!, /a7k2qx/);
+  assert.deepEqual(findAll("section > p").map((p) => p.textContent!.slice(0, 20)), ["Aucun sujet ouvert", "Une session par suje"]);
+  await set({ steward: { ...satie, title: "" } });
+  assert.equal(find("h2")!.textContent, "Satie · Instance Steward");
+  await set({ steward: { id: "instance-steward", name: "instance-steward", title: "", has_face: false } });
+  assert.equal(find("h2")!.textContent, "Instance Steward");
+  await set({ steward: null, sessions: [session({})] });
+  assert.equal(find("h2")!.textContent, "Instance Steward");
+  assert.equal(find("[data-test=instance-sessions-none]"), null);
 });

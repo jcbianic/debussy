@@ -219,7 +219,7 @@
       "button": "Redémarrer"
     },
     "sessions": {
-      "title": "Sessions de l'instance",
+      "none": "Aucun sujet ouvert",
       "text": "Une session par sujet, dans le dossier de l'instance : elle la met en place avec vous (sa définition, son README, son CLAUDE.md, l'accès au Product) et redémarre Debussy quand sa définition a changé. Vous lui parlez sur sa page.",
       "pending": "+{n} en attente",
       "evolve": "Demander une évolution",

@@ -219,7 +219,7 @@
       "button": "Restart"
     },
     "sessions": {
-      "title": "The instance's sessions",
+      "none": "No open subject",
       "text": "One session per subject, in the instance's folder: it sets the instance up with you (its definition, its README, its CLAUDE.md, the access to the Product) and restarts Debussy when its definition has changed. You talk to it on its page.",
       "pending": "+{n} waiting",
       "evolve": "Ask for an evolution",

@@ -25,7 +25,7 @@ test("the sessions, the rail, the steward's panel and pill say their words in En
   await inLanguage("en", async () => {
     const s = await mount(Sessions, { sessions: [session], busy: false, failure: "", clock: () => NOW, modelValue: "" });
     assert.match(text(s.find("[data-test=instance-session-row]")), /alpha · 1 h ago · \+2 waiting/);
-    assert.equal(text((await mount(Sessions, { sessions: [], busy: false, failure: "", clock: () => NOW, modelValue: "" })).find("h2")), "The instance's sessions");
+    assert.equal(text((await mount(Sessions, { sessions: [], busy: false, failure: "", clock: () => NOW, modelValue: "" })).find("h2")), "Instance Steward");
     const rail = await mount(Rail, { about, upkeep: { paused: true, attention: [] }, update, clock: () => NOW });
     assert.match(text(rail.find("[data-test=rail-engine]")), /Runsinstalled, pinned to v0\.2\.0.*Followspypi.*Channelstable.*Checked5 min ago/);
     assert.match(text(rail.find("[data-test=rail-state]")), /Pauseyes: nothing new starts/);
