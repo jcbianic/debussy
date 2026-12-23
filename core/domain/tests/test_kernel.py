@@ -817,6 +817,17 @@ def test_a_group_s_members_are_read_from_proc_by_their_state_whatever_their_name
     assert runs(g, tmp_path / "missing")  # no /proc (macOS): the group being there is all that is known
 
 
+def test_a_group_reaped_while_proc_is_read_does_not_run(tmp_path, monkeypatch):
+    there = iter([None, ProcessLookupError()])  # there when asked, gone once its members were looked for
+
+    def killpg(pgid, sig):
+        if gone := next(there):
+            raise gone
+
+    monkeypatch.setattr(os, "killpg", killpg)
+    assert not runs(4242, _proc(tmp_path))
+
+
 def test_a_view_builds_its_validator_and_serializer_on_first_use():
     """A command uses a handful of the domain's views: none pays at import for the others' validators and serializers (defer_build)."""
     from debussy.kernel.views import View
