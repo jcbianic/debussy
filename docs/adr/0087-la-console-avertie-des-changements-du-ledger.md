@@ -134,3 +134,26 @@ gardent en mémoire (la dernière vérification des mises à jour, la veille du 
 auxquelles l'attention compare les personas et les avatars (que leur mise à jour, sous le runtime, déplace), et ce qu'un geste écrit dans le
 brouillon avant de le committer. `test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_nothing` tient les deux
 sens : chaque fichier que ces lectures lisent fait bouger le repère, et les lire encore ne le fait pas bouger.
+
+## Amendement du 2026-12-23 : une lecture ne court jamais après elle-même
+
+Une passerelle plus lente que la période d'une lecture n'était jamais lue : chaque tour du minuteur annulait la lecture en cours et en
+lançait une autre, si bien que la charge montait et que l'écran ne changeait pas.
+
+**D8. Une lecture qui part attend la réponse de la précédente, et souffle.** Un minuteur ne relance pas une clé dont la lecture est en
+cours. Sa réponse reçue, il attend quatre fois ce qu'elle a duré, sans dépasser 30 s : une passerelle lente est moins demandée,
+au lieu de l'être deux fois. Si ce repos tient dans la période, elle suffit, et aucun tour du minuteur n'est sauté. Une lecture sans réponse au bout de 30 s est tenue pour perdue, et la suivante
+part. Les lectures `outside` suivent la même règle.
+
+**D9. La coque lit à son pas, un acte lit tout de suite.** Ce que la coque compte sur toutes les pages (les cartes des boards, les
+sessions qui tournent, le brouillon, les conversations de l'instance) se relit au plus toutes les 10 s (`SHELL_MS`), sauf là où c'est la
+page : l'accueil relit ses conversations à la période ordinaire. Quand l'onglet vient d'écrire, le mouvement du ledger qui suit fait
+relire tous ses lecteurs aussitôt, sans attendre leur période : un geste du Directeur se voit partout au même moment.
+
+Une clé que plusieurs lecteurs tiennent se relit à la plus courte de leurs périodes. Tests : `app/utils/polling.test.ts`,
+`usePolledRead.test.ts`.
+
+**La page d'un board se place une fois.** `/cards/board/<id>`, `/waiting` et `/awaiting?board=` plaçaient chacune les cartes du board.
+La première, qui le lit entier, donne maintenant sa lecture aux deux autres tant que le ledger n'a pas bougé. Une carte en liste ne porte
+plus son brief (`CardHead`) : rien ne borne sa taille, et seule la page de la carte le montre. `card list --json`, que lisent les
+agents, le garde.

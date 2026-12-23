@@ -103,7 +103,8 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
   }
 
   if (o.poll) usePolling(refreshNewer, { key });
-  if (o.changed) watch(o.changed, () => { void refreshNewer(); });
+  // What says it changed is itself read (a card): its first word is no change, the journal was asked beside it.
+  if (o.changed) watch(o.changed, (_now, before) => { if (before !== undefined) void refreshNewer(); });
 
   return { ready: read.ready.then(() => digestRead.ready), who, lines, more, busy, failure, older, digest: computed(() => digestRead.data.value ?? undefined), goTo, rhythmOpen };
 }

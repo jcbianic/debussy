@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // The figures out of range the brick counted (`outs`) replace the activity, as the prototype has one badge: nothing is counted or compared here.
 import type { PlacedActivityWord } from "../../../../../app/utils/tile.ts";
-import type { CardView } from "../../utils/cards";
+import type { CardHead } from "../../utils/cards";
 const { shortTime } = useFormat();
 const { t } = useI18n();
 const tongue = useTongue();
 
-const props = defineProps<{ cards: CardView[]; activity?: Record<number, { word: PlacedActivityWord }>; outs?: Record<number, number> }>();
+const props = defineProps<{ cards: CardHead[]; activity?: Record<number, { word: PlacedActivityWord }>; outs?: Record<number, number> }>();
 const out = (id: number) => (props.outs && id in props.outs ? t("shell.tile.out", { n: props.outs[id] }) : "");
 const doing = (id: number) => (props.activity?.[id] ? tileActivity(props.activity[id].word, tongue.value) : undefined);
 const COLUMNS = computed<TableColumn[]>(() => [

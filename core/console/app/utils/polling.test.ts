@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changed, changing, keepSame, ledgerFeed, renderMark, sharedTimers, whileShown, type Clock, type Page } from "./polling.ts";
+import { breathing, changed, changing, keepSame, ledgerFeed, renderMark, sharedTimers, whileShown, type Clock, type Page } from "./polling.ts";
 
 function fake() {
   const started: number[] = [];
@@ -303,4 +303,103 @@ test("a period longer than 30 s is kept when the stream is open", () => {
   assert.equal(ticks, 1, "then nothing moved: the period of 300 s is kept");
   at = 360_000; m.fire();
   assert.equal(ticks, 2);
+});
+
+/** A read under way until `end` is called. */
+function slow() {
+  const ends: (() => void)[] = [];
+  return { reads: () => ends.length, tick: () => new Promise<void>((done) => { ends.push(done); }), end: async () => { ends.at(-1)!(); await Promise.resolve(); await Promise.resolve(); } };
+}
+
+test("a read that takes longer than its period is not asked again on top of itself, and a move heard meanwhile is read after it", async () => {
+  const feed = ledgerFeed();
+  const m = manual();
+  let at = 0;
+  const r = slow();
+  changing(m.clock, feed, () => at).start(r.tick, 2000);
+  at = 2000; feed.said("a:1");
+  assert.equal(r.reads(), 1);
+  at = 4000; feed.said("a:2"); m.fire();
+  at = 6000; m.fire();
+  assert.equal(r.reads(), 1, "still under way: asked again, it would be cancelled, and none would ever be drawn");
+  at = 7000; await r.end();
+  at = 8000; m.fire();
+  assert.equal(r.reads(), 1, "it took 5 s: it rests");
+  at = 26_000; m.fire();
+  assert.equal(r.reads(), 1, "four times what it took");
+  at = 28_000; m.fire();
+  assert.equal(r.reads(), 2, "the move it did not see is read");
+});
+
+test("a quick read rests no longer than its period", async () => {
+  const feed = ledgerFeed();
+  const m = manual();
+  let at = 0;
+  const r = slow();
+  changing(m.clock, feed, () => at).start(r.tick, 2000);
+  at = 2000; feed.said("a:1");
+  at = 2300; await r.end();
+  at = 4000; feed.said("a:2");
+  assert.equal(r.reads(), 2);
+});
+
+test("a quick read lets no turn of its timer go: a move heard just after it shows at that turn, not a period later", async () => {
+  const feed = ledgerFeed();
+  const m = manual();
+  let at = 0;
+  const r = slow();
+  changing(m.clock, feed, () => at).start(r.tick, 2000);
+  at = 3900; feed.said("a:1");
+  at = 3950; await r.end();
+  at = 3960; feed.said("a:2");
+  assert.equal(r.reads(), 1);
+  at = 4000; m.fire();
+  assert.equal(r.reads(), 2);
+});
+
+test("a read that never answers is given up after 30 s", () => {
+  const m = manual();
+  let at = 0;
+  const r = slow();
+  breathing(m.clock, () => at).start(r.tick, 2000);
+  at = 2000; m.fire();
+  at = 31_000; m.fire();
+  assert.equal(r.reads(), 1);
+  at = 32_000; m.fire();
+  assert.equal(r.reads(), 2);
+});
+
+test("a slow read of a ledger that never rests keeps its period, but what this tab did is read at once", () => {
+  const feed = ledgerFeed();
+  const m = manual();
+  let at = 0, reads = 0;
+  feed.said("a:0");
+  changing(m.clock, feed, () => at).start(() => { reads++; }, 10_000);
+  for (at = 1000; at < 10_000; at += 1000) feed.said(`a:${at}`);
+  assert.equal(reads, 0, "nine moves, one period");
+  m.fire();
+  assert.equal(reads, 1);
+  at = 11_000; feed.acted();
+  assert.equal(reads, 1, "nothing moved yet");
+  feed.said("b:1");
+  assert.equal(reads, 2, "the act's move");
+  at = 12_000; feed.said("b:2");
+  assert.equal(reads, 2, "the next one is another's");
+  feed.acted();
+  assert.equal(reads, 3, "the stream said the move before the act answered");
+});
+
+test("a timer runs at the shortest of its readers' periods, and says once more what it may owe when it slows down", () => {
+  const started: number[] = [], stopped: number[] = [];
+  const said: string[] = [];
+  const timers = sharedTimers({ start: (_tick, ms) => started.push(ms), stop: (h) => { stopped.push(h as number); } });
+  const slow = () => said.push("slow"), fast = () => said.push("fast");
+  timers.take("k", slow, 10_000);
+  timers.take("k", fast, 2000);
+  timers.take("k", slow, 10_000);
+  assert.deepEqual([started, stopped, said], [[10_000, 2000], [1], []]);
+  timers.give("k", fast);
+  assert.deepEqual([started, said], [[10_000, 2000, 10_000], ["slow"]]);
+  timers.give("k"); timers.give("k");
+  assert.deepEqual([stopped, timers.count()], [[1, 2, 3], 0]);
 });

@@ -37,7 +37,12 @@ export async function settle() {
   for (let i = 0; i < 5; i++) { await new Promise((r) => process.nextTick(r)); await nextTick(); }
 }
 
-export async function tick(ms: number) { mock.timers.tick(ms); await settle(); }
+/** `ms` go by, a second at a time: what was asked in one is answered before the next, as a gateway would (a read is not asked again on top of itself). */
+export async function tick(ms: number) {
+  for (let left = ms; left > 1000; left -= 1000) { mock.timers.tick(1000); await settle(); }
+  mock.timers.tick(ms > 1000 ? ms % 1000 || 1000 : ms);
+  await settle();
+}
 
 export async function mountComposable<T>(use: () => T) {
   let result!: T;

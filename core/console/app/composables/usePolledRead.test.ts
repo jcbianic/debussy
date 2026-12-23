@@ -210,3 +210,21 @@ test("polling paused reads nothing, and reads again once it is resumed", async (
   assert.equal(gateway.to("GET /api/a").length, 2);
   await unmount();
 });
+
+test("a gateway slower than the period is not asked again while it works: its answer is drawn, then it rests", async () => {
+  gateway.on("GET /api/a", { n: 1 });
+  const { result, unmount } = await mountComposable(() => usePolledRead("a", () => $fetch<{ n: number }>("/api/a"), { ms: 1000 }));
+  let answer!: (v: unknown) => void;
+  gateway.on("GET /api/a", () => new Promise((done) => { answer = done; }));
+  await tick(4000);
+  assert.equal(gateway.to("GET /api/a").length, 2, "asked once, whatever the periods gone by");
+  answer({ n: 2 });
+  await tick(1000);
+  assert.deepEqual(result.data.value, { n: 2 });
+  await tick(10_000);
+  assert.equal(gateway.to("GET /api/a").length, 2, "it took 4 s: a loaded machine is left to rest");
+  await tick(8000);
+  assert.equal(gateway.to("GET /api/a").length, 3);
+  answer({ n: 3 });
+  await unmount();
+});

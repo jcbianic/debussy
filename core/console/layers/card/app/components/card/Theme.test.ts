@@ -56,3 +56,11 @@ test("the board's themes are offered to the field, by name, and none when there 
   assert.equal(field(m).getAttribute("list"), null);
   m.unmount();
 });
+
+test("the suggestions are asked for as the field is entered, not before", async () => {
+  const m = await mount(Theme, base);
+  assert.deepEqual(m.emitted, {});
+  field(m).dispatchEvent(new Event("focus"));
+  assert.equal(m.emitted.suggest?.length, 1);
+  m.unmount();
+});

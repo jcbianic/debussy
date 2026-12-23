@@ -3107,7 +3107,7 @@ test("the Missions table is paged by the address: a page beyond the last comes b
   await page.waitForFunction(() => !location.search.includes("page=999"));   // brought back to the last page (or the first, with one page)
   assert.match(new URL(page.url()).search, /size=25/);
   await page.locator("[data-test=range]").waitFor();
-  assert.ok(reads.length > 0 && reads.every((q) => q.get("limit") === "25"), "only the page shown is read, never 200");
+  assert.ok(reads.length > 0 && reads.every((q) => ["25", "1"].includes(q.get("limit"))) && reads.some((q) => q.get("limit") === "25"), "only the page shown is read, never 200 (the tab's count reads one, when the ledger moves)");
   await page.locator("[data-test=assignment-owner] a").first().click();
   await page.waitForURL(/\/cards\//);
   await page.goBack();
@@ -4715,7 +4715,8 @@ test("a board is paused from the button beside its pill: a card put on it waits 
   await page.click("[data-test=board-capacity-pause]");
   await text("En pause · 0 / 2 actives").waitFor();
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Reprendre le board");
-  const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Retenue", board: "pause" }) }).then((r) => r.json());
+  // "[lent]": its run lasts 6 s, not the 1.5 s that a page read every 2 s may never see.
+  const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Retenue", brief: "[lent]", board: "pause" }) }).then((r) => r.json());
   await text("En pause · 0 / 2 actives · 1 en file").waitFor();
   await page.locator("[data-test=board-awaiting-paused]").waitFor();   // what waits for him is not counted on a paused board: it never says « Rien ne vous attend. » then
   assert.equal(await page.locator("[data-test=board-awaiting-none]").count(), 0);

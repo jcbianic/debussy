@@ -17,7 +17,7 @@ const KEPT = 64;
  *  changed, so a page seen again after it is read before it is drawn (the card archived must not show on its board for a moment). */
 let acts = 0;
 /** Said by useGateway once a write of this tab succeeded. */
-export function acted() { acts += 1; }
+export function acted() { acts += 1; LEDGER.acted(); }
 
 /** Nuxt's `getCachedData` for every read: on the server, a key already read in this request answers what it answered (one request, one
  *  answer per key, whoever asks); in the browser, the payload while it hydrates, then, to a new reader that reads at once (`now`), the

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
+import { ref } from "vue";
 import { useInstanceConversations } from "./useInstanceConversations.ts";
 
 startEach(import.meta.url);
@@ -23,5 +24,22 @@ test("a read that failed sets the error and leaves no list, so that nothing read
   await settle();
   assert.ok(result.error.value);
   assert.equal(result.conversations.value, undefined);
+  await unmount();
+});
+
+test("the conversations are read at the shell's pace, and at the page's on the Home", async () => {
+  gateway.on("GET /api/instance/conversations", { conversations: [] });
+  const home = ref(false);
+  const { unmount } = await mountComposable(() => useInstanceConversations(() => home.value));
+  const reads = () => gateway.to("GET /api/instance/conversations").length;
+  await tick(9000);
+  assert.equal(reads(), 1);
+  await tick(1000);
+  assert.equal(reads(), 2);
+  home.value = true;
+  await tick(0);
+  assert.equal(reads(), 3, "the Home reads them as it comes");
+  await tick(2000);
+  assert.equal(reads(), 4);
   await unmount();
 });

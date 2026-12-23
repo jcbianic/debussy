@@ -2,11 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
+import { useState } from "../../../../test/nuxt.ts";
 import { useBoardSteward } from "./useBoardSteward.ts";
 
 startEach(import.meta.url);
 
-const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/persona" && c.path !== "/api/boards");
+const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/persona");
 
 const talk = (name: string, id: string, archived = false) => ({ name, key: `k-${id}`, archived, current: { id, name, status: "done" } });
 type Detail = Parameters<typeof useBoardSteward>[0];
@@ -138,7 +139,7 @@ test("the default steward's persona is read without opening the panel, and is nu
 });
 
 test("a request's handler is the conversation shown in place of the steward's, and picking a conversation brings the steward's back", async () => {
-  gateway.on("GET /api/boards", { boards: [{ id: "sep3ey", is_self: true }], total: 1 });
+  useState("evolution-board", () => "").value = "Medicis";   // the instance has a board of its own, as the shell says it
   gateway.on("GET /api/cards", { cards: [{ id: 212 }], total: 1, activity: { 212: { handler: "s-212" } }, board_name: "", state_label: "" });
   const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux", "s1")]), noop));
   result.open.value = true;

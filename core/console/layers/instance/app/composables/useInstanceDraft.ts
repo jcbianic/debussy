@@ -8,7 +8,9 @@ export function useInstanceDraft(instance: () => string) {
   const api = useInstanceApi();
   const asyncData = useRead("instance-draft", () => api.draft());
   const { data: draft } = asyncData;
-  usePolling(async () => { draft.value = keepSame(draft.value, await api.draft()); }, { key: "instance-draft" });
+  const read = async () => { draft.value = keepSame(draft.value, await api.draft()); };
+  usePolling(read, { key: "instance-draft", ms: SHELL_MS });
+  usePolling(read, { key: "instance-draft", during: () => !!draft.value?.asked || draft.value?.outcome?.state === "publishing" });   // a publication under way is followed step by step
 
   const asking = useAct();
   const tongue = useTongue();
