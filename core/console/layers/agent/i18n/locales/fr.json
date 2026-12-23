@@ -467,7 +467,7 @@
     },
     "skillWrite": {
       "create": "Créer",
-      "help": "Il naît dans skills/<nom>/SKILL.md du dépôt de l'instance, que les agents ne lisent pas : seule une installation le leur donne.",
+      "help": "Il naît dans un dossier à son nom, sous skills/, dans le dépôt de l'instance, que les agents ne lisent pas : seule une installation le leur donne.",
       "namePlaceholder": "nom : minuscules, chiffres, - . _",
       "name": "Son nom",
       "descriptionPlaceholder": "Quand s'en servir, en une phrase",

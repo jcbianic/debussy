@@ -68,3 +68,9 @@ test("a reversed English plural is refused, « (s) » in either language, and Fr
   for (const said of ["Its handler must déposer it", "It waits for vous", "Ready pour review"]) assert.match(says("x", said).join(), /holds French/, said);
   assert.deepEqual(says("x", "Labels, unelected, avocados"), [], "only whole words");
 });
+
+test("a message that holds what vue-i18n takes for an HTML tag is refused, in either language, and a comparison is not", () => {
+  assert.match(says("dans skills/<nom>/SKILL.md", "x").join(), /« card\.x » \(fr\) holds « <nom> »/);
+  assert.match(says("x", "a <b>word</b>").join(), /« card\.x » \(en\) holds « <b> »/);
+  assert.deepEqual(says("moins de < 5", "less than < 5"), []);
+});

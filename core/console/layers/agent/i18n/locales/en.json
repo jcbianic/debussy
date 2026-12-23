@@ -467,7 +467,7 @@
     },
     "skillWrite": {
       "create": "Create",
-      "help": "It is born in skills/<name>/SKILL.md of the instance's repository, which agents do not read: only an installation gives it to them.",
+      "help": "It is born in a folder of its name, under skills/, in the instance's repository, which agents do not read: only an installation gives it to them.",
       "namePlaceholder": "name: lower case, digits, - . _",
       "name": "Its name",
       "descriptionPlaceholder": "When to use it, in a sentence",

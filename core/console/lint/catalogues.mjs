@@ -74,12 +74,16 @@ export const TO_AN_AGENT = ["card.author.message"];
 const TU = /(?<![\p{L}\p{N}_])(?:(?:tu|toi|ta|ton|tes|te)(?![\p{L}\p{N}_])|t['’](?=\p{L}))/iu;
 const FRENCH = /(?<![\p{L}\p{N}_])(?:re)?(?:déposer|vous|votre|vos|pour|avec|dans|une|les|aucune?)(?![\p{L}\p{N}_])/iu;
 
-/* French says « vous » to the Director; English holds no French; neither writes « (s) », and an English singular in « s » whose plural has none is reversed. */
+/* vue-i18n's own test of a message (`detectHtmlTag`): under `nuxt dev` one that matches fails its whole catalogue, and the browser shows the keys. */
+const TAG = /<\/?[\w\s="/.':;#-/]+>/;
+
+/* No message holds what reads as an HTML tag. French says « vous » to the Director; English holds no French; neither writes « (s) », and an English singular in « s » whose plural has none is reversed. */
 export function wording(catalogues) {
   const out = [];
   for (const { fr, en } of catalogues) {
     for (const [key, said] of Object.entries(fr)) if (TU.test(said) && !TO_AN_AGENT.includes(key)) out.push(`« ${key} » (fr) says « tu » to the Director: the console says « vous » (${said})`);
     for (const [language, messages] of Object.entries({ fr, en })) {
+      for (const [key, said] of Object.entries(messages)) if (TAG.test(said)) out.push(`« ${key} » (${language}) holds « ${TAG.exec(said)[0]} », which vue-i18n takes for HTML: under nuxt dev the catalogue does not load`);
       for (const [key, said] of Object.entries(messages)) if (said.includes("(s)")) out.push(`« ${key} » (${language}) writes « (s) »: give its two forms, « {n} mission | {n} missions »`);
     }
     for (const [key, said] of Object.entries(en)) {
