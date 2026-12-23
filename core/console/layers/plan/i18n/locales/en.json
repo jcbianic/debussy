@@ -202,6 +202,7 @@
       "title": "Releases",
       "hint": "Features filed in a release take its horizon. It is ready when every intake is finished; only the Director delivers it, and it is then frozen.",
       "none": "No release to deliver.",
+      "bare": "No feature filed: drag one into its column",
       "name": "Name",
       "date": "Indicative date",
       "add": "Add",

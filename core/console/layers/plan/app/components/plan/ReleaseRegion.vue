@@ -4,6 +4,8 @@ const { t } = useI18n();
 const props = withDefaults(defineProps<{ boards?: string[] }>(), { boards: () => [] });
 const view = usePlanRelease(() => props.boards);
 const { releases, viewer, busy, failure } = view;
+const now = useNow();
+const clock = () => now.value;
 const name = ref("");
 const date = ref("");
 const add = async () => {
@@ -18,7 +20,7 @@ const add = async () => {
     <p class="plan-road__hint">{{ t("plan.release.hint") }}</p>
     <p v-if="!releases.length" class="plan-road__hint" data-test="plan-release-none">{{ t("plan.release.none") }}</p>
     <div class="plan-releases__list">
-      <PlanRelease v-for="r in releases" :key="r.key" :release="r" :viewer="viewer" :busy="busy" @deliver="view.deliver" />
+      <PlanRelease v-for="r in releases" :key="r.key" :release="r" :viewer="viewer" :clock="clock" :busy="busy" @deliver="view.deliver" />
     </div>
     <form class="plan-releases__add" @submit.prevent="add">
       <UInput v-model="name" :aria-label="t('plan.release.name')" :placeholder="t('plan.release.namePlaceholder')" data-test="plan-release-name" />

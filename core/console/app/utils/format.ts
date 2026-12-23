@@ -35,16 +35,18 @@ export function hour(iso: string | null | undefined, zone: string): string {
 }
 
 /** The names of the calendar, by language: written here, never asked of `Intl`, whose tables may differ between Node and a browser. */
-const NAMES: Record<Language, { months: string[]; short: string[]; weekdays: string[] }> = {
+const NAMES: Record<Language, { months: string[]; short: string[]; weekdays: string[]; days: string[] }> = {
   fr: {
     months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
     short: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
     weekdays: ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
+    days: ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."],
   },
   en: {
     months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
     short: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   },
 };
 
@@ -82,6 +84,22 @@ export function dayLabel(day: string, now: number, zone: string, { language, t }
   const d = new Date(noon);
   const names = NAMES[language];
   return language === "en" ? `${names.weekdays[d.getUTCDay()]}, ${names.months[d.getUTCMonth()]} ${d.getUTCDate()}` : `${names.weekdays[d.getUTCDay()]} ${d.getUTCDate()} ${names.months[d.getUTCMonth()]}`;
+}
+
+/** How many days of the calendar from today, in the reader's zone, to `day` (« 2026-12-18 »): below 0 once it is past, null when it is no day. */
+export function daysUntil(day: string, now: number, zone: string): number | null {
+  const to = Date.parse(`${day}T12:00:00Z`), from = Date.parse(`${dayOf(now, zone)}T12:00:00Z`);
+  return Number.isNaN(to) || Number.isNaN(from) ? null : Math.round((to - from) / 86_400_000);
+}
+
+/** A day aimed at, and how far it is: « ven. 18 déc. · dans 4 j », « Fri, Dec 18 · in 4 d ». It places the day and judges nothing: no lateness is computed (ADR 0110, D7).
+ *  An unreadable day is given back as it is. */
+export function aimedDay(day: string, now: number, zone: string, { language, t }: Tongue): string {
+  const n = daysUntil(day, now, zone);
+  if (n === null) return day;
+  const d = new Date(`${day}T12:00:00Z`), { days, short } = NAMES[language];
+  const said = language === "en" ? `${days[d.getUTCDay()]}, ${short[d.getUTCMonth()]} ${d.getUTCDate()}` : `${days[d.getUTCDay()]} ${d.getUTCDate()} ${short[d.getUTCMonth()]}`;
+  return `${said} · ${n > 0 ? t("shell.time.inDays", { n }) : n < 0 ? t("shell.time.pastDays", { n: -n }) : t("shell.time.sameDay")}`;
 }
 
 export const minutes = (a: string, b: string | number) => Math.round(((typeof b === "number" ? b : Date.parse(b)) - Date.parse(a)) / 60000);
