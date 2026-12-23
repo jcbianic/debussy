@@ -7,7 +7,7 @@ may start now (ADR 0052).
     CAP_*            how many jobs run at once, instance-wide: 1 by default, 1 to 8
     TIMEOUT_*        how long a job that asks for no timeout may run, in seconds: 30 minutes by default, 1 minute to 24 hours (the job's own
                      `timeout_s` is what it was born with)
-    HOLD_AT          the level of the machine from which the line holds: `warn` or `bad` (`bad` by default)
+    HOLD_AT          the level of the machine from which the line holds: `warn` or `bad` (`bad` by default); `never`, the environment's alone
     JOB_ENV          the variable the supervisor sets in a job's environment (its id): `inside_a_job(env)` tells a command that it runs under one
     Named            who the owner is (a name, the places to show): read once, at the deposit
     Terms            what the owner's group asks of its jobs, as the composition root reads it: a group (a board's id) and its share
@@ -44,6 +44,7 @@ CAP_DEFAULT, CAP_MIN, CAP_MAX = 1, 1, 8
 TIMEOUT_DEFAULT, TIMEOUT_MIN, TIMEOUT_MAX = 30 * 60, 60, 24 * 3600
 HOLD_LEVELS = ("warn", "bad")
 HOLD_DEFAULT = "bad"
+HOLD_NEVER = "never"  # the environment's alone, for a machine the line has to itself (the CI): what loads it is the step that just ended
 CEILINGS = ("cap", "timeout", "hold_at", "mem")
 MEM_MIN_MIB, MEM_MAX_MIB = 64, 1 << 20
 PAUSED_WHY = "file en pause"
@@ -128,9 +129,9 @@ def checked_timeout(seconds: int) -> int:
     return seconds
 
 
-def checked_hold_at(level: str) -> str:
-    if level not in HOLD_LEVELS:
-        raise invalid("HOLD_AT", f"le niveau qui retient est {' ou '.join(HOLD_LEVELS)}, pas « {level} »")
+def checked_hold_at(level: str, levels: tuple[str, ...] = HOLD_LEVELS) -> str:
+    if level not in levels:
+        raise invalid("HOLD_AT", f"le niveau qui retient est {', '.join(levels[:-1])} ou {levels[-1]}, pas « {level} »")
     return level
 
 
@@ -156,7 +157,7 @@ class Baseline:
 
 
 def baseline(env: Mapping[str, str], ram: int) -> Baseline:
-    """The ceilings of the code, the environment's over them: `DEBUSSY_QUEUE_CAP`, `_TIMEOUT` (seconds, or `45m`), `_HOLD_AT`, `_MEM` (`8G`,
+    """The ceilings of the code, the environment's over them: `DEBUSSY_QUEUE_CAP`, `_TIMEOUT` (seconds, or `45m`), `_HOLD_AT` (or `never`), `_MEM` (`8G`,
     `512M`, or MiB; the code's is a quarter of `ram`, in bytes). A value
     outside its bounds is refused, and names its variable: Debussy does not start on it."""
 
@@ -170,7 +171,7 @@ def baseline(env: Mapping[str, str], ram: int) -> Baseline:
 
     cap = read("DEBUSSY_QUEUE_CAP", lambda raw: checked_cap(int(raw) if raw.isdecimal() else CAP_MIN - 1))
     timeout = read("DEBUSSY_QUEUE_TIMEOUT", lambda raw: checked_timeout(duration(raw)))
-    hold_at = read("DEBUSSY_QUEUE_HOLD_AT", checked_hold_at)
+    hold_at = read("DEBUSSY_QUEUE_HOLD_AT", lambda raw: checked_hold_at(raw, (*HOLD_LEVELS, HOLD_NEVER)))
     mem = read("DEBUSSY_QUEUE_MEM", lambda raw: checked_mem(size(raw)))
     return Baseline(
         cap=CAP_DEFAULT if cap is None else cap,
@@ -261,9 +262,9 @@ def admit(f: Facts) -> Admission:
             "GROUP",
             f"{f.group_running} job{'s' if f.group_running > 1 else ''} du groupe « {f.group} » en cours sur {f.group_share} : en attente d'une place",
         )
-    level = LEVELS.index(f.machine.level)
+    level = LEVELS.index(f.machine.level) if f.hold_at != HOLD_NEVER else 0
     if level and level >= LEVELS.index("warn" if f.hold_at == "warn" else "bad"):
         return Held("MACHINE", f"machine saturée : {f.machine.why} : en attente")
-    if f.machine.level == "warn" and f.started:
+    if level and f.started:
         return Held("MACHINE_STEP", f"machine chargée : {f.machine.why} : un job par passe")
     return Go()

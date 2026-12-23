@@ -38,10 +38,11 @@ jobs:
       fail-fast: false # both lanes say their faults on the same push
       matrix:
         lane: [python, console] # = checkout.lanes(True) (guarded by test_checkout)
-    # The queue caps memory at a quarter of the RAM (about 4 GiB here), which kills pytest -n auto (exit 137). The runner is
-    # dedicated to the job, so the cap is lifted.
+    # The queue caps memory at a quarter of the RAM (about 4 GiB here), which kills pytest -n auto (exit 137), and holds a job while the machine is
+    # loaded, which here is by the step that just ended. The runner is dedicated to the job, so neither applies.
     env:
       DEBUSSY_QUEUE_MEM: "0"
+      DEBUSSY_QUEUE_HOLD_AT: never
     concurrency: # per lane, or the two legs of one pull request cancel each other
       group: fast-${{ matrix.lane }}-${{ github.event.pull_request.number || github.sha }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -95,6 +96,7 @@ jobs:
             suites: e2e=core/console/node_modules/.junit-e2e.xml
     env:
       DEBUSSY_QUEUE_MEM: "0"
+      DEBUSSY_QUEUE_HOLD_AT: never
       DEBUSSY_QUEUE_TIMEOUT: "38m"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
