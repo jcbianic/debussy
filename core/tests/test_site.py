@@ -57,12 +57,20 @@ def test_a_clean_seeded_page_passes():
         ("the agent's name", "Ask " + "Claude" + " Code."),
         ("a retired word", BANNED_WORD),
         ("a remote url", '<a href="https://example.org/x">x</a>'),
+        ("a remote url without its scheme", '<a href="//example.org/x">x</a>'),
     ],
 )
 @pytest.mark.proves("324:C1")
 def test_check_refuses_a_page_that_is_wrong(what, body):
     with pytest.raises(AssertionError):
         build.check(home(body))
+
+
+def test_check_refuses_a_retired_word_whatever_its_case_in_the_page_and_in_the_list(monkeypatch):
+    monkeypatch.setattr(build, "BANNED", ["Zorglub"])
+    for said in ("zorglub", "Zorglub", "ZORGLUB"):
+        with pytest.raises(AssertionError):
+            build.check(home(said))
 
 
 @pytest.mark.proves("324:C1")

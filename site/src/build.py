@@ -287,7 +287,7 @@ DOCS = [
 
 def page_keys(html: str) -> set[str]:
     """The keys of the French dictionary a page uses: its data-t texts and the key of each data-ta attribute."""
-    return set(re.findall(r'\bdata-t="([^"]+)"', html)) | set(re.findall(r'\bdata-ta="[^":]+:([^"]+)"', html))
+    return set(re.findall(r'data-t="([^"]+)"', html)) | set(re.findall(r'data-ta="[^":]+:([^"]+)"', html))
 
 
 def page_script(page: Page, fr: dict, own: str) -> str:
@@ -503,11 +503,11 @@ def check(page: Page) -> None:
     stripped = LINK.sub(r"\1#\2", checked).replace(INSTALL, "").replace(SVG_NS, "")
     if policy.demo:
         stripped = DEMO_URL.sub("", stripped)
-    remote = re.findall(r"(?:https?:)?//[\w.-]+\.[a-z]{2,}[^\s\"'<)]*", stripped, re.I)
+    remote = re.findall(r"//[\w.-]+\.[a-z]{2,}[^\s\"'<)]*", stripped, re.I)
     assert not remote, (name, remote)
     said = NEEDS.sub(lambda m: m.group(0).replace(AGENT, ""), checked) if policy.agent_in_needs else checked
-    said = unsay_agent_in_main(said) if policy.agent_in_main else said
-    banned = re.findall("|".join(map(re.escape, BANNED)), said, re.I)
+    said = (unsay_agent_in_main(said) if policy.agent_in_main else said).lower()
+    banned = [word for word in BANNED if word.lower() in said]
     assert not banned, (name, banned)
     size = len(html.encode("utf-8"))
     assert size <= MAX_BYTES, (name, size)
@@ -529,7 +529,7 @@ SCHEME = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//)", re.I)
 def check_site(pages: list[Page], fr: dict) -> None:
     """Read the pages together: every relative link leads to a built page and an id of it, no absolute-path link (but the 404's),
     every key a page uses has its French text, and no French text is orphaned. Raises AssertionError."""
-    by_path = {p.path: p for p in pages}
+    ids = {p.path: set(IDS.findall(p.html)) for p in pages}
     used: set[str] = set()
     for page in pages:
         keys = page_keys(page.html)
@@ -548,8 +548,8 @@ def check_site(pages: list[Page], fr: dict) -> None:
             target, _, anchor = href.partition("#")
             target = target.partition("?")[0]
             dest = posixpath.normpath(posixpath.join(posixpath.dirname(page.path), target)) if target else page.path
-            assert dest in by_path, f"{page.path}: link {href} leads to a page that is not built ({dest})"
-            assert not anchor or anchor in IDS.findall(by_path[dest].html), f"{page.path}: link {href}: no id {anchor} in {dest}"
+            assert dest in ids, f"{page.path}: link {href} leads to a page that is not built ({dest})"
+            assert not anchor or anchor in ids[dest], f"{page.path}: link {href}: no id {anchor} in {dest}"
     missing = sorted(used - fr.keys())
     assert not missing, f"keys with no French text in fr.json: {missing}"
     orphans = sorted(fr.keys() - used)
