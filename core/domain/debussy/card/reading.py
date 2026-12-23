@@ -9,12 +9,14 @@
 
 It holds no `Cards` and no lambda that reads one: it is given the objects it reads (the store, the lock, the journals, the artifacts, the
 sessions, the assignments, the boards, the pass) and the callables `Cards` is given itself. The lock is `Cards`'s: a read here is made under it,
-or opens it, as it was in `service.py`; the bodies are the ones that were there."""
+or opens it, as it was in `service.py`; the bodies are the ones that were there. It keeps one thing from a read to the next: what was judged
+of a card (`_Kept`), until something it was judged on moves."""
 
 from __future__ import annotations
 
 import builtins
 import contextlib
+import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
@@ -77,6 +79,31 @@ class Linked:
 
 
 UNLINKED = Linked()
+KEPT = 2048  # the cards whose judgement is kept from a read to the next (`Reading._judged`): every card at work of a large instance
+
+
+@dataclass(frozen=True)
+class _Kept:
+    """What was judged of a card, kept from a read to the next, with what it was judged on: the place of its journal's last line, its
+    board's cycles, whether it was archived; its state, its type, its links and whether the Director's message was taken in are in its facts."""
+
+    place: int
+    cycles: Cycles | None
+    archived: bool
+    judged: j.Judged
+
+    def holds(self, c: CardEntry, place: int, cycles: Cycles | None, linked: Linked, reach: Reach, now: str) -> bool:
+        """Whether judging the card now would say the same. Every line moves `place`, and every change of its deposits writes one with it, in
+        one transaction (`deposits`); a board's file edited gives other cycles (`Boards.cycles`); the time that passes changes nothing here but
+        a stay that gets over its target, whose journal is then read (`journal.overstays`)."""
+        facts = self.judged.facts
+        return (
+            (self.place, self.archived, facts.state, facts.type) == (place, c.archived_at is not None, c.state, c.type)
+            and self.cycles is cycles
+            and (facts.children, facts.blockers) == (linked.children, linked.blockers)
+            and facts.talking == j.in_discussion(self.judged.told, reach.current(), reach.below())
+            and (self.judged.stay is not None or not j.overstays(c, cycles, now))
+        )
 
 
 @dataclass(frozen=True)
@@ -281,6 +308,8 @@ class Reading:
         self._sessions, self._agents, self._boards, self._pass = sessions, agents, boards, pass_
         self._cycle_for, self._post_of, self._clock, self._jobs_of = cycle_for, post_of, clock, jobs
         self._ended_shown, self._history = ended_shown, history
+        self._kept: dict[int, _Kept] = {}  # by card, the first judged first
+        self._keeping = threading.Lock()
 
     def activity(
         self,
@@ -422,9 +451,38 @@ class Reading:
         reach: Mapping[str, Reach],
         now: str,
     ) -> dict[int, j.Judged]:
-        """What the journal and the deposits of each of `cards` say of it, judged by its board's cycles (`journal.judged`): read in as many
-        statements whatever the cards and their boards. `families`: the cards linked to each; `reach`: its sessions, which say whether the
-        Director's last message is taken in; `now`: what a stay is set against its target at (`journal.overstays`)."""
+        """What the journal and the deposits of each of `cards` say of it, judged by its board's cycles (`journal.judged`). `families`: the
+        cards linked to each; `reach`: its sessions, which say whether the Director's last message is taken in; `now`: what a stay is set
+        against its target at. A card nothing of which moved since it was judged is not read again (`_Kept.holds`): a board read again when
+        one card moved reads that one."""
+        with self._lock:  # the places before the lines: what is judged is then never older than the place it is kept at
+            last = self._journals.last([d.owner(c.id) for c, _ in cards], None)
+            settled = not self._store.in_transaction()  # a line written here may still be rolled back, and its place be given to another
+        places = {c.id: (e.id or 0) if (e := last.get(d.owner(c.id))) else 0 for c, _ in cards}
+        found: dict[int, j.Judged] = {}
+        for c, y in cards:
+            kept = self._kept.get(c.id)
+            if kept is not None and kept.holds(c, places[c.id], y, families.get(c.id, UNLINKED), reach[d.owner(c.id)], now):
+                found[c.id] = kept.judged
+        if moved := [(c, y) for c, y in cards if c.id not in found]:
+            found |= (judged := self._judge(moved, families, reach, now))
+            if settled:
+                with self._keeping:
+                    for c, y in moved:
+                        self._kept.pop(c.id, None)
+                        self._kept[c.id] = _Kept(places[c.id], y, c.archived_at is not None, judged[c.id])
+                    while len(self._kept) > KEPT:
+                        del self._kept[next(iter(self._kept))]
+        return found
+
+    def _judge(
+        self,
+        cards: Sequence[tuple[CardEntry, Cycles | None]],
+        families: Mapping[int, Linked],
+        reach: Mapping[str, Reach],
+        now: str,
+    ) -> dict[int, j.Judged]:
+        """`_judged`, nothing kept: read in as many statements whatever the cards and their boards."""
         owners = [d.owner(c.id) for c, _ in cards]
         rules = {c.id: (y if y is not None else Cycles.none()).cards for c, y in cards}
         kinds = {r: frozenset((*j.WEIGHED, j.PROTOTYPE_ANSWER, *r.weighed)) for r in {*rules.values()}}

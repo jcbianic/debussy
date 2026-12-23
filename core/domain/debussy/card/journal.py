@@ -1786,7 +1786,7 @@ def figures(c: CardEntry, read: Judged, cycles: Cycles | None, cost: float, now:
         return ()
     outcome = cycles.cards.outcome(c.state)
     lead = None if outcome == "failure" else round(clock.seconds(c.created_at, (read.ended or c.state_at) if outcome else now))
-    stay = None if outcome else read.stay.net(now) if read.stay else _stayed(c, now)
+    stay = None if outcome else read.stay.net(now) if read.stay and overstays(c, cycles, now) else _stayed(c, now)
     return targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
 
 

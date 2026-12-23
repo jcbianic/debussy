@@ -61,6 +61,7 @@ def line(world):
 
 def test_the_reads_of_the_board_and_of_the_line_do_not_depend_on_the_delegations_below_the_cards(world):
     cards = [world.cards.create(NewCard(title=f"Carte {n}", board="col")).id for n in range(3)]
+    world.cards.reads.on_board("col")  # what is judged of its cards is kept: read once before both
     few = (len(queries(world, lambda: world.cards.reads.on_board("col"))), len(queries(world, lambda: line(world))))
     for card in cards:
         delegate(world, card, depth=3, n=0)
