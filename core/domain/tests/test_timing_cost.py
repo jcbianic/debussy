@@ -3,6 +3,7 @@ spoils a pass, rarely all of them, and the best pass is the cost without the noi
 
 import sqlite3
 import time
+from statistics import median
 
 import pytest
 
@@ -30,22 +31,22 @@ def test_a_scope_and_its_record_cost_at_most_20_microseconds(tmp_path):
     assert best <= PER_SCOPE, f"{best * 1e6:.1f} µs per scope"
 
 
-PER_STATEMENT = 1e-6
-
-
-def test_a_counted_statement_costs_at_most_1_microsecond_more_than_a_raw_one():
+def test_counting_a_statement_costs_less_than_the_cheapest_statement():
+    """Against `SELECT 1`, the least SQLite can be asked, run beside it: each pass is a pair, so a slow machine slows both sides alike, and
+    the median pair is one that nothing else on the machine spoiled."""
     ledger = Ledger(":memory:", ())
     counted, raw = ledger._writer, sqlite3.connect(":memory:")  # off the `ledger.db` proxy, whose cost predates the card
-    best_counted = best_raw = float("inf")
-    for _ in range(PASSES):
-        with ledger.metered() as t:
-            began = time.perf_counter()
-            for _ in range(N):
-                counted.execute("SELECT 1")
-            best_counted = min(best_counted, (time.perf_counter() - began) / N)
+
+    def took(db: sqlite3.Connection) -> float:
         began = time.perf_counter()
         for _ in range(N):
-            raw.execute("SELECT 1")
-        best_raw = min(best_raw, (time.perf_counter() - began) / N)
+            db.execute("SELECT 1")
+        return time.perf_counter() - began
+
+    ratios = []
+    for _ in range(PASSES):
+        with ledger.metered() as t:
+            seconds = took(counted)
+        ratios.append(seconds / took(raw))
     assert t.statements == N
-    assert best_counted - best_raw <= PER_STATEMENT, f"{(best_counted - best_raw) * 1e6:.2f} µs more per statement"
+    assert median(ratios) <= 2, f"a counted statement costs {median(ratios):.2f} times a raw one"
