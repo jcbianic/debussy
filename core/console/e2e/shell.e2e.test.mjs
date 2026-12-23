@@ -47,7 +47,7 @@ label = "Fini"
 states = ["done"]
 `;
 
-let instance, browser, context, card;
+let instance, browser, context, card, agent;
 
 before(async () => {
   instance = await throwaway();
@@ -56,7 +56,7 @@ before(async () => {
     assert.equal(r.status, 0, `debussy ${args.join(" ")} : ${r.stderr}${r.stdout}`);
     return r.stdout;
   };
-  const agent = JSON.parse(d("agent", "create", "--name", "Ravel", "--json")).id;
+  agent = JSON.parse(d("agent", "create", "--name", "Ravel", "--json")).id;
   mkdirSync(join(instance.instance, "boards"), { recursive: true });
   writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`), toml(agent));
   assert.equal(instance.adopt("board", BOARD).status, 0);
@@ -118,6 +118,46 @@ test("every link of the folded sidebar has an accessible name (UX 100)", EACH, a
   assert.deepEqual(names.filter(([, name]) => !/\p{L}/u.test(name)), [], "a name says a word, not a number alone");
   assert.equal(await page.locator("[data-test=nav-organisation]").getAttribute("aria-label"), "Agents");
   await page.locator("#rail .rail__fold").click();   // kept by the browser: unfolded again for the tests after
+  await page.close();
+});
+
+/** A page as the server drew it: it has run no script before `run()`. */
+async function drawn(path) {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let run;
+  const held = new Promise((done) => { run = done; });
+  await page.route("**/_nuxt/*.js", async (route) => { await held; await route.continue(); });
+  await page.goto(`${instance.url}${path}`, { waitUntil: "commit" });
+  return { page, run };
+}
+
+test("what is pressed and typed on a page the server drew, before it has run a script, is answered once it is live", EACH, async () => {
+  const { page, run } = await drawn("/observability/sessions");
+  const search = page.locator("[data-test=search] input, input[data-test=search]");
+  await search.pressSequentially("coque");
+  await page.locator("#rail .rail__fold").click();
+  assert.equal(await page.locator("#rail[data-collapsed]").count(), 0, "nothing hears it yet");
+  run();
+  await page.locator("#rail[data-collapsed]").waitFor();
+  await page.waitForURL(/[?&]q=coque/);
+  assert.equal(await search.inputValue(), "coque");
+  await page.locator("#rail .rail__fold").click();   // kept by the browser: unfolded again for the tests after
+  await page.close();
+});
+
+test("a menu that has the focus and a button the pointer rests on before the page has run a script open once it is live", EACH, async () => {
+  const { page, run } = await drawn(`/agents/${agent}`);
+  const fold = page.locator("#rail .rail__fold");
+  await page.locator("[data-test=agent-tab-more]").focus();
+  await fold.hover();
+  run();
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  const at = await fold.boundingBox();
+  await page.mouse.move(at.x + at.width / 2 + 2, at.y + at.height / 2 + 2);
+  await page.getByRole("tooltip").waitFor();
+  await page.keyboard.press("ArrowDown");
+  await page.getByRole("menuitem").first().waitFor();
   await page.close();
 });
 

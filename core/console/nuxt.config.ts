@@ -6,6 +6,7 @@ import { delimiter, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { headScript } from "./app/utils/appearance";
 import { coldCurtain } from "./app/utils/curtain";
+import { earlyScript } from "./app/utils/early";
 
 // Cold start: a console that has just started, or whose gateway does not answer, leaves `/` to the browser (server/utils/warm.ts), behind the curtain that
 // the first byte carries. Nuxt takes this template out when the app has drawn the page (`spaLoadingTemplateLocation: "body"`). It has no Vue and no useHead: a script
@@ -107,8 +108,9 @@ export default defineNuxtConfig({
   // The tab's title and its favicon are the instance's: the layout sets them (its titleTemplate, the favicon under the same key).
   // The door leaves for the console: a layout transition (layouts/door.vue is the door's layout; a transition plays only if the branch that leaves
   // was drawn inside one). Not `out-in`: the scene, fixed, fades over the page already drawn (`.curtain-leave-*`, components/curtain.css).
+  // What the reader presses and types before the page is live is kept from the first byte (utils/early.ts).
   app: {
-    head: { link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: "/debussy.svg" }] },
+    head: { link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: "/debussy.svg" }], script: [{ key: "early", innerHTML: earlyScript() }] },
     layoutTransition: { name: "curtain" },
   },
   devtools: { enabled: false },
