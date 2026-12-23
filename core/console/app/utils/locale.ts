@@ -10,10 +10,23 @@ const known = (language: unknown): language is Language => LANGUAGES.includes(la
  * instances on one machine apart (ADR 0082). */
 export const languageCookie = (instance: string): string => `debussy-lang-${instance}`;
 
-/** The reader's language: their cookie's, else the instance's (`[instance] language`), else French. A word that is no language counts
- * for nothing: a stale cookie never breaks the page. */
-export const languageOf = (cookie: unknown, instance: unknown): Language =>
-  known(cookie) ? cookie : known(instance) ? instance : DEFAULT_LANGUAGE;
+/** The pages before the badge, where no one has chosen a language yet: there alone the browser's is listened to (ADR 0082, D3 amended). */
+export const atTheDoor = (path: string): boolean => path === "/login" || path === "/welcome";
+
+/** The first language of the console among those a browser asks for, `Accept-Language` as sent or `navigator.languages` joined; "" when it asks for none of them. */
+export function browserLanguage(asked: string | undefined): Language | "" {
+  const wanted = (asked ?? "").split(",").map((part) => {
+    const [tag, ...rest] = part.trim().toLowerCase().split(";");
+    const q = rest.map((r) => r.trim()).find((r) => r.startsWith("q="));
+    return { language: tag!.split("-")[0], q: q ? Number(q.slice(2)) || 0 : 1 };
+  });
+  return wanted.filter((w) => w.q > 0).sort((a, b) => b.q - a.q).map((w) => w.language).find(known) ?? "";
+}
+
+/** The reader's language: their cookie's, else the browser's (`browser`: given at the door alone), else the instance's (`[instance] language`),
+ * else French. A word that is no language counts for nothing: a stale cookie never breaks the page. */
+export const languageOf = (cookie: unknown, instance: unknown, browser: unknown = ""): Language =>
+  [cookie, browser, instance].find(known) ?? DEFAULT_LANGUAGE;
 
 const FRENCH = new Intl.PluralRules("fr");   // made once: making one costs three times what the rest of a counted text does
 

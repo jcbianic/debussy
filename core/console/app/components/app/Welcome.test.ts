@@ -61,3 +61,17 @@ test("the invitation is headed by the kept instance's name; without one, by the 
   const bare = await mount(Welcome, { sending: false, failure: "" });
   assert.ok(bare.find(".door .curtain__word use"));
 });
+
+test("UX 91: a link with no invitation draws no password field: it says who to ask, and leads to the door", async () => {
+  const { find } = await mount(Welcome, { sending: false, failure: "", uninvited: true });
+  assert.equal(find("input"), null);
+  assert.equal(find("[data-test=welcome-give]"), null);
+  assert.match(find("[data-test=welcome-uninvited]")!.textContent!, /Ce lien ne contient pas d'invitation\.\s*Demandez à un Directeur de l'instance de vous en envoyer une\./);
+  const login = find("[data-test=welcome-login]")!;
+  assert.match(login.textContent!, /J'ai déjà un compte/);
+  assert.equal(login.getAttribute("href"), "/login");
+  await inLanguage("en", async () => {
+    const en = await mount(Welcome, { sending: false, failure: "", uninvited: true });
+    assert.match(en.find("[data-test=welcome-uninvited]")!.textContent!, /This link carries no invitation\.\s*Ask a Director of the instance to send you one\.\s*I already have an account/);
+  });
+});

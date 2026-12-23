@@ -24,9 +24,34 @@ test("it asks the login and the password, the password as typed", async () => {
   assert.deepEqual(emitted.give, [[{ login: "jc", password: " un mot de passe " }]]);
 });
 
-test("a refused opening is said", async () => {
-  const { find } = await mount(Door, { sending: false, failure: "WRONG_LOGIN: login ou mot de passe incorrect" });
-  assert.match(find("[role=alert]")!.textContent!, /WRONG_LOGIN/);
+test("UX 94: a refused opening is said, and points at both fields, since it does not say which is wrong", async () => {
+  const { find } = await mount(Door, { sending: false, failure: "Identifiant ou mot de passe incorrect." });
+  assert.equal(find("[role=alert]")!.textContent, "Identifiant ou mot de passe incorrect.");
+  for (const field of ["director-login", "director-password"]) {
+    assert.equal(find(`[data-test=${field}]`)!.getAttribute("aria-invalid"), "true", field);
+    assert.equal(find(`[data-test=${field}]`)!.getAttribute("aria-describedby"), find("[role=alert]")!.id, field);
+  }
+});
+
+test("UX 94: the first field is « Identifiant », and an empty send says which field is wanted, that one alone pointed at, until it is given", async () => {
+  const { find, emitted } = await mount(Door, { sending: false, failure: "" });
+  const [login, password] = [find("[data-test=director-login]")!, find("[data-test=director-password]")!];
+  assert.equal(find(`label[for="${login.id}"]`)!.textContent, "Identifiant");
+  submit(find);
+  await nextTick();
+  assert.equal(find("[role=alert]")!.textContent, "Saisissez votre identifiant.");
+  assert.deepEqual([login, password].map((f) => f.getAttribute("aria-invalid")), ["true", null]);
+  assert.equal(login.getAttribute("aria-describedby"), find("[role=alert]")!.id);
+  await type(login, "jc");
+  submit(find);
+  await nextTick();
+  assert.equal(find("[role=alert]")!.textContent, "Saisissez votre mot de passe.");
+  assert.deepEqual([login, password].map((f) => f.getAttribute("aria-invalid")), [null, "true"]);
+  await type(password, "un mot de passe");
+  submit(find);
+  await nextTick();
+  assert.equal(find("[role=alert]"), null);
+  assert.equal(emitted.give?.length, 1);
 });
 
 test("in English, the door speaks English, its commands untouched", async () => {

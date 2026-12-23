@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const MIN = PASSWORD_MIN;
-defineProps<{ sending: boolean; failure: string; name?: string | null }>();
+defineProps<{ sending: boolean; failure: string; uninvited?: boolean; name?: string | null }>();   // `uninvited`: the link carries no secret, so there is no password to choose
 const emit = defineEmits<{ give: [password: string] }>();
 const id = useId();
 const password = ref("");
@@ -18,7 +18,13 @@ onMounted(() => passwordField.value?.focus());
 </script>
 
 <template>
-  <form class="door" data-test="director-welcome" @submit.prevent="give">
+  <section v-if="uninvited" class="door" data-test="welcome-uninvited">
+    <AppCurtainName :name="name" />
+    <h1 class="door__title">{{ $t('shell.welcome.title') }}</h1>
+    <p class="door__note">{{ $t('shell.welcome.missing') }}<small>{{ $t('shell.welcome.askOne') }}</small></p>
+    <UButton class="door__give" to="/login" :label="$t('shell.welcome.haveAccount')" data-test="welcome-login" />
+  </section>
+  <form v-else class="door" data-test="director-welcome" @submit.prevent="give">
     <AppCurtainName :name="name" />
     <h1 class="door__title">{{ $t('shell.welcome.title') }}</h1>
     <p class="door__hint">{{ $t('shell.welcome.hint', { min: MIN }) }}</p>

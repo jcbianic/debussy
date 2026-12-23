@@ -1,4 +1,4 @@
-// The first login: a hub with no login, the console's door founding it on the key the link of `debussy start` carries. One throwaway hub, the four tests one after the other.
+// The first login: a hub with no login, the console's door founding it on the key the link of `debussy start` carries. One throwaway hub, the tests one after the other.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -18,7 +18,7 @@ const found = (key, over = {}) => fetch(`${hub.url}/api/director/found`, { metho
 before(async () => {
   hub = await throwaway({ founded: false, core: process.env.E2E_CORE || undefined });   // the first `debussy start` builds the console
   browser = await chromium.launch();
-  page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: "fr-FR" });
   first = hub.key();
 }, { timeout: 900_000 });
 
@@ -46,7 +46,7 @@ test("413:C3 the link opens « Créer le premier login » and the key leaves the
   assert.equal(await page.locator("[data-test=found-key]").count(), 0);
   assert.equal(await page.evaluate(() => location.hash), "");
   assert.equal(await focused(), "found-login");
-  second = await browser.newPage();   // another tab, left on the form: the next tests found meanwhile
+  second = await browser.newPage({ locale: "fr-FR" });   // another tab, left on the form: the next tests found meanwhile
   await second.goto(`${hub.url}/login#${first}`);
   await second.locator("[data-test=found-login]").waitFor();
   await second.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
@@ -76,4 +76,52 @@ test("the second tab passes to the login, the login kept", EACH, async () => {
   assert.equal(await second.inputValue("[data-test=director-login]"), "jc");
   assert.equal(await second.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
   assert.equal(await second.locator("[role=alert]").count(), 0);
+});
+
+test("UX 94: a wrong password is said in the console's words, both fields pointed at, and an empty send says what is missing", EACH, async () => {
+  const context = await browser.newContext({ locale: "fr-FR" });
+  const visit = await context.newPage();
+  await visit.goto(`${hub.url}/login`);
+  await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await visit.click("[data-test=director-give]");
+  await visit.locator("[role=alert]", { hasText: "Saisissez votre identifiant." }).waitFor();
+  await visit.fill("[data-test=director-login]", "jc");
+  await visit.fill("[data-test=director-password]", "pas le bon du tout");
+  await visit.click("[data-test=director-give]");
+  await visit.locator("[role=alert]", { hasText: "Identifiant ou mot de passe incorrect." }).waitFor();
+  assert.equal(await visit.locator("[data-test=director-door] input[aria-invalid=true]").count(), 2);
+  await context.close();
+});
+
+test("UX 94: with no cookie the door speaks the browser's language, and the console the instance's once it is past", EACH, async () => {
+  const context = await browser.newContext({ locale: "en-US" });
+  const visit = await context.newPage();
+  const seen = [];
+  visit.on("pageerror", (e) => seen.push(e.message));
+  visit.on("console", (m) => m.type() === "error" && !/401/.test(m.text()) && seen.push(m.text()));
+  const lang = (language) => visit.waitForFunction((l) => document.documentElement.lang === l, language);
+  await visit.goto(`${hub.url}/login`);
+  await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  assert.equal(await visit.locator("html").getAttribute("lang"), "en");
+  assert.equal((await visit.locator("[data-test=director-give]").innerText()).trim(), "Open the console");
+  await visit.goto(`${hub.url}/`);   // drawn in the browser alone: it leads to the door, which speaks English too
+  await visit.locator("[data-test=director-give]", { hasText: "Open the console" }).waitFor();
+  await visit.fill("[data-test=director-login]", "jc");
+  await visit.fill("[data-test=director-password]", PASSWORD);
+  await visit.click("[data-test=director-give]");
+  await visit.locator("[data-test=director-who]").waitFor();
+  await lang("fr");
+  assert.deepEqual(seen, [], "no hydration error");
+  await context.close();
+});
+
+test("UX 91: /welcome with no invitation asks no password and leads to the door", EACH, async () => {
+  const context = await browser.newContext({ locale: "fr-FR" });
+  const visit = await context.newPage();
+  await visit.goto(`${hub.url}/welcome?secret=nope`);
+  await visit.locator("[data-test=welcome-uninvited]", { hasText: "Ce lien ne contient pas d'invitation." }).waitFor();
+  assert.equal(await visit.locator("input").count(), 0);
+  await visit.click("[data-test=welcome-login]");
+  await visit.locator("[data-test=director-login]").waitFor();
+  await context.close();
 });

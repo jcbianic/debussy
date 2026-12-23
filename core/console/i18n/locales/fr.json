@@ -99,7 +99,10 @@
     },
     "door": {
       "title": "Debussy",
-      "login": "Login",
+      "login": "Identifiant",
+      "wrongLogin": "Identifiant ou mot de passe incorrect.",
+      "noLogin": "Saisissez votre identifiant.",
+      "noPassword": "Saisissez votre mot de passe.",
       "password": "Mot de passe",
       "open": "Ouvrir la console",
       "opening": "Ouverture…",
@@ -137,7 +140,9 @@
       "short": "{min} caractères au moins.",
       "open": "Poser le mot de passe et entrer",
       "opening": "Ouverture…",
-      "missing": "Ce lien ne porte aucune invitation : demandez-en un nouveau.",
+      "missing": "Ce lien ne contient pas d'invitation.",
+      "askOne": "Demandez à un Directeur de l'instance de vous en envoyer une.",
+      "haveAccount": "J'ai déjà un compte",
       "tab": "Bienvenue · Debussy"
     },
     "header": {

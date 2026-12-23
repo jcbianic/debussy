@@ -118,7 +118,7 @@ before(async () => {
     await new Promise((r) => setTimeout(r, 200));
   }
   browser = await chromium.launch();
-  page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: "fr-FR" });   // the door speaks the browser's language (ADR 0082, D3 amended)
   // The browser's own full screen resizes a headless window to a screen of its own and then refuses to be resized, for every test after: the viewer's full screen is
   // played here without it (the CSS alone, as on an iPhone, where Escape is the frame's); its calls to the API are proven by the unit tests, which simulate it.
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error("no browser full screen in the e2e")); });
@@ -248,10 +248,11 @@ test("413:C7, 651:C9 the door asks the Director's login, and the key founds noth
   await page.fill("[data-test=director-login]", "jc");
   await page.click("[data-test=director-give]");
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
+  await page.locator("[role=alert]", { hasText: "Saisissez votre mot de passe." }).waitFor();
   assert.equal(posts.length, 0);
   await page.fill("[data-test=director-password]", "pas le bon");
   await page.click("[data-test=director-give]");
-  await page.locator("[role=alert]", { hasText: "login ou mot de passe incorrect" }).waitFor();
+  await page.locator("[role=alert]", { hasText: "Identifiant ou mot de passe incorrect." }).waitFor();
   page.off("request", onRequest);
   assert.equal(posts.length, 1);
   assert.equal(await page.locator("[data-test=curtain-hub]").count(), 0, "a refused password opens no lake");
@@ -703,12 +704,12 @@ test("a session that ends on a page leads to the door on the scene, and the door
   }
 });
 
-test("the instance's language is the page's for a browser with no cookie, a cookie keeps its own, and a reload changes it without a restart", EACH, async () => {
+test("the instance's language is the page's for a browser with no cookie that asks for neither, a cookie keeps its own, and a reload changes it without a restart", EACH, async () => {
   const file = join(instance, "debussy.toml");
   const written = readFileSync(file, "utf8");
   const open = () => fetch(`http://127.0.0.1:${GATEWAY}/director`).then((r) => r.json());
   const reload = async () => (await (await gateway("/instance/reload", { method: "POST" })).json()).applied.map((c) => c.field);
-  const context = await browser.newContext();
+  const context = await browser.newContext({ locale: "de-DE" });
   const door = await context.newPage();
   const seen = [];
   door.on("pageerror", (e) => seen.push(e.message));

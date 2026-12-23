@@ -1,7 +1,7 @@
 # ADR 0082 — La console localisée : des catalogues par couche, la langue choisie par le lecteur
 
 **Statut** : proposé (2026-11-19), carte 40 « Console localisée » de l'instance medicis. La demande du Directeur : « J'aurai besoin que
-la console soit localisée, plutôt que les chaînes soient écrites en dur dans le code. » Amende la règle « One language per surface » de
+la console soit localisée, plutôt que les chaînes soient écrites en dur dans le code. » D3 amendé le 2026-12-23 (audit UX, point 94) : à la porte, la langue du navigateur. Amende la règle « One language per surface » de
 l'`AGENTS.md`, qui fixait le texte de la console en français.
 
 ## Le contexte
@@ -34,6 +34,13 @@ relit à chaque demande dans l'instance tenue), garde la réponse dans un `useSt
 redemander, puis lit le cookie. Une passerelle muette, ou un champ absent : `fr`. `language` s'applique sans redémarrage, comme `name`,
 `version` et `icon` : mais c'est la passerelle en marche qui doit relire le fichier (`POST /instance/reload`, le bouton de la console) ;
 la commande `debussy instance reload` relit dans son propre processus et ne change pas ce que la passerelle tient.
+
+*Amendement (audit UX #1377, point 94, 2026-12-23) : à la porte, la langue du navigateur.* Devant la porte (`/login`, `/welcome` :
+`atTheDoor`), le lecteur n'a encore rien choisi et ne peut rien choisir : sans cookie, la première des deux langues que son navigateur
+demande (`Accept-Language`, lu au serveur ; `navigator.languages` dans le navigateur) passe avant celle de l'instance. Un navigateur qui
+ne demande ni l'une ni l'autre y voit celle de l'instance. Passée la porte, l'ordre d'avant vaut sans changement : le cookie, sinon la
+langue de l'instance ; la langue est donc décidée de nouveau quand une navigation franchit la porte. Le rendu reste déterministe : le
+serveur décide de la première page et le navigateur l'hydrate sans relire. Ce que la porte accepte ou refuse n'en dépend pas.
 
 **D4. `@nuxtjs/i18n` (Q5).** Le module (vue-i18n 11), avec `strategy: "no_prefix"` (aucune URL ne change), `detectBrowserLanguage: false`
 (la langue est choisie par le plugin de la coquille, D3, pas par le module) et `experimental.typedOptionsAndMessages`. *L'architecte avait
