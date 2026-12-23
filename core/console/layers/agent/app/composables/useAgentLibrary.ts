@@ -1,6 +1,6 @@
 // read once on each arrival on a view of the Library (`onLibrary`, useLibraryRead)
 import type { AgentListing, PersonaView } from "../utils/assignments";
-import { connectorsTally, type ConnectorCatalogue } from "../utils/agentConnectors";
+import { connectorsSaid, connectorsTally, type ConnectorCatalogue } from "../utils/agentConnectors";
 import type { LibrarySkill, SkillSource } from "../utils/agentSkills";
 import { LIBRARY_KEYS, type AvatarView, type TemplateView } from "../utils/library";
 import type { Tally } from "../../../../app/utils/libraryFilter";
@@ -27,6 +27,9 @@ export function useAgentLibrary(onLibrary: () => boolean, term: () => string = (
     [tk("agent.libraryPage.viewUpdates")]: computed(() => (catalogue.data.value && avatars.data.value && personas.data.value
       ? updatesTally(skillUpdates(catalogue.data.value), avatarUpdates(avatars.data.value), personaUpdates(personas.data.value), term()) : null)),
   };
+  const tongue = useTongue();
+  /** What a tab says in place of its number, when the number alone would mix two things. */
+  const said = { [tk("agent.libraryPage.viewConnectors")]: computed(() => (connectors.data.value ? connectorsSaid(connectors.data.value, tongue.value, term()) : null)) };
   const refresh = () => Promise.all(reads.map((r) => r.refresh())).then(() => undefined);
-  return { tallies, sources: sources.data, refresh };
+  return { tallies, said, sources: sources.data, refresh };
 }

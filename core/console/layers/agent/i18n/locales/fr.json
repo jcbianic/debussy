@@ -28,11 +28,13 @@
       "costs": "Coûts",
       "instructions": "Instructions",
       "connectors": "Connecteurs · {n}",
-      "toSettle": "{n} à régler"
+      "toSettle": "{n} à régler",
+      "more": "Plus",
+      "skillsMissing": "Skills · {held} · {n} absent | Skills · {held} · {n} absents"
     },
     "tabHint": {
       "assignments": "chacune avec la version de l'agent dont elle est née",
-      "delegations": "celles que ses missions ont données, celles qu'il a reçues",
+      "delegations": "celles que ses missions ont confiées ; celles qu'il a reçues sont aussi parmi ses missions",
       "versions": "ce que l'agent était à la naissance de ses missions",
       "skills": "ceux installés sur l'agent, leur usage, et le catalogue des bibliothèques de l'instance",
       "documents": "les documents que l'agent garde : les consulter, les éditer, l'interroger",
@@ -125,8 +127,8 @@
       "unreadable": "Impossible de lire les coûts de cet agent.",
       "own": "Propre",
       "delegated": "Délégué",
-      "noDelegation": "Aucune délégation n'a été donnée dans cette fenêtre.",
-      "perSession": "médiane par session",
+      "noDelegation": "Aucune délégation n'a été confiée dans cette fenêtre.",
+      "perSession": "médiane par session · {sessions}",
       "percent": "{n} %",
       "chart": "Coût de chaque session, la plus ancienne à gauche",
       "legend": "une session par point, la plus ancienne à gauche",
@@ -142,7 +144,10 @@
       "overDays": "sur {n} jours",
       "overAll": "sur toute la période",
       "chartUsual": "{chart}. plage habituelle jusqu'à {high}, médiane {median}",
-      "sessionCost": "coût d'une session"
+      "sessionCost": "coût d'une session",
+      "ofWhich": "dont {delegated} délégués · {window}",
+      "days": "{n} j",
+      "whole": "tout l'historique"
     },
     "runs": {
       "resolved": "Résolues",
@@ -157,43 +162,46 @@
       "unreadable": "Impossible de lire les missions de cet agent."
     },
     "delegations": {
-      "given": "Données · {n}",
+      "given": "Confiées · {n}",
       "received": "Reçues · {n}",
       "noneGiven": "Ses missions n'ont rien délégué.",
       "noneReceived": "Aucun agent ne lui a délégué de travail.",
       "unreadable": "Impossible de lire les délégations de cet agent.",
       "none": "Aucune délégation : cet agent n'a rien délégué, et personne ne lui a délégué de travail.",
       "partner": "un agent",
-      "givenTo": "Données à {name} · {n}",
+      "givenTo": "Confiées à {name} · {n}",
       "receivedFrom": "Reçues de {name} · {n}",
       "noneGivenTo": "Ses missions n'ont rien délégué à {name}.",
       "noneReceivedFrom": "{name} ne lui a rien délégué.",
-      "hiddenGiven": "{n} données à {name}, masquées",
-      "hiddenReceived": "{n} reçues de {name}, masquées",
+      "hiddenGiven": "{n} confiée à {name}, masquée | {n} confiées à {name}, masquées",
+      "hiddenReceived": "{n} reçue de {name}, masquée | {n} reçues de {name}, masquées",
       "show": "afficher",
       "filter": "Filtre",
       "clear": "Retirer le filtre {name}",
       "summary": {
         "label": "Délégations par partenaire",
         "loading": "Délégations par partenaire, en cours de lecture",
-        "tally": "{given} délégations données, {received} reçues, {agents} agents",
-        "agents": "agents",
+        "agents": "{n} agent | {n} agents",
         "all": "tout l'historique",
         "allHint": "Tout l'historique : l'onglet ne suit pas la fenêtre des Coûts",
-        "givenCol": "↗ données",
+        "givenCol": "↗ confiées",
         "receivedCol": "reçues ↙",
         "agentCol": "agent",
         "more": "+ {n} autres",
         "fold": "Replier",
         "row": "{name} : ↗ {given} · ↙ {received} · filtrer",
-        "barGiven": "{n} délégations données à {name}",
-        "barReceived": "{n} délégations reçues de {name}",
-        "unreadable": "Le classement par partenaire ne se lit pas. Les tableaux restent consultables."
+        "barGiven": "{n} délégation confiée à {name} | {n} délégations confiées à {name}",
+        "barReceived": "{n} délégation reçue de {name} | {n} délégations reçues de {name}",
+        "unreadable": "Le classement par partenaire ne se lit pas. Les tableaux restent consultables.",
+        "givenTally": "Confiées",
+        "receivedTally": "Reçues",
+        "given": "{n} confiée | {n} confiées",
+        "received": "{n} reçue | {n} reçues"
       }
     },
     "documents": {
       "label": "Documents de l'agent",
-      "none": "Cet agent ne garde aucun document : {owns} dans son fichier le dit.",
+      "none": "Cet agent ne garde aucun document.",
       "empty": "Aucun document Markdown sous ce chemin.",
       "pick": "Choisissez un document pour le lire.",
       "save": "Enregistrer",
@@ -289,7 +297,6 @@
       "hooks": "Hooks",
       "hooksProblem": "{names} — lancement refusé : {why}",
       "hooksUnheld": "{names} — hooks non tenus (son harnais n'en joue aucun)",
-      "skillMissing": "{name} (absent)",
       "tools": "Outils",
       "never": "Jamais",
       "core": "le core",
@@ -306,15 +313,13 @@
       "save": "Enregistrer",
       "cancel": "Annuler",
       "editRole": "Modifier le rôle",
-      "addRole": "Ajouter un rôle",
-      "id": "Identifiant"
+      "addRole": "Ajouter un rôle"
     },
     "roster": {
-      "cost": "Coût cumulé",
+      "cost": "Coût propre (tout l'historique)",
       "team": "Équipe",
       "noDepartment": "Sans département",
       "agents": "{n} agent | {n} agents",
-      "noPlace": "Sur aucun lieu",
       "sameName": "Même nom qu'un autre agent | Même nom que {n} autres agents",
       "unreadable": "Un fichier d'agent ne se lit pas",
       "registry": "{n} entrée du registre | {n} entrées du registre",
@@ -323,7 +328,12 @@
       "registryLine": "{n} mission · {cost} | {n} missions · {cost}",
       "all": "Tous",
       "placeLabel": "Montrer",
-      "counts": "{agents} agents · {departments} départements · {noPlace} sur aucun lieu"
+      "delegated": "Sans poste : reçoit des délégations",
+      "idle": "Sans poste ni mission",
+      "idleCount": "{n} sans poste ni mission",
+      "departments": "{n} département | {n} départements",
+      "skillsMissing": "{n} skill absent | {n} skills absents",
+      "whole": "Toute l'équipe"
     },
     "table": {
       "archived": "archivée",
@@ -341,7 +351,7 @@
       "noAssignment": "Aucune mission.",
       "agentRail": "Agent",
       "agentViewLabel": "Vue de l'agent",
-      "affectationsMeta": "{n} mission · {cost} | {n} missions · {cost}",
+      "affectationsMeta": "{n} mission · {cost} en propre · tout l'historique | {n} missions · {cost} en propre · tout l'historique",
       "talkTitle": "Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils",
       "undeclared": "Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses missions restent.",
       "noAssignmentYet": "Aucune mission ne l'a encore joué.",
@@ -379,7 +389,6 @@
       "plug": "Brancher une source",
       "write": "Écrire un skill",
       "metaSources": "{n} source | {n} sources",
-      "metaSkills": "{n} skill de l'instance ou tiré | {n} skills de l'instance ou tirés",
       "check": "Vérifier",
       "checkHint": "Relire les sources : leurs mises à jour",
       "reread": "Relire",
@@ -407,14 +416,15 @@
       "sectionOffered": "{n} à tirer",
       "folderUpdates": "{n} mise à jour | {n} mises à jour",
       "elsewhere": "{n} homonyme rangé ailleurs | {n} homonymes rangés ailleurs",
-      "sourcesNote": "Brancher une source ne donne rien aux agents : on en tire les skills voulus, inscrits à leur version dans library.toml (à committer), puis on les installe sur un agent. « Vérifier » relit les sources et dit leurs mises à jour.",
+      "sourcesNote": "Brancher une source ne donne rien aux agents : on en tire les skills voulus, inscrits à leur version dans library.toml (écrit dans le brouillon, à publier), puis on les installe sur un agent. « Vérifier » relit les sources et dit leurs mises à jour.",
       "updatesNote": "Rien ne s'applique seul : une mission en cours garde sa version, les suivantes ont la nouvelle.",
       "upgradeAll": "Tout mettre à jour ({n})",
       "upgradeThese": "Mettre à jour ceux-ci | Mettre à jour ces {n}",
       "updatesAvatars": "Avatars changés dans leur source : comparez les deux images, puis remplacez la vôtre ou gardez-la.",
       "seeChange": "Voir le changement",
-      "upToDate": "Tout est à jour. « Vérifier » relit les sources.",
-      "updatesPersonas": "Personas changées dans leur source : remplacez votre fichier ou gardez-le. La distribution ne bouge pas."
+      "upToDate": "Tout est à jour.",
+      "updatesPersonas": "Personas changées dans leur source : remplacez votre fichier ou gardez-le. La distribution ne bouge pas.",
+      "inUse": "{n} en service"
     },
     "library": {
       "skills": "{n} skill | {n} skills",
@@ -427,15 +437,15 @@
     "skillPage": {
       "reading": "Lecture du skill…",
       "upgradeTo": "Mettre à jour vers {update}",
-      "own": "Faire sien",
-      "ownHint": "Le copier dans skills/ de l'instance pour le modifier : il ne suivra plus sa bibliothèque",
+      "own": "Copier dans l'instance pour le modifier",
+      "ownHint": "Copié dans skills/ de l'instance, il ne suivra plus sa bibliothèque",
       "dropOwnTitle": "Supprimer skills/{name} ?",
       "dropTitle": "Retirer {name} du catalogue ?",
       "dropOwn": "Supprimer",
       "drop": "Retirer",
       "dropOwnSubmit": "Supprimer son dossier",
       "dropSubmit": "Retirer sa ligne de library.toml",
-      "dropOwnNote": "Son dossier est supprimé du dépôt de l'instance (committez-le).",
+      "dropOwnNote": "Son dossier est supprimé du dépôt de l'instance : écrit dans le brouillon, à publier.",
       "dropNoteLibrary": "Sa ligne de library.toml s'en va ; sa bibliothèque le propose toujours.",
       "dropNote": "{what} Refusé tant qu'un agent l'a installé.",
       "updateTitle": "Mise à jour : {from} → {to}",
@@ -449,12 +459,16 @@
       "draft": "Le SKILL.md",
       "agents": "Agents",
       "noAgent": "Aucun agent n'a de fichier dans l'instance.",
-      "tickNote": "Cocher écrit skills = […] dans le fichier de l'agent (à committer){first} ; ses missions en cours gardent leurs skills.",
-      "pulledFirst": ", le skill tiré d'abord"
+      "tickNote": "Cocher écrit skills = […] dans le fichier de l'agent{first} : écrit dans le brouillon, à publier. Ses missions en cours gardent leurs skills.",
+      "pulledFirst": ", le skill tiré d'abord",
+      "missing": "Aucun skill « {name} » dans la bibliothèque.",
+      "all": "Tous les skills",
+      "written": "Écrit dans le brouillon",
+      "undo": "Annuler"
     },
     "skillWrite": {
       "create": "Créer",
-      "help": "Il naît dans skills/<nom>/SKILL.md du dépôt de l'instance, que les agents ne lisent pas : seule une installation le leur donne.",
+      "help": "Il naît dans un dossier à son nom, sous skills/, dans le dépôt de l'instance, que les agents ne lisent pas : seule une installation le leur donne.",
       "namePlaceholder": "nom : minuscules, chiffres, - . _",
       "name": "Son nom",
       "descriptionPlaceholder": "Quand s'en servir, en une phrase",
@@ -475,7 +489,7 @@
       "name": "Discussion"
     },
     "skills": {
-      "info": "Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les missions nées après ; le fichier de l'agent est écrit, à committer.",
+      "info": "Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les missions nées après : écrit dans le brouillon, à publier.",
       "installed": "Installés",
       "uninstall": "Désinstaller {name}",
       "noneInstalled": "Aucun skill installé : l'agent n'a que ceux de Claude Code.",
@@ -488,7 +502,7 @@
       "update": "Mettre à jour",
       "manage": "Les sources et les mises à jour se gèrent sur la page {link}.",
       "available": "À installer",
-      "gone": "plus au catalogue",
+      "gone": "absent du catalogue : ses sessions ne l'ont pas | absents du catalogue : ses sessions ne les ont pas",
       "called": "appelé, pas installé",
       "pull": "Tirer et installer {name}",
       "search": "Chercher un skill",
@@ -510,7 +524,9 @@
       },
       "form": {
         "plugin": "plugin"
-      }
+      },
+      "remove": "Retirer",
+      "removeOne": "Retirer {name}"
     },
     "libraryAvatars": {
       "count": "{n} avatar | {n} avatars",
@@ -528,7 +544,9 @@
       "offered": "À tirer",
       "moved": "la source a bougé",
       "open": "Voir et tirer",
-      "none": "Aucun agent : branchez une source qui en offre."
+      "none": "Aucun agent : branchez une source qui en offre.",
+      "held": "Déjà dans l'instance :",
+      "compare": "Comparer"
     },
     "templateScreen": {
       "title": "Tirer l'agent {word}",
@@ -552,7 +570,11 @@
       "file": "Le fichier, en entier : c'est ce qui sera écrit",
       "none": "aucun",
       "blocked": "Une commande citée n'existe pas dans cette CLI : rien ne peut être tiré.",
-      "pull": "Tirer l'agent"
+      "pull": "Tirer l'agent",
+      "gap": "Ce qui sépare {name} de ce modèle",
+      "same": "{name} est identique à ce modèle.",
+      "compare": "Comparer {name} au modèle {word}",
+      "template": "Le modèle, en entier"
     },
     "libraryPlug": {
       "read": "Lire la source",
@@ -602,16 +624,14 @@
         "sourceClaudeAi": "claude.ai",
         "sourceAccount": "compte",
         "reading": "Lecture des connecteurs…",
-        "none": "Aucun serveur défini. mcp.toml se modifie à la main ou par l'Instance Steward.",
+        "none": "Aucun serveur défini.",
         "noMatch": "Aucun connecteur ne répond à cette recherche.",
         "unreadable": "mcp.toml ne définit rien : {why}",
-        "counts": "{servers} serveurs · {agents} agents · {fix} à régler",
         "summary": "Connecteurs par état",
         "absentPill": "variable absente | variables absentes",
         "defined": "mcp.toml",
         "notDefined": "absent de mcp.toml",
-        "seen": "Vus dans les runs",
-        "seenNote": "connecteurs du compte que personne ne définit ni ne nomme : ceux qu'un run a appelés, ou qu'il a vus en échec",
+        "seenNote": "ceux que les agents sans restriction reçoivent, et que l'instance ne définit pas",
         "seenFailed": "en échec",
         "colServer": "Serveur",
         "colState": "État",
@@ -621,7 +641,13 @@
         "noAgent": "aucun",
         "agentsOf": "{n} agent | {n} agents",
         "localWhy": "se règle dans .env.local",
-        "connect": "Se connecter"
+        "connect": "Se connecter",
+        "ask": "Demandez-en un à l'Instance Steward.",
+        "account": "Du compte ({n})",
+        "tabDefined": "{n} défini | {n} définis",
+        "tabAccount": "{n} du compte",
+        "servers": "{n} serveur | {n} serveurs",
+        "toFix": "{n} à régler"
       },
       "account": "compte",
       "next": "prochaine mission",
@@ -631,11 +657,11 @@
       "noneSeen": "Aucun connecteur, et aucun vu dans ses runs.",
       "strict": "Ses sessions n'ont que ces connecteurs, définis dans mcp.toml.",
       "vibe": "Mistral Vibe : la clé mcp est ignorée, l'état n'est pas lu.",
-      "noKey": "Pas de clé mcp : reçoit les {seen} connecteurs du compte. En 30 j il en a appelé {called}.",
+      "noKey": "Il reçoit tous les connecteurs du compte : rien n'est restreint.",
       "unreadable": "mcp.toml ne définit rien : {why}",
       "seenInRuns": "Vus dans ses runs",
       "declared": "Déclarés",
-      "idle": "{n} jamais appelés, masqués · appels sur 30 j",
+      "idle": "{n} jamais appelé en 30 j | {n} jamais appelés en 30 j",
       "leaks": "Vus sans être déclarés",
       "notInKey": "n'est pas dans mcp",
       "notInToml": "absent de mcp.toml",
@@ -673,7 +699,7 @@
         "lastRun": "dernier run {when}",
         "noRun": "aucun run",
         "definition": "Définition",
-        "note": "mcp.toml · se modifie à la main ou par l'Instance Steward.",
+        "note": "Il est défini par un fichier de l'instance.",
         "byAgent": "Par agent",
         "colAgent": "Agent",
         "colMode": "Mode",
@@ -742,7 +768,7 @@
         "strictLoseHead": "Perd · compte",
         "asked": "demandé",
         "filled": "prérempli",
-        "calls": "{n} appels",
+        "calls": "{n} appel | {n} appels",
         "toDefine": "à définir",
         "neverCalled": "+ {n} jamais appelés en 30 j",
         "strictNext": "Effective à la prochaine mission.",
@@ -757,7 +783,10 @@
       "kind": {
         "local": "local",
         "remote": "distant"
-      }
+      },
+      "noKeyUse": "{seen} vus dans ses runs, {called} appelés en 30 j",
+      "idleShow": "L'afficher | Afficher les {n}",
+      "idleHide": "Masquer"
     },
     "instructions": {
       "edit": "Modifier",
@@ -765,12 +794,8 @@
       "cancel": "Annuler",
       "text": "Texte des instructions",
       "effect": "Prend effet à la prochaine affectation.",
-      "written": "Écrit",
-      "committing": "Commit en cours",
-      "committed": "Commité",
+      "written": "Dans le brouillon, pas encore publié",
       "copyHash": "Copier l'identifiant du commit",
-      "notCommitted": "Fichier écrit, pas encore commité : {why}",
-      "retry": "Réessayer le commit",
       "message": "Message du commit (facultatif)",
       "abandon": "Abandonner les modifications ?",
       "abandonYes": "Abandonner",
@@ -778,7 +803,8 @@
       "conflict": "Le fichier a changé depuis l'ouverture de l'éditeur. Votre brouillon est gardé, rien n'a été écrit.",
       "see": "Voir l'écart",
       "restart": "Repartir de la nouvelle version",
-      "notWritten": "Rien n'a été écrit : {why}"
+      "notWritten": "Rien n'a été écrit : {why}",
+      "published": "Publié"
     }
   }
 }

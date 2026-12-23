@@ -20,7 +20,7 @@ const COLUMNS = computed<TableColumn[]>(() => [
       <BasePersonaFace v-if="known(row.agent)" :persona="skillHolders([row.agent], listing)[0]!.persona" size="s" />
       <NuxtLink v-if="known(row.agent)" :to="{ path: agentPath(row.agent), query: agentTabQuery('connectors') }" class="mcp-name" data-test="connector-agent-link">{{ known(row.agent)!.name }}</NuxtLink>
       <BaseRole v-if="known(row.agent)" :title="known(row.agent)!.title" :description="known(row.agent)!.description" />
-      <span v-else class="mcp-name">{{ row.agent_name || row.agent }}</span>
+      <span v-else class="mcp-name">{{ row.agent_name }}</span>
     </template>
     <template #cell-mode="{ row }"><span class="pill" data-outline :data-mode="row.mode"><UIcon :name="connectorMode(row.mode, tongue).icon" class="icon-s" aria-hidden="true" />{{ connectorMode(row.mode, tongue).label }}</span></template>
     <template #cell-state="{ row }"><span class="pill" :data-tone="connectorState(row.state, tongue).tone"><UIcon :name="connectorState(row.state, tongue).icon" class="icon-s" aria-hidden="true" />{{ connectorState(row.state, tongue).label }}</span></template>
@@ -30,7 +30,7 @@ const COLUMNS = computed<TableColumn[]>(() => [
       <span v-else class="mcp-run">—</span>
     </template>
     <template #cell-act="{ row }">
-      <UButton v-if="row.mode === 'strict'" size="xs" color="neutral" variant="ghost" icon="i-lucide-unplug" :label="t('agent.connector.act.detachFrom')" :aria-label="t('agent.connector.act.detach', { name: row.agent_name || row.agent })" data-test="connector-agent-detach" @click="emit('detach', row.agent)" />
+      <UButton v-if="row.mode === 'strict'" size="xs" color="neutral" variant="ghost" icon="i-lucide-unplug" :label="t('agent.connector.act.detachFrom')" :aria-label="t('agent.connector.act.detach', { name: row.agent_name })" data-test="connector-agent-detach" @click="emit('detach', row.agent)" />
     </template>
   </BaseTable>
 </template>

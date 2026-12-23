@@ -6,7 +6,7 @@ import type { PersonaView } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const persona = (more: Partial<PersonaView>) => ({ word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png", personality: "", agent: "", agent_name: "", state: "pulled", source: "acme/s", version: "aaaaaaa", update: "", ...more }) as PersonaView;
+const persona = (more: Partial<PersonaView>) => ({ word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png", avatar: "farrenc.png", personality: "", agent: "", agent_name: "", state: "pulled", source: "acme/s", version: "aaaaaaa", update: "", ...more }) as PersonaView;
 const source = (more: Partial<SkillSource>) => ({ source: "acme/skills", commit: "abc1234", offers: {}, problem: "", ...more }) as SkillSource;
 
 test("a source is trimmed", () => {
@@ -80,8 +80,8 @@ test("the screen's pins are the skills shown to pin, at the version shown, and n
 test("a persona's face is its avatar, the instance's once it has it, the source's while offered; none without a face; the box lists what the source offers", () => {
   assert.equal(personaFace(persona({})), "/api/avatars/farrenc.png");
   assert.equal(personaFace(persona({ state: "offered" })), "/api/avatars/farrenc.png/upstream");
-  assert.equal(personaFace(persona({ face: "" })), "");
-  assert.equal(personaFace(persona({ face: "elsewhere/x.png" })), "", "only an avatar of avatars/ is served");
+  assert.equal(personaFace(persona({ face: "", avatar: "" })), "");
+  assert.equal(personaFace(persona({ face: "avatars/musiciens/clara.png", avatar: "clara.png" })), "/api/avatars/clara.png", "the name the instance keeps it under, never the source's folder");
   const all = [persona({ word: "a", state: "offered" }), persona({ word: "b", state: "offered", source: "other/s" }), persona({ word: "c" })];
   assert.deepEqual(personasOffered(all, "acme/s").map((p) => p.word), ["a"]);
   assert.deepEqual(personaUpdates([persona({ update: "x" }), persona({}), persona({ state: "offered", update: "y" })]).length, 1);
@@ -138,11 +138,12 @@ test("the updates answer a term by the name of the element", () => {
   assert.deepEqual(tally("zzz"), {});
 });
 
-test("an avatar is read by its name alone: without its folder nor its extension", () => {
-  assert.equal(avatarLabel("bach.png"), "bach");
-  assert.equal(avatarLabel("composers/chopin.png"), "chopin");
-  assert.equal(avatarLabel("robot.v2.jpg"), "robot.v2");
-  assert.equal(avatarLabel("noext"), "noext");
+test("an avatar is read as a name: without its folder nor its extension, its words apart and capitalised", () => {
+  assert.equal(avatarLabel("bach.png"), "Bach");
+  assert.equal(avatarLabel("avatars/berthe-morisot.png"), "Berthe Morisot");
+  assert.equal(avatarLabel("composers/chopin.png"), "Chopin");
+  assert.equal(avatarLabel("robot.v2.jpg"), "Robot.v2");
+  assert.equal(avatarLabel("noext"), "Noext");
 });
 
 test("« update all » sends none when nothing narrows the views (the server takes none for all), the names shown when they are narrowed", () => {

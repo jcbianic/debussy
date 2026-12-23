@@ -2,20 +2,21 @@ import { test } from "node:test";
 import { nextTick } from "vue";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import type { BoardRecruit } from "../../utils/boardTeam.ts";
 import Team from "./Team.vue";
 
-const recruit = (agent: string, o: Partial<{ working: boolean; awaits: boolean; posts: string[]; department: string; cards: number; reliefs: number; has_face: boolean }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Steward"], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0, ...o });
+const recruit = (agent: string, o: Partial<{ working: boolean; awaits: boolean; posts: BoardRecruit["posts"]; department: string; cards: number; reliefs: number; has_face: boolean }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: [{ function: "board-steward", post: "" }], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0, ...o });
 const option = (agent: string, o: { title?: string; description?: string } = {}) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, title: "", description: "", ...o });
 
 test("the team lists every agent with its posts and its state, the Steward first and crowned, whatever the order it was given", async () => {
-  const recruits = [recruit("satie", { posts: ["Stage Steward todo", "Stage Steward done"] }), recruit("ravel")];
+  const recruits = [recruit("satie", { posts: [{ function: "stage-steward", post: "todo" }, { function: "stage-steward", post: "done" }] }), recruit("ravel")];
   const { find, findAll } = await mount(Team, { recruits, head: "ravel", atWork: ["satie"] });
   const rows = findAll("[data-test=board-recruit]");
   assert.equal(find("[data-test=board-team]")!.getAttribute("aria-label"), "Équipe du board");
   assert.equal(rows.length, 2);
   assert.match(rows[0]!.textContent!, /RAVEL\s*Board Steward\s*au repos/);
-  assert.match(rows[1]!.textContent!, /SATIE\s*Stage Steward todo, Stage Steward done\s*au travail/);
+  assert.match(rows[1]!.textContent!, /SATIE\s*Garde l'état « todo », Garde l'état « done »\s*au travail/);
   assert.ok(rows[0]!.querySelector("[data-head]"));
   assert.equal(rows[1]!.querySelector("[data-head]"), null);
 });
@@ -122,5 +123,5 @@ test("each line's ⋯ menu offers a dismissal that asks to be confirmed, and a h
   (findAll("[data-test=board-recruit-actions]")[0] as HTMLElement).click();
   await nextTick();
   assert.equal((find("[data-test=board-recruit-dismiss]") as HTMLButtonElement).disabled, true);
-  assert.match(find("[data-test=board-recruit-kept]")!.textContent!, /tient le poste Board Steward/);
+  assert.match(find("[data-test=board-recruit-kept]")!.textContent!, /tient un poste \(Board Steward\)/);
 });

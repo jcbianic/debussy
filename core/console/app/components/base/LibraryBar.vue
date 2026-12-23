@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ tabs: readonly { to: string; label: string; apart?: boolean }[]; counts?: Readonly<Record<string, number | null>>; sources?: readonly { source: string; n: number }[]; source?: string; term?: string; found?: number }>();
+defineProps<{ tabs: readonly { to: string; label: string; apart?: boolean }[]; counts?: Readonly<Record<string, number | string | null>>; sources?: readonly { source: string; n: number }[]; source?: string; term?: string; found?: number }>();
 defineEmits<{ source: [source: string]; term: [term: string]; enter: [] }>();
 const { t } = useI18n();
 </script>

@@ -425,7 +425,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             "MCP: " + ("(account)" if a.mcp is None else ", ".join(a.mcp) or "none") + (f"  ! {a.mcp_problem}" if a.mcp_problem else ""),
             *[f"  ! {x}" for x in (a.error,) if x],
             *_hooks(a),
-            *[f"post {p.post}  on {p.scope_name} ({p.scope})" for p in d.posts],
+            *[f"post {p.said()}  on {p.scope_name} ({p.scope})" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
         lines += _connectors(d.connectors)
@@ -472,7 +472,7 @@ def _connectors(c: AgentConnectors) -> list[str]:
     head = f"Connectors: {c.problems} to fix" if c.problems else "Connectors:"
     lines = [head, *[row(x, "! " if x.state in ("failed", "undefined") else "") for x in c.lines], *[row(x, "! ") for x in c.leaks]]
     if c.declared is None and c.seen:
-        lines.append(f"  the account's: {c.seen} seen, {c.idle} never called")
+        lines.append(f"  the account's: {c.seen} seen, {len(c.idle)} never called")
         if c.suggested:
             lines.append(
                 f"  could name: mcp = [{', '.join(repr(n) for n in c.suggested)}]"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { connectorTally, modeStep, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type Mode } from "../../utils/agentConnectors.ts";
+import { connectorPath, connectorTally, modeStep, type AgentConnectors, type ConnectorEntry, type ConnectorLine, type Mode } from "../../utils/agentConnectors.ts";
 
 const props = defineProps<{ connectors: AgentConnectors; now: number; candidates?: ConnectorEntry[]; busy?: boolean; failure?: string; version?: number }>();
 const emit = defineEmits<{ attach: [servers: string[]]; detach: [server: string]; mode: [to: Mode] }>();
@@ -24,6 +24,8 @@ const MODES = computed(() => [
   { id: "strict" as const, label: t("agent.connector.mode.strict"), icon: "i-lucide-shield", hint: t("agent.connector.mode.strictHint") },
   { id: "none" as const, label: t("agent.connector.mode.none"), icon: "i-lucide-circle-slash", hint: t("agent.connector.mode.noneHint") },
 ]);
+const KEY = "mcp";
+const listing = ref(false);
 const attaching = ref(false);
 const ask = (to: Mode) => { if (modeStep(mode.value as Mode, to) === "attach") attaching.value = true; else emit("mode", to); };
 </script>
@@ -49,16 +51,22 @@ const ask = (to: Mode) => { if (modeStep(mode.value as Mode, to) === "attach") a
       </ul>
       <div class="mcp-lead" data-test="agent-mcp-lead">
         <BaseNotice v-if="unread" tone="info" icon="i-lucide-info">{{ t("agent.connector.vibe") }}</BaseNotice>
-        <BaseNotice v-else-if="connectors.declared == null" tone="warn" icon="i-lucide-plug"><i18n-t keypath="agent.connector.noKey" tag="span"><template #seen><b>{{ connectors.seen }}</b></template><template #called><b>{{ connectors.suggested.length }}</b></template></i18n-t></BaseNotice>
+        <BaseNotice v-else-if="connectors.declared == null" tone="info" icon="i-lucide-info">
+          <span>{{ t("agent.connector.noKey") }} <span class="agent-title"><code>{{ KEY }}</code> · {{ t("agent.connector.noKeyUse", { seen: connectors.seen, called: connectors.suggested.length }) }}</span></span>
+        </BaseNotice>
         <BaseNotice v-else tone="info" icon="i-lucide-info">{{ t("agent.connector.strict") }}</BaseNotice>
       </div>
       <section class="mcp-section" data-test="agent-mcp-lines">
         <h3 class="agent-costs__head">
-          {{ connectors.declared == null ? t("agent.connector.seenInRuns") : t("agent.connector.declared") }} <BasePill>{{ connectors.lines.length }}</BasePill>
-          <span v-if="connectors.declared == null && connectors.idle" class="agent-costs__note" data-test="agent-mcp-hidden">{{ t("agent.connector.idle", { n: connectors.idle }) }}</span>
+          {{ connectors.declared == null ? t("agent.connector.seenInRuns") : t("agent.connector.declared") }} <BasePill v-if="connectors.declared != null || connectors.lines.length">{{ connectors.lines.length }}</BasePill>
+          <span v-if="connectors.declared == null && connectors.idle.length" class="agent-costs__note" data-test="agent-mcp-hidden">
+            <UButton size="xs" color="neutral" variant="outline" :label="listing ? t('agent.connector.idleHide') : t('agent.connector.idleShow', { n: connectors.idle.length })" :aria-expanded="listing" data-test="agent-mcp-idle-toggle" @click="listing = !listing" />
+            {{ t("agent.connector.idle", { n: connectors.idle.length }) }}
+          </span>
         </h3>
+        <ul v-if="listing && connectors.declared == null && connectors.idle.length" class="mcp-idle" role="list" data-test="agent-mcp-idle"><li v-for="s in connectors.idle" :key="s"><NuxtLink :to="connectorPath(s)" class="agent-link mono">{{ s }}</NuxtLink></li></ul>
         <AgentConnectorsTable v-if="rows.length" :rows="rows" :columns="COLUMNS" :row-attrs="rowAttrs" :now="now" :plan="connectors.strict ?? null" :busy="busy" @detach="$emit('detach', $event)" />
-        <BaseEmpty v-else>{{ t("agent.connector.noneSeen") }}</BaseEmpty>
+        <BaseEmpty v-else-if="!connectors.idle.length">{{ t("agent.connector.noneSeen") }}</BaseEmpty>
       </section>
       <section v-if="connectors.leaks.length" class="mcp-section" data-test="agent-mcp-leaks">
         <h3 class="agent-costs__head"><UIcon name="i-lucide-triangle-alert" class="icon-s" aria-hidden="true" />{{ t("agent.connector.leaks") }} <BasePill tone="bad">{{ connectors.leaks.length }}</BasePill></h3>

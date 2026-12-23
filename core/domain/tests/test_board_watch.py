@@ -81,11 +81,11 @@ def test_a_task_steward_is_an_agent_the_instance_declares():
 
 def test_a_board_lists_the_post_of_its_task_stewards():
     assert [(label, p.function, [p.agent]) for label, p in parse().posts()][-1] == (
-        "Task Steward",
+        "",
         "task-steward",
         ["gardien"],
     )
-    assert "Task Steward" not in [label for label, _ in parse("").posts()]
+    assert m.TASK_STEWARD not in [p.function for _, p in parse("").posts()]
 
 
 def test_a_task_steward_is_told_first_what_it_watches_and_how_to_reach_an_handler():

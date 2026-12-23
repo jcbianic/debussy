@@ -2979,7 +2979,7 @@ class Cards:
                     PostWork(
                         scope=f"board:{board}",
                         scope_name=name,
-                        post=rules.cards.post(t.id),
+                        post=t.label,
                         function=t.handler.function,
                         owners=[
                             OwnerWork(

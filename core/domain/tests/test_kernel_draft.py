@@ -19,7 +19,7 @@ class Spy:
     def removed(self):
         return set()
 
-    def committed(self, path):
+    def published(self, path):
         return None
 
 
@@ -54,9 +54,9 @@ def test_a_gesture_that_touched_nothing_records_nothing_and_one_that_failed_reco
     assert spy.recorded == [(["agents/a.toml"], "agent edit a", DIRECTOR)]
 
 
-def test_a_draft_in_place_commits_nothing_so_no_file_is_said_committed(tmp_path):
+def test_a_draft_in_place_keeps_no_account_so_no_file_is_said_published(tmp_path):
     (tmp_path / "a.toml").write_text("x")
-    assert InPlace(tmp_path).committed("a.toml") is None
+    assert InPlace(tmp_path).published("a.toml") is None
 
 
 def test_seen_is_the_path_itself_in_place_and_asks_git_nothing(tmp_path):

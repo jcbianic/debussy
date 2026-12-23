@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import type { BoardRecruit } from "../../utils/boardTeam.ts";
 import SettingsPosts from "./SettingsPosts.vue";
 
 const post = (function_: string, agent: string, name = agent.toUpperCase()) => ({ function: function_, agent, agent_name: name });
@@ -9,10 +10,11 @@ const board = (more = {}) => ({
   states: [{ id: "todo", label: "À faire", steward: null }, { id: "build", label: "Chantier", steward: post("stage-steward", "builder") }],
   types: [{ id: "m", label: "Mission", handler: post("handler", "maker") }, { id: "n", label: "Note", handler: null }], ...more,
 });
-const holder = (agent: string, posts: string[] = []) => ({ agent, agent_name: agent.toUpperCase(), posts, has_face: false });
+const holder = (agent: string, posts: BoardRecruit["posts"] = []) => ({ agent, agent_name: agent.toUpperCase(), posts, has_face: false });
 const text = (el: Element) => el.textContent!.replace(/\s+/g, " ").trim();
 
-const team = [holder("lead", ["x"]), holder("guest"), holder("builder", ["x"]), holder("watcher", ["x"]), holder("maker", ["x"])];
+const POST = { function: "handler", post: "x" };
+const team = [holder("lead", [POST]), holder("guest"), holder("builder", [POST]), holder("watcher", [POST]), holder("maker", [POST])];
 
 test("534:C3 one card per agent that holds a post, in the order of the recruits, each name leading to its page", async () => {
   const { findAll } = await mount(SettingsPosts, { board: board(), recruits: team });
@@ -44,7 +46,7 @@ test("534:C2 the legend counts each kind, and says no Task Steward without a wat
 });
 
 test("393:C4 the card says each recruit's title after its name, and nothing for one without", async () => {
-  const { findAll } = await mount(SettingsPosts, { board: board(), recruits: [{ ...holder("lead", ["x"]), title: "Board Steward lead" }, holder("builder", ["x"])] });
+  const { findAll } = await mount(SettingsPosts, { board: board(), recruits: [{ ...holder("lead", [POST]), title: "Board Steward lead" }, holder("builder", [POST])] });
   const cards = findAll("[data-test=board-post-holder]");
   assert.equal(cards[0]!.querySelector(".role")!.textContent!.trim(), "Board Steward lead");
   assert.equal(cards[1]!.querySelector(".role"), null);

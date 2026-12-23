@@ -29,7 +29,7 @@ def test_a_board_has_the_core_s_board_steward_unless_its_file_says_it_has_none()
     assert grammar.parse(ORDINARY).steward is not None
     x = grammar.parse(ORDINARY.replace('name = "Livraison"', 'name = "Livraison"\nsteward = false'))
     assert x.steward is None
-    assert "Board Steward" not in [label for label, _ in x.posts()]
+    assert "board-steward" not in [p.function for _, p in x.posts()]
 
 
 @pytest.mark.parametrize("value", ["true", "0", '""', "[]"])
@@ -49,7 +49,7 @@ def test_a_board_without_steward_shows_none_and_refuses_to_be_spoken_to(world):
 def test_a_board_with_a_steward_still_has_it_in_its_view_and_its_posts(world):
     b = world.define("livraison", ORDINARY)
     assert b.steward is not None and b.steward.function == "board-steward"
-    assert [p.post for p in world.boards.posts() if p.scope == "board:livraison"] == ["Board Steward"]
+    assert [p.function for p in world.boards.posts() if p.scope == "board:livraison"] == ["board-steward"]
 
 
 def test_the_stub_of_a_post_s_board_is_three_lines_and_reads_as_the_model():
@@ -215,8 +215,8 @@ def test_the_relief_of_a_board_steward_is_found_by_its_thread_whatever_its_assig
 
 def test_a_board_steward_s_post_says_the_board_that_holds_its_requests_and_no_other_post_does(world):
     world.define("livraison", TWO)
-    held = [(p.post, p.requests) for p in world.boards.posts() if p.scope == "board:livraison"]
-    assert held == [("Board Steward", world.post_of("livraison"))]
+    held = [(p.function, p.requests) for p in world.boards.posts() if p.scope == "board:livraison"]
+    assert held == [("board-steward", world.post_of("livraison"))]
     assert [p for p in world.boards.posts() if p.scope in {f"board:{world.post_of()}", f"board:{world.post_of('livraison')}"}] == []
 
 
@@ -259,7 +259,7 @@ def test_a_board_of_post_with_any_id_receives_the_requests_of_the_steward_it_nam
     world.define("livraison", TWO)
     assert world.boards.addressee("zz9") == ("steward", "livraison")
     assert not (world.folder / "poste-master-livraison.toml").exists()
-    assert [(p.post, p.requests) for p in world.boards.posts() if p.scope == "board:livraison"] == [("Board Steward", "zz9")]
+    assert [(p.function, p.requests) for p in world.boards.posts() if p.scope == "board:livraison"] == [("board-steward", "zz9")]
     assert world.boards.get("zz9").board.post is True
 
 

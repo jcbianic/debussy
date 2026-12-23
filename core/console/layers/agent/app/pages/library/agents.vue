@@ -12,6 +12,7 @@ const see = async (word: string, source: string) => { const shown = await skills
 const pullAgent = async () => { if (screen.value) await skills.pullAgent(screen.value.word, screen.value.source, screen.value.version, screenPins(screen.value)); };
 const plugFor = async (source: string) => { if (screen.value && await skills.plug(source)) screen.value = (await skills.preview(screen.value.word, screen.value.source)) ?? screen.value; };
 const pullFace = async (name: string) => { if (screen.value && await skills.pullAvatars([name])) screen.value = (await skills.preview(screen.value.word, screen.value.source)) ?? screen.value; };
+const held = computed(() => { const s = screen.value; return s ? skills.templates.value?.find((x) => x.state === "held" && x.id === s.word && x.source === s.source)?.agent_name : undefined; });
 useHead({ title: () => t("agent.libraryPage.viewAgents") });
 </script>
 
@@ -23,6 +24,6 @@ useHead({ title: () => t("agent.libraryPage.viewAgents") });
     <BaseLibraryEmpty v-if="skills.templates.value && bar.filtered.value && !agentsOffered(shown).length" v-bind="bar.empty.value" v-on="bar.on" />
     <AgentLibraryAgents v-else-if="skills.templates.value" :templates="shown" :busy="skills.busy.value" @open="see" @source="bar.setSource" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
-    <AgentTemplateScreen v-model:open="screening" :screen="screen" :pulled="skills.pulledAgent.value" :busy="skills.busy.value" :error="screening ? skills.failure.value : ''" @pull="pullAgent" @avatar="pullFace" @plug="plugFor" />
+    <AgentTemplateScreen v-model:open="screening" :screen="screen" :pulled="skills.pulledAgent.value" :held="held" :busy="skills.busy.value" :error="screening ? skills.failure.value : ''" @pull="pullAgent" @avatar="pullFace" @plug="plugFor" />
   </AppPage>
 </template>

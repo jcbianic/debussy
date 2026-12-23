@@ -151,10 +151,10 @@ def test_the_next_assignment_is_a_new_version_and_the_one_under_way_keeps_its_ow
 
 
 class Recorded:
-    """A draft that has committed every file it is asked of, at a made-up commit."""
+    """A draft that says of every file it is asked of where it stands: `said`."""
 
-    def __init__(self, root):
-        self.root = root
+    def __init__(self, root, said):
+        self.root, self.said = root, said
 
     def record(self, paths, said, caller):
         return None
@@ -162,19 +162,23 @@ class Recorded:
     def removed(self):
         return set()
 
-    def committed(self, path):
-        return "abc1234" if path == "agents/lead.toml" else None
+    def published(self, path):
+        return self.said if path == "agents/lead.toml" else None
 
 
-def test_the_instructions_say_the_file_committed_in_the_draft_with_its_short_id(tmp_path):
+@pytest.mark.parametrize(
+    ("said", "commit"), [("abc1234", {"state": "published", "hash": "abc1234"}), ("", {"state": "written", "hash": ""}), (None, None)]
+)
+def test_the_instructions_say_the_file_published_with_its_short_id_or_waiting_in_the_draft_or_nothing(tmp_path, said, commit):
     from conftest import World
 
     folder = tmp_path / "shelf"
     (tmp_path / "agents").mkdir()
     (tmp_path / "agents" / "lead.toml").write_text(FILE)
-    world = World(folder=folder, draft=Recorded(tmp_path))
-    assert world.assignments.instructions("lead").commit.model_dump() == {"state": "committed", "hash": "abc1234", "why": ""}
+    world = World(folder=folder, draft=Recorded(tmp_path, said))
+    found = world.assignments.instructions("lead").commit
+    assert (found and found.model_dump()) == commit
 
 
-def test_the_instructions_say_written_when_the_draft_commits_nothing(world, lead):
-    assert world.assignments.instructions("lead").commit.state == "written"
+def test_a_file_written_in_place_says_no_state(world, lead):
+    assert world.assignments.instructions("lead").commit is None

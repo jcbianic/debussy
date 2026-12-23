@@ -4,8 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { BoardDependency, BoardPreview } from "../../utils/boardLibrary.ts";
 import Screen from "./Screen.vue";
 
-const grants = {
-  word: "developer", source: "acme/s", version: "abc1234", text: "", allowed_tools: ["Bash", "Read"], disallowed_tools: ["WebFetch"], owns: ["repo:docs"],
+const grants = { gap: [], word: "developer", source: "acme/s", version: "abc1234", text: "", allowed_tools: ["Bash", "Read"], disallowed_tools: ["WebFetch"], owns: ["repo:docs"],
   model: "opus", effort: "high", skills: ["manage-card", "tdd"], skills_needed: [], face: "avatars/vivaldi.png", face_missing: true, face_offer: "vivaldi.png",
   commands: [{ agent: "developer", command: "debussy card show", words: ["card", "show"], options: ["--id"], wrong: "" },
     { agent: "developer", command: "debussy card frobnicate", words: ["card", "frobnicate"], options: [], wrong: "card frobnicate n'est pas une commande" }],

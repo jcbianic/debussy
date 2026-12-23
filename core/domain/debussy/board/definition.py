@@ -154,12 +154,13 @@ class Definition:
         return next((r.repository for r in self.repositories if r.default), "")
 
     def posts(self) -> list[tuple[str, Post]]:
-        """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""
-        found = [("Board Steward", self.steward)] if self.steward else []
-        found += [(stage_post(s.label), s.steward) for s in self.cards.states if s.steward]
-        found += [(self.cards.post(t), t.handler) for t in self.cards.types if t.handler]
-        found += [("Task Steward", self.watch.steward)] if self.watch else []
-        found += [("Lot Steward", self.lots)] if self.lots else []
+        """Every post the board gives, in its file's order, each with the label of what it holds, a state's or a card type's (ADR 0042,
+        D3), empty for a post its function says whole. Data, never a sentence: whoever shows it composes it."""
+        found = [("", self.steward)] if self.steward else []
+        found += [(s.label, s.steward) for s in self.cards.states if s.steward]
+        found += [(t.label, t.handler) for t in self.cards.types if t.handler]
+        found += [("", self.watch.steward)] if self.watch else []
+        found += [("", self.lots)] if self.lots else []
         return found
 
     def team(self) -> tuple[str, ...]:
@@ -172,11 +173,6 @@ class Definition:
 def repositories_of(x: Definition, product: str) -> tuple[Repository, ...]:
     """The repositories of a board: its file's, or the instance's Product alone when its file names none (none without a Product)."""
     return x.repositories or ((Repository("product", product, "", True),) if product else ())
-
-
-def stage_post(label: str) -> str:
-    """What a person reads of the Stage Steward's post of a state, by its label (`Definition.posts`)."""
-    return f"Stage Steward de l'état « {label} »"
 
 
 def changed(before: Definition | None, after: Definition) -> str:

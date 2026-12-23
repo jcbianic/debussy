@@ -18,6 +18,7 @@ source, a line of the lockfile and the kinds of item an owner declares; it hides
                                     `.installable`, `.needs`, `.pin`, `.locked`, `.folders`; the port `holders` comes from `build.py` (`inverted`: from the skills each agent installs)
     Avatars.kind; .FOLDER; .SUFFIXES    the kind `avatar` on the upstream (what a persona pulled brings its avatar by), where an instance keeps them, the suffixes of an image
     parse_source, Line, FILE, SHORT    the words of a source and of a line pulled
+    flat(face)                      where the instance holds the avatar a face names, whatever folder its source keeps it in
 
 `avatars.py`: the images an instance pulls from a library (ADR 0088).
 `skill.py`: the words of a skill of the catalogue, and its views (pure).
@@ -38,7 +39,7 @@ from debussy.kernel.draft import Draft
 from debussy.kernel.settings import Settings
 from debussy.library.avatars import AvatarView
 from debussy.library.model import FILE, SHORT, Line, parse_source
-from debussy.library.persona import Miscast, NewPersona, Persona, PersonaView
+from debussy.library.persona import Miscast, NewPersona, Persona, PersonaView, flat
 from debussy.library.service import Declared, Offer, Upstream
 from debussy.library.skill import LibrarySkill, SkillDetail, SkillNeed, SkillSource, bare, inverted, skills_of
 
@@ -59,6 +60,7 @@ __all__ = [
     "SkillSource",
     "Upstream",
     "bare",
+    "flat",
     "inverted",
     "parse_source",
     "skills_of",

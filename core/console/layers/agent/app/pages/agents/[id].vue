@@ -50,33 +50,31 @@ const documents = useAgentDocuments(id, computed(() => tab.value === "documents"
 const asking = useAct();
 const ask = (text: string, path: string, files: File[]) => asking.run(async () => { talk.open.value = true; await talk.tell(id.value, text, files, path); });
 const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
-useCrumbName(id, () => data.value?.agent.name);   // the crumb says the agent's name, never its id
+useCrumbName(id, () => data.value?.agent.shown);   // the crumb says the agent's name, never its id
 const now = useNow();
 await Promise.all([ready, missions.ready, delegations.ready, versionMissions.ready]);
 useCommands(() => agentActs(showTab, () => { learning.open.value = true; }, showWindow, editInstructions));
 const tabs = computed(() =>
-  agentTabs(
-    data.value?.counts.missions ?? 0, data.value?.counts.versions ?? 0,
-    (data.value?.counts.given ?? 0) + (data.value?.counts.received ?? 0), data.value?.agent.skills.length ?? 0, data.value?.agent.owns.length ?? 0,
-    { count: data.value ? connectorCount(data.value.connectors, tongue.value) : "0", problems: data.value?.connectors.problems ?? 0 },
-    tongue.value,
-  ));
-const agentFace = computed(() => (data.value ? { id: data.value.agent.id, name: data.value.agent.name || data.value.agent.id, has_face: !!data.value.agent.face } : null));
+  agentTabs({
+    missions: data.value?.counts.missions ?? 0, given: data.value?.counts.given ?? 0, versions: data.value?.counts.versions ?? 0,
+    skills: data.value?.agent.skills.length ?? 0, missing: data.value?.agent.skills_missing?.length ?? 0, documents: data.value?.agent.owns.length ?? 0,
+    connectors: { count: data.value ? connectorCount(data.value.connectors, tongue.value) : "0", problems: data.value?.connectors.problems ?? 0 },
+  }, tab.value, tongue.value));
+const agentFace = computed(() => (data.value ? { id: data.value.agent.id, name: data.value.agent.shown, has_face: !!data.value.agent.face } : null));
 const { persona: stewardFace } = usePersona(() => data.value?.discussions.find((d) => d.name === discuss.selected.value)?.current?.owner ?? data.value?.discussion?.current?.owner ?? "");
 const face = computed(() => (data.value?.agent.face ? agentFaceUrl(id.value) : null));
-useHead({ title: computed(() => data.value?.agent.name || id.value) });
-useCrumbName(id, () => data.value?.agent.name);
+useHead({ title: computed(() => data.value?.agent.shown ?? "") });
 </script>
 
 <template>
   <AppPage v-if="data" :rail-label="$t('agent.page.agentRail')">
-    <template #title><span class="agent-head"><BasePersonaFace :persona="agentFace" />{{ data.agent.name || data.agent.id }}</span></template>
+    <template #title><span class="agent-head"><BasePersonaFace :persona="agentFace" />{{ data.agent.shown }}</span></template>
     <template #meta><BaseMeta class="meta--fixed"><BaseCopyId :id="data.agent.id" @copy="copy" /><span>{{ $t('agent.page.affectationsMeta', { n: data.agent.assignments, cost: usd(data.agent.cost_usd) }) }}</span></BaseMeta></template>
     <template #actions>
-      <BaseSegmented :model-value="tab" :options="tabs" :label="$t('agent.page.agentViewLabel')" data-test="agent-tab" @update:model-value="showTab" />
-      <BaseTalkButton :name="data.agent.name || data.agent.id" labelled data-test="talk-open" :title="$t('agent.page.talkTitle')" @talk="talk.open.value = true" />
+      <AgentTabs :tabs="tabs" :tab="tab" @show="showTab" />
+      <BaseTalkButton :name="data.agent.shown" labelled data-test="talk-open" :title="$t('agent.page.talkTitle')" @talk="talk.open.value = true" />
       <AgentEvolve :ask="evolution.available.value" @ask="evolution.open.value = true" @learn="learning.open.value = true" />
-      <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" :from="`agent:${id}`" :from-name="data.agent.name || data.agent.id" :target="evolution.target.value"
+      <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" :from="`agent:${id}`" :from-name="data.agent.shown" :target="evolution.target.value"
                               :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
@@ -123,14 +121,14 @@ useCrumbName(id, () => data.value?.agent.name);
       <AgentInstructions v-model:draft="instructions.draft.value" v-model:message="instructions.message.value" :text="data.agent.instructions" :editing="instructions.editing.value" :dirty="instructions.dirty.value"
                          :conflict="!!instructions.conflict.value" :gap="instructions.gap.value" :commit="instructions.commit.value" :asking="instructions.asking.value"
                          :busy="instructions.busy.value" :error="instructions.failure.value" @edit="instructions.edit" @save="instructions.save" @cancel="instructions.cancel"
-                         @abandon="instructions.abandon" @keep="instructions.keep" @restart="instructions.restart" @retry="instructions.retry" @copy="copy" />
+                         @abandon="instructions.abandon" @keep="instructions.keep" @restart="instructions.restart" @copy="copy" />
     </template>
-    <template #rail><AgentRail v-model:editing="editingRole" v-model:choosing="choosing" :agent="data.agent" :face="face" :posts="data.posts" :busy="role.busy.value" :error="role.failure.value" :personas="persona.personas.value" :faces="persona.faces.value" :persona-busy="persona.busy.value" :persona-error="persona.failure.value" :settings="data.settings" :settings-busy="settings.busy.value" :settings-failure="settings.failure.value" :harnesses="data.harnesses" :settings-refused="settings.refused.value" :settings-dropped="settings.dropped.value" :settings-track="{ fields: settings.fields.value, publication }" @copy="copy" @edit="settings.save" @save="saveRole" @cast="persona.cast" @write="writePersona" @drop="persona.drop" /></template>
-    <SessionTalk v-model:open="talk.open.value" :title="$t('agent.page.conversation', { name: data.agent.name || data.agent.id })" :conversations="talk.conversations.value" :session="talk.session.value"
+    <template #rail><AgentRail v-model:editing="editingRole" v-model:choosing="choosing" :agent="data.agent" :face="face" :posts="data.posts" :busy="role.busy.value" :error="role.failure.value" :personas="persona.personas.value" :faces="persona.faces.value" :persona-busy="persona.busy.value" :persona-error="persona.failure.value" :settings="data.settings" :settings-busy="settings.busy.value" :settings-failure="settings.failure.value" :harnesses="data.harnesses" :settings-refused="settings.refused.value" :settings-dropped="settings.dropped.value" :settings-track="{ fields: settings.fields.value, publication }" @edit="settings.save" @save="saveRole" @cast="persona.cast" @write="writePersona" @drop="persona.drop" /></template>
+    <SessionTalk v-model:open="talk.open.value" :title="$t('agent.page.conversation', { name: data.agent.shown })" :conversations="talk.conversations.value" :session="talk.session.value"
                  :persona="agentFace" :agent-to="agentPath(data.agent.id)" :send="(text, files) => talk.tell(id, text, files)"
                  :selected="talk.selected.value" :fresh="talk.fresh.value"
                  @pick="talk.pick" @begin="talk.begin" @retitled="talk.reload" />
-    <SessionTalk v-model:open="discuss.open.value" :title="$t('agent.page.discussion', { name: data.agent.name || data.agent.id })" :conversations="data.discussions" :session="discuss.session.value"
+    <SessionTalk v-model:open="discuss.open.value" :title="$t('agent.page.discussion', { name: data.agent.shown })" :conversations="data.discussions" :session="discuss.session.value"
                  :persona="stewardFace" :agent-to="stewardFace ? agentPath(stewardFace.id) : ''" :send="(text, files) => discuss.tell(id, text, files)"
                  :selected="discuss.selected.value" :fresh="discuss.fresh.value"
                  :speech="$t('agent.page.speech')" :placeholder="$t('agent.page.placeholder')" :fresh-label="$t('agent.page.newDiscussion')" :bar="$t('agent.page.bar')"

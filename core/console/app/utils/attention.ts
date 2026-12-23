@@ -1,5 +1,6 @@
 import type { Schemas } from "./gateway.gen";
 import { hour, lasting, type Tongue } from "./format.ts";
+import { postSaid } from "./post.ts";
 
 export type Attention = Schemas["Attention"];
 export type AttentionChange = Schemas["Change"];
@@ -78,7 +79,7 @@ export function attentionWords(a: Attention, tongue: Tongue, zone: string, now: 
     case "no_session": return { title: t("shell.attention.no_session.title"), detail: t("shell.attention.no_session.detail") };
     case "unfilled": return {
       title: t("shell.attention.unfilled.title", { n: a.count }),
-      detail: a.unfilled.map((u) => t("shell.attention.unfilled.one", { agent: u.agent, posts: u.posts.join(", ") })).join(" · "),
+      detail: a.unfilled.map((u) => t("shell.attention.unfilled.one", { agent: u.agent, posts: u.posts.map((p) => `${postSaid(p, tongue)} (${p.scope_name})`).join(", ") })).join(" · "),
     };
     case "template_changed": return {
       title: t("shell.attention.template_changed.title", { n: a.count, names: a.names.join(", ") }),

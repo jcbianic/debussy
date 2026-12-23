@@ -1572,9 +1572,9 @@ def test_a_board_lists_its_posts_its_steward_its_stage_stewards_and_its_handlers
         states='[[states]]\nid = "todo"\nlabel = "À faire"\nsteward = "veilleur"\n',
     )
     assert [(label, p.function, [p.agent]) for label, p in grammar.parse(text).posts()] == [
-        ("Board Steward", "board-steward", [m.STEWARD_ROLE]),
-        ("Stage Steward de l'état « À faire »", "stage-steward", ["veilleur"]),
-        ("Handler des cartes « Idée »", "handler", ["satie"]),
+        ("", "board-steward", [m.STEWARD_ROLE]),
+        ("À faire", "stage-steward", ["veilleur"]),
+        ("Idée", "handler", ["satie"]),
     ]
 
 
@@ -1663,9 +1663,9 @@ STEWARDED = (
 def test_a_board_says_its_stewards_at_each_scope():
     d = grammar.parse(STEWARDED)
     assert [(label, p.function, [p.agent]) for label, p in d.posts()] == [
-        ("Board Steward", "board-steward", ["chef"]),
-        ("Stage Steward de l'état « todo »", "stage-steward", ["veilleur"]),
-        ("Task Steward", "task-steward", ["gardien"]),
+        ("", "board-steward", ["chef"]),
+        ("todo", "stage-steward", ["veilleur"]),
+        ("", "task-steward", ["gardien"]),
     ]
     assert d.cards.states[0].steward_after == 7 * 24 * 60
     assert {k: v for k, v in m.FUNCTIONS.items() if "steward" in k} == {

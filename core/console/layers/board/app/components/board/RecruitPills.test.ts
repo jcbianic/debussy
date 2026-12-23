@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import type { BoardRecruit } from "../../utils/boardTeam.ts";
 import RecruitPills from "./RecruitPills.vue";
 
-const recruit = (agent: string, o: Partial<{ awaits: boolean; posts: string[] }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Stage Steward todo"], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0, ...o });
+const recruit = (agent: string, o: Partial<{ awaits: boolean; posts: BoardRecruit["posts"] }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: [{ function: "stage-steward", post: "todo" }], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0, ...o });
 
 test("the header draws three faces with their state, then « +N »; a face opens the conversation with its agent", async () => {
   const shown = [recruit("satie"), recruit("lucie"), recruit("faure")];

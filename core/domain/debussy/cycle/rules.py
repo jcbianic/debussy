@@ -393,10 +393,6 @@ class CycleRules:
         """The cards that block a card as their board reads them, from each one's number, state and whether it is archived."""
         return self._cycle.blockers(cards)
 
-    def post(self, type: str = "") -> str:
-        """What a person reads of the post of the handler of a type of the board ("" its first) (`judge.Cycle.post`)."""
-        return self._cycle.post(self._cycle.type_of(d.Facts(type=type)))
-
     def on_path(self, facts: d.Facts) -> bool:
         """Whether the card stands on its type's path: its type declared, its state on the path (a stray or a card off its type, not)."""
         t = self._cycle.type_of(facts)

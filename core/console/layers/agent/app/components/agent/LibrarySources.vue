@@ -26,7 +26,7 @@ const figure = (s: SkillSource, key: (typeof funnel)[number]["key"]) => (key ===
 
 <template>
   <section class="skills-section" data-test="library-sources">
-    <p class="sources-help">{{ t("agent.libraryPage.sourcesNote") }}</p>
+    <p class="sources-help">{{ t("agent.libraryPage.sourcesNote") }} <BaseDraftLink /></p>
     <div v-if="sources.length" class="sources-scroll">
       <table class="sources-table">
         <thead>

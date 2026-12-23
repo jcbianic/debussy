@@ -146,7 +146,7 @@ test("ticking installs, unticking uninstalls: the agent and the skill are emitte
 test("the popover says the effect comes at the next session, and that a skill to pull is pulled first", async () => {
   const { findAll } = await mount(SkillsCatalogue, { catalogue, sources, agents });
   const [, pr, tdd] = findAll("[data-test=skills-row]");
-  assert.match(tdd!.querySelector("[data-test=install-note]")!.textContent!, /à committer[\s\S]*gardent leurs skills/);
+  assert.match(tdd!.querySelector("[data-test=install-note]")!.textContent!, /à publier[\s\S]*gardent leurs skills/);
   assert.doesNotMatch(tdd!.querySelector("[data-test=install-note]")!.textContent!, /tiré d'abord/);
   assert.match(pr!.querySelector("[data-test=install-note]")!.textContent!, /tiré d'abord/);
 });

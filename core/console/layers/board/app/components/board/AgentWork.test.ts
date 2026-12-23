@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { BoardRecruit, BoardAgentWork } from "../../utils/boardTeam.ts";
 import AgentWork from "./AgentWork.vue";
 
-const recruit = { agent: "ravel", agent_name: "Ravel", posts: ["Board Steward"], working: true, has_face: false, cards: 2, reliefs: 0, title: "Product Owner" } as BoardRecruit;
+const recruit = { agent: "ravel", agent_name: "Ravel", posts: [{ function: "board-steward", post: "" }], working: true, has_face: false, cards: 2, reliefs: 0, title: "Product Owner" } as BoardRecruit;
 const line = (o: Partial<BoardAgentWork["sessions"][number]>) =>
   ({ session: "s1", kind: "card", card: 1, what: "Titre 1", state_label: "À faire", delegated: false, working: true, awaits: false, since: "2026-11-25T10:00:00Z", said: "Fini.", ...o }) as BoardAgentWork["sessions"][number];
 const work = (sessions: BoardAgentWork["sessions"], elsewhere = 0): BoardAgentWork => ({ board: "flux", agent: "ravel", cards: [], sessions, elsewhere });

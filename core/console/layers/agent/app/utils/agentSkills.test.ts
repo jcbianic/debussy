@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   agentSkillTiles, agentSkillGroups, agentSkillSources, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUncallable, skillUpdate, skillUpdates, skillUse, skillsFiltered,
-  skillMatch, skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, skillsTally, sourceMatch, sourcesTally, toNewSkill, type LibrarySkill, type SkillSource,
+  skillMatch, skillsCounts, skillsGrouped, skillsLibraryRows, skillsOffered, skillsTally, sourceMatch, sourcesTally, toNewSkill, type LibrarySkill, type SkillSource,
   skillBrings,
 } from "./agentSkills.ts";
 import type { AgentListing } from "./assignments.ts";
@@ -104,7 +104,6 @@ test("the catalogue is narrowed by a word and by what the instance has; its upda
   assert.deepEqual(skillsFiltered(all, " PR ", "all").map((s) => s.name), ["pr"]);
   assert.deepEqual(skillsFiltered(all, "mine skill", "all").map((s) => s.name), ["mine"]);
   assert.deepEqual(skillUpdates(all).map((s) => s.name), ["tdd"]);
-  assert.deepEqual(skillsHeld(all).map((s) => s.name), ["tdd", "mine"]);
   assert.deepEqual(skillsOffered(all, "acme/t").map((s) => s.name), ["pr"]);
   assert.deepEqual(skillsOffered(all, "acme/s"), []);
 });
@@ -326,4 +325,14 @@ test("427:C2 la ligne d'un plugin dit « 1 skill, 3 hooks, 5 agents » et celle 
   assert.equal(skillBrings(plugin, tongueOf("en")), "1 skill, 3 hooks, 5 agents");
   assert.equal(skillBrings(skill("tdd", "pulled"), FR_TONGUE), "");
   assert.equal(skillBrings({ form: "plugin", brings: { commands: 2, servers: 1, others: 1 } }, FR_TONGUE), "2 commandes, 1 serveur, 1 autre");
+});
+
+test("the page's one count splits the catalogue under the filter, and its total is the tab's", () => {
+  const all = [skill("tdd", "pulled", { source: "acme/s" }), skill("pr", "library", { source: "acme/t" }), skill("mine", "own", { source: "" }), skill("ci", "library", { source: "acme/s" })];
+  const none = { source: "", q: "" };
+  assert.equal(skillsCounts(all, none, FR_TONGUE), "4 skills · 2 en service · 2 à tirer");
+  const tally = Object.values(skillsTally(all)).reduce((a, b) => a + b, 0);
+  assert.equal(skillsCounts(all, none, FR_TONGUE).startsWith(`${tally} `), true);
+  const byS = skillsCounts(all, { source: "acme/s", q: "" }, FR_TONGUE);
+  assert.equal(byS.startsWith(`${skillsTally(all)["acme/s"]} skills`), true);
 });

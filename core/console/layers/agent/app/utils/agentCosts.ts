@@ -3,12 +3,17 @@ import { dayTime, usd } from "../../../../app/utils/format.ts";
 import { usualBounds, usualDomain, usualInsufficient } from "../../../../app/utils/usualRange.ts";
 import type { AgentCosts } from "./assignments.ts";
 
+/** How many days the window holds; 0 for the whole history. */
+const windowDays = (c: Pick<AgentCosts, "since" | "until">): number => (c.since ? Math.round((Date.parse(c.until) - Date.parse(c.since)) / 86_400_000) + 1 : 0);
+
 export function agentCostFigures(c: AgentCosts, tongue: Tongue): { key: string; value: string; label: string }[] {
   const { t } = tongue;
   const total = c.own_usd + c.delegated_usd;
+  const days = windowDays(c);
+  const window = days ? t("agent.costs.days", { n: days }) : t("agent.costs.whole");
   return [
-    { key: "total", value: usd(total, tongue), label: t("agent.cost.session", { n: c.sessions.count }) },
-    { key: "median", value: usd(c.sessions.median_usd, tongue), label: t("agent.costs.perSession") },
+    { key: "total", value: usd(total, tongue), label: t("agent.costs.ofWhich", { delegated: usd(c.delegated_usd, tongue), window }) },
+    { key: "median", value: usd(c.sessions.median_usd, tongue), label: t("agent.costs.perSession", { sessions: t("agent.cost.session", { n: c.sessions.count }) }) },
     { key: "share", value: t("agent.costs.percent", { n: total > 0 ? Math.round((c.delegated_usd / total) * 100) : 0 }), label: t("agent.costs.delegatedShare") },
   ];
 }
@@ -22,7 +27,7 @@ export function agentCostChart(c: AgentCosts, tongue: Tongue, zone: string) {
   const band = enough ? { low: Math.max(0, u.low!), high: u.high! } : undefined;   // the one cut: a cost is never negative, and it is drawing only
   const { min, max } = usualDomain(c.points.map((p) => p.cost_usd), band ?? { low: null, high: null });
   const low = Math.max(0, min);
-  const days = c.since ? Math.round((Date.parse(c.until) - Date.parse(c.since)) / 86_400_000) + 1 : 0;
+  const days = windowDays(c);
   const last = days ? t("agent.costs.lastDays", { n: days }) : t("agent.costs.lastAll");
   const over = days ? t("agent.costs.overDays", { n: days }) : t("agent.costs.overAll");
   const bounds = usualBounds({ low: u.low !== null && u.low < 0 ? null : u.low, high: u.high }, (v) => usd(v, tongue), tongue);

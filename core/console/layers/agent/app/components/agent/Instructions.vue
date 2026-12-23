@@ -3,7 +3,7 @@ import type { InstructionsCommit } from "../../utils/agentInstructions";
 const props = defineProps<{ text: string; editing: boolean; dirty: boolean; conflict: boolean; gap: readonly string[]; commit: InstructionsCommit | null; asking: boolean; busy?: boolean; error?: string }>();
 const draft = defineModel<string>("draft", { default: "" });
 const message = defineModel<string>("message", { default: "" });
-const emit = defineEmits<{ edit: []; save: []; cancel: []; abandon: []; keep: []; restart: []; retry: []; copy: [hash: string] }>();
+const emit = defineEmits<{ edit: []; save: []; cancel: []; abandon: []; keep: []; restart: []; copy: [hash: string] }>();
 const seeing = ref(false);
 const save = () => { if (props.dirty && !props.busy) emit("save"); };
 const onKey = (e: KeyboardEvent) => {
@@ -39,14 +39,11 @@ watch(() => props.conflict, (on) => { if (!on) seeing.value = false; });
       <span class="agent-documents__acts">
         <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" :label="$t('agent.instructions.edit')" :disabled="busy" data-test="agent-instructions-edit" @click="emit('edit')" />
       </span>
-      <span v-if="commit" class="agent-documents__acts" :data-state="commit.state" data-test="agent-instructions-commit">
-        <span v-if="commit.state === 'written'" class="agent-title" data-test="agent-instructions-written">{{ $t('agent.instructions.written') }}</span>
-        <span v-else-if="commit.state === 'committing'" class="agent-title" data-test="agent-instructions-committing">{{ $t('agent.instructions.committing') }}</span>
-        <span v-else-if="commit.state === 'committed'" class="agent-title" data-test="agent-instructions-committed">
-          {{ $t('agent.instructions.committed') }} · <button type="button" class="copy-id" :title="$t('agent.instructions.copyHash')" data-test="agent-instructions-hash" @click="emit('copy', commit.hash)"><code>{{ commit.hash }}</code></button>
-        </span>
-        <BaseNotice v-else tone="warn" icon="i-lucide-triangle-alert" data-test="agent-instructions-failed">{{ $t('agent.instructions.notCommitted', { why: commit.why }) }}</BaseNotice>
-        <UButton v-if="commit.state === 'written' || commit.state === 'failed'" size="xs" color="neutral" variant="outline" icon="i-lucide-rotate-cw" :label="$t('agent.instructions.retry')" :disabled="busy" data-test="agent-instructions-retry" @click="emit('retry')" />
+      <span v-if="commit" class="agent-title" data-test="agent-instructions-commit">
+        <template v-if="commit.state === 'written'">{{ $t('agent.instructions.written') }} <BaseDraftLink /></template>
+        <template v-else>
+          {{ $t('agent.instructions.published') }} · <button type="button" class="copy-id" :title="$t('agent.instructions.copyHash')" data-test="agent-instructions-hash" @click="emit('copy', commit.hash)"><code>{{ commit.hash }}</code></button>
+        </template>
       </span>
       <BaseMarkdown v-if="text" :text="text" class="agent-instructions" data-test="agent-instructions" />
       <BaseEmpty v-else data-test="agent-instructions-none">{{ $t('agent.page.noInstructions') }}</BaseEmpty>

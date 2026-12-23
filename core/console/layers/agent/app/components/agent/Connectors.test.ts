@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import type { AgentConnectors, ConnectorLine } from "../../utils/agentConnectors.ts";
 import Connectors from "./Connectors.vue";
@@ -7,7 +8,7 @@ import Connectors from "./Connectors.vue";
 const line = (server: string, state: string, more: Partial<ConnectorLine> = {}) =>
   ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", pending: "", ...more }) as ConnectorLine;
 const strict = {
-  declared: ["linear", "figma", "github"], harness: "claude", unread: false, seen: 0, idle: 0, suggested: [], to_define: [], problems: 2, unreadable: "", strict: null, detached: [], attachable: [], mode: "strict",
+  declared: ["linear", "figma", "github"], harness: "claude", unread: false, seen: 0, idle: [], suggested: [], to_define: [], problems: 2, unreadable: "", strict: null, detached: [], attachable: [], mode: "strict",
   lines: [line("linear", "failed", { status: "needs-auth", ko: 3, session: "s1", session_name: "Ravel", at: "2026-11-26T10:00:00Z" }), line("figma", "undefined"), line("github", "connected", { ok: 34, ko: 1, session: "s1", session_name: "Ravel", at: "2026-11-26T10:00:00Z" })],
   leaks: [line("gmail", "undeclared", { ok: 2, session: "s2", session_name: "Ravel", at: "2026-11-26T08:00:00Z" })],
 } as AgentConnectors;
@@ -45,14 +46,16 @@ test("without a leak there is no section for it", async () => {
   assert.equal(find("[data-test=agent-mcp-leaks]"), null);
 });
 
-test("without a key: a warning says what it receives, no line to copy is offered, and the table says what a strict key keeps or loses", async () => {
+test("without a key: what it receives is said, as a fact and not a fault, no line to copy is offered, and the table says what a strict key keeps or loses", async () => {
   const strictPlan = { account: 23, never_called: 20, lost: 21, used: 1, keeps: [{ server: "github", ok: 12, ko: 0, called: true, kept: false, absent: [] }], loses: [{ server: "slack", ok: 3, ko: 0, to_define: true }] };
-  const c = { ...strict, declared: null, mode: "account", seen: 23, idle: 20, suggested: ["github", "slack"], to_define: ["slack"], leaks: [], strict: strictPlan, lines: [line("github", "connected", { ok: 12 }), line("slack", "connected", { ok: 3 })] } as AgentConnectors;
+  const c = { ...strict, declared: null, mode: "account", seen: 23, idle: ["notion", "drive"], suggested: ["github", "slack"], to_define: ["slack"], leaks: [], strict: strictPlan, lines: [line("github", "connected", { ok: 12 }), line("slack", "connected", { ok: 3 })] } as AgentConnectors;
   const { find, findAll } = await mount(Connectors, { ...props, connectors: c });
-  assert.match(find("[data-test=agent-mcp-lead]")!.textContent!, /reçoit les 23 connecteurs du compte/);
+  const lead = find("[data-test=agent-mcp-lead]")!;
+  assert.match(lead.textContent!, /Il reçoit tous les connecteurs du compte : rien n'est restreint\.\s*mcp · 23 vus dans ses runs, 2 appelés en 30 j/);
+  assert.equal((lead.matches("[data-tone]") ? lead : lead.querySelector("[data-tone]"))!.getAttribute("data-tone"), "info");
   assert.equal(find("[data-test=agent-mcp-copy]"), null);
   assert.equal(find("[data-test=agent-mcp-suggested]"), null);
-  assert.match(find("[data-test=agent-mcp-hidden]")!.textContent!, /20 jamais appelés/);
+  assert.match(find("[data-test=agent-mcp-hidden]")!.textContent!, /Afficher les 2[\s\S]*2 jamais appelés en 30 j/);
   assert.deepEqual(findAll("[data-test=agent-mcp-strict]").map((x) => x.textContent!.trim()), ["garde", "perd · à définir"]);
   assert.equal(findAll("[data-test=agent-mcp-detach]").length, 0);
 });
@@ -139,4 +142,15 @@ test("none → strict opens the Attacher list here and emits nothing", async () 
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(emitted.mode, undefined);
   assert.ok(document.querySelector("[data-test=attach-pop]"));
+});
+
+test("the connectors never called are a click away: the button unfolds their names, each leading to its page, and folds them again", async () => {
+  const { find, findAll } = await mount(Connectors, { ...props, connectors: { ...strict, declared: null, mode: "account", seen: 3, idle: ["claude_ai_Gmail", "claude_ai_Notion"], leaks: [] } as unknown as AgentConnectors });
+  assert.equal(find("[data-test=agent-mcp-idle]"), null);
+  (find("[data-test=agent-mcp-idle-toggle]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.deepEqual(findAll("[data-test=agent-mcp-idle] a").map((a) => [a.textContent, a.getAttribute("href")]), [["claude_ai_Gmail", "/library/connectors/claude_ai_Gmail"], ["claude_ai_Notion", "/library/connectors/claude_ai_Notion"]]);
+  (find("[data-test=agent-mcp-idle-toggle]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.equal(find("[data-test=agent-mcp-idle]"), null);
 });

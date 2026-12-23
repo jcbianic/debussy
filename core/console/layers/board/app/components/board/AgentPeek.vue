@@ -17,7 +17,7 @@ const posts = computed(() => (props.work?.sessions ?? []).filter((s) => s.kind =
       <span class="agent-peek__text">
         <b class="agent-peek__name">{{ recruit.agent_name }}</b>
         <BaseRole :title="recruit.title" :description="recruit.description" />
-        <small class="agent-peek__posts">{{ boardRecruitSub(recruit) }}</small>
+        <small class="agent-peek__posts">{{ boardRecruitSub(recruit, tongue) }}</small>
       </span>
       <small v-if="presence" class="agent-peek__state" data-test="board-recruit-presence">{{ boardPresenceText(presence, tongue) }}</small>
     </div>

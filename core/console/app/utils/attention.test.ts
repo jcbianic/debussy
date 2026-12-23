@@ -69,8 +69,8 @@ test("a changed definition lists its fields, an extension's off and reconfigured
     ["La définition a changé depuis le démarrage", "name : A → B · extensions : alpha → alpha (éteinte), beta"], ["The definition has changed since the start", "name: A → B · extensions: alpha → alpha (off), beta"]);
   assert.equal(changeSaid(change({ field: "extensions", running: "alpha", defined: "alpha", reconfigured: true }) as never, fr), "extensions : alpha → alpha (configuration modifiée)");
   assert.equal(changeSaid(change({ field: "icon", running: null, defined: "logo.svg" }) as never, en), "icon: — → logo.svg");
-  const one = a({ kind: "unfilled", count: 1, unfilled: [{ agent: "hr", posts: ["Poste (B)"] }] });
-  both(one, ["1 agent sans fichier tenant un poste : générique", "hr (Poste (B)) : debussy instance agents pull --template hr"], ["1 agent with no file holds a post: generic", "hr (Poste (B)): debussy instance agents pull --template hr"]);
+  const one = a({ kind: "unfilled", count: 1, unfilled: [{ agent: "hr", posts: [{ function: "handler", post: "Poste", scope_name: "B" }] }] });
+  both(one, ["1 agent sans fichier tenant un poste : générique", "hr (Prend les cartes « Poste » (B)) : debussy instance agents pull --template hr"], ["1 agent with no file holds a post: generic", "hr (Handles “Poste” cards (B)): debussy instance agents pull --template hr"]);
   assert.equal(attentionWords(a({ kind: "unfilled", count: 2, unfilled: [] }), fr, "UTC", PAST).title, "2 agents sans fichier tenant un poste : génériques");
   both(a({ kind: "template_changed", tone: "info", act: "library", count: 2, names: ["a.png", "b.png"] }),
     ["2 avatars ont changé dans leur source : a.png, b.png", ""],

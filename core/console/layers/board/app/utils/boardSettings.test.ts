@@ -131,7 +131,7 @@ test("a routine that only waits or runs is not held back", () => {
 });
 
 test("the posts are set when someone holds one, the groups when there is one", () => {
-  const some = boardSettings(detail({}, { issues: [{}] }), {}, [{ posts: ["handler"] }] as never, []);
+  const some = boardSettings(detail({}, { issues: [{}] }), {}, [{ posts: [{ function: "handler", post: "Idée" }] }] as never, []);
   assert.deepEqual([fam(some, "posts").status, fam(some, "posts").count, fam(some, "groups").status, fam(some, "groups").count], ["set", 1, "set", 1]);
   const none = boardSettings(detail(), {}, [{ posts: [] }] as never, []);
   assert.deepEqual([fam(none, "posts").status, fam(none, "groups").status], ["default", "default"]);
@@ -165,7 +165,7 @@ test("a problem that names a place is its family's (`types[1].states[2]`, `watch
 });
 
 test("a post's board shows its identity alone: no other family, whatever its file says", () => {
-  const list = boardSettings(detail({}, { post: true, issues: [{}] }), {}, [{ posts: ["handler"] }] as never, []);
+  const list = boardSettings(detail({}, { post: true, issues: [{}] }), {}, [{ posts: [{ function: "handler", post: "Idée" }] }] as never, []);
   assert.deepEqual(list.map((f) => [f.id, f.status]), [["board", "set"]]);
 });
 
@@ -248,7 +248,7 @@ test("a problem on an artifact makes the family Artefacts bad and leaves Types u
 });
 
 test("the tally counts the families of the file alone: those set, those by default, those to look at", () => {
-  const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }, { issues: [{}] }), { "states[0]": 4, "targets": 8, "repositories[0]": 9 }, [{ posts: ["handler"] }] as never, []);
+  const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }, { issues: [{}] }), { "states[0]": 4, "targets": 8, "repositories[0]": 9 }, [{ posts: [{ function: "handler", post: "Idée" }] }] as never, []);
   assert.deepEqual(boardTally(list), { families: 14, set: 4, default: 10 });
 });
 

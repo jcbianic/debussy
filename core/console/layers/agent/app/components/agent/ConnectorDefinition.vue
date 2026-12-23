@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // variables by name, never a value
 import type { ConnectorVariable } from "../../utils/agentConnectors.ts";
+import type { AgentListing } from "../../utils/assignments";
 
-const props = defineProps<{ command: string; args: string[]; variables: ConnectorVariable[]; url?: string; transport?: string; headers?: Record<string, string> }>();
+const props = defineProps<{ command: string; args: string[]; variables: ConnectorVariable[]; url?: string; transport?: string; headers?: Record<string, string>; listing?: AgentListing | null }>();
 const { t } = useI18n();
 const line = computed(() => [props.command, ...props.args].join(" "));
 </script>
@@ -18,7 +19,7 @@ const line = computed(() => [props.command, ...props.args].join(" "));
       </template>
       <code v-else class="mcp-command" data-test="connector-command">{{ line }}</code>
       <AgentConnectorVariables :variables="variables" data-test="connector-variables" />
-      <p class="agent-title">{{ t("agent.connector.page.note") }}</p>
+      <p class="agent-title">{{ t("agent.connector.page.note") }} <AgentConnectorAsk :listing="listing" /></p>
     </div>
   </BaseFold>
 </template>

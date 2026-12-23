@@ -221,3 +221,17 @@ def test_a_persona_of_the_instance_is_own(instance):
     (root(instance) / "personas" / "clara.toml").write_text('name = "Clara"\n')
     [v] = instance.library.personas.list()
     assert (v.state, v.source, v.version, v.update) == ("own", "", "", "")
+
+
+def test_a_persona_s_view_gives_its_avatar_as_the_instance_holds_it_whatever_folder_the_source_keeps_it_in(
+    world, tmp_path, remote, instance
+):
+    (remote / "avatars" / "musiciens").mkdir()
+    (remote / "avatars" / "musiciens" / "clara.png").write_bytes(PNG)
+    (remote / "personas" / "clara.toml").write_text('name = "Clara"\nface = "avatars/musiciens/clara.png"\n')
+    (remote / "personas" / "bare.toml").write_text('name = "Bare"\n')
+    commit(remote)
+    world.library.skills.add("acme/personas", DIRECTOR)
+    offered = {p.word: (p.face, p.avatar) for p in world.library.personas.offered()}
+    assert offered["clara"] == ("avatars/musiciens/clara.png", "clara.png")
+    assert offered["farrenc"][1] == "farrenc.png" and offered["bare"] == ("", "")

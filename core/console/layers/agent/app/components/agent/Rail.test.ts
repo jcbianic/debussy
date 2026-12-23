@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
+import { postSaid } from "../../../../../app/utils/post.ts";
+import { inLanguage, tongueOf } from "../../../../../test/i18n.ts";
 import { mount } from "../../../../../test/mount.ts";
 import type { AgentPost, AgentView } from "../../utils/assignments.ts";
 import type { AgentSettings } from "../../utils/agentSettings.ts";
@@ -37,7 +39,7 @@ test("a click in the settings fold is the rail's to say: it emits the change, an
 
 test("a skill the instance does not hold is marked in the permissions' facts", async () => {
   const { find } = await mount(Rail, { settings, agent: agent({ skills_missing: ["pr"] }), face: null, posts: [] });
-  assert.match(find("[data-test=agent-permissions]")!.textContent!, /tdd, pr \(absent\)/);
+  assert.match(find("[data-test=agent-permissions]")!.textContent!, /tdd, pr \(absent du catalogue : ses sessions ne l'ont pas\)/);
 });
 
 test("an agent without a persona or a face says so, and its tools when it restricts them", async () => {
@@ -89,10 +91,18 @@ test("a post that holds requests leads to them", async () => {
   assert.match(find("[data-test=agent-post-requests]")!.textContent!, /Requêtes · Steward, Flux/);
 });
 
-test("its rail gives its id to copy, exactly", async () => {
-  const { find, emitted } = await mount(Rail, { settings, agent: agent({ id: "k7m2qx" }), face: null, posts: [] });
-  (find("[data-test=agent-id] [data-test=copy-id]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.copy, [["k7m2qx"]]);
+test("its rail does not repeat its id, which the page's header copies", async () => {
+  const { find } = await mount(Rail, { settings, agent: agent({ id: "k7m2qx" }), face: null, posts: [] });
+  assert.equal(find("[data-test=agent-id]"), null);
+  assert.equal(find("[data-test=copy-id]"), null);
+});
+
+test("a post with no label of its own is said by its function, in the reader's language", async () => {
+  const post: AgentPost = { agent: "lead", on_duty: false, scope: "instance", scope_name: "Démo", post: "", function: "instance-steward", requests: "poste-master" };
+  const said = async () => (await mount(Rail, { settings, agent: agent({}), face: null, posts: [post] })).find("[data-test=agent-posts]")!.textContent!;
+  assert.match(await said(), new RegExp(`${postSaid(post, tongueOf("fr"))}[\\s\\S]*Démo`));
+  await inLanguage("en", async () => assert.match(await said(), new RegExp(postSaid(post, tongueOf("en")))));
+  assert.doesNotMatch(await said(), /instance-steward/);
 });
 
 test("an agent that has a short title shows it in its persona; without one, nothing is made up", async () => {

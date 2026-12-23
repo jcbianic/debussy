@@ -26,7 +26,7 @@ const initialFocus = (e: Event) => { e.preventDefault(); (e.currentTarget as HTM
               <li v-for="k in plan.keeps" :key="k.server" data-test="strict-keep-row">
                 <BaseCheck :model-value="picked.includes(k.server)" :disabled="asked.includes(k.server) || busy" @update:model-value="tick(k.server, $event)">
                   <span class="mcp-name">{{ k.server }}</span>
-                  <span class="mcp-calls">{{ k.ok + k.ko ? t("agent.connector.act.calls", { n: k.ok + k.ko }) : "—" }}</span>
+                  <span class="mcp-calls">{{ k.ok + k.ko ? t("agent.connector.act.calls", k.ok + k.ko) : "—" }}</span>
                   <span v-if="why(k)" class="mcp-why">{{ why(k) }}</span>
                   <span v-if="k.absent.length" class="pill" data-tone="warn" data-absent>{{ t("agent.connector.act.absentVar", { names: k.absent.join(", ") }) }}</span>
                 </BaseCheck>
@@ -39,7 +39,7 @@ const initialFocus = (e: Event) => { e.preventDefault(); (e.currentTarget as HTM
               <li v-for="l in plan.loses" :key="l.server" data-test="strict-lose-row">
                 <UIcon name="i-lucide-circle-slash" class="icon-s" aria-hidden="true" />
                 <span class="mcp-name">{{ l.server }}</span>
-                <span class="mcp-calls">{{ t("agent.connector.act.calls", { n: l.ok + l.ko }) }}</span>
+                <span class="mcp-calls">{{ t("agent.connector.act.calls", l.ok + l.ko) }}</span>
                 <span v-if="l.to_define" class="mcp-why">{{ t("agent.connector.act.toDefine") }}</span>
               </li>
             </ul>

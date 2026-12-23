@@ -137,8 +137,8 @@ class Worktree:
     def removed(self) -> set[str]:
         return git.removed(self._folder)
 
-    def committed(self, path: str) -> str | None:
-        return git.committed(self._folder, path)
+    def published(self, path: str) -> str | None:
+        return git.published(self._folder, path)
 
     def waiting(self) -> list[str]:
         return git.pending(self._folder, BRANCH)

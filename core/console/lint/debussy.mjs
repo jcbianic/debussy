@@ -173,7 +173,7 @@ export const NARROW = 20;
 /* A debt, which only shrinks: a count that grows fails, and so does one that falls (lower it here) or is back under NARROW (remove it). */
 export const WIDE = {
   BaseCardTile: 21, BaseColumns: 23,
-  AgentRail: 24,
+  AgentRail: 23,
   BoardAgentPanel: 23, BoardSteward: 31, BoardStewardsPanel: 23,
   CardArtifactPage: 31, CardDashboard: 60, CardRail: 28, CardTalk: 27,
 };
@@ -182,7 +182,7 @@ export const WIDE = {
 export const WHY = {
   BaseCardTile: "measured, not named by ADR 0104 D4: 21 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
   BaseColumns: "measured, not named by ADR 0104 D4: 22 entries when `narrow-interface` first ran, 23 with `owed` (card 475), `board` out and `lanes` in (card 597); cut it where it does two things, or lower the count",
-  AgentRail: "ADR 0104 D4 (the agent's Rail, 24): a region per fold of the agent's rail cuts it",
+  AgentRail: "ADR 0104 D4 (the agent's Rail, 23): a region per fold of the agent's rail cuts it",
   BoardAgentPanel: "measured, not named by ADR 0104 D4: 23 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
   BoardSteward: "ADR 0104 D4 (Steward, 27, now 31 with the evolution mode and the prefill): cut where the panel's head, side and conversation are separate presenters",
   BoardStewardsPanel: "ADR 0104 D4 (StewardsPanel, 32, now 23, 25 before card 470 gave the routines a panel of their own): cut by a region of the activity",

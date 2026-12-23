@@ -317,7 +317,7 @@ def test_the_steward_is_the_agent_of_the_instance_s_post_and_keeps_it(world, tmp
         ("steward-1", "ravel"),
     ]
     assert [(p.agent, p.scope, p.scope_name, p.post, p.function, p.on_duty) for p in kept.posts()] == [
-        ("ravel", "instance:demo", "Démo", "Instance Steward", "instance-steward", True),
+        ("ravel", "instance:demo", "Démo", "", "instance-steward", True),
     ]
 
 
@@ -325,7 +325,7 @@ def test_without_a_post_the_steward_is_the_cores_agent_and_holds_it_whole(world,
     assert [p.on_duty for p in kept.posts()] == [False]
     kept.start("x")
     assert world.assignments.get(STEWARD).assignment.role == STEWARD
-    assert [(p.agent, p.post) for p in kept.posts()] == [(STEWARD, "Instance Steward")]
+    assert [(p.agent, p.function) for p in kept.posts()] == [(STEWARD, "instance-steward")]
 
 
 def test_a_post_that_takes_an_agent_nobody_declares_does_not_read_and_says_why(world, tmp_path):

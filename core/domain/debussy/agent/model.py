@@ -587,7 +587,7 @@ class Connector:
 @dataclass(frozen=True)
 class Connectors:
     """What the rule says of an agent: the servers it `declared` (None: it names none, its sessions get the account's), the `harness`, the
-    `lines` shown worst first, the `leaks` (strict agent only), how many servers its runs `seen` and how many of them `idle` (no key only),
+    `lines` shown worst first, the `leaks` (strict agent only), how many servers its runs `seen` and those of them that are `idle`, never called (no key only),
     the `suggested` servers to name (those called) and which of them `to_define`, the `problems` and why `mcp.toml` is `unreadable`, and
     the `detached` servers the last run was given that the key no longer names (`pending` is `gone`), until a run goes without them."""
 
@@ -596,7 +596,7 @@ class Connectors:
     lines: list[Connector]
     leaks: list[Connector]
     seen: int
-    idle: int
+    idle: list[Connector]
     suggested: list[str]
     to_define: list[str]
     problems: int
@@ -634,12 +634,12 @@ def connectors(
     A run's verdict is `connected` (a call worked, or `init` said so) or `failed` (`init` said `failed` or `needs-auth`, no call worked);
     a failed call alone judges nothing. A server's state is the verdict of the last run that has one, else `unknown`; `undefined` wins
     over the history. An agent with a key counts the runs that were given the server alone, and a leak is a server seen without being
-    given in its last strict run. An agent with no key shows the servers called or failed, and counts the others as idle. A harness that
+    given in its last strict run. An agent with no key shows the servers called or failed, the others being idle. A harness that
     reads nothing of them (`unread`: it does not hold the kit's connectors) has its servers `unread`, no problem, no leak."""
     names = None if declared is None else list(declared)
     if unread:
         lines = [Connector(n, "unread") for n in names or ()]
-        return Connectors(names, harness, sorted(lines, key=lambda c: c.server), [], 0, 0, [], [], 0, unreadable if names else "", True)
+        return Connectors(names, harness, sorted(lines, key=lambda c: c.server), [], 0, [], [], [], 0, unreadable if names else "", True)
     if names is not None:
         given = {x.server: x for x in seen if x.given}
         lines = []
@@ -661,7 +661,7 @@ def connectors(
             _worst(lines),
             sorted(leaks, key=lambda c: c.server),
             len(given),
-            0,
+            [],
             [],
             [],
             problems,
@@ -678,7 +678,7 @@ def connectors(
         _worst(lines),
         [],
         len(account),
-        len(account) - len(shown),
+        sorted((_line(x, x.verdict or "unknown") for x in account if x not in shown), key=lambda c: c.server),
         called,
         [n for n in called if n not in defined],
         sum(c.state == "failed" for c in lines),
@@ -752,7 +752,7 @@ def strict_plan(found: Connectors, defined: Mapping[str, Sequence[str]], present
         for n, env in sorted(defined.items())
     )
     loses = tuple(Loss(c.server, c.ok, c.ko, c.server not in defined) for c in found.lines if c.server not in keep)
-    return StrictPlan(found.seen, keeps, loses, found.idle)
+    return StrictPlan(found.seen, keeps, loses, len(found.idle))
 
 
 def _worst(lines: Sequence[Connector]) -> list[Connector]:
@@ -860,8 +860,8 @@ def _use(agent: str, mode: str, x: Connector) -> Use:
 def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: str) -> Catalogue:
     """The connectors of the instance, `connectors` of each agent (`states`, by id) gathered by server. The instance's section is the
     servers defined or named. A server named but not defined is `undefined`; else its state is the worst of the agents that name it, and,
-    when none does, of the no-key agents' lines that saw it, `unknown` by default. The others (neither defined nor named), seen in a
-    no-key agent's lines or leaked, are listed apart by calls, with their source."""
+    when none does, of the no-key agents' lines that saw it, `unknown` by default. The others (neither defined nor named), those a no-key
+    agent's runs saw, called or not, or leaked and called, are listed apart by calls, with their source."""
     named = {n for c in states.values() for n in c.declared or ()}
     modes = {id: mode(c.declared, c.unread) for id, c in states.items()}
     by_server: dict[str, list[Use]] = {}
@@ -895,8 +895,8 @@ def catalogue(states: Mapping[str, Connectors], defined: set[str], unreadable: s
     others: dict[str, list[tuple[str, Connector]]] = {}
     for id in sorted(states):
         c = states[id]
-        for x in (*(c.lines if c.declared is None and not c.unread else ()), *c.leaks):
-            if x.server not in defined and x.server not in named and (x.ok + x.ko > 0 or x.state == "failed"):
+        for x in (*(c.lines if c.declared is None and not c.unread else ()), *c.idle, *(x for x in c.leaks if x.ok + x.ko > 0)):
+            if x.server not in defined and x.server not in named:
                 others.setdefault(x.server, []).append((id, x))
     seen = [
         Seen(

@@ -7,7 +7,7 @@ import pytest
 
 from debussy import instance
 from debussy.account import Closed
-from debussy.agent import AgentLink, ConnectorTrouble, ConnectorTroubles, Unfilled
+from debussy.agent import AgentLink, AgentPost, ConnectorTrouble, ConnectorTroubles, Unfilled
 from debussy.instance.attention import Attention, Change, attention
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
@@ -19,6 +19,8 @@ from debussy.runtime import Cycle, Phase, UpdateCheck
 from debussy.session import RateWindowView, SetCeilings, Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
+
+POST = AgentPost(agent="hr", scope="board:b", scope_name="B", post="Poste", function="handler")
 
 
 @pytest.fixture
@@ -331,7 +333,7 @@ def test_about_says_whether_the_console_may_update_debussy(world, demo, tmp_path
 
 def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
     i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
-    unfilled = [Unfilled(agent="hr", posts=["Poste (B)"])]
+    unfilled = [Unfilled(agent="hr", posts=[POST])]
     [a] = attention(
         instance=i,
         updatable=False,
@@ -347,7 +349,7 @@ def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
         unfilled=unfilled,
     )[-1:]
     assert (a.kind, a.tone, a.count) == ("unfilled", "info", 1)
-    assert [(u.agent, u.posts) for u in a.unfilled] == [("hr", ["Poste (B)"])]
+    assert [(u.agent, u.posts) for u in a.unfilled] == [("hr", [POST])]
 
 
 def test_a_cast_that_is_wrong_waits_with_the_personas_in_cause_and_never_for_a_clean_one():
@@ -443,7 +445,7 @@ def test_avatars_changed_in_their_library_wait_one_line_with_their_count_and_nam
         budget_recomputed=False,
         queue_held="",
         update=None,
-        unfilled=[Unfilled(agent="hr", posts=["Poste (B)"])],
+        unfilled=[Unfilled(agent="hr", posts=[POST])],
         avatars=moved,
     )
     assert [a.kind for a in waits[-2:]] == ["unfilled", "template_changed"]

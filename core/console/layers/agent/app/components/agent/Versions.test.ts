@@ -95,7 +95,7 @@ test("the missions of the version come under the instructions, folded", async ()
 
 test("the missions of one version leave out the version column, all the same", async () => {
   const { findAll } = await mount(Versions, { ...detail, missions: { assignments: [mission(8)], total: 1 } });
-  assert.deepEqual(findAll("[data-test=assignments] thead th").map((th) => th.textContent!.trim()), ["Mission", "Pour", "Session", "Coût"]);
+  assert.deepEqual(findAll("[data-test=assignments] thead th").map((th) => th.textContent!.trim()), ["Mission", "Pour", "Coût", "Session"]);
 });
 
 test("the head of what changed counts the lines and permissions added and removed", async () => {

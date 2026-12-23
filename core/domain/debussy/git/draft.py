@@ -7,6 +7,8 @@ D3 amended, card 331). Debussy's own gesture, not an agent's; its callers are `d
     record(folder, paths, message)       one commit of `paths` alone (a path gone is a deletion); nothing when they did not change
     armed(root)                          whether `root` is a repository's root with a remote whose default branch is known
     pending(folder, branch)              the subjects of the commits that wait, oldest first
+    published(folder, path)              the short id of the last commit of `path` when nothing of it waits in the worktree; '' when something does
+                                         (written, or recorded and not published yet); None when git cannot say or never knew the file
     dirty(folder)                        the files written and not yet recorded: a gesture is under way, and a publication would erase them
     removed(folder)                      the paths the worktree deletes from where it was made, committed or not
     busy(folder)                         whether a rebase or a merge is under way in the worktree (an agent resolves it there)
@@ -60,6 +62,20 @@ def pending(folder: Path, branch: str) -> list[str]:
     base = _default(folder)
     r = git("log", "--reverse", "--format=%s", f"{base}..HEAD", folder=folder)
     return [line for line in r.out.splitlines() if line] if r.ok else []
+
+
+def published(folder: Path, path: str) -> str | None:
+    if not folder.is_dir():
+        return None
+    base = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD", folder=folder)
+    state = git("status", "--porcelain", "--", path, folder=folder)
+    ahead = git("log", "-1", "--format=%h", f"{base.out.strip()}..HEAD", "--", path, folder=folder) if base.ok else base
+    if not (state.ok and ahead.ok):
+        return None
+    if state.out.strip() or ahead.out.strip():
+        return ""
+    last = git("log", "-1", "--format=%h", "--", path, folder=folder)
+    return (last.out.strip() or None) if last.ok else None
 
 
 def busy(folder: Path) -> bool:

@@ -70,8 +70,8 @@ test("the agents a source offers are listed there, led to the catalogue, with no
 });
 
 const characters = [
-  { word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png", personality: "", agent: "", agent_name: "", state: "offered", source: "acme/s", version: "", update: "" },
-  { word: "clara", name: "Clara", face: "", personality: "", agent: "", agent_name: "", state: "offered", source: "acme/s", version: "", update: "" },
+  { word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png", avatar: "farrenc.png", personality: "", agent: "", agent_name: "", state: "offered", source: "acme/s", version: "", update: "" },
+  { word: "clara", name: "Clara", face: "", avatar: "", personality: "", agent: "", agent_name: "", state: "offered", source: "acme/s", version: "", update: "" },
 ] as PersonaView[];
 
 test("a source that offers personas proposes them ticked beside the rest, each with its avatar, and sends their words", async () => {

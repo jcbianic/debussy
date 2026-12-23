@@ -5,7 +5,7 @@ import type { BoardRecruit, BoardAgentWork } from "../../utils/boardTeam.ts";
 import AgentPeek from "./AgentPeek.vue";
 
 const recruit = (o: Partial<BoardRecruit> = {}) =>
-  ({ agent: "ravel", agent_name: "Ravel", posts: ["Board Steward"], working: true, has_face: false, cards: 2, reliefs: 0, title: "Product Owner", ...o }) as BoardRecruit;
+  ({ agent: "ravel", agent_name: "Ravel", posts: [{ function: "board-steward", post: "" }], working: true, has_face: false, cards: 2, reliefs: 0, title: "Product Owner", ...o }) as BoardRecruit;
 const card = (id: number) => ({ id, title: `Titre ${id}`, state: "todo", state_label: "À faire", working: id === 1 });
 const work = (n = 2, sessions: BoardAgentWork["sessions"] = []): BoardAgentWork => ({ board: "flux", agent: "ravel", cards: Array.from({ length: n }, (_, i) => card(i + 1)), sessions, elsewhere: 0 });
 const post = { session: "s1", kind: "post", card: 0, what: "Stage Steward todo", state_label: "", delegated: false, working: true, awaits: false, since: "", said: "" } as const;

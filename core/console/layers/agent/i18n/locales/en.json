@@ -28,11 +28,13 @@
       "costs": "Costs",
       "instructions": "Instructions",
       "connectors": "Connectors · {n}",
-      "toSettle": "{n} to settle"
+      "toSettle": "{n} to settle",
+      "more": "More",
+      "skillsMissing": "Skills · {held} · {n} missing | Skills · {held} · {n} missing"
     },
     "tabHint": {
       "assignments": "each with the version of the agent it was born of",
-      "delegations": "those its missions gave, those it received",
+      "delegations": "those its missions gave; those it received are also among its missions",
       "versions": "what the agent was when its missions were born",
       "skills": "those installed on the agent, their use, and the catalogue of the instance's libraries",
       "documents": "the documents the agent keeps: read them, edit them, ask it about them",
@@ -126,7 +128,7 @@
       "own": "Own",
       "delegated": "Delegated",
       "noDelegation": "No delegation was given in this window.",
-      "perSession": "median per session",
+      "perSession": "median per session · {sessions}",
       "percent": "{n}%",
       "chart": "Cost of each session, the oldest on the left",
       "legend": "one session per point, the oldest on the left",
@@ -142,7 +144,10 @@
       "overDays": "over {n} days",
       "overAll": "over all time",
       "chartUsual": "{chart}. usual range up to {high}, median {median}",
-      "sessionCost": "cost of a session"
+      "sessionCost": "cost of a session",
+      "ofWhich": "of which {delegated} delegated · {window}",
+      "days": "{n} d",
+      "whole": "whole history"
     },
     "runs": {
       "resolved": "Resolved",
@@ -168,16 +173,15 @@
       "receivedFrom": "Received from {name} · {n}",
       "noneGivenTo": "Its missions delegated nothing to {name}.",
       "noneReceivedFrom": "{name} delegated nothing to it.",
-      "hiddenGiven": "{n} given to {name}, hidden",
-      "hiddenReceived": "{n} received from {name}, hidden",
+      "hiddenGiven": "{n} given to {name}, hidden | {n} given to {name}, hidden",
+      "hiddenReceived": "{n} received from {name}, hidden | {n} received from {name}, hidden",
       "show": "show",
       "filter": "Filter",
       "clear": "Remove the {name} filter",
       "summary": {
         "label": "Delegations by partner",
         "loading": "Delegations by partner, being read",
-        "tally": "{given} delegations given, {received} received, {agents} agents",
-        "agents": "agents",
+        "agents": "{n} agent | {n} agents",
         "all": "whole history",
         "allHint": "The whole history: this tab does not follow the Costs window",
         "givenCol": "↗ given",
@@ -186,14 +190,18 @@
         "more": "+ {n} more",
         "fold": "Fold",
         "row": "{name}: ↗ {given} · ↙ {received} · filter",
-        "barGiven": "{n} delegations given to {name}",
-        "barReceived": "{n} delegations received from {name}",
-        "unreadable": "The ranking by partner cannot be read. The tables remain usable."
+        "barGiven": "{n} delegation given to {name} | {n} delegations given to {name}",
+        "barReceived": "{n} delegation received from {name} | {n} delegations received from {name}",
+        "unreadable": "The ranking by partner cannot be read. The tables remain usable.",
+        "givenTally": "Given",
+        "receivedTally": "Received",
+        "given": "{n} given",
+        "received": "{n} received"
       }
     },
     "documents": {
       "label": "The agent's documents",
-      "none": "This agent keeps no document: {owns} in its file says so.",
+      "none": "This agent keeps no document.",
       "empty": "No Markdown document under this path.",
       "pick": "Pick a document to read it.",
       "save": "Save",
@@ -289,7 +297,6 @@
       "hooks": "Hooks",
       "hooksProblem": "{names} — launch refused: {why}",
       "hooksUnheld": "{names} — hooks not held (its harness plays none)",
-      "skillMissing": "{name} (missing)",
       "tools": "Tools",
       "never": "Never",
       "core": "the core",
@@ -306,15 +313,13 @@
       "save": "Save",
       "cancel": "Cancel",
       "editRole": "Edit the role",
-      "addRole": "Add a role",
-      "id": "ID"
+      "addRole": "Add a role"
     },
     "roster": {
-      "cost": "Cumulative cost",
+      "cost": "Own cost (whole history)",
       "team": "Team",
       "noDepartment": "No department",
       "agents": "{n} agent | {n} agents",
-      "noPlace": "On no place",
       "sameName": "Same name as another agent | Same name as {n} other agents",
       "unreadable": "An agent file does not read",
       "registry": "{n} registry entry | {n} registry entries",
@@ -323,7 +328,12 @@
       "registryLine": "{n} mission · {cost} | {n} missions · {cost}",
       "all": "All",
       "placeLabel": "Show",
-      "counts": "{agents} agents · {departments} departments · {noPlace} on no place"
+      "delegated": "No post: receives delegations",
+      "idle": "No post, no mission",
+      "idleCount": "{n} with no post and no mission",
+      "departments": "{n} department | {n} departments",
+      "skillsMissing": "{n} skill missing | {n} skills missing",
+      "whole": "The whole team"
     },
     "table": {
       "archived": "archived",
@@ -341,7 +351,7 @@
       "noAssignment": "No mission.",
       "agentRail": "Agent",
       "agentViewLabel": "The agent's view",
-      "affectationsMeta": "{n} mission · {cost} | {n} missions · {cost}",
+      "affectationsMeta": "{n} mission · {cost} of its own · whole history | {n} missions · {cost} of its own · whole history",
       "talkTitle": "Talk to the agent itself: it acts in the repository, with its tools",
       "undeclared": "Neither the core nor the instance declares this agent: its file was deleted, or it is declared elsewhere. Its missions remain.",
       "noAssignmentYet": "No mission has played it yet.",
@@ -379,7 +389,6 @@
       "plug": "Plug in a source",
       "write": "Write a skill",
       "metaSources": "{n} source | {n} sources",
-      "metaSkills": "{n} skill of the instance or pulled | {n} skills of the instance or pulled",
       "check": "Check",
       "checkHint": "Read the sources again: their updates",
       "reread": "Reread",
@@ -407,14 +416,15 @@
       "sectionOffered": "{n} to pull",
       "folderUpdates": "{n} update | {n} updates",
       "elsewhere": "{n} namesake kept elsewhere | {n} namesakes kept elsewhere",
-      "sourcesNote": "Plugging in a source gives agents nothing: the skills wanted are pulled from it, pinned to their version in library.toml (to commit), then installed on an agent. “Check” reads the sources again and tells their updates.",
+      "sourcesNote": "Plugging in a source gives agents nothing: the skills wanted are pulled from it, pinned to their version in library.toml (written to the draft, to publish), then installed on an agent. “Check” reads the sources again and tells their updates.",
       "updatesNote": "Nothing applies by itself: an mission under way keeps its version, the next ones get the new one.",
       "upgradeAll": "Update all ({n})",
       "upgradeThese": "Update this one | Update these {n}",
       "updatesAvatars": "Avatars changed in their source: compare the two images, then replace yours or keep it.",
       "seeChange": "See the change",
-      "upToDate": "Everything is up to date. “Check” reads the sources again.",
-      "updatesPersonas": "Personas changed in their source: replace your file or keep it. The cast does not move."
+      "upToDate": "Everything is up to date.",
+      "updatesPersonas": "Personas changed in their source: replace your file or keep it. The cast does not move.",
+      "inUse": "{n} in use"
     },
     "library": {
       "skills": "{n} skill | {n} skills",
@@ -427,15 +437,15 @@
     "skillPage": {
       "reading": "Reading the skill…",
       "upgradeTo": "Update to {update}",
-      "own": "Make it its own",
-      "ownHint": "Copy it into the instance's skills/ to edit it: it will no longer follow its library",
+      "own": "Copy into the instance to edit it",
+      "ownHint": "Copied into the instance's skills/, it will no longer follow its library",
       "dropOwnTitle": "Delete skills/{name}?",
       "dropTitle": "Remove {name} from the catalogue?",
       "dropOwn": "Delete",
       "drop": "Remove",
       "dropOwnSubmit": "Delete its folder",
       "dropSubmit": "Remove its line from library.toml",
-      "dropOwnNote": "Its folder is deleted from the instance's repository (commit it).",
+      "dropOwnNote": "Its folder is deleted from the instance's repository: written to the draft, to publish.",
       "dropNoteLibrary": "Its line of library.toml goes; its library still offers it.",
       "dropNote": "{what} Refused while an agent has it installed.",
       "updateTitle": "Update: {from} → {to}",
@@ -449,12 +459,16 @@
       "draft": "The SKILL.md",
       "agents": "Agents",
       "noAgent": "No agent has a file in the instance.",
-      "tickNote": "Ticking writes skills = […] in the agent's file (to commit){first}; its missions under way keep their skills.",
-      "pulledFirst": ", the skill pulled first"
+      "tickNote": "Ticking writes skills = […] in the agent's file{first}: written to the draft, to publish. Its missions under way keep their skills.",
+      "pulledFirst": ", the skill pulled first",
+      "missing": "No skill “{name}” in the library.",
+      "all": "All skills",
+      "written": "Written to the draft",
+      "undo": "Undo"
     },
     "skillWrite": {
       "create": "Create",
-      "help": "It is born in skills/<name>/SKILL.md of the instance's repository, which agents do not read: only an installation gives it to them.",
+      "help": "It is born in a folder of its name, under skills/, in the instance's repository, which agents do not read: only an installation gives it to them.",
       "namePlaceholder": "name: lower case, digits, - . _",
       "name": "Its name",
       "descriptionPlaceholder": "When to use it, in a sentence",
@@ -475,7 +489,7 @@
       "name": "Discussion"
     },
     "skills": {
-      "info": "A session of the agent has only these skills, never those of the repository it works in. A change holds for the missions born after it; the agent's file is written, to be committed.",
+      "info": "A session of the agent has only these skills, never those of the repository it works in. A change holds for the missions born after it: written to the draft, to publish.",
       "installed": "Installed",
       "uninstall": "Uninstall {name}",
       "noneInstalled": "No skill installed: the agent has only Claude Code's.",
@@ -488,7 +502,7 @@
       "update": "Update",
       "manage": "Sources and updates are managed on the {link} page.",
       "available": "To install",
-      "gone": "no longer in the catalogue",
+      "gone": "missing from the catalogue: its sessions do not have it | missing from the catalogue: its sessions do not have them",
       "called": "called, not installed",
       "pull": "Pull and install {name}",
       "search": "Search a skill",
@@ -510,7 +524,9 @@
       },
       "form": {
         "plugin": "plugin"
-      }
+      },
+      "remove": "Remove",
+      "removeOne": "Remove {name}"
     },
     "libraryAvatars": {
       "count": "{n} avatar | {n} avatars",
@@ -528,7 +544,9 @@
       "offered": "To pull",
       "moved": "the source moved",
       "open": "See and pull",
-      "none": "No agent: plug a source that offers some."
+      "none": "No agent: plug a source that offers some.",
+      "held": "Already in the instance:",
+      "compare": "Compare"
     },
     "templateScreen": {
       "title": "Pull the agent {word}",
@@ -552,7 +570,11 @@
       "file": "The whole file: this is what will be written",
       "none": "none",
       "blocked": "A command cited does not exist in this CLI: nothing can be pulled.",
-      "pull": "Pull the agent"
+      "pull": "Pull the agent",
+      "gap": "What separates {name} from this template",
+      "same": "{name} is the same as this template.",
+      "compare": "Compare {name} with the template {word}",
+      "template": "The template, whole"
     },
     "libraryPlug": {
       "read": "Read the source",
@@ -602,16 +624,14 @@
         "sourceClaudeAi": "claude.ai",
         "sourceAccount": "account",
         "reading": "Reading the connectors…",
-        "none": "No server defined. mcp.toml is edited by hand or by the Instance Steward.",
+        "none": "No server defined.",
         "noMatch": "No connector matches this search.",
         "unreadable": "mcp.toml defines nothing: {why}",
-        "counts": "{servers} servers · {agents} agents · {fix} to fix",
         "summary": "Connectors by state",
         "absentPill": "variable missing | variables missing",
         "defined": "mcp.toml",
         "notDefined": "missing from mcp.toml",
-        "seen": "Seen in runs",
-        "seenNote": "account connectors nobody defines or names: those a run called, or saw failing",
+        "seenNote": "those the agents with no restriction receive, and the instance does not define",
         "seenFailed": "failed",
         "colServer": "Server",
         "colState": "State",
@@ -621,7 +641,13 @@
         "noAgent": "none",
         "agentsOf": "{n} agent | {n} agents",
         "localWhy": "set in .env.local",
-        "connect": "Log in"
+        "connect": "Log in",
+        "ask": "Ask the Instance Steward for one.",
+        "account": "From the account ({n})",
+        "tabDefined": "{n} defined | {n} defined",
+        "tabAccount": "{n} from the account",
+        "servers": "{n} server | {n} servers",
+        "toFix": "{n} to fix"
       },
       "account": "account",
       "next": "next mission",
@@ -631,11 +657,11 @@
       "noneSeen": "No connector, and none seen in its runs.",
       "strict": "Its sessions have only these connectors, defined in mcp.toml.",
       "vibe": "Mistral Vibe: the mcp key is ignored, the state is not read.",
-      "noKey": "No mcp key: receives the account's {seen} connectors. In 30 days it called {called}.",
+      "noKey": "It receives all the connectors of the account: nothing is restricted.",
       "unreadable": "mcp.toml defines nothing: {why}",
       "seenInRuns": "Seen in its runs",
       "declared": "Declared",
-      "idle": "{n} never called, hidden · calls over 30 days",
+      "idle": "{n} never called in 30 d | {n} never called in 30 d",
       "leaks": "Seen without being declared",
       "notInKey": "is not in mcp",
       "notInToml": "missing from mcp.toml",
@@ -673,7 +699,7 @@
         "lastRun": "last run {when}",
         "noRun": "no run",
         "definition": "Definition",
-        "note": "mcp.toml · edited by hand or by the Instance Steward.",
+        "note": "It is defined by a file of the instance.",
         "byAgent": "By agent",
         "colAgent": "Agent",
         "colMode": "Mode",
@@ -742,7 +768,7 @@
         "strictLoseHead": "Loses · account",
         "asked": "asked",
         "filled": "filled in",
-        "calls": "{n} calls",
+        "calls": "{n} call | {n} calls",
         "toDefine": "to define",
         "neverCalled": "+ {n} never called in 30 d",
         "strictNext": "Takes effect at the next mission.",
@@ -757,7 +783,10 @@
       "kind": {
         "local": "local",
         "remote": "remote"
-      }
+      },
+      "noKeyUse": "{seen} seen in its runs, {called} called in 30 d",
+      "idleShow": "Show it | Show the {n}",
+      "idleHide": "Hide"
     },
     "instructions": {
       "edit": "Edit",
@@ -765,12 +794,8 @@
       "cancel": "Cancel",
       "text": "Instructions text",
       "effect": "Takes effect at the next assignment.",
-      "written": "Written",
-      "committing": "Committing",
-      "committed": "Committed",
+      "written": "In the draft, not published yet",
       "copyHash": "Copy the commit id",
-      "notCommitted": "File written, not committed yet: {why}",
-      "retry": "Retry the commit",
       "message": "Commit message (optional)",
       "abandon": "Discard the changes?",
       "abandonYes": "Discard",
@@ -778,7 +803,8 @@
       "conflict": "The file changed since the editor was opened. Your draft is kept, nothing was written.",
       "see": "See the gap",
       "restart": "Restart from the new version",
-      "notWritten": "Nothing was written: {why}"
+      "notWritten": "Nothing was written: {why}",
+      "published": "Published"
     }
   }
 }

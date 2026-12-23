@@ -15,9 +15,9 @@ test("each avatar is shown by its image, the instance's when pulled and the sour
   const [bach, liszt, chopin] = findAll("[data-test=library-avatar]");
   assert.equal(bach!.querySelector("img")!.getAttribute("src"), "/api/avatars/bach.png");
   assert.equal(liszt!.querySelector("img")!.getAttribute("src"), "/api/avatars/liszt.jpg/upstream");
-  assert.match(bach!.textContent!, /bach[\s\S]*tiré/);
+  assert.match(bach!.textContent!, /Bach[\s\S]*tiré/);
   assert.doesNotMatch(bach!.textContent!, /\.png/, "a name has no extension");
-  assert.match(liszt!.textContent!, /liszt/);
+  assert.match(liszt!.textContent!, /Liszt/);
   assert.doesNotMatch(liszt!.textContent!, /À tirer/, "the button says it, not a pill");
   assert.equal(liszt!.querySelector("[data-test=library-avatar-name]")!.getAttribute("title"), "liszt.jpg · acme/s", "the whole name and its source are in the tooltip");
   assert.ok(chopin!.querySelector("[data-test=library-avatar-update]"), "a changed image says so, the choice being in the updates");

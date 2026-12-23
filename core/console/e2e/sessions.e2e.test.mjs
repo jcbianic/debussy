@@ -4529,7 +4529,7 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   await page.locator("[data-test=agent-row]").first().waitFor();
   const heads = await page.locator("[data-test=agents] thead th").allInnerTexts();
   assert.match(heads[0], /^agent$/i);   // the head is drawn in capitals by the stylesheet, innerText reads them so
-  assert.match(heads.at(-1), /Coût cumulé/i);
+  assert.match(heads.at(-1), /Coût propre \(tout l'historique\)/i);
   assert.match(await page.locator("[data-test=agent-row]", { hasText: "instance-steward" }).first().innerText(), /Instance Steward/);
   assert.match(await page.locator("[data-test=agent-row]", { hasText: "board-steward" }).first().innerText(), /Board Steward/);
   assert.equal(await page.locator("[data-test=organisation-view]").count(), 0, "no choice of views");
@@ -8964,7 +8964,7 @@ test("one bar on the nine views of the Library: the current tab, the old address
     await hydrated();
     const nav = page.locator("nav[aria-label='Vues de la Bibliothèque']");
     await nav.waitFor();
-    assert.equal((await nav.locator("a[aria-current=page]").innerText()).replace(/\s*(\d+|–)$/, ""), label, `${path}: its own tab is the current one`);
+    assert.equal((await nav.locator("a[aria-current=page]").innerText()).replace(/\s*(\d+|–|\d+ définis? · \d+ du compte)$/, ""), label, `${path}: its own tab is the current one`);
     assert.equal(await nav.locator("a").count(), 9, `${path}: the same nine tabs`);
     assert.equal(await page.locator("[data-test=library-back]").count(), 0, `${path}: no way back, the bar is it`);
   }
@@ -9044,7 +9044,7 @@ test("Library bar: each view a tab at the same rank; Boards reached by the keybo
     const boards = page.locator("[data-test=tab-Boards]");
     await boards.waitFor();
     await page.locator("[data-test=tab-count-Boards]").filter({ hasText: /^1$/ }).waitFor();
-    assert.deepEqual((await tabs.allInnerTexts()).map((t) => t.replace(/\s*\d+$|\s*–$/, "")), ["Skills", "Connecteurs", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]);
+    assert.deepEqual((await tabs.allInnerTexts()).map((t) => t.replace(/\s*(\d+|–|\d+ définis? · \d+ du compte)$/, "")), ["Skills", "Connecteurs", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]);
     await page.locator("[data-test=tab-Personas]").focus();
     await page.keyboard.press("Tab");
     assert.equal(await boards.evaluate((b) => b === document.activeElement), true, "Tab reaches Boards");
@@ -9091,7 +9091,7 @@ test("a source filters the eight views: the address, the counts of the tabs, the
     await hydrated();
     await settled("Skills", 3);
     await settled("Boards", 2);
-    assert.deepEqual(await select.locator("option").allInnerTexts(), ["Toutes les sources", "acme/templates (2)", "beta/kit (3)"]);
+    assert.deepEqual(await select.locator("option").allInnerTexts(), ["Toutes les sources", "acme/templates · 2 éléments", "beta/kit · 3 éléments"]);
     await select.selectOption("beta/kit");
     await page.waitForURL((u) => u.pathname === "/library/skills" && u.searchParams.get("source") === "beta/kit");
     await settled("Skills", 2);
@@ -9710,6 +9710,9 @@ test("no error reached the browser's console", EACH, () => assert.deepEqual(erro
 test("the console shows no emitted id: no page of the Director's reads one of the registry's", { timeout: 300_000 }, async () => {
   // A board, a card and two agents of one name, all asked for by their names: the system emits their ids (ADR 0076).
   const [verdi, autreVerdi] = [agentNamed("Verdi"), agentNamed("Verdi")];
+  const anonyme = agentNamed("Anonyme");
+  writeFileSync(join(instance, "agents", `${anonyme}.toml`), 'model = "opus"\n');
+  writeFileSync(join(instance, "cast.toml"), readFileSync(join(instance, "cast.toml"), "utf8").split("\n").filter((l) => !l.includes(anonyme)).join("\n"));   // an agent with no persona, no role and no template: nothing names it, and its id must not stand for it
   const garde = await boardNamed("Garde", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Garde"\nrecruits = ["${verdi}"]\n`));
   const made = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte sous garde", board: garde, brief: "Livre." }) })).json();
   // A card at work, as the page of a card and of a session show it: its handler, and the stage steward of the state it entered (their
@@ -9734,9 +9737,9 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   const boards = JSON.parse(debussy("board", "list", "--json").stdout).boards.map((b) => b.id);
   const agents = JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id);
   const ids = [...new Set([...boards, ...agents])].filter((id) => emitted.test(id));
-  for (const id of [garde, verdi, autreVerdi, quai, lucie, verdiQuai, ravel]) assert.ok(ids.includes(id), `the CLI lists ${id}`);
+  for (const id of [garde, verdi, autreVerdi, anonyme, quai, lucie, verdiQuai, ravel]) assert.ok(ids.includes(id), `the CLI lists ${id}`);
   const pages = ["/", `/boards/${garde}`, `/boards/${garde}?view=delivered`, `/boards/${garde}/stats`, `/boards/${garde}/cards?state=delivered`, `/boards/${garde}/cards/${made.id}`, `/cards/${quaiCard.id}`,
-    `/cards/${quaiCard.id}?vue=echange&lecture=relations`, `/observability/sessions/${stage.id}`, "/agents", `/agents/${verdi}`, `/agents/${autreVerdi}`,
+    `/cards/${quaiCard.id}?vue=echange&lecture=relations`, `/observability/sessions/${stage.id}`, "/agents", `/agents/${verdi}`, `/agents/${autreVerdi}`, `/agents/${anonyme}`, `/agents/${anonyme}?view=connectors`,
     "/observability/sessions", "/observability/assignments", "/observability/host", "/observability/queue", "/observability/quota", "/instance", `/instance/boards/${garde}`, `/instance/boards/${garde}?vue=fichier`];
   for (const path of pages) {
     await page.goto(`${BASE}${path}`);
@@ -9754,13 +9757,18 @@ test("the console shows no emitted id: no page of the Director's reads one of th
       body.querySelectorAll("[data-test=thread-said]").forEach((e) => e.remove());   // what an agent last said, drawn above the reply: its words, not the console's (the fake claude repeats the brief it was given, which names the board)
       const said = [...body.querySelectorAll("[title], [aria-label]")].map((e) => `${e.getAttribute("title") ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
         .filter((t) => !/Copier l'identifiant|\.toml/.test(t));   // tooltips and names for readers, but the addresses that say they are: the copy button, a file's path
-      return `${body.textContent} ${said.join(" ")}`;
+      return `${document.title} ${body.textContent} ${said.join(" ")}`;   // the tab of the browser too
     });
     for (const id of ids) {
       const at = new RegExp(`(^|[^0-9a-z])${id}([^0-9a-z]|$)`).exec(seen);
       assert.ok(!at, `${path} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 400), at.index + 120).replace(/\s+/g, " ")} »`);
     }
   }
+  // An agent nothing names says so, in its title and in the browser's tab.
+  await page.goto(`${BASE}/agents/${anonyme}`);
+  await hydrated();
+  await page.getByRole("heading", { level: 1, name: "agent sans nom" }).waitFor();
+  assert.match(await page.title(), /^(\(\d+\) )?agent sans nom/);
   // The card's trail names its board (its header says its number and its type), and the star of its relations keeps its room (its panel stacks under it when the page's width is
   // short) and says its centre's agent once: the label already begins with it.
   await page.goto(`${BASE}/cards/${quaiCard.id}?vue=echange&lecture=relations`);
@@ -10194,6 +10202,33 @@ test("637: a lot's steward is talked to from the board, by chip and by lane, and
     await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Parler au steward du lot Lot A");
   } finally {
     await page.evaluate(() => { for (const c of document.cookie.split(";")) if (c.trim().startsWith("board-by-lot-")) document.cookie = `${c.split("=")[0].trim()}=; max-age=0; path=/`; }).catch(() => {});
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
+test("an agent's views fit in their bar at 1440 px with the rail open, the others under « Plus », which says the one that is open", EACH, async () => {
+  const id = agentNamed("Fauré");
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  try {
+    await page.goto(`${BASE}/agents/${id}`);
+    await hydrated();
+    const tabs = page.locator("[data-test=agent-tab]");
+    assert.ok(await page.locator("[data-test=agent-persona]").isVisible(), "the rail is open");
+    for (const view of ["", "?view=delegations"]) {
+      await page.goto(`${BASE}/agents/${id}${view}`);
+      await hydrated();
+      const bar = await tabs.locator(".segmented").evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+      assert.ok(bar.scroll <= bar.client, `the bar scrolls: ${bar.scroll} > ${bar.client}`);
+    }
+    await page.goto(`${BASE}/agents/${id}`);
+    await hydrated();
+    assert.equal(await tabs.getByText("Délégations").count(), 0, "it gave none: no tab for them");
+    await page.click("[data-test=agent-tab-more]");
+    await page.getByRole("menuitem", { name: /^Documents/ }).click();
+    await page.waitForURL(/view=documents/);
+    assert.match(await page.locator("[data-test=agent-tab-more]").innerText(), /Documents · 0/);
+  } finally {
     await page.setViewportSize({ width: 1200, height: 800 });
   }
 });

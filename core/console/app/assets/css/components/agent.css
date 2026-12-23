@@ -30,7 +30,9 @@
 .roster__table th[data-lit], .roster__table td[data-lit] { background: var(--sk-surface); }
 .roster__department th { padding-top: 16px; text-transform: none; letter-spacing: 0; font: 500 14px var(--sk-font-display); color: var(--sk-ink); }
 .roster__department th > * + * { margin-left: 10px; color: var(--sk-ink3); font: 12.5px var(--sk-font-ui); }
-.roster__department th .num { float: right; font-family: var(--sk-font-mono); }
+.roster__table .roster__department td { padding-top: 16px; vertical-align: bottom; }
+.roster__table tfoot tr > * { border-bottom: 0; border-top: 1px solid var(--sk-line); }
+.roster__post { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* two lines at most, the whole in its title */
 .roster__flag { display: block; color: var(--sk-warn); font-size: 12px; }
 .roster__team { color: var(--sk-accent); }
 .roster__file { display: block; font-size: 13px; }
@@ -173,7 +175,7 @@
 .library-avatars { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); gap: 10px; }
 .library-avatar { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); min-width: 0; position: relative; }
 .library-avatar__image { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 50%; background: var(--sk-sunk); border: 1px solid var(--sk-line); }
-.library-avatar__name { max-width: 100%; font: 500 12.5px/1.25 var(--sk-font-mono); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-avatar__name { max-width: 100%; font-size: 12.5px; font-weight: 500; line-height: 1.25; text-align: center; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .library-avatar__moved { position: absolute; top: 8px; right: 8px; color: var(--sk-warn); }
 .library-avatar > .btn, .library-avatar > button, .library-avatar__pulled { margin-top: auto; height: 28px; }
 .library-avatar__pulled { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ok); font-size: 12.5px; font-weight: 600; }
@@ -425,7 +427,8 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .connector-row, .mcp-head { grid-template-columns: minmax(0, 1fr) 150px 110px 120px 110px 36px; }
 .mcp-head { padding-block: 6px; color: var(--sk-ink2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; background: var(--sk-sunk); }
 .mcp-head:first-child { border-top: 0; }
-.connector-row .skills-row__main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.connector-row .skills-row__main { flex-flow: row wrap; align-items: center; gap: 4px 8px; }
+.connector-row .agent-skill-name { align-self: center; }
 .mcp-vars { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .mcp-vars .pill { font: 11.5px var(--sk-font-mono); }
 .mcp-catalogue { display: grid; gap: 12px; }
@@ -468,13 +471,20 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-head > .persona__face { flex: none; }
 .page[data-compact] .agent-head { gap: 8px; }
 .page[data-compact] .agent-head > .persona__face { width: 28px; height: 28px; font-size: 12px; }
+.agent-tabs { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.agent-tabs__more { display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 30px; padding: 0 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.agent-tabs__more:hover, .agent-tabs__more[aria-pressed="true"] { background: var(--sk-raised); color: var(--sk-ink); }
+.agent-tabs__more[aria-pressed="true"] { font-weight: 600; }
+.agent-what__line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mcp-idle { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; }
 
 /* A phone: an agent is a card, its name and its line, then its cost; the places it holds are read on its page. */
 @media (max-width: 640px) {
   .roster__table thead, .roster__table td:not(:first-child, .num) { display: none; }
-  .roster__table, .roster__table tbody { display: block; }
+  .roster__table, .roster__table tbody, .roster__table tfoot { display: block; }
   .roster__table tr { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
   .roster__table td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
   .roster__table td.num { flex: none; }
+  .roster__table tfoot tr > * { border: 0; }
   .roster__department th { flex: 1; padding: 4px 0; border: 0; white-space: normal; }
 }

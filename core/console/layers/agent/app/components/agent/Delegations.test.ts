@@ -23,7 +23,7 @@ const base = { counts: { given: 0, received: 0 }, at };
 test("the delegations given say to which agent each went, the received ones for whom, each leading to its current session; the heads say the counts", async () => {
   const { find } = await mount(Delegations, { ...base, given: page([delegation({})]), received: page([]), counts: { given: 1, received: 0 } });
   const given = find("[data-test=delegations-given]")!;
-  assert.match(given.textContent!, /Données · 1[\s\S]*relecture[\s\S]*satie[\s\S]*ravel-7/);
+  assert.match(given.textContent!, /Confiées · 1[\s\S]*relecture[\s\S]*satie[\s\S]*ravel-7/);
   assert.equal(given.querySelector("a[href^='/observability/']")!.getAttribute("href"), "/observability/sessions/id-0002");
   assert.match(find("[data-test=delegations-received]")!.textContent!, /Reçues · 0[\s\S]*Aucun agent ne lui a délégué/);
 });
@@ -35,7 +35,7 @@ test("each list has its pager, which emits the page and the size asked with its 
   });
   const given = find("[data-test=delegations-given]")!;
   const received = find("[data-test=delegations-received]")!;
-  assert.match(given.textContent!, /Données · 312/);
+  assert.match(given.textContent!, /Confiées · 312/);
   assert.match(given.querySelector("[data-test=range]")!.textContent!, /51.100 sur 312/);
   assert.match(received.querySelector("[data-test=range]")!.textContent!, /1.25 sur 60/);
   (Array.from(given.querySelectorAll(".pager__nav button")).find((b) => b.getAttribute("aria-label") === "Page 3") as HTMLButtonElement).click();
@@ -49,7 +49,7 @@ test("each list has its pager, which emits the page and the size asked with its 
 test("while a list is read three lines stand in place, its head and count already there; an empty count waits for nothing", async () => {
   const { find, findAll } = await mount(Delegations, { ...base, given: null, received: null, counts: { given: 7, received: 0 } });
   const given = find("[data-test=delegations-given]")!;
-  assert.match(given.textContent!, /Données · 7/);
+  assert.match(given.textContent!, /Confiées · 7/);
   assert.equal(given.querySelectorAll(".agent-skeleton__line").length, 3);
   assert.equal(find("[data-test=delegations-received]")!.querySelector(".agent-skeleton__line"), null);
   assert.equal(findAll("[data-test=delegations-unreadable]").length, 0);
@@ -84,7 +84,7 @@ test("with a partner picked a chip names it, never by its id, and its × lets it
   const chip = find("[data-test=delegations-filter]")!;
   assert.match(chip.textContent!, /Farrenc/);
   assert.doesNotMatch(chip.textContent!, /f1/);
-  assert.match(find("[data-test=delegations-given]")!.textContent!, /Données à Farrenc · 4/);
+  assert.match(find("[data-test=delegations-given]")!.textContent!, /Confiées à Farrenc · 4/);
   assert.match(find("[data-test=delegations-received]")!.textContent!, /Reçues de Farrenc · 3/);
   (find("[data-test=delegations-clear]") as HTMLButtonElement).click();
   assert.equal(emitted.clear?.length, 1);

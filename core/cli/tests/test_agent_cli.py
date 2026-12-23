@@ -256,7 +256,7 @@ def test_agent_show_says_the_posts_it_holds(world, monkeypatch):
         '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = "satie"\n[[states]]\nid = "todo"\n',
     )
     out = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
-    assert out[6] == "post Handler des cartes « Travail »  on Dév (board:dev)"
+    assert out[6] == "post handler « Travail »  on Dév (board:dev)"
 
 
 def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monkeypatch):

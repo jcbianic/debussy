@@ -18,7 +18,7 @@ const PAGE = {
   command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], unreadable: "",
 };
 const props = { name: "github", now: Date.parse("2026-11-26T10:14:00Z") };
-const serve = (p: unknown) => { gateway.on("GET /api/connectors/github", () => p); gateway.on("GET /api/connectors", () => ({ entries: [(p as typeof PAGE).entry], seen: [], to_fix: 0, unreadable: "", tally: [], using: 0, absent: 0 })); gateway.on("GET /api/agents", () => ({ agents: [{ id: "r", name: "Ravel", shown: "Ravel", declared_by: ["instance"], mcp: ["github"], mcp_mode: "strict", department: "", face: "" }, { id: "k", name: "Kodaly", shown: "Kodaly", declared_by: ["instance"], mcp: ["linear"], mcp_mode: "strict", department: "", face: "" }], organisation: [] })); };
+const serve = (p: unknown) => { gateway.on("GET /api/connectors/github", () => p); gateway.on("GET /api/connectors", () => ({ entries: [(p as typeof PAGE).entry], seen: [], to_fix: 0, unreadable: "", tally: [], using: 0, absent: 0 })); gateway.on("GET /api/agents", () => ({ agents: [{ id: "r", name: "Ravel", shown: "Ravel", declared_by: ["instance"], mcp: ["github"], mcp_mode: "strict", department: "", face: "" }, { id: "k", name: "Kodaly", shown: "Kodaly", declared_by: ["instance"], mcp: ["linear"], mcp_mode: "strict", department: "", face: "" }], places: [] })); };
 
 test("it asks for the server and draws its head: state, agents, calls, last run", async () => {
   serve(PAGE);
@@ -40,7 +40,7 @@ test("the definition shows the command, the arguments and the variables by name,
   assert.match(def.textContent!, /npx[\s\S]*-y[\s\S]*server-github/);
   assert.match(def.textContent!, /GITHUB_TOKEN absente/);
   assert.match(def.textContent!, /GITHUB_ORG/);
-  assert.match(def.textContent!, /se modifie à la main ou par l'Instance Steward/);
+  assert.match(def.textContent!, /Demandez-en un à l'Instance Steward\.\s*mcp\.toml/);
   assert.equal(def.querySelectorAll("input, textarea, button:not([aria-expanded])").length, 0);
   assert.equal(findAll("[data-test=connector-definition] [data-absent]").length, 1);
 });
@@ -69,7 +69,7 @@ test("a server that no mcp.toml defines is a notice and the agents that name it"
 
 test("an unknown name is introuvable, not a failure", async () => {
   gateway.on("GET /api/connectors/github", () => { throw gateway.failure(404, "Aucun serveur", "NO_SERVER"); });
-  gateway.on("GET /api/agents", () => ({ agents: [], organisation: [] }));
+  gateway.on("GET /api/agents", () => ({ agents: [], places: [] }));
   const { find } = await mount(Region, props);
   await settle();
   assert.ok(find("[data-test=connector-missing]"));

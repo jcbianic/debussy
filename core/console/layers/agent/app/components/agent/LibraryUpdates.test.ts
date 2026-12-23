@@ -66,3 +66,10 @@ test("a persona changed in its source says from which to which version; replace 
   (find("[data-test=persona-keep]") as HTMLButtonElement).click();
   assert.deepEqual([emitted.replacePersona, emitted.keepPersona], [[["farrenc"]], [["farrenc"]]]);
 });
+
+test("with everything up to date the page says so and offers to check, which reads the sources again", async () => {
+  const { find, emitted } = await mount(LibraryUpdates, { skills: [], avatars: [], personas: [], agents });
+  assert.match(find("[data-test=updates-none]")!.textContent!, /Tout est à jour\./);
+  (find("[data-test=updates-check]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.check, [[]]);
+});
