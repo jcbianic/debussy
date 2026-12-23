@@ -25,6 +25,43 @@ export function cardCaptureSteps(keys: readonly CardCaptureKey[]): CardCaptureSt
   });
 }
 
+/** The values looked at, by axis. An axis it does not name keeps the reference's value: `{}` is the reference. */
+export type CardConfigChoice = Readonly<Record<string, readonly string[]>>;
+export type CardConfigAxis = { axis: string; values: { value: string; count: number; on: boolean }[] };
+/** `axes` holds those with two values or more, the only ones that filter; `absent` the first capture of each screen with none kept; `reference` says the choice is the reference's. */
+export type CardConfigSplit = { axes: CardConfigAxis[]; kept: CardCaptureStep[]; aside: CardCaptureStep[]; absent: CardCaptureStep[]; reference: boolean };
+
+const axesOf = (config: string): Record<string, string> => Object.fromEntries(config.split(",").filter(Boolean).map((c) => c.split("=")));
+export function cardConfigSplit(steps: readonly CardCaptureStep[], choice: CardConfigChoice): CardConfigSplit {
+  const said = steps.map((s) => axesOf(s.proof.config));
+  let reference = true;
+  const axes = [...new Set(said.flatMap((c) => Object.keys(c)))].flatMap((axis) => {
+    const values = [...new Set(said.flatMap((c) => c[axis] ?? []))];
+    if (values.length < 2) return [];
+    const of = values.filter((v) => said.some((c, i) => steps[i]!.proof.reference && c[axis] === v));
+    const usual = of.length ? of : values;
+    const wanted = values.filter((v) => choice[axis]?.includes(v));
+    const on = wanted.length ? wanted : usual;
+    reference &&= on.length === usual.length && on.every((v) => usual.includes(v));
+    return [{ axis, values: values.map((value) => ({ value, count: said.filter((c) => c[axis] === value).length, on: on.includes(value) })) }];
+  });
+  const keeps = (c: Record<string, string>) => axes.every((a) => a.values.every((v) => v.on || c[a.axis] !== v.value));
+  const kept = steps.filter((_, i) => keeps(said[i]!));
+  const aside = steps.filter((_, i) => !keeps(said[i]!));
+  const absent = aside.filter((s, i) => aside.findIndex((o) => o.key === s.key) === i && !kept.some((o) => o.key === s.key));
+  return { axes, kept, aside, absent, reference };
+}
+
+const choiceOf = (axes: readonly CardConfigAxis[]): Record<string, string[]> => Object.fromEntries(axes.map((a) => [a.axis, a.values.filter((v) => v.on).map((v) => v.value)]));
+/** A value added or removed; the last one of its axis stays. */
+export function cardConfigToggled(axes: readonly CardConfigAxis[], axis: string, value: string): CardConfigChoice {
+  const choice = choiceOf(axes);
+  const on = choice[axis] ?? [];
+  const next = on.includes(value) ? on.filter((v) => v !== value) : [...on, value];
+  return next.length ? { ...choice, [axis]: next } : choice;
+}
+export const cardConfigAll = (axes: readonly CardConfigAxis[]): CardConfigChoice => Object.fromEntries(axes.map((a) => [a.axis, a.values.map((v) => v.value)]));
+
 /** `mark` is the latest mark that waits, else the proof's own, as the brick says it (the console does not redo « the last one counts »). */
 export type CardStepState = { mark?: CardMark | null; pending: boolean; note: boolean };
 export function cardStepState(proof: Pick<CardProof, "mark">, waiting: readonly CardFeedbackItem[]): CardStepState {
@@ -32,7 +69,8 @@ export function cardStepState(proof: Pick<CardProof, "mark">, waiting: readonly 
   return { mark: waits?.mark ?? proof.mark ?? undefined, pending: !!waits, note: waiting.some((i) => !i.mark) };
 }
 
-export type CardStepRow = { pos: number; key: string; keyLabel: string; where: string; state: CardStepState };
+/** `pos` is its place in the walk, `n` its screen's number in the demo; `aside`, a capture the choice sets aside, in the walk while it is open. */
+export type CardStepRow = { pos: number; n: number; key: string; keyLabel: string; where: string; config: string; aside: boolean; state: CardStepState };
 export const cardStepSaid = (s: CardStepState, { t }: Tongue) => [s.mark === "conform" ? t("card.captures.markConform") : s.mark === "adjust" ? t("card.captures.markAdjust") : t("card.captures.noMark"), s.pending ? t("card.captures.waitingSend") : "", s.note ? t("card.captures.noteWaiting") : ""].filter(Boolean).join(", ");
 
 export type CardCaptureKeyRow = { n: number; key: string; label: string; pos: number; configs: number; appraised: number; states: CardStepState[] };
@@ -44,7 +82,7 @@ export function cardCaptureKeyRows(rows: readonly CardStepRow[]): CardCaptureKey
       last.configs++;
       last.states.push(r.state);
       if (r.state.mark) last.appraised++;
-    } else keys.push({ n: keys.length + 1, key: r.key, label: r.keyLabel, pos: r.pos, configs: 1, appraised: r.state.mark ? 1 : 0, states: [r.state] });
+    } else keys.push({ n: r.n, key: r.key, label: r.keyLabel, pos: r.pos, configs: 1, appraised: r.state.mark ? 1 : 0, states: [r.state] });
   }
   return keys;
 }
@@ -86,14 +124,6 @@ export const cardConfigText = (config: string, { t }: Tongue) => config ? config
 const CONFIG_ICONS: Record<string, string> = { desktop: "i-lucide-monitor", bureau: "i-lucide-monitor", mobile: "i-lucide-smartphone", light: "i-lucide-sun", clair: "i-lucide-sun", dark: "i-lucide-moon", sombre: "i-lucide-moon" };
 export function cardConfigIcons(config: string): ({ icon: string } | { text: string })[] {
   return config ? config.split(",").map((c) => c.split("=")[1] ?? c).map((v) => { const icon = CONFIG_ICONS[v.toLowerCase()]; return icon ? { icon } : { text: v }; }) : [];
-}
-
-/** The one `current` stays shown, in the last visible place when it falls past the limit. */
-export function cardConfigsShown<T>(proofs: readonly T[], current: T | undefined, limit: number): { shown: T[]; rest: T[] } {
-  if (proofs.length <= limit) return { shown: [...proofs], rest: [] };
-  const at = current === undefined ? -1 : proofs.indexOf(current);
-  const shown = at >= limit ? [...proofs.slice(0, limit - 1), proofs[at]!] : proofs.slice(0, limit);
-  return { shown, rest: proofs.filter((p) => !shown.includes(p)) };
 }
 
 export const cardShotPath = (card: number, s: { type: string; version: number; key: string; config: string }) =>

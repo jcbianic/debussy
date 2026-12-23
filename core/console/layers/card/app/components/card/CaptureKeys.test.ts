@@ -5,7 +5,7 @@ import CaptureKeys from "./CaptureKeys.vue";
 import { cardCaptureKeyRows } from "../../utils/cardCaptures.ts";
 
 const rowsOf = (n: number) => cardCaptureKeyRows(Array.from({ length: n * 2 }, (_, i) => ({
-  pos: i, key: `k${Math.floor(i / 2)}`, keyLabel: `Clé ${Math.floor(i / 2) + 1}`, where: "x",
+  pos: i, n: Math.floor(i / 2) + 1, config: "", aside: false, key: `k${Math.floor(i / 2)}`, keyLabel: `Clé ${Math.floor(i / 2) + 1}`, where: "x",
   state: { mark: i === 0 ? ("conform" as const) : i === 1 ? ("adjust" as const) : undefined, pending: i === 1, note: false },
 })));
 const props = (n: number) => ({ keys: rowsOf(n), current: "k1" });

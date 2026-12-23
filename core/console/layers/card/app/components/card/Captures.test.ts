@@ -4,13 +4,16 @@ import { inLanguage } from "../../../../../test/i18n.ts";
 import { mount } from "../../../../../test/mount.ts";
 import { CAPTURES, CAPTURES_AT_COMMITS, CAPTURES_CLIPS } from "../../../test/fixtures.ts";
 import type { CardShelf } from "../../utils/cards.ts";
+import { cardCaptureKeys, cardCaptureSteps, cardConfigAll, cardConfigSplit } from "../../utils/cardCaptures.ts";
 import Captures from "./Captures.vue";
 
 const props = { shelf: CAPTURES, card: 16 };
+/** The viewer with every config in the walk; a test of the choice itself mounts without one, as the card's page does. */
+const large = (p: { shelf: CardShelf } & Record<string, unknown>) => mount(Captures, { choice: cardConfigAll(cardConfigSplit(cardCaptureSteps(cardCaptureKeys(p.shelf.versions.flatMap((v) => v.proofs))), {}).axes), ...p });
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
 
 test("the first key is open with what to expect, its configs, its two sides under their refs, and what is paired", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await large(props);
   assert.match(find("[data-test=card-expect]")!.textContent!, /À attendre : La colonne Activité tient sans déborder\./);
   assert.equal(find("[data-test=card-id-name]")!.textContent!.replace(/\s+/g, " ").trim(), "1. Le board");
   assert.deepEqual(findAll(".card-config").map((c) => c.getAttribute("aria-label")), ["mobile · dark (référence) : sans avis", "desktop · light : sans avis"]);
@@ -21,7 +24,7 @@ test("the first key is open with what to expect, its configs, its two sides unde
 });
 
 test("a key, a config and the arrows change what is shown; a missing side says so", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await large(props);
   click(findAll(".card-config")[1]!);
   await Promise.resolve();
   assert.equal(find("[data-test=card-shot-before]")!.getAttribute("data-missing"), "true");
@@ -40,7 +43,7 @@ test("a key, a config and the arrows change what is shown; a missing side says s
 });
 
 test("the bar offers three modes and no superposition", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await large(props);
   assert.ok(button(findAll, "Superposition") === null);
   assert.ok(button(findAll, "Avant") === null);
   assert.ok(find(".card-overlay") === null);
@@ -49,7 +52,7 @@ test("the bar offers three modes and no superposition", async () => {
 });
 
 test("zoom steps in and out with the buttons and the keys, and goes back to 100 %", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   const level = () => find("[data-test=viewer-zoom-level]")!.textContent;
   assert.equal(level(), "100 %");
   click(find("[data-test=viewer-zoom-in]"));
@@ -73,7 +76,7 @@ const type = async (el: Element | null, value: string) => {
 const sendButton = (find: (s: string) => Element | null) => find("[data-test=review-finish]") as HTMLButtonElement;
 
 test("a config is marked 👍 or 👎 or commented, each put in the buffer in one click, one item each, and each one goes on to the next config", async () => {
-  const { find, emitted } = await mount(Captures, props);
+  const { find, emitted } = await large(props);
   assert.equal(sendButton(find).disabled, true);
   assert.equal(find("[data-test=card-buffer-add]"), null, "the text alone needs a text");
   assert.equal(find("[data-test=card-validate]"), null, "no switch any more");
@@ -100,7 +103,7 @@ test("a config is marked 👍 or 👎 or commented, each put in the buffer in on
 });
 
 test("the buttons sit on one row under the field, 👍 in success tone, 👎 in warning tone, the field above them; a text brings « Ajouter à la revue » (UX 44)", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await large(props);
   const acts = find("[data-test=card-acts]")!;
   assert.deepEqual([...acts.querySelectorAll("button")].map((b) => b.getAttribute("data-test")), ["card-mark-conform", "card-mark-adjust"]);
   await type(find("[data-test=card-note]"), "Trop sombre.");
@@ -115,7 +118,7 @@ test("the buttons sit on one row under the field, 👍 in success tone, 👎 in 
 });
 
 test("⌘↵ in the field puts the text alone in the buffer", async () => {
-  const { find, emitted } = await mount(Captures, props);
+  const { find, emitted } = await large(props);
   await type(find("[data-test=card-note]"), "Seul.");
   find("[data-test=card-note]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
   await Promise.resolve();
@@ -129,7 +132,7 @@ test("what waits in the buffer for the config shown is said under the field with
     { artifact: 22, type: "demo", version: 1, text: "Autre type." },
     { artifact: 23, type: "screens", version: 1, text: "", mark: "conform" as const },
   ];
-  const { find, findAll } = await mount(Captures, { ...props, pending: waiting });
+  const { find, findAll } = await large({ ...props, pending: waiting });
   const line = find("[data-test=card-waiting]")!;
   assert.match(line.textContent!, /En attente/);
   assert.match(line.textContent!, /à ajuster · Trop sombre\./);
@@ -137,7 +140,7 @@ test("what waits in the buffer for the config shown is said under the field with
   assert.equal(findAll(".card-config")[0]!.hasAttribute("data-pending"), true);
   assert.equal(findAll(".card-config")[1]!.hasAttribute("data-pending"), true, "the other config has its own waiting item");
   assert.equal(find("[data-test=card-seg-2]")!.hasAttribute("data-pending"), false);
-  const none = await mount(Captures, props);
+  const none = await large(props);
   assert.equal(none.find("[data-test=card-waiting]"), null);
   assert.equal(none.findAll(".card-config")[0]!.hasAttribute("data-pending"), false);
 });
@@ -153,7 +156,7 @@ test("what was sent is shown, not editable: the mark on the pill and a line, the
     { id: 2, text: "Le bandeau déborde.", mark: "adjust", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "", excerpt: "", nth: 1, zone: null },
     { id: 3, text: "Sans avis.", mark: null, at: "2026-11-09T10:30:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "", excerpt: "", nth: 1, zone: null },
   ];
-  const { find, findAll } = await mount(Captures, { ...props, shelf });
+  const { find, findAll } = await large({ ...props, shelf });
   assert.match(find("[data-test=card-marked]")!.textContent!, /Marquée à ajuster à ce commit/);
   assert.equal(find("[data-test=card-marked]")!.getAttribute("data-mark"), "adjust");
   assert.equal(find("[data-test=card-config-0]")!.getAttribute("data-mark"), "adjust");
@@ -168,14 +171,14 @@ test("what was sent is shown, not editable: the mark on the pill and a line, the
 });
 
 test("with no mark on the config, no « Marquée » line", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   assert.equal(find("[data-test=card-marked]"), null);
 });
 
 test("the bar counts the configs by what the review will say: the marks sent, those waiting replacing them, and how many wait", async () => {
   const shelf = structuredClone(CAPTURES);
   shelf.versions[0]!.proofs[0]!.mark = "conform";
-  const { find, set } = await mount(Captures, { ...props, shelf });
+  const { find, set } = await large({ ...props, shelf });
   assert.equal(find("[data-test=card-tally]")!.textContent!.replace(/\s+/g, " ").trim(), "1 conforme · 0 à ajuster · 2 sans avis");
   await set({ pending: [{ artifact: 22, type: "screens", version: 1, text: "", mark: "adjust" }, { artifact: 23, type: "screens", version: 1, text: "Mot." }] });
   assert.equal(find("[data-test=card-tally]")!.textContent!.replace(/\s+/g, " ").trim(), "0 conforme · 1 à ajuster · 2 sans avis · 2 en attente d'envoi", "a waiting mark replaces the sent one");
@@ -185,12 +188,12 @@ test("the bar counts the configs by what the review will say: the marks sent, th
 });
 
 test("the bar's `finish` slot holds the review's region, its button off while nothing waits (what it counts and sends is the region's, FeedbackRegion.test.ts)", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   assert.equal(sendButton(find).disabled, true);
 });
 
 test("with no capture deposited it says so", async () => {
-  const { find } = await mount(Captures, { ...props, shelf: { ...CAPTURES, versions: [] } });
+  const { find } = await large({ ...props, shelf: { ...CAPTURES, versions: [] } });
   assert.match(find("[data-test=card-captures]")!.textContent!, /Aucune capture n.est encore déposée/);
 });
 
@@ -201,7 +204,7 @@ test("the frame leaves the focus where it was on opening (the line of the frieze
   const before = document.createElement("button");
   document.body.append(before);
   before.focus();
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   assert.ok(document.activeElement === before, "the focus stays on the line clicked");
   assert.ok(document.activeElement !== find("[data-test=card-captures]"));
   before.remove();
@@ -213,12 +216,12 @@ test("the frame leaves the focus where it was on opening (the line of the frieze
 
 test("a commit declared with no date is said without one", async () => {
   const undated = { ...CAPTURES_AT_COMMITS, versions: CAPTURES_AT_COMMITS.versions.map((v) => ({ ...v, commit_at: "" })) };
-  const { findAll } = await mount(Captures, { ...props, shelf: undated });
+  const { findAll } = await large({ ...props, shelf: undated });
   assert.deepEqual(findAll("[aria-label=Version] button").map((b) => b.textContent!.replace(/\s+/g, " ").trim()), ["Version 2 · 9f8e7d6", "Version 1 · a1b2c3d"]);
 });
 
 test("the versions say their commit, short, and its date; the key and the config are kept from one version to the other", async () => {
-  const { find, findAll } = await mount(Captures, two);
+  const { find, findAll } = await large(two);
   const versions = () => findAll("[aria-label=Version] button");
   assert.deepEqual(versions().map((b) => b.textContent!.replace(/\s+/g, " ").trim()), ["Version 2 · 9f8e7d6 · 10/11 17:30", "Version 1 · a1b2c3d · 09/11 11:00"]);
   click(findAll(".card-config")[1]!);
@@ -234,7 +237,7 @@ test("the versions say their commit, short, and its date; the key and the config
 });
 
 test("between commits shows the same key and config of two versions, on the side chosen", async () => {
-  const { find, findAll } = await mount(Captures, two);
+  const { find, findAll } = await large(two);
   click(button(findAll, "Entre commits"));
   await Promise.resolve();
   assert.match(find("[data-test=card-band-before]")!.textContent!, /Version 1 · a1b2c3d/);
@@ -251,7 +254,7 @@ test("between commits shows the same key and config of two versions, on the side
 });
 
 test("between commits is offered only when there are two versions", async () => {
-  const { findAll } = await mount(Captures, props);
+  const { findAll } = await large(props);
   assert.ok(button(findAll, "Entre commits") === null);
 });
 
@@ -265,7 +268,7 @@ function madeBy(shelf: CardShelf, version: number, job: number): CardShelf {
 const origin = (find: (s: string) => Element | null, side: string) => find(`[data-test=card-band-${side}] [data-test=card-origin]`)?.textContent!.replace(/\s+/g, " ").trim();
 
 test("each side's band says the recipe, the job and the commit it was made by, the job a link to the queue", async () => {
-  const { find } = await mount(Captures, { ...props, shelf: madeBy(CAPTURES, 1, 412) });
+  const { find } = await large({ ...props, shelf: madeBy(CAPTURES, 1, 412) });
   for (const side of ["before", "after"]) {
     assert.equal(origin(find, side), "par la recette Parcours de démo, avant et après · job #412 · abcdef0");
     assert.equal(find(`[data-test=card-band-${side}] [data-test=artifact-recipe-job]`)!.getAttribute("href"), "/observability/queue?job=412");
@@ -273,7 +276,7 @@ test("each side's band says the recipe, the job and the commit it was made by, t
 });
 
 test("a side deposited by hand says so on its band, with no recipe", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   for (const side of ["before", "after"]) {
     assert.equal(origin(find, side), "déposée à la main");
     assert.equal(find(`[data-test=card-band-${side}] [data-test=artifact-recipe]`), null);
@@ -281,7 +284,7 @@ test("a side deposited by hand says so on its band, with no recipe", async () =>
 });
 
 test("between commits, each pane says the origin of its own version's capture", async () => {
-  const { find, findAll } = await mount(Captures, { ...props, shelf: madeBy(CAPTURES_AT_COMMITS, 2, 413) });
+  const { find, findAll } = await large({ ...props, shelf: madeBy(CAPTURES_AT_COMMITS, 2, 413) });
   click(button(findAll, "Entre commits"));
   await Promise.resolve();
   assert.equal(origin(find, "before"), "déposée à la main", "version 1 was deposited by hand");
@@ -289,7 +292,7 @@ test("between commits, each pane says the origin of its own version's capture", 
 });
 
 test("a missing side says it is missing, and no origin", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await large(props);
   click(findAll(".card-config")[1]!);
   await Promise.resolve();
   assert.match(find("[data-test=card-band-before]")!.textContent!, /manque/);
@@ -304,7 +307,7 @@ const pointer = (el: Element, type: string, init: Record<string, unknown>) => {
   el.dispatchEvent(e);
 };
 async function sweeping() {
-  const m = await mount(Captures, props);
+  const m = await large(props);
   click(button(m.findAll, "Balayage"));
   await Promise.resolve();
   const frame = m.find("[data-test=card-sweep-frame]")!;
@@ -329,7 +332,7 @@ test("the sweep puts both sides over each other in a frame that carries the curt
 });
 
 test("the short why shows only when the sweep was asked and replaced", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await large(props);
   click(findAll(".card-config")[1]!);
   await Promise.resolve();
   assert.ok(find("[data-test=card-sweep-why]") === null);
@@ -398,7 +401,7 @@ test("a range carries the curtain for the keyboard and its arrows do not change 
 
 
 test("in full screen the keys still step, « n / N » follows, the footer keeps the count and the send, and leaving keeps the key, the config and the mode", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await large(props);
   click(findAll(".card-config")[1]!);
   click(find("[data-test=viewer-full]"));
   await Promise.resolve();
@@ -422,7 +425,7 @@ test("in full screen the keys still step, « n / N » follows, the footer keeps 
 
 test("a file dropped on a config's note goes with its item in the buffer", async () => {
   const photo = new File(["x"], "photo.png", { type: "image/png" });
-  const { find, emitted } = await mount(Captures, props);
+  const { find, emitted } = await large(props);
   const e = new Event("drop", { bubbles: true, cancelable: true });
   Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
   find("[data-test=card-note]")!.closest("[data-test=composer]")!.dispatchEvent(e);
@@ -437,7 +440,7 @@ const where = (find: (s: string) => Element | null) => `${find("[data-test=card-
 const press = (find: (s: string) => Element | null, key: string) => find("[data-test=card-captures]")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
 
 test("the walk goes key by key, the reference config first, and ends on a step « Revue »", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await large(props);
   assert.match(where(find), /^config 1 sur 3 Le board\s*mobile · dark/);
   assert.equal(find("[data-test=card-progress-pos]")!.textContent, "config 1 sur 3");
   assert.equal(find(".card-progress__key"), null, "no label over the groups");
@@ -446,12 +449,12 @@ test("the walk goes key by key, the reference config first, and ends on a step �
 });
 
 test("the line under the buttons says that only 👍 and 👎 go on, and that a zone leaves you on the image", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   assert.equal(find("[data-test=card-then]")!.textContent, "👍 ou 👎 passe à la capture suivante. Une zone vous laisse sur l'image.");
 });
 
 test("a feedback on the last config arrives on « Tout vu », which lists the configs; « Revoir » and « Revenir » go back", async () => {
-  const { find, findAll, emitted } = await mount(Captures, props);
+  const { find, findAll, emitted } = await large(props);
   click(find("[data-test=card-seg-1]"));
   await Promise.resolve();
   click(find("[data-test=card-mark-conform]"));
@@ -474,7 +477,7 @@ test("a feedback on the last config arrives on « Tout vu », which lists the co
 });
 
 test("« Revenir » after a feedback goes back to the config it left; the line disappears with the next move", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   click(find("[data-test=card-mark-adjust]"));
   await Promise.resolve();
   assert.match(find("[data-test=card-just]")!.textContent!, /À ajuster : Le board · mobile · dark ajouté à la revue\./);
@@ -486,7 +489,7 @@ test("« Revenir » after a feedback goes back to the config it left; the line d
 
 test("« Tout vu » counts the pending marks, and leaves the send to the region in its `send` slot", async () => {
   const pending = [{ artifact: 22, type: "screens", version: 1, text: "", mark: "conform" as const }];
-  const { find } = await mount(Captures, { ...props, pending });
+  const { find } = await large({ ...props, pending });
   click(find("[data-test=card-seg-end]"));
   await Promise.resolve();
   assert.match(find("[data-test=card-seen-row-0]")!.textContent!, /conforme\s*En attente/);
@@ -494,7 +497,7 @@ test("« Tout vu » counts the pending marks, and leaves the send to the region 
 });
 
 test("← → walk the configs through the viewer's step, then « Tout vu », and stop there", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   press(find, "ArrowRight");
   press(find, "ArrowRight");
   await Promise.resolve();
@@ -515,7 +518,7 @@ test("← → walk the configs through the viewer's step, then « Tout vu », an
 });
 
 test("a key goes to its first config, a pill and a segment to theirs, ‹ back by one", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   click(find("[data-test=card-seg-2]"));
   await Promise.resolve();
   assert.match(where(find), /^config 3 sur 3 /);
@@ -534,7 +537,7 @@ test("the bar marks the configs: the sent ones full, the waiting ones hatched, t
   const shelf = structuredClone(CAPTURES);
   shelf.versions[0]!.proofs[0]!.mark = "conform";
   const pending = [{ artifact: 23, type: "screens", version: 1, text: "", mark: "adjust" as const }];
-  const { find } = await mount(Captures, { ...props, shelf, pending });
+  const { find } = await large({ ...props, shelf, pending });
   assert.equal(find("[data-test=card-seg-0]")!.getAttribute("data-mark"), "conform");
   assert.equal(find("[data-test=card-seg-0]")!.getAttribute("data-pending"), null);
   assert.equal(find("[data-test=card-seg-1]")!.getAttribute("data-mark"), "adjust");
@@ -543,7 +546,7 @@ test("the bar marks the configs: the sent ones full, the waiting ones hatched, t
 });
 
 test("⇧→ and ⇧← jump from key to key, on its reference config, through Tout vu at the end", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   const shift = (key: string) => find("[data-test=card-captures]")!.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey: true, bubbles: true }));
   const pos = () => find("[data-test=card-progress-pos]")!.textContent;
   assert.equal(pos(), "config 1 sur 3");
@@ -559,7 +562,7 @@ test("⇧→ and ⇧← jump from key to key, on its reference config, through T
 });
 
 test("above the image there is one identity line: the key and its configs, no key pills, no details", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await large(props);
   const id = find("[data-test=card-id]")!;
   assert.equal(findAll("[data-test=card-id]").length, 1);
   assert.equal(id.querySelector("[data-test=card-id-name]")!.getAttribute("title"), "1. Le board");
@@ -578,7 +581,7 @@ test("the reference config comes first and a config's pill keeps its mark and it
   second!.reference = true;
   second!.mark = "conform";
   const pending = [{ artifact: 23, type: "screens", version: 1, text: "", mark: "adjust" as const }];
-  const { find, findAll } = await mount(Captures, { ...props, shelf: swapped, pending });
+  const { find, findAll } = await large({ ...props, shelf: swapped, pending });
   assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-0", "the reference first, whatever its place");
   assert.match(findAll(".card-config")[0]!.getAttribute("aria-label")!, /^desktop · light \(référence\) : à ajuster, en attente d'envoi/);
   assert.equal(findAll(".card-config")[0]!.getAttribute("data-mark"), "adjust");
@@ -588,30 +591,28 @@ test("the reference config comes first and a config's pill keeps its mark and it
   assert.ok(findAll(".card-config")[0]!.querySelector("[data-icon=i-lucide-monitor]") !== null, "a config reads as icons");
 });
 
-test("+n opens the other configs, each with its state, and choosing one shows it", async () => {
+test("649:C6 +n lists only the configs set aside on this screen, each with its state, and opening one leaves the choice as it is", async () => {
   const shelf = structuredClone(CAPTURES);
   const board = shelf.versions[0]!.proofs.filter((p) => p.key === "board");
-  const more = Array.from({ length: 7 }, (_, i) => ({ ...board[1]!, config: `device=tablet,theme=t${i}`, reference: false, mark: i === 0 ? ("conform" as const) : null }));
-  shelf.versions[0]!.proofs.splice(2, 0, ...more);
+  shelf.versions[0]!.proofs.splice(2, 0, { ...board[1]!, config: "device=tablet,theme=dark", mark: "conform" as const });
   const { find, findAll } = await mount(Captures, { ...props, shelf });
   const bar = () => findAll("[data-test=card-id] .card-config:not([data-test=card-config-more-button])");
-  assert.equal(bar().length, 6);
-  const plus = find("[data-test=card-config-more-button]")!;
-  assert.equal(plus.textContent!.trim(), "+3");
+  assert.equal(bar().length, 1);
+  assert.equal(find("[data-test=card-config-more-button]")!.textContent!.trim(), "+2");
   find("[data-test=card-config-more] [data-popover]")!.dispatchEvent(new MouseEvent("mouseenter"));
   await new Promise((r) => setTimeout(r, 0));
   const rest = findAll("[data-test=card-config-rest]");
-  assert.equal(rest.length, 3);
-  assert.match(rest[0]!.textContent!, /tablet · t4.*sans avis/);
-  click(rest[2]!);
+  assert.match(rest[1]!.textContent!, /tablet · dark.*conforme/);
+  click(rest[1]!);
   await Promise.resolve();
-  assert.equal(find("[data-test=card-id] .card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-8", "the current takes the last visible place");
-  assert.equal(bar().length, 6);
-  assert.match(find("[data-test=card-config-more-button]")!.textContent!, /\+3/);
+  assert.equal(find("[data-test=card-aside]")!.textContent, "Écartée");
+  assert.equal(bar().length, 2, "the chosen one and the one open");
+  assert.equal(find("[data-test=card-config-more-button]")!.textContent!.trim(), "+1");
+  assert.match(find("[data-test=capture-choice]")!.getAttribute("aria-label")!, /mobile, dark ; 2 écartées/);
 });
 
 test("the expected folds on the line and a click unfolds it", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   const toggle = find("[data-test=card-expect-toggle]")!;
   assert.equal(toggle.getAttribute("aria-expanded"), "false");
   assert.equal(find("[data-test=card-expect-full]"), null);
@@ -632,7 +633,7 @@ const zoneButton = (find: (s: string) => Element | null) => find("[data-test=car
 const enter = (el: Element | null) => el!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 
 test("in sweep the Zone button is disabled and says why", async () => {
-  const { find, findAll } = await mount(Captures, props);
+  const { find, findAll } = await large(props);
   assert.equal(zoneButton(find).disabled, false);
   assert.equal(zoneButton(find).getAttribute("aria-pressed"), "false");
   click(button(findAll, "Balayage"));
@@ -643,7 +644,7 @@ test("in sweep the Zone button is disabled and says why", async () => {
 });
 
 test("in zone mode a drag on the after image then Enter buffers a zone on the after artifact and the config shown does not change", async () => {
-  const { find, findAll, emitted, set } = await mount(Captures, { ...props, shelf: sentZone(CAPTURES) });
+  const { find, findAll, emitted, set } = await large({ ...props, shelf: sentZone(CAPTURES) });
   click(zoneButton(find));
   await Promise.resolve();
   assert.equal(zoneButton(find).getAttribute("aria-pressed"), "true");
@@ -665,7 +666,7 @@ test("in zone mode a drag on the after image then Enter buffers a zone on the af
 });
 
 test("a click on the before image lays a point on the before artifact", async () => {
-  const { find, emitted } = await mount(Captures, props);
+  const { find, emitted } = await large(props);
   click(zoneButton(find));
   await Promise.resolve();
   const layer = boxed(stageOf(find, "before"));
@@ -680,7 +681,7 @@ test("a click on the before image lays a point on the before artifact", async ()
 });
 
 test("an empty note is not added and the field says to write first", async () => {
-  const { find, emitted } = await mount(Captures, props);
+  const { find, emitted } = await large(props);
   click(zoneButton(find));
   await Promise.resolve();
   drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
@@ -692,7 +693,7 @@ test("an empty note is not added and the field says to write first", async () =>
 });
 
 test("Escape drops a new zone", async () => {
-  const { find, emitted } = await mount(Captures, props);
+  const { find, emitted } = await large(props);
   click(zoneButton(find));
   await Promise.resolve();
   drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
@@ -706,7 +707,7 @@ test("Escape drops a new zone", async () => {
 
 test("👍 after zones buffers the mark and leaves the zones", async () => {
   const zones = [{ artifact: 22, type: "screens", version: 1, text: "Zone une", zone: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } }];
-  const { find, findAll, emitted } = await mount(Captures, { ...props, pending: zones });
+  const { find, findAll, emitted } = await large({ ...props, pending: zones });
   click(find("[data-test=card-mark-conform]"));
   await Promise.resolve();
   assert.deepEqual(emitted.buffer![0]![0], { artifact: 22, type: "screens", version: 1, quote: "Le board · mobile · dark", text: "", mark: "conform" });
@@ -718,7 +719,7 @@ test("👍 after zones buffers the mark and leaves the zones", async () => {
 });
 
 test("a text alone no longer moves on", async () => {
-  const { find } = await mount(Captures, props);
+  const { find } = await large(props);
   await type(find("[data-test=card-note]"), "Seul.");
   click(find("[data-test=card-buffer-add]"));
   await Promise.resolve();
@@ -729,7 +730,7 @@ test("a text alone no longer moves on", async () => {
 
 test("a pending zone is drawn dashed and a sent one neutral, each with its number, the sent ones first", async () => {
   const zones = [{ artifact: 22, type: "screens", version: 1, text: "Dans le tampon", zone: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }];
-  const { find, findAll } = await mount(Captures, { ...props, pending: zones, shelf: sentZone(CAPTURES) });
+  const { find, findAll } = await large({ ...props, pending: zones, shelf: sentZone(CAPTURES) });
   const drawn = findAll("[data-test=card-shot-after] [data-test=zone]");
   assert.deepEqual(drawn.map((z) => [z.getAttribute("data-state"), z.querySelector(".zone__n")!.textContent]), [["sent", "1"], ["pending", "2"]]);
   assert.equal(findAll("[data-test=card-shot-before] [data-test=zone]").length, 0);
@@ -739,7 +740,7 @@ test("a pending zone is drawn dashed and a sent one neutral, each with its numbe
 
 test("a click on a pending zone reopens its note; Enter amends it by its place in the buffer", async () => {
   const pending = [{ artifact: 20, type: "demo", version: 1, text: "ailleurs" }, { artifact: 22, type: "screens", version: 1, text: "Avant", zone: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }];
-  const { find, emitted } = await mount(Captures, { ...props, pending });
+  const { find, emitted } = await large({ ...props, pending });
   click(find("[data-test=card-shot-after] [data-test=zone]"));
   await Promise.resolve();
   const note = find("[data-test=zone-note]") as HTMLTextAreaElement;
@@ -753,13 +754,13 @@ test("a click on a pending zone reopens its note; Enter amends it by its place i
 
 test("the list's pencil and bin reach the buffer by its index", async () => {
   const pending = [{ artifact: 20, type: "demo", version: 1, text: "ailleurs" }, { artifact: 22, type: "screens", version: 1, text: "Z", zone: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }];
-  const { find, emitted } = await mount(Captures, { ...props, pending });
+  const { find, emitted } = await large({ ...props, pending });
   click(find("[data-test=zone-discard]"));
   assert.deepEqual(emitted.discard, [[1]]);
 });
 
 test("leaving a capture puts a written draft in the buffer and drops an empty one", async () => {
-  const { find, emitted } = await mount(Captures, props);
+  const { find, emitted } = await large(props);
   click(zoneButton(find));
   await Promise.resolve();
   drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
@@ -778,7 +779,7 @@ test("leaving a capture puts a written draft in the buffer and drops an empty on
 });
 
 test("leaving zone mode with a written draft buffers it", async () => {
-  const { find, emitted } = await mount(Captures, props);
+  const { find, emitted } = await large(props);
   click(zoneButton(find));
   await Promise.resolve();
   drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
@@ -791,7 +792,7 @@ test("leaving zone mode with a written draft buffers it", async () => {
 });
 
 test("the mode is a model: bound, it follows the page; a side with no image takes no zone", async () => {
-  const { find, emitted, set } = await mount(Captures, { ...props, zoning: true });
+  const { find, emitted, set } = await large({ ...props, zoning: true });
   assert.equal(zoneButton(find).getAttribute("aria-pressed"), "true");
   click(zoneButton(find));
   assert.deepEqual(emitted["update:zoning"], [[false]]);
@@ -803,7 +804,7 @@ test("the mode is a model: bound, it follows the page; a side with no image take
 });
 
 test("between commits each pane carries the zones of its own artifact", async () => {
-  const { find, findAll, emitted } = await mount(Captures, { ...props, shelf: CAPTURES_AT_COMMITS });
+  const { find, findAll, emitted } = await large({ ...props, shelf: CAPTURES_AT_COMMITS });
   click(button(findAll, "Entre commits"));
   await Promise.resolve();
   click(zoneButton(find));
@@ -827,7 +828,7 @@ function sentZone(shelf: CardShelf): CardShelf {
 
 test("a click on a thumbnail goes to its capture, side by side, zoomed on it, and buffers nothing", async () => {
   const pending = [{ artifact: 23, type: "screens", version: 1, quote: "Le board · desktop · light", side: "after", text: "Ici.", zone: { x: 0.4, y: 0.4, w: 0.2, h: 0.2 } }];
-  const { find, findAll, emitted } = await mount(Captures, { ...props, pending });
+  const { find, findAll, emitted } = await large({ ...props, pending });
   click(button(findAll, "Balayage"));
   for (let i = 0; i < 3; i++) { click(find("[data-test=card-progress-next]")); await Promise.resolve(); }
   click(find("[data-test=card-seen-zone] [data-test=zone-thumb]"));
@@ -845,7 +846,7 @@ test("a click on a thumbnail goes to its capture, side by side, zoomed on it, an
 
 test("a thumbnail in the list of a capture zooms on its zone without leaving the capture", async () => {
   const pending = [{ artifact: 22, type: "screens", version: 1, quote: "q", side: "after", text: "Ici.", zone: { x: 0.5, y: 0.5, w: 0.4, h: 0.2 } }];
-  const { find } = await mount(Captures, { ...props, pending });
+  const { find } = await large({ ...props, pending });
   click(find("[data-test=zone-row] [data-test=zone-thumb]"));
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-0");
@@ -855,7 +856,7 @@ test("a thumbnail in the list of a capture zooms on its zone without leaving the
 test("309:C2 opens the walk at the step its address names", async () => {
   const hash = location.hash;
   location.hash = "#shot=1:board:device%3Ddesktop%2Ctheme%3Dlight";
-  const { find, unmount } = await mount(Captures, props);
+  const { find, unmount } = await large(props);
   location.hash = hash;
   assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-1");
   unmount();
@@ -864,7 +865,7 @@ test("309:C2 opens the walk at the step its address names", async () => {
 test("309:C2 an address that names the second version opens that one, on its key", async () => {
   const hash = location.hash;
   location.hash = "#shot=1:card:";
-  const { find, unmount } = await mount(Captures, { ...props, shelf: CAPTURES_AT_COMMITS });
+  const { find, unmount } = await large({ ...props, shelf: CAPTURES_AT_COMMITS });
   location.hash = hash;
   assert.match(find("[data-test=card-expect]")!.textContent!, /Le bandeau|La page/);
   assert.match(find("[data-test=card-captures]")!.textContent!, /Version 1/);
@@ -872,7 +873,7 @@ test("309:C2 an address that names the second version opens that one, on its key
 });
 
 test("507:C1 clips: two videos side by side and no image", async () => {
-  const { find, findAll } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  const { find, findAll } = await large({ shelf: CAPTURES_CLIPS, card: 16 });
   assert.equal(findAll("[data-test=card-shots] video").length, 2);
   assert.equal(findAll("[data-test=card-shots] img").length, 0);
   assert.equal(find("[data-test=card-shot-before] video")!.getAttribute("src"), "/api/cards/16/artifacts/21");
@@ -880,7 +881,7 @@ test("507:C1 clips: two videos side by side and no image", async () => {
 });
 
 test("507:C3 clips: the curtain and the zone are unavailable and say why, with no zone layer over a video", async () => {
-  const { find, findAll } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  const { find, findAll } = await large({ shelf: CAPTURES_CLIPS, card: 16 });
   const sweep = button(findAll, "Balayage") as HTMLButtonElement;
   assert.equal(sweep.disabled, true);
   assert.match(sweep.title, /vidéo/);
@@ -894,14 +895,14 @@ test("507:C3 clips: the curtain and the zone are unavailable and say why, with n
 test("507:C6 a GIF keeps the image: the curtain and the zone stay offered", async () => {
   const gif = structuredClone(CAPTURES) as CardShelf;
   for (const p of gif.versions[0]!.proofs) for (const s of [p.before, p.after]) if (s) s.name = "a.gif";
-  const { find, findAll } = await mount(Captures, { shelf: gif, card: 16 });
+  const { find, findAll } = await large({ shelf: gif, card: 16 });
   assert.equal(findAll("[data-test=card-shots] video").length, 0);
   assert.equal((find("[data-test=card-zone]") as HTMLButtonElement).disabled, false);
   assert.equal(find("[data-test=card-clip-why]"), null);
 });
 
 test("507:C3 clips: a mark waits and goes on to the next config, and « Tout vu » is reached", async () => {
-  const { find, emitted } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  const { find, emitted } = await large({ shelf: CAPTURES_CLIPS, card: 16 });
   click(find("[data-test=card-mark-conform]"));
   await Promise.resolve();
   assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-1");
@@ -933,7 +934,7 @@ const clipsAtCommits = () => {
 };
 
 test("507:C2 clips: one bar for both sides, no native controls, and its button plays them together", async () => {
-  const { find, findAll } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  const { find, findAll } = await large({ shelf: CAPTURES_CLIPS, card: 16 });
   assert.equal(findAll("[data-test=card-clip-bar]").length, 1);
   assert.equal(findAll("[data-test=card-shots] video[controls]").length, 0);
   assert.match(find("[data-test=card-clip-bar]")!.textContent!, /Lecture liée des deux côtés/);
@@ -944,18 +945,18 @@ test("507:C2 clips: one bar for both sides, no native controls, and its button p
 });
 
 test("507:C2 clips: the bar is there between commits too, and not on images", async () => {
-  const { find, findAll } = await mount(Captures, { shelf: clipsAtCommits(), card: 16 });
+  const { find, findAll } = await large({ shelf: clipsAtCommits(), card: 16 });
   click(button(findAll, "Entre commits"));
   await Promise.resolve();
   assert.equal(findAll("[data-test=card-shots] video").length, 2);
   assert.equal(findAll("[data-test=card-clip-bar]").length, 1);
-  const images = await mount(Captures, { shelf: CAPTURES, card: 16 });
+  const images = await large({ shelf: CAPTURES, card: 16 });
   assert.equal(images.find("[data-test=card-clip-bar]"), null);
   assert.ok(find("[data-test=card-note]"));
 });
 
 test("507:C3 clips: the note starts from the instant shown, and a seed alone is no text", async () => {
-  const { find, findAll, emitted } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  const { find, findAll, emitted } = await large({ shelf: CAPTURES_CLIPS, card: 16 });
   const videos = findAll("[data-test=card-shots] video");
   playable(videos, [20, 10]);
   (videos[0] as HTMLVideoElement).currentTime = 12;
@@ -969,7 +970,7 @@ test("507:C3 clips: the note starts from the instant shown, and a seed alone is 
 });
 
 test("507:C3 clips: writing pauses the playback", async () => {
-  const { find, findAll } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  const { find, findAll } = await large({ shelf: CAPTURES_CLIPS, card: 16 });
   const log = playable(findAll("[data-test=card-shots] video"), [20, 10]);
   click(find("[data-test=card-clip-toggle]"));
   await Promise.resolve();
@@ -980,9 +981,9 @@ test("507:C3 clips: writing pauses the playback", async () => {
 
 test("542:C2 the Zone button draws a key only when the console gives one and Zone can be used", async () => {
   const kbds = (m: { find: (s: string) => Element | null }) => m.find("[data-test=card-zone] kbd")?.textContent ?? null;
-  const bare = await mount(Captures, props);
+  const bare = await large(props);
   assert.equal(kbds(bare), null, "mounted as on the card's tab today: no key");
-  const keyed = await mount(Captures, { ...props, zoneKbds: ["X"] });
+  const keyed = await large({ ...props, zoneKbds: ["X"] });
   assert.equal(kbds(keyed), "X");
   click(button(keyed.findAll, "Balayage"));
   await Promise.resolve();
@@ -990,7 +991,7 @@ test("542:C2 the Zone button draws a key only when the console gives one and Zon
 });
 
 test("542 zoneable follows the sweep", async () => {
-  const m = await mount(Captures, props);
+  const m = await large(props);
   assert.deepEqual(m.emitted.zoneable, [[true]]);
   click(button(m.findAll, "Balayage"));
   await Promise.resolve();
@@ -1011,4 +1012,72 @@ test("on a card that is over the captures are read: no mark, no field, no zone, 
   const { find } = await mount(Captures, { ...judged(true), closed: true });
   for (const t of ["card-acts", "card-note", "card-zone", "card-tally", "review-finish"]) assert.equal(find(`[data-test=${t}]`), null, t);
   assert.ok(find("[data-test=card-progress-next]"), "one still walks them");
+});
+
+test("649:C2 a value checked changes together the position, the segments and the count", async () => {
+  const { find, findAll } = await mount(Captures, props);
+  const tally = () => find("[data-test=card-tally]")!.textContent!.replace(/\s+/g, " ");
+  assert.equal(find("[data-test=card-progress-pos]")!.textContent, "config 1 sur 2");
+  assert.equal(find("[data-test=viewer-count]")!.textContent, "capture 1 sur 2");
+  assert.equal(findAll("[data-test=card-progress] .card-seg").length, 3);
+  assert.match(tally(), /2 sans avis/);
+  click(find("[data-test=capture-choice-device-desktop]"));
+  await Promise.resolve();
+  click(find("[data-test=capture-choice-theme-light]"));
+  await Promise.resolve();
+  assert.equal(find("[data-test=card-progress-pos]")!.textContent, "config 1 sur 3");
+  assert.equal(find("[data-test=viewer-count]")!.textContent, "capture 1 sur 2");
+  assert.equal(findAll("[data-test=card-progress] .card-seg").length, 4);
+  assert.match(tally(), /3 sans avis/);
+});
+
+test("649:C5 a mark and a zone on a config set aside are counted on the button, named at the end of the walk, and sent with the rest", async () => {
+  const pending = [
+    { artifact: 23, type: "screens", version: 1, text: "", mark: "adjust" as const },
+    { artifact: 23, type: "screens", version: 1, quote: "Le board · desktop · light", side: "after" as const, text: "Ici.", zone: { x: 0.4, y: 0.4, w: 0.2, h: 0.2 } },
+  ];
+  const { find, findAll } = await mount(Captures, { ...props, pending });
+  assert.match(find("[data-test=capture-choice]")!.textContent!, /1 écartée, 1 avec avis/);
+  assert.match(find("[data-test=card-tally]")!.textContent!, /1 en attente d'envoi/);
+  click(find("[data-test=card-seg-end]"));
+  await Promise.resolve();
+  const seen = () => find("[data-test=card-seen]")!.textContent!.replace(/\s+/g, " ");
+  assert.match(seen(), /Choix vu · 2 configs/);
+  assert.match(seen(), /Le board · desktop · light, écartée : partira avec la revue\./);
+  assert.match(seen(), /zone en attente/);
+  assert.equal(findAll("[data-test=card-seen-zone]").length, 1);
+  click(find("[data-test=card-seen-noted-review]"));
+  await Promise.resolve();
+  assert.equal(find("[data-test=card-aside]")!.textContent, "Écartée");
+  assert.equal(find("[data-test=card-progress-pos]")!.textContent, "config – sur 2");
+});
+
+test("649:C6 an address of a config set aside opens it, marked, without changing the choice; → goes on to the next chosen one", async () => {
+  const hash = location.hash;
+  location.hash = "#shot=1:board:device%3Ddesktop%2Ctheme%3Dlight";
+  const { find, findAll, unmount } = await mount(Captures, props);
+  location.hash = hash;
+  assert.equal(find("[data-test=card-aside]")!.textContent, "Écartée");
+  assert.equal(find("[data-test=viewer-count]")!.textContent, "capture 1 sur 2");
+  assert.match(find("[data-test=capture-choice]")!.textContent!, /1 écartée/);
+  assert.equal(findAll("[data-test=card-progress] .card-seg").length, 3, "it has no segment");
+  press(find, "ArrowRight");
+  await Promise.resolve();
+  assert.match(find("[data-test=card-expect]")!.textContent!, /Le bandeau de verdict/);
+  assert.equal(find("[data-test=card-aside]"), null);
+  assert.equal(find("[data-test=card-progress-pos]")!.textContent, "config 2 sur 2");
+  unmount();
+});
+
+test("649 « Revenir » reopens the config left, even one set aside", async () => {
+  const hash = location.hash;
+  location.hash = "#shot=1:board:device%3Ddesktop%2Ctheme%3Dlight";
+  const { find, unmount } = await mount(Captures, props);
+  location.hash = hash;
+  click(find("[data-test=card-mark-conform]"));
+  await Promise.resolve();
+  click(find("[data-test=card-back]"));
+  await Promise.resolve();
+  assert.equal(find("[data-test=card-aside]")!.textContent, "Écartée");
+  unmount();
 });

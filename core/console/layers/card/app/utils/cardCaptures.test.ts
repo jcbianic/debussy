@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardShotPath, cardShotAt, cardCaptureOffer, cardClipNote } from "./cardCaptures.ts";
+import { cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigSplit, cardConfigToggled, cardConfigAll, cardSweepAt, cardConfigText, cardShotPath, cardShotAt, cardCaptureOffer, cardClipNote } from "./cardCaptures.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -51,7 +51,7 @@ test("a config's state is said in words for a label", () => {
   assert.equal(cardStepSaid({ pending: false, note: true }, tongue), "sans avis, commentaire en attente");
 });
 
-const walkRow = (pos: number, key: string, keyLabel: string, mark?: "conform" | "adjust", pending = false) => ({ pos, key, keyLabel, where: "x", state: { mark, pending, note: false } });
+const walkRow = (pos: number, key: string, keyLabel: string, mark?: "conform" | "adjust", pending = false) => ({ pos, n: "abc".indexOf(key) + 1, key, keyLabel, where: "x", config: "", aside: false, state: { mark, pending, note: false } });
 
 const walk = [walkRow(0, "a", "Connexion", "conform"), walkRow(1, "a", "Connexion", undefined, true), walkRow(2, "b", "Éléphant"), walkRow(3, "c", "Carte", "adjust")];
 
@@ -59,6 +59,10 @@ test("the key rows count each key's appraised configs and start at its reference
   const rows = cardCaptureKeyRows(walk);
   assert.deepEqual(rows.map((r) => [r.n, r.key, r.label, r.pos, r.configs, r.appraised]), [[1, "a", "Connexion", 0, 2, 1], [2, "b", "Éléphant", 2, 1, 0], [3, "c", "Carte", 3, 1, 1]]);
   assert.deepEqual(rows[0]!.states.map((s) => [s.mark, s.pending]), [["conform", false], [undefined, true]]);
+});
+
+test("649 a screen keeps its number in the demo when the screens before it are not in the walk", () => {
+  assert.deepEqual(cardCaptureKeyRows(walk.slice(2)).map((r) => r.n), [2, 3]);
 });
 
 test("the key filter ignores accents and case and matches a number's start", () => {
@@ -90,18 +94,6 @@ test("known config values read as icons, any other as text", () => {
   assert.deepEqual(cardConfigIcons(""), [], "no axis: nothing to draw, the caller says it");
 });
 
-test("past six configs the rest goes behind +n and the current one stays shown", () => {
-  const ps = Array.from({ length: 9 }, (_, i) => ({ config: `c=${i}` }));
-  assert.deepEqual(cardConfigsShown(ps.slice(0, 6), ps[0]!, 6), { shown: ps.slice(0, 6), rest: [] });
-  const first = cardConfigsShown(ps, ps[1]!, 6);
-  assert.deepEqual(first.shown, ps.slice(0, 6));
-  assert.deepEqual(first.rest, ps.slice(6));
-  const far = cardConfigsShown(ps, ps[8]!, 6);
-  assert.deepEqual(far.shown, [...ps.slice(0, 5), ps[8]!], "the current takes the last visible place");
-  assert.deepEqual(far.rest, ps.slice(5, 8));
-  assert.deepEqual(cardConfigsShown(ps, ps[5]!, 6).shown, ps.slice(0, 6), "the sixth is already in");
-});
-
 test("309:C2 a step of the walk has an address that names its version, key and config, and reads back", () => {
   const shot = { type: "screens", version: 2, key: "la carte", config: "device=mobile,theme=dark", label: "" };
   const path = cardShotPath(7, shot);
@@ -131,4 +123,52 @@ test("a clip's note follows the instant shown while it is empty or only the last
   assert.equal(cardClipNote("à 0:12 : le fond saute", "à 0:12 : ", "à 0:30 : "), "à 0:12 : le fond saute");
   assert.equal(cardClipNote("mon texte", "", "à 0:05 : "), "mon texte");
   assert.equal(cardClipNote("à 0:30 : ", "à 0:30 : ", ""), "");
+});
+
+const shotsOf = (...of: [string, string, boolean?][]) => cardCaptureSteps(cardCaptureKeys(of.map(([key, config, reference]) => stepProof(key, config, !!reference))));
+const named = (l: readonly { key: { key: string }; proof: { config: string } }[]) => l.map((s) => `${s.key.key}:${s.proof.config}`);
+const DL = "device=desktop,theme=light", DD = "device=desktop,theme=dark", ML = "device=mobile,theme=light";
+
+test("649:C1 the reference alone is looked at by default, and the other configs are set aside", () => {
+  const split = cardConfigSplit(shotsOf(["a", DL, true], ["a", DD], ["a", ML], ["b", DL, true]), {});
+  assert.deepEqual(named(split.kept), [`a:${DL}`, `b:${DL}`]);
+  assert.deepEqual(named(split.aside), [`a:${DD}`, `a:${ML}`]);
+  assert.equal(split.reference, true);
+  assert.deepEqual(split.axes, [
+    { axis: "device", values: [{ value: "desktop", count: 3, on: true }, { value: "mobile", count: 1, on: false }] },
+    { axis: "theme", values: [{ value: "light", count: 3, on: true }, { value: "dark", count: 1, on: false }] },
+  ]);
+});
+
+test("649:C2 a value is added or removed, the last one of an axis stays", () => {
+  const steps = shotsOf(["a", DL, true], ["a", DD], ["a", ML]);
+  const { axes } = cardConfigSplit(steps, {});
+  assert.deepEqual(cardConfigToggled(axes, "theme", "light"), { device: ["desktop"], theme: ["light"] });
+  const both = cardConfigToggled(axes, "theme", "dark");
+  assert.deepEqual(named(cardConfigSplit(steps, both).kept), [`a:${DL}`, `a:${DD}`]);
+  assert.equal(cardConfigSplit(steps, both).reference, false);
+});
+
+test("649:C3 « Tout montrer » keeps every capture, and no choice is the reference again", () => {
+  const steps = shotsOf(["a", DL, true], ["a", DD], ["a", ML]);
+  const all = cardConfigSplit(steps, cardConfigAll(cardConfigSplit(steps, {}).axes));
+  assert.equal(all.kept.length, 3);
+  assert.equal(all.aside.length, 0);
+  assert.equal(cardConfigSplit(steps, {}).kept.length, 1);
+});
+
+test("649:C4 an axis with one value is neither offered nor filtering; an axis a capture does not say never sets it aside", () => {
+  const split = cardConfigSplit(shotsOf(["a", "device=desktop,theme=light", true], ["a", "device=mobile,theme=light"], ["b", ""]), { theme: ["dark"] });
+  assert.deepEqual(split.axes.map((a) => a.axis), ["device"]);
+  assert.deepEqual(named(split.kept), ["a:device=desktop,theme=light", "b:"]);
+});
+
+test("649 a version with no reference sets nothing aside, and a choice the version has no value of falls back to the reference", () => {
+  assert.equal(cardConfigSplit(shotsOf(["a", DL], ["a", DD]), {}).aside.length, 0);
+  assert.deepEqual(named(cardConfigSplit(shotsOf(["a", DL, true], ["a", DD]), { theme: ["sepia"] }).kept), [`a:${DL}`]);
+});
+
+test("649:C7 a screen with no capture in the choice is named once, by its first capture", () => {
+  const split = cardConfigSplit(shotsOf(["a", DL, true], ["menu", ML], ["menu", DD]), {});
+  assert.deepEqual(named(split.absent), [`menu:${ML}`]);
 });

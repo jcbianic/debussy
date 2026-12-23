@@ -161,6 +161,24 @@ test("a captures type's tab draws its captures, not its files, and feedback on o
   assert.match(find("[data-test=card-captures]")!.textContent!, /En attente/);
 });
 
+test("649:C3 the choice of configs lasts through the tabs of the card, and another card starts from the reference", async () => {
+  const shown = (id: number) => { const d = detail({ groups: [{ label: "", types: [CAPTURES] }] }); return { ...d, card: { ...d.card, id } }; };
+  gateway.on("GET /api/cards/1", shown(1));
+  gateway.on("GET /api/cards/2", shown(2));
+  const { find, set } = await mount(Dashboard, props({ tab: "screens", detail: shown(1) }));
+  const label = () => find("[data-test=capture-choice]")!.getAttribute("aria-label");
+  assert.match(label()!, /mobile, dark ; 1 écartée/);
+  (find("[data-test=capture-choice-all]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.match(label()!, /0 écartées?/);
+  await set({ tab: "journal" });
+  assert.equal(find("[data-test=capture-choice]"), null);
+  await set({ tab: "screens" });
+  assert.match(label()!, /0 écartées?/);
+  await set({ detail: shown(2) });
+  assert.match(label()!, /1 écartée/);
+});
+
 test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {
   const withPr = detail({ groups: [...detail().groups, { label: "Livraison", types: [PR] }] });
   const { find, emitted, set } = await mount(Dashboard, props({ detail: withPr, tab: "pr", links: { 14: { id: 14, kind: "pull", state: "open", title: "" } } }));

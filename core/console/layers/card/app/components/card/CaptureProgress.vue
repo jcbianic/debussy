@@ -1,22 +1,25 @@
 <script setup lang="ts">
-// Docked at the foot of the viewer (`--sk-docked`, opaque). `pos` equal to `rows.length` is « Tout vu », where the send button goes. Presenter: asks to go to a step (`go`) and to send (`send`).
+// Docked at the foot of the viewer (`--sk-docked`, opaque). `pos` equal to `rows.length` is « Tout vu » (« Choix vu » when the choice sets `aside` some); a row set aside has no place and no segment., where the send button goes. Presenter: asks to go to a step (`go`) and to send (`send`).
 import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const tongue = useTongue();
-const props = defineProps<{ rows: readonly CardStepRow[]; pos: number; closed?: boolean }>();
+const props = defineProps<{ rows: readonly CardStepRow[]; pos: number; tally: { conform: number; adjust: number; none: number; pending: number }; aside: number; closed?: boolean }>();
 const emit = defineEmits<{ go: [pos: number] }>();
 const seen = computed(() => props.pos >= props.rows.length);
-const single = computed(() => props.rows.length === 1 && !seen.value);   // one capture has no way to go: its foot is what ends the review, alone
+const single = computed(() => props.rows.length === 1 && !seen.value && !props.aside);   // one capture has no way to go: its foot is what ends the review, alone
 const here = computed(() => props.rows[props.pos]);
-const groups = computed(() => props.rows.reduce<{ key: string; rows: CardStepRow[] }[]>((all, r) => {
+const counted = computed(() => props.rows.filter((r) => !r.aside));
+const place = computed(() => (seen.value ? "✓" : here.value?.aside ? "–" : counted.value.indexOf(here.value!) + 1));
+const endWord = computed(() => (props.aside ? t("card.captures.chosenSeen") : t("card.captures.seen")));
+const endWhy = computed(() => (props.aside ? t("card.captures.chosenSeenWhy") : t("card.captures.seenWhy")));
+const groups = computed(() => counted.value.reduce<{ key: string; rows: CardStepRow[] }[]>((all, r) => {
   const last = all[all.length - 1];
   if (last?.key === r.key) last.rows.push(r);
   else all.push({ key: r.key, rows: [r] });
   return all;
 }, []));
-const keys = computed(() => cardCaptureKeyRows(props.rows));
-const tally = computed(() => cardStepsTally(props.rows.map((r) => r.state)));
-const said = (r: CardStepRow) => `${r.pos + 1}. ${r.keyLabel} · ${r.where} — ${cardStepSaid(r.state, tongue.value)}`;
+const keys = computed(() => cardCaptureKeyRows(counted.value));
+const said = (r: CardStepRow) => `${counted.value.indexOf(r) + 1}. ${r.keyLabel} · ${r.where} — ${cardStepSaid(r.state, tongue.value)}`;
 
 const listing = ref(false);
 const track = ref<HTMLElement | null>(null);
@@ -42,8 +45,8 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
   <nav class="card-progress" data-foot-bar :aria-label="t('card.captures.progress')" data-test="card-progress">
     <span v-if="!single" class="card-progress__nav">
       <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" :aria-label="t('card.captures.previous')" :disabled="pos <= 0" data-test="card-progress-prev" @click="emit('go', pos - 1)" />
-      <span class="card-progress__pos num" data-test="card-progress-pos">{{ seen ? "✓" : t("card.captures.configAt", { at: pos + 1, of: rows.length }) }}</span>
-      <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-right" :aria-label="pos === rows.length - 1 ? t('card.captures.seen') : t('card.captures.nextConfig')" :disabled="seen" data-test="card-progress-next" @click="emit('go', pos + 1)" />
+      <span class="card-progress__pos num" data-test="card-progress-pos">{{ seen ? "✓" : t("card.captures.configAt", { at: place, of: counted.length }) }}</span>
+      <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-right" :aria-label="pos === rows.length - 1 ? endWord : t('card.captures.nextConfig')" :disabled="seen" data-test="card-progress-next" @click="emit('go', pos + 1)" />
       <UPopover v-model:open="listing" :content="{ side: 'top', align: 'start', sideOffset: 8 }">
         <UButton ref="listButton" size="xs" color="neutral" variant="ghost" icon="i-lucide-list" :aria-label="t('card.captures.keysList')" :aria-expanded="listing" aria-haspopup="dialog" :title="t('card.captures.keysList')" data-test="card-progress-list" />
         <template #content>
@@ -52,8 +55,8 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
       </UPopover>
     </span>
     <span v-if="!single" class="card-progress__where" data-test="card-progress-where">
-      <template v-if="seen"><b>{{ t("card.captures.seen") }}</b><small>{{ t("card.captures.seenBefore") }}</small></template>
-      <template v-else><b>{{ here?.keyLabel }}</b><small>{{ here?.where }}</small></template>
+      <template v-if="seen"><b>{{ endWord }}</b><small>{{ t("card.captures.seenBefore") }}</small></template>
+      <template v-else><b>{{ here?.keyLabel }}</b><small>{{ here?.aside ? t("card.captures.asideWhere", { where: here.where }) : here?.where }}</small></template>
     </span>
     <span v-if="!single" ref="track" class="card-progress__track" @scroll.passive="fade">
       <ol class="card-progress__steps">
@@ -64,7 +67,7 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
           />
         </li>
         <li class="card-progress__group card-progress__group--end">
-          <button type="button" class="card-seg card-seg--end" :aria-current="seen ? 'step' : 'false'" :aria-label="t('card.captures.seenWhy')" :title="t('card.captures.seenWhy')" data-test="card-seg-end" @click="emit('go', rows.length)"><UIcon name="i-lucide-check" class="icon-s" /></button>
+          <button type="button" class="card-seg card-seg--end" :aria-current="seen ? 'step' : 'false'" :aria-label="endWhy" :title="endWhy" data-test="card-seg-end" @click="emit('go', rows.length)"><UIcon name="i-lucide-check" class="icon-s" /></button>
         </li>
       </ol>
     </span>
