@@ -46,6 +46,22 @@ test("560:C1 the region draws the band read under card-<n>, and a click sends th
   unmount();
 });
 
+test("the band says the diff was not read when a source of it is missing, and only then (UX 33)", async () => {
+  serve();
+  const source = { repository: "app", missing: "head", missing_from: "default", pull: 464, pull_url: "u", pulls: [] };
+  gateway.on("GET /api/cards/1/diff", { card: 1, branch: "", files: [], sources: [source] });
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  assert.ok(find("[data-test=card-decision-unread]"));
+  unmount();
+  nuxt.data.clear();
+  gateway.on("GET /api/cards/1/diff", { card: 1, branch: "x", files: [], sources: [{ ...source, missing: "" }] });
+  const read = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  assert.equal(!!read.find("[data-test=card-decision-unread]"), false);
+  read.unmount();
+});
+
 test("596:V1 the band is drawn while the column is still being read", async () => {
   serve();
   gateway.on("GET /api/cards/board/self", () => new Promise(() => {}));   // the column never answers

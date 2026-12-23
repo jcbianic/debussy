@@ -49,6 +49,7 @@
 .card-tab__ask[data-missing] { color: var(--sk-human); }
 
 .card-split { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+.card-course-fold { display: none; }
 .card-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* The bar of the artifacts: the head of the content, the pieces then the tools. On the card's page (`.card-main`) it is drawn in focus and out of it; on the artifact's page, in the header, in focus only. It does not stick: the walkthrough's bar (card-walk.css) keeps its place under the header. « Revue » and « Déplier » (`__end`) are the focus's. */
 .card-artifact-bar { display: none; }
@@ -215,6 +216,10 @@
 @media (max-width: 900px) {
   .card-split { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .card-course { position: static; max-height: 40dvh; }
+  /* On the talk the course is folded behind its button, so that the thread and its composer hold the screen. */
+  .card-dash[data-talk] .card-course-fold { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; }
+  .card-split[data-talk]:not([data-course]) > .card-course { display: none; }
+  .card-dash[data-talk] > .card-foot { position: static; }   /* it would lie over the composer */
 }
 
 /* A filled panel (`data-fill`, every tab) is one panel the page does not scroll (the window's height less the bar): the talk, and what the stage shows (`data-talk` keeps what is the thread's alone). The header and the brief keep their height, the panel takes what is left and its one body alone scrolls (the thread, or the stage's files), the foot at its bottom; the course, in its column, scrolls by itself, and so do the tree and an empty panel. */
@@ -245,10 +250,12 @@
     .card-split[data-fill]:not([data-talk]) .card-panel .card-changes__side { top: 0; max-height: calc(100dvh - var(--sk-dock-compact) - 32px); }
   }
   @media (max-width: 900px) {
-    .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); }
-    .card-split[data-fill]:not([data-talk]) .card-main > .card-panel { flex: none; overflow-y: visible; }
+    .card-split[data-fill] .card-main > .card-panel { flex: none; overflow-y: visible; }
     .page[data-fit][data-fit="card"] { height: auto; grid-template-rows: none; padding-bottom: 12px; }
-    .card-dash > .card-split[data-fill]:not([data-talk]) { flex: none; align-items: start; grid-template-rows: none; }
+    .card-dash > .card-split[data-fill] { flex: none; align-items: start; grid-template-rows: none; }
+    /* The thread has a height of its own and scrolls by itself, its foot sticks to the bottom of the window: what the card awaits comes after it, out of its way. */
+    .card-split[data-talk] .card-panel .chat__scroll:not(.card-join .chat__scroll), .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .chat__scroll:not(.card-join .chat__scroll) { height: max(20rem, calc(100dvh - 400px)); }
+    .card-split[data-talk] .card-panel__head, .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav { top: var(--sk-dock-compact); }
     .card-split[data-fill]:not([data-talk]) .card-panel { overflow-y: visible; }
     .card-split[data-fill]:not([data-talk]) .card-panel .journal { --sk-journal-top: var(--sk-dock-compact); }
   }

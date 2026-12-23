@@ -91,7 +91,7 @@ class Routine(Protocol):
 
 
 class Rules(Protocol):
-    """What is a board's own on its active definition (`Boards.rules`): its name, its posts, its routines, its recipes' labels."""
+    """What is a board's own on its active definition (`Boards.rules`): its name, its posts, its routines, its recipes' labels, and whether its cards move code forward (`codes`)."""
 
     @property
     def name(self) -> str: ...
@@ -103,6 +103,8 @@ class Rules(Protocol):
     def routines(self) -> Sequence[Routine]: ...
     @property
     def recipes(self) -> Mapping[str, str]: ...
+    @property
+    def codes(self) -> bool: ...
 
 
 class Source(Protocol):

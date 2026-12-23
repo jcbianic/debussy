@@ -133,7 +133,8 @@ class Posts:
 class Rules:
     """What is a board's own, its active definition read once (`Boards.rules`): its `name` and `icon`, what the posts of the cycle of its
     cards give (`cards`), and its `routines`, the cards it opens by itself (ADR 0041); `steward`: whether
-    it has a Board Steward to tell (`steward = false`: none)."""
+    it has a Board Steward to tell (`steward = false`: none); `codes`: whether its cards move code forward, since its file names a repository or
+    a clone was designated for it (a board of design or of writing says neither, and reads the Product only by default)."""
 
     name: str
     icon: str
@@ -141,9 +142,12 @@ class Rules:
     routines: list[RoutineView] = field(default_factory=list)
     steward: bool = True
     recipes: dict[str, str] = field(default_factory=dict)
+    codes: bool = False
 
     @classmethod
-    def of(cls, board: str, x: definition.Definition, archive: Archive | None = None, own: Callable[[], str] = lambda: "") -> Rules:
+    def of(
+        cls, board: str, x: definition.Definition, archive: Archive | None = None, own: Callable[[], str] = lambda: "", cloned: bool = False
+    ) -> Rules:
         """`archive`: the instance's, for its cards' final states; `own`: the instance's own board, for its handlers' briefs."""
         return cls(
             name=x.name,
@@ -152,6 +156,7 @@ class Rules:
             routines=[routine_view(y) for y in x.routines],
             steward=x.steward is not None,
             recipes={r.id: r.label for r in x.recipes},
+            codes=bool(x.repositories) or cloned,
         )
 
 

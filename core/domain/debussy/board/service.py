@@ -1812,7 +1812,9 @@ class Boards:
         on its facts. A board whose file its Board Steward still writes is not there yet, and says so; refused when its definition
         no longer reads."""
         id, x = self._active(board)
-        return Rules.of(id, x, self._archive(), self.own)
+        with self._lock:
+            cloned = not x.repositories and bool(self._store.clone(id))
+        return Rules.of(id, x, self._archive(), self.own, cloned)
 
     def cycles(self, board: str) -> Cycles:
         """The board's cycles, its active definition read once from the ledger alone, as `rules` reads it: what `build.py` hands Card

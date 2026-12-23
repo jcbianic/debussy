@@ -295,8 +295,13 @@ export function cardVersionState(shelf: { awaited: boolean; versions: readonly {
 /** The domain names a card's mission's owner by its title. */
 export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });
 
-/** A missing head is not one: the card has no branch yet. */
-export const cardDiffWarned = (sources: readonly CardDiffSource[]) => sources.filter((s) => s.missing === "base" || s.missing === "clone").length;
+/** The pull request a source is read on, or the one its branch has; undefined: none. */
+export const cardDiffPull = (s: Pick<CardDiffSource, "pulls" | "pull" | "pull_url">) => {
+  const read = s.pulls.find((p) => p.read);
+  return read ? { number: read.number, url: read.url } : s.pull ? { number: s.pull, url: s.pull_url } : undefined;
+};
+/** The sources whose diff exists but does not read: no base, no clone, or a head that was declared or has a pull request. A card that has not pushed its branch yet has no diff: it is not one. */
+export const cardDiffUnread = (sources: readonly CardDiffSource[]) => sources.filter((s) => s.missing === "base" || s.missing === "clone" || (s.missing === "head" && (s.missing_from !== "default" || !!cardDiffPull(s))));
 
 export const cardPullWord = (state: string, t: Tongue["t"]) => (state === "open" ? t("card.changes.pullState.open") : state === "merged" ? t("card.changes.pullState.merged") : state === "closed" ? t("card.changes.pullState.closed") : "");
 

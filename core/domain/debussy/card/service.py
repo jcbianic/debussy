@@ -1925,6 +1925,7 @@ class Cards:
             sessions=shown,
             handler=handler,
             type=t,
+            codes=(board is not None and board.codes) or bool(j.declared(journal)) or any(is_pull(a.deposit.url) for a in held.values()),
             outcome=cycles.cards.outcome(c.state) if cycles else "",
             stray=cycle_rules is not None and not cycle_rules.on_path(facts),
             retypes=cycle_rules.retypes(facts) if cycle_rules else [],

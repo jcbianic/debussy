@@ -176,6 +176,28 @@ test("a link type's tab draws its links and a button that asks the page to read 
   assert.equal(find("[data-test=card-links-refresh]"), null);
 });
 
+test("on the talk the course folds behind « Parcours », shut at first and again once a tab is opened (UX 32)", async () => {
+  const { find, set } = await mount(Dashboard, props({ tab: "echange" }));
+  const fold = find("[data-test=card-course-fold]") as HTMLButtonElement;
+  assert.equal(fold.textContent!.trim(), "Parcours");
+  assert.equal(fold.getAttribute("aria-expanded"), "false");
+  assert.equal(find("[data-test=card-course]")!.id, fold.getAttribute("aria-controls"));
+  assert.equal(find(".card-split")!.hasAttribute("data-course"), false);
+  fold.click();
+  await nextTick();
+  assert.equal(fold.getAttribute("aria-expanded"), "true");
+  assert.ok(find(".card-split")!.hasAttribute("data-course"));
+  await set({ tab: "journal" });
+  await nextTick();
+  assert.equal(find(".card-split")!.hasAttribute("data-course"), false);
+});
+
+test("a card that touches no code has no Diff among its tools (UX 50)", async () => {
+  const { find } = await mount(Dashboard, props({ tab: "demo", detail: detail({ codes: false }) }));
+  assert.equal(!!find("[data-test=card-tab-diff]"), false);
+  assert.ok(find("[data-test=card-tab-journal]"));
+});
+
 test("the diff tab is a titled panel that holds the diff slot, the dashboard knowing nothing of the diff", async () => {
   const { find } = await mount(Dashboard, props({ tab: "diff" }), { diff: () => h("p", { "data-test": "slotted" }, "la région") });
   assert.match(find("[data-test=card-panel]")!.textContent!, /Diff/);

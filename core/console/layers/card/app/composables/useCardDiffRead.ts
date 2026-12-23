@@ -1,4 +1,5 @@
 // The one key (`card-diff-<n>`, `-<artifact>` on a pull request chosen) for the two regions that draw it (ADR 0104 D3): one request answers both. Read in the browser only (a diff asks `git`) and never on a timer.
+// A card that touches no code (`codes`, said by the brick) has no diff: `git` is not asked.
 // The read says what the card was when it was made (`at`), which is how a region knows the card moved since: it reads under `card-<n>`, the key the page reads, so it costs no request more.
 import type { CardDiff } from "../utils/cards";
 
@@ -9,11 +10,12 @@ export function useCardDiffRead(card: () => string, pull: () => number = () => 0
   const { data: detail, ready, refresh: reread } = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card], fresh: true });
   /** What the card is now, as far as the Diff is concerned: a run that ended, a cost that came in, a journal that grew move it; a validation of a walkthrough's step (a line `walk`) does not, it changes nothing of the branch. */
   const moved = computed(() => (detail.value ? JSON.stringify([detail.value.activity.word, detail.value.activity.active, detail.value.activity.cost_usd, detail.value.journal.filter((l) => l.kind !== "walk").length]) : ""));
-  const { data, error, status, refresh } = useRead(() => cardDiffKey(card(), pull()), async () => { await ready; const at = moved.value; return { diff: await api.diff(card(), pull()), at }; }, { server: false });
+  const codeless = computed(() => detail.value?.codes === false);
+  const { data, error, status, refresh } = useRead(() => cardDiffKey(card(), pull()), async () => { await ready; const at = moved.value; return { diff: codeless.value ? null : await api.diff(card(), pull()), at }; }, { server: false });
   const diff = computed<CardDiff | null>(() => data.value?.diff ?? null);
   const stale = computed(() => !!data.value?.at && !!moved.value && data.value.at !== moved.value);
   // The server never reads (`server: false`) and draws « not read »; the browser starts the read before it hydrates the tab, so `pending` must not be shown until it has mounted, or it hydrates onto « Reading the diff… » (#1251).
   const mounted = ref(false);
   onMounted(() => { mounted.value = true; });
-  return { diff, error, busy: computed(() => mounted.value && status.value === "pending"), refresh, reread, detail, moved, stale };
+  return { diff, error, busy: computed(() => mounted.value && status.value === "pending"), refresh, reread, detail, codeless, moved, stale };
 }

@@ -23,6 +23,16 @@ test("it shows the number of files of the diff", async () => {
   unmount();
 });
 
+test("a diff that does not read counts nothing: a dash, never a zero (UX 33)", async () => {
+  serve([{ ...SOURCE, missing: "head", missing_from: "default", pull: 464, pull_url: "https://github.com/acme/app/pull/464" }]);
+  gateway.on("GET /api/cards/42/diff", { card: 42, branch: "", files: [], sources: [{ ...SOURCE, missing: "head", missing_from: "default", pull: 464, pull_url: "u" }] });
+  const { find, unmount } = await mount(DiffTallyRegion, { card: "42" });
+  await settle();
+  assert.equal(find("[data-test=card-diff-tally]")!.textContent!.trim(), "—");
+  assert.equal(!!find("[data-test=card-diff-seen-all]"), false);
+  unmount();
+});
+
 test("it warns with the number of repositories that have no base, and nothing at none", async () => {
   serve([{ ...SOURCE, missing: "base" }, { ...SOURCE, missing: "clone" }]);
   const { find, unmount } = await mount(DiffTallyRegion, { card: "42" });

@@ -72,6 +72,16 @@ test("a missing head is a plain notice, not a warning", async () => {
   assert.match(notice.textContent!, /normal tant que la branche n'est pas poussée/);
 });
 
+test("a missing head that has a pull request is a warning that says why, never « not pushed yet » (UX 33)", async () => {
+  const source = { ...SOURCE, missing: "head" as const, missing_from: "default" as const, looked: ["refs/heads/card-42"], files: 0, pull: 464, pull_url: "https://github.com/acme/app/pull/464", pull_state: "merged" };
+  const { find } = await mount(ChangeRepo, { source });
+  const notice = find("[data-test=card-repo-notice]")!;
+  assert.equal(notice.getAttribute("data-tone"), "warn");
+  assert.equal(notice.querySelector("[data-test=card-repo-head-pulled]")!.textContent, "La PR #464 existe, mais sa branche manque dans ce clone : supprimée après la fusion, ou clone pas à jour.");
+  assert.doesNotMatch(notice.textContent!, /normal tant que/);
+  assert.equal(!!find("[data-test=card-repo-counts]"), false, "zeros nobody read are not counts");
+});
+
 test("a card at an atelier that has not pushed reads « carte sans branche », not a missing head", async () => {
   const source = { ...SOURCE, copied: true, missing: "head" as const, missing_from: "default" as const, looked: ["origin/card-42"], files: 0 };
   const text = (await mount(ChangeRepo, { source })).find("[data-test=card-repo-notice]")!.textContent!;

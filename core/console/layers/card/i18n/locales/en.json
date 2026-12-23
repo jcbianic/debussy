@@ -468,7 +468,8 @@
       "diffWarn": "{n} repository without a base | {n} repositories without a base",
       "diffSeen": "All seen",
       "diffSeenAll": "all files seen",
-      "diffProgress": "{seen} file seen of {n} | {seen} files seen of {n}"
+      "diffProgress": "{seen} file seen of {n} | {seen} files seen of {n}",
+      "fold": "Course"
     },
     "frieze": {
       "awaitsDecision": "awaits your decision",
@@ -502,7 +503,8 @@
         "back": "Goes back to the handler with the note; the verdict is asked again after a new deposit.",
         "noteRequired": "Note required.",
         "noteOptional": "Note optional."
-      }
+      },
+      "diffUnread": "The diff was not read"
     },
     "changes": {
       "reading": "Reading the diff…",
@@ -583,7 +585,16 @@
         },
         "head": "Not in the clone yet: expected until the branch is pushed.",
         "clone": "Git does not answer in this clone: it is missing, or not a repository.",
-        "noBranch": "It has not pushed its branch yet: expected until something is pushed."
+        "noBranch": "It has not pushed its branch yet: expected until something is pushed.",
+        "headPulled": "PR #{n} exists, but its branch is missing from this clone: deleted after the merge, or the clone is out of date."
+      },
+      "codeless": "This card touches no code.",
+      "totalUnread": "— files",
+      "onPull": "Read the diff on PR #{n}",
+      "blind": {
+        "head": "The diff cannot be read: the head of the branch is missing from this clone",
+        "base": "The diff cannot be read: its base is missing from this clone",
+        "clone": "The diff cannot be read: the clone of the repository is unreadable"
       }
     },
     "walkthrough": {

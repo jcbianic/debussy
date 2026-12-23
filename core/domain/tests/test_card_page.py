@@ -5,7 +5,7 @@ answered. On an in-memory ledger shared with `Sessions` and `Boards`."""
 import pytest
 
 from conftest import card_branch, git, seen_of, tree_of
-from debussy.card import Answer, Answers, Ask, Change, Comment, Comments, Decide, Measure, NewCard
+from debussy.card import Answer, Answers, Ask, Branch, Change, Comment, Comments, Decide, Measure, NewCard
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -140,6 +140,28 @@ def test_a_card_carries_the_icon_of_its_board_the_default_one_or_the_one_it_decl
     assert world.cards.get("2").board_icon == "rocket"
     world.cards.create(NewCard(title="Hors board"))
     assert world.cards.get("3").board_icon == ""
+
+
+def test_a_card_says_whether_it_touches_code_by_its_board_its_branch_or_its_pull_request(auto, world):
+    assert auto.cards.get("1").codes is False, "a board whose file names no repository, a card with no branch"
+    world.cards.write("1", Branch(head="fix/x", base="main"), HANDLER)
+    assert world.cards.get("1").codes is True, "a branch was declared"
+    world.define(
+        "app", SELF.replace('name = "Auto"', 'name = "App"') + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n'
+    )
+    world.cards.create(NewCard(title="Le code", board="app"))
+    assert world.cards.get("2").codes is True, "its board names a repository"
+    world.define("design", SELF.replace('name = "Auto"', 'name = "Design"').replace('group = "Revue"', 'group = "Revue"\nform = "link"'))
+    world.cards.create(NewCard(title="Les écrans", board="design"))
+    world.cards.deposits.deposit("3", "demo", caller=DIRECTOR, url="https://www.notion.so/page")
+    assert world.cards.get("3").codes is False, "a link that is no pull request"
+    world.cards.deposits.deposit("3", "demo", caller=DIRECTOR, url="https://github.com/acme/app/pull/4")
+    assert world.cards.get("3").codes is True
+
+
+def test_a_clone_designated_for_a_board_that_names_no_repository_says_its_cards_touch_code(auto, tmp_path):
+    auto.boards.designate(auto.cards.get("1").card.board, str(tmp_path))
+    assert auto.cards.get("1").codes is True
 
 
 def test_the_course_is_a_stage_per_decision_of_its_type_with_the_cards_visits(auto, tmp_path):

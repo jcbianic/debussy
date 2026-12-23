@@ -468,7 +468,8 @@
       "diffWarn": "{n} dépôt sans base | {n} dépôts sans base",
       "diffSeen": "Tout vu",
       "diffSeenAll": "tous les fichiers vus",
-      "diffProgress": "{seen} fichier vu sur {n} | {seen} fichiers vus sur {n}"
+      "diffProgress": "{seen} fichier vu sur {n} | {seen} fichiers vus sur {n}",
+      "fold": "Parcours"
     },
     "frieze": {
       "awaitsDecision": "attend votre décision",
@@ -502,7 +503,8 @@
         "back": "Renvoie au handler avec la note ; le verdict sera redemandé après un nouveau dépôt.",
         "noteRequired": "Note requise.",
         "noteOptional": "Note facultative."
-      }
+      },
+      "diffUnread": "Le diff n'a pas été lu"
     },
     "changes": {
       "reading": "Lecture du diff…",
@@ -583,7 +585,16 @@
         },
         "head": "Pas encore dans le clone : normal tant que la branche n'est pas poussée.",
         "clone": "Git ne répond pas dans ce clone : il manque, ou ce n'est pas un dépôt.",
-        "noBranch": "Elle n'a pas encore poussé sa branche : normal tant que rien n'est poussé."
+        "noBranch": "Elle n'a pas encore poussé sa branche : normal tant que rien n'est poussé.",
+        "headPulled": "La PR #{n} existe, mais sa branche manque dans ce clone : supprimée après la fusion, ou clone pas à jour."
+      },
+      "codeless": "Cette carte ne touche pas de code.",
+      "totalUnread": "— fichiers",
+      "onPull": "Lire le diff sur la PR #{n}",
+      "blind": {
+        "head": "Le diff ne se lit pas : la tête de la branche manque dans ce clone",
+        "base": "Le diff ne se lit pas : sa base manque dans ce clone",
+        "clone": "Le diff ne se lit pas : le clone du dépôt est illisible"
       }
     },
     "walkthrough": {

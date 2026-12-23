@@ -234,13 +234,38 @@ test("what is not drawn does not say there is nothing to compare: only a block s
   assert.doesNotMatch(find("[data-test=card-changes]")!.textContent!, /Rien à comparer/);
 });
 
-test("a repository whose base is missing shows no file list, and the right pane says there is nothing to compare when no file is shown", async () => {
+test("a repository whose base is missing shows no file list, and the right pane says why the diff does not read when no file is shown", async () => {
   const lost = { ...SOURCE, missing: "base" as const, missing_from: "default" as const, looked: ["refs/remotes/origin/HEAD"], files: 0 };
   const { find, findAll, emitted } = await mount(Changes, { files: [], sources: [lost] });
   assert.equal(findAll("[data-test=card-files]").length, 0);
-  assert.match(find("[data-test=card-changes]")!.textContent!, /Rien à comparer/);
+  assert.doesNotMatch(find("[data-test=card-changes]")!.textContent!, /Rien à comparer/);
+  assert.equal(find("[data-test=card-changes-why]")!.textContent, "Le diff ne se lit pas : sa base manque dans ce clone");
+  assert.equal(!!find("[data-test=card-changes-pull]"), false, "no pull request to read it on");
   (find("[data-test=card-repo-reread]") as HTMLButtonElement).click();
   assert.equal(emitted.reread?.length, 1);
+});
+
+test("a head missing though it has a pull request does not read as an empty diff: no zero, no tick, and the way out (UX 33)", async () => {
+  const gone = { ...SOURCE, missing: "head" as const, missing_from: "default" as const, looked: ["refs/heads/card-42"], files: 0, added: 0, removed: 0, pull: 464, pull_url: "https://github.com/acme/app/pull/464", pull_state: "merged" };
+  const { find, emitted } = await mount(Changes, { files: [], sources: [gone] });
+  assert.equal(find("[data-test=card-summary-total] b")!.textContent, "— fichiers");
+  assert.equal(!!find("[data-test=card-summary-seen]"), false);
+  assert.doesNotMatch(find("[data-test=card-summary-total]")!.textContent!, /0/);
+  const blind = find("[data-test=card-changes-blind]")!;
+  assert.equal(blind.getAttribute("data-tone"), "warn");
+  assert.equal(blind.querySelector("[data-test=card-changes-why]")!.textContent, "Le diff ne se lit pas : la tête de la branche manque dans ce clone");
+  const pull = find("[data-test=card-changes-pull]")!;
+  assert.equal(pull.getAttribute("href"), "https://github.com/acme/app/pull/464");
+  assert.match(pull.textContent!, /Lire le diff sur la PR #464/);
+  (find("[data-test=card-changes-reread]") as HTMLButtonElement).click();
+  assert.equal(emitted.reread?.length, 1);
+});
+
+test("a branch not pushed yet has nothing to compare, and no tick for zero file seen over zero", async () => {
+  const unborn = { ...SOURCE, missing: "head" as const, missing_from: "default" as const, looked: ["card-42"], files: 0 };
+  const { find } = await mount(Changes, { files: [], sources: [unborn] });
+  assert.match(find("[data-test=card-changes]")!.textContent!, /Rien à comparer/);
+  assert.equal(!!find("[data-test=card-changes-blind]") || !!find("[data-test=card-summary-seen]"), false);
 });
 
 test("with files shown, nothing says there is nothing to compare, even when another repository lacks its base", async () => {

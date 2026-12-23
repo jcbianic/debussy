@@ -6,8 +6,8 @@ import type { CardAwaited, CardChoice, CardGroup, CardRefusal } from "../../util
 const uid = useId();
 
 const props = withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; other?: boolean; busy: boolean; failure: string; stale?: CardRefusal | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>>; carried?: { pieces: number; diff: number; going: number } }>(),
-  { stale: null, other: false, carried: () => ({ pieces: 0, diff: 0, going: 0 }), groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
+  defineProps<{ decisions: readonly CardAwaited[]; other?: boolean; unread?: boolean; busy: boolean; failure: string; stale?: CardRefusal | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>>; carried?: { pieces: number; diff: number; going: number } }>(),
+  { stale: null, other: false, unread: false, carried: () => ({ pieces: 0, diff: 0, going: 0 }), groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
 );
 const { t } = useI18n();
 const tongue = useTongue();
@@ -81,6 +81,7 @@ function fold(e: KeyboardEvent) {
           </button>
           <small v-if="on" class="card-decision__on" data-test="card-decision-on">{{ t("card.decisions.on") }} {{ t("card.decisions.piece", { label: on.label, n: on.n }) }}</small>
           <small v-else-if="x.on.length" class="card-decision__on" data-test="card-decision-on">{{ t("card.decisions.onThese", { names: x.on.join(", ") }) }}</small>
+          <small v-if="unread && i === 0" class="card-decision__unread" data-test="card-decision-unread">{{ t("card.decisions.diffUnread") }}</small>
         </div>
         <div class="card-decision__note">
           <BaseComposer :ref="(c) => (composers[x.id] = c as { focus: () => void } | null)" surface="decision-note" :about="`card:${x.id}`" :model-value="notes[x.id] ?? ''" mode="form" :placeholder="going ? t('card.decisions.noteCarried') : t('card.decisions.note')" :data-test="`card-note-${x.id}`" :files="files[x.id] ?? []"

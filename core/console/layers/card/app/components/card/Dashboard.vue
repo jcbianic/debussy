@@ -55,6 +55,10 @@ const inBox = computed(() => !!dag.value && !!box.value);
 const refer = computed(() => props.detail.waiting.some((l) => l.answerable.length) && !(props.tab === CARD_TALK_TAB && talkView.value === "chat"));
 /** The stage chosen in the rail: that of the piece open at the load, else the stage the card is in. `[` and `]` to a piece of another stage move the choice; a tool keeps it; another card starts again. */
 const stage = ref(cardStageChoice(props.detail, props.tab));
+/** Under 900 px the talk folds the course behind a button (card.css); wider, it is always there. */
+const courseOpen = ref(false);
+const courseId = useId();
+watch([() => props.detail.card.id, () => props.tab], () => { courseOpen.value = false; });
 watch(() => props.detail.card.id, () => { stage.value = cardStageChoice(props.detail, props.tab); });
 watch(() => props.tab, (to) => { const own = cardStageOf(props.detail, to); if (own) stage.value = own; });
 const named = computed(() => props.tab !== CARD_TALK_TAB && (tools.value.includes(props.tab) || cardArtifactBar(props.detail, props.tab, stage.value).groups.some((g) => g.tabs.some((x) => x.tab === props.tab))));
@@ -70,7 +74,7 @@ const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
   [CARD_METRICS_TAB]: { icon: "i-lucide-chart-no-axes-column", label: tk("card.tabs.metrics") }, [CARD_CONTRACT_TAB]: { icon: "i-lucide-list-checks", label: tk("card.tabs.contract") },
   [CARD_JOURNAL_TAB]: { icon: "i-lucide-scroll-text", label: tk("card.tabs.journal") }, [CARD_TIMELINE_TAB]: { icon: "i-lucide-chart-gantt", label: tk("card.tabs.timeline") },
 };
-const tools = computed(() => [CARD_DIFF_TAB, CARD_METRICS_TAB, ...(props.detail.contract ? [CARD_CONTRACT_TAB] : []), CARD_JOURNAL_TAB, CARD_TIMELINE_TAB]);
+const tools = computed(() => [...(props.detail.codes ? [CARD_DIFF_TAB] : []), CARD_METRICS_TAB, ...(props.detail.contract ? [CARD_CONTRACT_TAB] : []), CARD_JOURNAL_TAB, CARD_TIMELINE_TAB]);
 const count = (tab: string) => (tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : tab === CARD_CONTRACT_TAB ? props.detail.contract?.criteria ?? null : null);
 // The tab clicked stays under the pointer: the page changes its geometry with the tab (the rail, the bar), so the click's place is noted and, once the tab has changed, the window is scrolled by the gap to the element clicked, measured again.
 // A tab changed with no click (keys, the address) moves nothing.
@@ -97,8 +101,9 @@ onBeforeUnmount(() => clearTimeout(forgetting));
 <template>
   <div ref="dash" class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true" @click.capture="note">
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
-    <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
-      <CardCourse :detail="detail" :stage="stage" :tab="tab" :asking="asking" @stage="chooseStage" @tab="(to) => emit('tab', to)" @ask="(type) => emit('rail', { ask: type })" @require="(type, step) => emit('rail', { require: type, step })" @dismiss="emit('rail', { dismiss: true })">
+    <UButton class="card-course-fold" size="sm" color="neutral" variant="outline" :label="t('card.course.fold')" :trailing-icon="courseOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" :aria-expanded="courseOpen" :aria-controls="courseId" data-test="card-course-fold" @click="courseOpen = !courseOpen" />
+    <div class="card-split" :data-course="courseOpen || undefined" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
+      <CardCourse :id="courseId" :detail="detail" :stage="stage" :tab="tab" :asking="asking" @stage="chooseStage" @tab="(to) => emit('tab', to)" @ask="(type) => emit('rail', { ask: type })" @require="(type, step) => emit('rail', { require: type, step })" @dismiss="emit('rail', { dismiss: true })">
         <template v-if="$slots['for-you']" #head><slot name="for-you" /></template>
       </CardCourse>
       <div class="card-main">
