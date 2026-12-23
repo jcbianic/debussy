@@ -1,5 +1,5 @@
 // Not Nuxt: only what the composables ask of it, kept as near its contract as a test needs.
-import { computed, inject, onScopeDispose, reactive, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref, type WatchSource } from "vue";
+import { computed, getCurrentScope, inject, onScopeDispose, reactive, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref, type WatchSource } from "vue";
 
 export { useI18n } from "vue-i18n";
 
@@ -55,6 +55,8 @@ export const nuxt = {
   /** The options each key was last read with (`server`, `dedupe`…): what a test asks to see of a read's declaration. */
   options: new Map<string, { server?: boolean; dedupe?: string }>(),
   refreshed: [] as string[][],
+  /** The keys `useNuxtData` was asked outside any scope (in a computed's getter): Nuxt counts such a reader for good, so the key is never let go. */
+  held: [] as string[],
   /** A tab that keeps its answers (`readRule`, useRead.ts): a new reader of a key already answered draws it, its first read over at once, and reads it again behind. */
   kept: false,
   reloads: 0,
@@ -64,7 +66,7 @@ export const nuxt = {
 
 export function reset() {
   gateway.routes.clear(); gateway.calls.length = 0;
-  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.kept = false; nuxt.reloads = 0; nuxt.hydrating = false; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.held.length = 0; nuxt.kept = false; nuxt.reloads = 0; nuxt.hydrating = false; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
 }
 
 export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
@@ -76,8 +78,12 @@ export const useToast = () => ({
 /* As Nuxt UI's, for what the UFormField of the stubs gives: the id its label points to. */
 export const useFormField = () => ({ id: inject<ComputedRef<string> | undefined>("form-field", undefined), ariaAttrs: ref({}) });
 export const useRoute = () => nuxt.route;
-/** Of Nuxt's app, whether the page hydrates: a test sets `nuxt.hydrating`. */
-export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating });
+/** Of Nuxt's app, whether the page hydrates (a test sets `nuxt.hydrating`) and the answers of its payload, by key. */
+export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating, payload: { data: new Proxy({} as Record<string, unknown>, { get: (_, key) => (typeof key === "string" ? answered(key).data.value : undefined) }) } });
+const answered = (key: string) => {
+  if (!nuxt.data.has(key)) nuxt.data.set(key, { data: shallowRef(undefined), error: shallowRef(undefined) });
+  return nuxt.data.get(key)!;
+};
 /* Its host is what a server's address swaps (ADR 0097 D5). A test sets `nuxt.url`. */
 export const useRequestURL = () => new URL(nuxt.url);
 export const useRouter = () => ({ currentRoute: { get value() { return nuxt.route; } }, replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });
@@ -138,8 +144,9 @@ export function useAsyncData<T, D = undefined>(
 }
 
 export function useNuxtData<T>(key: string) {
-  if (!nuxt.data.has(key)) nuxt.data.set(key, { data: shallowRef(undefined), error: shallowRef(undefined) });
-  return { data: computed(() => nuxt.data.get(key)!.data.value as T | undefined) };
+  answered(key);
+  if (!getCurrentScope()) nuxt.held.push(key);
+  return { data: computed(() => answered(key).data.value as T | undefined) };
 }
 
 export function useCookie<T>(name: string, o: { default?: () => T } = {}): Ref<T> {

@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ref } from "vue";
 import { gateway, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
 import { detail } from "../../test/fixtures.ts";
+import { useCard } from "./useCard.ts";
 import { useCardTrail } from "./useCardTrail.ts";
 
 startEach(import.meta.url);
@@ -27,4 +29,15 @@ test("the browser reads nothing for it, and another page has none", async () => 
   assert.equal(off.result.value, null);
   assert.equal(gateway.calls.length, 0);
   await off.unmount();
+});
+
+test("the browser follows the page's answer without holding its read: a page seen again is not drawn from the answer kept (ADR 0102)", async () => {
+  nuxt.route.path = "/cards/1";
+  const { result, unmount } = await mountComposable(() => useCardTrail(() => "1", false));
+  gateway.on("GET /api/cards/1", card);
+  const page = await mountComposable(() => useCard(ref("1")));
+  assert.deepEqual(result.value?.crumbs.map((c) => c.label), ["Le Flux", card.card.title]);
+  assert.deepEqual(nuxt.held, [], "no reader counted for good among the key's");
+  await page.unmount();
+  await unmount();
 });
