@@ -1202,6 +1202,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lothead__meaning .clamp[data-cut] .clamp__box { mask-image: linear-gradient(to bottom, var(--sk-ink) calc(100% - 18px), color-mix(in sRGB, var(--sk-ink) 35%, transparent)); }
 .board-lothead__meaning .md { color: inherit; font-size: inherit; line-height: inherit; text-wrap: pretty; }
 .board-lothead__meaning .md :is(p, ul, ol) { margin-block: 0 4px; }
+.board-lothead__meaning .clamp:not([data-open]) .md :is(p, ul, ol) { margin-bottom: 0; }   /* a gap between blocks is not a hidden line */
 .board-lothead__meaning .md li { margin: 0; }
 .board-lothead__meaning .md code { padding-block: 0; }
 /* The button keeps its words for a screen reader: they are pushed out of its box. */

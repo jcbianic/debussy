@@ -43,3 +43,7 @@ test("664:C2 the meaning of a lot holds two lines of 20px until it is unfolded",
   assert.match(rules(".board-lothead__meaning .clamp__box"), /max-height:\s*40px/);
   assert.match(rules(".board-lothead__meaning"), /line-height:\s*20px/);
 });
+
+test("664:C2 folded, no gap between blocks: two lines in two paragraphs are 40px, not a cut text", () => {
+  assert.match(css, /\.board-lothead__meaning \.clamp:not\(\[data-open\]\) \.md :is\(p, ul, ol\) \{\s*margin-bottom:\s*0/);
+});
