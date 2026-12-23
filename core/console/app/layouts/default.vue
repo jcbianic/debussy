@@ -28,7 +28,9 @@ const shortcutsPage = computed(() => ({ ...SHORTCUTS_PAGE, label: t("instance.sh
 const accountPage = computed(() => ({ ...ACCOUNT_PAGE, label: t("account.title") }));
 const route = useRoute();
 const crumbNames = useCrumbNames();
-const trail = useCrumbTrail();
+const said = useCrumbTrail();
+const cardShown = useCardTrail(() => (String(route.name ?? "").startsWith("cards-id") ? String(route.params.id) : ""));
+const trail = computed(() => (said.value?.path === route.path ? said.value : cardShown.value));
 const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "observability-sessions-key" ? String(route.params.key) : ""));
 const tongue = useTongue();
 const { to: arriving, late: arrivingLate } = useArrival();

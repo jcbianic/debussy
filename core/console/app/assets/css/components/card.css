@@ -56,19 +56,31 @@
 .page[data-focus] .card-artifact-bar, .card-main > .card-artifact-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }
 .page[data-focus] .card-artifact-bar__end { display: flex; }
 .page[data-focus][data-head="line"] .page-head__main > .card-artifact-bar { flex: 1 1 0; min-width: 0; padding-bottom: 0; border-bottom: 0; }
-.page[data-focus] .card-artifact__aside { display: none; }   /* the header's line has them */
-.page[data-focus] .card-artifact__tools:not(:has([data-test="artifact-files"])) { display: none; }
+.page[data-focus] :is(.card-artifact__aside, .card-artifact .card-version-aside) { display: none; }   /* the header's line has them */
+.page[data-focus] .card-artifact__tools:not(:has([data-test="artifact-files"], .card-artifact__versions)) { display: none; }
 @media (max-width: 1280px) {
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) { flex-wrap: wrap; }
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) > .page-head__main { flex-wrap: wrap; flex: 1 1 100%; }
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) > .page-head__main > .card-artifact-bar { flex: 1 1 100%; flex-wrap: wrap; }
 }
+@media (min-width: 901px) and (max-width: 1760px) {   /* the artifact's page: its tabs have a line of their own, what goes with them stays above */
+  .page[data-focus][data-head="line"] .page-head__main > .card-artifact-bar { flex-wrap: wrap; row-gap: 4px; }
+  .page[data-focus][data-head="line"] .page-head__main > .card-artifact-bar > .card-artifact-bar__strip { order: 1; flex: 1 1 100%; }
+  .page[data-focus][data-head="line"] .page-head__main > .card-artifact-bar > .card-artifact-bar__end { flex: none; margin-left: auto; }
+}
 .card-artifact-bar__lead { display: flex; flex: none; align-items: center; gap: 6px; min-width: 0; }
 .card-artifact-bar__session { max-width: 160px; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .card-artifact-bar { flex-wrap: wrap; } }
 .card-artifact-bar__end { display: none; flex: none; align-items: center; gap: 6px; }
+.card-artifact-bar__strip { position: relative; display: flex; flex: 1 1 auto; min-width: 0; }
+.card-artifact-bar__more { position: absolute; top: 0; bottom: 0; z-index: 1; display: flex; align-items: center; padding: 0 4px; border: 0; background: none; color: var(--sk-ink); font-size: 16px; cursor: pointer; }
+.card-artifact-bar__more[data-side="start"] { left: 0; }
+.card-artifact-bar__more[data-side="end"] { right: 0; }
 .card-artifact-bar__tabs { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .card-artifact-bar__tabs::-webkit-scrollbar { display: none; }
+.card-artifact-bar__tabs[data-fade="end"] { mask-image: linear-gradient(to right, var(--sk-ink) calc(100% - 56px), transparent calc(100% - 20px)); }
+.card-artifact-bar__tabs[data-fade="start"] { mask-image: linear-gradient(to left, var(--sk-ink) calc(100% - 56px), transparent calc(100% - 20px)); }
+.card-artifact-bar__tabs[data-fade="both"] { mask-image: linear-gradient(to right, transparent 20px, var(--sk-ink) 56px, var(--sk-ink) calc(100% - 56px), transparent calc(100% - 20px)); }
 .card-artifact-bar__stage { flex: none; margin-left: 4px; padding: 0 4px 0 10px; border-left: 1px solid var(--sk-line); color: var(--sk-ink3); font-size: 11px; white-space: nowrap; }
 .card-artifact-bar__stage:first-child { margin-left: 0; padding-left: 4px; border-left: 0; }
 .card-artifact-bar__tab { position: relative; display: inline-flex; flex: none; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
@@ -251,7 +263,7 @@
   }
   @media (max-width: 900px) {
     .card-split[data-fill] .card-main > .card-panel { flex: none; overflow-y: visible; }
-    .page[data-fit][data-fit="card"] { height: auto; grid-template-rows: none; padding-bottom: 12px; }
+    .page[data-fit]:is([data-fit="card"], [data-fit="talk"]) { height: auto; grid-template-rows: none; padding-bottom: 12px; }
     .card-dash > .card-split[data-fill] { flex: none; align-items: start; grid-template-rows: none; }
     /* The thread has a height of its own and scrolls by itself, its foot sticks to the bottom of the window: what the card awaits comes after it, out of its way. */
     .card-split[data-talk] .card-panel .chat__scroll:not(.card-join .chat__scroll), .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .chat__scroll:not(.card-join .chat__scroll) { height: max(20rem, calc(100dvh - 400px)); }
@@ -269,6 +281,11 @@
 .card-version__head::-webkit-details-marker { display: none; }
 .card-version__head b { color: var(--sk-ink); font-size: 13.5px; }
 .card-version__files { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.card-artifact__versions { flex: 1 1 320px; }
+.card-artifact__links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card-artifact__link, .card-artifact__url { flex: 1 1 100%; margin: 0; overflow-wrap: anywhere; }
+.card-artifact__link { font-size: 18px; }
+.card-artifact__url { color: var(--sk-ink2); font-family: var(--sk-font-mono); font-size: 12.5px; }
 .card-version-bar { position: relative; min-width: 0; }
 .card-version-row { display: flex; gap: 6px; padding-bottom: 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
 .card-version-row::-webkit-scrollbar { display: none; }

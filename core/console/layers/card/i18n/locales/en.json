@@ -31,7 +31,8 @@
       "dagAfter": "DAG: the box after, in the same level",
       "viewerFull": "Full screen",
       "splitParent": "Parent card",
-      "viewerZone": "Zone mode"
+      "viewerZone": "Zone mode",
+      "artifacts": "Go to the artifact…"
     },
     "artifact": "Artifact",
     "cancel": "Cancel",
@@ -290,7 +291,8 @@
       "archived": "archived",
       "director": "Director: {name}",
       "shared": "shared",
-      "notFound": "Card not found: {id}"
+      "notFound": "Card not found: {id}",
+      "crumb": "Card no. {n}"
     },
     "timeline": {
       "title": "Where the time went",
@@ -762,7 +764,6 @@
     "artifactPage": {
       "version": "version {n}",
       "missing": "This version does not exist.",
-      "noLink": "A link has no page: it opens from the card's tab.",
       "files": "Files of the version",
       "pruned": "{name} · file removed by pruning",
       "reload": "The prototype reloads each time you come back to this page: what it showed is lost, a pending proposal is kept.",
@@ -776,7 +777,11 @@
       "back": "Back",
       "backToCard": "Back to the card",
       "outline": "Outline",
-      "author": "Author"
+      "author": "Author",
+      "none": "This card has no “{type}” artifact.",
+      "lastVersion": "See the latest version (v{n})",
+      "openLink": "Open “{label}”",
+      "openTab": "Open the card's tab"
     },
     "source": {
       "label": "Source of {name}",
@@ -1020,7 +1025,11 @@
       "none": "Nothing deposited at {stage}",
       "stageTabs": "Pieces of the {stage} stage, then the tools",
       "unfoldTitle": "Unfold the rail (f)",
-      "awaitsOther": "Awaiting {name}'s answer"
+      "awaitsOther": "Awaiting {name}'s answer",
+      "at": "Artifact {at} of {n}",
+      "count": "{n} artifact | {n} artifacts",
+      "before": "Previous tabs",
+      "after": "Next tabs"
     },
     "dash": {
       "description": "Description",

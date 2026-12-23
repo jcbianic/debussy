@@ -48,11 +48,33 @@ test("a version of one file has no file selector, and its row still holds ⓘ", 
   assert.ok(image.find("[data-test=artifact-tools] [data-test=artifact-files]") === null);
 });
 
-test("a link has no page, and a version that does not exist says so", async () => {
-  const link = await mount(ArtifactPage, of(PR, 1));
-  assert.match(link.find("[data-test=artifact-nolink]")!.textContent!, /lien n'a pas de page/);
-  const none = await mount(ArtifactPage, { shelf: FRAMING, card: 1, texts: {} });
-  assert.match(none.find("[data-test=artifact-missing]")!.textContent!, /Cette version n'existe pas/);
+test("the page of a link shows its title and its address, opens it, and leads to the card's tab (UX 56)", async () => {
+  const { find } = await mount(ArtifactPage, of(PR, 1));
+  const link = find("[data-test=artifact-link]")!, url = PR.versions[0]!.deposits[0]!.url;
+  assert.ok(link.textContent!.includes("Le tableau") && link.textContent!.includes(url));
+  assert.equal(find("[data-test=artifact-link-open]")!.getAttribute("href"), url);
+  const tab = find("[data-test=artifact-link-tab]")!;
+  assert.deepEqual([tab.textContent!.trim(), tab.getAttribute("href")], ["Ouvrir l'onglet de la carte", "/cards/1?vue=pr"]);
+});
+
+test("a version that does not exist says so and offers the last one (UX 56)", async () => {
+  const { find, emitted } = await mount(ArtifactPage, { shelf: FRAMING, card: 1, texts: {} });
+  assert.match(find("[data-test=artifact-missing]")!.textContent!, /Cette version n'existe pas/);
+  const last = find("[data-test=artifact-latest]") as HTMLButtonElement;
+  assert.equal(last.textContent!.trim(), "Voir la dernière version (v2)");
+  last.click();
+  assert.deepEqual(emitted.latest, [[]]);
+});
+
+test("a type of several versions has its row of versions beside Formaté / Source, the one shown selected; another asked for is said (UX 41)", async () => {
+  const { find, emitted } = await mount(ArtifactPage, of(FRAMING, 2, { texts: { 5: "# v2" } }));
+  const tools = find("[data-test=artifact-tools]")!;
+  assert.ok(tools.querySelector("[data-test=card-version-row]") && tools.querySelector(".segmented"));
+  assert.equal(find("[data-test=card-version-tab-2]")!.getAttribute("aria-selected"), "true");
+  (find("[data-test=card-version-tab-1]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.show, [[1]]);
+  const one = await mount(ArtifactPage, of({ ...FRAMING, versions: [FRAMING.versions[1]!] }, 2, { texts: { 5: "# v2" } }));
+  assert.ok(!one.find("[data-test=card-version-row]"), "a type of one version has none");
 });
 
 test("a version of several files offers each, and tells which is shown", async () => {
@@ -101,7 +123,7 @@ test("a prototype is played in its frame, says it is read again on return, and p
   assert.deepEqual(emitted.frame!.map((f) => f[1]), [true]);
   (find("[data-test=card-prototype-send]") as HTMLButtonElement).click();
   (find("[data-test=card-prototype-ignore]") as HTMLButtonElement).click();
-  assert.ok(emitted.sendPrototype !== undefined && emitted.dropPrototype !== undefined);
+  assert.deepEqual([...emitted.prototype!].flat().sort(), ["drop", "send"]);
   const none = await mount(ArtifactPage, of(shelf, 1));
   assert.ok(none.find("[data-test=card-prototype-proposal]") === null);
 });

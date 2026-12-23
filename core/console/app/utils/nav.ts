@@ -30,7 +30,8 @@ export interface PipelineSegment { id: string; label: string; n: number; progres
 
 export interface Brand { name: string; logo: string | null; by: string }
 
-export type CrumbSpec = { label: MessageKey; to?: string } | { param: string; to?: string; verbatim?: true };
+/** A `label` with a `param` says the value inside its own text (« Carte n° 5 »), under the name `n`. */
+export type CrumbSpec = { label: MessageKey; param?: string; to?: string } | { param: string; to?: string; verbatim?: true };
 export interface Crumb { label: string; to?: string; home?: true; verbatim?: true }
 
 type Params = Record<string, string | string[] | undefined>;
@@ -38,7 +39,7 @@ type Params = Record<string, string | string[] | undefined>;
 export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: Params, names: Readonly<Record<string, string>>, { label: say }: Tongue): Crumb[] {
   const value = (name: string) => [params[name] ?? ""].flat().join("/");
   return (specs ?? []).map((s) => {
-    const label = "label" in s ? say(s.label) : (names[value(s.param)] ?? value(s.param));
+    const label = "label" in s ? say(s.label, s.param ? { n: value(s.param) } : undefined) : (names[value(s.param)] ?? value(s.param));
     const verbatim = "verbatim" in s && s.verbatim ? { verbatim: true as const } : {};   // a name (a skill's) keeps its case
     return s.to ? { label, ...verbatim, to: s.to.replace(/\[(\w+)\]/g, (_, name: string) => encodeURIComponent(value(name))) } : { label, ...verbatim };
   });

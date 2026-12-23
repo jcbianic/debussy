@@ -162,6 +162,10 @@ test("a card's trail is its board by its name, itself by its title, and the tab 
   assert.deepEqual(["journal", "timeline", "echange", "inconnu"].map((t) => cardCrumbs(card, "x", t, [], FR_TONGUE)[2]?.label), ["Journal", "Chronologie", "Échange", "inconnu"]);
 });
 
+test("a card with no board is drawn under Observabilité's cards", () => {
+  assert.deepEqual(cardCrumbs({ id: 3, title: "Seule", board: "" }, "", "diff", [], FR_TONGUE).map((c) => c.label), ["Observabilité", "Cartes", "Seule", "Diff"]);
+});
+
 test("a session of a card is drawn under its card, under its board; a board's steward under its board; a free one by its page's crumbs", () => {
   const home = { card: 39, card_title: "Fil d'Ariane", board: "self", board_name: "Self Amélioration" };
   assert.deepEqual(sessionHomeCrumbs(home, "card-39"), [

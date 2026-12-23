@@ -67,6 +67,7 @@ export function useCardPage(id: Ref<string>) {
       motherPage(),
     ),
     ...dag.acts(),
+    ...cardViewActs(data.value && ((to) => void setTab(to)), data.value?.groups.some((g) => g.types.some((t) => t.count)) ? cardArtifactsFocus : undefined),
   }));
   // A dag is always read at its last version (the boxes as they are now), whatever the version pinned.
   const texts = useCardTexts(() => id.value, () => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1) : shelf.value?.versions.find((v) => v.n === version.shown.value))?.deposits.filter((d) => !d.pruned) ?? []);
@@ -117,7 +118,7 @@ export function useCardPage(id: Ref<string>) {
   };
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
-  useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups, tongue.value) : undefined));
+  useCrumbs(() => (data.value ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups, tongue.value) : undefined));
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);
     if (done) box.value = "";

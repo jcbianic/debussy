@@ -31,7 +31,8 @@
       "dagAfter": "DAG : la boîte après, dans le même niveau",
       "viewerFull": "Plein écran",
       "splitParent": "Carte mère",
-      "viewerZone": "Mode Zone"
+      "viewerZone": "Mode Zone",
+      "artifacts": "Aller à l'artefact…"
     },
     "artifact": "Artefact",
     "cancel": "Annuler",
@@ -290,7 +291,8 @@
       "archived": "archivée",
       "director": "Directeur : {name}",
       "shared": "partagée",
-      "notFound": "Carte introuvable : {id}"
+      "notFound": "Carte introuvable : {id}",
+      "crumb": "Carte n° {n}"
     },
     "timeline": {
       "title": "Où est passé le temps",
@@ -762,7 +764,6 @@
     "artifactPage": {
       "version": "version {n}",
       "missing": "Cette version n'existe pas.",
-      "noLink": "Un lien n'a pas de page : il s'ouvre depuis l'onglet de la carte.",
       "files": "Fichiers de la version",
       "pruned": "{name} · fichier retiré par l'élagage",
       "reload": "Le prototype se recharge à chaque retour sur cette page : ce qu'il montrait est perdu, une proposition en attente est gardée.",
@@ -776,7 +777,11 @@
       "back": "Retour",
       "backToCard": "Retour à la carte",
       "outline": "Sommaire",
-      "author": "Auteur"
+      "author": "Auteur",
+      "none": "Cette carte n'a pas d'artefact « {type} ».",
+      "lastVersion": "Voir la dernière version (v{n})",
+      "openLink": "Ouvrir « {label} »",
+      "openTab": "Ouvrir l'onglet de la carte"
     },
     "source": {
       "label": "Source de {name}",
@@ -1020,7 +1025,11 @@
       "none": "Rien de déposé à {stage}",
       "stageTabs": "Pièces de l'étape {stage}, puis les outils",
       "unfoldTitle": "Déplier le rail (f)",
-      "awaitsOther": "Attend la réponse de {name}"
+      "awaitsOther": "Attend la réponse de {name}",
+      "at": "Artefact {at} sur {n}",
+      "count": "{n} artefact | {n} artefacts",
+      "before": "Onglets précédents",
+      "after": "Onglets suivants"
     },
     "dash": {
       "description": "Description",

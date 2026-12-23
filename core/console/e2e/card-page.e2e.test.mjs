@@ -28,9 +28,9 @@ const open = async (path, width, height, more = {}) => {
   const context = await browser.newContext({ viewport: { width, height }, ...more });
   await context.addCookies(signed);
   const page = await context.newPage();
-  await page.goto(`${instance.url}${path}`);
+  const answer = await page.goto(`${instance.url}${path}`);
   await page.waitForFunction(() => document.querySelector("#__nuxt")?.__vue_app__?.$nuxt?.isHydrating === false);
-  return { page, close: () => context.close() };
+  return { page, status: answer.status(), close: () => context.close() };
 };
 
 for (const [width, height] of [[390, 844], [768, 1024]]) {
@@ -56,4 +56,34 @@ test("at 1440 × 900, the rail open, a long title and the header's words are not
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top || b.bottom <= a.top, `${a.name} is laid over ${b.name}`);
   for (const name of ["card-title__edit", "card-head__n"]) assert.ok(boxes.some((b) => b.name === name), `${name} is drawn`);
   await close();
+});
+
+test("the page of a type the card has no artifact of says so, and leads back to the card (UX 39)", EACH, async () => {
+  const { page, close, status } = await open(`/cards/${ids.card}/artifacts/nope/1`, 1280, 800);
+  assert.equal(status, 200);
+  assert.match(await page.locator("[data-test=artifact-none]").innerText(), /Cette carte n'a pas d'artefact « nope »/);
+  await page.locator("[data-test=artifact-none-back]").click();
+  await page.waitForURL(new RegExp(`/cards/${ids.card}$`));
+  await close();
+});
+
+test("at 1440 px each tab of a card's artifacts can be reached, and the versions of one are on its page (UX 41 49)", EACH, async () => {
+  const { page, close } = await open(`/cards/${ids.card}/artifacts/framing/2`, 1440, 900);
+  const hidden = await page.locator("[data-test=card-bar-tabs]").evaluate((strip) => {
+    const box = strip.getBoundingClientRect();
+    return [...strip.querySelectorAll("[role=tab]")].filter((t) => { const r = t.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1; }).map((t) => t.textContent.trim());
+  });
+  assert.deepEqual(hidden, []);
+  await page.locator("[data-test=card-version-tab-1]").click();
+  await page.waitForURL(/\/artifacts\/framing\/1$/);
+  await close();
+});
+
+test("the server draws a card under its board and its title, at once (UX 58)", EACH, async () => {
+  for (const path of [`/cards/${ids.card}`, `/cards/${ids.card}/artifacts/framing/1`]) {
+    const html = await (await fetch(`${instance.url}${path}`, { headers: { cookie: signed.map((c) => `${c.name}=${c.value}`).join("; ") } })).text();
+    const crumbs = html.match(/<nav[^>]*class="crumbs"[\s\S]*?<\/nav>/)[0].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    assert.match(crumbs, /Boutique .*Tunnel de commande/);
+    assert.doesNotMatch(crumbs, /Observabilité/);
+  }
 });

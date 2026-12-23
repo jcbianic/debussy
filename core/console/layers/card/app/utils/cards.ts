@@ -108,10 +108,14 @@ export function cardTabLabel(tab: string, groups: readonly CardGroup[], { label 
 }
 
 export function cardCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, tab: string, groups: readonly CardGroup[], tongue: Tongue) {
+  return [...cardTrail(card, boardName, tongue), { label: cardTabLabel(tab, groups, tongue) }];
+}
+
+/** Where a card is read: its board, then itself; a card with no board is a line of Observabilité. */
+export function cardTrail(card: Pick<CardView, "id" | "title" | "board">, boardName: string, { t }: Tongue) {
   return [
-    { label: boardName || card.board, to: cardHome(card) },
+    ...(card.board ? [{ label: boardName || card.board, to: cardHome(card) }] : [{ label: t("shell.observability.label"), to: "/observability" }, { label: t("card.title"), to: CARDS_LIST }]),
     { label: card.title, to: cardPath(card) },
-    { label: cardTabLabel(tab, groups, tongue) },
   ];
 }
 
@@ -145,10 +149,10 @@ export const cardFindingPath = (card: number, f: { type: string; version: number
 /** A link is only a reference to somewhere else. */
 export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form !== "link";
 
-export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number, { t }: Tongue) {
+export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number, tongue: Tongue) {
+  const { t } = tongue;
   return [
-    ...(card.board ? [{ label: boardName || card.board, to: cardHome(card) }] : [{ label: t("shell.observability.label"), to: "/observability" }, { label: t("card.title"), to: CARDS_LIST }]),
-    { label: card.title, to: cardPath(card) },
+    ...cardTrail(card, boardName, tongue),
     { label, to: cardTabPath(card, type) },
     { label: t("card.artifactPage.version", { n }) },
   ];

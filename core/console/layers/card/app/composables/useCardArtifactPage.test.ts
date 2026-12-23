@@ -25,6 +25,14 @@ test("the version asked for is read from its type's shelf; an unknown one is non
   await unmount();
 });
 
+test("a type the card has no artifact of has no shelf, no version and no text to read, and its card is still read (UX 39)", async () => {
+  gateway.on("GET /api/cards/1", card);
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("nope"), ref(1)));
+  assert.deepEqual([result.data.value?.card.id, result.shelf.value, result.version.value, result.deposit.value], [card.card.id, undefined, undefined, undefined]);
+  assert.deepEqual([result.error.value, result.texts.value], [undefined, {}]);
+  await unmount();
+});
+
 test("?f= chooses the file of a version, and choosing one keeps the rest of the address", async () => {
   gateway.on("GET /api/cards/1", card);
   gateway.on("GET /api/cards/1/artifacts/5", "x");

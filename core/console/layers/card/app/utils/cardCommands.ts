@@ -1,7 +1,7 @@
 // Without Vue or Nuxt: what the pages declare in their meta (ADR 0031), and the acts they give them.
 import type { PageCommands } from "~/utils/keys";
 import { tk } from "../../../../app/utils/i18n.ts";
-import { type CardArtifact, cardArtifactIsImage } from "./cards.ts";
+import { type CardArtifact, CARD_DIFF_TAB, CARD_JOURNAL_TAB, CARD_METRICS_TAB, CARD_TALK_TAB, CARD_TIMELINE_TAB, cardArtifactIsImage } from "./cards.ts";
 
 export const CARD_QUESTION_CONTEXT = { id: "card.question.context", label: tk("card.commands.questionContext"), icon: "i-lucide-chevrons-up-down", keys: ["c"] } as const;
 
@@ -22,7 +22,18 @@ const CARD_FOCUS = { id: "card.focus", label: tk("card.commands.focus"), icon: "
 /** Given an act only where the button can be used: by the captures region, on the card's tab and the artifact's page, and by the artifact's page for a prototype. */
 const CARD_VIEWER_ZONE = { id: "card.viewer.zone", label: tk("card.commands.viewerZone"), icon: "i-lucide-square-dashed", keys: ["z"] } as const;
 
+/** The card's own views, reached by their name from the palette: no key by default (ADR 0031), the instance gives one in its `[shortcuts]`. */
+const CARD_VIEWS = [
+  { id: "card.view.talk", tab: CARD_TALK_TAB, label: tk("card.tabs.talk"), icon: "i-lucide-messages-square" },
+  { id: "card.view.diff", tab: CARD_DIFF_TAB, label: tk("card.tabs.diff"), icon: "i-lucide-file-diff" },
+  { id: "card.view.journal", tab: CARD_JOURNAL_TAB, label: tk("card.tabs.journal"), icon: "i-lucide-scroll-text" },
+  { id: "card.view.timeline", tab: CARD_TIMELINE_TAB, label: tk("card.tabs.timeline"), icon: "i-lucide-chart-gantt" },
+  { id: "card.view.metrics", tab: CARD_METRICS_TAB, label: tk("card.tabs.metrics"), icon: "i-lucide-chart-column" },
+] as const;
+
 export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
+  ...CARD_VIEWS.map(({ id, label, icon }) => ({ id, label, icon, keys: [] })),
+  { id: "card.artifacts", label: tk("card.commands.artifacts"), icon: "i-lucide-files", keys: [] },
   { id: "card.diff.next", label: tk("card.commands.diffNext"), icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: tk("card.commands.diffPrevious"), icon: "i-lucide-chevron-up", keys: ["k"] },
   { id: "card.diff.hunkNext", label: tk("card.commands.diffHunkNext"), icon: "i-lucide-chevrons-down", keys: ["shift+j"] },
@@ -57,6 +68,9 @@ export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"),
 
 export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "name" | "pruned">) =>
   form === "captures" || (!["prototype", "questionnaire", "dag", "link"].includes(form) && !!deposit && !deposit.pruned && cardArtifactIsImage(deposit));
+
+/** `open` shows a view; `artifacts` takes the keyboard to the list of the artifacts, given when the card has one. */
+export const cardViewActs = (open?: (tab: string) => void, artifacts?: () => void) => ({ ...Object.fromEntries(CARD_VIEWS.map((v) => [v.id, open && (() => open(v.tab))])), "card.artifacts": artifacts });
 
 /** Each given only where there is a card to go to (at an end, no act: the key does nothing and the palette does not show it). */
 export const cardColumnActs = (column?: { previous?: () => void; next?: () => void }) => ({ "card.column.previous": column?.previous, "card.column.next": column?.next });
