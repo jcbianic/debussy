@@ -3366,16 +3366,15 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   const tile = (title) => page.locator("[data-test=board-card]", { has: page.locator(".cardtile__title", { hasText: title }) });
   const line = tile("La carte qui suit").locator(".cardtile__follow > span > a");
   const more = tile("La carte qui suit").locator(".cardtile__follow .cardtile__more");
-  /** The followed card stands out: ringed, and once the scroll is over (still for a second) entire on screen, its title focused, on the same address. */
+  /** The followed card stands out: ringed, and once the scroll is over (still for sixty frames: a tile counts in frames too) entire on screen, its title focused, on the same address. */
   const stoodOut = async (address) => {
-    await page.locator("[data-test=board-card][data-flash]", { hasText: "La carte suivie" }).waitFor();
-    const target = tile("La carte suivie");
-    for (let still = 0, last; still < 10; await page.waitForTimeout(100)) {
-      const top = await target.evaluate((el) => Math.round(el.getBoundingClientRect().top));
-      still = top === last ? still + 1 : 0;
-      last = top;
-    }
-    const [top, entire] = await target.evaluate((el) => {
+    await page.waitForFunction(() => window.ringed.delete("La carte suivie"));
+    const [top, entire] = await tile("La carte suivie").evaluate(async (el) => {
+      for (let still = 0, last; still < 60; await new Promise(requestAnimationFrame)) {
+        const top = Math.round(el.getBoundingClientRect().top);
+        still = top === last ? still + 1 : 0;
+        last = top;
+      }
       const r = el.getBoundingClientRect();
       return [Math.round(r.top), [[r.left + 12, r.top + 12], [r.right - 12, r.bottom - 12]].every(([x, y]) => el.contains(document.elementFromPoint(x, y)))];
     });
@@ -3386,6 +3385,11 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   const board = `${BASE}/boards/${suivi}`;
   await page.goto(board);
   await hydrated();
+  await page.evaluate(() => {   // the tiles ringed since, each noted as it is: a ring lasts 1.8 s, less than a slow page may be busy
+    window.ringed = new Set();
+    new MutationObserver((changes) => { for (const { target } of changes) if (target.matches("[data-test=board-card][data-flash]")) window.ringed.add(target.querySelector(".cardtile__title").textContent.trim()); })
+      .observe(document.body, { subtree: true, attributeFilter: ["data-flash"] });
+  });
   await tile("La carte qui suit").scrollIntoViewIfNeeded();   // far down its column, a tile is its title alone until it comes near the screen
   await line.waitFor();
   const address = page.url();
