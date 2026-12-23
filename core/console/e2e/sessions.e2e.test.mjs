@@ -8220,11 +8220,12 @@ test("627 the row of versions never runs out, at any width, with an older versio
     await page.goto(`${BASE}/boards/notes/cards/${id}?vue=framing&v=2`);
     await hydrated();
     for (const sel of ["artifact-older", "artifact-decision", "artifact-views"]) await page.locator(`.card-version-line [data-test=${sel}]`).waitFor();
+    await page.locator(".card-version-line [data-test=artifact-views] .seg-add").waitFor(); // Changements and its counts come with the source
     assert.match(await page.locator(".card-version-line [data-test=artifact-views]").textContent(), /\+\d{2,}.*−\d{2}/);
     const out = await page.evaluate(async () => {
       const line = document.querySelector(".card-version-line");
       const over = [];
-      for (let width = 340; width <= 900; width += 1) {
+      for (let width = 340; width <= 960; width += 1) {
         line.style.width = `${width}px`;
         await new Promise((r) => requestAnimationFrame(r));
         const right = line.getBoundingClientRect().right;
