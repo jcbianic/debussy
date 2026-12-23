@@ -227,7 +227,7 @@
 /* A small screen (the page says so: `alone`, `data-alone`, and on the document for the shell's button): the reading stands alone under the shell's bar. */
 .page[data-alone] { padding: 0; }
 .page[data-alone] .page-head, html[data-alone] .card-fab,
-.home[data-read="alone"] > :not(.home__body), .home[data-read="alone"] .home__body > :not(.home__read) { display: none; }
+.page[data-alone] .home > :not(.home__body), .page[data-alone] .home__body > :not(.home__read) { display: none; }
 .home[data-read="alone"] .home__body { display: block; }
 .home[data-read="alone"] .home__read { position: static; height: calc(100dvh - var(--sk-bar-h)); min-height: 360px; border-width: 0; border-radius: 0; box-shadow: none; }
 .home[data-read="alone"] .read :is(.chat__footer, .conversation__start) { padding-right: 12px; }

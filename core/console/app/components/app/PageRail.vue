@@ -77,7 +77,7 @@ function step(e: KeyboardEvent) {
 </script>
 
 <template>
-  <aside id="page-rail" class="page__rail" :data-drawer="aside.open.value || undefined" :role="aside.narrow.value ? 'dialog' : undefined"
+  <aside id="page-rail" class="page__rail" :data-shut="asideFolded(aside) || undefined" :data-drawer="aside.open.value || undefined" :role="aside.narrow.value ? 'dialog' : undefined"
          :aria-modal="aside.narrow.value && aside.open.value ? 'true' : undefined" :aria-label="label" data-test="page-rail">
     <div class="page__rail-head">
       <b v-if="aside.narrow.value" class="page__rail-title">{{ label }}</b>

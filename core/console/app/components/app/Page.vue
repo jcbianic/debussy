@@ -69,7 +69,7 @@ onBeforeUnmount(() => { clearTimeout(mover); watcher?.disconnect(); sizer?.disco
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
         <div v-if="!line && !card" ref="sentinel" class="page__sentinel" aria-hidden="true" />
-        <BasePageHeader ref="header" :keep-tools="keepTools">
+        <BasePageHeader ref="header" :keep-tools="keepTools" :data-tight="compact || undefined">
           <template #title><slot name="title" /></template>
           <template #meta><slot name="meta" /></template>
           <template #description><slot name="description" /></template>

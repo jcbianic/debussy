@@ -170,6 +170,15 @@ test("a structural pseudo-class above a subject nothing names is refused; an att
   }
 });
 
+test("under an attribute of the page or of the shell that comes and goes, a subject nothing names is refused; under one the part carries, or that never leaves the page, it is not", async () => {
+  for (const css of [".page[data-compact] .a > :not(.b, :focus-within) { margin: 0; }\n", ".page[data-folded] .a > :not(.b), .c { margin: 0; }\n", ".shell[data-slim] * { margin: 0; }\n", ".page[data-rail][data-folded] > :first-child { margin: 0; }\n"]) {
+    assert.ok((await styleRules("app/assets/css/components/bad.css", css)).includes("selector-disallowed-list"), css);
+  }
+  for (const css of [".page-head[data-tight] .a > :not(.b) { margin: 0; }\n", ".page[data-compact] .a { margin: 0; }\n", ".page[data-compact] .a:not(.b) { margin: 0; }\n", ".page[data-head=\"line\"] .a > :not(.b) { margin: 0; }\n", ".page[data-compact] .a, .b > * { margin: 0; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/good.css", css), [], css);
+  }
+});
+
 test("a ::highlight() of no ancestor, or of one every element has, is refused; one under the block that paints it is not", async () => {
   for (const css of ["::highlight(x) { color: red; }\n", "*::highlight(x) { color: red; }\n", ".a, ::highlight(x) { color: red; }\n",
     "html ::highlight(x) { color: red; }\n", ":root ::highlight(x) { color: red; }\n", "body > ::highlight(x) { color: red; }\n", "body *::highlight(x) { color: red; }\n"]) {

@@ -14,7 +14,8 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-compact] .page-dock { margin-inline: calc(-1 * var(--sk-bleed-l)) calc(-1 * var(--sk-bleed-r)); padding-inline: var(--sk-bleed-l) var(--sk-bleed-r); }
 .page[data-compact] .page-head__main { flex-basis: 0; }
 .page[data-compact] .page-head__actions { flex-wrap: nowrap; max-width: 70%; overflow-x: auto; scrollbar-width: none; }
-.page[data-compact] .page-head__main > :not(.page-title, :focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* What styles whatever the header or the rail holds hangs on an attribute of theirs (`data-tight`, `data-shut`), not on the page's: under `.page[data-compact]` or `.page[data-folded]`, a scroll or a fold would restyle the whole page. */
+.page-head[data-tight] .page-head__main > :not(.page-title, :focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page[data-compact] .page-title { overflow: hidden; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .page[data-compact] .page-head__lead { display: inline-block; margin-right: 8px; vertical-align: -2px; color: var(--sk-ink2); }
 .page[data-head="line"], .page[data-head="line"][data-rail] { padding-top: 0; }   /* the rail's own rule (below) would give it 16px back */
@@ -40,7 +41,7 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page-head .page-head__compact { display: none; }
 .page[data-compact] .page-head[data-tools]:not([data-tools="kept"]) .page-head__below { display: none; }
 .page[data-compact] .page-head[data-tools="kept"] .page-head__below { display: flex; }
-.page[data-compact] .page-head[data-tools="kept"] .page-head__below > :not(.page-head__tools) { display: none; }
+.page .page-head[data-tight][data-tools="kept"] .page-head__below > :not(.page-head__tools) { display: none; }
 .page[data-compact] .page-head[data-tools] .page-head__actions { max-width: none; overflow: visible; }
 .page[data-compact] .page-head .page-head__compact { display: inline-flex; }
 @media (prefers-reduced-motion: reduce) { .page .page-head { transition: none; } }
@@ -63,7 +64,7 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 @media (width > 1100px) {
   .page[data-rail][data-folded] { grid-template-columns: minmax(0, 1fr) 48px; }
   .page[data-folded] .page__rail { padding: 0; overflow: hidden auto; scrollbar-width: none; }
-  .page[data-folded] .page__rail > :not(.page__rail-head, .page__gutter, .page__peek), .page[data-folded] .page__rail-head b { display: none; }
+  .page .page__rail[data-shut] > :not(.page__rail-head, .page__gutter, .page__peek), .page .page__rail[data-shut] .page__rail-head b { display: none; }
   .page[data-folded] .page__rail-head { justify-content: center; margin: 0; padding: 0; }
   .page[data-folded] .page__gutter { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; }
   .page[data-folded] .page__gutter:empty { display: none; }

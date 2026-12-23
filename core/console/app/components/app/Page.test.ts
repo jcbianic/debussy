@@ -57,9 +57,11 @@ test("the header turns compact when what sits above it leaves by the top, and un
   seen(false, 10);
   await set({});
   assert.equal(page().hasAttribute("data-compact"), true);
+  assert.ok(find(".page-head[data-tight]"), "the header says it too: what styles all it holds hangs there, not on the page");
   seen(true, 80);
   await set({});
   assert.equal(page().hasAttribute("data-compact"), false);
+  assert.equal(find(".page-head[data-tight]"), null);
 });
 
 test("a page that overflows the window by less than the header's height stays expanded, or the shorter document would bring the sentinel back and flip it for ever", async () => {
@@ -342,6 +344,14 @@ test("459 the claim comes before the focus: a page that follows an unfolded one 
   assert.equal(railFolded(), false);
   await mount(Page, { focus: true }, railSlots);
   assert.equal(railFolded(), true);
+});
+
+test("the rail says itself that it is folded, from the first draw: what hides all it holds hangs there, not on the page", async () => {
+  nuxt.states.clear();
+  const { set, find } = await mount(Page, { focus: true }, railSlots);
+  assert.ok(find(".page[data-folded] > .page__rail[data-shut]"));
+  await set({ focus: false });
+  assert.equal(find(".page__rail")!.hasAttribute("data-shut"), false);
 });
 
 test("459:C8 the Director's unfold holds while focus stays true; false gives the rail back; true again folds it", async () => {

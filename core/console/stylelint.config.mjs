@@ -49,6 +49,8 @@ export default {
     // No structural pseudo-class above a subject nothing names (`.a:last-child .b > :first-child`): every element is matched against it, so Chrome minds the ends of every
     // element, and what comes or goes at one (the bar of an arrival, in <main>) restyles all that its neighbour holds: 4 900 elements on a board. The component says which is
     // the last (`.b[data-last] > :last-child`).
+    // Nor under an attribute of the page or of the shell (`.page[data-compact] .b > :not(.c)`): a scroll or a fold that writes it restyles the whole page. It hangs on the part's own
+    // attribute (`.page-head[data-tight]`). Three are free to: `data-head`, which never changes, `data-fit`, which styles so on a phone alone, and `data-alone`, which hides the page whole.
     // No bare `[data-state]`: Reka sets it on every trigger (a sidebar link with a tooltip, a dialog's button), which would take the look meant for one block.
     "selector-disallowed-list": [[
       "/:has\\(.*\\)[^,]*[\\s>+~]\\*/",
@@ -56,6 +58,7 @@ export default {
       "/\\.(shell|page)(\\[[^\\]]*\\])*:has\\(.*\\)\\s+[^\\s,]/",
       "/(^|,)\\s*((html|body|:root)\\s*[\\s>]\\s*)?\\*?::highlight\\(/",
       "/:(first|last|only|nth)-[^,]*[\\s>+~](\\*|:(not|first|last|only|nth)[^\\s>+~,]*)\\s*(,|$)/",
+      "/\\.(shell|page)\\[data-(?!head|fit|alone)[^,]*[\\s>+~](\\*|:(not|first|last|only|nth)[^\\s>+~,]*)\\s*(,|$)/",
       "/(^|,)(?![^(]*\\))[^.,]*\\[data-state/",
     ], {
       message: (selector) => (/(^|,)(?![^(]*\))[^.,]*\[data-state/.test(selector)
@@ -64,6 +67,8 @@ export default {
         ? "no `::highlight()` of no ancestor (nor under html, body, :root): every element is matched against it at every restyle; scope it to the block that paints it (`.source ::highlight(…)`)"
         : /:(first|last|only|nth)-[^,]*[\s>+~](\*|:(not|first|last|only|nth)[^\s>+~,]*)\s*(,|$)/.test(selector)
         ? "no `:first-child`, `:last-child` or `:nth-child()` above a subject nothing names: what comes or goes at an end restyles all that its neighbour holds; the component says it (`.b[data-last] > :last-child`)"
+        : /\.(shell|page)\[data-/.test(selector) && !/:has\(/.test(selector)
+        ? "no `> :not(…)`, `*` or `:first-child` under an attribute of the page or of the shell: writing it restyles the whole page; hang it on the part's own attribute (`.page-head[data-tight] .b > :not(.c)`)"
         : "no `:has(…) > *`, nor `> :not(…)`, nor a bare tag, nor `.page:has(…) .part`: Chrome restyles far more than what changed; name what is styled by its class, or put an attribute on the subject (`.a[data-b] > *`)"),
     }],
   },
