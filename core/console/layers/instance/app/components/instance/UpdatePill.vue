@@ -27,7 +27,7 @@ watch(() => props.applyError, (e) => { if (e) open.value = true; });   // a refu
 
 <template>
   <UPopover v-if="about" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="instance-pill" :data-tone="tone" :aria-label="label"
+    <button type="button" class="instance-pill" :data-tone="tone" :aria-label="label" :title="label"
             data-test="update-pill">
       <UIcon :name="about.commit ? 'i-lucide-git-commit-horizontal' : 'i-lucide-tag'" class="icon-s" />
       <span class="instance-pill__dot" aria-hidden="true" />

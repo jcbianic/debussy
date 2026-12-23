@@ -1,15 +1,20 @@
 <script setup lang="ts">
 // What the browser alone reads (the badge, the pipeline, the counts' hint) is drawn under `<ClientOnly>` (card 596, ADR 0104 D1); a `room` entry (a board) keeps the room of its hint and its bar (in the fallback, and in the slot until the counts are read), and a `framed` hint (the frame's) is the server's.
-defineProps<{ item: NavItem; path: string; collapsed: boolean }>();
+const props = defineProps<{ item: NavItem; path: string; collapsed: boolean }>();
 defineEmits<{ resume: [id: string] }>();
 const { t } = useI18n();
+// Folded, the link has no text: its name is its label then what its badge counts, said by the tooltip as by `aria-label`. The badge is the browser's: it joins once mounted.
+const mounted = ref(false);
+onMounted(() => { mounted.value = true; });
+const name = computed(() => [props.item.paused ? t("shell.link.paused", { label: props.item.label }) : props.item.label,
+  ...(props.collapsed && mounted.value && props.item.badge ? [String(props.item.badgeLabel ?? props.item.hint ?? props.item.badge)] : [])].join(", "));
 const broken = ref(new Set<string>());
 </script>
 
 <template>
   <div class="rail__row" :data-paused="item.paused || undefined">
-  <BaseTip :text="item.paused ? t('shell.link.paused', { label: item.label }) : item.label" :kbds="kbds(item.keys?.[0])" :content="{ side: 'right' }" :off="!collapsed && !item.keys?.length && !item.paused">
-    <NuxtLink :to="item.to" class="rail__link" :aria-current="isCurrent(item, path) ? 'page' : undefined" :data-test="`nav-${item.id}`">
+  <BaseTip :text="name" :delay-duration="collapsed ? 0 : undefined" :kbds="kbds(item.keys?.[0])" :content="{ side: 'right' }" :off="!collapsed && !item.keys?.length && !item.paused">
+    <NuxtLink :to="item.to" class="rail__link" :aria-current="isCurrent(item, path) ? 'page' : undefined" :aria-label="collapsed ? name : undefined" :data-test="`nav-${item.id}`">
       <img v-if="item.image && !broken.has(item.image)" :src="item.image" alt="" class="rail__img" @error="broken.add(item.image)">
       <BaseMark v-else-if="item.tint" :icon="item.icon" :tint="item.tint" :data-test="`nav-${item.id}-mark`" />
       <UIcon v-else :name="item.icon" class="icon-l" />

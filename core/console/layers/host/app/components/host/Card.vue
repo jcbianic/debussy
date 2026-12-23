@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import type { HostView } from "../../utils/host";
 
-defineProps<{ host: HostView | null }>();
+const props = defineProps<{ host: HostView | null }>();
 const open = ref(false);
 const { t } = useI18n();
 const tongue = useTongue();
 const { hour } = useFormat();
+const label = computed(() => (props.host ? t("host.cardLabel", { level: hostLevelWords(props.host.level, tongue.value) }) : ""));
 </script>
 
 <template>
   <UPopover v-if="host" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="host-card" :data-tone="hostTone(host.level)" :aria-label="t('host.cardLabel', { level: hostLevelWords(host.level, tongue) })" data-test="host-card">
+    <button type="button" class="host-card" :data-tone="hostTone(host.level)" :aria-label="label" :title="label" data-test="host-card">
       <UIcon name="i-lucide-cpu" class="icon-s" />
       <span class="host-card__dot" aria-hidden="true" />
       <span v-for="m in host.measures" :key="m.key" class="host-card__value num" :data-tone="hostTone(m.level)">

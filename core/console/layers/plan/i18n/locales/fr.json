@@ -151,7 +151,8 @@
     "live": "Les cartes armées, lues sur leurs boards : on n'y déplace rien.",
     "nav": {
       "label": "Planification",
-      "yours": "{n} à armer pour vous"
+      "yours": "{n} à armer pour vous",
+      "waiting": "{n} en attente"
     },
     "issues": {
       "label": "Issues à prendre",
