@@ -424,6 +424,7 @@
       "attentionFailed": "Ce qui attend l'instance n'a pas pu être lu : l'absence d'une ligne ne dit rien.",
       "loading": "Lecture en cours…",
       "late": "{n} en retard",
+      "lateOne": "en retard",
       "since": "#{id} · depuis {span}",
       "instance": "Instance",
       "seeSession": "Voir la session",

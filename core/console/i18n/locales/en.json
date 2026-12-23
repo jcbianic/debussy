@@ -424,6 +424,7 @@
       "attentionFailed": "What the instance waits for could not be read: the absence of a line says nothing.",
       "loading": "Reading…",
       "late": "{n} late",
+      "lateOne": "late",
       "since": "#{id} · for {span}",
       "instance": "Instance",
       "seeSession": "See the session",

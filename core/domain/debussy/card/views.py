@@ -1702,13 +1702,15 @@ class PlacedCard(View):
 
 class AwaitingCard(View):
     """A card that waits for the Director: `word`, `asks` (an answer), `awaits` (a verdict) or `failed` (its handler's run was
-    stopped for a tool it lacks: `why` says which; no other failure is listed), since when (its activity's), and whether it is late."""
+    stopped for a tool it lacks: `why` says which; no other failure is listed), since when (its activity's), whether it is late, and the
+    decisions it awaits (`awaited`, as `PlacedCard`'s)."""
 
     card: CardHead
     word: str
     since: str
     late: bool = False
     why: str = ""
+    awaited: list[DecisionView] = []
     waiting: list[WaitingLine] = []
     unblocks: list[UnblockedCard] = []  # as `PlacedCard.unblocks`: what its verdict frees
 

@@ -746,6 +746,7 @@ class BoardReads:
                         since=p.activity.since,
                         late=p.activity.late,
                         why=p.activity.failure,
+                        awaited=p.awaited,
                         waiting=p.waiting,
                         unblocks=p.unblocks,
                     )

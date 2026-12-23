@@ -6,6 +6,7 @@ const props = withDefaults(defineProps<{ lines: readonly HomeBoardLine[]; read: 
 const emit = defineEmits<{ unfold: [board: string]; reply: [card: number, reply: AskReply]; resume: [board: string] }>();
 const { t } = useI18n();
 const { lasting } = useFormat();
+const tongue = useTongue();
 const open = (l: HomeBoardLine) => props.unfolded.includes(l.board.id);
 </script>
 
@@ -44,8 +45,9 @@ const open = (l: HomeBoardLine) => props.unfolded.includes(l.board.id);
         </div>
         <ul v-if="open(l) && l.cards.length" class="home-board__cards" :aria-label="t('shell.home.boards.cards', { name: l.board.name })">
           <li v-for="a in l.cards" :key="a.card.id" class="home-board__card" :data-late="a.late || undefined" :data-test="`home-card-${a.card.id}`">
-            <span class="home-row__text"><b>{{ a.card.title }}</b><span class="num">{{ t('shell.home.since', { id: a.card.id, span: lasting(cardAge(a.since, now)) }) }}</span><span v-if="a.why" data-test="home-card-why">{{ a.why }}</span></span>
-            <NuxtLink :to="cardPath(a.card)" class="home-row__go" data-test="home-card-see">{{ t('shell.home.answers.see', { id: a.card.id }) }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></NuxtLink>
+            <span class="home-row__text"><b>{{ a.card.title }}</b><span v-if="tileAwaitedText(a, tongue)" data-test="home-card-awaited">{{ tileAwaitedText(a, tongue) }}</span><span class="num">{{ t('shell.home.since', { id: a.card.id, span: lasting(cardAge(a.since, now)) }) }}</span><span v-if="a.why" data-test="home-card-why">{{ a.why }}</span></span>
+            <BasePill v-if="a.late" tone="bad" data-test="home-card-late">{{ t('shell.home.lateOne') }}</BasePill>
+            <NuxtLink :to="cardPath(a.card)" class="home-row__go" data-test="home-card-gesture">{{ homeGesture(a, tongue) }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></NuxtLink>
             <template v-if="a.word === 'asks'">
               <BaseQuestion v-for="w in a.waiting" :key="w.id" :line="w" :busy="answering" @reply="(r) => emit('reply', a.card.id, r)" />
             </template>
