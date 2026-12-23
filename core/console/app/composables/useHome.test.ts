@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, nuxt, settle, startEach } from "../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../test/composable.ts";
 import type { HomeReads } from "../utils/home.ts";
 import { useHome } from "./useHome.ts";
 
@@ -237,15 +237,34 @@ test("the conversations become threads in the order of the brick's hands, under 
   await unmount();
 });
 
-test("while the panel holds the list, the view keeps its order and the counts stay alive; once released, it sorts again", async () => {
-  const held = ref<string[] | null>(["b", "a"]);
-  const { result, unmount } = await open(reads({ held, conversations: ref([thread("a", "agent"), thread("b", "director")]) }));
-  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["b", "a"]);
-  held.value = ["a", "b"];
-  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["a", "b"], "the order is the one held");
-  assert.equal(result.hand.value, 1, "b is at the hand still: the counts read the threads, not the list held");
-  held.value = null;
-  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["b", "a"]);
+test("631:C6 a conversation closed from its row stays in place, greyed, until the hold releases it", async () => {
+  gateway.on("POST /api/assignments/b/close", {});
+  const list = ref([thread("a", "director"), thread("b", "director")]);
+  const { result, unmount } = await open(reads({ conversations: list, refreshThreads: async () => { list.value = [thread("a", "director"), thread("b", "closed")]; } }));
+  result.pick("hand");
+  const drawn = () => result.threadView.value.groups.flatMap((g) => g.rows.map((r) => [r.key, r.trace ?? ""]));
+  const before = drawn().map(([k]) => k);
+  await result.close(result.threadView.value.rows.find((t) => t.key === "b")!, "done");
+  await settle();
+  assert.deepEqual(drawn().map(([k]) => k), before);
+  assert.deepEqual(drawn().find(([k]) => k === "b"), ["b", "closed"]);
+  assert.equal(result.hand.value, 1);
+  await tick(700);
+  assert.deepEqual(drawn(), [["a", ""]]);
+  await unmount();
+});
+
+test("631:C6 changing the filter or a type lets the held rows go", async () => {
+  gateway.on("POST /api/assignments/a/close", {});
+  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]) }));
+  for (const change of [() => result.pick("hand"), () => result.toggleType("board")]) {
+    await result.close(result.threads.value[0]!, "done");
+    await tick(600);
+    assert.ok(result.threadView.value.groups[0]!.rows[0]!.trace);
+    change();
+    await settle();
+    assert.ok(!result.threadView.value.groups[0]?.rows[0]?.trace);
+  }
   await unmount();
 });
 
@@ -297,15 +316,10 @@ test("an instance with a conversation is not new", async () => {
   await unmount();
 });
 
-test("a click on a thread asks the layout's panel to open it; ⌘-click goes to the thread's session page", async () => {
-  const opened: string[] = [];
-  const filters: unknown[] = [];
-  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]), openThread: (t: { key: string }, from: unknown) => { opened.push(t.key); filters.push(from); } }));
+test("a click on a thread says the page reads it; ⌘-click goes to the thread's session page", async () => {
+  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]) }));
   const [row] = result.threadView.value.rows;
-  result.setScope("hand");
-  result.openThread(row!);
-  assert.deepEqual(opened, ["a"]);
-  assert.deepEqual(filters, [{ scope: "hand", types: ["conversation", "board", "instance", "learning", "request"] }], "the panel is told the filter the list was seen under");
+  assert.equal(result.openThread(row!), true);
   result.pageThread(row!);
   assert.deepEqual(nuxt.navigations.at(-1), "/observability/sessions/s-a");
   await unmount();
@@ -316,18 +330,36 @@ const mine = (o: Record<string, unknown> = {}) => reads({
   cards: ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z"), wait(3, "debussy", "2026-11-17T10:00:00Z")]), ...o,
 });
 
-test("563:C10 the groups of the hand are only under « À toi »: every other filter stays a flat list", async () => {
-  const { result, unmount } = await open(mine());
-  for (const s of ["", "agent", "queued", "failed", "closed"] as const) { result.setScope(s); assert.equal(result.handGroups.value, null, s || "all"); }
-  result.setScope("hand");
-  assert.deepEqual(result.handGroups.value!.map((g) => g.key).sort(), ["board:debussy", "board:site", "off"]);
+test("631:C2 the list is in groups under the six filters, the cards among them under « Tout » and « À toi », and a folded group stays folded from one filter to the other", async () => {
+  const { result, unmount } = await open(mine({ conversations: ref([thread("a", "director"), thread("b", "agent", "steward", { board: "site" }), thread("c", "closed")]) }));
+  const keys = () => result.threadView.value.groups.map((g) => g.key).sort();
+  assert.deepEqual(keys(), ["board:debussy", "board:site", "off"]);
+  result.fold("board:site");
+  for (const [s, groups] of [["hand", ["board:debussy", "board:site", "off"]], ["agent", ["board:site"]], ["queued", []], ["failed", []], ["closed", ["off"]]] as const) {
+    result.setScope(s);
+    assert.deepEqual(keys(), groups, s);
+    assert.deepEqual(result.folded.value, ["board:site"], s);
+  }
   await unmount();
 });
 
-test("563:C3 the rows of the groups add up to the hand of the band, a card counted once", async () => {
+test("631:C1 « Tout » reads the cards too: the list is reading while they are, and their failure is a notice", async () => {
+  const loading = await open(reads({ cards: ref(undefined) }));
+  assert.equal(loading.result.listRead.value, "loading");
+  loading.result.setScope("agent");
+  assert.equal(loading.result.listRead.value, "ok", "no card is listed under « En cours »");
+  await loading.unmount();
+  const failed = await open(reads({ cardsError: ref(new Error("502")) }));
+  assert.deepEqual(failed.result.listNotices.value, ["cards"]);
+  failed.result.setScope("closed");
+  assert.deepEqual(failed.result.listNotices.value, []);
+  await failed.unmount();
+});
+
+test("631:C3 the rows under « À toi » add up to the hand of the band, a card counted once", async () => {
   const { result, unmount } = await open(mine());
   result.setScope("hand");
-  assert.equal(result.handGroups.value!.reduce((n, g) => n + g.rows.length, 0), 4);
+  assert.equal(result.threadView.value.groups.reduce((n, g) => n + g.rows.length, 0), 4);
   assert.equal(result.band.value.counts[0]!.n, 4);
   await unmount();
 });
@@ -337,7 +369,7 @@ test("563:C3 a card of a board whose cards are threads is counted once, off the 
     boards: ref([board("debussy"), own]), cards: ref([wait(5, "self", "2026-11-27T11:30:00Z"), wait(6, "debussy", "2026-11-27T11:30:00Z")]), cardThreads: ref([listed("self", 5)]),
   }));
   result.setScope("hand");
-  assert.deepEqual(result.handGroups.value!.map((g) => [g.key, g.rows.length]).sort(), [["board:debussy", 1], ["off", 1]]);
+  assert.deepEqual(result.threadView.value.groups.map((g) => [g.key, g.rows.length]).sort(), [["board:debussy", 1], ["off", 1]]);
   assert.equal(result.band.value.counts[0]!.n, 2);
   await unmount();
 });
@@ -367,24 +399,9 @@ test("563:C6 a card that was answered leaves its group, the group that empties i
   result.fold("board:debussy");
   cards.value = [wait(2, "debussy", "2026-11-16T10:00:00Z"), wait(3, "debussy", "2026-11-16T11:00:00Z")];
   await settle();
-  assert.deepEqual(result.handGroups.value!.map((g) => [g.key, g.rows.length]), [["board:debussy", 2]]);
+  assert.deepEqual(result.threadView.value.groups.map((g) => [g.key, g.rows.length]), [["board:debussy", 2]]);
   assert.deepEqual(result.folded.value, ["board:debussy"]);
   await unmount();
-});
-
-test("563:C9 under « À toi » the list is reading while the cards are, and their failure is a notice, never « nothing »", async () => {
-  const loading = await open(reads({ cards: ref(undefined) }));
-  assert.equal(loading.result.listRead.value, "ok", "under « Tout » nothing changes");
-  loading.result.setScope("hand");
-  assert.equal(loading.result.listRead.value, "loading");
-  await loading.unmount();
-  const failed = await open(reads({ cardsError: ref(new Error("502")) }));
-  failed.result.setScope("hand");
-  assert.deepEqual(failed.result.listNotices.value, ["cards"]);
-  assert.equal(failed.result.listRead.value, "ok");
-  failed.result.setScope("");
-  assert.deepEqual(failed.result.listNotices.value, []);
-  await failed.unmount();
 });
 
 const own = { ...board("self"), is_self: true, model: "", states: [{ id: "cadrage", label: "Cadrage", end: "" }, { id: "merged", label: "Fusionnée", end: "success" }] };
@@ -475,7 +492,7 @@ test("a reply goes by the door of the thread's kind, with the conversation's nam
   await unmount();
 });
 
-test("a reply read again the conversations and the cards, and a held one says why in its toast", async () => {
+test("a reply read again the conversations and the cards, and one kept by the queue says why in its toast", async () => {
   gateway.on("POST /api/agents/ag1/conversations", { outcome: "held", why: "la file est en pause" });
   let read = 0;
   const { result, unmount } = await open(reads({ refreshThreads: async () => { read++; } }));
@@ -485,13 +502,32 @@ test("a reply read again the conversations and the cards, and a held one says wh
   await unmount();
 });
 
-test("a refused reply is a toast with its why, nothing is read again and the reply is not taken for sent", async () => {
+test("631:C12 a refused reply is written under its row with its why, the draft is kept and nothing is read again", async () => {
   gateway.on("POST /api/agents/ag1/conversations", () => { throw gateway.failure(403, "mise en pause"); });
   let read = 0;
   const { result, unmount } = await open(reads({ refreshThreads: async () => { read++; } }));
+  result.act({ act: "draft", thread: hthread(), text: "Oui" });
   assert.equal(await result.reply(hthread(), "Oui"), false);
-  assert.match(nuxt.toasts[0]!.description!, /mise en pause/);
+  assert.deepEqual([result.failed.value!.key, result.failed.value!.act], ["assignment:a1", "send"]);
+  assert.match(result.failed.value!.why, /mise en pause/);
+  assert.equal(result.drafts.value["assignment:a1"], "Oui");
+  assert.equal(nuxt.toasts.length, 0, "written under the row and above the field");
   assert.equal(read, 0);
+  await unmount();
+});
+
+test("631:C12 an accepted reply empties the draft, says nothing over the page and takes the refusal away", async () => {
+  let refuse = true;
+  gateway.on("POST /api/agents/ag1/conversations", () => { if (refuse) throw gateway.failure(403, "non"); return told; });
+  const { result, unmount } = await open(reads());
+  result.act({ act: "draft", thread: hthread(), text: "Oui" });
+  await result.reply(hthread(), "Oui");
+  refuse = false;
+  nuxt.toasts.length = 0;
+  assert.equal(await result.reply(hthread(), "Oui"), true);
+  assert.equal(result.failed.value, null);
+  assert.equal(result.drafts.value["assignment:a1"], undefined);
+  assert.equal(nuxt.toasts.length, 0);
   await unmount();
 });
 
@@ -511,18 +547,34 @@ test("closing a conversation sends the outcome the Director chose to its assignm
   assert.equal(await result.close(hthread(), "dropped"), true);
   assert.deepEqual(gateway.to("POST /api/assignments/assignment%3Aa1/close")[0]!.body, { outcome: "dropped" });
   assert.equal(read, 1);
-  assert.equal(nuxt.toasts[0]!.title, "Conversation close : abandonné");
+  assert.equal(nuxt.toasts.length, 0, "the row says it");
   await unmount();
 });
 
-test("a refused closing is a toast « Clôture refusée » with the server's why, reads nothing again and answers false", async () => {
+test("631:C10 a refused closing is written under its row, moves nothing, reads nothing again and answers false", async () => {
   gateway.on("POST /api/assignments/assignment%3Aa1/close", () => { throw gateway.failure(409, "Ravel travaille : arrête d'abord son run"); });
   let read = 0;
   const { result, unmount } = await open(reads({ refreshThreads: async () => { read++; } }));
   assert.equal(await result.close(hthread(), "done"), false);
-  assert.equal(nuxt.toasts[0]!.title, "Clôture refusée");
-  assert.match(nuxt.toasts[0]!.description!, /arrête d'abord son run/);
+  assert.deepEqual([result.failed.value!.key, result.failed.value!.act], ["assignment:a1", "close"]);
+  assert.match(result.failed.value!.why, /arrête d'abord son run/);
+  assert.equal(nuxt.toasts.length, 0);
   assert.equal(read, 0);
+  assert.ok(!result.threadView.value.groups[0]?.rows[0]?.trace);
+  await unmount();
+});
+
+test("631:C8 two closings within 600 ms send one and open nothing", async () => {
+  gateway.on("POST /api/assignments/assignment%3Aa1/close", {});
+  gateway.on("POST /api/assignments/assignment%3Aa2/close", {});
+  const { result, unmount } = await open(reads());
+  await result.close(hthread(), "done");
+  assert.equal(await result.close(hthread({ key: "assignment:a2" }), "done"), false);
+  assert.equal(result.openThread(hthread()), false);
+  assert.equal(gateway.calls.filter((c) => c.path.endsWith("/close")).length, 1);
+  await tick(600);
+  assert.equal(result.openThread(hthread()), true);
+  assert.equal(await result.close(hthread({ key: "assignment:a2" }), "done"), true);
   await unmount();
 });
 
@@ -645,5 +697,74 @@ test("633:C7 a relaunched card is confirmed; one held back is a warning", async 
   gateway.on("POST /api/cards/7/relaunch", { outcome: "held", why: "la file est en pause", name: "Ravel" });
   await result.relaunchThread(card);
   assert.deepEqual(nuxt.toasts.map((t) => [t.title, t.color]), [["Conversation relancée", undefined], ["Réponse écrite, pas remise", "warning"]]);
+  await unmount();
+});
+
+test("631:C6 a card answered from its row stays there, said, with no toast over the page; a refusal is written under it", async () => {
+  let refuse = true;
+  gateway.on("POST /api/cards/1/journal", () => { if (refuse) throw gateway.failure(403, "non"); return written(); });
+  const cards = ref([wait(1, "debussy", "2026-11-26T10:00:00Z")]);
+  const { result, unmount } = await open(reads({ cards, refresh: async () => { cards.value = []; } }));
+  const rows = () => result.threadView.value.groups.flatMap((g) => g.rows.map((r) => [r.key, r.trace ?? ""]));
+  await result.answer(1, { kind: "answer", to: 4, text: "Oui" });
+  assert.deepEqual([result.failed.value!.key, result.failed.value!.why.includes("non")], ["card:1", true]);
+  refuse = false;
+  nuxt.toasts.length = 0;
+  await result.answer(1, { kind: "answer", to: 4, text: "Oui" });
+  await settle();
+  assert.deepEqual(rows(), [["card:1", "said"]]);
+  assert.equal(nuxt.toasts.length, 0);
+  await unmount();
+});
+
+test("631:C6 a type hidden while a closing is in flight holds nothing", async () => {
+  let answer!: (v: unknown) => void;
+  gateway.on("POST /api/assignments/a/close", () => new Promise((done) => { answer = done; }));
+  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]) }));
+  const closing = result.close(result.threads.value[0]!, "done");
+  await settle();
+  result.toggleType("conversation");
+  await settle();
+  answer({});
+  await closing;
+  assert.deepEqual(result.threadView.value.groups, []);
+  await unmount();
+});
+
+test("631:C7 reading holds the order of the list; a filter starts it again", async () => {
+  const list = ref([thread("a", "director"), thread("b", "director")]);
+  const { result, unmount } = await open(reads({ conversations: list }));
+  const keys = () => result.threadView.value.groups.flatMap((g) => g.rows.map((r) => r.key));
+  const first = keys();
+  result.reading(true);
+  list.value = [thread("b", "agent"), thread("a", "director")];
+  await settle();
+  assert.deepEqual(keys(), first, "nothing moves while it is read");
+  result.toggleType("board");
+  await settle();
+  assert.deepEqual(keys(), ["a", "b"], "a change of filter sorts again");
+  result.reading(false);
+  await unmount();
+});
+
+test("631:C7 a closing the server took is told before the lists are read again; a refused one is not, and no toast covers it", async () => {
+  let refuse = true;
+  gateway.on("POST /api/assignments/a/close", () => { if (refuse) throw gateway.failure(409, "non"); return {}; });
+  const order: string[] = [];
+  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]), refreshThreads: async () => { order.push("read"); } }));
+  await result.close(result.threads.value[0]!, "done", () => order.push("taken"));
+  assert.deepEqual([order, nuxt.toasts.length, result.failed.value!.act], [[], 0, "close"]);
+  refuse = false;
+  await tick(600);
+  await result.close(result.threads.value[0]!, "done", () => order.push("taken"));
+  assert.deepEqual(order, ["taken", "read"]);
+  await unmount();
+});
+
+test("631:C9 a conversation is read here, a card opens on its page, and a row just closed opens nothing", async () => {
+  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]) }));
+  assert.equal(result.openThread(result.threads.value[0]!), true);
+  assert.equal(result.openThread({ card: 7 } as never), false);
+  assert.equal(nuxt.navigations.at(-1), "/cards/7");
   await unmount();
 });

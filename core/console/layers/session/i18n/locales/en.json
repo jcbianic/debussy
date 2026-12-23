@@ -339,10 +339,7 @@
       }
     },
     "thread": {
-      "page": "Session",
-      "hide": "Hide the panel",
-      "failed": "The conversation could not be read.",
-      "reading": "Reading the conversation…"
+      "failed": "The conversation could not be read."
     },
     "runners": {
       "hub": "hub",

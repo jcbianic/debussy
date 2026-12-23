@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import type { HomeHandGroup as HandGroupData, HomeThread, ThreadAct } from "~/utils/home";
+import type { HomeFailed, HomeScope, HomeThread, HomeThreadGroup, ThreadAct } from "~/utils/home";
 
-const props = withDefaults(defineProps<{ group: HandGroupData; folded: boolean; composing?: string; fresh?: { session: string; card: number } | null; pulls?: Readonly<Record<number, string>>; busy?: boolean; failure?: string }>(), { composing: "", fresh: null, pulls: () => ({}), busy: false, failure: "" });
+const props = withDefaults(defineProps<{ group: HomeThreadGroup; scope: HomeScope; folded: boolean; composing?: string; fresh?: { session: string; card: number } | null; pulls?: Readonly<Record<number, string>>; drafts?: Readonly<Record<string, string>>; busy?: boolean; failed?: HomeFailed | null; current?: string }>(), { current: "", composing: "", fresh: null, pulls: () => ({}), drafts: () => ({}), busy: false, failed: null });
 const emit = defineEmits<{ fold: [key: string]; open: [thread: HomeThread]; page: [thread: HomeThread]; act: [a: ThreadAct] }>();
 const { t } = useI18n();
 const { lasting } = useFormat();
 const name = computed(() => props.group.board?.name ?? t("shell.home.threads.scope"));
 const since = computed(() => lasting(Math.max(60, props.group.oldest * 60)));
 const said = computed(() => {
-  const n = props.group.rows.length;
-  return props.group.late ? t("shell.home.hand.saidLate", { label: name.value, n, late: props.group.late, since: since.value }, n) : t("shell.home.hand.said", { label: name.value, n, since: since.value }, n);
+  const n = props.group.count;
+  const parts = [t("shell.home.hand.said", { label: name.value, n }, n)];
+  if (props.group.late) parts.push(t("shell.home.hand.saidLate", { n: props.group.late }));
+  if (props.group.hand) parts.push(t("shell.home.hand.saidHand", { n: props.group.hand, since: since.value }));
+  return `${parts.join(", ")}.`;
 });
 </script>
 
@@ -19,12 +22,13 @@ const said = computed(() => {
       <UIcon name="i-lucide-chevron-down" class="hand-group__chevron icon-s" />
       <BaseMark :icon="group.board ? (group.board.icon ? `i-lucide-${group.board.icon}` : 'i-lucide-layout-dashboard') : 'i-lucide-message-circle'" :tint="group.board?.color" />
       <span class="hand-group__name">{{ name }}</span>
-      <span class="hand-group__count num" data-test="hand-group-count">{{ group.rows.length }}</span>
+      <span class="hand-group__count num" data-test="hand-group-count">{{ group.count }}</span>
+      <span v-if="group.hand && scope === ''" class="hand-group__hand num" :title="t('shell.home.threads.hand')" data-test="hand-group-hand"><UIcon name="i-lucide-hand" class="icon-s" />{{ group.hand }}</span>
       <span v-if="group.late" class="hand-group__late num" :title="t('shell.home.threads.late')" data-test="hand-group-late"><UIcon name="i-lucide-alarm-clock" class="icon-s" />{{ group.late }}</span>
-      <span class="hand-group__oldest num" :title="t('shell.home.hand.oldest')" data-test="hand-group-oldest"><UIcon name="i-lucide-hourglass" class="icon-s" />{{ since }}</span>
+      <span v-if="group.hand" class="hand-group__oldest num" :title="t('shell.home.hand.oldest')" data-test="hand-group-oldest"><UIcon name="i-lucide-hourglass" class="icon-s" />{{ since }}</span>
     </button>
     <ul v-if="!folded" class="threads__list">
-      <HomeThreadRow v-for="th in group.rows" :key="th.key" :thread="th" grouped :composing="composing === th.key" :fresh="homeIsFresh(th, fresh)" :pull="th.card ? pulls[th.card] : undefined" :busy="busy" :failure="failure" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
+      <HomeThreadRow v-for="th in group.rows" :key="th.key" :thread="th" :composing="composing === th.key" :fresh="homeIsFresh(th, fresh)" :pull="th.card ? pulls[th.card] : undefined" :busy="busy" :draft="drafts[th.key]" :failed="failed" :current="th.key === current" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
     </ul>
   </section>
 </template>

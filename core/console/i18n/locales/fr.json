@@ -390,7 +390,8 @@
         "notTold": "Réponse écrite, pas remise",
         "refused": "Réponse refusée",
         "see": "voir #{id}",
-        "relaunched": "Conversation relancée"
+        "relaunched": "Conversation relancée",
+        "refusedBecause": "Réponse refusée : {why}"
       },
       "awaiting": "À traiter",
       "cardsFailed": "Les cartes qui attendent n'ont pas pu être lues : ce qui est listé ici peut être périmé, et l'absence d'une carte ne dit rien.",
@@ -484,14 +485,14 @@
         "none": "Aucune demande possible : parle d'abord au steward de l'instance."
       },
       "hand": {
-        "said": "{label} : {n} demande, la plus ancienne attend depuis {since}.|{label} : {n} demandes, la plus ancienne attend depuis {since}.",
-        "saidLate": "{label} : {n} demande, dont {late} en retard, la plus ancienne attend depuis {since}.|{label} : {n} demandes, dont {late} en retard, la plus ancienne attend depuis {since}.",
+        "said": "{label} : {n} ligne|{label} : {n} lignes",
+        "saidLate": "{n} en retard",
+        "saidHand": "{n} à toi, la plus ancienne attend depuis {since}",
         "oldest": "Attente la plus longue"
       },
       "threads": {
         "title": "Fils",
         "scope": "Hors board",
-        "scopeHand": "à toi · boards compris",
         "late": "En retard",
         "label": "Filtrer par état",
         "typesLabel": "Filtrer par type",
@@ -550,8 +551,7 @@
           "metaClick": "⌘ clic",
           "relaunch": "Relancer",
           "pull": "Ouvrir la PR",
-          "decide": "Trancher",
-          "close": "Clore"
+          "decide": "Trancher"
         },
         "reply": {
           "placeholder": "Ta réponse à {agent}…",
@@ -563,26 +563,31 @@
           "prev": "Fil précédent",
           "next": "Fil suivant",
           "at": "{at} / {of}",
-          "said": "Fil {at} sur {of} : {title}",
-          "end": {
-            "empty": "Plus rien dans cette liste",
-            "rest": "Fin de la liste",
-            "done": "Faits",
-            "dropped": "Abandonnés",
-            "replied": "Répondus",
-            "back": "Revoir le fil laissé | Revoir les {n} fils laissés",
-            "home": "Retour à l'accueil"
-          }
+          "said": "Fil {at} sur {of} : {title}"
         },
         "closing": {
           "done": "Terminer",
           "dropped": "Abandonner",
-          "refused": "Clôture refusée",
           "label": "Clore :",
           "group": "Clore la conversation",
           "doneTitle": "Clore la conversation : faite",
           "droppedTitle": "Clore la conversation : abandonnée",
-          "said": "Conversation close : {outcome}"
+          "about": "Clore « {title} »",
+          "doneAbout": "Terminer « {title} »",
+          "droppedAbout": "Abandonner « {title} »",
+          "refusedBecause": "Clôture refusée : {why}"
+        },
+        "said": "répondu",
+        "working": "Une délégation travaille encore",
+        "read": {
+          "back": "Retour à la liste",
+          "label": "Lecture",
+          "hide": "Fermer la lecture",
+          "session": "Ouvrir la page de la session",
+          "reading": "La conversation se lit…",
+          "working": "{agent} travaille",
+          "delegated": "Délégation au travail",
+          "review": "Relire"
         }
       }
     },

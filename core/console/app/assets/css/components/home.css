@@ -109,7 +109,6 @@
 .threads { container: threads / inline-size; min-width: 0; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .threads__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
 .threads__head h2 { margin: 0 6px 0 0; font: var(--sk-title-weight) 17px/1.2 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); }
-.threads__head h2 small { margin-left: 6px; color: var(--sk-ink3); font: 12px var(--sk-font-mono); }
 .threads__types { display: inline-flex; gap: 2px; margin-left: auto; }
 .threads__types button { display: inline-grid; place-items: center; width: 30px; height: 28px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; }
 .threads__types button:hover { color: var(--sk-ink); }
@@ -118,9 +117,6 @@
 .threads__list { margin: 0; padding: 0; list-style: none; }
 .thread { position: relative; border-top: 1px solid var(--sk-line); }
 .thread:first-child { border-top: 0; }
-.thread[data-state="director"] { box-shadow: inset 3px 0 0 var(--sk-human); }
-.thread[data-state="failed"] { box-shadow: inset 3px 0 0 var(--sk-bad); }
-.thread[data-grouped] { box-shadow: none; }
 .thread__go { position: relative; z-index: 1; flex: none; padding: 0 6px; border: 0; background: none; color: var(--sk-human); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .thread__go:hover { text-decoration: underline; }
 .thread__frees { position: relative; z-index: 1; display: inline-flex; flex: none; align-items: center; gap: 4px; color: var(--sk-ink2); font-size: 12px; }
@@ -148,6 +144,18 @@
 .thread[data-state="director"] .thread__step { --sk-now: var(--sk-human); }
 .thread[data-state="failed"] .thread__step { --sk-now: var(--sk-bad); }
 .thread__outcome { flex: none; color: var(--sk-ink3); font-size: 12px; white-space: nowrap; }
+.thread__working { display: inline-grid; color: var(--sk-accent); }
+.thread__close { position: relative; z-index: 1; display: inline-flex; flex: none; gap: 4px; margin: -4px 0; padding: 4px; cursor: default; }
+.thread__close button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; }
+.thread__close button:hover:not(:disabled) { border-color: var(--sk-line2); background: var(--sk-raised); }
+.thread__close button[data-act="close-done"]:hover:not(:disabled) { border-color: var(--sk-ok); color: var(--sk-ok); }
+.thread__close button[data-act="close-dropped"]:hover:not(:disabled) { color: var(--sk-ink); }
+.thread__close button:disabled { opacity: 0.5; cursor: default; }
+.thread[data-trace] .thread__line { background: color-mix(in oklab, var(--sk-sunk) 60%, transparent); }
+.thread[data-trace] .thread__outcome { color: var(--sk-ink); font-weight: 600; }
+.thread[data-trace="closed"] .thread__state, .thread[data-trace][data-outcome="done"] .thread__outcome { color: var(--sk-ok); }
+.thread[data-outcome="dropped"] .thread__state { color: var(--sk-ink3); }
+.thread__refused { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 12px 10px 48px; padding: 7px 10px; border: 1px solid var(--sk-bad); border-radius: var(--sk-radius); background: var(--sk-docked); color: var(--sk-bad); font-size: 12.5px; line-height: 1.35; }
 .thread__place { display: inline-flex; flex: none; max-width: 120px; overflow: hidden; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .thread__place span { overflow: hidden; text-overflow: ellipsis; }
 .thread__age { flex: none; min-width: 44px; color: var(--sk-ink2); font: 12px var(--sk-font-mono); text-align: right; }
@@ -164,6 +172,7 @@
 .thread__reply { display: grid; gap: 8px; padding: 2px 12px 12px 48px; }
 .thread__said { margin: 0; padding: 6px 10px; border-left: 3px solid var(--sk-human); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-human) 12%, transparent); color: var(--sk-ink); font-size: 13px; }
 .thread__reply .link--quiet { justify-self: start; color: var(--sk-ink3); }
+.thread__reply button { position: relative; }   /* over the title's target, which spans the row */
 .threads__empty { display: grid; justify-items: start; gap: 10px; margin: 12px; padding: 22px 20px; border: var(--sk-stroke) dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); }
 .threads__empty p { margin: 0; }
 .threads__empty .threads__said { color: var(--sk-ink); font: var(--sk-title-weight) 18px/1.3 var(--sk-font-display); }
@@ -174,6 +183,60 @@
 .threads__ghost i { display: block; width: 18px; height: 10px; border-radius: 99px; background: var(--sk-sunk); }
 
 @container home (max-width: 880px) { .home__body { grid-template-columns: minmax(0, 1fr); } }
+/* A conversation is read: the list narrows, the boards go under it, the reading takes the right and stays in sight. The list's own replies fold, unmounted none. */
+@container home (min-width: 720px) {
+  .home[data-read] .home__body { grid-template-columns: clamp(290px, 38cqi, 460px) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .home[data-read] .threads { grid-area: 1 / 1; }
+  .home[data-read] .home__side { grid-area: 2 / 1; }
+  .home[data-read] .home__read { grid-area: 1 / 2 / 3 / 3; position: sticky; top: calc(var(--sk-dock-compact) + 12px); height: var(--sk-read-h, 560px); min-height: 360px; }
+}
+.home[data-read] .thread__reply { display: none; }
+.thread[aria-current] .thread__line { background: var(--sk-raised); box-shadow: inset 3px 0 0 var(--sk-ink); }
+.read { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-docked); box-shadow: var(--sk-elevation); }
+.read__head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 6px 14px; }
+.read__title { display: -webkit-box; flex: 1; min-width: 0; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.read .pile { padding-left: 4px; border: 0; }
+.read__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px 10px; border-bottom: 1px solid var(--sk-line2); }
+.read__meta { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; overflow: hidden; color: var(--sk-ink2); font-size: 12.5px; white-space: nowrap; }
+.read__meta .num { font: 12px var(--sk-font-mono); }
+.read__state { display: inline-flex; align-items: center; gap: 6px; min-height: 31px; color: var(--sk-ink2); font-size: 13px; white-space: nowrap; }
+.read__last { display: flex; align-items: center; gap: 6px; margin: 0; padding: 5px 14px; border-bottom: 1px solid var(--sk-line); background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12.5px; white-space: nowrap; }
+.read__last span { overflow: hidden; text-overflow: ellipsis; }
+.read__last .link { margin-left: auto; padding: 0; border: 0; background: none; color: var(--sk-accent); font: 600 12.5px var(--sk-font-ui); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.read .thread__refused { margin: 10px 14px 0; }
+.read .read__body { overflow: hidden; padding: 0; }
+.read .read__chat { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.read .chat .runnav { margin: 8px 12px 0; }
+.read .chat__scroll { min-height: 0; padding: 14px; overscroll-behavior: contain; }
+/* At the foot of the pane, beside the new-card button. */
+.read .chat__footer { position: relative; padding: 10px 60px 10px 12px; }
+.read .conversation__start { flex: 1; min-height: 0; padding: 14px 60px 14px 14px; overflow-y: auto; }
+.read__title:focus { outline: none; }
+.read__back { display: none; }
+/* A small screen (the page says so: `alone`): the reading stands alone under the shell's bar. */
+.page:has(.home[data-read="alone"]) { padding: 0; }
+.page:has(.home[data-read="alone"]) .page-head, .shell:has(.home[data-read="alone"]) .card-fab,
+.home[data-read="alone"] > :not(.home__body), .home[data-read="alone"] .home__body > :not(.home__read) { display: none; }
+.home[data-read="alone"] .home__body { display: block; }
+.home[data-read="alone"] .home__read { position: static; height: calc(100dvh - var(--sk-bar-h)); min-height: 360px; border-width: 0; border-radius: 0; box-shadow: none; }
+.home[data-read="alone"] .read :is(.chat__footer, .conversation__start) { padding-right: 12px; }
+.home[data-read="alone"] .read__head { gap: 4px; padding: 4px 6px 2px 4px; }
+.home[data-read="alone"] :is(.read__back, .read__head .pile button) { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+.home[data-read="alone"] :is(.read__hide, .read__face) { display: none; }
+.home[data-read="alone"] :is(.closer__pair button, .read__meta a, .read__last .link) { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.home[data-read="alone"] .read :is(.composer__icon, .composer__foot button, .composer__verdict button) { min-width: 44px; min-height: 44px; }
+/* A finger's 44 px on a row, no two targets over one another: ✓ and ✕ keep their drawing, their target goes 6 px around. */
+@container home (max-width: 720px) {
+  .thread__menu { margin: -8px 0; }
+  .thread__menu .icon-btn { width: 44px; height: 44px; }
+  .thread__menu .menu button, .thread__go { min-height: 44px; }
+  .thread__reply button { min-width: 44px; min-height: 44px; }
+  .thread .thread__close { gap: 12px; margin: 0; padding: 6px; }
+  .thread .thread__line > :is(.thread__agent, .thread__step, .thread__place, .thread__age, .thread__late, .thread__outcome),
+  .thread .thread__main > .thread__agent { align-self: center; }
+  .thread__close button { position: relative; width: 32px; height: 32px; }
+  .thread__close button::after { content: ""; position: absolute; inset: -7px; }
+}
 @container threads (max-width: 720px) {
   .thread__line { flex-wrap: wrap; align-items: flex-start; gap: 3px 8px; padding: 9px 8px 9px 12px; }
   .thread__line::before { content: ""; order: 5; flex: 0 0 100%; height: 0; }
@@ -191,6 +254,9 @@
   .thread__place + .thread__age { margin-left: 4px; }
   .thread__late { order: 9; margin: 0 -4px 0 auto; height: 18px; }
   .thread__late + .thread__age { margin-left: 0; }
+  .thread__close { order: 10; align-self: center; margin: -8px 0; }
+  .thread__outcome { order: 8; }
+  .thread__refused { margin-left: 12px; }
 }
 
 .hand-group { border-top: 1px solid var(--sk-line); }
@@ -200,7 +266,8 @@
 .hand-group__chevron { flex: none; color: var(--sk-ink3); transition: transform 0.15s; }
 .hand-group__head[aria-expanded="false"] .hand-group__chevron { transform: rotate(-90deg); }
 .hand-group__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hand-group__count { flex: none; color: var(--sk-human); font: 600 12.5px var(--sk-font-mono); }
+.hand-group__count { flex: none; color: var(--sk-ink2); font: 600 12.5px var(--sk-font-mono); }
+.hand-group__hand { display: inline-flex; flex: none; align-items: center; gap: 3px; color: var(--sk-human); font: 600 12.5px var(--sk-font-mono); }
 .hand-group__late { display: inline-flex; flex: none; align-items: center; gap: 3px; color: var(--sk-bad); font: 12px var(--sk-font-mono); }
 .hand-group__oldest { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-left: auto; color: var(--sk-ink2); font: 12px var(--sk-font-mono); }
 @media (pointer: coarse) { .hand-group__head { min-height: 44px; } }

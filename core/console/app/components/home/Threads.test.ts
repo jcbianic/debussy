@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
-import { homeHand, homeThreads, homeThreadView, THREAD_TYPES, type HomeScope, type HomeThread } from "../../utils/home.ts";
+import { homeThreadGroups, homeThreads, homeThreadView, THREAD_TYPES, type HomeScope, type HomeThread } from "../../utils/home.ts";
 import Threads from "./Threads.vue";
 
 const NOW = Date.parse("2026-11-27T12:00:00Z");
@@ -12,11 +12,11 @@ const looks = [{ id: "debussy", name: "Debussy", color: "violet", icon: "rocket"
 const props = (list: unknown[], o: { scope?: HomeScope; types?: string[]; read?: string; cards?: unknown[]; folded?: string[] } = {}) => {
   const types = (o.types ?? [...THREAD_TYPES]) as never;
   const view = homeThreadView(homeThreads(list as never, NOW), o.scope ?? "", types);
-  return { view, scope: o.scope ?? "", types, read: o.read ?? "ok", hand: o.scope === "hand" ? homeHand(view.rows, (o.cards ?? []) as never, looks, NOW) : null, folded: o.folded ?? [], notices: [] };
+  return { view: { ...view, groups: homeThreadGroups(view.rows, o.scope ?? "", (o.cards ?? []) as never, looks, NOW) }, scope: o.scope ?? "", types, read: o.read ?? "ok", folded: o.folded ?? [], notices: [] };
 };
 const mixed = [conv("a", "talk", "director", 125), conv("b", "talk", "director", 5), conv("c", "steward", "agent", 5), conv("d", "instance", "failed", 5), conv("e", "talk", "closed", 30 * 60), conv("f", "talk", "idle", 5)];
 
-test("the list draws the rows in the order given, one per thread", async () => {
+test("the list draws the rows of its groups, one per thread", async () => {
   const { findAll } = await mount(Threads, props(mixed));
   assert.deepEqual(findAll("li[data-test=thread]").map((l) => l.getAttribute("data-key")), ["a", "b", "d", "c", "f"]);
 });
@@ -53,13 +53,23 @@ test("each filter has its empty state", async () => {
   assert.match((await mount(Threads, props([], { scope: "" }))).find("[data-test=threads-empty]")!.textContent!, /Aucun fil ouvert ni clos depuis 24 h/);
 });
 
-test("563:C1 under « À toi » the groups take the place of the flat list, and the old message to unfold the ✋ is gone", async () => {
-  const list = [conv("a", "talk", "director", 125)];
-  const { find, findAll } = await mount(Threads, props(list, { scope: "hand", cards: [waits(1, "debussy"), waits(2, "site", 600)] }));
+test("631:C2 under every filter the rows are in groups, never a flat list, and the header says no scope", async () => {
+  for (const scope of ["", "hand", "agent", "failed", "closed"] as const) {
+    const { find, findAll } = await mount(Threads, props(mixed, { scope }));
+    assert.ok(findAll("[data-test=hand-group]").length, scope || "all");
+    assert.equal(find("[data-test=home-threads] > .threads__list"), null, scope || "all");
+    assert.equal(find("[data-test=home-threads] h2")!.textContent!.trim(), "Fils");
+  }
+});
+
+test("631:C1 under « Tout » the cards that await are rows of their board's group, and the header counts those at the Director's hand", async () => {
+  const { find, findAll } = await mount(Threads, props([conv("a", "talk", "director", 125)], { cards: [waits(1, "debussy"), waits(2, "site", 600)] }));
   assert.deepEqual(findAll("[data-test=hand-group]").map((g) => g.getAttribute("data-key")), ["board:site", "off", "board:debussy"]);
-  assert.equal(find(":scope > .threads__list, [data-test=home-threads] > .threads__list"), null, "no flat list");
-  assert.match(find("[data-test=home-threads] h2 small")!.textContent!, /à toi · boards compris/);
-  assert.ok(!/déplie/.test(find("[data-test=home-threads]")!.textContent!));
+  assert.equal(findAll("li[data-test=thread]").length, 3);
+  assert.equal(findAll("[data-test=hand-group-hand]").length, 3);
+  assert.equal(find("[data-test=threads-empty]"), null);
+  const mine = await mount(Threads, props([conv("a", "talk", "director", 125)], { scope: "hand" }));
+  assert.equal(mine.find("[data-test=hand-group-hand]"), null, "under « À toi » the count of rows says it");
 });
 
 test("563:C9 nothing that waits says « Rien ne t'attend. » with no header, and « Voir tous les fils » goes to « Tout »", async () => {
@@ -77,12 +87,6 @@ test("563:C9 reading shows the ghosts, and a failed read of the cards shows its 
   const failed = await mount(Threads, { ...props([conv("a", "talk", "director", 5)], { scope: "hand" }), notices: ["cards"] });
   assert.match(failed.find("[data-test=threads-failed]")!.textContent!, /cartes en attente sur les boards n'ont pas pu être lues/);
   assert.ok(failed.find("[data-test=hand-group]"));
-});
-
-test("563:C10 under « Tout » there is no group, and the cards of the boards are not in the list", async () => {
-  const { find, findAll } = await mount(Threads, props([conv("a", "talk", "director", 5)], { cards: [waits(1, "debussy")] }));
-  assert.equal(find("[data-test=hand-group]"), null);
-  assert.equal(findAll("li[data-test=thread]").length, 1);
 });
 
 test("a group folded by the Home is folded, the others open", async () => {
@@ -130,4 +134,9 @@ test("563:C9 cards not read and nothing at the hand: the notice stands alone, «
   const m = await mount(Threads, { ...props([conv("x", "talk", "idle", 5)], { scope: "hand" }), notices: ["cards"] });
   assert.ok(m.find("[data-test=threads-failed]"));
   assert.ok(!/Rien ne t'attend/.test(m.find("[data-test=threads-empty]")!.textContent!));
+});
+
+test("631:C4 the row of the conversation read is marked, and no other", async () => {
+  const { findAll } = await mount(Threads, { ...props(mixed), current: "b" });
+  assert.deepEqual(findAll("li[aria-current=true]").map((l) => l.getAttribute("data-key")), ["b"]);
 });

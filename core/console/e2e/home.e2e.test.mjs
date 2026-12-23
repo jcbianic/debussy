@@ -114,100 +114,141 @@ for (const width of [1024, 390, 375]) {
   });
 }
 
-test("423:C1 423:C2 423:C3 423:C5 the panel steps through the list as it was opened: 1 / 3, next, a reply leaves the order alone, and a draft is found again", { timeout: 180_000 }, async () => {
+// Under « À toi » three conversations of the case, the pointer free to leave the list.
+async function threeToClose(run) {
   const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
     await instance.signIn(mine);
-    const { titles, replied } = await threadsCase(mine);
+    const made = await threadsCase(mine);
     const tab = await mine.newPage();
     await tab.goto(`${instance.url}/`);
     await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
-    const panel = tab.locator("[role=dialog]:not([data-test=rail-peek])");
-    const at = panel.locator("[data-test=pile-at]");
-    const title = panel.locator("[data-test=thread-title]");
-    await tab.locator("[data-test=thread]", { hasText: titles[0] }).locator("[data-test=thread-open]").click();
-    await title.waitFor();
-    assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/3");
-    assert.equal(await panel.locator("[data-act=pile-prev]").isDisabled(), true, "nothing before the first");
-    await panel.locator("[data-test=panel-reply]").fill("Brouillon du premier");
-    await panel.locator("[data-act=pile-next]").click();
-    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
-    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3");
-    assert.equal(await panel.locator("[data-test=panel-reply]").inputValue(), "", "the draft stayed with its thread");
-    await panel.locator("[data-act=pile-prev]").click();
-    await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
-    assert.equal(await panel.locator("[data-test=panel-reply]").inputValue(), "Brouillon du premier");
-    const sent = tab.waitForResponse((r) => r.url().includes("/messages") && r.request().method() === "POST");   // listened for first: the answer is stubbed, it comes at once
-    await panel.locator("[data-test=panel-reply]").press("Control+Enter");   // the reply sends it back to work: the list below reorders, the suite does not
-    await sent;
-    await tab.locator("[data-test=thread][data-state=agent]", { hasText: titles[0] }).waitFor();   // it works now, and the list behind holds its place: first still
-    assert.deepEqual(await tab.locator("[data-test=home-threads] [data-test=thread]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-state"))), ["agent", "director", "director"], "the list behind did not move");
-    assert.deepEqual(replied, ["a"]);
-    await panel.locator("[data-act=pile-next]").click();
-    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
-    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3", "the suite kept its order");
-    await panel.locator("[data-act=pile-next]").click();
-    await panel.locator(`[data-test=thread-title]:text("${titles[2]}")`).waitFor();
-    assert.equal(await panel.locator("[data-act=pile-next]").isDisabled(), true, "nothing after the last");
+    const row = (title) => tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: title });
+    await row(made.titles[0]).waitFor();
+    const drawn = () => tab.locator("[data-test=home-threads] [data-test=thread]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-key")));
+    await run({ ...made, tab, row, drawn });
   } finally { await mine.close(); }
-});
+}
 
-test("423:C6 j and k step the panel outside the reply field; in the field, j is written", { timeout: 180_000 }, async () => {
-  const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  try {
-    await instance.signIn(mine);
-    const { titles } = await threadsCase(mine);
-    const tab = await mine.newPage();
-    await tab.goto(`${instance.url}/`);
-    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
-    const panel = tab.locator("[role=dialog]:not([data-test=rail-peek])");
-    const at = panel.locator("[data-test=pile-at]");
-    await tab.locator("[data-test=thread]", { hasText: titles[0] }).locator("[data-test=thread-open]").click();
-    await panel.locator("[data-test=thread-title]").waitFor();
-    const reply = panel.locator("[data-test=panel-reply]");
-    await reply.fill("");
-    await reply.press("j");   // in the field, j is a letter: the thread stays
-    assert.equal(await reply.inputValue(), "j");
-    assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/3");
-    await panel.locator("[data-test=thread-title]").click();
-    await tab.keyboard.press("j");
-    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
-    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3");
-    await tab.keyboard.press("k");
-    await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
-    assert.equal(await reply.inputValue(), "j", "the draft stayed with its thread");
-  } finally { await mine.close(); }
-});
-
-test("423:C4 423:C8 closing from the panel shows the next thread, « 2 / 2 »; closing the last leads to the end of the pile, then back and home", { timeout: 180_000 }, async () => {
-  const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  try {
-    await instance.signIn(mine);
-    const { titles, closed } = await threadsCase(mine);
-    const tab = await mine.newPage();
-    await tab.goto(`${instance.url}/`);
-    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
-    const panel = tab.locator("[role=dialog]:not([data-test=rail-peek])");
-    const at = panel.locator("[data-test=pile-at]");
-    await tab.locator("[data-test=thread]", { hasText: titles[0] }).locator("[data-test=thread-open]").click();
-    await panel.locator("[data-act=pile-next]").click();
-    await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
-    await panel.locator("[data-act=close-done]").click();
-    await panel.locator(`[data-test=thread-title]:text("${titles[2]}")`).waitFor();
-    assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/2", "the closed thread left the count");
+test("631:C6 ✓ on a row greys it in place with its outcome; it leaves once the pointer is out of the list, and is found under « Clos »", { timeout: 180_000 }, async () => {
+  await threeToClose(async ({ tab, row, drawn, titles, closed }) => {
+    const before = await drawn();
+    await row(titles[1]).locator("[data-act=close-done]").click();
+    await row(titles[1]).and(tab.locator("[data-trace]")).waitFor();
+    assert.deepEqual(await drawn(), before, "nothing moved under the pointer");
+    assert.equal(await row(titles[1]).locator("[data-test=thread-outcome]").innerText(), "fait");
     assert.deepEqual(closed, [{ key: "b", outcome: "done" }]);
-    await panel.locator("[data-act=close-dropped]").click();
-    await panel.locator("[data-test=pile-end]").waitFor();
-    assert.equal(await panel.locator("[data-test=pile-end-title]").innerText(), "Fin de la liste", "one thread was left behind");
-    assert.deepEqual(closed.map((c) => c.outcome), ["done", "dropped"]);
-    await panel.locator("[data-act=pile-back]").click();
-    await panel.locator(`[data-test=thread-title]:text("${titles[0]}")`).waitFor();
-    assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/1");
-    await panel.locator("[data-act=close-done]").click();
-    assert.equal(await panel.locator("[data-test=pile-end-title]").innerText(), "Plus rien dans cette liste");
-    await panel.locator("[data-act=pile-home]").click();
-    await panel.waitFor({ state: "detached" });
+    await tab.mouse.move(5, 5);
+    await row(titles[1]).waitFor({ state: "detached" });
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^Clos/ }).click();
+    await row(titles[1]).waitFor();
+  });
+});
+
+test("631:C8 a double-click on ✕ closes one conversation and opens none", { timeout: 180_000 }, async () => {
+  await threeToClose(async ({ tab, row, titles, closed }) => {
+    await row(titles[0]).locator("[data-act=close-dropped]").dblclick();
+    await row(titles[0]).and(tab.locator("[data-trace]")).waitFor();
+    assert.deepEqual(closed, [{ key: "a", outcome: "dropped" }]);
+    assert.equal(await tab.locator("[data-test=home-read]").count(), 0, "no reading");
+  });
+});
+
+// The reading beside the list, on the three conversations of the case.
+async function reading(run, hands) {
+  const mine = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    await instance.signIn(mine);
+    const made = await threadsCase(mine, hands);
+    const tab = await mine.newPage();
+    await tab.goto(`${instance.url}/`);
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: hands ? /^Tout/ : /^À toi/ }).click();
+    const row = (title) => tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: title });
+    const read = tab.locator("[data-test=home-read]");
+    const title = (t) => read.locator(`[data-test=thread-title]:text("${t}")`);
+    const at = async () => (await read.locator("[data-test=pile-at]").innerText()).replace(/\s+/g, "");
+    await row(made.titles[0]).waitFor();
+    await run({ ...made, tab, row, read, title, at, open: async (i) => { await row(made.titles[i]).locator("[data-test=thread-open]").click(); await title(made.titles[i]).waitFor(); } });
   } finally { await mine.close(); }
+}
+
+test("631:C4 at 1440 px the list and the reading stand side by side, the field is in sight and the row clicked stays under the pointer", { timeout: 180_000 }, async () => {
+  await reading(async ({ tab, row, read, titles, open }) => {
+    const before = (await row(titles[1]).boundingBox()).y;
+    await open(1);
+    const [list, pane, field] = await Promise.all([tab.locator("[data-test=home-threads]").boundingBox(), read.boundingBox(), read.locator("[data-test=read-reply]").boundingBox()]);
+    assert.ok(list.x + list.width <= pane.x, "side by side");
+    assert.ok(list.width >= 289 && list.width <= 461, `the list is ${list.width} wide`);
+    assert.ok(field.y + field.height <= 900, `the field ends at ${field.y + field.height}`);
+    await read.locator("[data-test=read-reply]").waitFor();
+    // the list is put back a frame after the reading is drawn
+    await tab.waitForFunction(([key, y]) => Math.abs(document.querySelector(`[data-test=home-threads] [data-key="${key}"]`).getBoundingClientRect().top - y) <= 2, ["b", before]);
+    assert.equal(await row(titles[1]).getAttribute("aria-current"), "true");
+    await open(2);   // the list stays clickable
+  });
+});
+
+test("631:C5 next and j go to the conversation drawn just after; on the last, next is inactive; in the field j is a letter", { timeout: 180_000 }, async () => {
+  await reading(async ({ tab, read, titles, title, at, open }) => {
+    await open(0);
+    assert.equal(await at(), "1/3");
+    await read.locator("[data-act=pile-next]").click();
+    await title(titles[1]).waitFor();
+    const reply = read.locator("[data-test=read-reply]");
+    await reply.press("j");
+    assert.equal(await reply.inputValue(), "j");
+    assert.equal(await at(), "2/3");
+    await read.locator("[data-test=thread-title]").click();
+    await tab.keyboard.press("j");
+    await title(titles[2]).waitFor();
+    assert.equal(await read.locator("[data-act=pile-next]").isDisabled(), true);
+    assert.equal(await tab.locator("[data-test=pile-end]").count(), 0);
+    await tab.keyboard.press("k");
+    await title(titles[1]).waitFor();
+  });
+});
+
+test("631:C7 « Terminer » in the reading shows the next conversation; the last stays with its outcome, and « Relire » goes back", { timeout: 180_000 }, async () => {
+  await reading(async ({ tab, read, titles, title, open, closed }) => {
+    await open(1);
+    await read.locator("[data-act=close-done]").click();
+    await title(titles[2]).waitFor();
+    assert.match(await read.locator("[data-test=read-last]").innerText(), /fait/);
+    await tab.waitForTimeout(600);   // a second closing within 600 ms is taken for a double-click
+    await read.locator("[data-act=close-dropped]").click();
+    await read.locator("[data-test=read-state]", { hasText: "abandonné" }).waitFor();
+    await title(titles[2]).waitFor();
+    assert.equal(await read.locator("[data-act=pile-next]").isDisabled(), true);
+    assert.deepEqual(closed, [{ key: "b", outcome: "done" }, { key: "c", outcome: "dropped" }]);
+  });
+});
+
+test("631:C8 a double-click on « Terminer » in the reading closes one conversation", { timeout: 180_000 }, async () => {
+  await reading(async ({ read, titles, title, open, closed }) => {
+    await open(0);
+    await read.locator("[data-act=close-done]").dblclick();
+    await title(titles[1]).waitFor();
+    assert.deepEqual(closed, [{ key: "a", outcome: "done" }]);
+  });
+});
+
+test("631:C11 one draft for the row and the reading, found again after a detour", { timeout: 180_000 }, async () => {
+  await reading(async ({ row, read, titles, title, open }) => {
+    await row(titles[0]).locator("textarea").fill("Commencé sur la ligne");
+    await open(0);
+    const reply = read.locator("[data-test=read-reply]");
+    assert.equal(await reply.inputValue(), "Commencé sur la ligne");
+    assert.equal(await row(titles[0]).locator("textarea").isVisible(), false, "the row's field folds");
+    await reply.fill("Fini dans la lecture");
+    await read.locator("[data-act=pile-next]").click();
+    await title(titles[1]).waitFor();
+    assert.equal(await reply.inputValue(), "");
+    await read.locator("[data-act=pile-prev]").click();
+    await title(titles[0]).waitFor();
+    assert.equal(await reply.inputValue(), "Fini dans la lecture");
+    await read.locator("[data-test=thread-hide]").click();
+    assert.equal(await row(titles[0]).locator("textarea").inputValue(), "Fini dans la lecture");
+  });
 });
 
 // Toasts leave on their own (card 633): the pause a toast takes under the mouse or the focus must be lifted, in Chromium and in WebKit, Safari's engine.
@@ -224,7 +265,7 @@ async function onToasts(engine, path, run) {
     await tab.waitForFunction(() => document.querySelector("#__nuxt")?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false);   // a click before would be lost
     const toasts = tab.locator(TOASTS);
     const away = () => tab.mouse.move(20, 600);
-    const gone = () => toasts.first().waitFor({ state: "detached", timeout: 12_000 });   // a toast lives 5 s
+    const gone = () => toasts.first().waitFor({ state: "detached", timeout: 12_000 });   // a toast lives 5 s, 10 s for a warning (a reply held)
     const copy = () => tab.locator("[data-test=copy-id]").first().click();
     await run({ tab, toasts, away, gone, copy, ...made });
   } finally { await mine.close(); await other?.close(); }
@@ -254,8 +295,10 @@ test("633:C1 a toast closed by its ×: the next one still leaves on its own (Web
 }));
 
 for (const [name, engine] of [["WebKit", webkit], ["Chromium", chromium]]) {
-  test(`633:C2 two replies, one toast closed by its ×, the mouse out at once: the other leaves on its own (${name})`, { timeout: 180_000 }, () => onToasts(engine, "/", async ({ tab, toasts, away, gone, titles, replied }) => {
-    for (const [at, title] of [titles[1], titles[2]].entries()) {   // in the rows of the list, not the panel: its modal takes the focus back
+  test(`633:C2 two replies, one toast closed by its ×, the mouse out at once: the other leaves on its own (${name})`, { timeout: 180_000 }, () => onToasts(engine, "/", async ({ tab, toasts, away, gone, titles }) => {
+    const replied = [];   // held, not delivered: a reply that goes through says so on its row, with no toast (card 631)
+    await tab.route(/\/api\/sessions\/s-[abc]\/messages$/, (route) => { replied.push(route.request().url().split("/").at(-2).slice(2)); return route.fulfill({ json: { outcome: "held", why: "la file est en pause" } }); });
+    for (const [at, title] of [titles[1], titles[2]].entries()) {   // in the rows of the list, one after the other
       const field = tab.locator("[data-test=thread]", { hasText: title }).locator("[data-test=thread-reply]");
       await field.fill("Bien reçu");
       await field.press("Control+Enter");
@@ -283,3 +326,161 @@ test("633:C3 a click on a toast's text does not hold it: it leaves once the mous
   await away();
   await gone();
 }));
+// Whether a finger at the middle of each edge of the 44 px square around `el` reaches it, and no other control.
+const reached = (el) => el.evaluate((node) => {
+  node.scrollIntoView({ block: "center" });
+  const box = node.getBoundingClientRect();
+  const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+  const missed = [[-21, 0], [21, 0], [0, -21], [0, 21]].filter(([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.closest("button, a") !== node);
+  return missed.length ? `${node.getAttribute("data-act") || node.getAttribute("data-test") || node.getAttribute("type")} ${Math.round(box.width)}x${Math.round(box.height)} missed at ${JSON.stringify(missed)}` : "";
+});
+
+test("631:C15 at 390 px the reading takes the list's place, « ← » gives it back at the same height, nothing scrolls sideways and each button offers 44 px", { timeout: 180_000 }, async () => {
+  const mine = await browser.newContext({ viewport: { width: 390, height: 600 }, hasTouch: true });
+  try {
+    await instance.signIn(mine);
+    const { titles } = await threadsCase(mine, { b: "failed" });
+    // A card that asks a question, for the buttons only its row has.
+    const asked = { id: 900, board: "brd631", board_name: "Paiement", title: "Carte à question" };
+    const line = { id: 1, actor: "agent:ag1", at: new Date().toISOString(), kind: "question", label: "Question", text: "Lequel ?", answerable: [{ id: "answer", label: "Réponse", answers: "question", by: "director" }] };
+    await mine.route("**/api/cards/awaiting", (route) => route.fulfill({ json: { cards: [{ card: asked, since: line.at, word: "asks", waiting: [line] }] } }));
+    const tab = await mine.newPage();
+    await tab.goto(`${instance.url}/`);
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
+    const row = tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: titles[2] });
+    const read = tab.locator("[data-test=home-read]");
+    await row.waitFor();
+    for (const button of ["[data-act=close-done]", "[data-act=close-dropped]", "[data-test=thread-menu]", "[data-test=composer] button[type=submit]", "[data-test=reword]"]) assert.equal(await reached(row.locator(button)), "");
+    await row.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    // The height to come back to is the one at the click: the driver may scroll before it.
+    await tab.evaluate(() => document.addEventListener("click", () => { window.__was = window.scrollY; }, { capture: true, once: true }));
+    await row.locator("[data-test=thread-open]").click();
+    const was = await tab.evaluate(() => window.__was);
+    assert.ok(was > 0, "the list is scrolled, or the height proves nothing");
+    await read.locator("[data-test=read-reply]").waitFor();
+    for (const gone of ["[data-test=home-threads]", ".band", ".home__side", ".page-head", ".card-fab"]) assert.equal(await tab.locator(gone).first().isVisible(), false, gone);
+    await tab.waitForFunction(() => document.activeElement?.matches("[data-test=thread-title]"), null, { timeout: 5000 }).catch(async () => assert.fail(`no focus on the title: ${await tab.evaluate(() => document.activeElement?.outerHTML.slice(0, 200))}`));
+    await read.locator("[data-test=thread-reading]").waitFor({ state: "detached" });
+    await tab.waitForTimeout(500);   // the exchange read, the region draws its field again
+    await tab.screenshot({ path: "/tmp/t631-390-read.png" });
+    const [bar, pane, field] = await Promise.all([tab.locator(".topbar").boundingBox(), read.boundingBox(), read.locator("[data-test=read-reply]").boundingBox()]);
+    assert.ok(pane.y >= bar.y + bar.height - 1 && field.y + field.height <= 600, `under the bar: ${pane.y}, the field ends at ${field.y + field.height}`);
+    assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth), 390);
+    for (const button of ["[data-test=read-back]", "[data-act=pile-prev]", "[data-act=close-done]", "[data-act=close-dropped]", "[data-test=composer] button[type=submit]", "[data-test=reword]"]) assert.equal(await reached(read.locator(button)), "");
+    await read.locator("[data-test=read-back]").click();
+    await row.waitFor();
+    await tab.screenshot({ path: "/tmp/t631-390-list.png" });
+    await tab.waitForFunction((y) => Math.abs(window.scrollY - y) <= 2 && document.activeElement?.matches("[data-test=thread-open]"), was, { timeout: 5000 })
+      .catch(async () => assert.fail(`not back: ${await tab.evaluate(() => `${window.scrollY} ${document.activeElement?.outerHTML.slice(0, 200)}`)} wanted ${was}`));
+    // Every button under a row offers it too: « Répondre » and « Annuler » of a card's question, « Annuler » after « Relancer ».
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^Tout/ }).click();
+    const card = tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: asked.title });
+    assert.equal(await reached(card.locator("[data-test=question-reply]")), "");
+    await card.locator("[data-test=question-reply]").click();
+    for (const button of ["[data-test=question-cancel]", "[data-test=composer] button[type=submit]"]) assert.equal(await reached(card.locator(button)), "");
+    const failed = tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: titles[1] });
+    await failed.locator("[data-test=thread-menu]").click();
+    await failed.locator("[data-act=relaunch]").click();
+    assert.equal(await reached(failed.locator("[data-test=thread-reply-cancel]")), "");
+  } finally { await mine.close(); }
+});
+
+test("631:C16 each closing button names its conversation; Échap closes the reading but from a field, gives the row its focus and « Boards » its place", { timeout: 180_000 }, async () => {
+  await reading(async ({ tab, row, read, titles, open }) => {
+    const boards = tab.locator(".home__side");
+    const place = async () => { const b = await boards.boundingBox(); return [Math.round(b.x), Math.round(b.width)]; };
+    const before = await place();
+    for (const act of ["close-done", "close-dropped"]) assert.match(await row(titles[1]).locator(`[data-act=${act}]`).getAttribute("aria-label"), new RegExp(`« ${titles[1]} »`));
+    await open(1);
+    await read.locator("[data-test=read-reply]").press("Escape");
+    assert.equal(await read.count(), 1, "from the field, the reading stays");
+    await row(titles[1]).locator("[data-test=thread-menu]").click();
+    await tab.keyboard.press("Escape");
+    assert.equal(await row(titles[1]).locator("[role=menu]").count(), 0);
+    assert.equal(await read.count(), 1, "the menu took it");
+    await read.locator("[data-test=thread-title]").click();
+    await tab.keyboard.press("Escape");
+    await read.waitFor({ state: "detached" });
+    await tab.waitForFunction((key) => document.activeElement?.closest("[data-key]")?.getAttribute("data-key") === key, "b");
+    assert.deepEqual(await place(), before);
+  });
+});
+
+test("631:C9 « Relancer » on a failed row, while another conversation is read, opens it in the reading with its field", { timeout: 180_000 }, async () => {
+  await reading(async ({ row, read, titles, title, open }) => {
+    await open(0);
+    await row(titles[1]).locator("[data-test=thread-menu]").click();
+    await row(titles[1]).locator("[data-act=relaunch]").click();
+    await title(titles[1]).waitFor({ timeout: 5000 });
+    assert.equal(await read.locator("[data-test=read-reply]").isVisible(), true);
+  }, { b: "failed" });
+});
+
+// A long exchange, over the case's first conversation: forty messages, one more once it is replied to.
+async function longExchange(context, replied) {
+  const at = "2026-01-01T00:00:00Z";
+  const message = (id, text) => ({ id, at, sender: "director", sender_name: "Directeur", body: text, text, state: "delivered", run: "r1", files: [] });
+  await context.route(/\/api\/sessions\/s-a(\?.*)?$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const messages = Array.from({ length: 40 }, (_, i) => message(i + 1, `Échange numéro ${i + 1}, assez long pour tenir sur sa propre ligne.`));
+    if (replied.length) messages.push(message(41, "La toute dernière arrivée"));
+    await route.fulfill({ json: { session: { id: "s-a", name: "s-a", title: "Premier fil", status: "done", owner: "", archived: false }, runs: [{ id: "r1", n: 1, status: "done", started_at: at, ended_at: at, result: "ok", cost_usd: 0 }], messages } });
+  });
+}
+
+test("631:C4 631:C5 a long exchange opens on its end, comes back to it from another, shows a new answer, and runs under no gap nor button", { timeout: 180_000 }, async () => {
+  const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await instance.signIn(mine);
+    const { titles, replied } = await threadsCase(mine);
+    await longExchange(mine, replied);
+    const tab = await mine.newPage();
+    await tab.goto(`${instance.url}/`);
+    const read = tab.locator("[data-test=home-read]");
+    const last = (text) => read.locator("[data-test=chat]").getByText(text).last();
+    const chat = read.locator("[data-test=chat]");
+    const seen = async (text) => {
+      await last(text).waitFor();
+      let said = "";
+      for (let i = 0; i < 50; i++) {
+        const [box, at, [over, below, page]] = await Promise.all([chat.boundingBox(), last(text).boundingBox(), chat.evaluate((e) => [e.scrollHeight - e.clientHeight, e.scrollHeight - e.scrollTop - e.clientHeight, window.scrollY])]);
+        if (over > 0 && below <= 2 && at.y >= box.y - 1 && at.y + at.height <= box.y + box.height + 1) return;
+        said = `« ${text} » at ${at.y}, the exchange from ${box.y} to ${box.y + box.height}, ${over} px to scroll, ${below} px under, the page at ${page}`;
+        await tab.waitForTimeout(100);
+      }
+      assert.fail(said);
+    };
+    await tab.locator("[data-test=thread]", { hasText: titles[0] }).locator("[data-test=thread-open]").click();
+    await seen("Échange numéro 40,");
+    const boxes = await tab.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect().toJSON();
+      const pane = document.querySelector("[data-test=home-read]");
+      return { pane: box(pane), footer: box(pane.querySelector(".chat__footer")), buttons: [...pane.querySelectorAll(".chat__footer button")].map(box), fab: box(document.querySelector(".card-fab")) };
+    });
+    assert.ok(boxes.pane.bottom - boxes.footer.bottom <= 2, `a band of ${boxes.pane.bottom - boxes.footer.bottom} px shows the exchange under the field`);
+    for (const b of boxes.buttons) assert.ok(!(b.right > boxes.fab.left && b.left < boxes.fab.right && b.bottom > boxes.fab.top && b.top < boxes.fab.bottom), "the « + » covers a button of the field");
+    // The pane is shorter at the head of the page than docked under it: the end stays in sight through both, at once (a later read of the session would put it back anyway).
+    for (const y of [10_000, 0]) {
+      const [was, height, below] = await tab.evaluate(async (to) => {
+        const pane = document.querySelector("[data-test=home-read]");
+        const chat = pane.querySelector("[data-test=chat]");
+        const was = pane.getBoundingClientRect().height;
+        chat.scrollTop = 0;
+        chat.scrollTop = chat.scrollHeight;   // put at its end at this height: the browser has no earlier place to give back
+        for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+        window.scrollTo(0, to);
+        for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+        return [was, pane.getBoundingClientRect().height, chat.scrollHeight - chat.scrollTop - chat.clientHeight];
+      }, y);
+      assert.ok(Math.abs(height - was) > 50, `the pane stayed at ${height} px`);
+      assert.ok(below <= 2, `${below} px of the exchange under the pane, which went from ${was} to ${height} px`);
+    }
+    await read.locator("[data-act=pile-next]").click();
+    await read.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
+    await read.locator("[data-act=pile-prev]").click();
+    await seen("Échange numéro 40,");
+    await read.locator("[data-test=read-reply]").fill("Et maintenant ?");
+    await read.locator("[data-test=read-reply]").press("Control+Enter");
+    await seen("La toute dernière arrivée");
+  } finally { await mine.close(); }
+});

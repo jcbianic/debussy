@@ -339,10 +339,7 @@
       }
     },
     "thread": {
-      "page": "Session",
-      "hide": "Fermer le panneau",
-      "failed": "La conversation n'a pas pu être lue.",
-      "reading": "La conversation se lit…"
+      "failed": "La conversation n'a pas pu être lue."
     },
     "runners": {
       "hub": "siège",

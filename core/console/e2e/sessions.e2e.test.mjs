@@ -6346,15 +6346,24 @@ test("453:C9 the handler of a card delegates: its conversation shows the delegat
     await toggle.click();
     assert.equal(await block.first().locator("[data-test=card-delegation-steps]").count(), 0);
     await view.setViewportSize({ width: 390, height: 800 });
-    const boxes = async () => {
-      const of = async (selector) => { const el = view.locator(selector).first(); return (await el.count()) && (await el.isVisible()) ? await el.boundingBox() : null; };
-      return [await of("[data-test=card-delegation]"), await of("[data-test=card-tell]"), await of("[data-test=card-talk-badge]")].filter(Boolean);
-    };
+    // What is painted: the pane is a strip at this width, so the block is put into it and each box cut to it, in one go (no
+    // follow of the end between the two). A box scrolled out of the strip covers nothing, whatever its rectangle says.
+    const boxes = () => view.evaluate(() => {
+      document.querySelector("[data-test=card-delegation]").scrollIntoView({ block: "start", behavior: "instant" });
+      return ["card-delegation", "card-tell", "card-talk-badge"].map((name) => {
+        const el = document.querySelector(`[data-test=${name}]`);
+        if (!el?.checkVisibility()) return null;
+        let { left, top, right, bottom } = el.getBoundingClientRect();
+        const clip = el.closest(".chat__scroll")?.getBoundingClientRect();
+        if (clip) ({ left, top, right, bottom } = { left: Math.max(left, clip.left), top: Math.max(top, clip.top), right: Math.min(right, clip.right), bottom: Math.min(bottom, clip.bottom) });
+        return right > left && bottom > top ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+      }).filter(Boolean);
+    });
     const apart = (a, b) => a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5;
+    await view.waitForTimeout(800);   // the pane has taken its new height and followed its end
     const found = await boxes();
     assert.ok(found.length >= 2, "the block and the field are on screen");
     for (let i = 0; i < found.length; i++) for (let j = i + 1; j < found.length; j++) assert.ok(apart(found[i], found[j]), `the boxes ${i} and ${j} are disjoint`);
-    await view.waitForTimeout(800);
     await block.first().evaluate((el) => el.scrollIntoView({ block: "start" }));
     await headClear();
     await shot("4-etroit-390");   // the pane around the block shows only a strip at this width: the block is put at its top
@@ -9232,7 +9241,7 @@ test("the home has a line for each working board, and none for a post's board no
   assert.equal(await page.locator(`[data-test=home-board-${work}-hand]`).count(), 0, "nothing waits: the hand is only a zero");
 });
 
-test("a conversation with an agent, answered by the fake claude, is a thread at the head of the Home under « À toi », shows no emitted id, and opens in a panel", EACH, async () => {
+test("a conversation with an agent, answered by the fake claude, is a thread at the head of the Home under « À toi », shows no emitted id, and is read beside the list", EACH, async () => {
   const id = agentNamed("Fil du soir");
   const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Parle-moi du fil du soir." }) });
   assert.ok(told.ok, `the conversation is asked: ${told.status}`);
@@ -9248,12 +9257,12 @@ test("a conversation with an agent, answered by the fake claude, is a thread at 
   await page.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();
   await row.waitFor();
   await row.locator("[data-test=thread-open]").click();
-  const panel = page.locator("[role=dialog]:not([data-test=rail-peek])");
-  await panel.locator("[data-test=thread-title]").waitFor();
-  await panel.locator("[data-test=chat]").getByText("Réponse à : Parle-moi du fil du soir.").first().waitFor({ timeout: 20000 });
-  assert.equal(await panel.locator("[data-test=talk]").count(), 0, "the thread's own composer is not the session page's");
-  assert.equal(await panel.locator("[data-test=panel-reply]").count(), 1, "the thread is at the Director's hand: the panel replies");
-  assert.match(await panel.locator("[data-test=thread-page]").getAttribute("href"), /^\/observability\/sessions\//);
+  const read = page.locator("[data-test=home-read]");
+  await read.locator("[data-test=thread-title]").waitFor();
+  await read.locator("[data-test=chat]").getByText("Réponse à : Parle-moi du fil du soir.").first().waitFor({ timeout: 20000 });
+  assert.equal(await read.locator("[data-test=message]").count(), 0, "the field is the Home's, not the session's");
+  assert.equal(await read.locator("[data-test=read-reply]").count(), 1, "the reading replies");
+  assert.match(await read.locator("[data-test=thread-page]").getAttribute("href"), /^\/observability\/sessions\//);
 });
 
 test("a reply written in place under a conversation at the Director's hand sends it by its door and the thread goes back to work (« En cours »)", EACH, async () => {
@@ -9272,7 +9281,7 @@ test("a reply written in place under a conversation at the Director's hand sends
   assert.equal(await page.locator("[data-test=thread][data-state=director]", { hasText: "Ouvre le fil de réponse." }).count(), 0, "it is no longer at the Director's hand");
 });
 
-test("the menu of a thread closes a conversation as done: it leaves « Tout » for « Clos »", EACH, async () => {
+test("631:C6 ✓ on the row of a thread closes a conversation as done: it says « Clos, fait » where it was", EACH, async () => {
   const id = agentNamed("Fil à clore");
   const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Un fil à clore." }) });
   assert.ok(told.ok, `the conversation is asked: ${told.status}`);
@@ -9281,15 +9290,14 @@ test("the menu of a thread closes a conversation as done: it leaves « Tout » f
   await page.goto(BASE);
   const row = page.locator("[data-test=thread]", { hasText: "Un fil à clore." });
   await page.locator("[data-test=thread][data-state=director]", { hasText: "Un fil à clore." }).waitFor({ timeout: 30000 });
-  await row.locator("[data-test=thread-menu]").click();
-  await page.locator("[role=menuitem][data-act=close-done]").click();
+  await row.locator("[data-act=close-done]").click();
   await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).waitFor({ timeout: 30000 });
   const closed = page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." });
   assert.match(await closed.locator("[data-test=thread-open] .sr-only").innerText(), /Clos, fait/, "its row says how it ended");
   assert.equal(await closed.getAttribute("data-outcome"), "done");
 });
 
-test("the panel of a conversation closes it as done: the panel hides, the row says « Clos, fait », the assignment reads `done`, and reopened it offers no closing", EACH, async () => {
+test("631:C7 the reading of a conversation closes it as done: the row says « Clos, fait », the assignment reads `done`, and reopened it offers no closing", EACH, async () => {
   const id = agentNamed("Fil clos du panneau");
   const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Un fil clos depuis le panneau." }) });
   assert.ok(told.ok, `the conversation is asked: ${told.status}`);
@@ -9299,34 +9307,28 @@ test("the panel of a conversation closes it as done: the panel hides, the row sa
   const open = page.locator("[data-test=thread][data-state=director]", { hasText: "Un fil clos depuis le panneau." });
   await open.waitFor({ timeout: 30000 });
   await open.locator("[data-test=thread-open]").click();
-  const acts = page.locator("[data-test=thread-actions]");
+  const acts = page.locator("[data-test=home-read] .closer");
   await acts.waitFor();
   assert.match(await acts.innerText(), /Clore/);
   assert.match(await acts.locator("[data-act=close-done]").innerText(), /Terminer/);
   assert.match(await acts.locator("[data-act=close-dropped]").innerText(), /Abandonner/);
   await acts.locator("[data-act=close-done]").click();
-  await page.locator("[data-test=thread-title]", { hasText: "Un fil clos depuis le panneau." }).waitFor({ state: "detached" });   // the panel leaves it: the pile's end, which stays open, then « Retour à l'accueil » hides it
-  // The instance is shared: threads other tests left may come after this one, and the pile then shows the next of them, not its end (its end is the pile's own test, ThreadPileEnd). Either way the panel is then put away.
-  await page.locator("[data-test=pile-end], [data-test=thread-title]").first().waitFor();
-  if (await page.locator("[data-test=pile-end]").count()) {
-    await page.locator("[data-act=pile-home]").click();
-    await page.locator("[data-test=pile-end]").waitFor({ state: "detached" });
-  } else {
-    await page.locator("[data-test=thread-hide]").click();
-    await page.locator("[data-test=thread-hide]").waitFor({ state: "detached" });
-  }
+  // The instance is shared: the reading shows the next conversation of those left here, or stays on this one with its outcome. Either way it is then put away.
+  await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil clos depuis le panneau." }).waitFor({ timeout: 30000 });
+  await page.locator("[data-test=thread-hide]").click();
+  await page.locator("[data-test=home-read]").waitFor({ state: "detached" });
   const closed = page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil clos depuis le panneau." });
   await closed.waitFor({ timeout: 30000 });
   assert.equal(await closed.getAttribute("data-outcome"), "done");
   assert.match(await closed.locator("[data-test=thread-open] .sr-only").innerText(), /Clos, fait/);
-  await page.locator("[data-slot=title]", { hasText: "Conversation close : fait" }).waitFor();
   const read = await (await gateway("/instance/conversations")).json();
   const mine = read.conversations.find((c) => c.assignment.role === id && c.assignment.outcome === "done");
   assert.ok(mine, "the assignment reads `done`");
+  await page.waitForTimeout(600);   // a row clicked within 600 ms of a closing is taken for a double-click
   await closed.locator("[data-test=thread-open]").click();
-  await page.locator("[data-test=thread-hide]").waitFor();
-  assert.equal(await page.locator("[data-test=thread-actions]").count(), 0, "a closed conversation offers no closing");
-  assert.equal(await page.locator("[data-test=thread-hide]").getAttribute("aria-label"), "Fermer le panneau");
+  await page.locator("[data-test=read-state]").waitFor();
+  assert.equal(await page.locator("[data-test=home-read] .closer").count(), 0, "a closed conversation offers no closing");
+  assert.equal(await page.locator("[data-test=thread-hide]").getAttribute("aria-label"), "Fermer la lecture");
 });
 
 test("`agent learn` makes a thread « apprentissage » on the Home, at its stage, with no emitted id and a page to lead to", EACH, async () => {

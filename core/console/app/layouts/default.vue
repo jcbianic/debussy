@@ -82,9 +82,6 @@ const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value :
 const { boards } = useBoardList();
 const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));
 const cardThreads = browserReads(() => useCardsOfBoards(() => threadBoards.value, onHome), onHome());
-const pile = useThreadPile({ threads: () => home.threads.value, keep: onHome });
-const thread = useSessionThread(() => (pile.open.value ? pile.current.value?.session ?? "" : ""));
-const panelled = computed(() => pile.current.value);
 const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };
 const refreshThreads = () => Promise.all([conversations.refresh(), cardThreads.refresh(), awaiting.refresh()]);
 const { agents: agentApi } = useAssignmentsApi();
@@ -99,14 +96,12 @@ const homeReads: HomeReads = {
   cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh,
   lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards,
   conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
-  openThread: (th, from) => pile.show(th, from), held: pile.held, refreshThreads, openDemand, fresh: demand.fresh,
-  setup: resolveComponent("InstanceSetupRegion") as Component,
+  refreshThreads, openDemand, fresh: demand.fresh,
+  setup: resolveComponent("InstanceSetupRegion") as Component, conversation: resolveComponent("SessionConversationRegion") as Component,
   upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,
 };
 provideHome(homeReads);
 const home = useHome(homeReads);
-const closePanel = async (outcome: "done" | "dropped") => { const th = panelled.value; if (th && (await closeThenReframe(th.key, () => home.close(th, outcome), browserThreadsEnv()))) pile.closed(th.key, outcome); };
-const tellPanel = async () => { const th = panelled.value; if (th && pile.draft.value.trim() && (await home.reply(th, pile.draft.value.trim()))) { pile.draft.value = ""; pile.replied(th.key); } };
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
 const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));
@@ -139,8 +134,8 @@ const { bound, catalogue, run } = useKeymap({
     search: focusSearch,
     up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
-    "thread.next": pile.open.value ? (pile.place.value?.next ? () => pile.step(1) : undefined) : page["thread.next"],   // j / k only while the panel reads a thread and the step is possible; from the end of the pile, k goes back to the last thread left
-    "thread.prev": pile.open.value ? (pile.place.value?.prev || (pile.end.value && pile.left.value) ? () => pile.step(-1) : undefined) : page["thread.prev"],
+    "thread.next": page["thread.next"],
+    "thread.prev": page["thread.prev"],
     rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : asideToggle(aside)) : undefined,
   }),
   chosen: () => shortcuts.value?.chosen,
@@ -153,7 +148,6 @@ const footLinks = computed(() => navWithKeys([instanceLink.value, extensionsNav.
 const HUNG: Record<string, Landmark> = { home: "house", plan: "moon", library: "peaks", observability: "boat", organisation: "heron" };
 const hub = computed(() => hubOf(keyedSections.value, footLinks.value, (item, section) => (section.id === "boards" ? "bank" : HUNG[item.id])));
 const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
-const pileKeys = computed(() => ({ prev: bound.value.find((c) => c.id === "thread.prev")?.keys ?? [], next: bound.value.find((c) => c.id === "thread.next")?.keys ?? [] }));
 const paletteKeys = computed(() => commandKbds(bound.value, "palette"));
 const { scene: curtainScene } = useInstanceCurtain();
 const kept = useCurtain(() => ({ scene: curtainScene.value, name: about.value ? (about.value.instance?.name ?? null) : undefined, version: about.value?.debussy, language: language.value }));
@@ -201,20 +195,6 @@ await settledReads();
     <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
     <HomeDemand v-model:open="demand.open.value" v-model:form="demand.form.value" :choices="demand.choices.value" :boards="demand.boards.value" :agents="demand.agents.value" :busy="demand.busy.value" :error="demand.failure.value" @submit="demand.submit" />
-    <SessionThread v-model:open="pile.open.value" :title="pile.end.value ? (pile.left.value ? t('shell.home.threads.pile.end.rest') : t('shell.home.threads.pile.end.empty')) : panelled?.title ?? ''" :session="panelled?.session ?? ''" :chat="thread.chat.value" :error="!!thread.error.value" :clock="clock" :persona="thread.persona.value ?? null">
-      <template v-if="pile.place.value" #nav>
-        <HomeThreadPile :place="pile.place.value" :title="panelled?.title ?? ''" :keys="pileKeys" @step="pile.step" />
-      </template>
-      <template v-if="pile.end.value" #default>
-        <HomeThreadPileEnd :left="pile.left.value" :tally="pile.tally.value" @back="pile.step(-1)" @home="pile.open.value = false" />
-      </template>
-      <template v-if="panelled && home.canClose(panelled)" #actions>
-        <HomeThreadClose :busy="home.answering.value" @close="closePanel" />
-      </template>
-      <template v-if="panelled && home.canReply(panelled) && panelled.door" #footer>
-        <BaseComposer :key="panelled.key" v-model="pile.draft.value" surface="reply" :busy="home.answering.value" :label="t('shell.home.threads.reply.send')" :placeholder="t('shell.home.threads.reply.placeholder', { agent: panelled.agent })" data-test="panel-reply" @submit="tellPanel" />
-      </template>
-    </SessionThread>
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
     <AppCurtainHub v-model:open="hubOpen" :hub="hub" :kept="kept" :here="crumbs.length > 1 ? crumbs.at(-1)!.label : null" />
     <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" :kept="kept" @retry="reach.retry" /></Transition>

@@ -20,15 +20,10 @@ test("the menu is closed until its button is pressed, which says it opened (the 
   assert.equal(m.emitted.opened!.length, 1);
 });
 
-test("a conversation at work offers the thread, its page and Clore (done, dropped); no Trancher, no Relancer, no PR", async () => {
-  const m = await opened({ thread: thread() });
-  assert.deepEqual(entries(m), ["open", "page", "close-done", "close-dropped"]);
-});
-
-test("a failed conversation offers Relancer, a closed one no Clore, a thread with no session or card no page", async () => {
-  assert.deepEqual(entries(await opened({ thread: thread({ state: "failed" }) })), ["open", "page", "relaunch", "close-done", "close-dropped"]);
-  assert.deepEqual(entries(await opened({ thread: thread({ state: "closed" }) })), ["open", "page"]);
-  assert.deepEqual(entries(await opened({ thread: thread({ session: "" }) })), ["open", "close-done", "close-dropped"]);
+test("631:C6 the menu keeps its gestures and no longer closes: the row does", async () => {
+  assert.deepEqual(entries(await opened({ thread: thread() })), ["open", "page"]);
+  assert.deepEqual(entries(await opened({ thread: thread({ state: "failed" }) })), ["open", "page", "relaunch"]);
+  assert.deepEqual(entries(await opened({ thread: thread({ session: "" }) })), ["open"]);
 });
 
 test("a card is never closed from here: it is decided (Trancher, at the Director's hand), and a learning with a pull request opens it", async () => {
@@ -38,14 +33,10 @@ test("a card is never closed from here: it is decided (Trancher, at the Director
   assert.deepEqual(entries(await opened({ thread: thread({ ...card, type: "request", state: "failed" }), pull: "https://github.com/o/r/pull/9" })), ["open", "page", "relaunch"], "only a learning shows its PR");
 });
 
-test("each entry says its gesture and closes the menu; Clore says its outcome", async () => {
+test("each entry says its gesture and closes the menu", async () => {
   const m = await opened({ thread: thread({ state: "failed" }) });
-  for (const act of ["open", "page", "relaunch"]) { click(m.find(`[data-act=${act}]`)); await m.set({}); click(m.find("[data-test=thread-menu]")); await m.set({}); }
-  click(m.find("[data-act=close-dropped]"));
-  await m.set({});
-  assert.equal(m.find("[role=menu]"), null, "closed by the choice");
+  for (const act of ["open", "page", "relaunch"]) { click(m.find(`[data-act=${act}]`)); await m.set({}); assert.equal(m.find("[role=menu]"), null); click(m.find("[data-test=thread-menu]")); await m.set({}); }
   assert.deepEqual([m.emitted.open!.length, m.emitted.page!.length, m.emitted.relaunch!.length], [1, 1, 1]);
-  assert.deepEqual(m.emitted.close![0], ["dropped"]);
 });
 
 test("Échap closes the menu", async () => {
@@ -55,8 +46,17 @@ test("Échap closes the menu", async () => {
   assert.equal(m.find("[role=menu]"), null);
 });
 
-test("Clore offers Terminer and Abandonner, verbs and not participles", async () => {
+
+test("631:C16 Échap on an open menu is the menu's: it does not reach the page; closed, it goes through", async () => {
   const m = await opened({ thread: thread() });
-  assert.equal(m.find("[data-act=close-done]")!.textContent!.trim(), "Terminer");
-  assert.equal(m.find("[data-act=close-dropped]")!.textContent!.trim(), "Abandonner");
+  const seen: boolean[] = [];
+  const page = (e: KeyboardEvent) => seen.push(e.defaultPrevented);
+  window.addEventListener("keydown", page);
+  const press = async () => { m.find("[data-test=thread-menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await m.set({}); };
+  try {
+    await press();
+    assert.deepEqual(seen, []);
+    await press();
+    assert.deepEqual(seen, [false]);
+  } finally { window.removeEventListener("keydown", page); }
 });

@@ -684,6 +684,7 @@ test("a pull request's state carries one accent: open is green, draft, merged an
 const SET_BY_CODE: Record<string, string> = {
   "--sk-lib-": "a pulled palette's colours, which paletteHead puts on <html> (app/utils/appearance.ts)",
   "--sk-swatch-": "a palette's swatches, which LibraryPalettes binds to its sample (layers/instance)",
+  "--sk-read-h": "the height of the Home's reading, which followHeight measures (app/utils/threadsReframe.ts)",
   "--sk-dag-": "a box's place in a card's DAG, which DagMap binds for each layout (layers/card)",
   "--sk-x": "a layer of the curtain's scene, which the domain writes into its SVG (debussy/instance/curtain.py)",
   "--sk-y": "the same", "--sk-w": "the same", "--sk-h": "the same", "--sk-period": "the same", "--sk-at": "the same",

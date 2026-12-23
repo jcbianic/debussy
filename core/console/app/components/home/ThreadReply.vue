@@ -2,16 +2,12 @@
 import type { HomeThread } from "~/utils/home";
 import type { AskReply } from "~/utils/receipt";
 
-withDefaults(defineProps<{ thread: HomeThread; busy?: boolean; failure?: string; cancellable?: boolean; compact?: boolean }>(), { busy: false, failure: "", cancellable: true, compact: false });
-const emit = defineEmits<{ send: [text: string]; answer: [card: number, reply: AskReply]; cancel: [] }>();
+const props = withDefaults(defineProps<{ thread: HomeThread; draft?: string; busy?: boolean; failure?: string; cancellable?: boolean; compact?: boolean }>(), { draft: "", busy: false, failure: "", cancellable: true, compact: false });
+const emit = defineEmits<{ draft: [text: string]; send: [text: string]; answer: [card: number, reply: AskReply]; cancel: [] }>();
 const { t } = useI18n();
-const text = ref("");
-const send = () => {
-  const said = text.value.trim();
-  if (!said) return;
-  emit("send", said);
-  text.value = "";
-};
+// The text is the Home's (one draft per conversation): sending empties nothing, the Home does once the server took it.
+const text = computed({ get: () => props.draft, set: (said: string) => emit("draft", said) });
+const send = () => { const said = text.value.trim(); if (said) emit("send", said); };
 </script>
 
 <template>

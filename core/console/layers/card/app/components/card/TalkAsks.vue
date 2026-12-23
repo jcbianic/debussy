@@ -72,9 +72,8 @@ const scrollToFirst = () => root.value?.querySelector("[data-ask][data-state=pen
 <template>
   <div ref="root" class="card-talk-asks" data-test="card-talk-asks">
     <SessionConversationRegion ref="thread" class="card-talk-asks__region" :owner="`card:${detail.card.id}`" :session="detail.handler?.id ?? ''" :moved="moved" :composer="{ surface: 'card-handler', dataTest: 'card-talk' }">
-      <template #empty="{ reading }">
-        <BaseEmpty v-if="reading">{{ t("card.talk.reading") }}</BaseEmpty>
-        <BaseEmpty v-else>{{ t("card.talk.noHandler") }}</BaseEmpty>
+      <template v-for="place in (['empty', 'unread'] as const)" :key="place" #[place]>
+        <BaseEmpty v-if="place === 'empty'">{{ detail.handler ? t("card.talk.reading") : t("card.talk.noHandler") }}</BaseEmpty>
         <CardTalkMarks :marks="cardMarksAt(detail.marks, 'lead')" :card="detail.card" />
         <div v-if="asks.length" class="card-talk-asks__tail">
           <CardTalkAsk v-for="a in asksAfter(null)" :key="a.id" v-bind="bubble(a)" @update:drafts="(d) => keep(a.id, d)" @update:contexts="(c) => (contexts = c)" @pick="pick" @send="send" @other="aim" />
