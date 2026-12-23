@@ -1,6 +1,6 @@
 """rules: what `Boards.rules` returns, what is a board's own on its active definition read once, in the views that cross the brick's
 interface: its name and icon, its routines, and what its posts give (`Posts`: a handler, a stage steward, a task steward, an agent
-drawn and its brief). The judgement of its cycles is the module Cycle's, which `cycles` reads from its definition (`Boards.cycles`, what
+drawn and its brief). The judgement of its cycles is the module Cycle's, which its definition gives (`Definition.cycles`; `Boards.cycles`, what
 a card reads through `cycle_for`, ADR 0065 D10). This module builds the brick's views, which name its prompts, so it stays
 outside the pure rules' import contract."""
 
@@ -13,7 +13,7 @@ from typing import Literal
 from debussy.board import definition, prompts
 from debussy.board.model import STAGE_STEWARD
 from debussy.board.views import Posting, RoutineView, routine_view
-from debussy.cycle import Cycle, Cycles, Facts, Post, PostView
+from debussy.cycle import Cycle, Facts, Post, PostView
 from debussy.kernel.instance import Archive
 
 
@@ -171,9 +171,3 @@ class Rules:
             repositories=bool(x.repositories),
             _cloned=cloned,
         )
-
-
-def cycles(x: definition.Definition) -> Cycles:
-    """What a board's definition gives of its cycles (`Boards.cycles`): the cycle of its cards, the columns of its
-    cards' states, weighed by its `[activity]` and its `[watch]`."""
-    return Cycles.of(x.cards, x.columns, x.activity, x.watch, x.targets)

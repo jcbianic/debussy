@@ -450,6 +450,15 @@ class BoardView(View):
         found += [s.steward for s in self.states] + [t.handler for t in self.types]
         return [p for p in found if p is not None]
 
+    def named(self, names: Mapping[str, str]) -> BoardView:
+        """The board with the holder of each of its `posts` by its name (`PostView.named`)."""
+        self.steward = self.steward and self.steward.named(names)
+        if self.watch:
+            self.watch.steward = self.watch.steward.named(names)
+        self.states = [s.model_copy(update={"steward": s.steward.named(names)}) if s.steward else s for s in self.states]
+        self.types = [t.model_copy(update={"handler": t.handler.named(names)}) if t.handler else t for t in self.types]
+        return self
+
     def with_lots(self, lots: Sequence[d.Lot], carried: Mapping[str, int] | None = None) -> BoardView:
         """The board with its `lots` as the ledger keeps them, each with the cards it `carried` (by name; Card's count, none given: none)."""
         got = carried or {}

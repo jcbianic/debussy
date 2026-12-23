@@ -382,6 +382,19 @@ def test_a_cards_type_is_its_own_the_boards_first_for_none_or_off_once_the_board
     assert cards.type_of(Facts(type="fix")).label == "Correction"
 
 
+def test_a_boards_cycles_are_made_once_for_a_definition_and_no_reader_changes_what_they_show(world):
+    world.define("auto", GATED)
+    cycles = world.boards.cycles("auto")
+    assert world.boards.cycles("auto") is cycles and cycles.cards.type() is cycles.cards.types[0]
+    for shown in (cycles.cards.states[0], cycles.columns[0], cycles.cards.type(), cycles.cards.type().decisions[0]):
+        with pytest.raises(ValidationError):
+            shown.label = "Autre"
+    post = cycles.cards.type().handler
+    assert post.named({post.agent: "Fauré"}).agent_name == "Fauré" and post.agent_name == post.agent == "card-handler"
+    world.define("auto", GATED.replace('label = "', 'label = "Autre ', 1))
+    assert world.boards.cycles("auto") is not cycles
+
+
 def test_a_cards_handler_works_in_the_boards_clone_once_it_is_there(world):
     world.define("auto", GATED)
     o = world.boards.rules("auto").cards.handler()
