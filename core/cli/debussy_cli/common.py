@@ -19,10 +19,10 @@ from pydantic import BaseModel
 
 from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found
-from debussy.session import Told
 
 if TYPE_CHECKING:
     from debussy.build import Debussy
+    from debussy.session import Told
 
 EXIT = {Kind.NOT_FOUND: 1, Kind.INVALID: 2, Kind.REFUSED: 3}
 
