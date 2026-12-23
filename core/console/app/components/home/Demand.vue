@@ -15,6 +15,7 @@ defineEmits<{ submit: [] }>();
 
 <template>
   <BaseFormDialog v-model:open="open" :title="t('shell.home.demand.title')" :submit="t('shell.home.demand.send')" :busy="busy" :error="error" :ready="demandReady(form)" data-test="home-demand-dialog" @submit="$emit('submit')">
+    <p class="field-hint" data-test="home-demand-when">{{ t('shell.home.demand.when') }}</p>
     <p v-if="form.kind === ''" class="home-demand__none" data-test="home-demand-none">{{ t('shell.home.demand.none') }}</p>
     <UFormField :label="t('shell.home.demand.to')">
       <BaseSegmented :model-value="form.kind || undefined as never" :options="kinds" :label="t('shell.home.demand.to')" data-test="home-demand-kind" @update:model-value="(k) => set({ kind: k })" />

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import { demandChoices, emptyDemand, type DemandForm } from "../../utils/demand.ts";
-import { tongueOf } from "../../../test/i18n.ts";
+import { inLanguage, tongueOf } from "../../../test/i18n.ts";
 import Demand from "./Demand.vue";
 const FR_TONGUE = tongueOf("fr");
 
@@ -19,6 +19,11 @@ test("the three choices are offered, the form's own pressed", async () => {
   const m = await mount(Demand, props());
   assert.deepEqual(m.findAll("[data-test=home-demand-kind] button").map((b) => b.textContent!.trim()), ["Au steward d'un board", "Au steward de l'instance", "Apprentissage"]);
   assert.deepEqual(pressed(m), ["Au steward d'un board"]);
+});
+
+test("UX 2: the dialog says that work to be done is a card, made by the « + », in French and in English", async () => {
+  assert.match((await mount(Demand, props())).find("[data-test=home-demand-when]")!.textContent!, /Pour du travail à faire, créez une carte \(\+\)\./);
+  await inLanguage("en", async () => assert.match((await mount(Demand, props())).find("[data-test=home-demand-when]")!.textContent!, /For work to be done, create a card \(\+\)\./));
 });
 
 test("a choice that is off stays shown, disabled, its reason in its hint: the instance's when Debussy runs bare, the board's with no steward", async () => {

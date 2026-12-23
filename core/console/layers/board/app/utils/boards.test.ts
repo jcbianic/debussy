@@ -107,13 +107,14 @@ test("a state's chip is the cards placed over its places and what is in line, sh
   assert.equal(boardStateChip(undefined), "");
 });
 
-test("a card may be put on any board whose definition reads; the button opens on the board shown, else on the first", () => {
+test("a card may be put on any board whose definition reads; the button opens on the board shown, else on none: the Director chooses, unless there is only one (UX 2)", () => {
   const boards = [{ id: "a", problem: "", post: false }, { id: "b", problem: "grammaire", post: false }, { id: "c", problem: "", post: false }, { id: "poste-instance", problem: "", post: true }];
   assert.deepEqual(boardsOpenToCards(boards).map((b) => b.id), ["a", "c"]);
   assert.equal(cardFabBoard(boardsOpenToCards(boards), "c"), "c");
-  assert.equal(cardFabBoard(boardsOpenToCards(boards), "b"), "a");   // the board shown cannot take it
-  assert.equal(cardFabBoard(boardsOpenToCards(boards), "poste-instance"), "a");   // nor can a post's board
-  assert.equal(cardFabBoard(boardsOpenToCards(boards), undefined), "a");
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), "b"), "");   // the board shown cannot take it
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), "poste-instance"), "");   // nor can a post's board
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), undefined), "");
+  assert.equal(cardFabBoard([{ id: "a" }], undefined), "a", "nothing to choose from one");
   assert.equal(cardFabBoard([], "a"), "");
 });
 

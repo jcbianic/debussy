@@ -133,7 +133,8 @@
       "bornInDefault": "dans l'état de naissance du board",
       "type": "Type",
       "ask": "À demander",
-      "brief": "Ce qui est demandé"
+      "brief": "Ce qui est demandé",
+      "briefHint": "Le résultat attendu, en une ou deux phrases"
     },
     "answer": {
       "sent": "Réponse envoyée",
@@ -144,6 +145,8 @@
     "fab": {
       "new": "Nouvelle carte",
       "board": "Board",
+      "when": "Pour du travail à faire. Pour changer un board ou un agent, passez par « Demande au steward » sur l'Accueil.",
+      "choose": "Choisissez le board de la carte.",
       "added": "Carte n° {id} posée sur {name}",
       "see": "Voir"
     },

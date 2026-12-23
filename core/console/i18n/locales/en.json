@@ -494,8 +494,9 @@
         "cards": "{n} card | {n} cards"
       },
       "demand": {
-        "open": "Request",
+        "open": "Ask a steward",
         "title": "New request",
+        "when": "To change a board, the instance or an agent. For work to be done, create a card (+).",
         "to": "To",
         "board": "A board's steward",
         "instance": "The instance's steward",

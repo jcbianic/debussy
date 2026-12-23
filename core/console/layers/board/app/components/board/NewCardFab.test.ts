@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { gateway, reset } from "../../../../../test/nuxt.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import NewCardFab from "./NewCardFab.vue";
 
 const type = (id: string, label: string) => ({ id, label, artifacts: [], decisions: [], journal: [], handler: null });
@@ -23,6 +24,28 @@ test("the button opens the form", async () => {
   const { find } = await mount(NewCardFab, props({ "onUpdate:open": (o: unknown) => opened.push(o) }));
   (find("[data-test=card-fab]") as HTMLButtonElement).click();
   assert.deepEqual(opened, [true]);
+});
+
+test("UX 2: the button's tooltip names what it makes, and the dialog says what goes elsewhere, in French and in English", async () => {
+  const { find } = await mount(NewCardFab, props({ open: true }));
+  assert.equal(find("[data-test=card-fab]")!.closest("[data-tip]")!.getAttribute("data-tip"), "Nouvelle carte");
+  assert.match(find("[data-test=card-fab-when]")!.textContent!, /changer un board ou un agent, passez par « Demande au steward »/);
+  assert.equal(find("[data-test=board-new-card-brief] textarea, textarea[data-test=board-new-card-brief]")!.getAttribute("placeholder"), "Le résultat attendu, en une ou deux phrases");
+  await inLanguage("en", async () => {
+    const en = await mount(NewCardFab, props({ open: true }));
+    assert.equal(en.find("[data-test=card-fab]")!.closest("[data-tip]")!.getAttribute("data-tip"), "New card");
+    assert.match(en.find("[data-test=card-fab-when]")!.textContent!, /To change a board or an agent, use “Ask a steward”/);
+  });
+});
+
+test("UX 2: with no board chosen none is pressed, the dialog asks for one, and nothing is sent until it is", async () => {
+  const { find, findAll, set } = await mount(NewCardFab, props({ open: true, board: "", form: { title: "Une idée", brief: "", type: "" } }));
+  assert.deepEqual(findAll("[data-test=card-fab-boards] button").map((b) => b.getAttribute("aria-pressed")), ["false", "false"]);
+  assert.ok(find("[data-test=card-fab-choose]"));
+  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, true);
+  await set({ board: "flux" });
+  assert.equal(find("[data-test=card-fab-choose]"), null);
+  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, false);
 });
 
 test("the form has a tab per board, the one chosen pressed, each by its name alone, its id nowhere", async () => {
