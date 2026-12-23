@@ -7,7 +7,7 @@ export const repositoryTone = (r: InstanceRepository): Tone | null => (r.gap ===
 
 export function repositoryAria(r: InstanceRepository, { t }: Tongue): string {
   const parts = [r.behind ? t("instance.repository.toPull", { n: r.behind }) : "", r.ahead ? t("instance.repository.notPushed", { n: r.ahead }) : ""].filter(Boolean);
-  return t("instance.repository.aria", { parts: parts.join(", ") });
+  return t("instance.repository.aria", { parts: parts.join(", ") || t("instance.repository.upToDate") });
 }
 
 export function repositoryPosition(r: InstanceRepository, { t }: Tongue): string {
