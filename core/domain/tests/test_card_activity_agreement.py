@@ -302,6 +302,20 @@ def test_the_open_cards_are_listed_on_as_many_statements_for_ten_cards_as_for_on
     assert statements(1) == statements(10)
 
 
+def test_a_page_that_holds_the_whole_list_reads_it_once(world):
+    world.define("agree", BOARD)
+    for title in ("Une", "Deux"):
+        new(world, title)
+
+    def statements(limit: int) -> int:
+        world.cards.list(limit=limit, activity=True)
+        with world.ledger.metered() as took:
+            assert world.cards.list(limit=limit, activity=True).total == 2
+        return int(took.statements)
+
+    assert statements(0) == statements(2) == statements(1) - 1  # a page of one reads the others, for their figures
+
+
 def test_a_listing_of_many_boards_says_what_each_board_says_on_as_many_statements_as_of_two(world):
     def statements(n: int) -> int:
         w = type(world)()

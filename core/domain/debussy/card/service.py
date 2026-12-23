@@ -2351,7 +2351,7 @@ class Cards:
                 with self._lock:
                     whole = (
                         found
-                        if not (limit or offset)
+                        if len(found) == total
                         else self._store.listed(
                             board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, routine=routine, by=by
                         )
