@@ -196,6 +196,26 @@ test("596:B1 from the board, the card shows before its column", { timeout: 120_0
   await context.close();
 });
 
+test("656:C1 opening a card from its board reads it once", { timeout: 120_000 }, async () => {
+  const context = await browser.newContext();
+  const [name, ...value] = cookie.split("=");
+  await context.addCookies([{ name, value: value.join("="), url: counted.url }]);
+  await context.route("**/api/account/quota/probe", (r) => r.abort());   // its answer is an act: the tab reads everything again, maybe while the card opens
+  const page = await context.newPage();
+  await page.goto(`${counted.url}/boards/${BOARD}`);
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);   // before it, the click would load the page again
+  const link = page.locator('a.cardtile__title:has-text("Une seconde carte")').first();
+  await link.waitFor();
+  await page.waitForTimeout(1500);
+  const from = counted.asked.length;
+  await link.click();
+  await page.locator("[data-test=card-title]").waitFor();
+  await page.waitForTimeout(1500);   // a late second read counts too
+  const reads = counted.asked.slice(from);
+  assert.equal(reads.filter((r) => r === `/cards/${second}`).length, 1, `the card is not read exactly once: ${reads.join(" ")}`);
+  await context.close();
+});
+
 test("596:N5 the sidebar's entries keep their box when the counts come", { timeout: 120_000 }, async () => {
   const context = await browser.newContext();
   const [name, ...value] = cookie.split("=");
