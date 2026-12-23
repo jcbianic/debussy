@@ -252,6 +252,7 @@
   .thread__main { display: contents; }
   .thread__open { order: 3; display: -webkit-box; flex: 1 1 0; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; white-space: normal; }
   .thread__menu { order: 4; margin: -4px 0; }
+  .thread__go { order: 7; margin-left: -6px; line-height: 18px; }   /* under the title, never before the icon */
   .thread__agent { order: 7; font-size: 12px; line-height: 18px; }
   .thread__step { order: 7; height: 18px; }
   .thread__direct { order: 7; line-height: 18px; }
