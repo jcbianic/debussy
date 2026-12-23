@@ -46,6 +46,28 @@ test("a long table is drawn from its first fifty rows, which alone set its colum
   assert.equal(findAll("tbody tr").length, 120);
 });
 
+test("a table that has more rows asks for them once its last one is drawn and near the screen, at each lot that comes", async (t) => {
+  idling(t);
+  const before = globalThis.IntersectionObserver;
+  t.after(() => { globalThis.IntersectionObserver = before; });
+  const watched = new Set<Element>();
+  let say: (seen: { isIntersecting: boolean; target: Element }[]) => void = () => {};
+  Object.assign(globalThis, { IntersectionObserver: class { constructor(f: typeof say) { say = f; } observe(el: Element) { watched.add(el); } unobserve(el: Element) { watched.delete(el); } disconnect() { watched.clear(); } } });
+  const near = () => say([...watched].map((target) => ({ isIntersecting: true, target })));
+  const { set, emitted } = await table({ rows: rows(50), more: true });
+  assert.deepEqual([[...watched].map((r) => r.textContent), emitted.further], [["50"], undefined]);
+  near();
+  assert.equal(emitted.further!.length, 1);
+  await set({ rows: rows(150) });
+  assert.equal(watched.size, 0, "its rows are not all drawn");
+  await listsDrawnTo();
+  assert.deepEqual([...watched].map((r) => r.textContent), ["150"]);
+  near();
+  await set({ rows: rows(170), more: false });
+  await listsDrawnTo();
+  assert.deepEqual([watched.size, emitted.further!.length], [0, 2]);
+});
+
 test("a read that changed one row draws that row again alone, and rows that come below those that come", async () => {
   const drawn: number[] = [];
   const cells = { "cell-n": ({ row }: { row: Row }) => { drawn.push(row.n); return String(row.n); } };

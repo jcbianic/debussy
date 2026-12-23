@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // The figures out of range the brick names (`outs`) stand beside the activity, never in its place: nothing is counted or compared here.
 import type { PlacedActivityWord } from "../../../../../app/utils/tile.ts";
-import type { CardHead } from "../../utils/cards";
+import type { CardListed } from "../../utils/cardLists";
 import type { Tracked } from "../../utils/cardMeasure";
 const { shortTime } = useFormat();
 const { t } = useI18n();
 const tongue = useTongue();
 
-const props = defineProps<{ cards: CardHead[]; activity?: Record<number, { word: PlacedActivityWord }>; outs?: Record<number, Tracked[]> }>();
+const props = defineProps<{ cards: CardListed[]; activity?: Record<number, { word: PlacedActivityWord }>; outs?: Record<number, Tracked[]>; more?: boolean }>();
+defineEmits<{ further: [] }>();
 const out = (id: number) => cardOutside(props.outs?.[id] ?? [], tongue.value);
 const doing = (id: number) => (props.activity?.[id] ? tileActivity(props.activity[id].word, tongue.value) : undefined);
 const COLUMNS = computed<TableColumn[]>(() => [
@@ -18,7 +19,7 @@ const rowAttrs = () => ({ "data-test": "card-row" });
 </script>
 
 <template>
-  <BaseTable :rows="cards" :columns="COLUMNS" :row-key="(c) => c.id" :row-attrs="rowAttrs" data-test="cards">
+  <BaseTable :rows="cards" :columns="COLUMNS" :row-key="(c) => c.id" :row-attrs="rowAttrs" :more="more" data-test="cards" @further="$emit('further')">
     <template #cell-title="{ row }"><NuxtLink :to="cardPath(row)" class="card-link">{{ row.title }}</NuxtLink></template>
     <template #cell-state="{ row }"><CardState :state="row.state" /></template>
     <template #cell-activity="{ row }">

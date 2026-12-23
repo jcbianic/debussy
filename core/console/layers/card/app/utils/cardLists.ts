@@ -1,5 +1,5 @@
 // Without Vue or Nuxt.
-
+import type { CardHead } from "./cards.ts";
 
 /** Lives in the URL (`?mine=1`, `?archived=1`, `?frozen=1`). Frozen cards are not archived, so « Actives » keeps showing them. */
 export type CardsShown = "current" | "mine" | "archived" | "frozen";
@@ -10,18 +10,22 @@ const flag = (v: string | (string | null)[] | null | undefined) => {
   return one === "1" || one === "true";
 };
 
+/** The cards the page « Cartes » reads at a time. */
+export const CARDS_SHOWN_PAGE = 50;
+
 /** An odd value is the default, and the archive wins over « À vous ». */
 export const cardsShown = (query: RouteQuery): CardsShown => (flag(query.archived) ? "archived" : flag(query.mine) ? "mine" : flag(query.frozen) ? "frozen" : "current");
 
-/** Those whose word of activity is `paused`, the one the tile's pill is drawn from. */
-export const cardsFrozen = <C extends { id: number }>(cards: readonly C[], activity: Readonly<Record<number, { word: string }>>): C[] =>
-  cards.filter((c) => activity[c.id]?.word === "paused");
+/** A card as its row draws it. The gateway says ten times as much of it (its brief, all it is doing), which a page of cards would carry for nothing. */
+export type CardListed = Pick<CardHead, "id" | "title" | "state" | "board" | "board_name" | "created_at">;
+export const cardListed = ({ id, title, state, board, board_name, created_at }: CardHead): CardListed => ({ id, title, state, board, board_name, created_at });
 
 export const cardsShownQuery = (shown: CardsShown): Record<string, string> =>
   shown === "archived" ? { archived: "1" } : shown === "mine" ? { mine: "1" } : shown === "frozen" ? { frozen: "1" } : {};
 
-export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
-  shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };
+/** The latest `limit` cards of a filter (but « À vous », which is no listing: `/cards/awaiting`). */
+export const cardsListQuery = (shown: CardsShown, limit: number): Record<string, string | number> =>
+  ({ limit, ...(shown === "archived" ? { archived: "true" } : shown === "frozen" ? { paused: "true" } : {}) });
 
 export interface CardStateList { state: string; q: string; agent: string; lot: string; page: number; size: number }
 export const CARD_STATE_SIZES = [25, 50, 100] as const;

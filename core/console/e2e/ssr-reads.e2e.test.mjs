@@ -31,6 +31,7 @@ async function until(what, ask) {
   for (let i = 0; i < 150; i++) { const r = ask(); if (r.status === 0) return r; await new Promise((done) => setTimeout(done, 200)); }
   throw new Error(`${what} never answered: ${ask().stderr}`);
 }
+const createMany = async (n, title) => { for (let i = 1; i <= n; i++) assert.ok((await fetch(`${instance.gatewayUrl}/cards`, { method: "POST", headers: { cookie, "content-type": "application/json", connection: "close" }, body: JSON.stringify({ title: `${title} ${i}`, board: BOARD, type: "work" }) })).ok); };
 const create = async (title) => JSON.parse((await until("the card", () => instance.debussy("card", "create", "--board", BOARD, "--title", title, "--type", "work", "--json"))).stdout).id;
 
 const after3s = () => new Promise((done) => setTimeout(done, 3000));
@@ -234,6 +235,7 @@ const ADDRESSES = () => ({
   "/agents": ["/agents"],
   "/agents/:id()": ["/agents/card-handler", "/agents/card-handler?page=1&size=25", "/agents/card-handler?view=versions&version=1", "/agents/card-handler?view=skills"],
   "/observability/assignments": ["/observability/assignments", "/observability/assignments?size=25"],
+  "/observability/cards": ["/observability/cards", "/observability/cards?mine=1", "/observability/cards?frozen=1"],
   "/observability/sessions": ["/observability/sessions", "/observability/sessions?q=carte"],
   "/observability/sessions/:key()": [`/observability/sessions/${session}`],
   "/plan": ["/plan", "/plan?vue=route&coupe=horizon:board"],
@@ -346,7 +348,7 @@ test("596:N5 the sidebar's entries keep their box when the counts come", { timeo
 });
 
 test("a place in the instance's journal, which the browser reads after the page, is kept by Back", { timeout: 120_000 }, async () => {
-  for (let i = 1; i <= 30; i++) assert.ok((await fetch(`${instance.gatewayUrl}/cards`, { method: "POST", headers: { cookie, "content-type": "application/json", connection: "close" }, body: JSON.stringify({ title: `Une ligne ${i}`, board: BOARD, type: "work" }) })).ok);   // a line each
+  await createMany(30, "Une ligne");   // a line of the journal each
   assert.deepEqual((await readsOf("/instance")).filter((r) => /^\/(journal|instance\/(repository|update))\b/.test(r)), [], "the server reads neither it nor what starts git");
   const context = await browser.newContext({ viewport: { width: 1200, height: 400 } });
   await instance.signIn(context);
@@ -368,5 +370,42 @@ test("a place in the instance's journal, which the browser reads after the page,
   await drawn();
   const back = await at();
   assert.ok(Math.abs(back - place) <= 40, `back at ${back}, left at ${place}`);   // a few pixels less, as when the server drew it all
+  await context.close();
+});
+
+test("the cards of Observabilité are read as the reader goes down them, and Back and Forward find his place among them", { timeout: 120_000 }, async () => {
+  await createMany(40, "Une carte de plus");
+  assert.deepEqual((await readsOf("/observability/cards")).filter((r) => /^\/cards\?/.test(r)), ["/cards?limit=50"], "the server reads the latest fifty, and no more");
+  const context = await browser.newContext({ viewport: { width: 1200, height: 600 } });
+  await instance.signIn(context);
+  const page = await context.newPage();
+  const asked = [];
+  page.on("request", (r) => { const { pathname, searchParams } = new URL(r.url()); if (pathname === "/api/cards") asked.push(Number(searchParams.get("limit"))); });
+  const drawn = (n) => page.waitForFunction((n) => document.querySelectorAll("[data-test=card-row]").length === n, n);
+  const at = () => page.evaluate(() => Math.round(window.scrollY));
+  await page.goto(`${instance.url}/observability/sessions`);
+  await page.locator('.tabs a[href="/observability/cards"]').click();
+  await drawn(50);
+  await page.waitForTimeout(800);
+  assert.deepEqual([...asked], [50], "no more is read than what the reader comes near");
+  const { total } = await (await fetch(`${instance.gatewayUrl}/cards?limit=1`, { headers: { cookie, connection: "close" } })).json();
+  assert.ok(total > 60 && total <= 100, `${total} cards: the second read must bring them all, and enough of them`);
+  await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+  await drawn(total);
+  assert.deepEqual([...asked], [50, 100]);
+  await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+  await page.waitForTimeout(300);
+  const left = await at();
+  const same = async (way) => { await drawn(total); await page.waitForTimeout(500); assert.ok(Math.abs(await at() - left) <= 40, `${way} at ${await at()}, left at ${left}`); };
+  await page.locator("[data-test=card-row] a").last().click();
+  await page.locator("[data-test=card-panel]").waitFor();
+  await page.waitForFunction(() => window.scrollY === 0);
+  await page.goBack();
+  await same("back");
+  await page.goBack();
+  await page.waitForFunction(() => location.pathname === "/observability/sessions" && window.scrollY === 0);
+  await page.waitForTimeout(500);
+  await page.goForward();
+  await same("forward");
   await context.close();
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardsListQuery, cardsShown, cardsShownQuery, cardStateList, cardStateListQuery, cardsFrozen } from "./cardLists.ts";
+import { cardsListQuery, cardsShown, cardsShownQuery, cardStateList, cardStateListQuery } from "./cardLists.ts";
 test("the list shows the cards not archived, or the archived ones alone, as the URL says", () => {
   assert.equal(cardsShown({}), "current");
   assert.equal(cardsShown({ archived: "1" }), "archived");
@@ -9,21 +9,18 @@ test("the list shows the cards not archived, or the archived ones alone, as the 
   assert.equal(cardsShown({ mine: "1" }), "mine");
   assert.equal(cardsShown({ mine: "1", archived: "1" }), "archived");
   assert.deepEqual(cardsShownQuery("mine"), { mine: "1" });
-  assert.deepEqual(cardsListQuery("mine"), { limit: 200 });
   assert.deepEqual(cardsShownQuery("current"), {});
   assert.deepEqual(cardsShownQuery("archived"), { archived: "1" });
-  assert.deepEqual(cardsListQuery("current"), { limit: 200 });
-  assert.deepEqual(cardsListQuery("archived"), { limit: 200, archived: "true" });
+  assert.deepEqual(cardsListQuery("current", 50), { limit: 50 });
+  assert.deepEqual(cardsListQuery("archived", 100), { limit: 100, archived: "true" });
 });
 
-test("« Gelées » is the cards put aside, read from the same word of activity as the pill; the archive wins over it", () => {
+test("« Gelées » is the cards put aside, which the brick lists; the archive wins over it", () => {
   assert.equal(cardsShown({ frozen: "1" }), "frozen");
   assert.equal(cardsShown({ frozen: "1", archived: "1" }), "archived");
   assert.equal(cardsShown({ frozen: "1", mine: "1" }), "mine");
   assert.deepEqual(cardsShownQuery("frozen"), { frozen: "1" });
-  assert.deepEqual(cardsListQuery("frozen"), { limit: 200 });
-  const cards = [{ id: 1 }, { id: 2 }, { id: 3 }] as { id: number }[];
-  assert.deepEqual(cardsFrozen(cards, { 1: { word: "paused" }, 2: { word: "working" } }).map((c) => c.id), [1]);
+  assert.deepEqual(cardsListQuery("frozen", 50), { limit: 50, paused: "true" });
 });
 
 test("the page of a state: the address gives its state, search, agent, page and size; the gateway reads the board, the filters and an offset", () => {
