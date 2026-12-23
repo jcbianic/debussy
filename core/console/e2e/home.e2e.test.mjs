@@ -174,8 +174,11 @@ async function reading(run, hands) {
     await row(made.titles[0]).waitFor();
     // An opening goes on once its title shows: a frame later the page scrolls to keep the row in place, which folds the header (.18 s), and all under it slides.
     // A click begun then scrolls back to the head, the header unfolds, and the button leaves from under the pointer between the press and the release: no click.
-    const atRest = () => tab.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-      .then(() => Promise.all(document.querySelector(".page-head").getAnimations().map((a) => a.finished.catch(() => undefined)))));
+    // The header folds when an observer tells the page its sentinel is gone: one of the test's own, made after the scroll, is told after it.
+    const atRest = async () => {
+      await tab.evaluate(() => new Promise((told) => requestAnimationFrame(() => new IntersectionObserver((_, o) => { o.disconnect(); told(); }).observe(document.querySelector(".page__sentinel")))));
+      await tab.evaluate(() => Promise.all(document.querySelector(".page-head").getAnimations().map((a) => a.finished.catch(() => undefined))));
+    };
     const open = async (i) => { await row(made.titles[i]).locator("[data-test=thread-open]").click(); await title(made.titles[i]).waitFor(); await atRest(); };
     await run({ ...made, tab, row, read, title, at, open });
   } finally { await mine.close(); }
