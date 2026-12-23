@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createSSRApp, defineComponent, h, nextTick, ref, type App, type Component } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { later } from "./later.ts";
+import { allNear } from "./near.ts";
 import { mount } from "../../test/mount.ts";
 
 // What is seen is said by the test. The browser's idle turn is Vue's own stand-in where there is no `requestIdleCallback` (happy-dom, Safari): a timer of 1 ms.
@@ -66,6 +67,14 @@ test("drawn far from the screen by the server, the browser's idle turn leaves it
   assert.equal(setups, 1);
   click();
   assert.deepEqual(picked, [9]);
+});
+
+test("called near with the others, it is live, though not seen and before any idle turn: a page about to scroll to it can light it", async () => {
+  const { click, picked } = await hydrated(later(Tile));
+  await allNear();
+  assert.equal(setups, 1);
+  click();
+  assert.deepEqual(picked, [1]);
 });
 
 test("a prop that changes before draws it anew, live", async () => {

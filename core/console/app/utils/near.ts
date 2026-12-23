@@ -32,7 +32,8 @@ const soonSeen = watching("300px");
 
 export const whenNear = near.when;
 export const whenSoonSeen = soonSeen.when;
-/** Everything that waits to be near is near, and drawn so: before the page scrolls by itself to one of them. Twice: what the server drew far is made live, then drawn whole. */
+/** Everything that waits to be near, or about to be seen, is, and drawn so: before the page scrolls by itself to one of them. Twice: what the server drew far is made live,
+ * then drawn whole. */
 export async function allNear(): Promise<void> {
-  for (let i = 0; i < 2; i += 1) { near.now(); await nextTick(); }
+  for (let i = 0; i < 2; i += 1) { near.now(); soonSeen.now(); await nextTick(); }
 }
