@@ -293,7 +293,7 @@
       "pinKeptOthers": "l'épingle reste dans le brouillon, avec {n} autre geste. | l'épingle reste dans le brouillon, avec {n} autres gestes.",
       "conflict": "Conflit à la publication : le brouillon ne se fusionne pas avec le dépôt de l'instance. Rien n'est perdu : {kept} Un agent résout le conflit, puis on publie à nouveau.",
       "failed": "La publication a échoué{why}. L'épingle reste dans le brouillon.",
-      "alignRefused": "PR #{pr} fusionnée, mais l'instance ne s'est pas alignée{why}. La racine est le dossier de l'instance : elle s'aligne dès que la cause est levée.",
+      "alignRefused": "PR #{pr} fusionnée, mais l'instance ne s'est pas alignée{why}. Levez la cause, puis tirez depuis la pastille du dépôt.",
       "cycle": "La mise à jour a échoué avant la fin{why}.",
       "whySuffix": " : {why}",
       "seeDraft": "Voir le brouillon",
@@ -351,7 +351,7 @@
       "conflictHint": "Rien n'est perdu. Un agent résout le conflit, puis on publie à nouveau.",
       "failedHead": "Échec",
       "mergedHead": "Fusionné, pas aligné",
-      "mergedHint": "La racine est le dossier de l'instance. Elle tourne encore sur sa définition d'avant et s'aligne dès que la cause est levée."
+      "mergedHint": "La racine est le dossier de l'instance. Elle tourne encore sur sa définition d'avant. Levez la cause, puis tirez depuis la pastille du dépôt."
     },
     "update": {
       "lagVersion": "{n} version | {n} versions",
@@ -433,6 +433,15 @@
       "check": "Vérifier maintenant",
       "checking": "vérification…",
       "copy": "Copier la commande",
+      "pull": "Tirer {n} commit | Tirer {n} commits",
+      "pulling": "Tirage…",
+      "retry": "Réessayer",
+      "unmoved": "Rien n'a bougé.",
+      "pullHint": "Si l'épingle a changé, Debussy se met à jour et redémarre.",
+      "pulled": "Dépôt tiré : {n} fichier changé | Dépôt tiré : {n} fichiers changés",
+      "reloaded": "Boards et agents rechargés.",
+      "updating": "Mise à jour de Debussy en préparation, puis redémarrage. Les sessions continuent.",
+      "restartNeeded": "Un redémarrage de Debussy est nécessaire.",
       "rebase": "Les deux côtés ont avancé : un simple tirage refuserait, la commande rebase vos commits sur ceux du distant.",
       "failed": "Dernière vérification échouée {ago} : le dépôt distant n'a pas répondu",
       "gone": "Branche suivie supprimée sur le distant",

@@ -13,7 +13,7 @@
 
 A held message is no error: exit 0.
 
-A brick raises `DomainError(kind, code, why)`: `code` is a stable word (`NOT_FOUND`, `EXISTS`, `PAUSE`…), `why` one line for a person.
+A brick raises `DomainError(kind, code, why)`: `code` is a stable word (`NOT_FOUND`, `EXISTS`, `PAUSE`…), `why` one sentence for a person, its causes a line each.
 The bricks never know about exit codes or HTTP statuses: the CLI and the gateway each map the kind in one place."""
 
 from __future__ import annotations

@@ -15,6 +15,7 @@ export type Updating = Schemas["Updating"];
 export type Waiting = Schemas["debussy__instance__service__Waiting"];
 
 export type InstanceRepository = Schemas["InstanceRepository"];
+export type InstanceAligned = Schemas["Aligned"];
 export type Attention = Schemas["Attention"];
 export type AttentionAct = NonNullable<Attention["act"]>;
 export type Change = Schemas["Change"];

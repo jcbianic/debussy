@@ -1,6 +1,6 @@
 import type { Persona } from "~/utils/persona";
 import type { Schemas } from "~/utils/gateway.gen";
-import type { About, DirectorPersona, Instance, InstanceRepository, InstanceExtension, InstanceInvited, InstanceLogins, InstanceSetup, InstanceSteward, InstanceArtifactsFirst, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
+import type { About, DirectorPersona, Instance, InstanceAligned, InstanceRepository, InstanceExtension, InstanceInvited, InstanceLogins, InstanceSetup, InstanceSteward, InstanceArtifactsFirst, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
 type Upload = { name: string; data: string };   // a file as the gateway takes it, in base64 (ADR 0080)
 
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -10,6 +10,7 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   repository: (fresh = false) => gateway<InstanceRepository>("/api/instance/repository", { query: fresh ? { fresh: true } : {} }),
   upkeep: () => gateway<Upkeep>("/api/instance/upkeep"),
   draft: () => gateway<Waiting>("/api/instance/draft"),
+  align: () => gateway<InstanceAligned>("/api/instance/align", { method: "POST" }),
   publishDraft: () => gateway<Waiting>("/api/instance/draft/publish", { method: "POST" }),
   conversations: () => gateway<Schemas["Conversations"]>("/api/instance/conversations"),
   /** The assignment of the instance's steward, by its name; 404 until a first session of the instance has made it born. */

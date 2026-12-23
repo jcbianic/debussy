@@ -11,7 +11,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # the instance's subjects (assignments of role `instance`, under its steward); who may
                                               # ask the runtime to restart (the Director, a session of the instance) and to update (the
                                               # Director); the state also says what waits for the Director (`attention`)
-    keeper.align(caller, follow)              # the root brought up to its remote: checked, fetched, fast-forwarded, then reloaded (or the pin followed by `follow`); align.py
+    keeper.align(caller, follow=None)         # the root brought up to its remote: checked, fetched, fast-forwarded, then reloaded (or the pin followed by `follow`, else asked of the `start`); align.py
     keeper.draft(); keeper.publish(caller, follow)  # what waits in the draft (ADR 0063 D3 amended), and its publication, the Director's alone: a pull request merged, then `align`
     keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
                                               # what still waits for `restart` (upkeep.py)

@@ -518,35 +518,50 @@ class Keeper:
     def orphans(self) -> list[Orphan]:
         return self._upkeep.orphans()
 
-    def align(self, caller: Caller, follow: Callable[[str], Literal["asked", "moved"]]) -> Aligned:
+    def align(self, caller: Caller, follow: Callable[[str], Literal["asked", "moved"]] | None = None) -> Aligned:
         """The instance's root brought up to its remote and what the new definition says taken up (ADR 0064 D5, card 331): open to the Director
         and to a session (the lander). REFUSED `ALIGN_BLOCKED` (the root is not in a state to be aligned, each cause named), `ALIGN_BUSY`,
         `ALIGN_FETCH`, `NO_REPOSITORY`. When the pin moved, `follow(version)` is the caller's: it asks the `debussy start` that runs for the update, or
-        does it here; nothing is reloaded then, the restart does it. Every alignment, however it was launched, rewrites the draft's outcome: the
-        pull request an earlier refusal was waiting on stays named."""
+        does it here; with none, the update is asked of that `start`, and REFUSED `NO_TAKER` comes before anything is written when it is gone;
+        nothing is reloaded then, the restart does it. The draft's outcome speaks of publications alone (card 652): an alignment
+        writes it only to settle the publication an earlier refusal was waiting on, which stays named."""
+        if follow is None:
+            self._taken()
+            follow = self._asks
         waiting = self._draft.outcome() if self._draft is not None else None
         kept = waiting if waiting is not None and waiting.state == "align_refused" else None
-        return self._aligned(follow, kept.title if kept else "", kept.url if kept else "")
+        return self._aligned(follow, git.Published(kept.url, kept.title) if kept else None)
 
-    def _aligned(self, follow: Callable[[str], Literal["asked", "moved"]], title: str = "", url: str = "") -> Aligned:
+    def _asks(self, version: str) -> Literal["asked"]:
+        self._runtime.update(version, agreed=True)  # the merge was the agreement
+        return "asked"
+
+    def _aligned(self, follow: Callable[[str], Literal["asked", "moved"]], merged: git.Published | None) -> Aligned:
         i = self._need()
         try:
             done = aligning.align(i.folder, self._folder or i.folder, lambda: self._runtime.pin(), self._upkeep.reload, follow)
         except DomainError as e:
-            if e.code == "ALIGN_BLOCKED" and self._draft is not None:
+            if e.code == "ALIGN_BLOCKED" and self._draft is not None and merged is not None:
                 blockers = aligning.blockers(git.standing(i.folder))
-                self._draft.keep(Outcome(state="align_refused", title=title, url=url, why=e.why, blockers=blockers))
+                self._draft.keep(Outcome(state="align_refused", title=merged.title, url=merged.url, why=e.why, blockers=blockers))
             raise
         except Exception as e:  # the follow-up stopped (typer.Exit after a failed sync): the request must not stay under way
             self._update_failed(e)
             raise
-        if self._draft is not None:
+        if self._draft is not None and merged is not None:
             restart = done.reloaded.restart if done.reloaded is not None else []
             self._draft.keep(
-                Outcome(state="published", title=title, url=url, invalid=done.invalid, restart=restart, following=done.following)
+                Outcome(
+                    state="published",
+                    title=merged.title,
+                    url=merged.url,
+                    invalid=done.invalid,
+                    restart=restart,
+                    following=done.following,
+                )
             )
-            if done.following == "asked" and self._folder is not None:
-                updating.stamp(self._folder, self._runtime.phase().asked_at, done.pin_after)
+        if self._draft is not None and done.following == "asked" and self._folder is not None:
+            updating.stamp(self._folder, self._runtime.phase().asked_at, done.pin_after)
         return done
 
     def draft(self) -> Waiting:
@@ -583,7 +598,7 @@ class Keeper:
             raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
         done = self._draft.publish()
         self._draft.take()  # what a gesture asked is done: no request outlives it (the next `debussy start` would publish nothing and say it failed)
-        return Published(url=done.url, title=done.title, aligned=self._aligned(follow, done.title, done.url))
+        return Published(url=done.url, title=done.title, aligned=self._aligned(follow, done))
 
     def publish_asked(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome | None:
         """The publication a gesture of the Director asked, done by the one publisher (the loop of `debussy start`): published, the root aligned
@@ -605,7 +620,7 @@ class Keeper:
         except DomainError as e:
             return Outcome(state="conflict" if e.code == "CONFLICT" else "failed", why=e.why, url=getattr(e, "url", ""))
         try:
-            self._aligned(follow, merged.title, merged.url)
+            self._aligned(follow, merged)
         except DomainError as e:
             refused_by_root = self._draft.outcome()
             if e.code == "ALIGN_BLOCKED" and refused_by_root is not None:
@@ -655,7 +670,7 @@ class Keeper:
         if self._draft is None:
             self._ask_update(moved.after, others, before)
             try:
-                (follow or (lambda v: self._runtime.update(v, agreed=True)))(moved.after)
+                (follow or self._asks)(moved.after)
             except Exception as e:
                 self._update_failed(e)
                 raise
