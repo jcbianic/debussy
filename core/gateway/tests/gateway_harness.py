@@ -34,8 +34,8 @@ class Served:
         return getattr(self.now, name)
 
 
-# The suite's gateways without a door or a background loop, each serving the bricks of the test that holds it: an app costs 0.1 s to
-# assemble and answer its first request (FastAPI analyses every route), most of a gateway test's time; its routes keep nothing.
+# The suite's gateways without a door or a background loop, each serving the bricks of the test that holds it: an app costs some 20 ms to
+# assemble, and a few more for each route it answers first (FastAPI draws it then, `lanes.Route`); its routes keep nothing.
 GATEWAYS: list[tuple[FastAPI, Served]] = []
 
 

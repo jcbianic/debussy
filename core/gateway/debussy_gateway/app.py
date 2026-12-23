@@ -271,13 +271,17 @@ def create_app(
     async def health() -> dict[str, bool]:
         return {"ok": True}
 
-    app.include_router(director.router(directors, lambda: bricks().instance.definition))
-    for router in ROUTERS:
-        app.include_router(router(bricks))
-    app.include_router(limits.router(bricks, edges))
-    app.include_router(changes.router(watch))
-    app.include_router(cli.router(bricks))
-    app.include_router(runners.router(bricks, directors, watch))
+    routers = (
+        director.router(directors, lambda: bricks().instance.definition),
+        *(router(bricks) for router in ROUTERS),
+        limits.router(bricks, edges),
+        changes.router(watch),
+        cli.router(bricks),
+        runners.router(bricks, directors, watch),
+    )
+    # Into the app's own list: FastAPI draws a second time each route of a router it includes, and matches a request twice.
+    for r in routers:
+        app.routes.extend(r.routes)
     edges.mount(app, bricks)
     return app
 
