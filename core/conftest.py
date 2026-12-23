@@ -7,12 +7,13 @@ import json
 import os
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Container, Iterator
 from contextlib import AbstractContextManager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,6 +31,7 @@ from debussy.build import Debussy, card_history, card_jobs, marking, named_stage
 from debussy.card import Cards, NewCard
 from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
+from debussy.git import clone as git_clone
 from debussy.git import pulled as pulled_at
 from debussy.git import tree as git_tree
 from debussy.host import Host, Reading
@@ -281,16 +283,135 @@ def git(repo, *args) -> str:
     return done.stdout
 
 
+# The repositories the tests start from are the same in each: git makes one once a worker (some twenty processes, 25 ms of CPU, for a clone
+# and two commits), and every test, the first one too, is given its own, written from memory (half a millisecond). What is kept is bytes, which
+# no test can change, under all it depends on: who makes it, from what, and what git reads of the environment.
+Kept = tuple[tuple[str, int, tuple[bytes, ...]], ...]  # a folder's paths, each with its mode and its content
+_KEPT: dict[Any, Kept] = {}
+# Of a repository's folder, what need not be asked: its objects, which all the rest of it names (its refs, its index, its logs).
+_BUT_OBJECTS = {"objects"}
+
+
+def _held(folder: Path, named: Path, but: Container[str] = ()) -> Kept:
+    """What `folder` holds (nothing when it is none), less its entries `but`, each content cut wherever it names `named`: a clone names its
+    origin, a worktree its repository."""
+    found, left = [], [""] if folder.is_dir() else []
+    while left:
+        under = left.pop()
+        for e in os.scandir(f"{folder}/{under}"):
+            if under or e.name not in but:
+                path, mode, content = f"{under}{e.name}", e.stat(follow_symlinks=False).st_mode, b""
+                if stat.S_ISDIR(mode):
+                    left.append(f"{path}/")
+                else:
+                    content = os.fsencode(os.readlink(e.path)) if stat.S_ISLNK(mode) else Path(e.path).read_bytes()
+                found.append((path, mode, tuple(content.split(os.fsencode(named)))))
+    return tuple(sorted(found))
+
+
+def _written(kept: Kept, at: Path, named: Path) -> None:
+    """What was held, over what `at` has, `named` in place of the path it was cut at."""
+    at.mkdir(parents=True, exist_ok=True)
+    for path, mode, cut in kept:
+        to, content = f"{at}/{path}", os.fsencode(named).join(cut)
+        if stat.S_ISDIR(mode):
+            os.makedirs(to, exist_ok=True)
+            continue
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(to)
+        if stat.S_ISLNK(mode):
+            os.symlink(content, to)
+        else:
+            fd = os.open(to, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IMODE(mode))
+            os.write(fd, content)
+            os.close(fd)
+
+
+def _once(what: Any, make: Callable[[], Kept]) -> Kept:
+    """What `make` gives, asked once a worker for `what` and what git reads of the environment: which git, its configuration, a date."""
+    key = (what, *((k, v) for k, v in os.environ.items() if k == "PATH" or k.startswith("GIT_")))
+    if key not in _KEPT:
+        kept = make()
+        assert kept, f"nothing was made for {what[0].__name__}"  # a git some test patched says it is done and has written nothing
+        _KEPT[key] = kept
+    return _KEPT[key]
+
+
+def built(at: Path, build: Callable[..., object], *args: Any) -> Path:
+    """`at`, given what `build(folder, *args)`, a function of a module, makes in an empty folder: the repositories a test starts from."""
+
+    def make() -> Kept:
+        with tempfile.TemporaryDirectory() as folder:
+            build(here := Path(folder).resolve(), *args)
+            held = _held(here, here)
+        named = [path for path, _, cut in held if len(cut) > 1 and ".git/" not in f"{path}/"]
+        assert not named, f"`{build.__name__}` names its folder in {named}: committed, each test's would name the folder it was made in"
+        return held
+
+    kept = _once((build, args), make)
+    assert not any((at / path).exists() for path, _, _ in kept if "/" not in path), f"{at} has some of what `{build.__name__}` makes"
+    _written(kept, at, at)
+    return at
+
+
+def committed(root: Path, message: str = "all") -> str:
+    """All `root` holds committed, on its `main` (its repository begun when it has none); that commit."""
+    repository = root / ".git"
+
+    def make() -> Kept:
+        if not repository.is_dir():
+            git(root, "init", "-q", "-b", "main")
+        git(root, "add", "-A"), git(root, "commit", "-q", "-m", message)
+        return _held(repository, root)
+
+    files = _held(root, root, {".git"})
+    # git's objects hold a file whole: one that names its folder is another file in another folder
+    whose = root if any(len(cut) > 1 for *_, cut in files) else None
+    before = _held(repository, root, _BUT_OBJECTS)
+    after = _once((committed, message, before, files, whose), make)
+    _written(after, repository, root)
+    for path in {path for path, *_ in before} - {path for path, *_ in after}:  # what git took away: the head of a merge it ended
+        (repository / path).unlink(missing_ok=True)
+    return (repository / "refs" / "heads" / "main").read_text().strip()
+
+
+def _shallow(origin: Path, at: Path) -> None:
+    git_clone(f"file://{origin}", at)
+
+
+def _whole(origin: Path, at: Path) -> None:
+    git(origin, "clone", "-q", str(origin), str(at))
+
+
+def cloned(origin: Path, at: Path, clone: Callable[[Path, Path], None] = _shallow) -> None:
+    """`at` as `clone` makes it of the repository `origin`: a library's copy, as Debussy takes it, or `_whole`."""
+
+    def make() -> Kept:
+        clone(origin, at)
+        return _held(at, origin)
+
+    repository = origin / ".git" if (origin / ".git").is_dir() else origin
+    _written(_once((clone, _held(repository, origin, _BUT_OBJECTS)), make), at, origin)
+
+
+def landed(repo: Path, files: dict[str, str], message: str, branch: str = "main") -> None:
+    """A commit of `files` on the branch `branch` of `repo`, bare or on another branch: neither a clone nor a push."""
+    said = f"commit refs/heads/{branch}\ncommitter t <t@t> now\ndata {len(message.encode())}\n{message}\n"
+    said += f"from refs/heads/{branch}^0\n" if (repo / "refs" / "heads" / branch).exists() else ""
+    said += "".join(f"M 100644 inline {name}\ndata {len(text.encode())}\n{text}\n" for name, text in files.items())
+    run = ["git", "-C", str(repo), "fast-import", "--quiet", "--date-format=now"]
+    subprocess.run(run, input=said.encode(), check=True, capture_output=True)
+
+
 def seen_of(cards, card) -> int:
     """The last place of the card's journal, what a Director who has just read the card has seen (`Decide.seen`, ADR 0102)."""
     return int(cards.get(str(card)).seen)
 
 
-def card_branch(world, card):
-    """Gives card `card` a branch in its board's clone (the world's folder, a repository): `a.py` kept, `two` replaced by `deux` (line 2
-    of each side), and `b.py` added with `x` and `y`. Returns the repository."""
-    repo = world.folder.parent
+def _card_branch(repo, card):
     git(repo, "init", "-q", "-b", "main")
+    (repo / ".git" / "info").mkdir(exist_ok=True)
+    (repo / ".git" / "info" / "exclude").write_text("boards/\nruntime/\n")  # the world's, which are in the same folder
     (repo / "a.py").write_text("one\ntwo\nthree\n")
     git(repo, "add", "."), git(repo, "commit", "-qm", "base")
     git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -299,7 +420,12 @@ def card_branch(world, card):
     (repo / "a.py").write_text("one\ndeux\nthree\n")
     (repo / "b.py").write_text("x\ny\n")
     git(repo, "add", "-A"), git(repo, "commit", "-qm", "work")
-    return repo
+
+
+def card_branch(world, card):
+    """Gives card `card` a branch in its board's clone (the world's folder, a repository): `a.py` kept, `two` replaced by `deux` (line 2
+    of each side), and `b.py` added with `x` and `y`. Returns the repository."""
+    return built(world.folder.parent, _card_branch, str(card))
 
 
 def tree_of(root: Path) -> Tree:
@@ -648,6 +774,10 @@ def agents_named(text: str) -> tuple[str, ...]:
         return tuple(dict.fromkeys(id for _, id in grammar.named(grammar.parse(text))))
     except DomainError:
         return ()
+
+
+def _one_commit(at: Path) -> None:
+    git(at, "init", "-q"), git(at, "commit", "-q", "--allow-empty", "-m", "un")
 
 
 class World:
@@ -1105,34 +1235,15 @@ class World:
 
     def remote(self, repo):
         """A repository `repo` (owner/name) the boards' clones are made from: a git repository with one commit, in `world.remotes`."""
-        path = self.remotes / repo
-        path.mkdir(parents=True)
-        git = ["git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=t@example.org"]
-        subprocess.run([*git, "init", "-q"], check=True)
-        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "un"], check=True)
-        return path
+        return built(self.remotes / repo, _one_commit)
 
     def clone(self, board, repository=""):
         """What the agent that works on a board's cards does, Debussy no longer: `git clone` of one of its repositories (its id; "": the
         default one) from `world.remotes` into the folder the board says its clone is in; the clone as the board then shows it."""
         r = next(x for x in self.boards.repositories(board) if (x.id == repository if repository else x.default))
         if not Path(r.path).is_dir():
-            subprocess.run(["git", "clone", "-q", str(self.remotes / r.repository), r.path], check=True)
+            cloned(self.remotes / r.repository, Path(r.path), _whole)
         return next(c for c in self.boards.get(board).clones if c.repository == r.id)
-
-    def commit(self, message="work", card=1):
-        """A commit on the branch of card `card` (`card-<n>-work`) in the instance's repository, which it makes (with a `main` and its
-        branch) at the first call; the commit's hash."""
-        repo = self.folder.parent
-        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org"]
-        if not (repo / ".git").exists():
-            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
-            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
-            subprocess.run([*git, "checkout", "-q", "-b", f"card-{card}-work"], check=True)
-        (repo / "work.txt").write_text(message)
-        subprocess.run([*git, "add", "-A"], check=True)
-        subprocess.run([*git, "commit", "-qm", message], check=True)
-        return subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     def define(self, id, text):
         """The board `id` defined by `text`, as its Board Steward would: its file written in the instance's folder, then the pass."""
@@ -1242,7 +1353,7 @@ class LocalLibrary:
 
     def __init__(self, root: Path):
         self.root = root
-        subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+        root.mkdir(parents=True)
 
     def skill(self, name: str, description: str = "", folder: str | None = None, body: str = "") -> None:
         where = self.root / (folder or name)
@@ -1252,10 +1363,11 @@ class LocalLibrary:
         )
 
     def commit(self, message: str = "skills") -> str:
-        ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
-        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
-        subprocess.run(["git", "-C", str(self.root), *ident, "commit", "-q", "-m", message], check=True)
-        return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+        return committed(self.root, message)
+
+    def fetch(self, url: str, here: Path) -> None:
+        """Whatever the address says, a copy of this library: what a test gives in place of the network."""
+        cloned(self.root, here)
 
 
 def write_agent(folder: Path, id: str, text: str = "", persona: str | None = None) -> None:
@@ -1278,30 +1390,39 @@ BOARD = '[board]\nname = "{name}"\n[[states]]\nid = "todo"\n[[types]]\nid = "car
 PYPROJECT = 'debussy-cli = {{ git = "https://x/d.git", tag = "v{pin}" }}\n'
 
 
+def _world_of(root: Path, draft: Any = None) -> World:
+    """The world of the instance at `root`, its board `x` adopted and its first pass made."""
+    world = World(folder=root / "boards", draft=draft)
+    world.registry.adopt(["x"], "board")
+    world.boards.sync()
+    return world
+
+
+def _an_instance(at: Path, pin: str) -> None:
+    """The remote and the root of an `InstanceRepo`, once the instance's first pass has written the boards of its posts."""
+    remote, root = at / "remote.git", at / "root"
+    git(at, "init", "-q", "--bare", "-b", "main", str(remote))
+    landed(remote, {"debussy.toml": TOML, "pyproject.toml": PYPROJECT.format(pin=pin), "boards/x.toml": BOARD.format(name="Un")}, "one")
+    git(at, "clone", "-q", str(remote), str(root))
+    (root / ".git" / "info").mkdir(exist_ok=True)
+    # The world's bricks keep their locks there; a real instance has its runtime elsewhere.
+    (root / ".git" / "info" / "exclude").write_text("runtime/\n")
+    _world_of(root).close()
+    git(root, "add", "--all", "boards")
+    git(root, "commit", "-qm", "posts", "--allow-empty")
+    git(root, "push", "-q", "origin", "HEAD:main")
+
+
 class InstanceRepo:
     """An instance that is a repository of its own (card 331): `remote` a bare repository with `main`, `root` a clone of it (the instance's
-    folder: `debussy.toml`, `pyproject.toml`, `boards/x.toml`), `seed` another clone that plays what lands on the remote (`land`). `world` runs
-    on the root's `boards/`, and its board `x` is adopted."""
+    folder: `debussy.toml`, `pyproject.toml`, `boards/x.toml`, the boards of its posts), and `land`, what lands on the remote from elsewhere.
+    `world` runs on the root's `boards/`, and its board `x` is adopted."""
 
     def __init__(self, tmp_path: Path, pin: str = "0.0.1", drafted: bool = False):
-        self.remote, self.root, self.seed, self.state = tmp_path / "remote.git", tmp_path / "root", tmp_path / "seed", tmp_path / "state"
-        self.draft = self.state / "draft"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)
-        subprocess.run(["git", "clone", "-q", str(self.remote), str(self.seed)], check=True, capture_output=True)
-        self.land({"debussy.toml": TOML, "pyproject.toml": PYPROJECT.format(pin=pin), "boards/x.toml": BOARD.format(name="Un")}, "one")
-        subprocess.run(["git", "clone", "-q", str(self.remote), str(self.root)], check=True, capture_output=True)
-        (self.root / ".git" / "info").mkdir(exist_ok=True)
-        (self.root / ".git" / "info" / "exclude").write_text(
-            "runtime/\n"
-        )  # the world's bricks keep their locks there; a real instance has its runtime elsewhere
-        self.world = World(folder=self.root / "boards", ledger_at=None)
-        self.world.registry.adopt(["x"], "board")
-        self.world.boards.sync()
-        git(self.root, "add", "--all", "boards")
-        git(self.root, "commit", "-qm", "posts", "--allow-empty")
-        git(self.root, "push", "-q", "origin", "HEAD:main")
+        self.remote, self.root, self.state = tmp_path / "remote.git", tmp_path / "root", tmp_path / "state"
+        self.draft, self.drafting = self.state / "draft", None
+        built(tmp_path, _an_instance, pin)
         if drafted:  # the remote refuses a direct push to `main` (a ruleset); the draft is armed on the root
-            self.world.close()
             hook = self.remote / "hooks" / "pre-receive"
             hook.parent.mkdir(exist_ok=True)
             hook.write_text(
@@ -1314,9 +1435,7 @@ class InstanceRepo:
             self.gh.write_text(f'#!/bin/sh\nexec {sys.executable} {fake} {tmp_path / "gh-state"} {self.remote} "$@"\n')
             self.gh.chmod(0o755)
             self.drafting = instance.drafting(self.settings)
-            self.world = World(folder=self.root / "boards", ledger_at=None, draft=self.drafting)
-            self.world.registry.adopt(["x"], "board")
-            self.world.boards.sync()
+        self.world = _world_of(self.root, self.drafting)
 
     def drafted(self) -> list[str]:
         """The subjects of the commits the draft holds beyond `origin/main`, oldest first."""
@@ -1326,18 +1445,7 @@ class InstanceRepo:
 
     def land(self, files: dict[str, str], message: str) -> None:
         """A commit of `files` on the remote's `main`, from somewhere else."""
-        if (self.seed / ".git" / "refs" / "heads" / "main").exists():
-            git(self.seed, "pull", "-q", "--ff-only", "origin", "main")
-        for name, text in files.items():
-            (self.seed / name).parent.mkdir(parents=True, exist_ok=True)
-            (self.seed / name).write_text(text)
-        git(self.seed, "add", "-A")
-        git(self.seed, "commit", "-qm", message)
-        os.environ["FAKE_GH_MERGE"] = "1"  # what lands on the remote lands as a merged pull request does: the hook lets it through
-        try:
-            git(self.seed, "push", "-q", "origin", "HEAD:main")
-        finally:
-            del os.environ["FAKE_GH_MERGE"]
+        landed(self.remote, files, message)
 
     @property
     def settings(self) -> Settings:
