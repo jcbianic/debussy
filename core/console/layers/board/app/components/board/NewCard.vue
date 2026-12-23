@@ -18,7 +18,8 @@ const steps = computed(() => {   // the first step ahead of its birth on its typ
   const ahead = path.slice(path.indexOf(chosen.value?.birth || props.states.find((s) => s.start)?.id || "") + 1);
   return props.states.filter((s) => ahead.includes(s.id) && s.demandable.length).map((s) => ({ state: s.id, label: s.label, demandable: s.demandable })).slice(0, 1);
 });
-const where = computed(() => (props.born ? t("board.newCard.bornIn", { state: props.born }) : t("board.newCard.bornInDefault")));
+const nameless = computed(() => props.states.some((s) => s.id === props.born && s.label === s.id));   // a state with no label of its own reads as its id, which says nothing
+const where = computed(() => (props.born && !nameless.value ? t("board.newCard.bornIn", { state: props.born }) : t("board.newCard.bornInDefault")));
 const named = computed(() => ({ trigger: props.trigger ?? t("board.card.new"), title: props.title ?? t("board.card.new") }));
 defineEmits<{ submit: [] }>();
 </script>

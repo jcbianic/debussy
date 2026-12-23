@@ -63,6 +63,16 @@ test("the form says in which state the card is born", async () => {
   assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /état de naissance du board/);
 });
 
+test("a state with no label of its own is never said by its id", async () => {
+  const state = (label: string) => ({ id: "framing", label, start: true, demandable: [] });
+  const { find, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "", files: [], ask: ASK }, states: [state("framing")], born: "framing" });
+  const help = () => find("[data-label=Titre]")!.getAttribute("help")!;
+  assert.match(help(), /état de naissance du board/);
+  assert.doesNotMatch(help(), /framing/);
+  await set({ states: [state("Cadrage")], born: "Cadrage" });
+  assert.match(help(), /dans l'état « Cadrage »/);
+});
+
 const STATES = [
   { id: "idea", label: "Idée", start: true, demandable: [] },
   { id: "build", label: "Construction", demandable: ["proto", "shots"] },
