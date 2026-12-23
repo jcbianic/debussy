@@ -105,9 +105,46 @@ def test_a_board_file_declares_the_post_of_its_lot_steward_and_none_by_default()
     assert ("lots.steward", "gestionnaire") in grammar.named(x)
     with pytest.raises(DomainError) as e:
         grammar.parse(BOARD + "\n[lots]\n")
-    assert "lots.steward" in e.value.why
+    assert "steward" in e.value.why and "meaning" in e.value.why
     with pytest.raises(DomainError):
         grammar.parse(BOARD + '\n[lots]\nsteward = "a"\nautre = 1\n')
+
+
+def with_lots(body: str) -> str:
+    return f"{BOARD}\n[lots]\n{body}\n"
+
+
+@pytest.mark.proves("664:C1")
+def test_lots_says_what_a_lot_means_alone_with_a_steward_or_not_at_all():
+    from debussy.board import grammar
+
+    alone = grammar.parse(with_lots('meaning = "  Une branche `release/x.y.z`.\\n"'))
+    assert (alone.lots_meaning, alone.lots) == ("Une branche `release/x.y.z`.", None)
+    both = grammar.parse(with_lots('meaning = "Une version."\nsteward = "gestionnaire"'))
+    assert both.lots_meaning == "Une version." and both.lots is not None
+    assert grammar.parse(LOTS).lots_meaning == grammar.parse(BOARD).lots_meaning == ""
+
+
+@pytest.mark.proves("664:C1")
+def test_a_meaning_is_a_text_of_at_most_1200_characters_and_a_bare_lots_names_both_keys():
+    from debussy.board import grammar
+
+    assert len(grammar.parse(with_lots(f'meaning = "  {"x" * 1200}  "')).lots_meaning) == 1200
+    for body in ['meaning = ""', 'meaning = "   "', f'meaning = "{"x" * 1201}"', "meaning = 3", ""]:
+        e = refusal(lambda: grammar.parse(with_lots(body)))  # noqa: B023
+        assert e.kind == Kind.INVALID and "lots" in e.why, body
+    assert "lots.meaning" in refusal(lambda: grammar.parse(with_lots('meaning = ""'))).why
+    bare = refusal(lambda: grammar.parse(with_lots(""))).why
+    assert "steward" in bare and "meaning" in bare
+
+
+@pytest.mark.proves("664:C4")
+def test_a_meaning_without_a_steward_leaves_a_lot_with_nobody_to_tell(world):
+    world.define("p", with_lots('meaning = "Une version."'))
+    world.boards.lot("p", SetLot(name="1.9.0"))
+    assert world.boards.get("p").board.lots_meaning == "Une version."
+    e = refusal(lambda: world.boards.tell("p", "?", lot="1.9.0"))
+    assert (e.kind, e.code) == (Kind.REFUSED, "NO_LOT_STEWARD")
 
 
 @pytest.fixture

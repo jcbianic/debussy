@@ -411,6 +411,7 @@ class BoardView(View):
     ] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from, each on its repository
     pulls: list[IssueGroupView] = []
     lots: list[LotView] = []
+    lots_meaning: str = ""  # what a lot means on this board (`[lots] meaning`); empty: none
     steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []
@@ -524,6 +525,7 @@ class BoardView(View):
         return cls(
             id=b.id,
             name=x.name,
+            lots_meaning=x.lots_meaning,
             description=x.description,
             created_at=b.created_at,
             updated_at=b.updated_at,

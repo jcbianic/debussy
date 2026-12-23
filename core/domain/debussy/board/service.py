@@ -1327,8 +1327,8 @@ class Boards:
         return list(x.team())
 
     def guidance(self, key: str, agent: str) -> str:
-        """What the board tells `agent` of its team (ADR 0121): its guide, then the member's instructions, a blank line apart. Empty for a
-        board that no longer reads, that does not exist, or that says neither. The guide's file is read outside the lock; one that cannot
+        """What the board tells `agent` of its team (ADR 0121): its guide, what a lot means on it (ADR 0123, D8), then the member's
+        instructions, a blank line apart. Empty for a board that no longer reads, that does not exist, or that says none. The guide's file is read outside the lock; one that cannot
         be read is left out, the instructions stay."""
         try:
             with self._lock:
@@ -1343,7 +1343,8 @@ class Boards:
             except OSError, UnicodeDecodeError:
                 guide = ""
         member = x.members.get(agent)
-        return "\n\n".join(t for t in (guide, member.instructions.strip() if member else "") if t)
+        lots = f"## Ce qu'un lot veut dire sur ce board\n\n{x.lots_meaning}" if x.lots_meaning else ""
+        return "\n\n".join(t for t in (guide, lots, member.instructions.strip() if member else "") if t)
 
     def recruitable(self, key: str) -> builtins.list[Recruitable]:
         """The agents the instance declares that are not of the board's team (no post held, none listed in `recruits`), in the

@@ -95,3 +95,14 @@ def test_a_guide_that_cannot_be_read_at_launch_is_left_out_and_the_instructions_
     world.define("alpha", staffed(TEAM, 'guide = "guides/alpha.md"\n'))  # defined while the guide was there…
     (world.folder.parent / "guides").mkdir()
     assert world.boards.guidance("alpha", "farrenc") == "Tu es l'architecte de ce board."  # …no longer is: the run goes on
+
+
+@pytest.mark.proves("664:C3")
+def test_the_meaning_of_a_lot_is_told_between_the_guide_and_the_members_instructions(world):
+    meaning = '[lots]\nmeaning = "Une version."\n'
+    guide_at(world, "# Guide\n")
+    world.define("p", staffed(TEAM + meaning, board='guide = "guides/alpha.md"\n'))
+    said = "## Ce qu'un lot veut dire sur ce board\n\nUne version."
+    assert world.boards.guidance("p", "farrenc") == f"# Guide\n\n{said}\n\nTu es l'architecte de ce board."
+    world.define("q", BASE + meaning)
+    assert world.boards.guidance("q", "anyone") == said

@@ -193,6 +193,8 @@ def board_text(b: BoardView) -> str:
         )
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"pull group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.pulls]
+    if b.lots_meaning:
+        lines.append(f"what a lot means: {b.lots_meaning}")
     lines += lot_lines(b.lots)
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:

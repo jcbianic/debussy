@@ -210,6 +210,7 @@ def checked_group(
 
 
 LOT_GOAL_MAX = 600
+LOT_MEANING_MAX = 1200  # `[lots] meaning`, ADR 0123 D8: it enters every new session of the board
 LotState = Literal["open", "landed", "abandoned"]  # a lot is open, or it is not: the two others differ by their word alone (card 647)
 
 

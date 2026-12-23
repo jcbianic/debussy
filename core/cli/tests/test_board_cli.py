@@ -950,6 +950,12 @@ def test_tell_to_a_lot_of_a_board_without_the_post_is_exit_3(world, cli):
     assert cli("board", "tell", "--id", "b", "--lot", "9.9.9", "?").exit_code == 1  # not found
 
 
+@pytest.mark.proves("664:C2")
+def test_show_says_what_a_lot_means(world, cli):
+    world.define("b", FLOW + '\n[lots]\nmeaning = "Une version."\n')
+    assert "what a lot means: Une version." in cli("board", "show", "--id", "b").output
+
+
 @pytest.mark.proves("598:C6", "635:C2")
 def test_tell_to_a_lot_opens_resumes_and_with_new_opens_another_conversation(world, cli):
     world.define("b", LOTS)
