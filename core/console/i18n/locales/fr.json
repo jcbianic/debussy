@@ -524,6 +524,7 @@
         "title": "Fils",
         "scope": "Hors board",
         "direct": "votre session directe",
+        "verdicts": "{n} carte attend votre verdict | {n} cartes attendent votre verdict",
         "late": "En retard",
         "label": "Filtrer par état",
         "typesLabel": "Filtrer par type",

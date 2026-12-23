@@ -17,6 +17,7 @@ const ICONS: Record<ThreadType, string> = { conversation: "i-lucide-message-circ
 const label = useLabel();
 const typeName = (k: ThreadType) => label(THREAD_TYPE_WORDS[k]);
 const shown = (k: ThreadType) => props.types.includes(k);
+const verdicts = computed(() => (props.scope === "hand" ? homeVerdicts(props.view.groups) : []));
 const empty = computed(() => label(THREAD_EMPTY_WORDS[props.scope]));
 </script>
 
@@ -37,6 +38,10 @@ const empty = computed(() => label(THREAD_EMPTY_WORDS[props.scope]));
     </div>
     <template v-else>
       <template v-if="view.groups.length">
+        <div v-if="verdicts.length" class="threads__verdicts" data-test="threads-verdicts">
+          <b>{{ t('shell.home.threads.verdicts', { n: verdicts.length }) }}</b>
+          <NuxtLink v-for="th in verdicts" :key="th.key" :to="cardPath({ id: th.card! })" class="threads__verdict"><span class="num">#{{ th.card }}</span> {{ th.title }}</NuxtLink>
+        </div>
         <HomeHandGroup v-for="g in view.groups" :key="g.key" :group="g" :scope="scope" :folded="folded.includes(g.key)" :composing="composing" :fresh="fresh" :pulls="pulls" :busy="busy" :drafts="drafts" :failed="failed" :current="current" @fold="emit('fold', $event)" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
       </template>
       <div v-else class="threads__empty" data-test="threads-empty">

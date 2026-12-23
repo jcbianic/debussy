@@ -524,6 +524,7 @@
         "title": "Threads",
         "scope": "Off board",
         "direct": "your direct session",
+        "verdicts": "{n} card awaits your verdict | {n} cards await your verdict",
         "late": "Late",
         "label": "Filter by state",
         "typesLabel": "Filter by type",

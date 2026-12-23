@@ -349,6 +349,12 @@ export function homeThreadGroups(threads: readonly HomeThread[], scope: HomeScop
     .sort((x, y) => (first(x) === first(y) ? 0 : first(x) - first(y)) || y.oldest - x.oldest || rank(x) - rank(y));
 }
 
+/** The cards that await a verdict or an answer among threads of the hand, to be named before them; none when the hand is cards alone: its groups say them already. */
+export function homeVerdicts(groups: readonly HomeThreadGroup[]): HomeThread[] {
+  const rows = groups.flatMap((g) => g.rows).filter((th) => th.state === "director");
+  return rows.some((th) => !th.card) ? rows.filter((th) => th.card && th.word !== "failed") : [];
+}
+
 export const THREAD_STATE_WORDS: Record<ThreadState, MessageKey> = {
   director: tk("shell.home.threads.hand"), agent: tk("shell.home.threads.agent"), queued: tk("shell.home.threads.queued"),
   failed: tk("shell.home.threads.failed"), idle: tk("shell.home.threads.idle"), closed: tk("shell.home.threads.closed"),
