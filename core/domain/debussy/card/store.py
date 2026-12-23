@@ -297,7 +297,7 @@ def _outside(states: Mapping[str, Sequence[str]], at: bool = False) -> tuple[str
 
 def _where(
     board: str | Sequence[str],
-    state: str,
+    state: str | Iterable[str],
     query: str,
     archived: bool | None,
     outside: Sequence[str] | Mapping[str, Sequence[str]] = (),
@@ -315,7 +315,10 @@ def _where(
     if board and not isinstance(board, str):  # several boards: those of a read of every board
         terms.append("board IN (SELECT value FROM json_each(?))")
         args.append(json.dumps(list(board)))
-    for column, value in (("board", board if isinstance(board, str) else ""), ("state", state)):
+    if not isinstance(state, str):  # several states: none named is none, not all
+        terms.append("state IN (SELECT value FROM json_each(?))")
+        args.append(json.dumps(sorted(state)))
+    for column, value in (("board", board if isinstance(board, str) else ""), ("state", state if isinstance(state, str) else "")):
         if value:
             terms.append(f"{column}=?")
             args.append(value)
@@ -455,6 +458,19 @@ class CardStore:
         sql = "SELECT * FROM cards WHERE board IN (SELECT value FROM json_each(?)) AND parent<>0 AND archived_at IS NULL ORDER BY id"
         return [_card(r) for r in self._db.execute(sql, (json.dumps(list(boards)),))]
 
+    def sub_links(self, board: str) -> set[tuple[int, int]]:
+        """The sub-cards of the board not archived, each with its parent card."""
+        sql = "SELECT id, parent FROM cards WHERE board=? AND parent != 0 AND archived_at IS NULL"
+        return {(int(r[0]), int(r[1])) for r in self._db.execute(sql, (board,))}
+
+    def linked(self, board: str) -> list[int]:
+        """The cards of the board not archived that others weigh on: a sub-card not archived, or a card that blocks it."""
+        sql = (
+            "SELECT p.id FROM cards c JOIN cards p ON p.id = c.parent WHERE c.parent != 0 AND c.archived_at IS NULL AND p.board=?1 AND p.archived_at IS NULL"
+            " UNION SELECT c.id FROM card_block b JOIN cards c ON c.id = b.card WHERE c.board=?1 AND c.archived_at IS NULL"
+        )
+        return [int(r[0]) for r in self._db.execute(sql, (board,))]
+
     def set_parent(self, id: int, parent: int, at: str) -> None:
         self._db.execute("UPDATE cards SET parent=?, updated_at=? WHERE id=?", (parent, at, id))
 
@@ -496,7 +512,7 @@ class CardStore:
         self,
         *,
         board: str | Sequence[str] = "",
-        state: str = "",
+        state: str | Iterable[str] = "",
         query: str = "",
         archived: bool | None = False,
         outside: Sequence[str] | Mapping[str, Sequence[str]] = (),
@@ -508,7 +524,7 @@ class CardStore:
         by: Literal["newest", "entered"] = "newest",
     ) -> list[CardEntry]:
         """The cards, newest first; `archived` False (the default) or True keeps only the cards not archived or the archived ones, None
-        all of them; `outside`, the states to leave out; `ids`, only these numbers (None: any); `by` "entered", the last entry into
+        all of them; `state`, one or several (none named: no card); `outside`, the states to leave out; `ids`, only these numbers (None: any); `by` "entered", the last entry into
         the state first, the cards with no date last, the highest number first among equals (`Sort.key`'s order, within one group)."""
         where, args = _where(board, state, query, archived, outside, ids, asked_from, routine)
         page = " LIMIT ? OFFSET ?" if limit or offset else ""
@@ -542,6 +558,10 @@ class CardStore:
         """The boards that have cards not archived, by id."""
         sql = "SELECT DISTINCT board FROM cards WHERE board<>'' AND archived_at IS NULL ORDER BY board"
         return [str(r[0]) for r in self._db.execute(sql)]
+
+    def states(self, board: str) -> list[str]:
+        """The states the cards of the board are at, archived ones too: read in the index alone."""
+        return [str(r[0]) for r in self._db.execute("SELECT DISTINCT state FROM cards WHERE board=? ORDER BY state", (board,))]
 
     def counts(self) -> list[tuple[str, str, int]]:
         """How many cards not archived each board has at each state, as (board, state, count)."""
@@ -630,6 +650,11 @@ class CardStore:
         """Of `cards`, those told what `kind` says: the entry (its key's parts) they were told it at."""
         sql = "SELECT card_id, key FROM card_told WHERE kind = ? AND card_id IN (SELECT value FROM json_each(?))"
         return {int(r[0]): tuple(json.loads(r[1])) for r in self._db.execute(sql, (kind, json.dumps(list(cards))))}
+
+    def told_on(self, kind: str, board: str) -> dict[int, tuple[str, ...]]:
+        """`told`, of the cards of the board not archived."""
+        sql = "SELECT t.card_id, t.key FROM card_told t JOIN cards c ON c.id = t.card_id WHERE t.kind=? AND c.board=? AND c.archived_at IS NULL"
+        return {int(r[0]): tuple(json.loads(r[1])) for r in self._db.execute(sql, (kind, board))}
 
     def set_told(self, card: int, kind: str, key: tuple[str, ...] | None) -> None:
         """The card marked told what `kind` says at `key`, or, None, no more (a card told its turn is no more told it waits). A `follow`

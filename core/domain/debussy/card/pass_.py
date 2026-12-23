@@ -277,14 +277,14 @@ class Pass:
         that has been told it waits and has a place now is told it is its turn. Idempotent: the pass and a move ask it."""
         capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
         with self._lock:
-            live = self._store.listed(board=board)
-            told = self._store.told("line", (c.id for c in live))
+            told = self._store.told_on("line", board)
+            left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
+            both = {**left, **capacities}
+            if not both and not pauses:
+                return
+            live = self._store.listed(board=board, state={*both, *pauses})  # the cards of the lines alone, not the board's
             aside = self._store.paused(c.id for c in live)  # told nothing: a later pass tells it once it resumes
-        if not capacities and not pauses and not told:
-            return
-        left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
-        both = {**left, **capacities}
-        lines = self.lines(both, pauses, live, aside, self.resumptions(c for c in live if c.state in both or c.state in pauses))
+        lines = self.lines(both, pauses, live, aside, self.resumptions(live))
         self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
 
     def deliver(self, summons: Sequence[Summons], caller: Caller) -> None:
@@ -308,10 +308,15 @@ class Pass:
         """Each card that entered a state that wakes someone is told to them once per entry, in the order they entered. A message,
         never a barrier; one that could not be told (the pause) is told by a later pass."""
         with self._lock:
-            live = self._store.listed(board=board)
+            states = self._store.states(board)
+        wakes = {s: w for s in states if (w := self._wake(board, s)) is not None}
+        if not wakes:
+            return
+        with self._lock:
+            live = self._store.listed(board=board, state=wakes)  # the cards that wake someone alone, not the board's
             told = self._store.told("wake", (c.id for c in live))
             aside = self._store.paused(c.id for c in live)
-        self.deliver(woken(board, live, told, lambda state: self._wake(board, state), aside), caller)
+        self.deliver(woken(board, live, told, wakes.get, aside), caller)
 
     def reunions(self, board: str, caller: Caller) -> None:
         """Each parent card alive is told to its handler once per gate that reads its sub-cards and opens (ADR 0069, D7 bis): the data
@@ -340,7 +345,7 @@ class Pass:
     def _sub_cards(self, board: str) -> set[tuple[int, int]]:
         """The board's live sub-cards, each with its parent card."""
         with self._lock:
-            return {(c.id, c.parent) for c in self._store.listed(board=board) if c.parent}
+            return self._store.sub_links(board)
 
     def untold(self, mother: CardEntry) -> None:
         """The gates of `mother` that read its sub-cards are no more said told: with a new one, each is news when it opens again. Those
