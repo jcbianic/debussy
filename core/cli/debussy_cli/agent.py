@@ -425,7 +425,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             "MCP: " + ("(account)" if a.mcp is None else ", ".join(a.mcp) or "none") + (f"  ! {a.mcp_problem}" if a.mcp_problem else ""),
             *[f"  ! {x}" for x in (a.error,) if x],
             *_hooks(a),
-            *[f"post {p.post}  on {p.scope_name} ({p.scope})" for p in d.posts],
+            *[f"post {p.said()}  on {p.scope_name} ({p.scope})" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
         lines += _connectors(d.connectors)

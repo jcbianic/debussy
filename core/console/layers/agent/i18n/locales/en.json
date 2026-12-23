@@ -310,11 +310,10 @@
       "id": "ID"
     },
     "roster": {
-      "cost": "Cumulative cost",
+      "cost": "Own cost (whole history)",
       "team": "Team",
       "noDepartment": "No department",
       "agents": "{n} agent | {n} agents",
-      "noPlace": "On no place",
       "sameName": "Same name as another agent | Same name as {n} other agents",
       "unreadable": "An agent file does not read",
       "registry": "{n} registry entry | {n} registry entries",
@@ -323,7 +322,12 @@
       "registryLine": "{n} mission · {cost} | {n} missions · {cost}",
       "all": "All",
       "placeLabel": "Show",
-      "counts": "{agents} agents · {departments} departments · {noPlace} on no place"
+      "delegated": "No post: receives delegations",
+      "idle": "No post, no mission",
+      "idleCount": "{n} with no post and no mission",
+      "departments": "{n} department | {n} departments",
+      "skillsMissing": "{n} skill missing | {n} skills missing",
+      "whole": "The whole team"
     },
     "table": {
       "archived": "archived",

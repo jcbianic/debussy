@@ -16,7 +16,7 @@ const persona = computed(() => ({ id: props.recruit.agent, name: props.recruit.a
       <span class="agent-work__text">
         <b class="agent-work__name">{{ recruit.agent_name }}</b>
         <BaseRole :title="recruit.title" :description="recruit.description" />
-        <small class="agent-work__posts">{{ boardRecruitSub(recruit) }}</small>
+        <small class="agent-work__posts">{{ boardRecruitSub(recruit, tongue) }}</small>
       </span>
       <small v-if="presence" class="agent-work__state" :data-presence="presence">{{ boardPresenceText(presence, tongue) }}</small>
       <NuxtLink :to="agentPath(recruit.agent)" class="agent-peek__act" data-test="work-page">{{ t('board.agentWork.page') }}</NuxtLink>

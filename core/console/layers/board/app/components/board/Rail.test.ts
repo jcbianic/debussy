@@ -42,7 +42,7 @@ test("the recipes are the section Recettes' of the definition's page, not the ra
   assert.equal(find("[data-test=board-rail-recipes]"), null);
 });
 
-const recruits = [{ agent: "ravel", agent_name: "Ravel", posts: ["Stage Steward ×2", "Handler"] }, { agent: "poulenc", agent_name: "Poulenc", posts: [] }, { agent: "satie", agent_name: "Satie", posts: ["Handler"] }];
+const recruits = [{ agent: "ravel", agent_name: "Ravel", posts: [{ function: "stage-steward", post: "todo" }, { function: "handler", post: "Idée" }] }, { agent: "poulenc", agent_name: "Poulenc", posts: [] }, { agent: "satie", agent_name: "Satie", posts: [{ function: "handler", post: "Idée" }] }];
 
 test("on the definition's page the rail does not lead to the page it is on, and keeps the Définition fold: the active definition's date and the late cards", async () => {
   const late = detail();
@@ -65,7 +65,7 @@ test("the Postes fold is folded by default and counts the agents that hold a pos
   const fold = find("[data-test=board-rail-posts]")!;
   assert.equal(fold.getAttribute("data-open"), null);
   assert.equal(fold.querySelector(".fold__head .num")!.textContent, "2");
-  assert.deepEqual(findAll("[data-test=board-agents] li").map((li) => li.textContent!.replace(/\s+/g, " ").trim()), ["RavelStage Steward ×2, Handler", "SatieHandler"]);
+  assert.deepEqual(findAll("[data-test=board-agents] li").map((li) => li.textContent!.replace(/\s+/g, " ").trim()), ["RavelGarde l'état « todo », Prend les cartes « Idée »", "SatiePrend les cartes « Idée »"]);
   assert.equal(findAll("[data-test=board-agents] a")[0]!.getAttribute("href"), "/agents/ravel");
   const there = await mount(Rail, { detail: detail(), recruits });
   assert.equal(there.find("[data-test=board-rail-posts]"), null);
@@ -97,7 +97,7 @@ test("on its definition's page the folds are the prototype's, in its order, fold
   const full = detail();
   full.board.repositories = [{ id: "app", repository: "jcbianic/debussy", role: "", default: true, product: false }];
   full.clones = [{ path: "/w/flux", designated: true, present: true, repository: "app" }];
-  const recruits = [{ agent: "lead", agent_name: "Lead", posts: ["Board Steward"], cards: 0, reliefs: 0, working: false, has_face: false }];
+  const recruits = [{ agent: "lead", agent_name: "Lead", posts: [{ function: "board-steward", post: "" }], cards: 0, reliefs: 0, working: false, has_face: false }];
   const { find, findAll } = await mount(Rail, { detail: full, here: true, recruits });
   assert.deepEqual(findAll("section.fold").map((f) => f.getAttribute("data-test")), ["board-rail-definition", "board-rail-posts", "board-rail-clone"]);
   assert.deepEqual(findAll("section.fold").map((f) => f.hasAttribute("data-open")), [false, false, false]);

@@ -310,11 +310,10 @@
       "id": "Identifiant"
     },
     "roster": {
-      "cost": "Coût cumulé",
+      "cost": "Coût propre (tout l'historique)",
       "team": "Équipe",
       "noDepartment": "Sans département",
       "agents": "{n} agent | {n} agents",
-      "noPlace": "Sur aucun lieu",
       "sameName": "Même nom qu'un autre agent | Même nom que {n} autres agents",
       "unreadable": "Un fichier d'agent ne se lit pas",
       "registry": "{n} entrée du registre | {n} entrées du registre",
@@ -323,7 +322,12 @@
       "registryLine": "{n} mission · {cost} | {n} missions · {cost}",
       "all": "Tous",
       "placeLabel": "Montrer",
-      "counts": "{agents} agents · {departments} départements · {noPlace} sur aucun lieu"
+      "delegated": "Sans poste : reçoit des délégations",
+      "idle": "Sans poste ni mission",
+      "idleCount": "{n} sans poste ni mission",
+      "departments": "{n} département | {n} départements",
+      "skillsMissing": "{n} skill absent | {n} skills absents",
+      "whole": "Toute l'équipe"
     },
     "table": {
       "archived": "archivée",

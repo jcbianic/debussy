@@ -289,6 +289,14 @@
       "retell": "Lui redire",
       "retellTitle": "Redire la réponse à {name}"
     },
+    "post": {
+      "handler": "Prend les cartes « {label} »",
+      "stageSteward": "Garde l'état « {label} »",
+      "instanceSteward": "Instance Steward",
+      "boardSteward": "Board Steward",
+      "taskSteward": "Task Steward",
+      "lotSteward": "Lot Steward"
+    },
     "tile": {
       "follow": {
         "word": "Suit",

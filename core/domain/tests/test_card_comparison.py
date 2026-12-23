@@ -60,14 +60,14 @@ def test_the_work_of_each_handler_post_an_agent_holds_is_each_card_of_its_type_i
     assert (feature.scope, feature.scope_name, feature.post, feature.function) == (
         "board:duo",
         "Duo",
-        "Handler des cartes « Fonctionnalité »",
+        "Fonctionnalité",
         "handler",
     )
     assert [(o.owner, o.outcome, o.interventions) for o in feature.owners] == [
         (f"card:{second}", "failure", 0),
         (f"card:{first}", "success", 1),
     ]
-    assert (fixes.post, [(o.owner, o.outcome) for o in fixes.owners]) == ("Handler des cartes « Bogue »", [(f"card:{bug}", "")])
+    assert (fixes.post, [(o.owner, o.outcome) for o in fixes.owners]) == ("Bogue", [(f"card:{bug}", "")])
     assert duo.cards.works("ravel") == []
 
 

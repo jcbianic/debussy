@@ -307,7 +307,7 @@ def test_the_director_has_a_draft_reworded_and_reads_the_proposal(world, client)
 
 def test_the_agents_listing_serves_the_places_the_instance_first_each_agent_with_its_posts_or_as_a_recruit(world, client):
     """The contract the Agents page reads (card 114): `places`, one per place, the instance then the boards; in each, an agent holds posts
-    (by their function's name) or is `recruit`."""
+    (its function and the label of what it holds) or is `recruit`."""
     team = '[board]\nname = "Deux"\nrecruits = ["cage"]\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
     world.define("b", team)
     body = client.get("/agents").json()
@@ -316,9 +316,9 @@ def test_the_agents_listing_serves_the_places_the_instance_first_each_agent_with
     assert set(place) == {"scope", "scope_name", "agents"}
     steward, cage = place["agents"]
     assert set(steward) == {"agent", "posts", "recruit"} and steward["recruit"] is False
-    assert set(steward["posts"][0]) == {"post", "function_name", "requests"} and steward["posts"][0]["post"] == "Board Steward"
+    said = {"post": "", "function": "board-steward", "function_name": "Board Steward"}
+    assert [{**p, "requests": ""} for p in steward["posts"]] == [{**said, "requests": ""}]
     assert (cage["agent"], cage["posts"], cage["recruit"]) == ("cage", [], True)
-    assert "posts" not in body
 
 
 def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_replaced_or_kept_over_http(world, demo, tmp_path):

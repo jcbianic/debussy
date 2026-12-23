@@ -463,9 +463,11 @@ class DepartmentView(View):
 
 
 class PlacePost(View):
-    """A post an agent holds in a place: which, of which function (by its name), and the opaque ref of what holds its requests."""
+    """A post an agent holds in a place, as `AgentPost` says it: which, of which function (its word, then its name), and the opaque ref of
+    what holds its requests."""
 
     post: str
+    function: str
     function_name: str
     requests: str = ""
 
@@ -498,7 +500,9 @@ class Place(View):
             if holding is None:
                 holding = by[(p.scope, p.agent)] = PlaceHolding(agent=p.agent)
                 place.agents.append(holding)
-            holding.posts.append(PlacePost(post=p.post, function_name=labels.get(p.function, p.function), requests=p.requests))
+            holding.posts.append(
+                PlacePost(post=p.post, function=p.function, function_name=labels.get(p.function, p.function), requests=p.requests)
+            )
         for r in recruited:
             place = found.setdefault(r.scope, cls(scope=r.scope, scope_name=r.scope_name, agents=[]))
             if (r.scope, r.agent) not in by:
@@ -584,7 +588,9 @@ class AgentVersion(View):
 class AgentPost(View):
     """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it (a reference: an agent's id, or the
     word of a template, which Agent reads as the agent it names, ADR 0076 D10; an agent's page says its id), where (`scope`, an opaque
-    `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function; `on_duty`: a relief of it held by this agent is not archived (a steward's post, ADR 0042 D5); `requests`: the opaque ref of what holds
+    `<kind>:<ref>`, and `scope_name`, what a person reads), of which `function` (a word), and which
+    of them: `post`, the label of what it holds, empty when the function says it whole. Data: the console composes
+    the sentence; `on_duty`: a relief of it held by this agent is not archived (a steward's post, ADR 0042 D5); `requests`: the opaque ref of what holds
     the requests made of the post (ADR 0051), empty when it has none."""
 
     agent: str
@@ -594,6 +600,10 @@ class AgentPost(View):
     function: str
     on_duty: bool = False
     requests: str = ""
+
+    def said(self) -> str:
+        """The post in a line of text: its function, then what it holds."""
+        return f"{self.function} « {self.post} »" if self.post else self.function
 
 
 class KeptPath(View):
@@ -1273,10 +1283,10 @@ class Answers(View):
 
 class Unfilled(View):
     """An agent that holds posts and has no file in the instance, and has a template of its id to pull: `posts` are the posts it
-    holds, as a person reads them."""
+    holds."""
 
     agent: str
-    posts: list[str]
+    posts: list[AgentPost]
 
 
 class SkillUsage(View):

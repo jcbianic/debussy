@@ -480,8 +480,8 @@ def test_an_agent_holds_its_posts_on_every_board_that_reads(world):
     world.define("c", TWO.replace('name = "Deux"\n', 'name = "Trois"\nsteward = "ravel"\n'))
     held = [(p.agent, p.scope, p.scope_name, p.post, p.function) for p in world.boards.posts()]
     assert held == [
-        ("messiaen", "board:b", "Deux", "Board Steward", "board-steward"),
-        ("ravel", "board:c", "Trois", "Board Steward", "board-steward"),
+        ("messiaen", "board:b", "Deux", "", "board-steward"),
+        ("ravel", "board:c", "Trois", "", "board-steward"),
     ]
     assert world.assignments.agent("ravel").posts == [p for p in world.boards.posts() if p.agent == "ravel"]
     assert [p.on_duty for p in world.boards.posts()] == [False, False]

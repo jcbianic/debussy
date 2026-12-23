@@ -101,7 +101,7 @@ def test_a_board_file_declares_the_post_of_its_lot_steward_and_none_by_default()
     assert grammar.parse(BOARD).lots is None
     x = grammar.parse(LOTS)
     assert x.lots is not None and x.lots.agent == "gestionnaire"
-    assert ("Lot Steward", x.lots) in x.posts() and "gestionnaire" in x.team()
+    assert ("", x.lots) in x.posts() and "gestionnaire" in x.team()
     assert ("lots.steward", "gestionnaire") in grammar.named(x)
     with pytest.raises(DomainError) as e:
         grammar.parse(BOARD + "\n[lots]\n")

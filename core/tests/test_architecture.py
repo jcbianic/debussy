@@ -700,7 +700,7 @@ INTERFACE = {
     ),
     "cycle": (
         61,  # UX 104, 107: + `WaitedOn`, what a card waits for as data, which each edge writes in its reader's language
-        110,  # card 642: `CycleRules.sub_card_gates`, what a new sub-card makes news again; `CycleRules.clamp` gone, a mother no longer follows her sub-cards; card 641: `blockers`, what a card's linked cards are to its board, `lost`, those that will not arrive, `blocked`, whether a
+        108,  # UX 77: a post is data, its French sentence (`Cycle.post`, `CycleRules.post`) is gone ; card 642: `CycleRules.sub_card_gates`, what a new sub-card makes news again; `CycleRules.clamp` gone, a mother no longer follows her sub-cards; card 641: `blockers`, what a card's linked cards are to its board, `lost`, those that will not arrive, `blocked`, whether a
         # card waits for them alone, then `waits` and `unblocks`, what the screens say of linked cards (`Cycle`, `CycleRules`), then `arrived`, the cards a page says arrived, which `waits` cannot
         # tell once the gate is passed
     ),

@@ -30,7 +30,9 @@
 .roster__table th[data-lit], .roster__table td[data-lit] { background: var(--sk-surface); }
 .roster__department th { padding-top: 16px; text-transform: none; letter-spacing: 0; font: 500 14px var(--sk-font-display); color: var(--sk-ink); }
 .roster__department th > * + * { margin-left: 10px; color: var(--sk-ink3); font: 12.5px var(--sk-font-ui); }
-.roster__department th .num { float: right; font-family: var(--sk-font-mono); }
+.roster__table .roster__department td { padding-top: 16px; vertical-align: bottom; }
+.roster__table tfoot tr > * { border-bottom: 0; border-top: 1px solid var(--sk-line); }
+.roster__post { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* two lines at most, the whole in its title */
 .roster__flag { display: block; color: var(--sk-warn); font-size: 12px; }
 .roster__team { color: var(--sk-accent); }
 .roster__file { display: block; font-size: 13px; }

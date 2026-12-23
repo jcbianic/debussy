@@ -18,7 +18,7 @@
       "newRequest": "Nouvelle requête"
     },
     "recruit": {
-      "kept": "{name} tient le poste {post} : il se libère depuis la page Configurer.",
+      "kept": "{name} tient un poste ({post}) : il se libère depuis la page Configurer.",
       "awaits": "vous attend",
       "awaitsSuffix": " : vous attend",
       "cards": "{n} carte en cours | {n} cartes en cours",

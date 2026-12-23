@@ -641,6 +641,14 @@ class BoardLineView(View):
         )
 
 
+class RecruitPost(View):
+    """A post a recruit holds on its board: its `function` (a word of `FUNCTIONS`) and `post`, the label of what it holds, a state's or a
+    card type's, empty when the function says it whole."""
+
+    post: str
+    function: str
+
+
 class Recruit(View):
     """An agent of a board's team (card 75, ADR 0079), once: a holder of its posts, with every post it holds there in the order the file
     says them, or an agent `[board] recruits` lists that holds none (`posts` empty, its `department` says where it sits). The team
@@ -649,7 +657,7 @@ class Recruit(View):
 
     agent: str
     agent_name: str
-    posts: list[str]
+    posts: list[RecruitPost]
     department: str = ""
     title: str = ""
     description: str = ""

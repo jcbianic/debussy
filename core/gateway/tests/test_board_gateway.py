@@ -51,7 +51,7 @@ def test_the_recruits_of_a_board_are_a_read_of_their_own_with_the_agents_names(c
         {
             "agent": "board-steward",
             "agent_name": r.json()[0]["agent_name"],
-            "posts": ["Board Steward"],
+            "posts": [{"post": "", "function": "board-steward"}],
             "department": "",
             "title": "",
             "description": "",

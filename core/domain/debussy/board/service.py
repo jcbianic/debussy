@@ -142,6 +142,7 @@ from debussy.board.views import (
     QueueShareView,
     Recruit,
     Recruitable,
+    RecruitPost,
     Removal,
     RepositoryClone,
     RoutineHeld,
@@ -497,7 +498,7 @@ class Boards:
         text = files.read(b.id)
         text = b.definition if text is None else text
         x = _parsed(text)
-        if post := next((label for label, p in x.posts() if p.agent == agent), None):
+        if post := next((d.FUNCTIONS[p.function] + (f" « {label} »" if label else "") for label, p in x.posts() if p.agent == agent), None):
             raise refused("HOLDER", f"{agent} tient le poste {post} : il se libère depuis la page Configurer")
         if agent not in (x.recruits or ()):
             raise not_found("RECRUIT", f"{agent} n'est pas de l'équipe du board {b.id}")
@@ -1235,7 +1236,7 @@ class Boards:
                 continue
             live = owned[f"board:{b.id}"].assignments
             for n, (label, post) in enumerate(x.posts()):
-                duty = _on_duty(b.id, x, label, live)
+                duty = _on_duty(x, post, live)
                 requests = asked.get(b.id, "") if x.steward is not None and n == 0 else ""
                 held.append(
                     AgentPost(
@@ -1284,9 +1285,9 @@ class Boards:
         owned = self._agents.owned_by([f"board:{b.id}"], archived=False)[f"board:{b.id}"].assignments
         live = [a for a in owned if not _talk(b.id, a)]
         asking = {a.role for a in owned if _talk(b.id, a) and a.current is not None and a.current.awaits}
-        posts: dict[str, builtins.list[str]] = {}
+        posts: dict[str, builtins.list[RecruitPost]] = {}
         for label, post in x.posts():
-            posts.setdefault(post.agent, []).append(label)
+            posts.setdefault(post.agent, []).append(RecruitPost(post=label, function=post.function))
         for id in x.recruits or ():
             posts.setdefault(id, [])
         known = self._agents.agent_personas(posts)  # the team's agents alone, never all of the instance's (and their assignments)
@@ -2108,7 +2109,11 @@ class Boards:
             at = f"{FOLDER}/{id}{SUFFIX}"
             if x.addressee and x.addressee[0] == "steward" and x.addressee[1] not in there:
                 found.append(Orphan(file=at, key="for", target=x.requests_for))
-            found += [Orphan(file=at, key=f"posts.{label}", target=p.agent) for label, p in x.posts() if p.agent not in agents]
+            found += [
+                Orphan(file=at, key=f"posts.{p.function} {label}".rstrip(), target=p.agent)
+                for label, p in x.posts()
+                if p.agent not in agents
+            ]
             found += [Orphan(file=at, key="recruits", target=r) for r in dict.fromkeys(x.recruits or ()) if r not in agents]
         found += [
             Orphan(file="debussy.toml", key="[[groups]] boards", target=id) for _, ids in self._groups() for id in ids if id not in there
@@ -2309,12 +2314,12 @@ def _busy(a: AssignmentView) -> bool:
     return s is not None and s.busy
 
 
-def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:
-    """The agents on duty at the post `label` of `board`: those of its reliefs not archived (`live`), known by the thread they were born
+def _on_duty(x: definition.Definition, post: d.Post, live: Sequence[AssignmentView]) -> set[str]:
+    """The agents on duty at `post`, one of `x`'s: those of its reliefs not archived (`live`), known by the thread they were born
     with (`_birth_of` reads them the same way): a conversation of its steward, a state's stage steward. Another post has no relief."""
-    if label == d.FUNCTIONS[d.BOARD_STEWARD]:
+    if post.function == d.BOARD_STEWARD:
         return {a.role for a in live if a.thread == "steward"}
-    stage = next((s.id for s in x.cards.states if s.steward and label == definition.stage_post(s.label)), None)
+    stage = next((s.id for s in x.cards.states if s.steward is post), None)
     return {a.role for a in live if stage is not None and a.thread == f"stage:{stage}"}
 
 

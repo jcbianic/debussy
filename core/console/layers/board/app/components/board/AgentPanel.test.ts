@@ -7,7 +7,7 @@ import AgentPanel from "./AgentPanel.vue";
 
 startEach(import.meta.url);
 
-const recruit = { agent: "ravel", agent_name: "Ravel", posts: ["Board Steward"], working: true, has_face: false, cards: 0, reliefs: 0 } as BoardRecruit;
+const recruit = { agent: "ravel", agent_name: "Ravel", posts: [{ function: "board-steward", post: "" }], working: true, has_face: false, cards: 0, reliefs: 0 } as BoardRecruit;
 const work: BoardAgentWork = { board: "flux", agent: "ravel", cards: [], sessions: [], elsewhere: 0 };
 const talk = { title: "Conversation · Ravel", conversations: [], session: null, selected: "", fresh: false, clock: () => 0, persona: null, agentTo: "/agents/ravel" };
 const mount = async (...args: Parameters<typeof mountPanel>) => { const m = await mountPanel(...args); await settle(); return m; };

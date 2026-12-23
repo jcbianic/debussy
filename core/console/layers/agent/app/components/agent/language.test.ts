@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { inLanguage } from "../../../../../test/i18n.ts";
+import { inLanguage, tongueOf } from "../../../../../test/i18n.ts";
 import type { AgentPost, AgentView } from "../../utils/assignments.ts";
 import type { LibrarySkill, SkillUsage } from "../../utils/agentSkills.ts";
 import Rail from "./Rail.vue";
@@ -51,13 +51,13 @@ test("the roster says its columns, its flags and its folded entries in English, 
   const ghost = { ...agent, id: "g", declared_by: [], shown: "g", assignments: 1, cost_usd: 1 } as AgentView;
   const places = [{ scope: "b:1", scope_name: "One", agents: [{ agent: "lead", posts: [], recruit: true }] }];
   await inLanguage("en", async () => {
-    const roster = agentRoster({ agents: [agent, bad, ghost], departments: [], places, posts: [] } as never, rosterState({}));
+    const roster = agentRoster({ agents: [agent, bad, ghost], departments: [], places, posts: [] } as never, rosterState({}), tongueOf("en"));
     const { find, findAll } = await mount(Roster, { roster });
-    assert.deepEqual([...find("[data-test=agents] thead")!.querySelectorAll("th")].map((h) => h.textContent!.trim()), ["Agent", "One", "Cumulative cost"]);
+    assert.deepEqual([...find("[data-test=agents] thead")!.querySelectorAll("th")].map((h) => h.textContent!.trim()), ["Agent", "One", "Own cost (whole history)"]);
     assert.match(find("[data-test=agents-department]")!.textContent!, /No department[\s\S]*2 agents/);
     const [other, lead] = findAll("[data-test=agent-row]");
     assert.match(lead!.textContent!, /Same name as another agent[\s\S]*Team/);
-    assert.match(other!.textContent!, /On no place[\s\S]*Same name as another agent/);
+    assert.match(other!.textContent!, /No post: receives delegations[\s\S]*Same name as another agent/);
     assert.match(find("[data-test=agents-unreadable]")!.textContent!, /An agent file does not read[\s\S]*agents\/b2\.toml : line 9/);
     assert.match(find("[data-test=agents-registry]")!.textContent!, /1 registry entry[\s\S]*no agent file, no post · \$1\.00/);
   });

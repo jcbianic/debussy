@@ -18,7 +18,7 @@
       "newRequest": "New request"
     },
     "recruit": {
-      "kept": "{name} holds the post {post}: it is freed from the Configure page.",
+      "kept": "{name} holds a post ({post}): it is freed from the Configure page.",
       "awaits": "waits for you",
       "awaitsSuffix": ": waits for you",
       "cards": "{n} card in progress | {n} cards in progress",

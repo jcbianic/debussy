@@ -289,6 +289,14 @@
       "retell": "Tell again",
       "retellTitle": "Tell {name} the reply again"
     },
+    "post": {
+      "handler": "Handles “{label}” cards",
+      "stageSteward": "Keeps the “{label}” state",
+      "instanceSteward": "Instance Steward",
+      "boardSteward": "Board Steward",
+      "taskSteward": "Task Steward",
+      "lotSteward": "Lot Steward"
+    },
     "tile": {
       "follow": {
         "word": "Follows",

@@ -2,16 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { AgentListing, AgentView } from "../../utils/assignments.ts";
-import { agentRoster, rosterState } from "../../utils/roster.ts";
+import { tongueOf, inLanguage } from "../../../../../test/i18n.ts";
+import { agentRoster as rosterOf, rosterState, type RosterState } from "../../utils/roster.ts";
 import Roster from "./Roster.vue";
 
+const agentRoster = (listing: AgentListing, state: RosterState, language: "fr" | "en" = "fr") => rosterOf(listing, state, tongueOf(language));
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", title: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
     disallowed_tools: [], error: "", department: "", assignments: 0, cost_usd: 0, ...o, shown: o.shown || o.name || id,
   }) as AgentView;
 type Place = AgentListing["places"][number];
-const holds = (id: string, ...posts: string[]) => ({ agent: id, posts: posts.map((post) => ({ post, function_name: "F", requests: "" })), recruit: false });
+const holds = (id: string, ...posts: string[]) => ({ agent: id, posts: posts.map((post) => ({ post, function: "f", function_name: "F", requests: "" })), recruit: false });
 const team = (id: string) => ({ agent: id, posts: [], recruit: true });
 const place = (scope: string, scope_name: string, agents: Place["agents"]): Place => ({ scope, scope_name, agents });
 const roster = (agents: AgentView[], places: Place[] = [], at = "") => agentRoster({ agents, departments: [], places, posts: [] } as AgentListing, rosterState({ place: at }));
@@ -29,9 +31,12 @@ const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ");
 
 test("a table: the agent, a column per place, the cost last; a row per agent under its department with its cost", async () => {
   const { find, findAll } = await mount(Roster, { roster: WORLD });
-  assert.deepEqual([...find("[data-test=agents] thead")!.querySelectorAll("th")].map((h) => text(h).trim()), ["Agent", "Medicis", "Un", "Coût cumulé"]);
+  assert.deepEqual([...find("[data-test=agents] thead")!.querySelectorAll("th")].map((h) => text(h).trim()), ["Agent", "Medicis", "Un", "Coût propre (tout l'historique)"]);
   const [dev, none] = findAll("[data-test=agents-department]");
-  assert.match(text(dev!), /Dev[\s\S]*2 agents[\s\S]*3,00 \$US/);
+  assert.match(text(dev!), /Dev[\s\S]*2 agents/);
+  assert.equal(text(dev!.querySelector("td.num")), "3,00 $US");
+  assert.equal(dev!.querySelector("th")!.getAttribute("colspan"), "3");   // the subtotal stands in the cost's column
+  assert.match(text(find("[data-test=agents-total]")), /Toute l'équipe\s*3,50 \$US/);
   assert.match(text(none!), /Sans département/);
   const [ravel, satie, cage] = findAll("[data-test=agent-row]");
   assert.match(text(ravel!), /Ravel[\s\S]*Développeur[\s\S]*Steward[\s\S]*Build[\s\S]*2,00 \$US/);
@@ -49,14 +54,26 @@ test("the cell of an agent leads to its page and has « Converser » and its fac
   assert.deepEqual(emitted.talk, [["ravel"]]);
 });
 
-test("an agent on no place says so; two of the same name each say with whom", async () => {
+test("two agents of the same name each say with whom", async () => {
   const r = roster([agent("a1", { name: "Ravel" }), agent("b2", { name: "Ravel" })], [place("b:1", "Un", [holds("a1", "Build")])]);
   const { findAll } = await mount(Roster, { roster: r });
-  const [a1, b2] = findAll("[data-test=agent-row]");
-  assert.match(text(a1!), /Même nom qu'un autre agent/);
-  assert.match(text(b2!), /Même nom qu'un autre agent/);
-  assert.doesNotMatch(text(a1!), /Sur aucun lieu/);
-  assert.match(text(b2!), /Sur aucun lieu/);
+  for (const row of findAll("[data-test=agent-row]")) assert.match(text(row), /Même nom qu'un autre agent/);
+});
+
+test("an agent with no post says it receives delegations, in a neutral tone, in the reader's language; one that never had a mission is flagged", async () => {
+  const listing = { agents: [agent("held", { name: "Bach" }), agent("viv", { name: "Vivaldi", assignments: 59 }), agent("zed", { name: "Zed" })], departments: [], places: [place("b:1", "Un", [holds("held", "Build")])] } as AgentListing;
+  const free = (rows: Element[]) => rows.map((r) => r.querySelector("[data-test=agent-free]")).map((x) => x && [x.textContent!.trim(), x.classList.contains("roster__flag")]);
+  const { findAll } = await mount(Roster, { roster: agentRoster(listing, rosterState({})) });
+  assert.deepEqual(free(findAll("[data-test=agent-row]")), [null, ["Sans poste : reçoit des délégations", false], ["Sans poste ni mission", true]]);
+  await inLanguage("en", async () => {
+    const en = await mount(Roster, { roster: agentRoster(listing, rosterState({}), "en") });
+    assert.deepEqual(free(en.findAll("[data-test=agent-row]")), [null, ["No post: receives delegations", false], ["No post, no mission", true]]);
+  });
+});
+
+test("an agent whose skills the instance does not hold says how many", async () => {
+  const { find } = await mount(Roster, { roster: roster([agent("a", { skills_missing: ["tdd", "implement", "spec"] })]) });
+  assert.equal(text(find("[data-test=agent-skills-missing]")).trim(), "3 skills absents");
 });
 
 test("an agent file that does not read is warned of at the top, with its file and its error; without one, no warning", async () => {
@@ -85,7 +102,7 @@ test("the description of the role is the tooltip of the line, the fallback has n
   assert.equal(ravel!.querySelector("[data-test=role]"), null);
 });
 
-test("492:C1 492:C2 « Agent » and « Coût cumulé » are sort buttons: the order in effect has its arrow and aria-sort, a click says the column", async () => {
+test("492:C1 492:C2 « Agent » and « Coût propre » are sort buttons: the order in effect has its arrow and aria-sort, a click says the column", async () => {
   const { findAll, emitted } = await mount(Roster, { roster: WORLD });
   const [agentHead, , , costHead] = findAll("[data-test=agents] thead th");
   assert.equal(agentHead!.getAttribute("aria-sort"), "ascending");

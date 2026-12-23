@@ -663,7 +663,7 @@ class Assignments:
         """The obstacles to merging `source` that files and the bricks above say: the posts it holds (POSTED), the documents it keeps (OWNS),
         each as a code and its sentence. A read outside the lock."""
         found: dict[str, str] = {}
-        if posted := [f"{p.post} ({p.scope_name})" for p in self._held() if p.agent == source]:
+        if posted := [f"{p.said()} ({p.scope_name})" for p in self._held() if p.agent == source]:
             found["POSTED"] = f"il tient des postes : {', '.join(posted)} ; confiez-les à un autre agent"
         if kept := [k.path for k in self.kept(source)]:
             found["OWNS"] = f"il garde des documents : {', '.join(kept)} ; confiez-les à un autre agent"

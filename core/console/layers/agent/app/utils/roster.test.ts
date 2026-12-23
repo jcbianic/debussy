@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentRoster, nextRosterSort, rosterQuery, rosterState } from "./roster.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+import { postSaid } from "../../../../app/utils/post.ts";
+import { agentRoster as rosterOf, nextRosterSort, rosterCounts, rosterQuery, rosterState, type RosterState } from "./roster.ts";
 import type { AgentListing, AgentView } from "./assignments.ts";
+
+const FR = tongueOf("fr");
+const EN = tongueOf("en");
+const agentRoster = (listing: AgentListing, state: RosterState) => rosterOf(listing, state, FR);
 
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
@@ -11,7 +17,7 @@ const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
 
 type Place = AgentListing["places"][number];
 const place = (scope: string, scope_name: string, agents: Place["agents"]): Place => ({ scope, scope_name, agents });
-const holds = (id: string, ...posts: string[]) => ({ agent: id, posts: posts.map((post) => ({ post, function_name: "F", requests: "" })), recruit: false });
+const holds = (id: string, ...posts: string[]) => ({ agent: id, posts: posts.map((post) => ({ post, function: "f", function_name: "F", requests: "" })), recruit: false });
 const team = (id: string) => ({ agent: id, posts: [], recruit: true });
 const listing = (agents: AgentView[], places: Place[] = []): AgentListing => ({ agents, departments: [], places, posts: [] }) as AgentListing;
 
@@ -39,11 +45,33 @@ test("one row per agent, under its department, a cell per place: its first post,
   assert.deepEqual(satie!.cells, [null, null, { post: "Task" }]);
 });
 
-test("a department's cost is the sum of its agents'; the agents on no place are said so and counted, the registry's entries apart", () => {
+test("a department's cost is the sum of its agents'; an agent with no post and no mission is said so and counted, the registry's entries apart", () => {
   const r = agentRoster(WORLD, rosterState({}));
   assert.equal(r.groups[0]!.cost, 3.25);
-  assert.deepEqual(r.groups[0]!.rows.map((x) => x.noPlace), [false, false, true]);
-  assert.deepEqual(r.counts, { agents: 4, departments: 1, noPlace: 1 });
+  assert.deepEqual(r.groups[0]!.rows.map((x) => x.free), ["", "", "idle"]);
+  assert.deepEqual(r.counts, { agents: 4, departments: 1, idle: 1 });
+});
+
+test("an agent with no post that missions came to is normal, never an alert: only one with neither a post nor a mission is, and the header counts those", () => {
+  const r = agentRoster(listing([agent("viv", { name: "Vivaldi", assignments: 59 }), agent("zed", { name: "Zed" }), agent("bach", { name: "Bach" })], [place("b:1", "Un", [holds("bach", "Build")])]), rosterState({}));
+  assert.deepEqual(r.groups[0]!.rows.map((x) => [x.agent.name, x.free]), [["Bach", ""], ["Vivaldi", "delegated"], ["Zed", "idle"]]);
+  assert.equal(rosterCounts(r.counts, FR), "3 agents · 0 département · 1 sans poste ni mission");
+  assert.equal(rosterCounts({ agents: 1, departments: 2, idle: 0 }, EN), "1 agent · 2 departments");
+});
+
+test("a cell is the post in the reader's language, as `postSaid` says it (its words: `post.test.ts`)", () => {
+  const at = (post: string, of: string): Place["agents"][number] => ({ agent: "a", posts: [{ post, function: of, function_name: "F", requests: "" }], recruit: false });
+  const world = listing([agent("a")], [place("b:1", "Un", [at("work", "handler")]), place("b:2", "Deux", [at("Atterrissage", "stage-steward")])]);
+  const cells = (tongue: typeof FR) => rosterOf(world, rosterState({}), tongue).groups[0]!.rows[0]!.cells;
+  assert.deepEqual(cells(FR), [{ post: postSaid({ function: "handler", post: "work" }, FR) }, { post: "Garde l'état « Atterrissage »" }]);
+  assert.deepEqual(cells(EN), [{ post: postSaid({ function: "handler", post: "work" }, EN) }, { post: "Keeps the “Atterrissage” state" }]);
+});
+
+test("an agent says how many of its skills the instance does not hold, and the team's cost is the sum of what is shown", () => {
+  const r = agentRoster(listing([agent("a", { skills_missing: ["tdd", "x", "y"], cost_usd: 1 }), agent("b", { department: "Dev", cost_usd: 2 })]), rosterState({}));
+  assert.deepEqual(r.groups.flatMap((g) => g.rows.map((x) => [x.agent.id, x.missing])), [["b", 0], ["a", 3]]);
+  assert.equal(r.cost, 3);
+  assert.equal(agentRoster(WORLD, rosterState({ place: "b:2" })).cost, 3);
 });
 
 test("an entry of the registry with no file and no post is apart, with its count and cost", () => {
@@ -76,7 +104,7 @@ test("a place restricts the rows to those who hold something there; one that is 
   const r = agentRoster(WORLD, rosterState({ place: "b:2" }));
   assert.deepEqual(r.groups.map((g) => g.rows.map((x) => x.agent.id)), [["ravel", "satie"]]);
   assert.equal(r.groups[0]!.cost, 3);
-  assert.deepEqual(r.counts, { agents: 4, departments: 1, noPlace: 1 });
+  assert.deepEqual(r.counts, { agents: 4, departments: 1, idle: 1 });
   assert.equal(agentRoster(WORLD, rosterState({ place: "b:9" })).groups.length, 2);
   assert.equal(agentRoster(WORLD, rosterState({ place: "b:2" })).place, "b:2");
   assert.equal(agentRoster(WORLD, rosterState({ place: "b:9" })).place, "");

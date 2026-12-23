@@ -94,7 +94,7 @@ def test_an_agent_that_holds_a_post_with_no_file_is_unfilled_with_the_template_t
     posts = [post("archivist", "Poste"), post("archivist", "Poste", "b:2"), post("ravel", "Poste")]
     a = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: posts)
     [u] = a.unfilled()
-    assert (u.agent, u.posts) == ("archivist", ["Poste (B)", "Poste (B)"])
+    assert (u.agent, [(p.post, p.scope) for p in u.posts]) == ("archivist", [("Poste", "b:1"), ("Poste", "b:2")])
     a.create(FromTemplate(word="archivist"), DIRECTOR)
     assert a.unfilled() == []
 

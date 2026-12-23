@@ -185,9 +185,9 @@ class Templates:
     def unfilled(self, posts: Sequence[AgentPost]) -> builtins.list[Unfilled]:
         """The references of the posts (`posts`) that no agent fills (no file of that id, none from that template) and that name a template:
         one each."""
-        held: dict[str, list[str]] = {}
+        held: dict[str, list[AgentPost]] = {}
         for p in posts:
-            held.setdefault(p.agent, []).append(f"{p.post} ({p.scope_name})")
+            held.setdefault(p.agent, []).append(p)
         ids: set[str] = set(self._ids_of_templates())
         origins = self.referents.origins() if held else {}  # the files read once, not once a post
         return [

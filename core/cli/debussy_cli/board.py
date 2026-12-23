@@ -98,6 +98,7 @@ from typing import Annotated
 import typer
 
 from debussy.board import (
+    FUNCTIONS,
     ApplyPreset,
     BoardDetail,
     BoardLineView,
@@ -288,7 +289,7 @@ def create(
 def recruit_text(r: Recruit) -> str:
     """A line of the team `board show` lists: the agent, whether it is at work, its cards in progress (the reliefs it holds are not said),
     then its posts, or its department when it holds none (nothing if it says none)."""
-    what = "; ".join(r.posts) or r.department
+    what = "; ".join(f"{FUNCTIONS[p.function]} {p.post}".strip() for p in r.posts) or r.department
     progress = f", {r.cards} card{'s' if r.cards > 1 else ''} in progress" if r.cards else ""
     return f"  {titled(r.agent_name, r.title)} ({r.agent}){', at work' if r.working else ''}{progress}{f': {what}' if what else ''}"
 

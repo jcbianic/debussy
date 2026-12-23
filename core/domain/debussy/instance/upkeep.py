@@ -474,7 +474,7 @@ class Upkeep:
                 agent=post.agent,
                 scope=f"instance:{i.id}",
                 scope_name=i.name,
-                post="Instance Steward",
+                post="",
                 function=post.function,
                 on_duty=post.agent == duty,
                 requests=requests,

@@ -3,6 +3,7 @@ import type { Tongue } from "../../../../app/utils/format.ts";
 import type { TileWatch } from "../../../../app/utils/tile.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { nameAndTitle } from "../../../../app/utils/persona.ts";
+import { postSaid } from "../../../../app/utils/post.ts";
 import type { BoardView } from "./boards.ts";
 
 /** A board's steward: its current session (`BoardDetail.steward`; none until a first message makes it born). */
@@ -73,11 +74,14 @@ export const boardAgentPresence = (team: readonly { agent: string; working: bool
 export const BOARD_PRESENCE: Record<BoardPresence, MessageKey> = { working: tk("board.presence.working"), quiet: tk("board.presence.quiet") };
 export const boardPresenceText = (p: BoardPresence | undefined, { label }: Tongue): string => (p ? label(BOARD_PRESENCE[p]) : "");
 
-export const boardRecruitSub = (r: Pick<BoardRecruit, "posts" | "department">): string => r.posts.join(", ") || r.department || "";
+/** The posts a recruit holds, each in the reader's words. */
+export const boardRecruitPosts = (r: Pick<BoardRecruit, "posts">, tongue: Tongue): string => r.posts.map((p) => postSaid(p, tongue)).join(", ");
+
+export const boardRecruitSub = (r: Pick<BoardRecruit, "posts" | "department">, tongue: Tongue): string => boardRecruitPosts(r, tongue) || r.department || "";
 
 /** Why a recruit cannot be sent away, or "" when it can: a holder is freed from the Configurer page, never from the team's list. */
-export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">, { t }: Tongue): string =>
-  r.posts.length ? t("board.recruit.kept", { name: r.agent_name, post: r.posts[0] }) : "";
+export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">, tongue: Tongue): string =>
+  r.posts[0] ? tongue.t("board.recruit.kept", { name: r.agent_name, post: postSaid(r.posts[0], tongue) }) : "";
 
 /** Who the board's steward is: the holder of its post (the head of its recruits), none for a board without one. */
 export const boardHeadOf = (board: BoardView): string | undefined => board.steward?.agent;

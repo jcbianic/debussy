@@ -18,6 +18,13 @@ STAFFED = (
     + '[watch]\nsteward = "faure"\nstalled = "30m"\n'
 )
 
+HEAD = [("", "board-steward")]
+
+
+def said(recruit):
+    """The posts of a recruit, each the label of what it holds and its function: data, no sentence."""
+    return [(p.post, p.function) for p in recruit.posts]
+
 
 def agents(world, **declared):
     folder = world.folder.parent / "agents"
@@ -32,8 +39,9 @@ def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_th
     recruits = world.boards.recruits("b")
     assert [r.agent for r in recruits] == ["ravel", "satie", "lucie", "faure"]
     assert [r.agent_name for r in recruits][:2] == ["Ravel", "Satie"]
-    assert recruits[0].posts == ["Board Steward"] and len(recruits[1].posts) == 2
-    assert [len(r.posts) for r in recruits] == [1, 2, 1, 1]
+    assert said(recruits[0]) == HEAD
+    assert said(recruits[1]) == [("todo", "stage-steward"), ("done", "stage-steward")]
+    assert [said(r) for r in recruits[2:]] == [[("carte", "handler")], [("", "task-steward")]]
 
 
 def test_a_recruit_carries_the_role_and_description_its_file_writes_and_none_otherwise(world):
@@ -51,7 +59,7 @@ def test_a_recruit_carries_the_role_and_description_its_file_writes_and_none_oth
 
 def test_a_board_naming_no_agent_has_the_core_steward_as_its_only_recruit(world):
     world.define("b", TWO)
-    assert [(r.agent, r.posts) for r in world.boards.recruits("b")] == [("board-steward", ["Board Steward"])]
+    assert [(r.agent, said(r)) for r in world.boards.recruits("b")] == [("board-steward", HEAD)]
 
 
 def test_a_board_without_steward_nor_agent_has_no_recruit(world):
@@ -62,7 +70,7 @@ def test_a_board_without_steward_nor_agent_has_no_recruit(world):
 def test_the_steward_that_wrote_a_board_s_file_is_its_head_at_work_while_its_session_runs(world):
     id = world.boards.create(NewBoard(name="Deux", brief="x")).board
     world.written(id, TWO)
-    assert [(r.agent, r.posts, r.working) for r in world.boards.recruits(id)] == [("board-steward", ["Board Steward"], True)]
+    assert [(r.agent, said(r), r.working) for r in world.boards.recruits(id)] == [("board-steward", HEAD, True)]
 
 
 def test_a_recruit_is_at_work_only_while_a_session_of_its_relief_runs(world):
@@ -133,8 +141,8 @@ def test_the_team_is_the_holders_then_the_listed_recruits_in_the_list_s_order_ea
 
 def test_a_listed_recruit_with_no_file_still_reads_by_its_id_and_a_board_with_an_empty_list_has_only_its_holders(world):
     world.define("b", with_recruits(TWO, ["ghost"]).replace("ghost", "ghost"))
-    assert [(r.agent, r.agent_name, r.posts) for r in world.boards.recruits("b")] == [
-        ("board-steward", "board-steward", ["Board Steward"]),
+    assert [(r.agent, r.agent_name, said(r)) for r in world.boards.recruits("b")] == [
+        ("board-steward", "board-steward", HEAD),
         ("ghost", "ghost", []),
     ]
     world.define("b", with_recruits(TWO, []))

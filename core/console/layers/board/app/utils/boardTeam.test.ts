@@ -14,7 +14,7 @@ test("the rail lists a board's three most recent conversations that are not arch
   assert.deepEqual(boardRecentConversations([]), []);
 });
 
-const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0 });
+const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: [{ function: "f", post: "P" }], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0 });
 
 test("the header draws the steward apart, then five faces, and folds the rest into +N; without a steward, five faces", () => {
   const all = ["ravel", "satie", "lucie", "faure", "bizet", "cage", "debussy"].map((a) => recruit(a));
@@ -54,9 +54,10 @@ test("393:C3 a recruit's face says its title after its name, and nothing more wi
 });
 
 test("a recruit's subtitle is its posts, or its department when it holds none, or nothing; the brick's order is kept", () => {
-  assert.equal(boardRecruitSub({ posts: ["A", "B"], department: "Tech" }), "A, B");
-  assert.equal(boardRecruitSub({ posts: [], department: "Design" }), "Design");
-  assert.equal(boardRecruitSub({ posts: [], department: "" }), "");
+  assert.equal(boardRecruitSub({ posts: [{ function: "f", post: "A" }, { function: "f", post: "B" }], department: "Tech" }, FR_TONGUE), "A, B");
+  assert.equal(boardRecruitSub({ posts: [{ function: "handler", post: "work" }] }, tongueOf("en")), "Handles “work” cards");
+  assert.equal(boardRecruitSub({ posts: [], department: "Design" }, FR_TONGUE), "Design");
+  assert.equal(boardRecruitSub({ posts: [], department: "" }, FR_TONGUE), "");
   const team = ["farrenc", "ravel", "chopin", "cage", "bach", "satie", "lucie", "faure"].map((a) => recruit(a));
   assert.deepEqual(boardRecruitPills(team, "farrenc").shown.map((r) => r.agent), ["ravel", "chopin", "cage", "bach", "satie"]);
   assert.deepEqual(boardRecruitPills(team, "farrenc").more.map((r) => r.agent), ["lucie", "faure"]);

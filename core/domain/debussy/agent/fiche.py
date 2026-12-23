@@ -29,7 +29,7 @@ def brief(detail: AgentDetail, latest: Sequence[AgentAssignment] = ()) -> str:
     ]
     lines.append(f"- service {a.department}" if a.department else "- rattachement : aucun")
     if detail.posts:
-        lines.append("- postes : " + ", ".join(f"{p.post} ({p.scope_name or p.scope})" for p in detail.posts))
+        lines.append("- postes : " + ", ".join(f"{p.said()} ({p.scope_name or p.scope})" for p in detail.posts))
     cost = sum(v.cost_usd for v in detail.versions)
     lines.append(f"- {len(detail.versions)} version(s), {total} affectation(s), ${cost:.2f} en tout")
     lines += ["", f"## Ses dernières affectations ({min(SHOWN, len(latest))} sur {total})", ""]

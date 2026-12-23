@@ -29,7 +29,7 @@ def test_a_sound_instance_has_no_orphan(world):
 @pytest.mark.proves("322:C6")
 def test_a_post_that_names_an_agent_nobody_declares_is_an_orphan(world):
     put(world, "livraison", TWO.replace('name = "Livraison"', 'name = "Livraison"\nsteward = "parti"'))
-    assert world.boards.orphans() == [Orphan(file="boards/livraison.toml", key="posts.Board Steward", target="parti")]
+    assert world.boards.orphans() == [Orphan(file="boards/livraison.toml", key="posts.board-steward", target="parti")]
 
 
 @pytest.mark.proves("322:C6")
