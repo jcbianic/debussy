@@ -5,11 +5,15 @@ anchors, the French dictionary). Each guard is shown to bite on a seeded page. T
 concatenation or reversed, so that the repository's own greps do not find them here.
 """
 
+import functools
 import importlib.util
 import json
 import re
+import tempfile
+from collections.abc import Mapping
 from html import unescape
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -38,6 +42,7 @@ def home(body: str = "") -> Any:
 def test_build_writes_the_home_page_the_404_the_doc_pages_and_the_share_image(tmp_path):
     build.build(tmp_path)
     assert {p.name for p in tmp_path.iterdir()} == {"index.html", "404.html", "og.png", "docs", "media"}
+    assert pages_in(tmp_path) == built()  # what the tests below share is what a build writes
 
 
 @pytest.mark.proves("324:C1")
@@ -154,14 +159,14 @@ def test_check_site_refuses_a_french_text_no_page_uses():
 
 
 @pytest.mark.proves("324:C2", "324:C7")
-def test_the_real_site_is_consistent(tmp_path):
+def test_the_real_site_is_consistent():
     """Every page built, every key translated, no translation orphaned: `build()` raises otherwise."""
-    build.build(tmp_path)
+    assert built()
     fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
     assert "meta" in fr
 
 
-def test_the_script_of_a_page_carries_only_the_keys_it_uses(tmp_path):
+def test_the_script_of_a_page_carries_only_the_keys_it_uses():
     page = build.Page("p.html", '<p data-t="a">x</p>', build.Policy())
     script = build.page_script(page, {"a": "A", "b": "B</script>"}, "")
     assert '"a"' in script
@@ -176,9 +181,23 @@ CONCEPTS = "docs/concepts/index.html"
 AVOIDED = "orches" + "trator"  # a word the glossary retires, built by concatenation so that the core's greps do not find it here
 
 
-def built(tmp_path: Path) -> dict[str, str]:
-    build.build(tmp_path)
-    return {str(p.relative_to(tmp_path)): p.read_text(encoding="utf-8") for p in tmp_path.rglob("*.html")}
+def pages_in(out: Path) -> dict[str, str]:
+    return {p.relative_to(out).as_posix(): p.read_text(encoding="utf-8") for p in out.rglob("*.html")}
+
+
+@functools.cache
+def built() -> Mapping[str, str]:
+    """The pages the build writes, by their path: built once for a worker, for the tests that only read them. Read-only, so that no test
+    sees what another left; a test that plays another source or writes in the folder builds its own."""
+    with tempfile.TemporaryDirectory() as folder:
+        build.build(Path(folder))
+        return MappingProxyType(pages_in(Path(folder)))
+
+
+def test_the_pages_the_tests_share_cannot_be_changed():
+    pages: Any = built()
+    with pytest.raises(TypeError):
+        pages["index.html"] = ""
 
 
 def concepts_page(body: str, **policy: Any) -> Any:
@@ -186,13 +205,13 @@ def concepts_page(body: str, **policy: Any) -> Any:
 
 
 @pytest.mark.proves("324:C1")
-def test_build_writes_the_concepts_page(tmp_path):
-    assert CONCEPTS in built(tmp_path)
+def test_build_writes_the_concepts_page():
+    assert CONCEPTS in built()
 
 
 @pytest.mark.proves("324:C4")
-def test_concepts_has_its_anchored_concepts_each_with_a_definition_a_rubric_and_an_example(tmp_path):
-    html = built(tmp_path)[CONCEPTS]
+def test_concepts_has_its_anchored_concepts_each_with_a_definition_a_rubric_and_an_example():
+    html = built()[CONCEPTS]
     assert {"board", "card", "agent"} <= set(build.IDS.findall(html))
     sections = re.findall(r'<section class="concept" id="(\w+)".*?</section>', html, re.S)
     assert {"board", "card", "agent"} <= set(sections)
@@ -204,15 +223,15 @@ def test_concepts_has_its_anchored_concepts_each_with_a_definition_a_rubric_and_
 
 
 @pytest.mark.proves("324:C3")
-def test_the_home_page_links_to_concepts_and_concepts_links_back_home(tmp_path):
-    pages = built(tmp_path)
+def test_the_home_page_links_to_concepts_and_concepts_links_back_home():
+    pages = built()
     assert 'href="docs/concepts/index.html"' in pages["index.html"]
     assert 'href="../../index.html"' in pages[CONCEPTS]
 
 
 @pytest.mark.proves("324:C3")
-def test_the_doc_bar_marks_the_page_being_read_and_the_pager_leads_home(tmp_path):
-    html = built(tmp_path)[CONCEPTS]
+def test_the_doc_bar_marks_the_page_being_read_and_the_pager_leads_home():
+    html = built()[CONCEPTS]
     assert re.search(
         r'<a [^>]*aria-current="page"[^>]*href="index.html"|<a [^>]*href="[^"]*concepts/index.html"[^>]*aria-current="page"', html
     )
@@ -286,8 +305,8 @@ def excerpt_lines(html: str, section: str, fr: dict[str, str]) -> list[str]:
     ],
 )
 @pytest.mark.proves("324:C4")
-def test_each_excerpt_is_the_real_file_line_for_line_in_order(tmp_path, section, source):
-    html = built(tmp_path)[CONCEPTS]
+def test_each_excerpt_is_the_real_file_line_for_line_in_order(section, source):
+    html = built()[CONCEPTS]
     fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
     real = [line.rstrip() for line in (REPO_ROOT / source).read_text(encoding="utf-8").splitlines()]
     at = 0
@@ -369,16 +388,16 @@ def test_the_french_pillars_use_no_jargon():
 PILLARS = ["file", "drive", "gate", "view", "kept"]
 
 
-def pillars_section(tmp_path: Path) -> str:
-    html = built(tmp_path)["index.html"]
+def pillars_section() -> str:
+    html = built()["index.html"]
     found = re.search(r'<section class="section pillars" id="pillars".*?</section>', html, re.S)
     assert found, "the home page has no section #pillars"
     return found.group(0)
 
 
 @pytest.mark.proves("386:C3")
-def test_the_home_page_says_its_five_pillars_in_order(tmp_path):
-    section = pillars_section(tmp_path)
+def test_the_home_page_says_its_five_pillars_in_order():
+    section = pillars_section()
     assert re.findall(r'<h2[^>]*>.*?data-t="(\w+)"', section, re.S) == ["pillars_h"]
     items = re.findall(r"<li class=\"pillar[^\"]*\">(.*?)</li>", section, re.S)
     assert [re.findall(r'data-t="(\w+)"', item) for item in items] == [[f"{n}_h", f"{n}_a", f"{n}_b"] for n in PILLARS]
@@ -388,8 +407,8 @@ def test_the_home_page_says_its_five_pillars_in_order(tmp_path):
 
 
 @pytest.mark.proves("386:C6")
-def test_every_key_of_the_pillars_is_cited_in_its_section_of_the_traceability(tmp_path):
-    keys = build.page_keys(pillars_section(tmp_path))
+def test_every_key_of_the_pillars_is_cited_in_its_section_of_the_traceability():
+    keys = build.page_keys(pillars_section())
     trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
     section = re.search(r"^## Cinq piliers\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
     assert section, "traceabilite.md has no section « Cinq piliers »"
@@ -398,8 +417,8 @@ def test_every_key_of_the_pillars_is_cited_in_its_section_of_the_traceability(tm
 
 
 @pytest.mark.proves("324:C8")
-def test_every_key_of_the_concepts_page_is_cited_in_its_section_of_the_traceability(tmp_path):
-    html = built(tmp_path)[CONCEPTS]
+def test_every_key_of_the_concepts_page_is_cited_in_its_section_of_the_traceability():
+    html = built()[CONCEPTS]
     keys = build.page_keys(html)
     trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
     section = re.search(r"^## Docs · Concepts\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
@@ -415,8 +434,8 @@ def concepts_section(html: str, name: str) -> str:
 
 
 @pytest.mark.proves("384:C3")
-def test_concepts_reads_agent_card_artifact_board_in_its_toc_and_its_body(tmp_path):
-    html = built(tmp_path)[CONCEPTS]
+def test_concepts_reads_agent_card_artifact_board_in_its_toc_and_its_body():
+    html = built()[CONCEPTS]
     order = ["agent", "card", "artifact", "board"]
     assert re.findall(r'<section class="concept" id="(\w+)"', html) == order
     toc = re.search(r'<nav class="toc".*?</nav>', html, re.S)
@@ -425,8 +444,8 @@ def test_concepts_reads_agent_card_artifact_board_in_its_toc_and_its_body(tmp_pa
 
 
 @pytest.mark.proves("384:C1")
-def test_the_artifact_section_is_whole_and_the_page_keeps_under_1000_words(tmp_path):
-    html = built(tmp_path)[CONCEPTS]
+def test_the_artifact_section_is_whole_and_the_page_keeps_under_1000_words():
+    html = built()[CONCEPTS]
     section = concepts_section(html, "artifact")
     assert 'class="concept__def"' in section
     assert "concept__do" in section
@@ -435,8 +454,8 @@ def test_the_artifact_section_is_whole_and_the_page_keeps_under_1000_words(tmp_p
 
 
 @pytest.mark.proves("384:C5")
-def test_concepts_points_to_a_concept_by_its_anchor_never_above_or_below(tmp_path):
-    html = built(tmp_path)[CONCEPTS]
+def test_concepts_points_to_a_concept_by_its_anchor_never_above_or_below():
+    html = built()[CONCEPTS]
     fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
     main = re.search(r"<main.*?</main>", html, re.S)
     assert main
@@ -446,8 +465,8 @@ def test_concepts_points_to_a_concept_by_its_anchor_never_above_or_below(tmp_pat
 
 
 @pytest.mark.proves("384:C5")
-def test_no_concepts_text_points_back_to_an_example_by_calling_it_the_same_file(tmp_path):
-    html = built(tmp_path)[CONCEPTS]
+def test_no_concepts_text_points_back_to_an_example_by_calling_it_the_same_file():
+    html = built()[CONCEPTS]
     fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
     main = re.search(r"<main.*?</main>", html, re.S)
     assert main
@@ -457,8 +476,8 @@ def test_no_concepts_text_points_back_to_an_example_by_calling_it_the_same_file(
 
 
 @pytest.mark.proves("384:C6")
-def test_the_card_and_the_board_lead_to_the_artifact_in_both_languages(tmp_path):
-    html = built(tmp_path)[CONCEPTS]
+def test_the_card_and_the_board_lead_to_the_artifact_in_both_languages():
+    html = built()[CONCEPTS]
     fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
     for key in ("k_has2", "b_do2"):
         span = re.search(rf'<span data-t="{key}">(.*?)</span>', html, re.S)
@@ -467,8 +486,8 @@ def test_the_card_and_the_board_lead_to_the_artifact_in_both_languages(tmp_path)
 
 
 @pytest.mark.proves("384:C7")
-def test_each_key_card_384_wrote_on_concepts_is_traced_held_with_its_source(tmp_path):
-    html = built(tmp_path)[CONCEPTS]
+def test_each_key_card_384_wrote_on_concepts_is_traced_held_with_its_source():
+    html = built()[CONCEPTS]
     trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
     section = re.search(r"^## Docs · Concepts\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
     assert section
@@ -487,22 +506,22 @@ GET_STARTED = "docs/get-started/index.html"
 
 
 @pytest.mark.proves("324:C1")
-def test_build_writes_the_get_started_page(tmp_path):
-    assert GET_STARTED in built(tmp_path)
+def test_build_writes_the_get_started_page():
+    assert GET_STARTED in built()
 
 
-def test_get_started_shows_the_install_command_once(tmp_path):
-    assert built(tmp_path)[GET_STARTED].count(build.INSTALL) == 1
+def test_get_started_shows_the_install_command_once():
+    assert built()[GET_STARTED].count(build.INSTALL) == 1
 
 
-def test_get_started_has_seven_steps_in_order(tmp_path):
-    html = built(tmp_path)[GET_STARTED]
+def test_get_started_has_seven_steps_in_order():
+    html = built()[GET_STARTED]
     assert re.findall(r'<li class="step" id="(step-\d)"', html) == [f"step-{n}" for n in range(1, 8)]
 
 
 @pytest.mark.proves("324:C3")
-def test_the_home_page_leads_to_get_started_with_a_primary_button_beside_the_readme(tmp_path):
-    html = built(tmp_path)["index.html"]
+def test_the_home_page_leads_to_get_started_with_a_primary_button_beside_the_readme():
+    html = built()["index.html"]
     assert re.search(r'<a class="btn btn--primary" href="docs/get-started/index\.html"[^>]*>', html)
     assert re.search(
         r'<a class="btn btn--ghost" href="[^"]*#start-a-new-instance"[^>]*><span data-t="call_readme">Read the README</span></a>', html
@@ -510,32 +529,32 @@ def test_the_home_page_leads_to_get_started_with_a_primary_button_beside_the_rea
 
 
 @pytest.mark.proves("324:C3")
-def test_the_two_doc_pages_lead_to_each_other_and_home(tmp_path):
-    pages = built(tmp_path)
+def test_the_two_doc_pages_lead_to_each_other_and_home():
+    pages = built()
     assert 'href="../get-started/index.html"' in pages[CONCEPTS]
     assert 'href="../concepts/index.html"' in pages[GET_STARTED]
     assert 'href="../../index.html"' in pages[GET_STARTED]
     assert 'href="../../index.html#needs"' in pages[GET_STARTED]
 
 
-def test_each_concept_reference_of_get_started_aims_at_a_concept_that_exists(tmp_path):
-    pages = built(tmp_path)
+def test_each_concept_reference_of_get_started_aims_at_a_concept_that_exists():
+    pages = built()
     anchors = set(re.findall(r'href="\.\./concepts/index\.html#(\w+)"', pages[GET_STARTED]))
     assert anchors == {"board", "card", "agent"}
     assert anchors <= set(build.IDS.findall(pages[CONCEPTS]))
 
 
-def test_the_step_titles_of_the_install_section_keep_their_text_in_one_span(tmp_path):
+def test_the_step_titles_of_the_install_section_keep_their_text_in_one_span():
     """At 360 px a `code` in a flex title must not be split from its words: the text sits in one span, as in Get started."""
-    html = built(tmp_path)["index.html"]
+    html = built()["index.html"]
     assert re.search(r'<h3 class="step__h"><span data-t="s1h">', html)
     assert re.search(r'<h3 class="step__h"><span data-t="s2h">', html)
     assert re.search(r'<h3 class="step__h"><span data-t="s3h">', html)
 
 
-def test_the_hero_offers_install_and_the_demo_as_buttons_and_an_existing_instance_as_a_link(tmp_path):
+def test_the_hero_offers_install_and_the_demo_as_buttons_and_an_existing_instance_as_a_link():
     """Card 519, variant A: Install stays the one filled button, Try the demo takes the outlined one, an existing instance a link."""
-    pages = built(tmp_path)
+    pages = built()
     html = pages["index.html"]
     hero = re.search(r'<div class="title__actions" id="hero-cta">(.*?)</div>', html, re.S)
     assert hero
@@ -555,24 +574,24 @@ def test_the_prompt_forks_and_draws_its_two_branches_bold_yet_copies_them_as_wri
     build.check(home())
 
 
-def test_an_existing_instance_is_cloned_from_its_own_repository_never_the_products(tmp_path):
+def test_an_existing_instance_is_cloned_from_its_own_repository_never_the_products():
     """The instance lives in its own repository (debussy.toml, boards, agents); the product's repository is what Debussy develops."""
     product = build.REPO.removeprefix("https://")
-    clones = re.findall(r"git clone ([^\n]*)", unescape(re.sub(r"<[^>]+>", "", built(tmp_path)["index.html"])))
+    clones = re.findall(r"git clone ([^\n]*)", unescape(re.sub(r"<[^>]+>", "", built()["index.html"])))
     assert len(clones) == 2
     assert all(product not in line for line in clones)
 
 
-def test_step_6_says_where_the_question_arrives(tmp_path):
+def test_step_6_says_where_the_question_arrives():
     """The console's Home lists what waits for the Director under « To deal with » (`awaiting` of its catalogues)."""
     fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
-    assert "To deal with" in built(tmp_path)[GET_STARTED]
+    assert "To deal with" in built()[GET_STARTED]
     assert "À traiter" in fr["g6do"]
 
 
 @pytest.mark.proves("324:C8")
-def test_every_key_of_get_started_is_cited_in_its_section_of_the_traceability(tmp_path):
-    keys = build.page_keys(built(tmp_path)[GET_STARTED])
+def test_every_key_of_get_started_is_cited_in_its_section_of_the_traceability():
+    keys = build.page_keys(built()[GET_STARTED])
     trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
     section = re.search(r"^## Docs · Prise en main\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
     assert section, "traceabilite.md has no section « Docs · Prise en main »"
@@ -584,9 +603,9 @@ GET_STARTED = "docs/get-started/index.html"
 
 
 @pytest.mark.proves("324:C3")
-def test_a_command_block_of_a_doc_page_has_the_home_pages_shape(tmp_path):
+def test_a_command_block_of_a_doc_page_has_the_home_pages_shape():
     """Same blocks as the home page: the command, then its Copy button, side by side; no header row of its own to be squeezed."""
-    html = built(tmp_path)[GET_STARTED]
+    html = built()[GET_STARTED]
     blocks = re.findall(r'<div class="cmd">(.*?)\n\s*</div>', html, re.S)
     assert blocks
     for block in blocks:
@@ -595,9 +614,9 @@ def test_a_command_block_of_a_doc_page_has_the_home_pages_shape(tmp_path):
 
 
 @pytest.mark.proves("324:C3")
-def test_the_doc_header_sits_above_the_doc_bar_instead_of_over_it(tmp_path):
+def test_the_doc_header_sits_above_the_doc_bar_instead_of_over_it():
     """The home page's header floats over its sky; on a doc page it would cover the doc bar's first tab at 360 px."""
-    html = built(tmp_path)[GET_STARTED]
+    html = built()[GET_STARTED]
     assert re.search(r"\.top\s*\{[^}]*position:\s*relative", html.split("/* The doc pages")[1])
 
 
@@ -692,8 +711,8 @@ TRACED = {
 
 
 @pytest.mark.parametrize("path", sorted(TRACED))
-def test_every_key_of_a_later_page_is_cited_in_its_section_of_the_traceability(tmp_path, path):
-    keys = build.page_keys(built(tmp_path)[path])
+def test_every_key_of_a_later_page_is_cited_in_its_section_of_the_traceability(path):
+    keys = build.page_keys(built()[path])
     trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
     section = re.search(rf"^## {re.escape(TRACED[path])}\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
     assert section, f"traceabilite.md has no section « {TRACED[path]} »"
@@ -813,8 +832,8 @@ def said_by_console(label: str, values: list[str]) -> bool:
 
 
 @pytest.mark.parametrize("path", sorted(CONSOLE_LABELS))
-def test_each_console_button_a_doc_page_names_is_a_label_of_the_console_in_both_languages(tmp_path, path):
-    pages = built(tmp_path)
+def test_each_console_button_a_doc_page_names_is_a_label_of_the_console_in_both_languages(path):
+    pages = built()
     keys = build.page_keys(pages[path])
     fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
     english, french = pages[path], " ".join(fr[k] for k in keys if k in fr)
@@ -826,8 +845,8 @@ def test_each_console_button_a_doc_page_names_is_a_label_of_the_console_in_both_
         assert said_by_console(fr_label, fr_values), f"{path}: the console has no « {fr_label} » in French"
 
 
-def test_the_review_page_tells_what_the_console_shows_of_a_stale_verdict_not_a_cli_exit_code(tmp_path):
-    html = built(tmp_path)["docs/review/index.html"]
+def test_the_review_page_tells_what_the_console_shows_of_a_stale_verdict_not_a_cli_exit_code():
+    html = built()["docs/review/index.html"]
     assert "STALE" in html and "exit code" not in html and "--seen" not in html and "card show" not in html
 
 
@@ -837,8 +856,8 @@ SEVEN_FORMS = ["file", "link", "questionnaire", "captures", "prototype", "dag", 
 
 
 @pytest.mark.proves("528:C1")
-def test_the_artifacts_page_follows_your_boards_file_in_the_bar_the_pager_and_the_foot(tmp_path):
-    pages = built(tmp_path)
+def test_the_artifacts_page_follows_your_boards_file_in_the_bar_the_pager_and_the_foot():
+    pages = built()
     slugs = [d.slug for d in build.DOCS]
     assert slugs.index("artifacts") == slugs.index("board-file") + 1
     assert 'class="next" href="../artifacts/index.html"' in pages["docs/board-file/index.html"]
@@ -851,8 +870,8 @@ def test_the_artifacts_page_follows_your_boards_file_in_the_bar_the_pager_and_th
 
 
 @pytest.mark.proves("528:C2")
-def test_the_artifacts_page_names_the_seven_forms_each_with_its_deposit_and_your_part(tmp_path):
-    html = built(tmp_path)[ARTIFACTS]
+def test_the_artifacts_page_names_the_seven_forms_each_with_its_deposit_and_your_part():
+    html = built()[ARTIFACTS]
     assert re.findall(r'<li id="form-(\w+)"', html) == SEVEN_FORMS
     for form in SEVEN_FORMS:
         item = re.search(rf'<li id="form-{form}".*?</li>', html, re.S)
@@ -860,8 +879,8 @@ def test_the_artifacts_page_names_the_seven_forms_each_with_its_deposit_and_your
 
 
 @pytest.mark.proves("528:C3")
-def test_the_artifacts_page_gives_debussy_no_type_of_its_own(tmp_path):
-    html = built(tmp_path)[ARTIFACTS]
+def test_the_artifacts_page_gives_debussy_no_type_of_its_own():
+    html = built()[ARTIFACTS]
     example = re.search(r'<section class="concept" id="example".*?</section>', html, re.S)
     assert example and "debussy-product" in example.group(0)
     rest = html.replace(example.group(0), "")
@@ -875,8 +894,8 @@ def test_the_artifacts_page_is_held_to_the_doc_pages_policy():
 
 
 @pytest.mark.proves("528:C6")
-def test_each_sentence_of_the_artifacts_page_is_traced_to_its_source(tmp_path):
-    html = built(tmp_path)[ARTIFACTS]
+def test_each_sentence_of_the_artifacts_page_is_traced_to_its_source():
+    html = built()[ARTIFACTS]
     trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
     section = re.search(r"^## Docs · Artefacts\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
     assert section
@@ -888,8 +907,8 @@ def test_each_sentence_of_the_artifacts_page_is_traced_to_its_source(tmp_path):
 
 
 @pytest.mark.proves("528:C5")
-def test_concepts_and_your_boards_file_lead_to_the_artifacts_page_in_both_languages(tmp_path):
-    pages = built(tmp_path)
+def test_concepts_and_your_boards_file_lead_to_the_artifacts_page_in_both_languages():
+    pages = built()
     fr = json.loads((REPO_ROOT / "site/src/fr.json").read_text(encoding="utf-8"))
     link = 'href="../artifacts/index.html#forms"'
     for path, key in ((CONCEPTS, "d_form4"), ("docs/board-file/index.html", "bf_s6")):
@@ -899,8 +918,8 @@ def test_concepts_and_your_boards_file_lead_to_the_artifacts_page_in_both_langua
 
 
 @pytest.mark.proves("528:C3")
-def test_the_artifacts_example_says_which_artifact_types_each_card_type_of_debussy_product_carries(tmp_path):
-    found = re.search(r'<section class="concept" id="example".*?</section>', built(tmp_path)[ARTIFACTS], re.S)
+def test_the_artifacts_example_says_which_artifact_types_each_card_type_of_debussy_product_carries():
+    found = re.search(r'<section class="concept" id="example".*?</section>', built()[ARTIFACTS], re.S)
     assert found
     example = found.group(0)
     for card_type, kept in (("quick", ["framing", "questions", "demo", "pr"]), ("large", ["framing", "plan", "architecture", "questions"])):
@@ -974,14 +993,14 @@ def test_another_page_may_not_name_the_demos_repositories(url):
         build.check(demo_page(f'<main><a href="{url}" translate="no">x</a></main>', CONCEPTS))
 
 
-def test_try_the_demo_and_get_started_lead_to_each_other(tmp_path):
-    pages = built(tmp_path)
+def test_try_the_demo_and_get_started_lead_to_each_other():
+    pages = built()
     assert 'href="../get-started/index.html"' in pages[TRY]
     assert 'href="../try-the-demo/index.html"' in pages[GET_STARTED]
 
 
-def test_try_the_demo_opens_on_the_account_and_the_quota_its_agents_spend(tmp_path):
-    html = built(tmp_path)[TRY]
+def test_try_the_demo_opens_on_the_account_and_the_quota_its_agents_spend():
+    html = built()[TRY]
     head = re.search(r'<div class="dochead">.*?<p class="dochead__lede".*?</p>\s*(<div class="alert" role="note">.*?</ul>)', html, re.S)
     assert head, "the page opens on its warning, under its lede"
     for said in ("under your account", "use your quota", "your fork", "signed in for this instance"):
@@ -989,9 +1008,9 @@ def test_try_the_demo_opens_on_the_account_and_the_quota_its_agents_spend(tmp_pa
     assert not re.search(r"\d+\.\d+\.\d+-nightly", html), "the page gives no nightly's number"
 
 
-def test_try_the_demo_runs_the_users_own_agents_only(tmp_path):
+def test_try_the_demo_runs_the_users_own_agents_only():
     """The Director's note on card 519: own alone. No replayed demo, and reset, which seeds it again, is never a gesture."""
-    main = re.search(r"<main.*?</main>", built(tmp_path)[TRY], re.S)
+    main = re.search(r"<main.*?</main>", built()[TRY], re.S)
     assert main
     commands = re.findall(r"<code>(\./lumignon[^<]*)</code>", main.group(0))
     assert set(commands) == {"./lumignon own", "./lumignon reset"}
