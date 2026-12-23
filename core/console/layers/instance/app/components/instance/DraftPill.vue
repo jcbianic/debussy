@@ -78,11 +78,11 @@ function restart() { open.value = false; emit("restart"); }
           <UIcon :name="icon" class="icon-s" />
           <b>{{ head }}</b>
         </p>
-        <a v-if="o?.url && (state === 'published' || state === 'align_refused')" class="draft-pop__pr" :href="o.url" target="_blank" rel="noopener" data-test="draft-pr">
-          <UIcon name="i-lucide-git-merge" class="icon-s" /><span class="num">#{{ pr }}</span><span class="draft-pop__title">{{ o.title }}</span><UIcon name="i-lucide-external-link" class="icon-s" />
+        <a v-if="o?.url && (state === 'published' || state === 'align_refused' || state === 'conflict')" class="draft-pop__pr" :href="o.url" target="_blank" rel="noopener" data-test="draft-pr">
+          <UIcon :name="state === 'conflict' ? 'i-lucide-git-pull-request' : 'i-lucide-git-merge'" class="icon-s" /><span class="num">#{{ pr }}</span><span v-if="o.title" class="draft-pop__title">{{ o.title }}</span><UIcon name="i-lucide-external-link" class="icon-s" />
         </a>
-        <!-- The engine's reason is shown for a failure, and for a merge not aligned that lists no cause (a refused fetch, a busy alignment); else it repeats the hint or the causes. -->
-        <BaseNotice v-if="o?.why && (state === 'failed' || (state === 'align_refused' && !o.blockers.length))" :tone="state === 'failed' ? 'bad' : 'warn'" :icon="state === 'failed' ? 'i-lucide-circle-x' : 'i-lucide-file-warning'" data-test="draft-why">{{ o.why }}</BaseNotice>
+        <!-- The engine's reason is shown for a failure, and for a merge not aligned that lists no cause (a refused fetch, a busy alignment); else it repeats the hint or the causes. A conflict has one only when the Instance Steward could not be called. -->
+        <BaseNotice v-if="o?.why && (state === 'failed' || state === 'conflict' || (state === 'align_refused' && !o.blockers.length))" :tone="state === 'align_refused' ? 'warn' : 'bad'" :icon="state === 'align_refused' ? 'i-lucide-file-warning' : 'i-lucide-circle-x'" data-test="draft-why">{{ o.why }}</BaseNotice>
         <ul v-if="n && state !== 'align_refused' && state !== 'published'" class="draft-pop__list" :data-tone="state === 'conflict' ? 'bad' : undefined">
           <li v-for="s in draft?.subjects" :key="s" data-test="draft-subject"><UIcon name="i-lucide-pencil" class="icon-s" /><span :title="s">{{ s }}</span></li>
         </ul>
@@ -103,7 +103,7 @@ function restart() { open.value = false; emit("restart"); }
         <p v-if="state === 'pending'" class="draft-pop__hint"><UIcon name="i-lucide-bot" class="icon-s" />{{ t("instance.draft.writtenBy") }}</p>
         <p v-else-if="state === 'asked'" class="draft-pop__hint">{{ t("instance.draft.askedHint") }}</p>
         <p v-else-if="state === 'publishing'" class="draft-pop__hint">{{ t("instance.draft.publishingHint") }}</p>
-        <p v-else-if="state === 'conflict'" class="draft-pop__hint">{{ t("instance.draft.conflictHint") }}</p>
+        <p v-else-if="state === 'conflict'" class="draft-pop__hint">{{ o?.why ? t("instance.draft.conflictAlone") : t("instance.draft.conflictHint") }}</p>
         <p v-else-if="state === 'align_refused'" class="draft-pop__hint">{{ t("instance.draft.mergedHint") }}</p>
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="draft-failure">{{ failure }}</BaseNotice>
         <div v-if="canPublish" class="draft-pop__acts">

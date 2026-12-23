@@ -79,7 +79,9 @@ test("the Debussy panel, its acts and its transition say their words in English"
     const conflict = await mount(Transition, { transition: { kind: "update", phase: "back" }, phase: null, update: { ...upd, reason: "conflict" }, clock: () => NOW });
     assert.equal(text(conflict.find("b")), "The update to 0.4.0 did not get through: Debussy still runs 0.3.0");
     assert.equal(text(conflict.find("[data-test=transition-draft]")), "See the draft");
-    assert.match(text(conflict.find("[data-test=transition-outcome]")), /^Conflict on publication.*the pin stays in the draft, with 2 other gestures\./);
+    assert.match(text(conflict.find("[data-test=transition-outcome]")), /^Conflict on publication.*the pin stays in the draft, with 2 other gestures\. The Instance Steward resolves the conflict and tells you when to publish again\.$/);
+    const alone = await mount(Transition, { transition: { kind: "update", phase: "back" }, phase: null, update: { ...upd, reason: "conflict", why: "Pause." }, clock: () => NOW });
+    assert.match(text(alone.find("[data-test=transition-outcome]")), /with 2 other gestures\. Pause\. Publishing again calls it again\.$/);
     const failed = await mount(Transition, { transition: { kind: "update", phase: "back" }, phase: null, update: { ...upd, reason: "failed", why: "rate limited" }, clock: () => NOW });
     assert.equal(text(failed.find("[data-test=transition-retry]")), "Try again");
     assert.equal(text(failed.find("[data-test=transition-outcome]")), "The publication failed: rate limited. The pin stays in the draft.");
