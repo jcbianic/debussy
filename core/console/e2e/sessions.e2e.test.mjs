@@ -2031,6 +2031,7 @@ test("a card with no board is seen among the cards, and archived leads back to t
     }
     await page.click("[data-test=archive]");
     await focused("archive-reason");
+    assert.equal(await page.locator("[data-test=archive-reason]").evaluate((e) => getComputedStyle(e).fontSize), "16px");   // under it, iOS zooms
     assert.equal(await rail.evaluate((e) => e.scrollWidth <= e.clientWidth), true);
     for (const name of ["archive-reason", "archive-confirm", "archive-cancel"]) {
       const box = await page.locator(`[data-test=${name}]`).boundingBox();
