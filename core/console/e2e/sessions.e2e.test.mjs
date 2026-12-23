@@ -8964,7 +8964,7 @@ test("one bar on the nine views of the Library: the current tab, the old address
     await hydrated();
     const nav = page.locator("nav[aria-label='Vues de la Bibliothèque']");
     await nav.waitFor();
-    assert.equal((await nav.locator("a[aria-current=page]").innerText()).replace(/\s*(\d+|–)$/, ""), label, `${path}: its own tab is the current one`);
+    assert.equal((await nav.locator("a[aria-current=page]").innerText()).replace(/\s*(\d+|–|\d+ définis? · \d+ du compte)$/, ""), label, `${path}: its own tab is the current one`);
     assert.equal(await nav.locator("a").count(), 9, `${path}: the same nine tabs`);
     assert.equal(await page.locator("[data-test=library-back]").count(), 0, `${path}: no way back, the bar is it`);
   }
@@ -9044,7 +9044,7 @@ test("Library bar: each view a tab at the same rank; Boards reached by the keybo
     const boards = page.locator("[data-test=tab-Boards]");
     await boards.waitFor();
     await page.locator("[data-test=tab-count-Boards]").filter({ hasText: /^1$/ }).waitFor();
-    assert.deepEqual((await tabs.allInnerTexts()).map((t) => t.replace(/\s*\d+$|\s*–$/, "")), ["Skills", "Connecteurs", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]);
+    assert.deepEqual((await tabs.allInnerTexts()).map((t) => t.replace(/\s*(\d+|–|\d+ définis? · \d+ du compte)$/, "")), ["Skills", "Connecteurs", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]);
     await page.locator("[data-test=tab-Personas]").focus();
     await page.keyboard.press("Tab");
     assert.equal(await boards.evaluate((b) => b === document.activeElement), true, "Tab reaches Boards");
@@ -9091,7 +9091,7 @@ test("a source filters the eight views: the address, the counts of the tabs, the
     await hydrated();
     await settled("Skills", 3);
     await settled("Boards", 2);
-    assert.deepEqual(await select.locator("option").allInnerTexts(), ["Toutes les sources", "acme/templates (2)", "beta/kit (3)"]);
+    assert.deepEqual(await select.locator("option").allInnerTexts(), ["Toutes les sources", "acme/templates · 2 éléments", "beta/kit · 3 éléments"]);
     await select.selectOption("beta/kit");
     await page.waitForURL((u) => u.pathname === "/library/skills" && u.searchParams.get("source") === "beta/kit");
     await settled("Skills", 2);
