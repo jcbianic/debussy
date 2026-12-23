@@ -138,3 +138,8 @@ test("532:H6 a card loaded directly opens on the tab the server drew, an unread 
   assert.deepEqual(cardOpeningNews(false, seen), { talk: true, pieces: ["framing"] });
   assert.equal(cardOpening(d, cardOpeningNews(false, seen)), CARD_TALK_TAB, "from the console: the message not read");
 });
+
+test("the handler of a card that is over is not said to wait: it wrote (UX 46)", () => {
+  const said = (outcome: string) => forYou({ handler: { name: "card-42", awaits: true } as never, outcome } as never, { talk: true, pieces: [] }).find((i) => i.kind === "handler")!.sub;
+  assert.deepEqual([said(""), said("success")], ["attend votre réponse", "a écrit"]);
+});

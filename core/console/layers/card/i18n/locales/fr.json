@@ -70,8 +70,9 @@
     },
     "split": {
       "title": "Découpage",
-      "count": "{done} sur {total} finies",
-      "waiting": "{n} attend le Directeur | {n} attendent le Directeur"
+      "count": "{done}/{total} finies",
+      "waiting": "{n} attend un Directeur | {n} attendent un Directeur",
+      "follows": "Suit ses sous-cartes"
     },
     "outcome": {
       "success": "finie, réussie",
@@ -155,7 +156,10 @@
       "fold": "replier",
       "olderSessions": "+ {n} plus anciennes",
       "awaitsOther": "attend {name}",
-      "look": "Ouvrir"
+      "look": "Ouvrir",
+      "ended": "{state} le {at}",
+      "stalled": "Son dernier run a fini sans déposer {labels}",
+      "quoted": "« {label} »"
     },
     "gates": { "open": "ouverte", "who": { "handler": "tenue par le handler", "children": "tenue par les sous-cartes", "blockers": "tenue par d'autres cartes", "director": "tenue par le Directeur" } },
     "agents": {
@@ -192,7 +196,8 @@
         "delegation": "Délégations",
         "direct": "À la main",
         "subCards": "Sous-cartes"
-      }
+      },
+      "reading": "Lecture du coût…"
     },
     "time": {
       "work": "Travail",
@@ -268,7 +273,8 @@
       "hint": "Un nouveau handler, de l'agent tel qu'il est maintenant",
       "why": "Pourquoi ?",
       "reason": "Raison de la relève",
-      "confirm": "Confirmer la relève"
+      "confirm": "Confirmer la relève",
+      "reopen": "Rouvrir…"
     },
     "state": {
       "meta": "{n} cartes, dans l'ordre de l'état.",
@@ -292,7 +298,8 @@
       "director": "Directeur : {name}",
       "shared": "partagée",
       "notFound": "Carte introuvable : {id}",
-      "crumb": "Carte n° {n}"
+      "crumb": "Carte n° {n}",
+      "subCard": "Sous-carte de n° {id}"
     },
     "timeline": {
       "title": "Où est passé le temps",

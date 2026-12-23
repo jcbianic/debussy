@@ -70,8 +70,9 @@
     },
     "split": {
       "title": "Split",
-      "count": "{done} of {total} done",
-      "waiting": "{n} waiting for the Director | {n} waiting for the Director"
+      "count": "{done}/{total} done",
+      "waiting": "{n} waits for a Director | {n} wait for a Director",
+      "follows": "Follows its sub-cards"
     },
     "outcome": {
       "success": "finished, succeeded",
@@ -155,7 +156,10 @@
       "fold": "fold",
       "olderSessions": "+ {n} older",
       "awaitsOther": "awaiting {name}",
-      "look": "Open"
+      "look": "Open",
+      "ended": "{state} on {at}",
+      "stalled": "Its last run ended without depositing {labels}",
+      "quoted": "“{label}”"
     },
     "gates": { "open": "open", "who": { "handler": "held by the handler", "children": "held by the sub-cards", "blockers": "held by other cards", "director": "held by the Director" } },
     "agents": {
@@ -192,7 +196,8 @@
         "delegation": "Delegations",
         "direct": "By hand",
         "subCards": "Sub-cards"
-      }
+      },
+      "reading": "Reading the cost…"
     },
     "time": {
       "work": "Work",
@@ -268,7 +273,8 @@
       "hint": "A new handler, of the agent as it is now",
       "why": "Why?",
       "reason": "Reason for the relief",
-      "confirm": "Confirm the relief"
+      "confirm": "Confirm the relief",
+      "reopen": "Reopen…"
     },
     "state": {
       "meta": "{n} cards, in the state's order.",
@@ -292,7 +298,8 @@
       "director": "Director: {name}",
       "shared": "shared",
       "notFound": "Card not found: {id}",
-      "crumb": "Card no. {n}"
+      "crumb": "Card no. {n}",
+      "subCard": "Sub-card of No. {id}"
     },
     "timeline": {
       "title": "Where the time went",

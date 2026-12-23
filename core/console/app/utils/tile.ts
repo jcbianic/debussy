@@ -74,6 +74,8 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: MessageKey | ""; icon: str
   blocked: { label: tk("shell.tile.activities.blocked"), icon: "i-lucide-lock", act: "open" },
   manual: { label: tk("shell.tile.activities.manual"), icon: "i-lucide-user", act: "open" },
 };
+/** What a card doing `word` offers to do about it. */
+export const tileAct = (word: PlacedActivityWord) => ACTIVITIES[word].act;
 /** A card that is done and failed (its board's end state says "failure") is crossed, not checked: an abandoned card is no delivery. */
 export const tileActivity = (word: PlacedActivityWord, { label }: Tongue, outcome = "") => {
   const look = { ...ACTIVITIES[word], label: ACTIVITIES[word].label ? label(ACTIVITIES[word].label) : "" };

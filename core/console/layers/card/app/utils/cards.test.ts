@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardFindingPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffUnread, cardContextsToggled } from "./cards.ts";
+import { cardMother, cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardFindingPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffUnread, cardContextsToggled } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, DEMO, QUESTIONS, QUESTIONS_WIDE, COURSE } from "../../test/fixtures.ts";
 import type { CardGroup, CardShelf } from "./cards.ts";
@@ -160,6 +160,17 @@ test("a card's trail is its board by its name, itself by its title, and the tab 
   assert.equal(cardCrumbs(card, "", "demo", groups, FR_TONGUE)[0]?.label, "le flux");
   assert.equal(cardCrumbs(card, "x", "demo", groups, FR_TONGUE)[2]?.label, "La démo");
   assert.deepEqual(["journal", "timeline", "echange", "inconnu"].map((t) => cardCrumbs(card, "x", t, [], FR_TONGUE)[2]?.label), ["Journal", "Chronologie", "Échange", "inconnu"]);
+});
+
+test("a sub-card's trail names the card it was cut from, between its board and itself (UX 47)", () => {
+  const card = { id: 21, title: "Simulateur d'échéances", board: "shop" };
+  const split = { parent: 16, title: "Tunnel de commande" };
+  const mother = cardMother({ card, split } as never);
+  assert.deepEqual(mother, { id: 16, title: "Tunnel de commande" });
+  assert.deepEqual(cardCrumbs(card, "Boutique", "echange", [], FR_TONGUE, mother).map((c) => c.label), ["Boutique", "Tunnel de commande", "Simulateur d'échéances", "Échange"]);
+  assert.equal(cardArtifactCrumbs(card, "Boutique", "framing", "Cadrage", 1, FR_TONGUE, mother)[1]!.to, "/cards/16");
+  assert.equal(cardMother({ card: { id: 16 }, split } as never), null, "the mother has none");
+  assert.equal(cardMother({ card, split: null } as never), null);
 });
 
 test("a card with no board is drawn under Observabilité's cards", () => {

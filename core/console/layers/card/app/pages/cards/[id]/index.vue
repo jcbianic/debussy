@@ -14,7 +14,7 @@ function rail(g: CardRailGesture) {
   else { wished.value = g.require; demand(requireBody(data.value?.demands ?? [], g.step, g.require)); }
 }
 const wished = ref("");
-const { band, metricsOpen, talking, talked, talk, pausing, relieving, data, error, busy, failure, setType, renaming, rename, theming, archive, unarchive, asking, demand, answering, answer, replying, reply, telling, message, files, tell, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, forYou, tidy, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, reading, view, links, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined } = page;
+const { band, metricsOpen, talking, talked, talk, pausing, data, error, busy, failure, setType, renaming, rename, theming, archive, unarchive, asking, demand, answering, answer, replying, reply, telling, message, files, tell, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, forYou, tidy, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, reading, view, links, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const { live, marked, arrive } = useCardArrival();
@@ -23,6 +23,7 @@ const clock = () => now.value;   // the page's clock for what it draws, a getter
 // How long the card has been at its state and paused, worded here: the head is drawn again only when the words change.
 const inState = computed(() => (data.value?.since ? lasting(cardAge(data.value.since, now.value)) : ""));
 const pausedFor = computed(() => (data.value?.activity.paused_since ? lasting(cardAge(data.value.activity.paused_since, now.value)) : ""));
+const mother = computed(() => (data.value ? cardMother(data.value) : null));
 const { director } = useDirectorSpeaker();
 const reviewer = computed(() => directorVoice(director.value, tongue.value));
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
@@ -36,6 +37,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
       <BaseMeta class="num" data-test="card-meta">
         <span class="card-head__n" :data-arrived="marked ? '' : undefined">{{ t("card.page.number", { id: data.card.id }) }}</span>
         <span v-if="data.type" class="card-head__type" data-test="card-type">{{ data.type.label }}</span>
+        <NuxtLink v-if="mother" :to="cardPath(mother)" :title="mother.title" data-test="card-mother">{{ t("card.page.subCard", { id: mother.id }) }}</NuxtLink>
         <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">{{ t("card.page.issue", { issue: data.card.issue }) }}</a>
         <a v-if="data.card.pull" :href="data.card.pull_url" target="_blank" rel="noopener" data-test="card-pull">{{ t("card.page.pull", { pull: data.card.pull }) }}</a>
         <span class="card-head__director" :title="data.card.director || undefined" data-test="card-director">{{ data.card.director ? t("card.page.director", { name: data.card.director_name }) : t("card.page.shared") }}</span>
@@ -60,7 +62,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :answering="answering.busy.value" :answer-failure="answering.failure.value" :review="feedback.review.value" :feedback-who="reviewer" :replying="replying.busy.value" :reply-failure="replying.failure.value" :relations="relations" :instruments="instruments" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
       @want="wantInstruments" @rail="rail" @tab="setTab" @tell="tell" @session="(id) => navigateTo(sessionPath({ id }))" @answer="answer" @reply="reply" @buffer="feedback.add" @evolve="evolution.open.value = true" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @older="older" @links="links.refresh" @frame="frame" @version="showVersion" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     >
-      <template v-if="forYou?.length" #for-you><CardForYou :items="forYou" :active="tab" @open="setTab" @tidy="tidy" /></template>
+      <template v-if="forYou?.length" #for-you><CardForYou :items="forYou" :active="tab" :over="cardOver(data)" @open="setTab" @tidy="tidy" /></template>
       <template v-if="band.shown.value" #verdict><CardVerdictRegion :card="id" :tab="tab" @tab="setTab" /></template>
       <template #contract><CardContractRegion :card="id" /></template>
       <template #diff><CardDiffRegion :card="id" /></template>
@@ -89,8 +91,8 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
       <CardRail
         v-model:line="line" v-model:metrics="metricsOpen" :detail="data" :pending="feedback.count.value" :evolve="evolution.available.value" :unread="unread" :busy="busy" :failure="failure" :asking="asking.busy.value"
         :ask-failure="asking.failure.value" :writing="writing.busy.value"
-        :wrote="writing.failure.value" :clock="clock" :links="links.states.value" :cost="cost" :timeline="timeline" :talking="talking.busy.value" :talk-failure="talking.failure.value" :talked="talked" :relieving="relieving.busy.value" :relieve-failure="relieving.failure.value"
-        @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand" @open="setTab" @decide="band.unfold" @talk="talk" @relieve="relieving.relieve"
+        :wrote="writing.failure.value" :clock="clock" :links="links.states.value" :cost="cost" :timeline="timeline" :talking="talking.busy.value" :talk-failure="talking.failure.value" :talked="talked"
+        @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand" @open="setTab" @decide="band.unfold" @talk="talk"
       >
         <template #dependencies>
           <BaseFold v-if="data.blocked_by.length || data.blocks.length" name="card-rail-dependencies" :title="t('card.deps.title')" icon="i-lucide-link" :count="data.blocked_by.filter((c) => c.waited).length || undefined" :count-title="t('card.deps.openCount')">

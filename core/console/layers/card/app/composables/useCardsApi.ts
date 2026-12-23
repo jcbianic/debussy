@@ -52,6 +52,8 @@ export const useCardsApi = (gateway = useGateway()) => ({
   /** 409 until the agent has deposited a commit. */
   serve: (id: string, type: string) => gateway<CardServerState>(`${at(id)}/servers/${encodeURIComponent(type)}`, { method: "POST" }),
   stopServer: (id: string, type: string) => gateway<CardServerState>(`${at(id)}/servers/${encodeURIComponent(type)}`, { method: "DELETE" }),
+  /** The board's own route: its handler is asked where the card is, then to go on; with none born, its first is started. */
+  relaunch: (id: string) => gateway<Schemas["Told"]>(`${at(id)}/relaunch`, { method: "POST" }),
   /** Refused while it or a delegation works. */
   relieve: (id: string, reason: string) => gateway<Schemas["Told"]>(`${at(id)}/relieve`, { method: "POST", body: { reason } }),
   resume: (id: string) => gateway<CardView>(`${at(id)}/resume`, { method: "POST" }),

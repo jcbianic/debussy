@@ -120,14 +120,19 @@ export function cardTabLabel(tab: string, groups: readonly CardGroup[], { label 
   return fixed[tab] ? label(fixed[tab]) : groups.flatMap((g) => g.types).find((t) => t.type === tab)?.label ?? tab;
 }
 
-export function cardCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, tab: string, groups: readonly CardGroup[], tongue: Tongue) {
-  return [...cardTrail(card, boardName, tongue), { label: cardTabLabel(tab, groups, tongue) }];
+export function cardCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, tab: string, groups: readonly CardGroup[], tongue: Tongue, mother: CardMother | null = null) {
+  return [...cardTrail(card, boardName, tongue, mother), { label: cardTabLabel(tab, groups, tongue) }];
 }
 
-/** Where a card is read: its board, then itself; a card with no board is a line of Observabilité. */
-export function cardTrail(card: Pick<CardView, "id" | "title" | "board">, boardName: string, { t }: Tongue) {
+export type CardMother = { id: number; title: string };
+/** The card a sub-card was cut from (ADR 0069); none on the mother itself. */
+export const cardMother = (d: Pick<CardDetail, "card" | "split">): CardMother | null => (d.split && d.split.parent !== d.card.id ? { id: d.split.parent, title: d.split.title } : null);
+
+/** Where a card is read: its board, the card it was cut from, then itself; a card with no board is a line of Observabilité. */
+export function cardTrail(card: Pick<CardView, "id" | "title" | "board">, boardName: string, { t }: Tongue, mother: CardMother | null = null) {
   return [
     ...(card.board ? [{ label: boardName || card.board, to: cardHome(card) }] : [{ label: t("shell.observability.label"), to: "/observability" }, { label: t("card.title"), to: CARDS_LIST }]),
+    ...(mother ? [{ label: mother.title, to: cardPath(mother) }] : []),
     { label: card.title, to: cardPath(card) },
   ];
 }
@@ -162,10 +167,10 @@ export const cardFindingPath = (card: number, f: { type: string; version: number
 /** A link is only a reference to somewhere else. */
 export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form !== "link";
 
-export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number, tongue: Tongue) {
+export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number, tongue: Tongue, mother: CardMother | null = null) {
   const { t } = tongue;
   return [
-    ...cardTrail(card, boardName, tongue),
+    ...cardTrail(card, boardName, tongue, mother),
     { label, to: cardTabPath(card, type) },
     { label: t("card.artifactPage.version", { n }) },
   ];

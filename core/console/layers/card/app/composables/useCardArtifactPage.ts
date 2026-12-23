@@ -31,7 +31,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const { view } = useCardView(() => offered.value);
   const outline = computed(() => (view.value === "formatted" && deposit.value && !deposit.value.pruned && cardArtifactIsMarkdown(deposit.value) ? markdownOutline(texts.value[deposit.value.id] ?? "") : []));
   const outlineCounts = computed(() => (deposit.value ? cardFeedbackBySection(feedback.items.value, deposit.value.id, outline.value) : {}));
-  const crumbs = computed(() => (!data.value ? undefined : shelf.value ? cardArtifactCrumbs(data.value.card, data.value.board_name, type.value, shelf.value.label, n.value, tongue.value) : cardTrail(data.value.card, data.value.board_name, tongue.value)));
+  const crumbs = computed(() => (!data.value ? undefined : shelf.value ? cardArtifactCrumbs(data.value.card, data.value.board_name, type.value, shelf.value.label, n.value, tongue.value, cardMother(data.value)) : cardTrail(data.value.card, data.value.board_name, tongue.value)));
   const back = computed(() => parentPath(crumbs.value ?? []) ?? undefined);
   const box = ref("");
   const full = ref(false);

@@ -5,7 +5,7 @@ import type { CardDetail } from "../../utils/cards.ts";
 import { detail as fixture } from "../../../test/fixtures.ts";
 import Rail from "./Rail.vue";
 import Dashboard from "./Dashboard.vue";
-const RAIL_NAMES = [["askFailure", "asking", "busy", "clock", "cost", "detail", "evolve", "failure", "line", "links", "metrics", "pending", "relieveFailure", "relieving", "talkFailure", "talked", "talking", "timeline", "unread", "writing", "wrote"], ["archive", "decide", "demand", "evolve", "open", "relieve", "talk", "type", "unarchive", "update:line", "update:metrics", "write"]];
+const RAIL_NAMES = [["askFailure", "asking", "busy", "clock", "cost", "detail", "evolve", "failure", "line", "links", "metrics", "pending", "talkFailure", "talked", "talking", "timeline", "unread", "writing", "wrote"], ["archive", "decide", "demand", "evolve", "open", "talk", "type", "unarchive", "update:line", "update:metrics", "write"]];
 const DASHBOARD_NAMES = [["answerDrafts", "answerFailure", "answering", "asking", "box", "boxDrafts", "centre", "clock", "contexts", "cost", "dagFresh", "dagLast", "detail", "feedbackWho", "files", "fresh", "instruments", "joined", "journalBusy", "journalDigest", "journalFailure", "lecture", "lines", "links", "linksBusy", "message", "more", "pair", "proposal", "prototypeFailure", "prototyping", "reading", "recap", "relations", "replyFailure", "replying", "review", "shown", "tab", "telling", "timeline", "told", "view", "who"], ["amendFeedback", "answer", "buffer", "discardFeedback", "dropPrototype", "frame", "links", "older", "rail", "reply", "sendPrototype", "session", "tab", "tell", "update:answerDrafts", "update:box", "update:boxDrafts", "update:centre", "update:contexts", "update:dagLast", "update:files", "update:joined", "update:lecture", "update:message", "update:pair", "update:view", "update:who", "version", "want"]];
 
 
@@ -418,4 +418,48 @@ test("a card that waits for another Director carries their name on « En cours �
   const { find } = await mount(Rail, { detail: theirs, busy: false, failure: "" });
   const flag = find("[data-test=card-rail-summary] [data-test=fold-flag]")!;
   assert.deepEqual([flag.textContent, flag.getAttribute("data-kind")], ["attend Théo Marchand", "other"]);
+});
+
+const doing = (word: string, more: Partial<CardDetail> = {}) => { const d = withHandler(true); return { ...d, activity: { ...d.activity, word, since: "2026-12-11T10:00:00Z" }, ...more } as CardDetail; };
+
+test("a card delivered says so, with its day, and nothing in its rail calls the Director: no « 1 attend », the relief under « Rouvrir… » (UX 46)", async () => {
+  const d = doing("done", { outcome: "success" });
+  const { find, set, unmount } = await mount(Rail, { detail: { ...d, card: { ...d.card, state_label: "Livrée" } }, busy: false, failure: "" });
+  assert.equal(find("[data-test=card-rail-summary] .fold__title")!.textContent, "Livrée le 11/12");
+  assert.equal(find("[data-test=fold-flag]"), null);
+  assert.equal(find("[data-test=card-relieve]"), null, "not in front");
+  const menu = find("[data-test=card-reopen] button") as HTMLButtonElement;
+  assert.equal(menu.textContent!.trim(), "Rouvrir…");
+  menu.click(); await set({});
+  assert.ok(find("[data-test=card-reopen] [data-test=card-relieve]"));
+  unmount();
+});
+
+test("a card that stands still or failed is relaunched from its first fold, the relief a link under it; one that works keeps the relief by its conversations (UX 57)", async () => {
+  for (const word of ["idle", "failed"]) {
+    const d = doing(word);
+    const { find, unmount } = await mount(Rail, { detail: d, busy: false, failure: "" });
+    const fold = "[data-test=card-rail-summary] ";
+    assert.equal(find(`${fold}[data-test=card-relaunch]`)!.textContent!.trim(), "Relancer", word);
+    assert.ok(find(`${fold}[data-test=card-relaunch] ~ .cardrelieve [data-test=card-relieve]`), "the relief comes after");
+    assert.equal(find("[data-test=card-rail-agents] [data-test=card-relieve]"), null, "once");
+    unmount();
+  }
+  const { find, unmount } = await mount(Rail, { detail: doing("running"), busy: false, failure: "" });
+  assert.equal(find("[data-test=card-relaunch]"), null);
+  assert.ok(find("[data-test=card-rail-agents] [data-test=card-relieve]"));
+  unmount();
+});
+
+test("a card none of whose handlers was born is started; a mother that follows its sub-cards, or a card archived, is not relaunched (UX 47, 57)", async () => {
+  const shown = async (d: CardDetail) => {
+    const { find, unmount } = await mount(Rail, { detail: d, busy: false, failure: "" });
+    const text = find("[data-test=card-restart]")?.textContent!.trim();
+    unmount();
+    return text;
+  };
+  assert.equal(await shown(doing("unstarted", { handler: null })), "Démarrer", "and none to relieve");
+  assert.equal(await shown(doing("idle", { split: { parent: 1, title: "", cards: [], done: 0, total: 2, waiting: 0, columns: [] } })), undefined);
+  const d = doing("idle");
+  assert.equal(await shown({ ...d, card: { ...d.card, archived_at: "2026-12-11T10:00:00Z" } }), undefined);
 });

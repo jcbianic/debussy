@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import RailSummary from "./RailSummary.vue";
 
@@ -128,4 +129,24 @@ test("470:C5 470:C6 a card born of a routine says which and leads to the routine
   assert.equal(born.find("[data-test=card-routine] a")!.getAttribute("href"), "/boards/flux?rail=routines&routine=hygiene");
   const plain = await mount(RailSummary, { detail: detail("running", { card: { id: 1, archived_at: null, state: "build", board: "flux", routine: "" } } as never), links: {}, clock: () => NOW });
   assert.equal(plain.find("[data-test=card-routine]"), null);
+});
+
+test("a mother whose handler rests follows its sub-cards: how far they are, not that it stands still (UX 47)", async () => {
+  const split = { parent: 1, title: "Mère", cards: [], done: 0, total: 3, waiting: 1, columns: [] };
+  const said = async (more: object) => {
+    const { find } = await mount(RailSummary, { detail: detail("idle", { split: { ...split, ...more } as never }), links: {}, clock: () => NOW });
+    return [find("[data-test=rail-activity]")!.textContent!.trim(), find("[data-test=rail-sub]")?.textContent, find("[data-test=rail-summary]")!.getAttribute("data-word")];
+  };
+  assert.deepEqual(await said({}), ["Suit ses sous-cartes", "0/3 finies · 1 attend un Directeur", "follows"]);
+  await inLanguage("en", async () => { assert.deepEqual(await said({ waiting: 2 }), ["Follows its sub-cards", "0/3 done · 2 wait for a Director", "follows"]); });
+  assert.match((await said({ done: 3 }))[0]!, /^À l'arrêt/, "all are done: the next step is its handler's");
+  assert.match((await said({ parent: 9 }))[0]!, /^À l'arrêt/, "a sub-card is not its mother");
+});
+
+test("a card that stands still says that its last run ended without the deposit it owes (UX 57)", async () => {
+  const idle = (more: object = {}) => detail("idle", { handler: { runs: 2 }, activity: { word: "idle", since: "2026-11-14T11:00:00Z", progress: "", failure: "", cost_usd: 1, jobs: [], waits_for: "handler", waits_on: [on("deposit", { label: "Avant / Après" })] }, ...more } as never);
+  const sub = async (d: CardDetail) => (await mount(RailSummary, { detail: d, links: {}, clock: () => NOW })).find("[data-test=rail-sub]")!.textContent;
+  assert.equal(await sub(idle()), "Son dernier run a fini sans déposer « Avant / Après »");
+  await inLanguage("en", async () => { assert.equal(await sub(idle()), "Its last run ended without depositing “Avant / Après”"); });
+  assert.equal(await sub(idle({ handler: { runs: 0 } })), "Son handler doit déposer « Avant / Après »", "no run yet: only what it owes");
 });

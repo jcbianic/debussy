@@ -1,7 +1,7 @@
 // Without Vue or Nuxt.
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { usd, type Tongue } from "../../../../app/utils/format.ts";
-import { tileTheirs } from "../../../../app/utils/tile.ts";
+import { tileAct, tileTheirs } from "../../../../app/utils/tile.ts";
 import { type CardDetail, type CardCost, type CardLinkState, type CardStage, type CardGroup, type CardShelf, cardAnswerAwaited, cardVerdictPieces } from "./cards.ts";
 
 const COST_PARTS: Record<CardCost["parts"][number]["part"], MessageKey> = { handler: tk("card.cost.part.handler"), delegation: tk("card.cost.part.delegation"), direct: tk("card.cost.part.direct"), "sub-cards": tk("card.cost.part.subCards") };
@@ -53,4 +53,26 @@ export function cardRailCost(c: CardCost, tongue: Tongue): { parts: { part: Card
   const parts = (Object.keys(labels) as (keyof typeof labels)[]).map((p) => ({ part: p, label: tongue.label(labels[p]), cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
   const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f, tongue)} ${pct(f.cost_usd)} %`).join(" · ");
   return { parts, models };
+}
+
+/** What sets a card that stands still going again, as its board says it (`tileActivity`): relaunch its handler, or start its first; nothing when a card is
+ *  archived, or when its handler rests while its sub-cards go on (UX 47, 57). */
+export function cardRestart(d: Pick<CardDetail, "card" | "activity" | "split">): "relaunch" | "start" | "" {
+  if (d.card.archived_at || cardFollows(d)) return "";
+  const act = tileAct(d.activity.word);
+  return act === "relaunch" || act === "start" ? act : "";
+}
+
+/** The split a card follows: its own, still open, while its handler rests. */
+export const cardFollows = (d: Pick<CardDetail, "card" | "activity" | "split">): NonNullable<CardDetail["split"]> | null =>
+  (d.split && d.activity.word === "idle" && d.split.parent === d.card.id && d.split.done < d.split.total ? d.split : null);
+
+export const cardSplitText = (s: Pick<NonNullable<CardDetail["split"]>, "done" | "total" | "waiting">, { t }: Tongue): string =>
+  [t("card.split.count", { done: s.done, total: s.total }), ...(s.waiting ? [t("card.split.waiting", { n: s.waiting }, s.waiting)] : [])].join(" · ");
+
+/** Why a card stands still: its handler's last run ended without the deposit it owes. Said only of a handler that ran. */
+export function cardStalled(d: Pick<CardDetail, "activity" | "handler">, { t }: Tongue): string {
+  const a = d.activity;
+  if (a.word !== "idle" || a.waits_for !== "handler" || !d.handler?.runs || !a.waits_on.length || a.waits_on.some((w) => w.verb !== "deposit")) return "";
+  return t("card.rail.stalled", { labels: a.waits_on.map((w) => t("card.rail.quoted", { label: w.label })).join(", ") });
 }

@@ -8,6 +8,6 @@ export function useCardTrail(card: () => string, server: boolean = import.meta.s
   if (server && card()) useRead(`card-${card()}`, () => api.detail(card()), { fresh: true });
   return computed(() => {
     const read = card() ? useNuxtData<CardDetail>(`card-${card()}`).data.value : undefined;
-    return read ? { path: route.path, crumbs: cardTrail(read.card, read.board_name, tongue.value) } : null;
+    return read ? { path: route.path, crumbs: cardTrail(read.card, read.board_name, tongue.value, cardMother(read)) } : null;
   });
 }

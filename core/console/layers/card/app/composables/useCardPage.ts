@@ -46,11 +46,10 @@ export function useCardPage(id: Ref<string>) {
   let readCard = "";
   watch([id, () => data.value?.card.id], () => { if (import.meta.client && data.value && String(data.value.card.id) === id.value && readCard !== id.value) { readCard = id.value; card.catchUp(); } }, { immediate: true });
   const pausing = useCardPause(id, card.refresh);
-  const relieving = useCardRelief(id, card.refresh);
   const theming = useCardTheme(id, card.refresh, () => data.value?.card.board ?? "");
   const motherPage = () => {
-    const split = data.value?.split;
-    return split && split.parent !== data.value!.card.id ? () => void navigateTo(cardPath({ id: split.parent })) : undefined;
+    const mother = data.value ? cardMother(data.value) : null;
+    return mother ? () => void navigateTo(cardPath(mother)) : undefined;
   };
   const togglePause = () => (data.value?.activity.paused_since ? pausing.resume() : pausing.pause());
   // The card's commands (ADR 0031; the pages' meta declares them); the Diff tab's are its region's (useCardDiff).
@@ -118,11 +117,11 @@ export function useCardPage(id: Ref<string>) {
   };
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
-  useCrumbs(() => (data.value ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups, tongue.value) : undefined));
+  useCrumbs(() => (data.value ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups, tongue.value, cardMother(data.value)) : undefined));
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);
     if (done) box.value = "";
     return done;
   };
-  return { ...card, band, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, tidy, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, band, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, tidy, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
 }
