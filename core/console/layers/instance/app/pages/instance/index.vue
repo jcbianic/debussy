@@ -2,7 +2,10 @@
 import type { AttentionAct } from "../../utils/instance";
 import type { JournalAttachment, JournalFilter, JournalLine } from "~/utils/journal";
 
-definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance") }] });
+definePageMeta({
+  crumbs: [{ label: tk("shell.crumbs.instance") }],
+  reads: () => { const read = instanceReads(); return [read.upkeep(), read.setup(), read.shortcuts(), read.persona(), read.draft(), read.repository(), read.logins(), read.artifacts()]; },
+});
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
 const evolution = useEvolutionDialog(() => "instance");

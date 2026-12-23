@@ -2,10 +2,10 @@ export function useSessionConversation(id: MaybeRefOrGetter<string>, o: { first?
   const api = useSessionsApi();
   const tongue = useTongue();
   const key = computed(() => toValue(id));
-  const detail = usePolledRead(() => `session-${key.value}`, () => (key.value ? api.detail(key.value) : Promise.resolve(null)), { watch: [key], when: () => !!key.value });
+  const detail = usePolledRead(...readOf(() => sessionReads(api).detail(key.value)), { when: () => !!key.value });
   const { data, refresh, error } = detail;
   const live = computed(() => !!data.value && isOngoing(data.value.session.status));
-  const traced = usePolledRead(() => `session-trace-${key.value}`, () => (key.value ? api.trace(key.value) : Promise.resolve(null)), { watch: [key], when: () => !!key.value && live.value, outside: true });   // a run's stream: nothing says it moved
+  const traced = usePolledRead(...readOf(() => sessionReads(api).trace(key.value)), { when: () => !!key.value && live.value, outside: true });   // a run's stream: nothing says it moved
   const trace = computed(() => traced.data.value ?? null);
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more, and when the first read finds runs already over (under load,
   // one may end between two reads: nothing is live then for the trace to follow).

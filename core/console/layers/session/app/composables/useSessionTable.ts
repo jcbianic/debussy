@@ -7,7 +7,7 @@ export function useSessionTable() {
   const route = useRoute();
   const router = useRouter();
   const state = computed(() => parseTableState(route.query));
-  const { ready, data: listing, error } = usePolledRead("session-table", () => api.list(toListQuery(state.value)), { watch: [state] });
+  const { ready, data: listing, error } = usePolledRead(...readOf(() => sessionReads(api).table(state.value)));
 
   const open = ref(new Set<string>());
   const subs = ref<Record<string, SessionView[]>>({});

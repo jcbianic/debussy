@@ -89,7 +89,6 @@ const { awaiting, stats, conversations } = browserReads(() => ({
   stats: useCardStats(onHome),
   conversations: useInstanceConversations(onHome),   // the Home's threads: the instance's conversations, one call; read on every page since the rail and the tab's title count those at the Director's hand (a read of the ledger alone, on `/changes`); the server reads it on the Home alone
 }), onHome());
-if (import.meta.server && onHome()) useInstanceSetup();   // the page's own read, begun with the shell's: the server draws a page once its layout has read
 const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value : homeHandOff(awaitingOff.value, conversations.conversations.value, now.value)));
 const { boards, ready: boardsRead } = useBoardList();
 provideEvolution(boards);

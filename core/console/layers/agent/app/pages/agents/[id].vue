@@ -6,7 +6,14 @@ const { usd } = useFormat();
 
 const { copy } = useNotify();
 const owners = useOwners();
-definePageMeta({ crumbs: [{ label: tk("agent.agents"), to: organisationPath() }, { param: "id" }], commands: AGENT_COMMANDS });
+definePageMeta({
+  crumbs: [{ label: tk("agent.agents"), to: organisationPath() }, { param: "id" }],
+  commands: AGENT_COMMANDS,
+  reads: ({ params, query }) => {
+    const id = String(params.id), read = agentReads(), version = agentVersion(query);
+    return [read.agent(id), ...(version || agentTab(query) === "assignments" ? [read.missions(id, pageParams(query), version ?? undefined)] : [])];
+  },
+});
 const tongue = useTongue();
 const windows = computed(() => costWindows(tongue.value));
 const route = useRoute();

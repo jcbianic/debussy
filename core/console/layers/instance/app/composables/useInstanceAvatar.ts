@@ -1,6 +1,6 @@
 export function useInstanceAvatar() {
   const api = useInstanceApi();
-  const asyncData = useRead("director-persona", () => api.persona());
+  const asyncData = useRead(...readOf(instanceReads(api).persona()));
   const { data: persona } = asyncData;
   const stamp = ref(0);
   const sending = useAct();

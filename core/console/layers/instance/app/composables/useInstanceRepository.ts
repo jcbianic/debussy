@@ -2,7 +2,7 @@
 import type { InstanceAligned } from "../utils/instance";
 export function useInstanceRepository() {
   const api = useInstanceApi();
-  const { data: repository, refresh } = useRead("instance-repository", () => api.repository().catch(() => null), { default: () => null });
+  const { data: repository, refresh } = useRead(...readOf(instanceReads(api).repository()), { default: () => null });
   usePolling(refresh, { key: "instance-repository", ms: 60_000, outside: true });
 
   const act = useAct();

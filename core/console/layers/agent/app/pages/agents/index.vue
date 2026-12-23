@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { agentRoster, nextRosterSort, rosterCounts, rosterQuery, rosterState, type RosterState } from "../../utils/roster";
 
-definePageMeta({ crumbs: [{ label: tk("agent.agents") }] });
+definePageMeta({ crumbs: [{ label: tk("agent.agents") }], reads: () => [agentReads().list()] });
 const { t } = useI18n();
 const tongue = useTongue();
 useHead({ title: () => t("agent.agents") });

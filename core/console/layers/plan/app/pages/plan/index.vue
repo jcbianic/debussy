@@ -1,5 +1,9 @@
 <script setup lang="ts">
-definePageMeta({ crumbs: [{ label: tk("plan.title") }], commands: PLAN_COMMANDS });
+definePageMeta({
+  crumbs: [{ label: tk("plan.title") }],
+  commands: PLAN_COMMANDS,
+  reads: ({ query }) => { const cut = planCut(query), read = planReads(); return [read.at(planTriageCut(cut)), read.at(cut), read.team()]; },
+});
 const { t } = useI18n();
 const tongue = useTongue();
 const route = useRoute();

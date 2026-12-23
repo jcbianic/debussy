@@ -6,7 +6,7 @@ import { instanceRefusal } from "../utils/instance";
 
 export function useInstanceDraft(instance: () => string) {
   const api = useInstanceApi();
-  const asyncData = useRead("instance-draft", () => api.draft());
+  const asyncData = useRead(...readOf(instanceReads(api).draft()));
   const { data: draft } = asyncData;
   const read = async () => { draft.value = keepSame(draft.value, await api.draft()); };
   usePolling(read, { key: "instance-draft", ms: SHELL_MS });

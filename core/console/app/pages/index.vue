@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { HomeThread, ThreadAct } from "~/utils/home";
 
-definePageMeta({ crumbs: [{ label: tk("shell.home.title") }] });
+definePageMeta({ crumbs: [{ label: tk("shell.home.title") }], reads: () => [instanceReads().setup()] });   // the shell holds the rest of what it draws (useHome)
 const { t } = useI18n();
 useHead({ title: () => t("shell.home.title") });
 const home = useHome();

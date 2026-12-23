@@ -3,7 +3,7 @@ import { setupProduct } from "../utils/setup";
 export function useInstanceSetup() {
   const api = useInstanceApi();
   const { t } = useI18n();
-  const asyncData = useRead("instance-setup", () => api.setup().catch((e) => { if (isNotFound(e)) return null; throw e; }), { default: () => null });
+  const asyncData = useRead(...readOf(instanceReads(api).setup()), { default: () => null });
   const { data: setup, refresh, error } = asyncData;
   const composing = ref(false);
   const draft = ref("");

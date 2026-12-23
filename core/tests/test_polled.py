@@ -65,6 +65,7 @@ TOUCHING = {
 MARKED = {
     "/boards": "the boards' folder (`unloaded`, its entries stamped), its teams' agents and their names: `agents/` (its entries), `cast.toml` and the personas (`Personas.stamp`), stamped; `library.toml`, `debussy.toml` (root files, stamped)",
     "/instance/upkeep": "the root's files (`debussy.toml`, `library.toml`, `cast.toml`, `mcp.toml`), `agents/`, the personas, the restart's and the update's files, the pause, the draft's worktree (its refs and its base's), all stamped; not stamped, read again within 30 s (2 s before): what the gateway's loops keep in memory (the last update check, the repository's watch), the library's copies under <runtime> the personas and avatars are compared to (moved by their update), the draft's files written and not yet committed (a gesture under way)",
+    "/agents/{}": "the agent's file, the boards' that give it a post, its name and its persona (`agents/`, its entries), stamped; not stamped, read again each time its page is entered (nothing polls it): the skills the instance keeps, and whether each harness can launch",
     "/instance/draft": "the draft's two files under <runtime> and its gestures, a git log of its worktree only once the mark moved (its HEAD, its branch's ref and the remote's default branch, `pending`'s base, stamped by the module Git)",
 }
 
@@ -271,8 +272,10 @@ def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_n
         "x", BOARD.format(name="Deux"), Caller(kind="session", ref="s")
     )  # a gesture makes the draft's worktree: a read does not
     d = r.world.debussy_for(r.settings)
+    write_agent(r.root / "agents", "x")  # an agent, so that its page can be
     r.world.boards.lot("x", SetLot(name="1.0"))
-    marked = [*MARKED, "/boards/x/lots/1.0/conversations"]  # a lot's conversations name the post's agent from the same files
+    lot = "/boards/x/lots/1.0/conversations"  # a lot's conversations name the post's agent from the same files
+    marked = [*(url.format("x") for url in MARKED), lot]
     with TestClient(create_app(d, sweep_every=0, update_every=0, watch_every=0)) as client:
         assert all(client.get(url).status_code == 200 for url in marked)
         settled = d.mark(True)
@@ -281,7 +284,8 @@ def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_n
         moves = {
             "debussy.toml": lambda: (r.root / "debussy.toml").write_text((r.root / "debussy.toml").read_text() + "# x\n"),
             "a file of the boards' folder": lambda: (r.root / "boards" / "brouillon.toml").write_text(""),
-            "an agent's file": lambda: (r.root / "agents").mkdir() or (r.root / "agents" / "ravel.toml").write_text('title = "Ravel"\n'),
+            "an agent's file": lambda: (r.root / "agents" / "ravel.toml").write_text('title = "Ravel"\n'),
+            "what an agent's file says": lambda: (r.root / "agents" / "x.toml").write_text('title = "Xenakis"\n'),
             "a persona added": lambda: (
                 (r.root / "personas").mkdir() or (r.root / "personas" / "farrenc.toml").write_text('name = "Farrenc"\n')
             ),

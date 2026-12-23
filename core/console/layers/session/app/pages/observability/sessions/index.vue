@@ -5,6 +5,7 @@ definePageMeta({
   crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("session.title") }],
   commands: SESSIONS_COMMANDS,
   observability: { label: tk("session.title"), order: 0, command: "go.sessions", keys: ["g s"] },
+  reads: ({ query }) => [sessionReads().table(parseTableState(query))],
 });
 const { t } = useI18n();
 useHead({ title: () => t("shell.titleIn", { page: t("session.title"), section: t("shell.observability.label") }) });

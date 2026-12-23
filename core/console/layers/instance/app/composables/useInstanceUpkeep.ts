@@ -2,7 +2,7 @@ import { instanceRefusal, nextInstanceTransition } from "../utils/instance";
 
 export function useInstanceUpkeep() {
   const api = useInstanceApi();
-  const asyncData = useRead("instance-upkeep", () => api.upkeep());
+  const asyncData = useRead(...readOf(instanceReads(api).upkeep()));
   const { data: upkeep, error } = asyncData;
   const transition = useInstanceTransition();
   async function poll() {

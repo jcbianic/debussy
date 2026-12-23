@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { SESSION_COMMANDS, type SessionTab } from "../../../utils/sessions";
 
-definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("session.title"), to: "/observability/sessions" }, { param: "key" }], commands: SESSION_COMMANDS });
+definePageMeta({
+  crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("session.title"), to: "/observability/sessions" }, { param: "key" }],
+  commands: SESSION_COMMANDS,
+  reads: ({ params }) => { const id = String(params.key), read = sessionReads(); return [read.detail(id), read.trace(id), read.tree(id), limitsRead()]; },
+});
 const { t } = useI18n();
 const tongue = useTongue();
 const route = useRoute();
