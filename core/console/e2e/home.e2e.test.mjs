@@ -10,7 +10,11 @@ const WIDTHS = [[2560, 1000], [1920, 1000], [1280, 900], [1024, 900], [390, 844]
 const PANELS = ["[data-test=home-band]", "[data-test=home-threads]", "[data-test=home-boards]", ".home-group"];
 
 let instance, browser, context, page, made;
-const stopAll = async () => { await browser?.close(); await instance?.stop(); };
+const stopAll = async () => {
+  await context?.unrouteAll({ behavior: "ignoreErrors" });   // a read still in one of the case's routes would fail the file once its tests are over
+  await browser?.close();
+  await instance?.stop();
+};
 onKilled(stopAll);
 before(async () => {
   instance = await throwaway({ core: process.env.E2E_CORE || undefined });   // the first `debussy start` builds the console
@@ -424,7 +428,7 @@ async function longExchange(context, replied) {
     if (route.request().method() !== "GET") return route.fallback();
     const messages = Array.from({ length: 40 }, (_, i) => message(i + 1, `Échange numéro ${i + 1}, assez long pour tenir sur sa propre ligne.`));
     if (replied.length) messages.push(message(41, "La toute dernière arrivée"));
-    await route.fulfill({ json: { session: { id: "s-a", name: "s-a", title: "Premier fil", status: "done", owner: "", archived: false }, runs: [{ id: "r1", n: 1, status: "done", started_at: at, ended_at: at, result: "ok", cost_usd: 0 }], messages } });
+    await route.fulfill({ json: { session: { id: "s-a", name: "s-a", title: "Premier fil", status: "done", owner: "", archived: false }, runs: [{ id: "r1", n: 1, status: "done", started_at: at, ended_at: at, result: "ok", cost_usd: 0, models: [] }], messages } });
   });
 }
 
