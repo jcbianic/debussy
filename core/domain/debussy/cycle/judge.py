@@ -35,6 +35,7 @@ from debussy.cycle.model import (
     Waiting,
     Wanted,
     brief,
+    by_id,
     green,
     holds,
     lacking,
@@ -199,7 +200,21 @@ class Cycle:
     @cached_property
     def _states(self) -> dict[str, State]:
         """The states by their id: asked several times of every card a board shows."""
-        return {s.id: s for s in self.states}
+        return by_id(self.states)
+
+    @cached_property
+    def _types(self) -> dict[str, CardType]:
+        return by_id(self.types)
+
+    @cached_property
+    def _demanding(self) -> dict[str, tuple[State, ...]]:
+        """By decision, the states whose entry asks both that decision and what the Director demanded."""
+        found: dict[str, list[State]] = {}
+        for s in self.states:
+            if any(isinstance(c, Demanded) for c in s.when):
+                for x in dict.fromkeys(c.decision for c in s.when if isinstance(c, Decided)):
+                    found.setdefault(x, []).append(s)
+        return {x: tuple(asking) for x, asking in found.items()}
 
     def state(self, id: str) -> State | None:
         return self._states.get(id)
@@ -208,7 +223,7 @@ class Cycle:
         """A card type by its id; "" is the first, the default (None when the board declares none)."""
         if not id:
             return self.types[0] if self.types else None
-        return next((t for t in self.types if t.id == id), None)
+        return self._types.get(id)
 
     def type_of(self, f: Facts) -> CardType:
         """A card's type: its own, or `OFF` when the board no longer declares it (the card moves by the board alone)."""
@@ -422,6 +437,8 @@ class Cycle:
 
     def blocked(self, f: Facts) -> bool:
         """Whether the gate of the next state of its path is held by its blockers alone, none of them lost: the card waits (card 641)."""
+        if not f.blockers:
+            return False
         t = self.type_of(f)
         path = [s.id for s in self.states if self.on_path(t, s.id)]
         if f.state not in path[:-1]:
@@ -438,6 +455,8 @@ class Cycle:
     def waits(self, f: Facts) -> tuple[Blocker, ...]:
         """The cards that block it and are short of what a state ahead on its path asks of them: what a screen says it waits for (card
         641). Every later state counts, not only those one step away."""
+        if not f.blockers:
+            return ()
         asked = self._blocking(f)
         return tuple(b for b in f.blockers if asked.difference(b.reached))
 
@@ -638,15 +657,14 @@ class Cycle:
             for p in pieces(t, x, f)
             if p not in f.deposits or f.feedback.get(p) or (f.deposits[p] < f.interactive_at and not _asks_answers(t, p))
         ]
-        for s in self.states:
+        for s in self._demanding.get(x.id, ()):
             if s.id == f.state or not self.on_path(t, s.id) or self._whence(t, f.state, s):
                 continue
-            if any(isinstance(c, Decided) and c.decision == x.id for c in s.when) and any(isinstance(c, Demanded) for c in s.when):
-                found += [
-                    Owed(a.label if (a := t.artifact(p)) is not None else p, False, "", x.label, 0, p)
-                    for p in lacking(t, f, s.id)
-                    if all(o.type != p for o in found)
-                ]
+            found += [
+                Owed(a.label if (a := t.artifact(p)) is not None else p, False, "", x.label, 0, p)
+                for p in lacking(t, f, s.id)
+                if all(o.type != p for o in found)
+            ]
         return found
 
     def _suspended(self, t: CardType, f: Facts) -> tuple[Reason, ...]:
@@ -867,9 +885,9 @@ class Cycle:
         handler (due: a piece is absent or older than the answers: the answer opens nothing, the pieces are deposited again).
         None while an interactive deposit waits for its answer (`Facts.unresolved`)."""
         t = self.type_of(f)
-        if self._suspended(t, f):
+        if not (asked := self._asked(t, f)) or self._suspended(t, f):
             return []
-        return [(x, not self._due(t, x, f)) for x in self._asked(t, f)]
+        return [(x, not self._due(t, x, f)) for x in asked]
 
     def _asked(self, t: CardType, f: Facts) -> list[Decision]:
         """The decisions of its type asked by a condition of a state the card may come to (by `from`) and none taken since the last
@@ -1023,15 +1041,13 @@ class Cycle:
         """The lines of the card's journal that wait for an answer: those of a kind that another kind of its type answers,
         until a line of such a kind names them. In the journal's order. The core knows only this form, never what a line asks."""
         t = self.type_of(f)
+        asking = [(x, k) for x in f.lines if (k := t.kind(x.kind)) is not None and t.answering(k.id)]
+        if not asking:
+            return ()
         done = t.answered(f)
-        found: list[Waiting] = []
-        for x in f.lines:
-            k = t.kind(x.kind)
-            if k is not None and (x.id, k.id) not in done and (answering := t.answering(k.id)):
-                found.append(Waiting(x, k, answering))
-        return tuple(found)
+        return tuple(Waiting(x, k, t.answering(k.id)) for x, k in asking if (x.id, k.id) not in done)
 
-    @property
+    @cached_property
     def weighed(self) -> tuple[str, ...]:
         """The kinds of line of its types that take part in an answer, whether they answer or are answered, sorted: what a card's
         journal is read for, besides the core's own kinds, to know what waits."""

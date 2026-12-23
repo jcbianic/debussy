@@ -7,7 +7,7 @@ needs on what was read."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass
 from functools import cached_property
 from typing import Literal
 
@@ -143,7 +143,7 @@ class CycleRules:
         """The decisions asked and not receivable, each with why (`judge.Cycle.held`)."""
         t = self._cycle.type_of(facts)
         return [
-            HeldView(**DecisionView.of(x, d.pieces(t, x, facts)).model_dump(), reasons=[ReasonView(**asdict(r)) for r in why])
+            HeldView(**dict(DecisionView.of(x, d.pieces(t, x, facts))), reasons=[ReasonView(**vars(r)) for r in why])
             for x, why in self._cycle.held(facts)
         ]
 
@@ -206,19 +206,15 @@ class CycleRules:
             now=now,
             told=told,
         )
-        if doing.word == "idle" and self._cycle.blocked(facts):
-            doing = replace(doing, word="blocked")
-        who, what, since = self._waits(doing.word, facts, awaited, asked, opened, session, works)
-        doing = replace(doing, waits_for=who, waits_on=what, waits_at=since)
-        watch = self._watch
-        return (
-            replace(
-                doing,
-                stalled=not facts._children_at_work
-                and watch._stalls(doing.word, doing.since, spoke, now, works.active + works.sub_waiting + len(works.waits)),
-            )
-            if watch
-            else doing
+        word = "blocked" if doing.word == "idle" and self._cycle.blocked(facts) else doing.word
+        who, what, since = self._waits(word, facts, awaited, asked, opened, session, works)
+        stalled = (
+            self._watch is not None
+            and not facts._children_at_work
+            and self._watch._stalls(word, doing.since, spoke, now, works.active + works.sub_waiting + len(works.waits))
+        )
+        return d.Doing(
+            word, doing.since, late=doing.late, late_by=doing.late_by, stalled=stalled, waits_for=who, waits_on=what, waits_at=since
         )
 
     def _waits(
@@ -300,7 +296,7 @@ class CycleRules:
         required one before the card enters its step, an optional one never served would else show for ever. A type demanded for
         several steps is required if any demand makes it so."""
         found: dict[str, Literal["required", "optional"]] = {}
-        if not (wanted := self._cycle.demands(facts)):
+        if not (facts.demands or facts.wishes) or not (wanted := self._cycle.demands(facts)):
             return found  # most cards: the path ahead of them is not worked out
         ahead = {s.id for s in self._cycle.ask_steps(facts)}
         for w in wanted:
