@@ -3,11 +3,10 @@ card of the session that asks and no other, told to no one. Through the interfac
 
 import dataclasses
 import json
-import subprocess
 
 import pytest
 
-from conftest import tree_of
+from conftest import built, git, tree_of
 from debussy.card import TRACKABLE, Change, Measure, NewCard
 from debussy.card import journal as j
 from debussy.card import measure as ms
@@ -29,19 +28,12 @@ handler = "card-handler"
 id = "build"
 """
 
-IDENT = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
 
-
-@pytest.fixture
-def repo(tmp_path):
+def working(at):
     """A clone whose `origin/HEAD` is `main`, holding a source file, a test, a doc and a lockfile; the card's work not yet committed."""
-    origin, clone = tmp_path / "origin", tmp_path / "clone"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
-    subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True, capture_output=True)
-
-    def g(*args):
-        subprocess.run(["git", "-C", str(clone), *IDENT, *args], check=True, capture_output=True)
-
+    origin, clone = at / "origin", at / "clone"
+    git(at, "init", "-q", "-b", "main", str(origin))
+    git(at, "clone", "-q", str(origin), str(clone))
     for path, text in {
         "src/a.py": "1\n2\n3\n",
         "tests/test_a.py": "1\n2\n",
@@ -52,14 +44,18 @@ def repo(tmp_path):
     }.items():
         (clone / path).parent.mkdir(parents=True, exist_ok=True)
         (clone / path).write_text(text)
-    g("add", "-A")
-    g("commit", "-q", "-m", "base")
-    g("update-ref", "refs/remotes/origin/main", "HEAD")
-    g("remote", "set-head", "origin", "main")
+    git(clone, "add", "-A")
+    git(clone, "commit", "-q", "-m", "base")
+    git(clone, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(clone, "remote", "set-head", "origin", "main")
     (clone / "src" / "a.py").write_text("1\n2\n3\n4\n5\n6\n")
     (clone / "tests" / "test_a.py").write_text("1\n")
     (clone / "README.md").write_text("changed\n")  # a doc: not measured
-    return clone
+
+
+@pytest.fixture
+def repo(tmp_path):
+    return built(tmp_path, working) / "clone"
 
 
 @pytest.fixture
@@ -107,7 +103,7 @@ def test_a_file_has_the_kind_of_its_path_for_every_language_and_the_rest_is_not_
     ):
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         (repo / path).write_text("1\n")
-    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    git(repo, "add", "-A")
     two.cards.write("1", Measure(tree_of(repo)))
     kinds = {t.path: t.kind for t in j.measurement(lines_of(two, 1)[0]).files}
     assert kinds == {
@@ -130,7 +126,7 @@ def test_the_same_tree_measured_twice_gives_the_same_figures(two, repo):
 
 
 def test_a_committed_tree_says_so(two, repo):
-    subprocess.run(["git", "-C", str(repo), *IDENT, "commit", "-q", "-am", "work"], check=True, capture_output=True)
+    git(repo, "commit", "-q", "-am", "work")
     assert two.cards.write("1", Measure(tree_of(repo))).text.endswith("(commité)")
 
 
@@ -167,10 +163,6 @@ def write(repo, **files):
         path = repo / name.replace("__", "/").replace("_dot_", ".")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("x\n" * n)
-
-
-def git(repo, *args):
-    subprocess.run(["git", "-C", str(repo), *IDENT, *args], check=True, capture_output=True)
 
 
 def test_the_concentration_of_a_kind_is_its_p95_at_the_nearest_rank_and_the_share_of_its_top_5_percent(two, repo):
@@ -385,7 +377,7 @@ def test_a_state_that_asks_tested_refuses_a_card_without_a_clean_measure_then_ta
     world.cards.write("1", Measure(tree_of(repo)), handler)  # the tree is dirty: the measure proves nothing
     with pytest.raises(DomainError):
         world.cards.set("1", Change.to_state("validation"), handler)
-    subprocess.run(["git", "-C", str(repo), *IDENT, "commit", "-qam", "work"], check=True)
+    git(repo, "commit", "-qam", "work")
     world.cards.write("1", Measure(tree_of(repo)), handler)
     assert world.cards.set("1", Change.to_state("validation"), handler).state == "validation"
 

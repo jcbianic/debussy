@@ -1,12 +1,12 @@
 """`Cards.clone` (card 254): the tree of a board's clone, through the interface, on real clones of a board's repositories."""
 
-import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from conftest import git
 from debussy.card import Branch, Change, NewCard, Pulled
 from debussy.git import Pull
 from debussy.kernel.caller import DIRECTOR, Caller, director
@@ -51,18 +51,13 @@ APP_API = (
 )
 
 
-def git(where, *args, date=""):
-    env = {**os.environ, **({"GIT_COMMITTER_DATE": date} if date else {})}
-    subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, env=env)
-
-
 def branches(repo, names):
-    """A branch of one commit each from the clone's head, the later names the newer commits."""
-    home = subprocess.run(["git", "-C", str(repo), "branch", "--show-current"], check=True, capture_output=True, text=True).stdout.strip()
-    for i, name in enumerate(names):
-        git(repo, "checkout", "-q", "--no-track", "-b", name, "origin/HEAD")
-        git(repo, "commit", "-q", "--allow-empty", "-m", name, date=f"2030-01-{i + 1:02d}T00:00:00Z")
-    git(repo, "checkout", "-q", home)
+    """A branch of one empty commit each from the clone's `origin/HEAD`, the later names the newer commits; the tree stays where it is."""
+    said = "".join(
+        f"commit refs/heads/{name}\ncommitter t <t@t> {1893456000 + i * 86400} +0000\ndata <<.\n{name}\n.\nfrom refs/remotes/origin/HEAD^0\n"
+        for i, name in enumerate(names)
+    )
+    subprocess.run(["git", "-C", str(repo), "fast-import", "--quiet"], input=said, check=True, capture_output=True, text=True)
 
 
 @pytest.fixture
@@ -509,7 +504,7 @@ def test_a_conflict_in_the_root_alerts(two):
     (app / "f.txt").write_text("b\n")
     git(app, "add", "f.txt")
     git(app, "commit", "-q", "-m", "b")
-    subprocess.run(["git", "-C", str(app), "checkout", "-q", "-"], check=True, capture_output=True)
+    git(app, "checkout", "-q", "-")
     subprocess.run(["git", "-C", str(app), "-c", "user.name=t", "-c", "user.email=t@t", "merge", "other"], capture_output=True)
     assert two.cards.clone("act").alert is True
 
@@ -676,13 +671,12 @@ def spent_worktree(two, sites, app, tag="t1", delivered=True):
 
 
 def listed(app):
-    out = subprocess.run(["git", "-C", str(app), "worktree", "list", "--porcelain"], check=True, capture_output=True, text=True).stdout
+    out = git(app, "worktree", "list", "--porcelain")
     return [Path(line.removeprefix("worktree ")).resolve() for line in out.splitlines() if line.startswith("worktree ")]
 
 
 def local_branches(app):
-    out = subprocess.run(["git", "-C", str(app), "branch", "--format=%(refname:short)"], check=True, capture_output=True, text=True).stdout
-    return out.split()
+    return git(app, "branch", "--format=%(refname:short)").split()
 
 
 def kept_by_branch(done):
@@ -720,7 +714,7 @@ def test_tidy_keeps_a_worktree_in_a_rebase_or_a_merge(sites, two):
     _, b, wb = spent_worktree(two, sites, app)
 
     def admin(w):
-        out = subprocess.run(["git", "-C", str(w), "rev-parse", "--absolute-git-dir"], check=True, capture_output=True, text=True).stdout
+        out = git(w, "rev-parse", "--absolute-git-dir")
         return Path(out.strip())
 
     (admin(wa) / "rebase-merge").mkdir()

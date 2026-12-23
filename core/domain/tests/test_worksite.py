@@ -9,15 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import git
+from conftest import built, git, landed
 from debussy.git import Pull, Ref
 from debussy.kernel.errors import refused
 from debussy.worksite import Worksites
 
 
-def a_clone(path: Path, branch: str = "", changed: str = "a.py") -> Path:
+def cloned(path: Path, branch: str = "", changed: str = "a.py") -> None:
     """A repository at `path` whose `origin/HEAD` is its first commit, and on `branch` (none: no branch) a commit that rewrites `changed`."""
-    path.mkdir(parents=True)
     git(path, "init", "-q", "-b", "main")
     (path / changed).write_text("one\ntwo\n")
     git(path, "add", "."), git(path, "commit", "-qm", "base")
@@ -27,7 +26,10 @@ def a_clone(path: Path, branch: str = "", changed: str = "a.py") -> Path:
         git(path, "checkout", "-q", "-b", branch)
         (path / changed).write_text("one\ndeux\n")
         git(path, "commit", "-qam", "work")
-    return path
+
+
+def a_clone(path: Path, branch: str = "", changed: str = "a.py") -> Path:
+    return built(path, cloned, branch, changed)
 
 
 def test_an_owner_has_its_folder_and_an_empty_work_folder_per_repository(tmp_path):
@@ -128,17 +130,6 @@ def test_an_owner_s_folder_goes_with_all_it_holds_and_another_s_stays(tmp_path):
 # The copy of the seat (ADR 0105 D6): a key at an atelier is read on a whole copy the seat keeps of its repository, never on a clone.
 
 
-def a_remote(tmp_path: Path, name: str = "origin", branch: str = "") -> Path:
-    """A repository (`main` with `a.py`), and on `branch` (if any) a commit that rewrites `a.py`: what a copy is made of."""
-    origin = a_clone(tmp_path / name)
-    if branch:
-        git(origin, "checkout", "-q", "-b", branch)
-        (origin / "a.py").write_text("one\ndeux\n")
-        git(origin, "commit", "-qam", "work")
-        git(origin, "checkout", "-q", "main")
-    return origin
-
-
 def at_an_atelier(tmp_path: Path, remotes: dict[str, Path]) -> Worksites:
     """Worksites that read every key `at-*` at an atelier, a repository's address given by `remotes`."""
     return Worksites(
@@ -159,9 +150,14 @@ def read(sites: Worksites, key: str, name: str, clone: Path, wait: float = 60.0)
         time.sleep(0.05)
 
 
-def remote_with_work(tmp_path: Path, name: str = "origin") -> Path:
-    origin = a_remote(tmp_path, name, "work-7")
-    return origin
+def with_work(origin: Path) -> None:
+    """A repository on `main` (`a.py`), with a commit on `work-7` that rewrites `a.py`: what a copy is made of."""
+    cloned(origin, "work-7")
+    git(origin, "checkout", "-q", "main")
+
+
+def remote_with_work(tmp_path: Path) -> Path:
+    return built(tmp_path / "origin", with_work)
 
 
 def test_a_key_at_an_atelier_is_read_on_the_copy_of_its_repository_never_on_the_clone(tmp_path):
@@ -302,24 +298,23 @@ def test_a_leftover_temporary_of_a_clone_that_died_is_removed_before_the_next_on
     assert not leftover.exists()
 
 
+def pushed(at: Path) -> None:
+    """A bare remote, and `work`, a clone of it on `work-1`, pushed, so that its upstream is its own head."""
+    bare, work = at / "remote.git", at / "work"
+    git(at, "init", "-q", "--bare", "-b", "main", str(bare))
+    landed(bare, {"a.py": "one\n"}, "base")
+    git(at, "clone", "-q", str(bare), str(work))
+    git(work, "checkout", "-q", "-b", "work-1")
+    git(work, "push", "-q", "-u", "origin", "work-1")
+
+
 def a_pushed_work(sites: Worksites, tmp_path: Path, key: str, repo: str = "api") -> Path:
-    """The work folder `repo` of owner `key`: a clone of a bare remote, on `work-1` pushed, so that its upstream is its own head."""
-    bare = tmp_path / f"remote-{key}-{repo}.git"
-    bare.mkdir()
-    git(bare, "init", "-q", "--bare", "-b", "main")
-    seed = tmp_path / f"seed-{key}-{repo}"
-    seed.mkdir()
-    git(seed, "init", "-q", "-b", "main")
-    (seed / "a.py").write_text("one\n")
-    git(seed, "add", "."), git(seed, "commit", "-qm", "base"), git(seed, "push", "-q", str(bare), "main")
+    """The work folder `repo` of owner `key`: a clone whose work is pushed (`pushed`)."""
     place = sites.open(key, [repo])
     assert place is not None
     work = Path(place.works[0])
     work.rmdir()
-    git(tmp_path, "clone", "-q", str(bare), str(work))
-    git(work, "checkout", "-q", "-b", "work-1")
-    git(work, "push", "-q", "-u", "origin", "work-1")
-    return work
+    return (built(tmp_path / f"pushed-{key}-{repo}", pushed) / "work").rename(work)
 
 
 def test_a_folder_whose_work_is_all_pushed_goes(tmp_path):

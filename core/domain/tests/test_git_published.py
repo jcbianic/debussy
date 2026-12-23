@@ -1,20 +1,14 @@
 """`debussy.git.published`: the short id of the last commit of a file nothing waits of, '' while something does, None when git cannot say."""
 
-import subprocess
-
 import pytest
 
+from conftest import built, git
 from debussy.git import published
 
 
-def git(repo, *args):
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
-
-
-@pytest.fixture
-def repo(tmp_path):
+def level(at):
     """A clone level with its remote, of two files."""
-    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    origin, clone = at / "origin", at / "clone"
     origin.mkdir()
     git(origin, "init", "-q", "-b", "main")
     (origin / "agents").mkdir()
@@ -24,12 +18,16 @@ def repo(tmp_path):
     (origin / "other.txt").write_text("x\n")
     git(origin, "add", ".")
     git(origin, "commit", "-q", "-m", "other")  # a later commit of another file is not this file's
-    git(tmp_path, "clone", "-q", str(origin), str(clone))
-    return clone
+    git(at, "clone", "-q", str(origin), str(clone))
+
+
+@pytest.fixture
+def repo(tmp_path):
+    return built(tmp_path, level) / "clone"
 
 
 def test_a_file_as_the_remote_has_it_says_the_last_commit_that_touched_it(repo):
-    assert published(repo, "agents/a.toml") == git(repo, "log", "-1", "--format=%h", "--", "agents/a.toml")
+    assert published(repo, "agents/a.toml") == git(repo, "log", "-1", "--format=%h", "--", "agents/a.toml").strip()
 
 
 def test_a_file_waits_while_it_is_modified_staged_or_committed_ahead_and_another_does_not(repo):
