@@ -157,12 +157,13 @@ class Personas:
         self._images = upstream.avatars
         self._avatars = upstream.avatars.kind
         self._root = upstream.file.parent if upstream.file is not None else None
+        self._folder = str(self._root / FOLDER) if self._root is not None else ""
         self._w = upstream.gestures
         self._drafting: contextvars.ContextVar[bool] = contextvars.ContextVar(f"drafting-{id(self)}", default=False)
         self._home = upstream.home.parent
         self._names = names
         self._files = files or (lambda: _EVERY)
-        self._listed: tuple[tuple[int, int] | None, list[Path]] | None = None
+        self._listed: tuple[tuple[int, int] | None, list[str]] | None = None
 
     def of(self, ids: Iterable[str]) -> dict[str, Persona | None]:
         cast, _ = self._cast()
@@ -491,12 +492,11 @@ class Personas:
     def stamp(self) -> tuple[tuple[str, tuple[int, int] | None], ...]:
         if self._root is None:
             return ()
-        folder = self._root / FOLDER
-        seen = _stat(folder)
+        seen = _stat(self._folder)
         if self._listed is None or self._listed[0] != seen:
-            self._listed = (seen, sorted(folder.glob("*.toml")) if seen is not None else [])
-        files = self._listed[1]
-        return tuple((f.name if f.parent == folder else CAST, _stat(f)) for f in [self._root / CAST, folder, *files])
+            files = sorted(Path(self._folder).glob("*.toml")) if seen is not None else []
+            self._listed = (seen, [str(f) for f in (self._root / CAST, self._folder, *files)])
+        return tuple((f, _stat(f)) for f in self._listed[1])
 
     def _writable(self) -> Path:
         if self._root is None:
@@ -580,9 +580,9 @@ class Personas:
             raise bad("", str(e)) from None
 
 
-def _stat(path: Path) -> tuple[int, int] | None:
+def _stat(path: str) -> tuple[int, int] | None:
     try:
-        st = path.stat()
+        st = os.stat(path)
     except OSError:
         return None
     return st.st_mtime_ns, st.st_size

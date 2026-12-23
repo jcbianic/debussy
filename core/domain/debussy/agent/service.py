@@ -14,6 +14,7 @@ import contextlib
 import contextvars
 import hashlib
 import json
+import os
 import re
 import threading
 import tomllib
@@ -207,11 +208,8 @@ class Assignments:
         self._busy = threading.local()
         self._one_read: contextvars.ContextVar[list[_Personas] | None] = contextvars.ContextVar(f"named-{id(self)}", default=None)
         self._threads = {**(threads or {}), **d.OWN_THREADS}
-        self._worked: tuple[_Stamp, _Stamp, _Personas] = (
-            (),
-            (),
-            _Personas(),
-        )
+        # the files the agents' names are read from, their stamps, the cast's, and what they said (`_validated`)
+        self._worked: tuple[Sequence[str], object, object, _Personas] = ((), None, None, _Personas())
         self._w = Gestures(draft, agents.parent if agents is not None else None)
         self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
         self._members = members
@@ -1977,8 +1975,8 @@ class Assignments:
         return identity.UNNAMED if is_issued(id) and self._templates.referents.adopted(id) else id
 
     def _personas(self) -> _Personas:
-        """The instance's agents as a person reads them, worked out from their files and again only when one changed (`_stamp`, and
-        `Personas.stamp` for the cast and the personas); inside `naming`, as its first name found them."""
+        """The instance's agents as a person reads them, worked out from their files and again only when one changed (`_validated`);
+        inside `naming`, as its first name found them."""
         if self._agents is None:
             return _Personas()
         held = self._one_read.get()
@@ -1990,16 +1988,16 @@ class Assignments:
         return worked
 
     def _validated(self) -> _Personas:
-        """`_personas`, its files `stat`ed now: the cached one while none changed."""
+        """`_personas`, its files `stat`ed now, nothing opened: the cached one while `agents/`, the library's lockfile (which says where a
+        pulled agent comes from), each agent's file, the cast and the personas have not changed."""
         assert self._agents is not None
-        stamp, cast_stamp, worked = self._worked
-        if stamp and self._stamp([n for n, _ in stamp[2:]]) == stamp and self._upstream.personas.stamp() == cast_stamp:
+        paths, stamp, cast_stamp, worked = self._worked
+        if paths and [_stat(p) for p in paths] == stamp and self._upstream.personas.stamp() == cast_stamp:
             return worked
         files = self._files()
-        stamp, cast_stamp = (
-            self._stamp(files),
-            self._upstream.personas.stamp(),
-        )  # taken before the files are read: a change during the read is seen at the next call
+        paths = [str(p) for p in (self._agents, self._agents.parent / FILE, *(self._agents / f"{n}.toml" for n in files))]
+        # taken before the files are read: a change during the read is seen at the next call
+        stamp, cast_stamp = [_stat(p) for p in paths], self._upstream.personas.stamp()
         agents: dict[str, Agent] = {}
         origins = self._templates.referents.origins()
         for id in files:
@@ -2020,17 +2018,8 @@ class Assignments:
             self._upstream.personas.miscast(agents),
             {id: a.department for id, a in agents.items() if a.department},
         )
-        self._worked = (stamp, cast_stamp, worked)
+        self._worked = (paths, stamp, cast_stamp, worked)
         return worked
-
-    def _stamp(self, files: Sequence[str]) -> _Stamp:
-        """When `agents/`, the library's lockfile (which says where a pulled agent comes from) and each of these files last changed: a `stat` each, nothing opened."""
-        assert self._agents is not None
-        return (
-            (".", _stat(self._agents)),
-            (FILE, _stat(self._agents.parent / FILE)),
-            *((n, _stat(self._agents / f"{n}.toml")) for n in files),
-        )
 
     def _declared(self, birth: Birth | None) -> Agent | None:
         """The agent a birth gives, read before the lock (a file): the instance's declaration, and nothing completes it. An agent
@@ -2412,9 +2401,6 @@ def _own(a: Listed) -> str:
     return f"assignment:{a.entry.id}"
 
 
-_Stamp = tuple[tuple[str, tuple[int, int] | None], ...]
-
-
 @dataclass(frozen=True)
 class _Personas:
     """What a person reads of the instance's agents, by id: their names (`identity.shown_names`), those with a face to fetch, their role and its description."""
@@ -2430,9 +2416,9 @@ class _Personas:
     departments: dict[str, str] = field(default_factory=dict)
 
 
-def _stat(path: Path) -> tuple[int, int] | None:
+def _stat(path: str) -> tuple[int, int] | None:
     try:
-        st = path.stat()
+        st = os.stat(path)
     except OSError:
         return None
     return st.st_mtime_ns, st.st_size
