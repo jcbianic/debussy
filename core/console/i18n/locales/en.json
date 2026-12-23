@@ -513,6 +513,7 @@
         "all": "All",
         "howMany": "How many",
         "text": "Request",
+        "write": "Write your request",
         "boardText": "What you want changed on this board…",
         "instanceText": "What you want for the instance…",
         "learnHelp": "The agent rereads these assignments and proposes how it should evolve in a card. One open learning per agent.",

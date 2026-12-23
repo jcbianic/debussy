@@ -1,5 +1,5 @@
 // Not Nuxt: only what the composables ask of it, kept as near its contract as a test needs.
-import { computed, onScopeDispose, reactive, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref, type WatchSource } from "vue";
+import { computed, inject, onScopeDispose, reactive, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref, type WatchSource } from "vue";
 
 export { useI18n } from "vue-i18n";
 
@@ -73,6 +73,8 @@ export const useToast = () => ({
   add: (t: (typeof nuxt.toasts)[number]) => { t.id ??= `toast-${nuxt.toasts.length}`; nuxt.toasts.push(t); return t; },
   remove: (id: string) => { for (const t of nuxt.toasts) if (t.id === id) t.open = false; },
 });
+/* As Nuxt UI's, for what the UFormField of the stubs gives: the id its label points to. */
+export const useFormField = () => ({ id: inject<ComputedRef<string> | undefined>("form-field", undefined), ariaAttrs: ref({}) });
 export const useRoute = () => nuxt.route;
 /** Of Nuxt's app, whether the page hydrates: a test sets `nuxt.hydrating`. */
 export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating });

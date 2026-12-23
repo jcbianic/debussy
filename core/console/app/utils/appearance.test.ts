@@ -727,3 +727,8 @@ test("what floats over the page is opaque: no popover, menu or list laid over it
   assert.ok(rules.some((r) => floats(r) && r.on === ".runnav__list"));
   assert.deepEqual(rules.filter((r) => floats(r) && /background(-color)?:\s*var\(--sk-raised\)/.test(r.body)).map((r) => r.on), []);
 });
+
+test("UX 3: in the dark, the veil of a dialog is the palette's scrim, at least 60 % opaque", () => {
+  assert.match(css("components/base.css"), /html\.dark \[data-slot="overlay"\] \{ background: var\(--sk-scrim\); \}/);
+  for (const { id } of PALETTES) assert.ok(rgba(paletteModes(id).both.dark["--sk-scrim"]!)[3] >= 0.6, id);
+});

@@ -1,6 +1,6 @@
 // Components from outside the console (Nuxt, Nuxt UI), reduced to the element they draw: a presenter's test checks the presenter, not them. One
 // missing here fails the import, naming it: add it.
-import { defineComponent, h } from "vue";
+import { computed, defineComponent, h, provide, useId } from "vue";
 export { Teleport } from "vue";   // the real one too: a section's body moved into the rail's popover is what its test looks at
 export { Transition } from "vue";   // the real one: a presenter's test sees its hooks (before-enter, after-enter) as the browser runs them
 
@@ -32,7 +32,11 @@ export const UTooltip = element("UTooltip", "span", ["text", "content", "disable
 export const ClientOnly = element("ClientOnly", "div", [], () => ({ "data-client-only": "" }));   // marked, so that a test says what the server does not draw
 export const USkeleton = element("USkeleton", "div", [], () => ({ "data-skeleton": "" }));
 export const UKbd = element("UKbd", "kbd", ["value"], (p) => ({ textContent: p.value }));
-export const UFormField = element("UFormField", "div", ["label"], (p) => ({ "data-label": p.label }));
+/* Its label points to an id (`data-for`), which `useFormField` (test/nuxt.ts) gives the input that asks. */
+export const UFormField = defineComponent({
+  name: "UFormField", props: ["label"],
+  setup: (p, { slots }) => { const id = useId(); provide("form-field", computed(() => id)); return () => h("div", { "data-for": id, "data-label": p.label }, slots.default?.()); },
+});
 export const UAlert = element("UAlert", "p", ["title"], (p) => ({ role: "alert", textContent: p.title }));
 export const UPopover = defineComponent({
   name: "UPopover", props: ["open", "content", "mode"], emits: ["update:open"],

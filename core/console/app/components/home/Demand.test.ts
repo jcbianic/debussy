@@ -75,6 +75,39 @@ test("sending waits for what the choice needs, then emits submit", async () => {
   assert.deepEqual(full.emitted.submit, [[]]);
 });
 
+test("UX 3: the lists Board and Agent are named by the label that points to them, in French and in English", async () => {
+  const named = async (kind: "board" | "learn", name: string) => {
+    const m = await mount(Demand, props({ form: { kind } }));
+    const select = m.find(kind === "board" ? "[data-test=home-demand-board]" : "[data-test=home-demand-agent]") as HTMLSelectElement;
+    assert.ok(select.id);
+    assert.equal(m.find(`[data-for="${select.id}"]`)!.getAttribute("data-label"), name);
+  };
+  await named("board", "Board");
+  await named("learn", "Agent");
+  await inLanguage("en", async () => { await named("board", "Board"); await named("learn", "Agent"); });
+});
+
+test("UX 3: choosing a board or an agent asks the form to change", async () => {
+  const forms: DemandForm[] = [];
+  for (const [kind, id] of [["board", "docs"], ["learn", "ef34gh"]] as const) {
+    const m = await mount(Demand, { ...props({ form: { kind } }), "onUpdate:form": (f: DemandForm) => forms.push(f) });
+    const select = m.find("select") as HTMLSelectElement;
+    select.value = id;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  assert.deepEqual([forms[0]!.board, forms[1]!.agent], ["docs", "ef34gh"]);
+});
+
+test("UX 3: with nothing written, « Envoyer » is an outline and the text's field says what is missing, in French and in English", async () => {
+  const empty = await mount(Demand, props({ form: { text: " " } }));
+  assert.deepEqual(["variant", "color"].map((a) => empty.find("button[type=submit]")!.getAttribute(a)), ["outline", "neutral"]);
+  assert.equal(empty.find("[data-label=Demande]")!.getAttribute("help"), "Écrivez votre demande");
+  const full = await mount(Demand, props({ form: { text: "ajoute" } }));
+  assert.deepEqual(["variant", "color"].map((a) => full.find("button[type=submit]")!.getAttribute(a)), ["solid", "primary"]);
+  assert.equal(full.find("[data-label=Demande]")!.getAttribute("help"), null);
+  await inLanguage("en", async () => assert.equal((await mount(Demand, props({ form: { text: "" } }))).find("[data-label=Request]")!.getAttribute("help"), "Write your request"));
+});
+
 test("a refusal of the brick is shown in the dialog; with no choice on, the dialog says to start with the instance's steward", async () => {
   await mount(Demand, props({ error: "un seul apprentissage ouvert" }));
   assert.match(document.body.textContent!, /un seul apprentissage ouvert/);

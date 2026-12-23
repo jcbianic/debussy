@@ -513,6 +513,7 @@
         "all": "Toutes",
         "howMany": "Combien",
         "text": "Demande",
+        "write": "Écrivez votre demande",
         "boardText": "Ce que vous voulez changer sur ce board…",
         "instanceText": "Ce que vous voulez pour l'instance…",
         "learnHelp": "L'agent relit ces missions et propose son évolution dans une carte. Un seul apprentissage ouvert par agent.",
