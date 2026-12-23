@@ -13,8 +13,8 @@ const refused = ref(false);
 const tried = ref(false);
 const id = useId();
 const length = computed(() => [...props.tidy(draft.value)].length);
-// An empty text is said only once it was sent: a field just cleared to be typed over is no mistake yet.
-const why = computed(() => (props.refuse && (tried.value || props.tidy(draft.value)) ? props.refuse(draft.value) : "") || (refused.value ? props.failure : ""));
+// An empty text is said only once it was sent: a field just cleared to be typed over is no mistake yet. Nothing is judged while it goes: the name read back is its own.
+const why = computed(() => (props.refuse && !props.busy && (tried.value || props.tidy(draft.value)) ? props.refuse(draft.value) : "") || (refused.value ? props.failure : ""));
 const off = computed(() => props.busy || (!!props.refuse && (!!why.value || !props.tidy(draft.value))));
 /** What was refused no longer stands once the text is typed over, where the text is judged. */
 const typing = () => { tried.value = false; if (props.refuse) refused.value = false; };

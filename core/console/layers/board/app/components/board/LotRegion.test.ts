@@ -380,14 +380,16 @@ test("663:C1 Enter sends {to} with blanks folded; done, the new name shows, the 
   const input = await renaming(m);
   await type(input, "  Lot    neuf ");
   let notice = false;
-  const seen = new MutationObserver(() => { if (document.querySelector("[data-test=lot-unknown]")) notice = true; });
-  seen.observe(document.body, { childList: true, subtree: true });
+  let alarmed = "";
+  const seen = new MutationObserver(() => { if (document.querySelector("[data-test=lot-unknown]")) notice = true; alarmed ||= why(); });
+  seen.observe(document.body, { childList: true, subtree: true, characterData: true });
   await press(input, "Enter");
   await settle();
   seen.disconnect();
   assert.deepEqual(posts().map((c) => c.body), [{ to: "Lot neuf" }]);
   assert.deepEqual(went, [["/boards/flux/lots/Lot%20neuf", { replace: true }]]);
   assert.equal(notice, false);
+  assert.equal(alarmed, "", "the lot's own new name, read back while the field closes, is no name taken");
   assert.equal(text(m.find("[data-test=lot-name]")), "Lot neuf");
   assert.equal(nameField(m), null);
   assert.equal(active(), "lot-rename-edit");
