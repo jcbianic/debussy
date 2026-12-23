@@ -156,6 +156,17 @@ test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
   for (const path of [`/cards/${first}`, "/", "/instance", `/boards/${BOARD}`]) assert.deepEqual(await hydrationOf(url, path), [], `${path}: a slow gateway makes the page hydrate onto other text`);
 });
 
+test("a board's page asks for its team without waiting for the limits, and is drawn with both", { timeout: 120_000 }, async () => {
+  const { url, asked } = await consoleBehind(["/limits"], 3000);
+  const asks = async (route) => { for (let i = 0; i < 150 && !asked.includes(route); i++) await new Promise((done) => setTimeout(done, 10)); return asked.includes(route); };
+  const t0 = Date.now();
+  const drawn = fetch(`${url}/boards/${BOARD}`, { headers: { cookie, connection: "close" } });
+  assert.ok(await asks("/limits"), "the page reads no limit");
+  assert.ok(await asks(`/boards/${BOARD}/recruits`), `the team waits for the limits: ${asked.join(" ")}`);
+  const html = await (await drawn).text();
+  assert.ok(Date.now() - t0 >= 3000 && html.includes(`"limits":`), "the page is drawn without its limits");
+});
+
 test("596:N2 the sidebar's counts come within 2 s, as the gateway says", { timeout: 120_000 }, async () => {
   const counts = await (await fetch(`${instance.url}/api/cards/counts`, { headers: { cookie, connection: "close" } })).json();
   const total = Object.values(counts.boards[BOARD] ?? {}).reduce((sum, n) => sum + n, 0);

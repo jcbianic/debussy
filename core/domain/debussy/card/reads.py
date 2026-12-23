@@ -335,7 +335,8 @@ class BoardReads:
         with self._lock:
             found = self._store.listed(board=board, archived=None)
             owners = [f"card:{c.id}" for c in found]
-            states = self._journals.of_each(owners, ["state"])
+            # when a card ended is asked of those that have, never of one under way
+            states = self._journals.of_each([f"card:{c.id}" for c in found if cycles.cards.outcome(c.state)], ["state"])
         reached = self._agents.session_ids(owners, MAX_DELEGATION_DEPTH)  # the ids alone: stats reads the runs, not the sessions' states
         kept: builtins.list[tuple[CardEntry, str]] = []
         runs: builtins.list[tuple[str, float]] = []
@@ -539,25 +540,18 @@ class BoardReads:
         board = checked_id(board)
         asked = [*dict.fromkeys(entered)]
         with self._lock:
-            live = self._store.listed(board=board)
-            every = self._store.listed(board=board, archived=None) if archived else live
-            aside = self._store.paused(c.id for c in live)
+            every = [
+                SignalCard(id=id, title=title, state=state, state_at=at, type=type, archived=away)
+                for id, title, state, at, type, away in self._store.heads(board, archived=archived)
+            ]
+            aside = self._store.paused(c.id for c in every if not c.archived)
+            live = self._store.listed(board=board) if gaps else []  # their figures are read from the cards themselves
             moves = self._journals.of_each([d.owner(c) for c in asked], ("state",)) if asked else {}
         cycles = self._cycle_for(board) if stops or gaps else None
         watching = stops and cycles is not None and cycles.cards.watched
         unfinished, activities, spoke, facts = self._unfinished(board, cycles) if watching and cycles is not None else ([], {}, {}, {})
         return BoardSignals(
-            cards=[
-                SignalCard(
-                    id=c.id,
-                    title=c.title,
-                    state=c.state,
-                    state_at=c.state_at,
-                    type=c.type,
-                    archived=c.archived_at is not None,
-                )
-                for c in every
-            ],
+            cards=every,
             aside=sorted(aside),
             entered={c: [e.text for e in moves[d.owner(c)]] for c in asked},
             stops=[

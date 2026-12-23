@@ -179,4 +179,4 @@ def _by(actor: Caller | None) -> tuple[str, list[str]]:
 def _entry(r: sqlite3.Row) -> Entry:
     actor = Caller(r["actor_kind"], r["actor_ref"])
     owner = f"{r['owner_kind']}:{r['owner_ref']}"
-    return Entry(owner, r["at"], actor, r["kind"], r["text"], r["id"], json.loads(r["data"]), r["state"])
+    return Entry(owner, r["at"], actor, r["kind"], r["text"], r["id"], {} if r["data"] == "{}" else json.loads(r["data"]), r["state"])

@@ -27,6 +27,10 @@ id = "landing"
 [[states]]
 id = "done"
 end = "success"
+
+[[states]]
+id = "dropped"
+end = "failure"
 """
 
 
@@ -80,3 +84,63 @@ def test_a_parent_card_and_a_blocked_one_are_read_again_and_their_board_is_not(w
     with handed(world.ledger) as rows:
         world.cards.sweep()
     assert whole(rows) == sorted([mother, blocked, blocker, child, mother, blocked])
+
+
+def test_who_works_on_a_board_and_who_serves_it_are_said_without_reading_a_card_whole(world, handed):
+    world.define("land", BOARD)
+    at_work, _, _ = cards(world, 1, type="work"), cards(world, 2), cards(world, 5, "done")
+    with handed(world.ledger) as rows:
+        assert world.boards.stewards("land").at_work == ["card-handler"]
+        assert {r.agent: r.cards for r in world.boards.recruits("land")}["card-handler"] == len(at_work)
+    assert whole(rows) == []  # on a board without `[watch]`, whose task steward is told of the cards themselves
+    with handed(world.ledger) as rows:
+        assert [c.id for c in world.cards.agent_work("land", "card-handler").cards] == at_work
+    assert whole(rows) == at_work  # its card, not the two nobody serves
+
+
+def test_the_cards_a_steward_follows_come_newest_first_and_an_archived_one_is_not_put_aside(world):
+    world.define("land", BOARD)
+    first, second, third = cards(world, 3)
+    for n in (first, third):
+        world.cards.set(str(n), Change.aside())
+    world.cards.set(str(third), Change.archived())
+    kept, every = world.cards.reads.signals("land"), world.cards.reads.signals("land", archived=True)
+    assert [(c.id, c.archived) for c in kept.cards] == [(second, False), (first, False)]
+    assert [(c.id, c.archived) for c in every.cards] == [(third, True), (second, False), (first, False)]
+    assert kept.aside == every.aside == [first]
+
+
+def test_the_figures_of_a_board_read_the_moves_of_the_cards_that_ended_alone(world, handed):
+    world.define("land", BOARD)
+    cards(world, 3)
+    ended = [*cards(world, 2, "done"), *cards(world, 1, "dropped")]
+    with handed(world.ledger) as rows:
+        figures = world.cards.reads.stats("land")
+    assert (figures.delivered, figures.failed, figures.running) == (2, 1, 3)
+    assert {int(r["owner_ref"]) for r in rows if {"owner_ref", "kind"} <= {*r.keys()} and r["kind"] == "state"} == {*ended}
+
+
+def test_a_state_that_ends_the_cards_of_one_board_ends_none_of_another(world):
+    world.define("land", BOARD)
+    world.define("sea", BOARD.replace('end = "success"', "").replace('end = "failure"', 'end = "success"'))
+    cards(world, 2, "done", type="work"), cards(world, 3, "done", type="work", board="sea")
+    assert {b.board: b.running + b.queued for b in world.cards.reads.lines().boards} == {"land": 0, "sea": 3}
+
+
+def test_what_awaits_on_every_board_goes_through_no_list_again_for_each_card(world):
+    """The end states of every board, left out of one read of all their cards: a set asked of each card, never a list gone through for each."""
+    for b in ("land", "sea", "air"):
+        world.define(b, BOARD)
+        cards(world, 2, board=b)
+    connection = world.ledger.db.commit.__self__
+    sent: list[str] = []
+    connection.set_trace_callback(sent.append)
+    world.cards.reads.awaiting()
+    connection.set_trace_callback(None)
+    lists = [s for s in sent if "json_each" in s and s.startswith("SELECT")]
+    assert any(s.startswith("SELECT * FROM cards") and '[["' in s for s in lists)  # the read of every board's cards is among them
+    for statement in lists:
+        plan = {r["id"]: r for r in world.ledger.db.execute(f"EXPLAIN QUERY PLAN {statement}")}
+        for step in plan.values():
+            above = plan.get(step["parent"])
+            assert not (step["detail"].startswith("SCAN json_each") and above and above["detail"].startswith("CORRELATED")), statement

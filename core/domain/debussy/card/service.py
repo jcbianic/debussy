@@ -991,18 +991,17 @@ class Cards:
         found = [(o, r.assignments) for o, r in reached.items()]
         lines = d.work_lines(found, agent, _busy)
         cycles = self._cycle_for(board)
-        with self._lock:
-            by_id = {c.id: c for c in live}
-            words = self._words(live, {board: cycles})
         served = self._reading.served_of(live, reached).get(agent, ([], False))[0]
+        with self._lock:
+            by_id = self._store.cards({*served, *(x.card for x in lines if x.kind == "card")})  # those it says, not the board's
+        words = self._words(by_id.values(), {board: cycles})
 
         def label(c: CardEntry) -> str:
             return words.get((c.board, c.type), Words()).states.get(c.state, c.state)
 
         cards: builtins.list[WorkCard] = []
         for n in dict.fromkeys([*(x.card for x in lines if x.kind == "card"), *served]):
-            if n in served:
-                c = by_id[n]
+            if n in served and (c := by_id.get(n)) is not None:
                 cards.append(
                     WorkCard(
                         id=n,

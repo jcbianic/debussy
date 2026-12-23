@@ -297,9 +297,11 @@ class CycleRules:
         """The artifact types demanded for the card and not served yet, whose step is still ahead of it (`judge.Cycle.ask_steps`): a
         required one before the card enters its step, an optional one never served would else show for ever. A type demanded for
         several steps is required if any demand makes it so."""
-        ahead = {s.id for s in self._cycle.ask_steps(facts)}
         found: dict[str, Literal["required", "optional"]] = {}
-        for w in self._cycle.demands(facts):
+        if not (wanted := self._cycle.demands(facts)):
+            return found  # most cards: the path ahead of them is not worked out
+        ahead = {s.id for s in self._cycle.ask_steps(facts)}
+        for w in wanted:
             if (w.state in ahead or w.state == "") and not w.deposited and (w.required or w.type not in found):
                 found[w.type] = "required" if w.required else "optional"
         return found
