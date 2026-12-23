@@ -1,9 +1,8 @@
 // Without Vue or Nuxt. Where a piece stands on a card, said once: the rail, the bars, `[` `]` and « À vous » read it (card 650).
 // Which pieces a card must or may be asked is the course's (module Cycle); where they are filed is the group of the card's type.
-import { type CardDetail, type CardShelf, cardArtifactPath, cardArtifactHasPage, cardTabPath, CARD_DIFF_TAB } from "./cards.ts";
-import { cardTryPrototype } from "./cardForYou.ts";
+import { type CardDetail, type CardShelf, cardArtifactPath, cardArtifactHasPage, cardTabPath, cardTryPrototype, CARD_DIFF_TAB } from "./cards.ts";
 
-export type CardPieceState = "awaits" | "decided" | "deposited" | "expected" | "optional";
+export type CardPieceState = "decided" | "deposited" | "expected" | "optional";
 export type CardPieceLine = {
   type: string; label: string; form: string; version: number; open: number; state: CardPieceState;
   /** What the Director owes it, none when it owes nothing. */
@@ -37,7 +36,7 @@ export function cardPieces(d: CardPiecesOf, tab: string): CardPieces {
     const awaits = s.open > 0 || s.type === prototype ? "answer" : s.awaited && s.count > 0 ? "decision" : "";
     // A version nobody judged says nothing of the decision taken on the one before.
     const verdict = s.versions.at(-1)?.decision ? decided.get(s.type) ?? null : null;
-    const state: CardPieceState = s.awaited || s.open > 0 ? "awaits" : !s.count ? (roles.some((r) => r === "judged" || r === "entry") ? "expected" : "optional") : verdict ? "decided" : "deposited";
+    const state: CardPieceState = !s.count ? (roles.some((r) => r === "judged" || r === "entry") ? "expected" : "optional") : verdict ? "decided" : "deposited";
     const of = version ? [] : (d.demands ?? []).filter((x) => x.type === s.type);
     const asked = of.some((x) => x.required) ? "required" : of.length ? "optional" : "";
     const step = asked === "optional" && open ? d.ask_steps?.find((x) => x.demandable.includes(s.type)) : undefined;

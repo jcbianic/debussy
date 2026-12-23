@@ -11,8 +11,8 @@ const none = { version: 0, state: "expected" as const, ask: true };
 const TEN = [
   line("v4", { version: 4 }),
   line("fresh"),
-  line("decide", { awaits: "decision", state: "awaits" }),
-  line("answer", { awaits: "answer", state: "awaits", open: 1 }),
+  line("decide", { awaits: "decision" }),
+  line("answer", { awaits: "answer", open: 1 }),
   line("go", { state: "decided", verdict: { label: "Cadrage", option: "Go", green: true } }),
   line("expected", none),
   line("asked", { ...none, asked: "optional", ask: false, require: { state: "s", label: "Revue" } }),
@@ -35,7 +35,7 @@ test("650:C4 each of the ten states of a line is said in words", async () => {
 });
 
 test("650:C4 a piece with nothing deposited that a decision awaits is said expected, not deposited", async () => {
-  const { find } = await mount(Pieces, props({ groups: [group("", [line("demo", { version: 0, state: "awaits" })])] }));
+  const { find } = await mount(Pieces, props({ groups: [group("", [line("demo", { version: 0, state: "expected" })])] }));
   assert.equal(said(find, "demo"), "demo, attendue");
 });
 

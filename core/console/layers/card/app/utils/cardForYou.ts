@@ -1,5 +1,5 @@
 // Without Vue or Nuxt. What a card awaits from the Director, and the tab it opens on.
-import { type CardDetail, type CardShelf, CARD_TALK_TAB, CARD_JOURNAL_TAB, cardAnswerAwaited, cardVerdictPieces } from "./cards.ts";
+import { type CardDetail, CARD_TALK_TAB, CARD_JOURNAL_TAB, cardAnswerAwaited, cardDeposited, cardTryPrototype, cardVerdictPieces } from "./cards.ts";
 import { cardPieces } from "./cardPieces.ts";
 
 export type CardForYouEntry = { kind: "answer" | "decision" | "conversation"; tab: string };
@@ -7,16 +7,6 @@ export type CardForYouEntry = { kind: "answer" | "decision" | "conversation"; ta
 export type CardNews = { talk: boolean; pieces: readonly string[] };
 
 export type CardWaitsOn = Pick<CardDetail, "awaited" | "waiting" | "course" | "groups"> & Partial<Pick<CardDetail, "type">>;
-
-const lastDeposit = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((x) => x.id)));
-const deposited = (d: Pick<CardDetail, "groups">) => d.groups.flatMap((g) => g.types).filter((s) => s.count > 0).sort((a, b) => lastDeposit(b) - lastDeposit(a));
-
-/** A prototype has no verdict of its own, so it stays "undecided" for good: it asks for the Director only while it is newer than what a verdict awaits on, or, when none awaits, than every other deposit. */
-export function cardTryPrototype(d: Pick<CardDetail, "groups">): CardShelf | undefined {
-  const all = deposited(d);
-  const judged = d.groups.flatMap((g) => g.types).find((s) => s.awaited && s.count > 0);
-  return d.groups.flatMap((g) => g.types).find((s) => s.form === "prototype" && s.count > 0 && s.versions.at(-1)?.decision === null && (judged ? lastDeposit(s) > lastDeposit(judged) : all[0] === s));
-}
 
 /** The answers, the decisions, then the conversations that wait. The conversations are the journal's `question` lines: the handler's `awaits` says only that its last run ended on a word, which it almost always does. A new piece or an unread message is not awaited. */
 export function cardForYou(d: CardWaitsOn): CardForYouEntry[] {
@@ -45,5 +35,5 @@ export function cardOpening(d: CardWaitsOn & Pick<CardDetail, "handler">, news: 
   if (first) return first === CARD_JOURNAL_TAB ? CARD_TALK_TAB : first;
   if (news.talk && d.handler) return CARD_TALK_TAB;
   const fresh = cardPieces(d, "").groups.flatMap((g) => g.lines).find((l) => l.version > 0 && news.pieces.includes(l.type));
-  return fresh?.type ?? deposited(d)[0]?.type ?? CARD_TALK_TAB;
+  return fresh?.type ?? cardDeposited(d)[0]?.type ?? CARD_TALK_TAB;
 }

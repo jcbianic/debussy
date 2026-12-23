@@ -74,7 +74,6 @@
 .card-grp ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .card-grp li { position: relative; }
 .card-fold { display: none; }
-.card-line__mark { justify-self: center; width: 9px; height: 9px; border: 2px solid var(--sk-ink3); border-radius: 50%; background: var(--sk-ink3); }
 .card-line__warn { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-warn); font-size: 11px; }
 .card-line__warn svg { width: 12px; height: 12px; }
 .card-line__meta { color: var(--sk-ink3); font: 500 11px/1.4 var(--sk-font-mono); white-space: nowrap; }
@@ -105,7 +104,35 @@
 }
 .card-artifact-bar__lead { display: flex; flex: none; align-items: center; gap: 6px; min-width: 0; }
 .card-artifact-bar__session { max-width: 160px; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 900px) { .card-artifact-bar { flex-wrap: wrap; } .card-artifact-bar__main { display: contents; } }
+/* A card's page (CardBar): the open piece takes what is left, the tools follow its place. The bar answers to its own width, which the two rails change more than the window does: the tools drop their names, then the line wraps, before the piece's name is squeezed. */
+.card-main > .card-artifact-bar { flex: none; flex-wrap: wrap; container: card-bar / inline-size; }
+.card-main > .card-artifact-bar > * { min-height: 32px; }   /* every line is as tall as the tools, whatever stands on it: nothing under the pointer (532) nor under the bar moves */
+.card-artifact-bar__open { display: flex; flex: 1 1 160px; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 600; }
+.card-artifact-bar__open :is(svg, .iconify) { flex: none; width: 14px; height: 14px; color: var(--sk-ink2); }
+.card-artifact-bar__open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-artifact-bar__tools { display: flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.card-artifact-bar__wait { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-human); }
+.card-artifact-bar__wait[data-new] { background: var(--sk-accent); }
+@container card-bar (max-width: 1080px) {
+  /* The name stays for screen readers. */
+  .card-artifact-bar__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .card-artifact-bar__tools .card-artifact-bar__tab { position: relative; }
+}
+@container card-bar (max-width: 920px) { .card-main .card-artifact-bar__tools { flex: 1 1 calc(100% - 180px); } }   /* always the second line, beside « Revue » and « Déplier »: a count read late does not fold the bar otherwise */
+@container card-bar (max-width: 700px) { .card-artifact-bar__session { display: none; } }
+@media (max-width: 900px) {
+  .card-artifact-bar { flex-wrap: wrap; }
+  .card-artifact-bar__main { display: contents; }
+  /* The bar says the Échange waits (the rail hides it). The name and ‹ n/N › take a second line, the tools keep their icon. */
+  .card-artifact-bar__wait { display: inline-block; }
+  .card-main .card-artifact-bar__session, .card-artifact-bar__review, .card-artifact-bar__tools .card-artifact-bar__sep { display: none; }
+  .card-main .card-artifact-bar__tools { flex: 1 1 160px; justify-content: safe flex-end; }   /* wide enough a base that the name, even empty, starts the second line */
+  .card-artifact-bar__tools .card-artifact-bar__tab { justify-content: center; min-width: 36px; height: 36px; padding: 0 4px; }
+  .card-main .card-artifact-bar__unfold { gap: 0; font-size: 0; }
+  .card-main .card-artifact-bar__unfold :is(svg, .iconify) { width: 14px; height: 14px; }
+  .card-main .card-artifact-bar__open { order: 3; flex: 1 1 60%; }
+  .card-main .card-artifact-bar__pos { order: 4; }
+}
 .card-artifact-bar__end { display: none; flex: none; align-items: center; gap: 6px; }
 .card-artifact-bar__strip { position: relative; display: flex; flex: 1 1 auto; min-width: 0; }
 .card-artifact-bar__more { position: absolute; top: 0; bottom: 0; z-index: 1; display: flex; align-items: center; padding: 0 4px; border: 0; background: none; color: var(--sk-ink); font-size: 16px; cursor: pointer; }
@@ -126,7 +153,6 @@
 .card-artifact-bar__tab--tool { gap: 6px; padding: 0 8px; color: var(--sk-ink3); font-size: 12.5px; }
 .card-artifact-bar__tab--tool[aria-selected="true"] { color: var(--sk-ink); }
 .card-artifact-bar__tab:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
-.card-main > .card-artifact-bar { flex: none; }
 .card-artifact-bar__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-accent); }
 .card-artifact-bar__dot[data-theirs] { background: var(--sk-ink2); }
 .card-artifact-bar__pos { display: inline-flex; flex: none; align-items: center; gap: 2px; color: var(--sk-ink3); font-size: 12px; }
@@ -251,6 +277,7 @@
   .card-split[data-talk]:not([data-course]) > .card-course { display: none; }
   .card-dash[data-talk] > .card-foot { position: static; }   /* it would lie over the composer */
   .card-course { position: static; max-height: none; }
+  .card-course__talk { display: none; }
   .card-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 8px; padding: 0 10px; border: 1px solid var(--sk-line2); border-radius: 10px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .card-fold :is(svg, .iconify) { margin-left: auto; }
   .card-fold[aria-expanded="false"] ~ .card-index { display: none; }

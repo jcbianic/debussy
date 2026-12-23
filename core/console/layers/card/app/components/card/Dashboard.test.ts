@@ -33,7 +33,7 @@ test("a card's page draws its rail, its bar of tabs, the open type and, at its f
   const { find } = await mount(Dashboard, props(), { ...verdict, rail: () => h("nav", { "data-test": "card-course" }) });
   assert.ok(!find("[data-test=card-brief]"), "the description is the rail's");
   assert.ok(!find("[data-test=card-totals]"), "the totals are the rail's");
-  assert.ok(find("[data-test=card-artifact-bar] [data-test=card-tab-demo]"), "the pieces are the bar's");
+  assert.equal(find("[data-test=card-artifact-bar] [data-test=card-tab-demo]"), null, "650:C3 the pieces are the rail's");
   assert.equal(find(".card-main [data-test=card-course]"), null, "the rail is the page's slot, beside the column");
   assert.equal(find("[data-test=card-tabs]"), null, "no tabs by category");
   assert.equal(find("[data-test=card-pieces]"), null, "no chips for the pieces of the verdict");
@@ -69,7 +69,8 @@ test("a file, a prototype and a captures tab have no head of their own; the pane
   }
   const { find, set } = await mount(Dashboard, props());
   const panel = find("[role=tabpanel]")!;
-  assert.equal(panel.getAttribute("aria-labelledby"), "card-tab-demo");
+  assert.equal(panel.getAttribute("aria-labelledby"), null, "a piece has no tab to be named by");
+  assert.equal(panel.getAttribute("aria-label"), DEMO.label);
   await set({ tab: "journal" });
   assert.equal(panel.getAttribute("aria-labelledby"), "card-tab-journal");
   await set({ tab: "echange" });
@@ -138,10 +139,10 @@ test("the metrics' tab draws the card's figures in three sections, Coût, Temps 
   assert.deepEqual(findAll("[data-test=card-panel] [data-test=figures-section]").map((s) => s.querySelector("h3")!.textContent), ["Coût", "Temps", "Mesure"]);
 });
 
-test("an archived card awaits nothing, and a card with no board: its bar holds what was deposited, the Journal and the Timeline", async () => {
+test("an archived card awaits nothing, and a card with no board: its bar holds the open piece, the Journal and the Timeline", async () => {
   const { find } = await mount(Dashboard, props({ detail: detail({ card: { ...detail().card, archived_at: "x" }, course: [] }) }));
   assert.equal(find("[data-test=card-decisions]"), null);
-  assert.ok(find("[data-test=card-artifact-bar] [data-test=card-tab-demo]"));
+  assert.ok(find("[data-test=card-artifact-bar] [data-test=card-bar-open] span"));
   assert.ok(find("[data-test=card-artifact-bar] [data-test=card-tab-journal]"));
 });
 
@@ -799,8 +800,8 @@ test("523:C1 one rail and one bar above the panel: no « Parcours ▾ », no pop
   await nextTick();
   assert.equal(find("[data-test=card-course]")!.outerHTML, before, "Escape changes nothing: there is no popover");
   assert.equal(emitted.tab?.length ?? 0, 0);
-  (find("[data-test=card-tab-demo]") as HTMLElement).click();
-  assert.deepEqual(emitted.tab?.at(-1), ["demo"], "a tab of it emits the tab");
+  (find("[data-test=card-tab-journal]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab?.at(-1), ["journal"], "a tab of it emits the tab");
 });
 
 test("523:C6 each tool opens its view in one click: Diff, Métriques, Contrat, Échange, Journal, Chronologie; the counts are the tools' own", async () => {
@@ -892,12 +893,12 @@ test("532 a click on a tab notes its place; once the tab changed the window is s
     await set({ tab: "framing" });
     await settle();
     assert.deepEqual(scrolled, [], "a change with no click moves nothing");
-    const tab = find("[data-test=card-artifact-bar] [data-tab=questions]")!;
+    const tab = find("[data-test=card-artifact-bar] [data-tab=journal]")!;
     (tab as HTMLElement).getBoundingClientRect = () => ({ top: 300 }) as DOMRect;
     tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     (tab as HTMLElement).getBoundingClientRect = () => ({ top: 340 }) as DOMRect;
     (tab as HTMLElement).getClientRects = () => [{}] as unknown as DOMRectList;
-    await set({ tab: "questions" });
+    await set({ tab: "journal" });
     await settle();
     assert.deepEqual(scrolled, [40]);
   } finally { window.scrollBy = old; }
@@ -909,19 +910,28 @@ test("532 a click on a bar tab that the rail also lists measures the tab clicked
   const old = window.scrollBy;
   window.scrollBy = ((_: number, y: number) => { scrolled.push(y); }) as typeof window.scrollBy;
   try {
-    const { find, set } = await mount(Dashboard, props({ tab: "demo" }), { rail: () => h("button", { "data-test": "rail-line", "data-tab": "questions" }) });
+    const { find, set } = await mount(Dashboard, props({ tab: "demo" }), { rail: () => h("button", { "data-test": "rail-line", "data-tab": "journal" }) });
     const drawn = () => [{}] as unknown as DOMRectList;
     const entry = find("[data-test=rail-line]") as HTMLElement;
     entry.getBoundingClientRect = () => ({ top: 50 }) as DOMRect;
     entry.getClientRects = drawn;
-    const tab = find("[data-test=card-artifact-bar] [data-tab=questions]") as HTMLElement;
+    const tab = find("[data-test=card-artifact-bar] [data-tab=journal]") as HTMLElement;
     tab.getBoundingClientRect = () => ({ top: 300 }) as DOMRect;
     tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     tab.getBoundingClientRect = () => ({ top: 340 }) as DOMRect;
     tab.getClientRects = drawn;
-    await set({ tab: "questions" });
+    await set({ tab: "journal" });
     await settle();
     assert.deepEqual(scrolled, [40], "the tab clicked, not the line of the rail");
   } finally { window.scrollBy = old; }
 });
 
+
+test("650 the page's mark for an unread message reaches the bar; the Contrat asked for with no grid is named by itself, not by a tab that is not there", async () => {
+  const handler = detail().handler ?? ({ id: "s1", name: "card-42", status: "idle" } as never);
+  const { find, set } = await mount(Dashboard, props({ detail: answered({ handler, waiting: [], contract: null }) }), { "bar-mark": () => h("i", { id: "unread" }) });
+  assert.ok(find("[data-test=card-bar-talk] #unread"));
+  await set({ tab: "contract" });
+  assert.equal(find("[role=tabpanel]")!.getAttribute("aria-labelledby"), null);
+  assert.equal(find("[role=tabpanel]")!.getAttribute("aria-label"), "Contrat");
+});

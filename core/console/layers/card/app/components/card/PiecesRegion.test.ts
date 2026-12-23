@@ -81,4 +81,5 @@ test("630 the rail's « Échange » is pinned and opaque; under 900 px the index
   assert.match(css, /\.card-fold \{ display: none; \}/);
   assert.match(css, /\.card-fold\[aria-expanded="false"\] ~ \.card-index \{ display: none; \}/);
   assert.doesNotMatch(css, /max-height: 40dvh/);
+  assert.ok(css.lastIndexOf(".card-course__talk { display: none; }") > css.indexOf(".card-course__talk { position: sticky"), "650 under 900 px the bar holds « Échange »: the rail's is hidden, after its base rule so that it wins");
 });

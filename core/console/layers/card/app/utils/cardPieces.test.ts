@@ -81,8 +81,8 @@ test("556 a type listed comes first in its group, in the list's order; ‹ › f
 
 test("each line says what the data says: it awaits (a decision or an answer), its verdict, its version", () => {
   const d = card();
-  assert.deepEqual([line(d, "questions").state, line(d, "questions").awaits], ["awaits", "answer"]);
-  assert.deepEqual([line(d, "demo").state, line(d, "demo").awaits, line(d, "demo").version], ["awaits", "decision", 1]);
+  assert.deepEqual([line(d, "questions").state, line(d, "questions").awaits], ["deposited", "answer"]);
+  assert.deepEqual([line(d, "demo").state, line(d, "demo").awaits, line(d, "demo").version], ["deposited", "decision", 1]);
   assert.deepEqual(line(d, "framing").verdict, { label: "Verdict de cadrage", option: "Go", green: true });
   assert.equal(line(d, "framing").state, "decided");
   assert.equal(line(d, "pr").verdict, null);

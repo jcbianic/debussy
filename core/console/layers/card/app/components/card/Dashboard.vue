@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The page reads and acts; this draws and asks. The rail (the `rail` slot), the bar of the artifacts and the view open sit under the header; what the card awaits is held at the foot.
+// The page reads and acts; this draws and asks. The rail (the `rail` slot), the card's bar and the view open sit under the header; what the card awaits is held at the foot.
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../../utils/cardRelations";
 import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
@@ -55,14 +55,9 @@ const refer = computed(() => props.detail.waiting.some((l) => l.answerable.lengt
 const courseOpen = ref(false);
 const courseId = useId();
 watch([() => props.detail.card.id, () => props.tab], () => { courseOpen.value = false; });
-const named = computed(() => props.tab !== CARD_TALK_TAB && (tools.value.includes(props.tab) || cardIsArtifact(props.detail, props.tab)));
-const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
-  [CARD_DIFF_TAB]: { icon: "i-lucide-file-diff", label: tk("card.tabs.diff") },
-  [CARD_METRICS_TAB]: { icon: "i-lucide-chart-no-axes-column", label: tk("card.tabs.metrics") }, [CARD_CONTRACT_TAB]: { icon: "i-lucide-list-checks", label: tk("card.tabs.contract") },
-  [CARD_JOURNAL_TAB]: { icon: "i-lucide-scroll-text", label: tk("card.tabs.journal") }, [CARD_TIMELINE_TAB]: { icon: "i-lucide-chart-gantt", label: tk("card.tabs.timeline") },
-};
-const tools = computed(() => [...(props.detail.codes ? [CARD_DIFF_TAB] : []), CARD_METRICS_TAB, ...(props.detail.contract ? [CARD_CONTRACT_TAB] : []), CARD_JOURNAL_TAB, CARD_TIMELINE_TAB]);
-const count = (tab: string) => (tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : tab === CARD_CONTRACT_TAB ? props.detail.contract?.criteria ?? null : null);
+// A piece and the Échange have no tab to be named by: the panel says their name itself.
+const bare = computed(() => props.tab === CARD_CONTRACT_TAB && !props.detail.contract);   // the address may ask a Contrat that has no tool
+const named = computed(() => !shelf.value && !bare.value && props.tab !== CARD_TALK_TAB);
 // The tab clicked stays under the pointer: the page changes its geometry with the tab (the rail, the bar), so the click's place is noted and, once the tab has changed, the window is scrolled by the gap to the element clicked, measured again.
 // A tab changed with no click (keys, the address) moves nothing.
 const dash = ref<HTMLElement | null>(null);
@@ -92,16 +87,12 @@ onBeforeUnmount(() => clearTimeout(forgetting));
     <div :id="courseId" class="card-split" :data-course="courseOpen || undefined" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
       <slot name="rail" />
       <div class="card-main">
-      <CardArtifactBar :detail="detail" :tab="tab" :tools="tools" @tab="(to) => emit('tab', to)">
-        <template #tools="slot">
-          <span class="card-artifact-bar__sep" role="presentation" />
-          <button
-            v-for="x in tools" :id="`card-tab-${x}`" :key="x" type="button" role="tab" class="card-artifact-bar__tab card-artifact-bar__tab--tool" :aria-selected="tab === x" :tabindex="slot.stop(x) ? 0 : -1" :data-test="`card-tab-${x}`" @click="emit('tab', x)"
-          ><UIcon :name="TOOLS[x]!.icon" />{{ tongue.label(TOOLS[x]!.label) }}<slot v-if="x === CARD_DIFF_TAB" name="diff-tally" /><span v-if="count(x) != null" class="card-line__meta num">{{ count(x) }}</span></button>
-        </template>
+      <CardBar :detail="detail" :tab="tab" @tab="(to) => emit('tab', to)">
+        <template #talk-mark><slot name="bar-mark" /></template>
+        <template #diff-tally><slot name="diff-tally" /></template>
         <template #end><slot name="bar-end" /></template>
-      </CardArtifactBar>
-      <section class="card-panel" role="tabpanel" :aria-labelledby="named ? `card-tab-${tab}` : undefined" :aria-label="named ? undefined : shelf?.label ?? t('card.tabs.talk')" data-test="card-panel">
+      </CardBar>
+      <section class="card-panel" role="tabpanel" :aria-labelledby="named ? `card-tab-${tab}` : undefined" :aria-label="named ? undefined : shelf?.label ?? (bare ? t('card.tabs.contract') : t('card.tabs.talk'))" data-test="card-panel">
         <template v-if="shelf">
           <header v-if="!['file', 'prototype', 'captures', 'server'].includes(shelf.form)" class="card-panel__head">
             <h2>{{ shelf.label }}</h2>

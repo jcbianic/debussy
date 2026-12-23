@@ -183,7 +183,7 @@ const goTab = async (tab) => {
   await page.locator(`[data-test=card-artifact-bar] [data-test=card-tab-${tab}]`).click();
   await page.locator(`[data-test=card-tab-${tab}][aria-selected=true]`).waitFor({ state: "attached" });
 };
-// A piece: the bar holds only those of the stage chosen in the rail, and a piece not yet deposited has no tab, so the address opens it. That is said here, not hidden in `goTab`.
+// A piece has no tab (the rail lists them), so the address opens it. That is said here, not hidden in `goTab`, which is for the bar's tools.
 const openPiece = async (tab) => { const u = new URL(page.url()); u.searchParams.set("vue", tab); await page.goto(u.toString()); await hydrated(); };
 const openDiff = async () => { const u = new URL(page.url()); u.searchParams.set("vue", "diff"); await page.goto(u.toString()); await hydrated(); };
 const row = (name) => page.locator("[data-test=session-row]").filter({ has: page.getByRole("link", { name, exact: true }) });
@@ -2765,7 +2765,7 @@ test("a framing's contract shows its grid from the deposit; a card whose type de
   assert.match(shown.stdout, /contract: 3 criteria · 4 proofs promised/);
   await page.goto(`${BASE}/cards/${sans}`);
   await hydrated();
-  await page.locator("[data-test=card-tab-framing]").waitFor({ state: "attached" });
+  await page.locator("[data-test=card-line-framing]").waitFor({ state: "attached" });
   assert.equal(await page.locator("[data-test=card-tab-contract]").count(), 0);
   assert.doesNotMatch(debussy("card", "show", "--id", String(sans)).stdout, /contract:/);
 });
@@ -2809,7 +2809,7 @@ test("459 a card on an artifact is in focus from the first render, `f` unfolds, 
   await page.keyboard.press("f");
   await page.waitForFunction(() => document.querySelector(".page[data-rail]")?.hasAttribute("data-focus"));
   assert.equal(await focused(), true);
-  // a tab of the bar leads to another view and the screen stays in focus, the rail beside it; there is no « Parcours ▾ ».
+  // a piece of the rail leads to another view and the screen stays in focus, the rail beside it; there is no « Parcours ▾ ».
   assert.equal(await page.locator("[data-test=card-course-toggle]").count(), 0);
   await openPiece("framing");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
@@ -2842,6 +2842,9 @@ test("650:C10 at 390 px the index folds under « Pièces N »: unfolded, a piece
     await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "plan");
     await line.waitFor({ state: "hidden" });
     assert.equal(await fold.getAttribute("aria-expanded"), "false");
+    await page.click("[data-test=card-bar-prev]");   // the bar changes the piece without unfolding the index
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
+    assert.equal((await page.locator("[data-test=card-bar-open]").innerText()).trim(), "Cadrage");
     const panel = await page.locator("[data-test=card-panel]").boundingBox();
     assert.ok(panel.height > 100, `the panel is shown (${panel.height} px)`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing overflows");
@@ -2850,7 +2853,7 @@ test("650:C10 at 390 px the index folds under « Pièces N »: unfolded, a piece
   }
 });
 
-test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, « Revue » in a popover, « Déplier », a note centred on its measure", EACH, async () => {
+test("459 T2 the bar of the artifacts: the name of the piece open, ‹ › and n / N, « Revue » in a popover, « Déplier », a note centred on its measure", EACH, async () => {
   // Its board names a repository: without one its cards move no code forward, and have no Diff (UX 50).
   const type = '[[types]]\nid = "barre"\nstates = ["todo", "done"]\n[[types.artifacts]]\nid = "framing"\nlabel = "Cadrage"\nform = "file"\n[[types.artifacts]]\nid = "plan"\nlabel = "Plan"\nform = "file"\n';
   writeFileSync(join(instance, "boards", "barre.toml"), '[board]\nname = "Barre"\n[[repositories]]\nid = "demo"\nrepository = "acme/demo"\ndefault = true\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n' + type);
@@ -2868,15 +2871,16 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   await page.goto(`${BASE}/cards/${id}?vue=framing`);
   await hydrated();
   assert.equal(await bar.isVisible(), true);
-  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-framing", "card-tab-plan", "card-tab-diff", "card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "the pieces, the Diff of the result stage (523), then the card's own views");
-  assert.equal(await page.locator("[data-test=card-tab-framing]").getAttribute("aria-selected"), "true");
+  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-diff", "card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "no tab of a piece: the card's tools alone");
+  const open = () => page.locator("[data-test=card-bar-open]").innerText();
+  assert.equal(await open(), "Cadrage");
   assert.equal(await pos(), "Artefact 1 sur 2");   // what it counts is said, so it is not read as a version (UX 49)
   assert.equal(await page.locator("[data-test=card-bar-prev]").isDisabled(), true);
   await page.click("[data-test=card-bar-next]");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "plan");
   assert.equal(await pos(), "Artefact 2 sur 2");
   assert.equal(await focused(), true);
-  await page.click("[data-test=card-tab-framing]");
+  await page.click("[data-test=card-line-framing]");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
   assert.equal(vue(), "framing");
   assert.equal(await focused(), true);
@@ -3120,7 +3124,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator(`[data-test=rail-agent-card-handler]`).waitFor();
   if (process.env.E2E_SHOTS) await page.locator("[data-test=page-rail]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-carte-rail-agents.png") });   // for a demo, not a check
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);
-  assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
+  assert.equal(await page.locator("[data-test=card-line-demo]").getAttribute("aria-current"), "true");
   await page.locator("[data-test=card-versions] img").first().waitFor();
   assert.ok(await page.locator("[data-test=card-versions] img[alt='demo.png']").evaluate((img) => img.naturalWidth === 1));
   // The console is dark by default: an SVG, drawn for a light page, is inverted there (hues kept); a raster never is.
@@ -3129,7 +3133,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.equal(await filter("schema.svg"), "invert(1) hue-rotate(180deg)");
   assert.equal(await filter("demo.png"), "none");
   assert.equal(await page.locator("[data-test=card-piece-demo]").count(), 0);
-  assert.equal(await page.locator("[data-test=card-artifact-bar] [data-test=card-tab-demo] [data-test=card-bar-awaits]").count(), 1);
+  assert.equal((await page.locator("[data-test=card-bar-open]").innerText()).trim(), "La démo");   // no tab of the piece: the bar names it
   await page.locator("[data-test=card-course] [data-test=card-line-demo] .card-chip[data-k=you]").waitFor();   // the awaited decision is marked on the piece it judges
   assert.match(await page.locator("[data-test=card-line-demo]").getAttribute("title"), /à trancher/);
   assert.match(await page.locator("[data-test=card-rail-next]").innerText(), /À vous\s+1/);
@@ -3318,7 +3322,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-done]").waitFor();
   await page.locator("[data-test=card-answered-tri]", { hasText: "jc a répondu : Activité" }).waitFor();
   assert.equal(await page.locator("[data-test=card-send]").count(), 0);
-  await page.locator("[data-test=card-tab-questions] [data-test=card-bar-awaits]").waitFor({ state: "detached" });
+  await page.locator("[data-test=card-line-questions] .card-chip[data-k=you]").waitFor({ state: "detached" });   // answered: nothing waits on it any more
 });
 
 test("« Autre… » opens its field right below it, with the caret: what is typed enters it, and the text stays when an option is chosen", EACH, async () => {
@@ -10148,7 +10152,7 @@ test("`?vue=` wins over the tab a card opens on, even with a verdict awaited", E
   const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo, "--file", schema);
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/cards/${id}`);
-  await page.locator("[data-test=card-tab-demo][aria-selected=true]").waitFor({ state: "attached" });
+  await page.locator("[data-test=card-line-demo][aria-current=true]").waitFor({ state: "attached" });
   await page.goto(`${BASE}/cards/${id}?vue=diff`);
   await hydrated();
   await page.locator("[data-test=card-tab-diff][aria-selected=true]").waitFor({ state: "attached" });

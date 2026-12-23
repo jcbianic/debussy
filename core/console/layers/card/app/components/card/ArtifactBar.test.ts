@@ -39,6 +39,12 @@ test("459 the dot is said in words, on what waits for the Director's answer", as
   assert.equal(find("[data-test=card-tab-framing] [data-test=card-bar-awaits]"), null);
 });
 
+test("650:C7 the bar marks the wait the rail marks: a prototype to try is awaited, with no verdict of its own", async () => {
+  const proto = { ...SHELVES[2]!, type: "proto", label: "La maquette", form: "prototype", awaited: false, versions: SHELVES[2]!.versions.map((v) => ({ ...v, decision: null, deposits: v.deposits.map((x) => ({ ...x, id: 999 })) })) };
+  const { find } = await mount(ArtifactBar, { detail: { course: COURSE, groups: [{ label: "", types: [{ ...FRAMING }, proto] }] } as never, tab: "framing" });
+  assert.ok(find("[data-test=card-tab-proto] [data-test=card-bar-awaits]"));
+});
+
 test("459 a click on a tab, and ‹ ›, say the tab asked; ‹ and › are off at the ends; the position says what it counts", async () => {
   const { find, emitted, set } = await mount(ArtifactBar, props("demo"));
   assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artefact 3 sur 4");
@@ -90,39 +96,6 @@ test("459 « Revue N » and « Déplier » end the bar, from the page's slot; on
   const main = bar.firstElementChild!;
   assert.ok(main.firstElementChild!.contains(bar.querySelector("[data-test=card-bar-talk]")), "the Échange leads");
   assert.ok(main.children[1]!.contains(bar.querySelector("[role=tablist]")), "then the tabs");
-});
-
-const TOOLS = (slot: { stop: (tab: string) => boolean }) => [["metrics", "Métriques"], ["echange", "Échange"], ["journal", "Journal"]].map(([tab, label]) => h("button", { id: `card-tab-${tab}`, role: "tab", type: "button", "aria-selected": "false", tabindex: slot.stop(tab!) ? 0 : -1, "data-test": `card-tab-${tab}` }, label));
-
-test("523:C6 the tools follow the pieces in the same tablist; ← → move the focus, Enter opens", async () => {
-  const { find, findAll, emitted } = await mount(ArtifactBar, props("demo"), { tools: TOOLS });
-  const list = find("[data-test=card-bar-tabs]")!;
-  assert.deepEqual(findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id), ["card-tab-questions", "card-tab-framing", "card-tab-demo", "card-tab-pr", "card-tab-metrics", "card-tab-echange", "card-tab-journal"], "pieces, then tools, one list");
-  assert.ok(list.contains(find("#card-tab-journal")));
-  (find("#card-tab-demo") as HTMLElement).focus();
-  const key = (k: string) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }); document.activeElement!.dispatchEvent(e); return e; };
-  assert.equal(key("ArrowRight").defaultPrevented, true);
-  assert.equal(document.activeElement?.id, "card-tab-pr");
-  key("ArrowRight");
-  assert.equal(document.activeElement?.id, "card-tab-metrics", "from the last piece into the tools");
-  key("ArrowLeft");
-  assert.equal(document.activeElement?.id, "card-tab-pr");
-  assert.equal(emitted.tab?.length ?? 0, 0, "the focus alone: nothing opens until Enter, which presses the button");
-  (document.activeElement as HTMLElement).click();
-  assert.deepEqual(emitted.tab?.at(-1), ["pr"]);
-  (find("#card-tab-questions") as HTMLElement).focus();
-  key("ArrowLeft");
-  assert.equal(document.activeElement?.id, "card-tab-questions", "stays at the start");
-});
-
-test("523:C6 one tab is in the tab order: the open one, the first piece when none is, never two", async () => {
-  const { findAll, set } = await mount(ArtifactBar, { ...props("demo"), tools: ["metrics", "echange", "journal"] }, { tools: TOOLS });
-  const stops = () => findAll("[role=tab]").filter((t) => (t as HTMLButtonElement).tabIndex === 0).map((t) => t.id);
-  assert.deepEqual(stops(), ["card-tab-demo"]);
-  await set({ tab: "echange" });
-  assert.deepEqual(stops(), ["card-tab-echange"], "an open tool holds the stop, no piece does");
-  await set({ tab: "nope" });
-  assert.deepEqual(stops(), ["card-tab-questions"]);
 });
 
 test("each tab names its id for the panel", async () => {
