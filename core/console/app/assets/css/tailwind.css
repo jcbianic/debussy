@@ -1,0 +1,5 @@
+/* What Tailwind compiles, and nothing else: itself, Nuxt UI, and the scales their classes are made of. The console's own sheets (main.css) stay out of it: Tailwind would write
+   each of their `color-mix()` twice, the second behind an `@supports` that every browser it runs in passes. */
+@import "tailwindcss";
+@import "@nuxt/ui";
+@import "./theme/scales.css";

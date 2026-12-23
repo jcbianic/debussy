@@ -2,15 +2,12 @@
    class, no brick layer (layers/) carries CSS.
      theme/       the tokens: a palette = a file theme/palettes/<id>.css (the colours, the --sk-* tokens of both modes), a style = a file
                   theme/styles/<id>.css (the shape, depth and texture, drawn with the palette's tokens), each with its @import below and its
-                  entry in app/utils/appearance.ts; scales.css and bridge.css derive Nuxt UI's colours from them; base.css the groundwork.
+                  entry in app/utils/appearance.ts; bridge.css derives Nuxt UI's colours from them, as scales.css does in tailwind.css, the entry
+                  Tailwind compiles; base.css the groundwork.
      components/  the classes the components use: the shell (shell, rail, topbar, page), the base components (base.css),
                   then a file per brick for what belongs to it alone (session.css, board.css, card.css
                   and its card-*.css, in the cascade's order), the instance's (instance.css) and the
                   account's (account.css). */
-@import "tailwindcss";
-@import "@nuxt/ui";
-
-@import "./theme/scales.css";
 @import "./theme/palettes/orbite.css";
 @import "./theme/palettes/contraste.css";
 @import "./theme/palettes/library.css";

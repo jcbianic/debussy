@@ -44,7 +44,7 @@ export default defineNuxtConfig({
     // A catalogue's address carries the hash of every layer's catalogues: a browser keeps it a year instead of asking it again every 10 s.
     experimental: { typedOptionsAndMessages: "default", httpCacheDuration: 31536000 },
   },
-  css: ["~/assets/css/main.css"],
+  css: ["~/assets/css/tailwind.css", "~/assets/css/main.css"],
   // `<NuxtLink>` is the console's own (app/components/NuxtLink.ts): Nuxt's has a priority of 10, and a folder of components the number of its layers.
   components: [{ path: "~/components", priority: 100 }],
   // A page's scripts come in a few files, never one for each set of modules two pages share (a hundred files a page, asked six at a time on a network, each linked by hand at
@@ -70,7 +70,7 @@ export default defineNuxtConfig({
   // Where the build is written: .output by default; .output-next when an update builds the next console while this one serves, then puts it in its
   // place (core/cli/debussy_cli/stack.py, next_console_steps and switch_console).
   // The assets are compressed once, at the build (brotli at its best, and gzip), and served so to a browser that accepts it: entry.css
-  // weighs 843 KB raw, 86 KB in brotli. Nothing is compressed per answer here, so serving one costs what serving the raw file did.
+  // weighs 845 KB raw, 104 KB in brotli. Nothing is compressed per answer here, so serving one costs what serving the raw file did.
   nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" }, compressPublicAssets: { gzip: true, brotli: true } },
   // No source map of the server: nothing reads one (Debussy runs it without `--enable-source-maps`), and writing them takes the build from 3 GB to 4 at its peak,
   // over what the queue lets a job weigh on a machine of 16.

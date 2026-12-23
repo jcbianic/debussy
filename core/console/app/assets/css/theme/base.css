@@ -1,9 +1,3 @@
-@theme static {
-  --font-sans: var(--sk-font-ui);
-  --font-mono: var(--sk-font-mono);
-  --font-display: var(--sk-font-display);
-}
-
 /* The grain a style may lay on the ground (a pulled style's `texture = "grain"`): neutral, it darkens a light ground and lightens a dark one. The band of a range and its edge come from the palette's accent, so that every palette and both modes have one: `rangeScale.ts` places it. */
 :root {
   /* The face of the prose a page reads in: global, not a style token (STYLE_TOKENS would make every library style declare it); the stack is the fallback offline. */
