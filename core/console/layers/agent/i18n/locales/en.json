@@ -181,7 +181,6 @@
       "summary": {
         "label": "Delegations by partner",
         "loading": "Delegations by partner, being read",
-        "tally": "{given} given, {received} received, {agents}",
         "agents": "{n} agent | {n} agents",
         "all": "whole history",
         "allHint": "The whole history: this tab does not follow the Costs window",
@@ -195,7 +194,9 @@
         "barReceived": "{n} delegation received from {name} | {n} delegations received from {name}",
         "unreadable": "The ranking by partner cannot be read. The tables remain usable.",
         "givenTally": "Given",
-        "receivedTally": "Received"
+        "receivedTally": "Received",
+        "given": "{n} given",
+        "received": "{n} received"
       }
     },
     "documents": {
@@ -626,7 +627,6 @@
         "none": "No server defined.",
         "noMatch": "No connector matches this search.",
         "unreadable": "mcp.toml defines nothing: {why}",
-        "counts": "{servers} servers · {agents} agents · {fix} to fix",
         "summary": "Connectors by state",
         "absentPill": "variable missing | variables missing",
         "defined": "mcp.toml",
@@ -645,7 +645,9 @@
         "ask": "Ask the Instance Steward for one.",
         "account": "From the account ({n})",
         "tabDefined": "{n} defined | {n} defined",
-        "tabAccount": "{n} from the account"
+        "tabAccount": "{n} from the account",
+        "servers": "{n} server | {n} servers",
+        "toFix": "{n} to fix"
       },
       "account": "account",
       "next": "next mission",
@@ -766,7 +768,7 @@
         "strictLoseHead": "Loses · account",
         "asked": "asked",
         "filled": "filled in",
-        "calls": "{n} calls",
+        "calls": "{n} call | {n} calls",
         "toDefine": "to define",
         "neverCalled": "+ {n} never called in 30 d",
         "strictNext": "Takes effect at the next mission.",

@@ -81,7 +81,7 @@ test("the head agrees its number of agents, in French and in English, and calls 
   const head = async () => { const { find } = await mount(DelegationSummary, { summary: one }); const h = find("[data-test=summary-tally]")!; return [h.textContent!.replace(/\s+/g, " ").trim(), h.getAttribute("aria-label"), find(".agent-dcols")!.textContent!]; };
   const [said, label, cols] = await head();
   assert.match(said!, /Confiées 0.*Reçues 59.*[^\d]1 agent$/);
-  assert.equal(label, "0 confiées, 59 reçues, 1 agent");
+  assert.equal(label, "0 confiée, 59 reçues, 1 agent");
   assert.match(cols!, /↗ confiées/);
   await inLanguage("en", async () => {
     const [en, enLabel] = await head();

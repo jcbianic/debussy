@@ -8,12 +8,13 @@ const { t } = useI18n();
 const tongue = useTongue();
 const connecting = ref("");
 const summary = computed(() => connectorSummary(props.whole, tongue.value));
+const counts = computed(() => [t("agent.connector.catalogue.servers", props.whole.entries.length), t("agent.connector.catalogue.agentsOf", summary.value.agents), t("agent.connector.catalogue.toFix", { n: props.whole.to_fix })].join(" · "));
 const COLUMNS = computed(() => [t("agent.connector.catalogue.colServer"), t("agent.connector.catalogue.colState"), t("agent.connector.catalogue.colAgents"), t("agent.connector.catalogue.colCalls"), t("agent.connector.catalogue.colLast")]);
 </script>
 
 <template>
   <section class="mcp-catalogue" data-test="connectors-catalogue">
-    <p class="agent-title" data-test="connectors-counts">{{ t("agent.connector.catalogue.counts", { servers: whole.entries.length, agents: summary.agents, fix: whole.to_fix }) }}</p>
+    <p class="agent-title" data-test="connectors-counts">{{ counts }}</p>
     <ul v-if="summary.states.length || summary.absent" class="mcp-tally" :aria-label="t('agent.connector.catalogue.summary')" data-test="connectors-summary">
       <li v-for="x in summary.states" :key="x.state" class="pill" :data-tone="x.tone" :aria-label="`${x.n} ${x.label}`" data-test="connectors-summary-state"><UIcon :name="x.icon" class="icon-s" aria-hidden="true" /><b>{{ x.n }}</b> <span>{{ x.label }}</span></li>
       <li v-if="summary.absent" class="pill" data-tone="warn" data-outline data-test="connectors-summary-absent"><UIcon name="i-lucide-key-round" class="icon-s" aria-hidden="true" /><b>{{ summary.absent }}</b> <span>{{ t("agent.connector.catalogue.absentPill", summary.absent) }}</span></li>

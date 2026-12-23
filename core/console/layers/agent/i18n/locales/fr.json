@@ -181,7 +181,6 @@
       "summary": {
         "label": "Délégations par partenaire",
         "loading": "Délégations par partenaire, en cours de lecture",
-        "tally": "{given} confiées, {received} reçues, {agents}",
         "agents": "{n} agent | {n} agents",
         "all": "tout l'historique",
         "allHint": "Tout l'historique : l'onglet ne suit pas la fenêtre des Coûts",
@@ -195,7 +194,9 @@
         "barReceived": "{n} délégation reçue de {name} | {n} délégations reçues de {name}",
         "unreadable": "Le classement par partenaire ne se lit pas. Les tableaux restent consultables.",
         "givenTally": "Confiées",
-        "receivedTally": "Reçues"
+        "receivedTally": "Reçues",
+        "given": "{n} confiée | {n} confiées",
+        "received": "{n} reçue | {n} reçues"
       }
     },
     "documents": {
@@ -626,7 +627,6 @@
         "none": "Aucun serveur défini.",
         "noMatch": "Aucun connecteur ne répond à cette recherche.",
         "unreadable": "mcp.toml ne définit rien : {why}",
-        "counts": "{servers} serveurs · {agents} agents · {fix} à régler",
         "summary": "Connecteurs par état",
         "absentPill": "variable absente | variables absentes",
         "defined": "mcp.toml",
@@ -645,7 +645,9 @@
         "ask": "Demandez-en un à l'Instance Steward.",
         "account": "Du compte ({n})",
         "tabDefined": "{n} défini | {n} définis",
-        "tabAccount": "{n} du compte"
+        "tabAccount": "{n} du compte",
+        "servers": "{n} serveur | {n} serveurs",
+        "toFix": "{n} à régler"
       },
       "account": "compte",
       "next": "prochaine mission",
@@ -766,7 +768,7 @@
         "strictLoseHead": "Perd · compte",
         "asked": "demandé",
         "filled": "prérempli",
-        "calls": "{n} appels",
+        "calls": "{n} appel | {n} appels",
         "toDefine": "à définir",
         "neverCalled": "+ {n} jamais appelés en 30 j",
         "strictNext": "Effective à la prochaine mission.",

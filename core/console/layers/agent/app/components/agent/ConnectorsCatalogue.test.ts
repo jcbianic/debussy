@@ -36,6 +36,7 @@ test("352:C1 a connector seen failing is marked so in « Vus dans les runs », a
 test("nothing defined, nothing seen, says so; an unreadable file is a notice", async () => {
   const empty = { entries: [], seen: [], to_fix: 0, unreadable: "", tally: [], using: 0, absent: 0 };
   assert.ok((await mount(Catalogue, { ...props, catalogue: empty, whole: empty })).find("[data-test=connectors-none]"));
+  assert.equal((await mount(Catalogue, { ...props, catalogue: empty, whole: empty })).find("[data-test=connectors-counts]")!.textContent, "0 serveur · 0 agent · 0 à régler");
   const broken = { ...empty, unreadable: "mcp.toml : TOML invalide" };
   assert.match((await mount(Catalogue, { ...props, catalogue: broken, whole: broken })).find("[data-test=connectors-unreadable]")!.textContent!, /TOML invalide/);
 });
