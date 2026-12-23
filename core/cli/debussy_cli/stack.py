@@ -77,6 +77,7 @@ SOURCES = (
     "app",
     "i18n",
     "layers",
+    "modules/icons",
     "public",
     "server",
     "nuxt.config.ts",

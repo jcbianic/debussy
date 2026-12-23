@@ -173,6 +173,12 @@ test("no style of the console blurs what lies behind its panels: a blur is drawn
   for (const { id } of STYLES) assert.equal(styleTokens(id)["--sk-glass"], "none", `${id}: --sk-glass`);
 });
 
+test("the fixed ground is laid once, on html: on any other element it is painted again at every frame of a scroll", () => {
+  const fixed = [...css("theme/base.css").matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, , body]) => /background-attachment:\s*fixed|\bfixed\b[^;]*var\(--sk-backdrop\)/.test(body!)).map(([, selector]) => selector!.replace(/\/\*[^]*?\*\//g, "").trim());
+  assert.deepEqual(fixed, ["html"]);
+  assert.match(css("theme/base.css"), /\nbody \{[^}]*background: none/, "nor the ground Nuxt UI gives it");
+});
+
 test("a palette declares no token of shape and a style none of colour: the two sets do not meet", () => {
   const shape = STYLE_TOKENS, colours = PALETTE_TOKENS;
   assert.deepEqual(shape.filter((t) => colours.includes(t)), []);

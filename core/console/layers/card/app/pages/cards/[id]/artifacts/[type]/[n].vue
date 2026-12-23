@@ -18,7 +18,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
 </script>
 
 <template>
-  <AppPage v-if="data" head="line" wide focus :rail-label="t('card.artifactPage.railLabel')">
+  <AppPage v-if="data" head="line" wide focus data-fit="artifact" :rail-label="t('card.artifactPage.railLabel')">
     <template #title>{{ t("card.artifactTitle", { label: shelf?.label ?? type, n }) }}</template>
     <template #meta>
       <CardArtifactBar :detail="data" :tab="type" @tab="(to) => navigateTo(cardArtifactTarget(data!, to))">

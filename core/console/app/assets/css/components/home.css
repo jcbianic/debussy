@@ -213,9 +213,9 @@
 .read .conversation__start { flex: 1; min-height: 0; padding: 14px 60px 14px 14px; overflow-y: auto; }
 .read__title:focus { outline: none; }
 .read__back { display: none; }
-/* A small screen (the page says so: `alone`): the reading stands alone under the shell's bar. */
-.page:has(.home[data-read="alone"]) { padding: 0; }
-.page:has(.home[data-read="alone"]) .page-head, .shell:has(.home[data-read="alone"]) .card-fab,
+/* A small screen (the page says so: `alone`, `data-alone`, and on the document for the shell's button): the reading stands alone under the shell's bar. */
+.page[data-alone] { padding: 0; }
+.page[data-alone] .page-head, html[data-alone] .card-fab,
 .home[data-read="alone"] > :not(.home__body), .home[data-read="alone"] .home__body > :not(.home__read) { display: none; }
 .home[data-read="alone"] .home__body { display: block; }
 .home[data-read="alone"] .home__read { position: static; height: calc(100dvh - var(--sk-bar-h)); min-height: 360px; border-width: 0; border-radius: 0; box-shadow: none; }

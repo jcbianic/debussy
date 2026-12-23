@@ -30,7 +30,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
   const lines = computed(() => journalMerge([...olders.value, ...(read.data.value ? [read.data.value] : []), ...newers.value]));
   const more = computed(() => olderMore.value ?? read.data.value?.more ?? false);
   const failure = computed(() => failed.value || (read.error.value ? errorText(read.error.value, tongue.value) : ""));
-  const busy = computed(() => asking.value);
+  const busy = computed(() => asking.value || (shown() && !read.data.value && !read.error.value));   // its first page too
 
   /** Runs `ask` for the journal as it is now, and keeps its answer unless the scope, the state or whose lines changed meanwhile. */
   async function whileHere<T>(ask: () => Promise<T>, keep: (page: T) => void) {

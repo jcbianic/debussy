@@ -26,5 +26,5 @@ export const usePlanApi = (gateway = useGateway()) => ({   // with the Director'
   tell: (agent: string, text: string, aim: PlanTalkAim = {}) =>
     gateway<PlanTold>(`/api/plan/recruits/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...aim } }),
   /** The boards, with the types of card each knows: where an intake may be armed. Reads the boards' files, which the gateway's mark stamps. */
-  boards: () => gateway<Pick<Schemas["BoardListing"], "boards">>("/api/boards", { query: { limit: 200 } }),
+  boards: () => gateway<Schemas["BoardListing"]>("/api/boards", { query: { q: "", limit: 200 } }),
 });

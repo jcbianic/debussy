@@ -14,17 +14,17 @@ let setups = 0;
 const Tile = defineComponent({
   name: "Tile",
   props: { n: { type: Number, required: true } }, emits: ["pick"],
-  setup: (p, { emit }) => { setups += 1; return () => h("button", { onClick: () => emit("pick", p.n) }, `tuile ${p.n}`); },
+  setup: (p, { emit }) => { setups += 1; return () => h("button", { "data-far": p.n > 8 ? "" : undefined, onClick: () => emit("pick", p.n) }, `tuile ${p.n}`); },
 });
 
 /** The page the server drew, hydrated: `n` its tile's number. */
-async function hydrated(component: Component) {
+async function hydrated(component: Component, first = 1) {
   // Set by the test that hydrates, never by a root `beforeEach`: without isolation that one runs before every test of the process, the other files' too.
   seen = [];
   Object.assign(globalThis, {
-    IntersectionObserver: class { on = true; constructor(cb: (e: { isIntersecting: boolean }[]) => void) { seen.push(() => { if (this.on) cb([{ isIntersecting: true }]); }); } observe() { /* the test says when */ } disconnect() { this.on = false; } },
+    IntersectionObserver: class { on = new Set<Element>(); constructor(cb: (e: { isIntersecting: boolean; target: Element }[]) => void) { seen.push(() => cb([...this.on].map((target) => ({ isIntersecting: true, target })))); } observe(el: Element) { this.on.add(el); } unobserve(el: Element) { this.on.delete(el); } disconnect() { this.on.clear(); } },
   });
-  const n = ref(1), picked: number[] = [];
+  const n = ref(first), picked: number[] = [];
   const page = () => createSSRApp({ render: () => h("main", [h(component, { n: n.value, onPick: (x: number) => picked.push(x) })]) });
   const el = document.createElement("div");
   el.innerHTML = await renderToString(page());
@@ -56,6 +56,16 @@ test("never seen, it is live at the browser's first idle turn", async () => {
   assert.equal(setups, 1, "seen after that, it is not made again");
   click();
   assert.deepEqual(picked, [1]);
+});
+
+test("drawn far from the screen by the server, the browser's idle turn leaves it be: it is live once near", async () => {
+  const { click, picked } = await hydrated(later(Tile), 9);
+  await idle();
+  assert.equal(setups, 0);
+  seen[0]!();
+  assert.equal(setups, 1);
+  click();
+  assert.deepEqual(picked, [9]);
 });
 
 test("a prop that changes before draws it anew, live", async () => {

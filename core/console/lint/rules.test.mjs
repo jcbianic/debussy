@@ -119,10 +119,12 @@ test("an animation that loops forever is refused, anywhere in the CSS; one that 
 });
 
 test("a :has() whose subject's every child or descendant is styled is refused; an attribute on the subject, or a :has() with no universal after it, is not", async () => {
-  for (const css of [".a:has(.b) > * { flex: none; }\n", ".a:has(.b:not([c])) > * { flex: none; }\n", ".a:has(.b) * { flex: none; }\n", ".a:has(.b) ~ * { flex: none; }\n"]) {
+  for (const css of [".a:has(.b) > * { flex: none; }\n", ".a:has(.b:not([c])) > * { flex: none; }\n", ".a:has(.b) * { flex: none; }\n", ".a:has(.b) ~ * { flex: none; }\n",
+    ".a:has(.b) > :not(.c) { flex: none; }\n", ".a:has(input:checked) span { flex: none; }\n", ".a:has(.b) .c > li:last-child { flex: none; }\n",
+    ".page:has(.b) .c { flex: none; }\n", ".page[data-c]:has(.b) > .c { flex: none; }\n", ".shell:has(.b) .c { flex: none; }\n"]) {
     assert.ok((await styleRules("app/assets/css/components/bad.css", css)).includes("selector-disallowed-list"), css);
   }
-  for (const css of [".a[data-b] > * { flex: none; }\n", ".a:has(.b) > .c { flex: none; }\n", ".a:has(> *) { gap: 4px; }\n", ".a:has(.b), .c > * { flex: none; }\n"]) {
+  for (const css of [".a[data-b] > * { flex: none; }\n", ".a:has(.b) > .c { flex: none; }\n", ".a:has(> *) { gap: 4px; }\n", ".a:has(.b), .c > * { flex: none; }\n", ".a:has(.b) :is(.c, .d) { flex: none; }\n", ".a:has(.b) li .c { flex: none; }\n", ".a > li:has(+ .b) { flex: none; }\n", ".page:has(.b) { flex: none; }\n", ".page[data-fit=\"b\"] .c { flex: none; }\n"]) {
     assert.deepEqual(await styleRules("app/assets/css/components/good.css", css), [], css);
   }
 });

@@ -13,8 +13,10 @@
   --sk-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.3'/%3E%3C/svg%3E");
 }
 
-html, body { background: var(--sk-backdrop); background-attachment: fixed; color: var(--sk-ink); font-family: var(--sk-font-ui); }
-body { font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antialiased; }
+/* The ground is the page's alone (`html`): on `body` too, a fixed ground is painted again, whole, at every frame of a scroll. */
+html { background: var(--sk-backdrop); background-attachment: fixed; }
+html, body { color: var(--sk-ink); font-family: var(--sk-font-ui); }
+body { background: none; font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antialiased; }
 
 ::selection { background: color-mix(in oklab, var(--sk-accent) 28%, transparent); }
 * { scrollbar-width: thin; scrollbar-color: var(--sk-line2) transparent; }

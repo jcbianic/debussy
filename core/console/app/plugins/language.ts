@@ -2,7 +2,11 @@
 // Decided once on the server and kept in `useState("language")`: the browser never reads the cookie while it hydrates,
 // or a cookie written meanwhile (another tab) would make it pick another language than the server drew.
 import type { Schemas } from "~/utils/gateway.gen";
+import { toRaw, type Ref } from "vue";
 import { languageCookie, languageOf } from "~/utils/locale";
+import { quickly } from "~/utils/said";
+
+type Translate = Parameters<typeof quickly>[0];
 
 export default defineNuxtPlugin({
   name: "debussy:language",
@@ -17,6 +21,10 @@ export default defineNuxtPlugin({
       const cookie = known.value?.instance ? useCookie<string | null>(languageCookie(known.value.instance)).value : null;
       language.value = languageOf(cookie, known.value?.language);
     }
-    await (nuxtApp.$i18n as { setLocale(language: string): Promise<void> }).setLocale(language.value);
+    const i18n = nuxtApp.$i18n as unknown as { t: Translate; locale: Ref<string>; messages: Ref<Record<string, unknown>>; setLocale(language: string): Promise<void> };
+    await i18n.setLocale(language.value);
+    const t = quickly(i18n.t, () => i18n.locale.value, () => toRaw(i18n.messages.value)[i18n.locale.value]);
+    i18n.t = t;
+    nuxtApp.vueApp.config.globalProperties.$t = t as typeof nuxtApp.vueApp.config.globalProperties.$t;
   },
 });

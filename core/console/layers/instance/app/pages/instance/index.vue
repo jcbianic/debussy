@@ -11,11 +11,13 @@ const avatar = useInstanceAvatar();
 const keys = useInstanceShortcuts();
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;
 const kinds = ref<readonly string[]>([]);
-const journal = useJournal(() => "*", { poll: true, kinds: () => kinds.value });
+const journal = browserReads(() => useJournal(() => "*", { poll: true, kinds: () => kinds.value }));   // up to 500 lines, the last of the page: read once the rest is there
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const journalLink = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : boardPath(journalOwner(l).ref));
 const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: Number(owner.slice(5)) }) : boardPath(owner.split(":").slice(1).join(":")));
-await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]);
+// Back to a place of the page: its lines are awaited, or the page is too short to hold it.
+const back = import.meta.client && !useNuxtApp().isHydrating && (history.state as { scroll?: { top?: number } } | null)?.scroll?.top;
+await Promise.all([ready, upkept.ready, keys.ready, avatar.ready, back ? journal.ready : undefined]);
 const now = useNow();
 const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");
 const clock = () => now.value;   // the page's clock for what it draws, a getter that does not change: each presenter draws again only when a time it says does

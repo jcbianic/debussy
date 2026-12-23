@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref, watch } from "vue";
 import { mountComposable, startEach, tick } from "../../../../test/composable.ts";
+import { whenNear } from "../../../../app/utils/near.ts";
 import { useBoardSpot } from "./useBoardSpot.ts";
 
 startEach(import.meta.url);
@@ -54,5 +55,17 @@ test("640: a second spot of the same card puts it out and lights it again, for a
   await result.spot(3);
   await tick(1000);
   assert.deepEqual(seen, [3, 0, 3]);
+  await unmount();
+});
+
+test("a « Suit 2 » draws every tile whole before it lights one: made live, then drawn, none grows while the page scrolls to it", async (t) => {
+  const before = globalThis.IntersectionObserver;
+  t.after(() => { globalThis.IntersectionObserver = before; });
+  Object.assign(globalThis, { IntersectionObserver: class { observe() { /* none comes near */ } unobserve() { /* none did */ } disconnect() { /* nothing held */ } } });
+  const { result, unmount } = await open();
+  const el = document.createElement("article"), said: string[] = [];
+  whenNear(el, () => { said.push(`live, ${result.lit.value}`); whenNear(el, () => said.push(`drawn, ${result.lit.value}`)); });
+  await result.spot(2);
+  assert.deepEqual([said, result.lit.value], [["live, 0", "drawn, 0"], 2]);
   await unmount();
 });

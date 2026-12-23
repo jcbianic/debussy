@@ -111,15 +111,16 @@ test("596:T1b the server's render reads none of the sidebar's counts nor of anot
   assert.deepEqual(among(reads, COUNTS), [], `the sidebar or another page's reads are made by the server: ${reads.join(" ")}`);
 });
 
-// What a card's page may read before its first byte (card 596, criterion 1): the frame, the card and its journal. Its column and what awaits on its board are read in the browser.
-test("596:T3 the server's render of a card reads its frame, the card and its journal, at most 8", { timeout: 120_000 }, async () => {
+// What a card's page may read before its first byte (card 596, criterion 1): the frame and the card. Its column and what awaits on its board are read in the browser.
+test("596:T3 the server's render of a card reads its frame and the card, at most 8: its journal only on its tab", { timeout: 120_000 }, async () => {
   const all = await readsOf(`/cards/${first}`);
   const talk = [/^\/sessions\/[^/?]+(\/trace|\?steps=0)$/, new RegExp(`^/cards/${first}/delegations$`)];   // the card's own conversation with its handler: the page's content, not a region apart
   const reads = all.filter((r) => !talk.some((a) => a.test(r)));
-  const allowed = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/, new RegExp(`^/cards/${first}$`), /^\/journal(\/digest)?\b/];
-  assert.deepEqual(reads.filter((r) => !allowed.some((a) => a.test(r))), [], `reads beyond the frame, the card and its journal: ${reads.join(" ")}`);
+  const allowed = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/, new RegExp(`^/cards/${first}$`)];
+  assert.deepEqual(reads.filter((r) => !allowed.some((a) => a.test(r))), [], `reads beyond the frame and the card: ${reads.join(" ")}`);
   assert.deepEqual(reads.filter((r) => /^\/cards\/(board\/|awaiting)/.test(r)), [], "the column and what awaits are read by the server");
   assert.ok(reads.length <= 8, `${reads.length} reads: ${reads.join(" ")}`);
+  assert.equal((await readsOf(`/cards/${first}?vue=journal`)).filter((r) => /^\/journal\b/.test(r)).length, 2, "its lines and their digest, on the tab that draws them");
 });
 
 /** A page of the console, loaded and hydrated: the messages the browser said that mention a hydration mismatch. */
@@ -223,5 +224,31 @@ test("596:N5 the sidebar's entries keep their box when the counts come", { timeo
   const bare = (await home.boundingBox()).height;
   await home.evaluate((link) => link.insertAdjacentHTML("beforeend", '<span class="rail__badge">3</span>'));
   assert.equal((await home.boundingBox()).height, bare, "a badge makes the entry grow");
+  await context.close();
+});
+
+test("a place in the instance's journal, which the browser reads after the page, is kept by Back", { timeout: 120_000 }, async () => {
+  for (let i = 1; i <= 30; i++) assert.ok((await fetch(`${instance.gatewayUrl}/cards`, { method: "POST", headers: { cookie, "content-type": "application/json", connection: "close" }, body: JSON.stringify({ title: `Une ligne ${i}`, board: BOARD, type: "work" }) })).ok);   // a line each
+  assert.deepEqual((await readsOf("/instance")).filter((r) => /^\/journal\b/.test(r)), [], "the server does not read it");
+  const context = await browser.newContext({ viewport: { width: 1200, height: 400 } });
+  await instance.signIn(context);
+  const page = await context.newPage();
+  const drawn = async () => { await page.locator("[data-test=journal-day]").first().waitFor(); await page.waitForTimeout(800); };
+  const at = () => page.evaluate(() => Math.round(window.scrollY));
+  await page.goto(`${instance.url}/instance`);
+  await drawn();
+  const empty = await page.evaluate(() => document.querySelector("[data-test=journal]").getBoundingClientRect().top + window.scrollY);
+  await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+  await page.waitForTimeout(300);
+  const place = await at();
+  assert.ok(place > empty, `the page is long enough for its place to be in the journal (${place}, which starts at ${empty})`);
+  await page.locator("#rail [data-test=nav-plan]").click();
+  await page.locator("[data-test=plan-capture-open]").waitFor();
+  await page.waitForFunction(() => window.scrollY === 0);   // gone back before the page left has had its own place, Nuxt gives that one to the page come back to
+  await page.evaluate(() => { const { data } = window.useNuxtApp().payload; for (const key of Object.keys(data)) if (/journal/.test(key)) delete data[key]; });   // as after an act of the tab: read again
+  await page.goBack();
+  await drawn();
+  const back = await at();
+  assert.ok(Math.abs(back - place) <= 40, `back at ${back}, left at ${place}`);   // a few pixels less, as when the server drew it all
   await context.close();
 });

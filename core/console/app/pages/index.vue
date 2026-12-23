@@ -11,6 +11,7 @@ watch(() => pile.at.value !== null, home.reading);   // the order stands while o
 const env = browserReframeEnv();
 // A small screen: the reading takes the list's place.
 const alone = ref(false);
+useHead({ htmlAttrs: { "data-alone": () => (pile.at.value && alone.value ? "" : undefined) } });   // for the shell's button alone: the head is written after the page, whose own `data-alone` comes with what it draws
 let left = 0;   // the height the list was at
 let unfollow = () => {};
 const open = (thread: HomeThread) => {
@@ -46,7 +47,7 @@ const board = computed(() => home.threadView.value.groups.find((g) => g.board &&
 </script>
 
 <template>
-  <AppPage>
+  <AppPage :data-alone="pile.at.value && alone ? '' : undefined">
     <template #title>{{ $t('shell.home.title') }}</template>
     <template #meta><span v-if="home.total.value" class="num" data-test="home-total">{{ $t('shell.home.total', { n: home.total.value }) }}</span></template>
     <div class="home" :data-read="pile.at.value ? (alone ? 'alone' : '') : undefined">

@@ -39,6 +39,22 @@ test("a journal not shown reads nothing, its digest neither, and polls nothing; 
   await unmount();
 });
 
+test("it is busy while its first page is read, never while it is not shown", async () => {
+  let answer = () => {};
+  gateway.on("GET /api/journal", () => new Promise((ok) => { answer = () => ok(page([3])); }));
+  gateway.on("GET /api/journal/digest", { scope: "card:1" });
+  const shown = ref(false);
+  const { result, unmount } = await mountComposable(() => useJournal(() => "card:1", { shown: () => shown.value }));
+  assert.equal(result.busy.value, false);
+  shown.value = true;
+  await tick(10);
+  assert.equal(result.busy.value, true);
+  answer();
+  await settle();
+  assert.deepEqual([result.busy.value, ids(result)], [false, [3]]);
+  await unmount();
+});
+
 test("polled, it asks only for what is newer than the newest place and adds it, never reading the page again", async () => {
   gateway.on("GET /api/journal", page([3, 4]));
   const { result, unmount } = await mountComposable(() => useJournal(() => "*", { poll: true }));

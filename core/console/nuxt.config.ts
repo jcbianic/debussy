@@ -42,6 +42,13 @@ export default defineNuxtConfig({
     experimental: { typedOptionsAndMessages: "default", httpCacheDuration: 31536000 },
   },
   css: ["~/assets/css/main.css"],
+  // A page's scripts come in a few files, never one for each set of modules two pages share (a hundred files a page, asked six at a time on a network, each linked by hand at
+  // a navigation): what the app starts with, the shell (the layout and all it draws, on every page), and what pages share, by the pages that share it.
+  vite: { $client: { build: { rolldownOptions: { output: { codeSplitting: { groups: [
+    { name: "core", tags: ["$initial"], priority: 3 },
+    { name: "shell", test: /[\\/]app[\\/]layouts[\\/]default\.vue/, priority: 2 },
+    { name: "shared", minShareCount: 2, entriesAware: true, entriesAwareMergeThreshold: 20_000, priority: 1 },
+  ] } } } } } },
   // Dark for whoever has chosen nothing (color-mode remembers a choice, « Auto » included, in localStorage, and keeps it).
   colorMode: { preference: "dark", fallback: "dark", classSuffix: "" },
   // /api/** is relayed by server/api/[...path].ts (after the Host and Origin check), not by a route rule: those run before the middleware.
@@ -66,12 +73,11 @@ export default defineNuxtConfig({
   // whole in the sources, never composed (`U${kind}`): ESLint's `debussy/u-named-whole`.
   ui: { experimental: { componentDetection: true } },
   icon: {
+    // The icons the sources name are drawn by the build's stylesheet (modules/icons): what is here serves the others, the names an instance chooses, one by one.
     // Not under /api: all of /api/** is relayed to the gateway, which serves no icons.
     localApiEndpoint: "/_nuxt_icon",
-    // The icons of the shell and the bricks go into the bundle, including those named in a .ts (a brick's navigation entry).
-    clientBundle: { scan: { globInclude: ["app/**/*.{vue,ts}"] } },
     // Debussy's own icons (`i-debussy-<name>`), drawn as Lucide's are (a stroke of 2, `currentColor`): the sources of a link a brand
-    // would otherwise draw (Notion, Claude). The scan finds them as it finds the others, and they go into the same bundle.
+    // would otherwise draw (Notion, Claude).
     customCollections: [{ prefix: "debussy", dir: "./app/assets/icons" }],
   },
   // The styles name their fonts in --sk-font-* tokens, never in a font-family the module would find: each family is declared globally.

@@ -136,6 +136,38 @@ export function renderMark(held: string | null, said: string): string {
 /** The console's one feed, fed by `plugins/changes.client.ts` and heard by every read of the ledger (`usePolling`). */
 export const LEDGER = ledgerFeed();
 
+/** What `streaming` asks of an `EventSource`. */
+export interface Stream { readonly readyState: number; onmessage: ((e: MessageEvent<string>) => void) | null; onerror: ((e: Event) => void) | null; close: () => void }
+
+const CLOSED = 2;   // EventSource.CLOSED: the browser reopens a lost stream by itself, and gives up one it was refused
+const AGAIN_MS = 5000;   // a refused stream is asked again after this
+
+/** Feeds `feed` from the gateway's stream (`make`), while `allowed` and the page is shown; the returned function opens it if it is not. A hidden
+ *  tab reads nothing (`whileShown`) and gives its stream back: over HTTP/1.1 a browser opens six connections to a host for all its tabs, and a
+ *  stream holds one for good, so that the sixth tab left none for any read of any of them. Shown again, the first mark says whether the ledger
+ *  moved meanwhile, and wakes the reads only if it did. */
+export function streaming(feed: LedgerFeed, make: () => Stream, allowed: () => boolean = () => true, page: Page = document): () => void {
+  let source: Stream | null = null;
+  const open = () => {
+    if (source || page.hidden || !allowed()) return;
+    const s = (source = make());
+    s.onmessage = (e) => feed.said(e.data);
+    s.onerror = () => {
+      if (source !== s) return;
+      feed.lost();
+      if (s.readyState !== CLOSED) return;
+      source = null;
+      setTimeout(open, AGAIN_MS);
+    };
+  };
+  page.addEventListener("visibilitychange", () => {
+    if (!page.hidden) { feed.lost(); return open(); }   // until its first mark, the reads go on their period
+    source?.close();
+    source = null;
+  });
+  return open;
+}
+
 /** A clock for a read of the ledger: when `feed` says the ledger moved, it ticks at once if a period has gone since the last tick, else at
  *  the period's next tick (a busy ledger, moving every second, is read no more often than polling read it); on its period while the stream
  *  is closed; while it is open and nothing moves, once `LEDGER_QUIET_MS` (or the period, if longer) have gone since the last tick. A move

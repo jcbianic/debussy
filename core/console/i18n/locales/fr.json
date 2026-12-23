@@ -688,6 +688,7 @@
       "foldAll": "Tout replier",
       "unfoldAll": "Tout déplier",
       "emptyDirector": "Le Directeur n'a rien écrit ici.",
+      "reading": "Lecture du journal…",
       "empty": "Rien n'est écrit.",
       "cardOwner": "n° {ref} · {name}",
       "cardRef": "n° {id}",
