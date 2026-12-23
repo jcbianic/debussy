@@ -1,29 +1,35 @@
-// ESLint over the console (with its cache) and stylelint over its CSS and its extensions', side by side: neither reads the other's files. The code is
-// the worse of the two.
-import { spawn } from "node:child_process";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+// ESLint over the console and its extensions' console layers, then stylelint over the CSS of both, unless they last passed on the same files. In one process: the parsers and Nuxt's
+// configuration are long to load. The console's ESLint and stylelint keep the result of a file until the file or what it is judged by changes;
+// the extensions' files, few, are read each time.
+import { globSync, rmSync } from "node:fs";
+import { resolve } from "node:path";
+import { ESLint } from "eslint";
+import stylelint from "stylelint";
+import { MAPS, digest, unlessDone } from "../lint/cache.mjs";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const bin = (name) => resolve(ROOT, "node_modules/.bin", name);
-const EXTENSIONS = resolve(ROOT, "../../extensions");
-// The extensions' console layers have their own ESLint config (the i18n rules alone: they sit outside this folder), read from the extensions folder.
-const LINTERS = [
-  [bin("eslint"), "--max-warnings", "0", "--cache", "--cache-strategy", "content", "--cache-location", "node_modules/.cache/eslint/", "."],
-  { cwd: EXTENSIONS, run: [bin("eslint"), "-c", resolve(ROOT, "eslint.extensions.config.mjs"), "--max-warnings", "0", "--no-error-on-unmatched-pattern", "*/debussy_*/console/**/*.{vue,ts}"] },
-  [bin("stylelint"), "app/assets/css/**/*.css", "e2e/probe/**/*.css", "../../extensions/*/debussy_*/console/**/*.css", "--allow-empty-input"],
-];
+const EXTENSIONS = "../../extensions/*/debussy_*/console";
+process.chdir(resolve(import.meta.dirname, ".."));   // Nuxt's configuration looks for TypeScript from there
 
-const run = (linter) => new Promise((done) => {
-  const [command, ...args] = Array.isArray(linter) ? linter : linter.run;
-  const child = spawn(command, args, { cwd: Array.isArray(linter) ? ROOT : linter.cwd, stdio: ["ignore", "pipe", "pipe"] });
-  const out = [];
-  child.stdout.on("data", (d) => out.push(d));
-  child.stderr.on("data", (d) => out.push(d));
-  child.on("error", (e) => out.push(Buffer.from(`${command}: ${e.message}\n`)));
-  child.on("close", (code) => done({ code: code ?? 1, out: Buffer.concat(out) }));
-});
+/* A warning fails too. */
+async function eslint(files, options) {
+  const linter = new ESLint(options);
+  const results = await linter.lintFiles(files);
+  process.stdout.write(await (await linter.loadFormatter()).format(results));
+  return results.every((r) => !r.errorCount && !r.warningCount);
+}
 
-const ended = await Promise.all(LINTERS.map(run));
-for (const { out } of ended) process.stdout.write(out);
-process.exitCode = Math.max(...ended.map((e) => e.code));
+async function css(files) {
+  // Of the configuration, stylelint's cache sees what applies to the first file, and no version of a package.
+  const cacheLocation = `node_modules/.cache/stylelint/${digest(new URL("../stylelint.config.mjs", import.meta.url)).slice(0, 16)}/`;
+  const { report, errored } = await stylelint.lint({ files, formatter: "string", allowEmptyInput: true, cache: true, cacheStrategy: "content", cacheLocation });
+  if (errored) rmSync(cacheLocation, { recursive: true });   // it holds as clean a file whose one fault is a rule that stylelint does not know, and says it once
+  process.stdout.write(report);
+  return !errored;
+}
+
+await unlessDone("lint", { folders: [".", ...globSync(EXTENSIONS)], sources: [MAPS, "../../.gitignore"] }, async () => [
+  await eslint(["."], { cache: true, cacheStrategy: "content", cacheLocation: "node_modules/.cache/eslint/" }),
+  // The extensions' console layers sit outside this folder and have their own configuration, the i18n rules alone.
+  await eslint(["*/debussy_*/console/**/*.{vue,ts}"], { cwd: resolve("../../extensions"), overrideConfigFile: resolve("eslint.extensions.config.mjs"), errorOnUnmatchedPattern: false }),
+  await css(["app/assets/css/**/*.css", "e2e/probe/**/*.css", `${EXTENSIONS}/**/*.css`]),
+].every(Boolean));

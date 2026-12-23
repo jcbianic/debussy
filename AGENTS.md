@@ -283,7 +283,7 @@ e2e. From a checkout it runs on a temporary runtime of its own and measures noth
 
 - A test that waits on real time (a timeout, a kill, a whole pytest run) or times what it asserts (a cost in µs) is marked `@pytest.mark.slow`.
 - On a fresh clone or after a `nuxt prepare`, run `pnpm typecheck` before `pnpm lint`: `.nuxt/` is stale until then.
-- A script of the console that goes through `unlessDone` (`core/console/lint/cache.mjs`) does nothing on the very files it last passed on, and says so: `pnpm gen:gateway`. One that starts reading
+- A script of the console that goes through `unlessDone` (`core/console/lint/cache.mjs`) does nothing on the very files it last passed on, and says so: `pnpm gen:gateway`, `pnpm lint`. One that starts reading
   a file outside its `sources` adds it there: the review.
 - `pnpm e2e` needs `uv sync`, `pnpm install` and Playwright's Chromium and WebKit (`pnpm exec playwright install chromium webkit`), and runs `debussy start` of the checkout `DEBUSSY_HOME` names: in a session of an
   instance, set it to the worktree under test. It runs several files at once, an instance each (`scripts/e2e.mjs`, `E2E_PROCESSES`), and `sessions.e2e.test.mjs` in parts: a test there builds on its own part alone.

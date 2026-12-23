@@ -7,6 +7,9 @@ import { pathToFileURL } from "node:url";
 const ROOT = resolve(import.meta.dirname, "..");
 const INSTALLED = new URL("../node_modules/.pnpm/lock.yaml", import.meta.url);
 
+/* The names, and ESLint's configuration, that the lint and the tests read in what Nuxt writes (eslint.config.mjs, lint/nuxt-maps.mjs). */
+export const MAPS = ".nuxt/{eslint.config.mjs,imports.d.ts,components.d.ts}";
+
 /* Changes with the packages installed, and with these files (a URL) and values. */
 export function digest(...parts) {
   const hash = createHash("sha256");
