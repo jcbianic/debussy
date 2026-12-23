@@ -1,7 +1,7 @@
 // Read again and again, as long as a component that asks for it is mounted (in the browser only) and the page is shown: a hidden tab reads nothing,
 // and reads again as soon as it is shown (utils/polling.ts, whileShown). A read `outside` the ledger (a file, a stream, the machine) keeps its period, since nothing tells the console that it moved.
 const timers = sharedTimers(whileShown(changing(intervals, LEDGER)));
-const outside = sharedTimers();
+const outside = sharedTimers(whileShown(breathing(intervals)));
 let paused = 0;
 
 /** Every poll held back until the returned `resume` is called: for the length of an act after which what the page reads is gone (a
@@ -14,7 +14,7 @@ export function pausePolling(): () => void {
 
 export function usePolling(fn: () => Promise<unknown>, o: { ms?: number; key?: MaybeRefOrGetter<string>; during?: () => boolean; outside?: boolean } = {}) {
   const own = Symbol("polling");
-  const read = () => { if (!paused) fn().catch(() => {}); };
+  const read = () => (paused ? undefined : fn().catch(() => {}));   // the promise is given to the timer, which reads nothing again on top of it
   const timer = (o.outside ? outside : timers).follow(read, o.ms ?? 2000);
   const keyed = () => (o.key === undefined ? own : toValue(o.key));
   const held = () => !o.during || o.during();
@@ -22,7 +22,7 @@ export function usePolling(fn: () => Promise<unknown>, o: { ms?: number; key?: M
   let unwatch: (() => void) | undefined;
   onMounted(() => {
     hold(keyed(), held());
-    unwatch = watch([keyed, held], ([k, on], [, was]) => { hold(k, on); if (on && !was) read(); });
+    unwatch = watch([keyed, held], ([k, on], [, was]) => { hold(k, on); if (on && !was) void read(); });
   });
   onBeforeUnmount(() => { unwatch?.(); timer.release(); });
 }

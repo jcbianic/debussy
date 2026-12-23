@@ -5,9 +5,10 @@
 // hidden (`whileShown`). `keepSame` keeps the data already there when a read answers the same, and its parts that say the same when it
 // does not; `changed` says when a read said something new, the first read aside. A clock of the ledger (`changing`) ticks when the
 // gateway says the ledger moved (ADR 0087: `ledgerFeed`, which the plugin `changes.client.ts` feeds from `/api/changes`), and on its
-// period only while that stream is closed. Tested by `pnpm test`.
+// period only while that stream is closed. A read whose tick gives its promise is never read again on top of itself, and rests in proportion
+// to what it took (`breath`): a machine under load is asked less, not more. Tested by `pnpm test`.
 
-export interface Clock { start: (tick: () => void, ms: number) => unknown; stop: (handle: unknown) => void }
+export interface Clock { start: (tick: () => unknown, ms: number) => unknown; stop: (handle: unknown) => void }
 
 export type TimerKey = string | symbol;
 
@@ -29,7 +30,7 @@ export function whileShown(clock: Clock, page: () => Page = () => document): Clo
       let missed = false;
       const shown = () => { if (missed && !doc.hidden) { missed = false; tick(); } };
       doc.addEventListener("visibilitychange", shown);
-      return { inner: clock.start(() => { if (doc.hidden) missed = true; else tick(); }, ms), doc, shown };
+      return { inner: clock.start(() => { if (doc.hidden) { missed = true; return; } return tick(); }, ms), doc, shown };
     },
     stop(handle) {
       const h = handle as { inner: unknown; doc: Page; shown: () => void };
@@ -43,6 +44,44 @@ export function whileShown(clock: Clock, page: () => Page = () => document): Clo
  *  no line written, so it is read again all the same. */
 export const LEDGER_QUIET_MS = 30_000;
 
+/** The period of what the shell draws around every page (the counts of its rail, the header's cards): on a ledger that never rests, a page
+ *  reads what it is about every period of its own, and its surroundings at this one. On a ledger at rest a move is read at once all the same. */
+export const SHELL_MS = 10_000;
+
+/** How long a read rests once it answered, in times what it took. */
+const RESTS = 4;
+
+/** The pace of one timer's reads: `run` starts one, `rests` says that another would come on top of it, or too soon after it. A read asked
+ *  again on its period while the last one goes cancels it, so that a gateway slower than the period never has its answer drawn, and works
+ *  for nothing. A read that goes for `LEDGER_QUIET_MS` is given up: the next one is asked. */
+function breath(now: () => number) {
+  let last = now(), rest = 0, turn = 0;
+  return {
+    since: () => now() - last,
+    rests: () => now() - last < rest,
+    run(tick: () => unknown) {
+      const mine = ++turn;
+      last = now();
+      const going = tick();
+      if (!(going instanceof Promise)) { rest = 0; return; }
+      rest = LEDGER_QUIET_MS;
+      const ended = () => { if (mine === turn) rest = Math.min(LEDGER_QUIET_MS, (now() - last) * (1 + RESTS)); };
+      going.then(ended, ended);
+    },
+  };
+}
+
+/** `clock`, whose reads breathe: a tick that finds the last read under way, or resting, is let go. */
+export function breathing(clock: Clock, now: () => number = () => Date.now()): Clock {
+  return {
+    start(tick, ms) {
+      const pace = breath(now);
+      return clock.start(() => { if (!pace.rests()) pace.run(tick); }, ms);
+    },
+    stop: (handle) => clock.stop(handle),
+  };
+}
+
 /** What the gateway's stream says of the ledger (ADR 0087): whether it is open, and each time its mark moved, to whoever hears. The first
  *  mark wakes too: a read made before the stream opened (the page's own, at load) may have missed a move that came before the first mark,
  *  and nothing would say so until the quiet read of 30 s; but not when it is the mark the page's reads were made at (`seed`: the server's
@@ -51,20 +90,26 @@ export const LEDGER_QUIET_MS = 30_000;
 export function ledgerFeed() {
   let live = false;
   let mark = "";
-  const heard = new Set<() => void>();
+  let acts = 0;
+  const heard = new Set<(move: boolean) => void>();
+  const wake = (move: boolean) => { for (const hear of [...heard]) hear(move); };
   return {
     get live() { return live; },
+    /** How many acts this tab made (`acted`). */
+    get acts() { return acts; },
     said(now: string) {
       live = true;
       const moved = now !== mark;
       mark = now;
-      if (moved) for (const hear of [...heard]) hear();
+      if (moved) wake(true);
     },
+    /** This tab wrote: what it moved is read at once, whatever the period of who hears (`changing`), before or after the stream says it. */
+    acted() { acts += 1; wake(false); },
     lost() { live = false; },
     /** The mark the page's data was read at, before the stream said any. */
     seed(at: string) { if (!mark) mark = at; },
-    /** Hears every move until the returned function is called. */
-    hear(f: () => void): () => void {
+    /** Hears every move (`true`) and every act of the tab (`false`) until the returned function is called. */
+    hear(f: (move: boolean) => void): () => void {
       heard.add(f);
       return () => { heard.delete(f); };
     },
@@ -88,15 +133,24 @@ export const LEDGER = ledgerFeed();
 
 /** A clock for a read of the ledger: when `feed` says the ledger moved, it ticks at once if a period has gone since the last tick, else at
  *  the period's next tick (a busy ledger, moving every second, is read no more often than polling read it); on its period while the stream
- *  is closed; while it is open and nothing moves, once `LEDGER_QUIET_MS` (or the period, if longer) have gone since the last tick. */
+ *  is closed; while it is open and nothing moves, once `LEDGER_QUIET_MS` (or the period, if longer) have gone since the last tick. A move
+ *  heard while the last read goes or rests is kept for the tick that follows. A move that comes with an act of this tab waits for no period:
+ *  who acted sees what it did everywhere at once, the slow counts of the shell included. */
 export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () => Date.now()): Clock {
   return {
     start(tick, ms) {
-      let last = now();
+      const pace = breath(now);
       let moved = false;
-      const read = () => { last = now(); moved = false; tick(); };
-      const leave = feed.hear(() => { if (now() - last >= ms) read(); else moved = true; });
-      const inner = clock.start(() => { if (!feed.live || moved || now() - last >= Math.max(ms, LEDGER_QUIET_MS)) read(); }, ms);
+      let acts = feed.acts;   // the tab's acts this read has followed
+      const read = () => { moved = false; pace.run(tick); };
+      const leave = feed.hear((move) => {
+        moved ||= move;
+        const mine = feed.acts !== acts;
+        if (!moved || pace.rests() || (!mine && pace.since() < ms)) return;
+        acts = feed.acts;
+        read();
+      });
+      const inner = clock.start(() => { if (!pace.rests() && (!feed.live || moved || pace.since() >= Math.max(ms, LEDGER_QUIET_MS))) read(); }, ms);
       return { inner, leave };
     },
     stop(handle) {
@@ -171,25 +225,38 @@ export function changed(before: string | null | undefined, now: string | null | 
   return before != null && now != null && now !== before;
 }
 
+/** Timers shared by key: one runs for all who take the key, at the shortest of their periods, and ticks the last who took it. */
 export function sharedTimers(clock: Clock = whileShown(intervals)) {
-  const held = new Map<TimerKey, { ticks: Array<() => void>; handle: unknown }>();
-  function take(key: TimerKey, tick: () => void, ms: number) {
-    const t = held.get(key);
-    if (t) { t.ticks.push(tick); return; }
-    const ticks = [tick];
-    held.set(key, { ticks, handle: clock.start(() => ticks[ticks.length - 1]?.(), ms) });
+  type Held = { ticks: { tick: () => unknown; ms: number }[]; ms: number; handle: unknown };
+  const held = new Map<TimerKey, Held>();
+  const run = (t: Held) => clock.start(() => t.ticks.at(-1)?.tick(), t.ms);
+  function pace(t: Held): boolean {
+    const ms = Math.min(...t.ticks.map((x) => x.ms));
+    if (ms === t.ms) return false;
+    clock.stop(t.handle);
+    t.ms = ms;
+    t.handle = run(t);
+    return true;
   }
-  function give(key: TimerKey, tick?: () => void) {
+  function take(key: TimerKey, tick: () => unknown, ms: number) {
+    const t = held.get(key);
+    if (t) { t.ticks.push({ tick, ms }); pace(t); return; }
+    const made: Held = { ticks: [{ tick, ms }], ms, handle: undefined };
+    made.handle = run(made);
+    held.set(key, made);
+  }
+  function give(key: TimerKey, tick?: () => unknown) {
     const t = held.get(key);
     if (!t) return;
-    const at = tick ? t.ticks.lastIndexOf(tick) : t.ticks.length - 1;
+    const at = tick ? t.ticks.findLastIndex((x) => x.tick === tick) : t.ticks.length - 1;
     if (at >= 0) t.ticks.splice(at, 1);
-    if (!t.ticks.length) { clock.stop(t.handle); held.delete(key); }
+    if (!t.ticks.length) { clock.stop(t.handle); held.delete(key); return; }
+    if (pace(t)) void t.ticks.at(-1)!.tick();   // the timer given up may have owed a move
   }
   return {
     take,
     give,
-    follow(tick: () => void, ms: number) {
+    follow(tick: () => unknown, ms: number) {
       let current: TimerKey | undefined;
       return {
         to(key: TimerKey) {

@@ -36,7 +36,7 @@ test("with the stream open, the draft is read again when the gateway's mark move
   const { result, unmount } = await open();
   try {
     LEDGER.said("g:1");
-    await tick(5000);
+    await tick(10_000);
     const read = gateway.to("GET /api/instance/draft").length;
     await tick(10000);
     assert.equal(gateway.to("GET /api/instance/draft").length, read, "nothing moved: no git log on a timer");
@@ -95,7 +95,7 @@ test("the window shuts when the pill has nothing left to say", async () => {
   const { result, unmount } = await open();
   result.open.value = true;
   gateway.on("GET /api/instance/draft", waiting());
-  await tick(2000);
+  await tick(10_000);
   assert.equal(result.state.value, null);
   assert.equal(result.open.value, false);
   await unmount();
