@@ -1945,7 +1945,7 @@ class Cards:
             since=j.since(journal),
             groups=groups,
             waited=j.waited(journal, w),
-            agents=self._intervened(c.id, journal, doing.handler_agent),
+            agents=self._intervened(reach, journal, doing.handler_agent),
             recapped_at=last.at if (last := recap.last(journal)) else "",
             measure=measure,
             signal=j.signal(measure, figures),
@@ -2876,13 +2876,11 @@ class Cards:
         return sorted(found, key=lambda m: (m.depth, m.born_at, m.key))
 
     def _below(self, reach: _Reach) -> builtins.list[str]:
-        """The ids of the sub-sessions of the sessions that work for the card, read from the registry alone: sessions created by hand under one
-        (a ledger of before card 131). They are no party; their cost is their session's (`tree_cost_usd`)."""
+        """The ids of the sub-sessions of the sessions that work for the card, read from the registry alone, every tree in one read: sessions
+        created by hand under one (a ledger of before card 131). They are no party; their cost is their session's (`tree_cost_usd`)."""
         held = {s.id for s in reach.sessions}
-        found: dict[str, None] = {}
-        for s in reach.sessions:
-            found.update((n.id, None) for n in self._sessions.tree(s.id).sessions if n.id not in held)
-        return builtins.list(found)
+        trees = self._sessions.trees(held)
+        return builtins.list(dict.fromkeys(n.id for s in reach.sessions for n in trees[s.id].sessions if n.id not in held))
 
     def instruments(self, key: str, party: str = "") -> CardInstruments:
         """What a party used on the card (`CardInstruments`): the tools (`Bash` by command), the skills and the connectors of its
@@ -2992,12 +2990,11 @@ class Cards:
                 )
         return found
 
-    def _intervened(self, card: int, journal: Sequence[Entry], handler: str = "") -> builtins.list[CardAgent]:
-        """The agents that intervened on a card (`model.workers`): those that work for it (its handler's assignments, the delegations
+    def _intervened(self, reach: _Reach, journal: Sequence[Entry], handler: str = "") -> builtins.list[CardAgent]:
+        """The agents that intervened on a card (`model.workers`): those that work for it (`reach`: its handler's assignments, the delegations
         below them) and those whose session wrote a line of its journal (a steward, an archivist), each with its sessions there, the newest
         first, its handler (`handler`, an agent id) at the head whenever it came after another. The sessions of no agent make a last entry,
         "Sans agent" (its id is empty)."""
-        reach = self._reading.reach(card)
         seen = {s.id: s for s in reach.sessions}
         for sid in self._below(reach):  # a sub-session has no agent: "Sans agent"
             seen[sid] = self._sessions.get(sid).session
