@@ -183,6 +183,7 @@
       "state": "{label} {n}",
       "stateTitle": "{label} : {n}"
     },
+    "arrival": "Ouverture :",
     "skip": "Aller au contenu",
     "observabilityTab": "Observabilité · {tab}",
     "library": {
