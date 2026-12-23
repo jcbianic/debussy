@@ -37,7 +37,7 @@ const until = async (url, what) => {
   throw new Error(`${what} does not answer (${url})`);
 };
 
-/** Resolves once the instance answers: `{ url, gatewayUrl, instance, key(), exited, debussy(...args), adopt(kind, ...ids), signIn(context), stop() }`. `founded: false` leaves the hub with no login, for the console's door to found (`signIn` then has no login to give). */
+/** Resolves once the instance answers: `{ url, gatewayUrl, instance, key(), exited, debussy(...args), adopt(kind, ...ids), invite(login, name), signIn(context), stop() }`. `founded: false` leaves the hub with no login, for the console's door to found (`signIn` then has no login to give). */
 export async function throwaway({ core = OWN_CORE, consolePort, founded = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), "debussy-apercu-"));
   mkdirSync(join(root, "instance"));
@@ -78,6 +78,12 @@ export async function throwaway({ core = OWN_CORE, consolePort, founded = true }
       // A board's file written by hand is read at an id of the emitted form that the registry knows (ADR 0076): this inscribes `ids` as a fixture would.
       adopt: (kind, ...ids) => python("import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
         + "Ids(open_ledger(Settings.from_env().ledger)).adopt(sys.argv[2:], sys.argv[1])", kind, ...ids),
+      // `debussy director invite` needs the hub's terminal: the same verb, through the domain. It gives the secret of the link.
+      invite(login, name) {
+        const invited = python("import sys; from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite(*sys.argv[1:]))", login, name);
+        if (invited.status !== 0) throw new Error(invited.stderr);
+        return invited.stdout.trim();
+      },
       async signIn(context) {
         const given = await fetch(`http://127.0.0.1:${gateway}/director`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });
         if (!given.ok) throw new Error(`the door refused the Director's login: ${given.status} ${await given.text()}`);

@@ -43,6 +43,12 @@ test("a type is toggled by its button, which says whether it is shown, and « To
   assert.ok(find("[data-test=home-threads]"));
 });
 
+test("UX 5: each type's filter says its name beside its icon, in French and in English", async () => {
+  const names = async () => (await mount(Threads, props(mixed))).findAll("[data-test=threads-types] button").map((b) => [b.textContent!.trim(), !!b.querySelector("[data-icon]")]);
+  assert.deepEqual(await names(), ["Conversation", "Steward du board", "Steward de l'instance", "Apprentissage", "Requête"].map((n) => [n, true]));
+  await inLanguage("en", async () => assert.deepEqual(await names(), ["Conversation", "Board steward", "Instance steward", "Learning", "Request"].map((n) => [n, true])));
+});
+
 test("each filter has its empty state", async () => {
   const only = [conv("x", "talk", "idle", 5)];
   const says = async (scope: HomeScope) => (await mount(Threads, props(only, { scope }))).find("[data-test=threads-empty]")!.textContent!;

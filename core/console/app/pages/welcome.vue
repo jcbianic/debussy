@@ -11,6 +11,7 @@ const secret = ref("");
 const read = ref(false);   // the fragment is read in the browser: nothing is drawn before, so that no form is shown then withdrawn
 const sending = ref(false);
 const failure = ref("");
+const note = useWelcomeNote();
 
 async function give(password: string) {
   sending.value = true;
@@ -18,6 +19,7 @@ async function give(password: string) {
   try {
     await gateway("/api/director/welcome", { method: "POST", body: { secret: secret.value, password } });
     hubOpen.value = true;
+    note.value = true;
     await navigateTo("/", { replace: true });
   } catch (e) {
     failure.value = errorText(e, tongue.value);

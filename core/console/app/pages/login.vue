@@ -41,6 +41,7 @@ async function give(opening: Schemas["Opening"]) {
   }
 }
 
+const note = useWelcomeNote();
 const REFUSED = { LOGIN: ["login", "login"], NAME: ["name", "name"], PASSWORD: ["short", "password"] } as const;
 async function found(founding: Schemas["Founding"]) {
   sending.value = true;
@@ -50,6 +51,7 @@ async function found(founding: Schemas["Founding"]) {
   try {
     await gateway("/api/director/found", { method: "POST", body: { ...founding, key: founding.key || key.value } });
     hubOpen.value = true;
+    note.value = true;
     await navigateTo(directorReturn(route.query.then), { replace: true });
   } catch (e) {
     const code = errorCode(e);

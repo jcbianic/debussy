@@ -73,6 +73,8 @@
 .home-row__text .home-row__refused { padding-left: 8px; border-left: 3px solid var(--sk-warn); color: var(--sk-ink); }
 .home-row__go { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font-size: 13px; font-weight: 500; white-space: nowrap; }
 
+.home-welcome { flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; }
+.home-welcome b { flex: 1 1 260px; font-weight: 600; }
 .home-calm__go { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font-size: 14px; font-weight: 500; text-decoration: none; }
 .home-calm__go:hover { text-decoration: underline; }
 .home-row--asks { align-items: flex-start; }
@@ -109,8 +111,8 @@
 .threads { container: threads / inline-size; min-width: 0; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .threads__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
 .threads__head h2 { margin: 0 6px 0 0; font: var(--sk-title-weight) 17px/1.2 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); }
-.threads__types { display: inline-flex; gap: 2px; margin-left: auto; }
-.threads__types button { display: inline-grid; place-items: center; width: 30px; height: 28px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; }
+.threads__types { display: flex; flex-wrap: wrap; gap: 2px; }
+.threads__types button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); font: 12px var(--sk-font-ui); white-space: nowrap; cursor: pointer; }
 .threads__types button:hover { color: var(--sk-ink); }
 .threads__types button[aria-pressed="true"] { border-color: var(--sk-line2); background: var(--sk-raised); color: var(--sk-ink); }
 .threads .notice { margin: 10px 12px; }

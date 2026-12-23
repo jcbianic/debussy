@@ -409,6 +409,10 @@
     },
     "home": {
       "title": "Accueil",
+      "welcome": {
+        "said": "Les agents demandent, vous décidez : ✋ marque ce qui vous attend.",
+        "close": "Compris"
+      },
       "answers": {
         "title": "Vos réponses",
         "sent": "Réponse envoyée",
@@ -429,6 +433,7 @@
       "instance": "Instance",
       "seeSession": "Voir la session",
       "seeInstance": "Voir sur la page Instance",
+      "details": "Détails",
       "answer": "Répondre",
       "decide": "Trancher",
       "health": "Ça tourne ?",
@@ -806,17 +811,19 @@
       "off": "éteinte",
       "reconfigured": "configuration modifiée",
       "no_taker": {
-        "title": "Rien ne prend vos demandes : la boucle de `debussy start` est arrêtée",
-        "detail": "Mettre à jour, publier et redémarrer sont refusés tant qu'elle ne tourne pas. Relancez-la dans un terminal, dans le dossier de l'instance.",
+        "title": "Rien ne prend vos demandes : une partie de Debussy est arrêtée",
+        "detail": "La boucle de `debussy start` ne tourne plus : mettre à jour, publier et redémarrer sont refusés. Relancez-la dans un terminal, dans le dossier de l'instance.",
         "detailAsked": "À la relance, elle publie aussitôt le brouillon demandé : {n} geste. | {n} gestes."
       },
       "ledger_mismatch": {
-        "newer": "Le ledger est en v{ledger}, ce Debussy lit jusqu'à v{reads} : un Debussy plus récent l'a migré",
-        "older": "Le ledger est en v{ledger}, ce Debussy lit jusqu'à v{reads} : il a été remplacé par une copie plus ancienne",
-        "detail": "redémarrer sur ce Debussy-là avant de laisser travailler l'instance"
+        "newer": "Les données de l'instance viennent d'un Debussy plus récent que celui qui tourne",
+        "older": "Les données de l'instance ont été remplacées par une copie plus ancienne",
+        "detail": "Le ledger est en v{ledger}, ce Debussy lit jusqu'à v{reads}.",
+        "detailNewer": "Le ledger est en v{ledger}, ce Debussy lit jusqu'à v{reads} : redémarrez sur le plus récent avant de laisser travailler l'instance."
       },
       "unreadable": {
-        "title": "{file} ne se lit pas"
+        "title": "La définition de l'instance ne se lit pas",
+        "detail": "{file} : {why}"
       },
       "not_restarted": {
         "update": "La dernière mise à jour a échoué",
@@ -865,7 +872,7 @@
       "behind": {
         "tag": "Debussy {latest} est publié",
         "tagDetail": "{n} version au-dessus de {running} | {n} versions au-dessus de {running}",
-        "notUpdatable": "{detail} ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici"
+        "notUpdatable": "{detail} ; la version de Debussy n'est pas fixée pour cette instance (aucune épingle de tag dans son pyproject.toml) : elle ne se met pas à jour d'ici"
       },
       "repo_behind": {
         "title": "Le dépôt de l'instance a {n} commit que l'instance ne fait pas tourner | Le dépôt de l'instance a {n} commits que l'instance ne fait pas tourner"
@@ -881,7 +888,7 @@
         "detail": "une session dans son dossier, qui la met en place avec vous : sa définition, son README, son CLAUDE.md, l'accès au Product"
       },
       "unfilled": {
-        "title": "{n} agent sans fichier tenant un poste : générique | {n} agents sans fichier tenant un poste : génériques",
+        "title": "{n} agent tient un poste sans être défini | {n} agents tiennent un poste sans être définis",
         "one": "{agent} ({posts}) : debussy instance agents pull --template {agent}"
       },
       "template_changed": {
@@ -898,10 +905,11 @@
         "title": "Connecteur reçu sans être déclaré : {servers}"
       },
       "mcp_undefined": {
-        "title": "Connecteur nommé mais non défini dans {file} : {servers}"
+        "title": "Connecteur nommé mais jamais défini : {servers}",
+        "detail": "À définir dans {file}."
       },
       "mcp_unrestricted": {
-        "title": "{n} agent reçoit encore les connecteurs du compte | {n} agents reçoivent encore les connecteurs du compte",
+        "title": "{n} agent a accès à tous les connecteurs du compte | {n} agents ont accès à tous les connecteurs du compte",
         "detail": "Aucune clé mcp dans son fichier. | Aucune clé mcp dans leur fichier."
       }
     },

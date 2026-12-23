@@ -46,7 +46,7 @@ watch(() => props.applyError, (e) => { if (e) open.value = true; });   // a refu
         <p class="instance-pop__text" data-test="update-verdict">{{ verdict?.text ?? t("instance.update.unchecked") }}</p>
         <p v-if="update" class="instance-pop__hint" :title="update.source">{{ t("instance.update.checked", { ago: ago(update.checked_at, clock()) }) }}</p>
         <p v-if="upkeep" class="instance-pop__hint" data-test="update-ledger">{{ t("instance.update.ledger", { ledger: upkeep.ledger, reads: upkeep.reads }) }}</p>
-        <BaseNotice v-if="mismatch" tone="bad" icon="i-lucide-database-zap" data-test="update-ledger-alert">{{ attentionWords(mismatch, tongue, zone, clock()).title }} {{ attentionWords(mismatch, tongue, zone, clock()).detail }}</BaseNotice>
+        <BaseNotice v-if="mismatch" tone="bad" icon="i-lucide-database-zap" data-test="update-ledger-alert">{{ attentionWords(mismatch, tongue, zone, clock()).title }}. {{ attentionWords(mismatch, tongue, zone, clock()).detail }}</BaseNotice>
         <BaseNotice v-if="alert?.kind === 'no_taker'" tone="bad" icon="i-lucide-circle-alert" data-test="update-taker-alert" class="instance-pop__notice">
           <span class="instance-pop__notice-text">{{ attentionWords(alert, tongue, zone, clock()).title }} {{ attentionWords(alert, tongue, zone, clock()).detail }}</span>
           <span class="instance-attention__login" data-test="update-taker-command">
