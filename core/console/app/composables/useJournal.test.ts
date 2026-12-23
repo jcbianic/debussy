@@ -225,3 +225,16 @@ test("the kinds kept go to the first page, `before`, `after` and `day`, a change
   assert.equal(digests().length, 1 + 1, "read at the start, and again once a newer page brought places: never for a filter");
   await unmount();
 });
+
+test("the first word of what says it changed is no change: a page's journal is asked once, beside it", async () => {
+  gateway.on("GET /api/journal", page([3]));
+  const grown = ref<number | undefined>(undefined);
+  const { unmount } = await mountComposable(() => useJournal(() => "card:1", { changed: () => grown.value }));
+  grown.value = 1;
+  await settle();
+  assert.equal(asked().length, 1);
+  grown.value = 2;
+  await settle();
+  assert.deepEqual(asked().at(-1), { scope: "card:1", after: 3 });
+  await unmount();
+});
