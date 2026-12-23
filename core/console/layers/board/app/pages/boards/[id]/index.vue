@@ -24,8 +24,6 @@ const lotting = b.lotting;
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, openByLot, sought, looking, look, describing, editLook, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
 const cloned = computed(() => !!data.value?.clones.length);
 const tab = computed(() => boardTab(route.query, cloned.value));
-const cloneAlert = useCardCloneAlert(id, cloned);
-const tabs = computed(() => boardTabs(tongue.value, cloned.value && { alert: cloneAlert.value }));
 // What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
 // The release lens reads GitHub and the clone, outside the ledger: only once it is wanted (its filter opened, the axis on, or a `release=` in the address).
 const lensOpened = ref(false);
@@ -122,8 +120,11 @@ const evolution = computed(() => ({
   target: instanceBoards.value.find((x) => x.is_self)?.name ?? "",
 }));
 const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true, () => data.value?.board.name ?? "");
-// The drain of the columns that ask for it, asked once everything the page reads has answered (the stays replay every journal): none when no column asks.
-const drained = useBoardDrains(id, () => columns.value.some((c) => c.drain), Promise.all([b.whole, readAnswered(recruited.ready), readAnswered(veille.ready)]));
+// The drain of the columns that ask for it (the stays replay every journal; none when no column asks) and the clone's alert (git is asked): both once everything the page reads has answered.
+const read = Promise.all([b.whole, readAnswered(recruited.ready), readAnswered(veille.ready)]);
+const drained = useBoardDrains(id, () => columns.value.some((c) => c.drain), read);
+const cloneAlert = useCardCloneAlert(id, cloned, read);
+const tabs = computed(() => boardTabs(tongue.value, cloned.value && { alert: cloneAlert.value }));
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
 const recruitedFace = computed(() => boardFaceOf(recruited.recruits.value, recruited.agent.value) ?? null);
 const stewardFace = computed(() => (head.value ? boardFaceOf(recruited.recruits.value, head.value) : undefined));

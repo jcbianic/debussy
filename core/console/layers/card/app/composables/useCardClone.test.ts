@@ -100,6 +100,7 @@ test("a reading of the region on the default repository moves the dot, and spare
   await both.result.clone.refresh();
   assert.equal(both.result.alert.value, "", "the region's reading puts the dot out");
   await both.unmount();
+  await tick(60_000);
   const before = gateway.to(CLONE).length;
   const later = await mountComposable(() => useCardCloneAlert("flux"));
   assert.equal(gateway.to(CLONE).length, before + 1, "mounted again, the page reads again");
@@ -116,4 +117,57 @@ test("the alert reads nothing while it is not enabled, and reads once it is", as
   assert.equal(gateway.to(CLONE).length, 1);
   assert.equal(result.value, "le clone demande un regard");
   await unmount();
+});
+
+test("656:C4 the alert asks nothing until what the page reads has answered, then reads once", async () => {
+  gateway.on(CLONE, tree("read", { alert: true }));
+  const page = Promise.withResolvers<undefined>();
+  const on = ref(true);
+  const { result, unmount } = await mountComposable(() => useCardCloneAlert("flux", on, page.promise));
+  on.value = false;
+  await tick(0);
+  on.value = true;
+  await tick(0);
+  assert.equal(gateway.to(CLONE).length, 0);
+  page.resolve(undefined);
+  await tick(0);
+  assert.equal(gateway.to(CLONE).length, 1);
+  assert.equal(result.value, "le clone demande un regard");
+  await unmount();
+});
+
+test("656:C4 a page left, or disabled, before its reads answered asks nothing", async () => {
+  gateway.on(CLONE, tree("read"));
+  const page = Promise.withResolvers<undefined>();
+  const left = await mountComposable(() => useCardCloneAlert("flux", true, page.promise));
+  await left.unmount();
+  const on = ref(true);
+  const disabled = await mountComposable(() => useCardCloneAlert("flux", on, page.promise));
+  on.value = false;
+  page.resolve(undefined);
+  await tick(0);
+  assert.equal(gateway.to(CLONE).length, 0);
+  await disabled.unmount();
+});
+
+test("656:C4 back on a board within the minute, the dot stays and nothing is read; after it, the clone is read again", async () => {
+  gateway.on(CLONE, tree("read", { alert: true }));
+  await (await mountComposable(() => useCardCloneAlert("flux"))).unmount();
+  await tick(59_000);
+  const soon = await mountComposable(() => useCardCloneAlert("flux"));
+  assert.equal(gateway.to(CLONE).length, 1);
+  assert.equal(soon.result.value, "le clone demande un regard");
+  await soon.unmount();
+  await tick(1000);
+  await (await mountComposable(() => useCardCloneAlert("flux"))).unmount();
+  assert.equal(gateway.to(CLONE).length, 2);
+});
+
+test("656:C4 each board has its own minute", async () => {
+  const other = "GET /api/cards/board/autre/clone";
+  gateway.on(CLONE, tree("read"));
+  gateway.on(other, tree("read", { board: "autre" }));
+  await (await mountComposable(() => useCardCloneAlert("flux"))).unmount();
+  await (await mountComposable(() => useCardCloneAlert("autre"))).unmount();
+  assert.deepEqual([gateway.to(CLONE).length, gateway.to(other).length], [1, 1]);
 });
