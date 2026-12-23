@@ -216,7 +216,7 @@ class TaskPass:
     def watch(self, board: str, caller: Caller) -> None:
         """Each card stalled or silent (ADR 0046) is told to a task steward of the board, once per stop or silence. A card finished or archived
         frees its place, the guard switched off or Debussy paused or not: off or paused, it tells nothing, asks nothing and judges nothing, what
-        is due is told once it is back on.
+        is due is told once it is back on (after a pause of Debussy, which the ledger does not say, within 30 s: `Settled`).
         A message, never a barrier; one that could not be told (the pause) is told by a later pass. Nothing when Board has no cards."""
         cards = self._cards()
         if cards is None:
@@ -237,7 +237,6 @@ class TaskPass:
         if off:
             return
         if self._paused():
-            self._refused()  # the pause is not in the ledger: the pass is not settled, the first one once it resumes judges
             self._ended(board, caller)
             return
         now = self._clock()  # read once: what is due and what is told are judged on the same instant

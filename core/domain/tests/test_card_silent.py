@@ -97,6 +97,7 @@ def test_a_line_from_anyone_resets_the_silence_and_a_new_silence_is_told_again(s
     assert len(told(silent)) == 2
 
 
+@pytest.mark.proves("660:C3")
 def test_at_the_last_try_a_new_silence_asks_the_director(silent):
     asks = 'handler = "card-handler"\n\n[[types.journal]]\nid = "question"\nby = "session"\n\n'
     asks += '[[types.journal]]\nid = "answer"\nby = "director"\nanswers = "question"\n'

@@ -178,6 +178,7 @@ def test_a_message_the_pause_refused_is_told_by_a_later_pass(watched):
     watched.sweep()
     assert stewards(watched) == {}
     watched.paused = False
+    tick(watched, 1)  # the pass's age (`Settled`)
     watched.sweep()
     assert stewards(watched) == {"task-veille-1": [int(c)]}
 
@@ -274,6 +275,8 @@ def answered(w, c):
     w.cards.write(c, Write(kind="answer", text="Relance-la.", to=q.id), DIRECTOR)
 
 
+@pytest.mark.proves("660:C1")
+@pytest.mark.proves("660:C6")
 def test_the_last_try_tells_the_task_steward_and_asks_the_director_nothing(asking):
     (c,) = stall(asking)
     asking.sweep()
@@ -287,6 +290,7 @@ def test_the_last_try_tells_the_task_steward_and_asks_the_director_nothing(askin
     assert stewards(asking) == {"task-veille-1": [int(c), int(c)]}
 
 
+@pytest.mark.proves("660:C2")
 def test_without_a_question_stalled_minutes_after_the_call_the_core_asks_the_director_once(asking):
     c = last_try(asking)
     asking.sweep()
@@ -304,6 +308,7 @@ def test_without_a_question_stalled_minutes_after_the_call_the_core_asks_the_dir
     assert asking.cards.get(c).activity.late
 
 
+@pytest.mark.proves("660:C1")
 @pytest.mark.parametrize("who", ["steward", "handler"])
 def test_a_question_of_an_agent_stands_and_the_core_adds_none(asking, who):
     c = last_try(asking)
@@ -315,6 +320,7 @@ def test_a_question_of_an_agent_stands_and_the_core_adds_none(asking, who):
     assert [q.text for q in questions(asking, c)] == ["La CI est rouge : je la relance ?"]
 
 
+@pytest.mark.proves("660:C3")
 def test_a_new_stop_after_the_last_try_without_a_question_asks_with_no_third_call(asking):
     c = last_try(asking)
     stop_again(asking, c)
@@ -323,6 +329,7 @@ def test_a_new_stop_after_the_last_try_without_a_question_asks_with_no_third_cal
     assert stewards(asking) == {"task-veille-1": [int(c), int(c)]}
 
 
+@pytest.mark.proves("660:C3")
 def test_a_card_that_goes_on_after_the_last_try_is_asked_nothing(asking):
     c = last_try(asking)
     asking.cards.relaunch(c)
@@ -331,6 +338,7 @@ def test_a_card_that_goes_on_after_the_last_try_is_asked_nothing(asking):
     assert questions(asking, c) == []
 
 
+@pytest.mark.proves("660:C4")
 def test_after_the_directors_answer_a_new_stop_tells_the_task_steward_once_before_any_question(asking):
     c = last_try(asking)
     fall_back(asking)
@@ -345,6 +353,7 @@ def test_after_the_directors_answer_a_new_stop_tells_the_task_steward_once_befor
         assert len(questions(asking, c)) == asked + 1
 
 
+@pytest.mark.proves("660:C4")
 def test_the_call_after_an_answer_says_so_and_never_counts_past_the_tries(asking):
     c = last_try(asking)
     fall_back(asking)
@@ -374,6 +383,7 @@ options = [{ id = "keep", label = "La garder" }, { id = "drop", label = "La reti
 """
 
 
+@pytest.mark.proves("660:C4")
 def test_an_answer_to_a_questionnaire_opens_a_call_too(asking, tmp_path):
     asking.define("veille", ANSWERING)
     c = last_try(asking)
@@ -396,6 +406,7 @@ def test_after_a_mere_message_of_the_director_a_new_stop_asks_at_once(asking):
     assert len(stewards(asking)["task-veille-1"]) == 2
 
 
+@pytest.mark.proves("660:C5")
 def test_debussy_paused_no_call_after_an_answer_until_it_resumes(asking):
     c = last_try(asking)
     fall_back(asking)
@@ -405,17 +416,20 @@ def test_debussy_paused_no_call_after_an_answer_until_it_resumes(asking):
     asking.sweep()
     assert len(stewards(asking)["task-veille-1"]) == 2 and len(questions(asking, c)) == 1
     asking.paused = False
+    tick(asking, 1)  # the pass's age (`Settled`)
     asking.sweep()
     asking.sweep()
     assert len(stewards(asking)["task-veille-1"]) == 3 and len(questions(asking, c)) == 1
 
 
+@pytest.mark.proves("660:C5")
 def test_debussy_paused_the_question_due_waits_until_it_resumes(asking):
     c = last_try(asking)
     asking.paused = True
     fall_back(asking)
     assert questions(asking, c) == []
     asking.paused = False
+    tick(asking, 1)  # the pass's age (`Settled`)
     asking.sweep()
     asking.sweep()
     assert len(questions(asking, c)) == 1
@@ -430,6 +444,7 @@ OTHER_KINDS = ASKING.replace(
 )
 
 
+@pytest.mark.proves("660:C4")
 @pytest.mark.parametrize(("asked", "answer"), [("question", "note"), ("scope", "scope-answer")])
 def test_an_answer_of_the_director_of_any_kind_opens_a_call(asking, asked, answer):
     asking.define("veille", OTHER_KINDS)
@@ -450,6 +465,21 @@ def test_debussy_paused_a_card_finished_still_ends_its_keepers_rotation(asking):
     asking.cards.set(c, Change.to_state("done"))
     asking.sweep()
     assert [a.archived for a in gardiens(asking)] == [True] and len(rotations(asking)) == 1
+
+
+@pytest.mark.proves("660:C5")
+def test_debussy_paused_the_pass_reads_the_mark_alone_though_a_question_is_due_and_asks_it_within_30_s_of_the_resume(asking):
+    c = last_try(asking)
+    asking.paused = True
+    fall_back(asking)  # due, and held back by the pause
+    with asking.ledger.metered() as took:
+        asking.boards.sweep()
+    assert took.statements <= 1  # the mark (ADR 0087, D7)
+    asking.paused = False  # a file, not the ledger: only the pass's age brings it back
+    for _ in range(30):
+        asking.clock()
+    asking.boards.sweep()
+    assert len(questions(asking, c)) == 1
 
 
 def test_a_card_that_enters_a_new_state_starts_its_tries_again(asking):
