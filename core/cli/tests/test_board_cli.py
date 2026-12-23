@@ -937,6 +937,10 @@ def test_the_director_lands_and_reopens_a_lot_a_session_is_refused(world, cli):
     refused = cli("board", "lot", "--id", "p", "--name", "1.9.0", "--abandoned", env=inside)
     assert refused.exit_code == 3 and "DIRECTOR" in refused.output
     assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--abandoned").output.strip() == "lot 1.9.0 (abandoned)"
+    renaming = ("board", "rename-lot", "--id", "p", "--name", "1.9.0", "--to", "1.10.0")
+    refused = cli(*renaming, env=inside)
+    assert refused.exit_code == 3 and "DIRECTOR" in refused.output
+    assert cli(*renaming).output.strip() == "lot 1.10.0 (abandoned)"
 
 
 LOTS = FLOW + '\n[lots]\nsteward = "gestionnaire"\n'

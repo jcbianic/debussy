@@ -15,6 +15,7 @@ its verbs:
   get(key)                      a card, archived or not: its journal, its assignments' sessions and its handler's, its artifacts and
                                 decisions, and on a board the states it may be moved to and the decisions it awaits
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
+  relot(board, was, to)         the cards of a renamed lot carry its new name, in Board's transaction
   set(key, change, caller)      one field of the card's record changed (`Change`), and the journal says who and why; the same value
                                 again changes nothing. Its state: a word its board admits, refused on an archived card. Its type: one
                                 its board declares whose path holds the card's state (framing chooses it, ADR 0030), its handler told.

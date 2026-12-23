@@ -500,7 +500,7 @@ def test_a_brick_names_no_option_that_only_a_brick_above_it_takes():
 
 
 def test_the_option_guard_bites():
-    assert {"--to", "--url"} <= cli_options("card") and "--to" not in cli_options("board")
+    assert {"--anytime", "--url"} <= cli_options("card") and "--anytime" not in cli_options("board")
     assert options_named("répond à `x` (`--to` : la place) ; un lien : `--url`, pas `--file`", {"--to", "--url"}) == ["--to", "--url"]
     assert options_named("--top, x--to, --to-do", {"--to"}) == []
 
@@ -706,15 +706,15 @@ INTERFACE = {
     ),
     "agent": (
         66,
-        55,
+        56,  # card 663: `Assignments.rethread`, a lot's conversations follow its name
     ),
     "board": (
         85,  # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
-        78,  # UX 50: + `Rules.codes`, whether a board's cards move code forward: a card of design has no Diff to show
+        79,  # card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show)
     ),
     "card": (
         123,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of
-        77,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link
+        78,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link ; card 663: `Cards.relot`, a renamed lot's cards follow it in Board's transaction
     ),
     "host": (
         9,
@@ -792,7 +792,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_account_vibe_quota_cli.py": 52,
     "cli/tests/test_agent_cli.py": 757,
     "cli/tests/test_agent_merge_cli.py": 57,
-    "cli/tests/test_board_cli.py": 999,  # card 664: the case of `board show` saying what a lot means, on one line and on several; card 647 (T1): the three exclusive options and `--abandoned` in the lot's cases
+    "cli/tests/test_board_cli.py": 1003,  # card 663 (T1): `rename-lot` done, and refused to a session; card 664: the case of `board show` saying what a lot means, on one line and on several; card 647 (T1): the three exclusive options and `--abandoned` in the lot's cases
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 105,
@@ -805,7 +805,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_checkout.py": 685,  # the full track's third lane
     "cli/tests/test_cli.py": 1480,  # + a start keeps the console to itself while it prepares it, and no longer once it serves ; one line more: `start` is loaded before `init_ledger` is patched, or a later test of the worker meets the patch
     "cli/tests/test_cli_root.py": 183,  # a command's tree is built once, the relevé naming it too, kept by what it is built from, its help option by the root's names
-    "cli/tests/test_contract_cli.py": 267,  # card 642: + the contract case of `card parent` ; card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
+    "cli/tests/test_contract_cli.py": 268,  # card 663 (T1): + the contract case of `board rename-lot` (exit 1, an unknown lot); card 642: + the contract case of `card parent` ; card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 389,  # card 642: the topic `questions` says a written question holds nothing
     "cli/tests/test_host_cli.py": 67,
@@ -838,7 +838,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_account_vibe_quota_gateway.py": 55,
     "gateway/tests/test_agent_gateway.py": 812,
     "gateway/tests/test_board_delete_gateway.py": 15,
-    "gateway/tests/test_board_gateway.py": 595,  # card 647 (T1): the lots contract case also says the third state and refuses an unknown one; card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
+    "gateway/tests/test_board_gateway.py": 604,  # card 663 (T1): + the rename route in the lots contract case (200, 404, 409, 422); card 647 (T1): the lots contract case also says the third state and refuses an unknown one; card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
     "gateway/tests/test_card_gateway.py": 1171,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 112,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop while the ledger's lock is free, in a thread while held
     "gateway/tests/test_cli_gateway.py": 222,  # the folder of the files a run sent is thrown away once its command is over
