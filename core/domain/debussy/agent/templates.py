@@ -124,7 +124,7 @@ class Templates:
         name = flat(face).removeprefix("avatars/")
         held = self._serving(word)
         return AgentPreview(
-            gap=self._gap(held, text, source) if held else [],
+            gap=self._gap(held, text, source, word) if held else [],
             word=word,
             source=source,
             version=self._up.commit(source),
@@ -175,11 +175,12 @@ class Templates:
         made = self.referents.one(id)
         if made is None:
             raise not_found("NO_FILE", f"aucun agent ne vient du template {id!r} : rien à comparer : tirez d'abord le template")
-        return self._gap(made, text, "template")
+        return self._gap(made, text, "template", made)
 
-    def _gap(self, agent: str, text: str, name: str) -> builtins.list[str]:
+    def _gap(self, agent: str, text: str, name: str, shown: str) -> builtins.list[str]:
+        """The file of `agent` against `text`, headed by `shown`: the console, which shows no emitted id (ADR 0076), asks for the word."""
         mine = (self._agents or Path()) / f"{agent}.toml"
-        return learning.diff(_without_template(mine.read_text()), text, f"{AGENTS}/{agent}.toml", name)
+        return learning.diff(_without_template(mine.read_text()), text, f"{AGENTS}/{shown}.toml", name)
 
     def cited(self) -> builtins.list[Citation]:
         """The commands each file of the instance's agents cites, in the order of its text."""

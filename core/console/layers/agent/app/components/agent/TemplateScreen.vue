@@ -13,7 +13,7 @@ const list = (items: readonly string[]) => (items.length ? items.join(", ") : t(
 </script>
 
 <template>
-  <BaseFormDialog v-if="screen" v-model:open="open" :title="t('agent.templateScreen.title', { word: screen.word })" :submit="t('agent.templateScreen.pull')"
+  <BaseFormDialog v-if="screen" v-model:open="open" :title="held ? t('agent.templateScreen.compare', { word: screen.word, name: props.held! }) : t('agent.templateScreen.title', { word: screen.word })" :submit="t('agent.templateScreen.pull')"
                   :busy="busy" :error="error" :ready="!blocked && !done && !held" @submit="$emit('pull')">
     <div class="template-screen" data-test="template-screen">
       <p class="agent-title">{{ t("agent.templateScreen.from", { word: screen.word, source: screen.source, version: screen.version }) }}</p>
@@ -67,7 +67,7 @@ const list = (items: readonly string[]) => (items.length ? items.join(", ") : t(
         <p class="agent-title" data-test="screen-held">{{ screen.gap?.length ? t("agent.templateScreen.gap", { name: props.held! }) : t("agent.templateScreen.same", { name: props.held! }) }}</p>
         <BaseDiff v-if="screen.gap?.length" :lines="screen.gap" data-test="screen-gap" />
       </template>
-      <p class="agent-title">{{ t("agent.templateScreen.file") }}</p>
+      <p class="agent-title">{{ held ? t("agent.templateScreen.template") : t("agent.templateScreen.file") }}</p>
       <pre class="template-screen__text mono" data-test="screen-text">{{ screen.text }}</pre>
     </div>
   </BaseFormDialog>

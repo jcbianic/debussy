@@ -571,7 +571,9 @@
       "blocked": "Une commande citée n'existe pas dans cette CLI : rien ne peut être tiré.",
       "pull": "Tirer l'agent",
       "gap": "Ce qui sépare {name} de ce modèle",
-      "same": "{name} est identique à ce modèle."
+      "same": "{name} est identique à ce modèle.",
+      "compare": "Comparer {name} au modèle {word}",
+      "template": "Le modèle, en entier"
     },
     "libraryPlug": {
       "read": "Lire la source",

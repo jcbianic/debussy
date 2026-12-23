@@ -484,5 +484,6 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
   .roster__table tr { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
   .roster__table td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
   .roster__table td.num { flex: none; }
+  .roster__table tfoot tr > * { border: 0; }
   .roster__department th { flex: 1; padding: 4px 0; border: 0; white-space: normal; }
 }

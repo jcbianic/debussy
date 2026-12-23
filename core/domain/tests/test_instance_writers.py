@@ -88,12 +88,12 @@ def test_what_a_session_writes_waits_in_the_draft_the_root_is_unchanged_and_publ
 
 
 @pytest.mark.proves("331:C13")
-def test_an_agents_file_says_it_is_committed_once_the_draft_has_recorded_it(drafted_repo):
-    """The state of the instructions' commit is read from the draft: `committed` with the short id once recorded, never `committing`."""
+def test_an_agents_file_says_it_waits_in_the_draft_until_it_is_published(drafted_repo):
+    """The state of the instructions is read from the draft: `published` with the short id, `written` once a gesture recorded there waits."""
     r = drafted_repo
     declared(r)
     got = r.world.assignments.instructions("ravel")
-    assert got.commit.state == "committed"
+    assert got.commit is not None and got.commit.state == "published" and got.commit.hash
     edit_instructions(r.world, DIRECTOR)
     after = r.world.assignments.instructions("ravel")
-    assert after.text == "Tu écoutes." and after.commit.state == "committed" and after.commit.hash != got.commit.hash
+    assert after.text == "Tu écoutes." and after.commit is not None and after.commit.state == "written" and after.commit.hash == ""

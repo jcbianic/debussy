@@ -571,7 +571,9 @@
       "blocked": "A command cited does not exist in this CLI: nothing can be pulled.",
       "pull": "Pull the agent",
       "gap": "What separates {name} from this template",
-      "same": "{name} is the same as this template."
+      "same": "{name} is the same as this template.",
+      "compare": "Compare {name} with the template {word}",
+      "template": "The template, whole"
     },
     "libraryPlug": {
       "read": "Read the source",
