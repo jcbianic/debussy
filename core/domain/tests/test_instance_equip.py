@@ -1,13 +1,12 @@
 """`Keeper.equip`: what the default library gives a new instance, step by step (ADR 0117 D2): its copy, the steward's agent, its persona and the
 cast's line. The Director's act, idempotent, and never an exception when the source does not answer: it says what is left."""
 
-import subprocess
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from debussy import git
+from conftest import cloned, committed
 from debussy.agent.templates import Templates
 from debussy.ids import Ids
 from debussy.instance.scaffold import init
@@ -22,7 +21,6 @@ STEWARD = 'instructions = "Tu es l\'intendant."\nskills = []\n'
 @pytest.fixture
 def remote(tmp_path):
     root = tmp_path / "remote"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "agents").mkdir(parents=True)
     (root / "agents" / "instance-steward.toml").write_text(STEWARD)
     (root / "personas").mkdir()
@@ -30,8 +28,7 @@ def remote(tmp_path):
     (root / "avatars").mkdir()
     (root / "avatars" / "satie.png").write_bytes(b"png")
     (root / "cast.toml").write_text('instance-steward = "satie"\n')
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "templates"], check=True)
+    committed(root)
     return root
 
 
@@ -45,7 +42,7 @@ def keeper(world, tmp_path, remote):
     def fetch(url, to):
         if not state["up"]:
             raise not_found("OFFLINE", "hors ligne")
-        git.clone(f"file://{remote}", to)
+        cloned(remote, to)
 
     world.library.file = here / "library.toml"
     world.fonds(tmp_path / "rt", fetch)

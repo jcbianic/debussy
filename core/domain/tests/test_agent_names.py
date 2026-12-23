@@ -1,13 +1,11 @@
 """What a person reads of an agent: its persona's name, else the word of its template, never its id; two agents of the same name told
 apart by their department, else their template. Worked out once, in Agent, from the files, which are read again only when one changed."""
 
-import subprocess
 import tomllib
 
 import pytest
 
-from conftest import statted, touching, write_agent
-from debussy import git
+from conftest import cloned, committed, statted, touching, write_agent
 from debussy.agent import AgentEdit, FromTemplate, NewAgent
 from debussy.agent.templates import Templates
 from debussy.ids import Ids
@@ -98,11 +96,9 @@ def test_the_listing_gives_each_agent_its_shown_name_and_its_post_holders_too(wo
 def remote(tmp_path):
     """A source whose one agent has no persona: nothing in its file names it."""
     root = tmp_path / "remote"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "agents").mkdir(parents=True)
     (root / "agents" / "reviewer.toml").write_text('instructions = "Relis."\n')
-    for args in (["add", "-A"], ["commit", "-q", "-m", "templates"]):
-        subprocess.run(["git", "-C", str(root), *args], check=True)
+    committed(root)
     return root
 
 
@@ -111,7 +107,7 @@ def instance(world, tmp_path, remote):
     """The instance with the source plugged, played by the local repository."""
 
     def fetch(url, here):
-        git.clone(f"file://{remote}", here)
+        cloned(remote, here)
 
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)

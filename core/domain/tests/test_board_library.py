@@ -3,14 +3,11 @@ screen of trust (written nowhere) and `pull` checks the whole tree again, then w
 agents, then the board's file as shown, at an id emitted now, with its line `[[board]]`. Through the interface, on a local repository that
 plays the source."""
 
-import subprocess
 import tomllib
-from pathlib import Path
 
 import pytest
 
-from conftest import write_agent
-from debussy import git
+from conftest import cloned, committed, write_agent
 from debussy.agent import FromTemplate
 from debussy.agent.templates import Templates
 from debussy.board import BoardFiles, Boards
@@ -110,15 +107,9 @@ skills = ["manage-card", "tdd"]
 """
 
 
-def commit_all(root: Path) -> None:
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "boards"], check=True)
-
-
 @pytest.fixture
 def remote(tmp_path):
     root = tmp_path / "remote"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "boards").mkdir(parents=True)
     for word, text in (
         ("flux", FLOW),
@@ -142,7 +133,7 @@ def remote(tmp_path):
     (root / "cast.toml").write_text('developer = "vivaldi"\n')
     (root / "avatars").mkdir()
     (root / "avatars" / "vivaldi.png").write_bytes(b"png")
-    commit_all(root)
+    committed(root)
     return root
 
 
@@ -153,9 +144,7 @@ def lab(world, tmp_path, remote):
     (instance / "agents").mkdir(exist_ok=True)
     write_agent(instance / "agents", "ravel", persona='name = "Ravel"\n')
     world.remotes = {}  # another source than `acme/boards`, by its address: a repository of its own
-    up = Upstream(
-        instance / "library.toml", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{world.remotes.get(url, remote)}", here)
-    )
+    up = Upstream(instance / "library.toml", tmp_path / "rt", fetch=lambda url, here: cloned(world.remotes.get(url, remote), here))
     world.registry.lenient = False
     world.registry.adopt(["ravel"], "agent")
     world.up = up
@@ -232,7 +221,7 @@ def test_a_pull_is_refused_to_a_session_twice_and_when_the_source_moved(lab, rem
     assert refusal(lambda: lab.boards.pull("flux", Caller("session", "s1"), "acme/boards")) == (Kind.REFUSED, "DIRECTOR")
     shown = lab.boards.preview("flux", "acme/boards")
     (remote / "boards" / "flux.toml").write_text(FLOW + "\n# autre\n")
-    commit_all(remote)
+    committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     assert refusal(lambda: lab.boards.pull("flux", DIRECTOR, "acme/boards", shown.version)) == (Kind.REFUSED, "MOVED")
     assert not any(lab.folder.glob("*.toml"))
@@ -243,11 +232,11 @@ def test_a_pull_is_refused_to_a_session_twice_and_when_the_source_moved(lab, rem
 def test_update_is_filled_only_when_the_boards_file_changed_in_its_source(lab, remote):
     lab.boards.pull("flux", DIRECTOR, "acme/boards")
     (remote / "boards" / "other.toml").write_text(FLOW)
-    commit_all(remote)
+    committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     assert [o.update for o in lab.boards.offered() if o.word == "flux"] == [""]
     (remote / "boards" / "flux.toml").write_text(FLOW + "\n# changé\n")
-    commit_all(remote)
+    committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     assert [o.update for o in lab.boards.offered() if o.word == "flux"] != [""]
 
@@ -300,7 +289,7 @@ def test_the_tree_shows_the_agent_to_pull_with_its_grants_then_its_skills_and_it
 
 def test_the_board_and_the_agent_screen_agree_on_a_skill_that_waits_for_a_source(lab, remote):
     (remote / "agents" / "developer.toml").write_text(DEVELOPER + '\n[[requires]]\nsources = ["c/z"]\n')
-    commit_all(remote)
+    committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     [tdd_on_agent] = [
         n
@@ -318,7 +307,7 @@ def test_answers_tell_the_face_of_an_agent_to_pull_here_to_pull_or_unknown(lab, 
     lab.up.avatars.pull(["vivaldi.png"], DIRECTOR)
     assert [f.state for f in lab.assignments.answers(["developer"]).faces] == ["here"]
     (remote / "personas" / "vivaldi.toml").write_text('name = "Vivaldi"\nface = "avatars/ghost.png"\n')
-    commit_all(remote)
+    committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     [face] = lab.assignments.answers(["developer"]).faces
     assert (face.name, face.state, face.source) == ("ghost.png", "unknown", "")
@@ -427,19 +416,18 @@ def test_a_word_two_agents_come_from_is_refused_and_nothing_is_written(lab):
 
 def test_an_agent_whose_source_moved_since_the_screen_is_refused_and_nothing_is_written(lab, remote, tmp_path):
     crew = tmp_path / "crew"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(crew)], check=True)
-    (crew / "agents").mkdir()
+    (crew / "agents").mkdir(parents=True)
     (crew / "agents" / "critic.toml").write_text(CRITIC)
-    commit_all(crew)
+    committed(crew)
     lab.remotes["https://github.com/acme/crew"] = crew
     lab.lib.plug(parse_source("acme/crew"), DIRECTOR)
     (remote / "boards" / "critique.toml").write_text(FLOW.replace('handler = "archivist"', 'handler = "critic"'))
-    commit_all(remote)
+    committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     shown = lab.boards.preview("critique", "acme/boards")
     assert [(n.word, n.source) for n in shown.dependencies if n.answer == "à tirer"] == [("critic", "acme/crew")]
     (crew / "agents" / "critic.toml").write_text(CRITIC + "# autre\n")
-    commit_all(crew)
+    committed(crew)
     lab.lib.refresh("acme/crew", DIRECTOR)
     before = written(lab)
     assert refusal(lambda: lab.boards.pull("critique", DIRECTOR, "acme/boards", shown.version, versions(shown))) == (
@@ -451,7 +439,7 @@ def test_an_agent_whose_source_moved_since_the_screen_is_refused_and_nothing_is_
 
 def test_an_agent_that_cites_a_command_the_cli_lacks_is_refused_and_nothing_is_written(lab, remote):
     (remote / "agents" / "developer.toml").write_text(DEVELOPER.replace("debussy card show --id 3", "debussy card frobnicate"))
-    commit_all(remote)
+    committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     before = written(lab)
     assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_COMMAND")

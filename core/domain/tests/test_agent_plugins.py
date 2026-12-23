@@ -9,7 +9,6 @@ import pytest
 
 from conftest import LocalLibrary as Remote
 from conftest import write_agent
-from debussy import git
 from debussy.agent import Assignments, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -32,7 +31,7 @@ def remote(tmp_path):
 @pytest.fixture
 def library(world, tmp_path, remote):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    lib = world.fonds(tmp_path / "rt", lambda url, here: git.clone(f"file://{remote.root}", here))
+    lib = world.fonds(tmp_path / "rt", remote.fetch)
     lib.add("acme/skills", DIRECTOR)
     lib.pin_plugin("acme/skills", "plugin", DIRECTOR)
     return lib

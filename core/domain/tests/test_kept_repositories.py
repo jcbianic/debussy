@@ -7,6 +7,7 @@ import subprocess
 import pytest
 
 from conftest import built, cloned, committed, git, landed
+from debussy.kernel.errors import DomainError
 
 RUNS: list[str] = []
 
@@ -155,6 +156,16 @@ def test_a_library_is_copied_as_debussy_copies_it_and_again_once_it_has_moved(tm
     cloned(lib, tmp_path / "z")
     assert git(tmp_path / "z", "rev-parse", "HEAD", "--is-shallow-repository").split() == [second, "true"]
     assert (tmp_path / "z" / "a.txt").read_text() == "two\n" and git(tmp_path / "x", "rev-parse", "HEAD").strip() == first
+
+
+def test_a_folder_in_use_is_refused_as_git_refuses_it_from_memory_too(tmp_path):
+    (lib := tmp_path / "lib").mkdir()
+    (lib / "a.txt").write_text("one\n")
+    committed(lib)
+    for free in ("x", "y"):  # the copy is git's, then what was kept of it
+        cloned(lib, tmp_path / free)
+        with pytest.raises(DomainError, match=r"UPSTREAM.*already exists"):
+            cloned(lib, tmp_path / free)
 
 
 def test_a_commit_lands_on_a_bare_repository_after_the_one_before(tmp_path):

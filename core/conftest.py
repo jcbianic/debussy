@@ -390,6 +390,8 @@ def cloned(origin: Path, at: Path, clone: Callable[[Path, Path], None] = _shallo
         clone(origin, at)
         return _held(at, origin)
 
+    if at.is_dir() and any(at.iterdir()):
+        clone(origin, at)  # git refuses a folder in use, and says so: what is kept would be written over it
     repository = origin / ".git" if (origin / ".git").is_dir() else origin
     _written(_once((clone, _held(repository, origin, _BUT_OBJECTS)), make), at, origin)
 
