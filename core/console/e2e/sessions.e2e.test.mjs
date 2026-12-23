@@ -1970,7 +1970,8 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
   await openFold("Réglages");
   await page.click("[data-test=archive]");
-  await page.click("[data-test=archive-confirm]");
+  await page.locator("[data-test=archive-reason]").fill("en double");
+  await page.press("[data-test=archive-reason]", "Enter");
   await page.waitForURL(new RegExp(`/boards/${SELF}$`));
   await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
@@ -1981,8 +1982,9 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.goto(`${BASE}/cards/2?vue=journal`);
   await page.waitForURL("**/cards/2?vue=journal");
   await page.locator("[data-test=card-archived]").waitFor();
-  await page.locator("[data-test=journal] li", { hasText: /jc a archivé la carte/ }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: /jc a archivé la carte\s*:\s*en double/ }).waitFor();
   assert.equal(await page.locator("[data-test=archive]").count(), 0);
+  assert.match(debussy("card", "show", "--id", "2").stdout, /archived\s+en double/);
 });
 
 test("the archived cards are listed apart; one is unarchived from its page and is back on its board", EACH, async () => {
@@ -2013,10 +2015,37 @@ test("a card with no board is seen among the cards, and archived leads back to t
   await page.locator("[data-test=card-meta]", { hasText: `n° ${id}` }).waitFor();
   assert.doesNotMatch(await page.locator("[data-test=card-meta]").innerText(), /board/);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
-  await openFold("Réglages");
-  await page.click("[data-test=archive]");
-  await page.click("[data-test=archive-confirm]");
-  await page.waitForURL(/\/observability\/cards$/);
+  // On a phone, in the panel: cancelling and Escape archive nothing and leave it open, the block fits, and a reason of spaces is none.
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    const rail = page.locator("#page-rail");
+    const focused = (name) => page.waitForFunction((n) => document.activeElement?.dataset.test === n, name);
+    await page.click("[data-test=aside-open]");
+    await openFold("Réglages");
+    for (const cancel of [() => page.click("[data-test=archive-cancel]"), () => page.keyboard.press("Escape")]) {
+      await page.click("[data-test=archive]");
+      await focused("archive-reason");
+      await cancel();
+      await focused("archive");
+      assert.equal(await rail.isVisible(), true);
+    }
+    await page.click("[data-test=archive]");
+    await focused("archive-reason");
+    assert.equal(await rail.evaluate((e) => e.scrollWidth <= e.clientWidth), true);
+    for (const name of ["archive-reason", "archive-confirm", "archive-cancel"]) {
+      const box = await page.locator(`[data-test=${name}]`).boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 390, name);
+    }
+    await page.keyboard.type("   ");
+    await page.click("[data-test=archive-confirm]");
+    await page.waitForURL(/\/observability\/cards$/);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  await page.goto(`${BASE}/cards/${id}?vue=journal`);
+  const line = page.locator("[data-test=journal] li", { hasText: /jc a archivé la carte/ });
+  await line.waitFor();
+  assert.doesNotMatch(await line.innerText(), /a archivé la carte\s*:/);
 });
 
 test("a pull request deposited on a card is seen on it with its state read from GitHub, opens in another tab, and is read again on demand", EACH, async () => {
