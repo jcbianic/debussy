@@ -29,8 +29,11 @@ export default {
     // blurs again what lies behind on every frame: a whole core for a board whose cards run). A state that lasts is shown still.
     // No blur written out behind a panel: on macOS the window server draws it again on every frame the window changes (a scroll, a
     // polled read), up to 40 % of a core with the console open. A panel is translucent through --sk-glass, `none` unless a pulled style opts in.
-    "declaration-property-value-disallowed-list": [{ "/^animation(-iteration-count)?$/": ["/\\binfinite\\b/"], "/^(-webkit-)?backdrop-filter$/": ["/\\bblur\\(/"] }, {
-      message: (property) => (/backdrop-filter$/.test(property)
+    // No text under 11 px (its line height, after the `/`, aside).
+    "declaration-property-value-disallowed-list": [{ "/^font(-size)?$/": ["/(^|[^\\d./])(\\d|10)(\\.\\d+)?px/"], "/^animation(-iteration-count)?$/": ["/\\binfinite\\b/"], "/^(-webkit-)?backdrop-filter$/": ["/\\bblur\\(/"] }, {
+      message: (property) => (/^font/.test(property)
+        ? "no text under 11 px; 12 px at least for a state, a lateness or a count"
+        : /backdrop-filter$/.test(property)
         ? "no blur behind a panel: it is drawn again on every frame the window changes; write var(--sk-glass), which a style opts into"
         : "no animation that loops forever: a state that lasts (a run, a card at work) is shown still, it would draw every frame"),
     }],
@@ -43,13 +46,18 @@ export default {
     // No `::highlight()` of no ancestor, or of one every element has (`html`, `body`, `:root`): every element of every page is matched
     // against it at every restyle (four of them made a whole restyle of /boards twice as slow). Scope it to the block that paints the
     // highlight (`.source ::highlight(…)`).
+    // No bare `[data-state]`: Reka sets it on every trigger (a sidebar link with a tooltip, a dialog's button), which would take the look meant for one block.
     "selector-disallowed-list": [[
       "/:has\\(.*\\)[^,]*[\\s>+~]\\*/",
       "/:has\\(.*\\)[^,()]*[\\s>+~](:not\\(|[a-z][a-z0-9]*(:[^\\s>+~,]*)?\\s*(,|$))/",
       "/\\.(shell|page)(\\[[^\\]]*\\])*:has\\(.*\\)\\s+[^\\s,]/",
       "/(^|,)\\s*((html|body|:root)\\s*[\\s>]\\s*)?\\*?::highlight\\(/",
+      "/(^|,)(?![^(]*\\))[^.,]*\\[data-state/",
     ], {
       message: (selector) => (/::highlight\(/.test(selector)
+      message: (selector) => (/(^|,)(?![^(]*\))[^.,]*\[data-state/.test(selector)
+        ? "no `[data-state]` without a class before it: Reka writes that attribute on every trigger of a tooltip, a popover or a dialog; scope it (`.pill[data-state=…]`)"
+        : /::highlight\(/.test(selector)
         ? "no `::highlight()` of no ancestor (nor under html, body, :root): every element is matched against it at every restyle; scope it to the block that paints it (`.source ::highlight(…)`)"
         : "no `:has(…) > *`, nor `> :not(…)`, nor a bare tag, nor `.page:has(…) .part`: Chrome restyles far more than what changed; name what is styled by its class, or put an attribute on the subject (`.a[data-b] > *`)"),
     }],

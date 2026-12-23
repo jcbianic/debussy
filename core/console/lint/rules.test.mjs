@@ -118,6 +118,24 @@ test("an animation that loops forever is refused, anywhere in the CSS; one that 
   assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { animation: pop .2s ease-out 2; }\n"), []);
 });
 
+test("a bare [data-state], which Reka writes on every trigger, is refused; scoped to a class, it is not (UX 96)", async () => {
+  for (const css of ["[data-state=\"closed\"] { color: inherit; }\n", "button[data-state] { color: inherit; }\n", ".a, [data-state=\"open\"] { color: inherit; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), ["selector-disallowed-list"], css);
+  }
+  for (const css of [".pill[data-state=\"closed\"] { color: inherit; }\n", ":is(.a, .b)[data-state=\"open\"] { color: inherit; }\n", ".a:is([data-state=\"up\"], [data-state=\"hub\"]) .b { color: inherit; }\n", ".a [data-state] { color: inherit; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), [], css);
+  }
+});
+
+test("a text under 11 px is refused, in font-size and in font; its line height is not read (UX 101)", async () => {
+  for (const css of [".a { font-size: 10.5px; }\n", ".a { font: 700 10px var(--sk-font-mono); }\n", ".a { font: 9px/16px var(--sk-font-mono); }\n", ".a { font-size: 8px; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), ["declaration-property-value-disallowed-list"], css);
+  }
+  for (const css of [".a { font-size: 11px; }\n", ".a { font-size: 12.5px; }\n", ".a { font: 600 12px/10px var(--sk-font-mono); }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), [], css);
+  }
+});
+
 test("a :has() whose subject's every child or descendant is styled is refused; an attribute on the subject, or a :has() with no universal after it, is not", async () => {
   for (const css of [".a:has(.b) > * { flex: none; }\n", ".a:has(.b:not([c])) > * { flex: none; }\n", ".a:has(.b) * { flex: none; }\n", ".a:has(.b) ~ * { flex: none; }\n",
     ".a:has(.b) > :not(.c) { flex: none; }\n", ".a:has(input:checked) span { flex: none; }\n", ".a:has(.b) .c > li:last-child { flex: none; }\n",
