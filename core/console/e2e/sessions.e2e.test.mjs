@@ -6463,6 +6463,7 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
     cost = await (await gateway(`/cards/${id}/cost`)).json().catch(() => undefined);
     if (!(cost?.parts.length > 1 && cost.total_usd > 0.05)) await new Promise((r) => setTimeout(r, 200));
   }
+  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // the handler woken by its delegate has ended: a session that runs is a hollow point, its cost said provisional
   await page.goto(`${BASE}/agents/card-handler?view=costs`);
   if (page.url().includes("/login")) {   // run alone, the browser is not yet at the door's other side
     await page.goto(`${BASE}/login#${key}`);
