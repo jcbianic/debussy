@@ -2,20 +2,26 @@
 // every util again. Nuxt's auto-imports are read from the maps `nuxt prepare` writes in .nuxt/. A component from outside the console is taken from
 // stubs.mjs.
 import "./window.mjs";   // before Vue, which reads `document` as it loads
-import { readFileSync, readdirSync } from "node:fs";
-import { registerHooks, stripTypeScriptTypes } from "node:module";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { createRequire, registerHooks, stripTypeScriptTypes } from "node:module";
 import { dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as vue from "vue";
-import * as sfc from "vue/compiler-sfc";
-import { componentLines, exported, importLines } from "../lint/nuxt-maps.mjs";
+import { componentLines, exported, generated, importLines } from "../lint/nuxt-maps.mjs";
+import { keeper } from "./kept.mjs";
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
 const NUXT = resolvePath(ROOT, ".nuxt");
 const url = (path) => pathToFileURL(resolvePath(ROOT, path)).href;
-/* No source map: nothing reads it. */
-const parse = (source, filename) => sfc.parse(source, { filename, sourceMap: false }).descriptor;
-const compileScript = (descriptor, options) => sfc.compileScript(descriptor, { id: descriptor.filename, sourceMap: false, ...options });
+/* The components compiled, kept from run to run. They are made with this file and the one that keeps them, the packages installed (Vue's compiler), what `~/` means to it, Node, which takes the types off, its mode, which Vue's compiler reads, and the console's folder, which their imports name. */
+const TOOLS = [fileURLToPath(import.meta.url), resolvePath(ROOT, "test/kept.mjs"), resolvePath(ROOT, "node_modules/.pnpm/lock.yaml"), resolvePath(ROOT, "tsconfig.json")];
+const kept = keeper(resolvePath(ROOT, "node_modules/.cache/debussy-vue"), [process.version, process.env.NODE_ENV, ROOT, ...TOOLS.map((file) => readFileSync(file, "utf8")), generated("tsconfig.json")]);
+
+/* Vue's compiler, loaded for the first component that is not kept, and TypeScript with it. No source map: nothing reads it. */
+const sfc = () => createRequire(import.meta.url)("vue/compiler-sfc");
+const fs = { fileExists: (path) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false, readFile: kept.read };
+const parse = (source, filename) => sfc().parse(source, { filename, sourceMap: false }).descriptor;
+const compileScript = (descriptor, options) => sfc().compileScript(descriptor, { id: descriptor.filename, sourceMap: false, fs, ...options });
 
 /* The composables a presenter may call, which have no effect: they read the locale, the keymap the layout provides (none: empty), the shell's state (`useNav`, `useDraftLink`; `useSidebarClaim` and `useAsideClaim` only write it, and a test reads it in test/nuxt.ts's `states`), the browser's selection, an IntersectionObserver or the videos they are given. */
 export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "useKeyboard", "emitConsoleEvent", "useDraftLink", "useSidebarClaim", "useAsideClaim", "asideFolded", "useAside", "useNav", "trackCardTextSelection", "trackCardSpotDrag", "trackCardWalkStory", "useReading", "cardZoneDraft", "cardClips"]);
@@ -64,7 +70,14 @@ function autoImports() {
   return (maps = { values, composables, nuxt, components, stubs });
 }
 
-function imports(source, filename, { values, composables, components, stubs, nuxt }, acting = new Map()) {
+/* What the maps hold of a component's words. With its text, it is all that a component is compiled from, and what it is kept under. */
+function given(raw, filename, maps) {
+  const words = [...new Set(raw.match(/[A-Za-z_$][\w$]*/g))], acting = isRegion(filename) ? regionComposables(filename, maps) : new Map();
+  const held = (map) => new Map(words.filter((word) => map.has(word)).map((word) => [word, map.get?.(word) ?? null]));
+  return Object.fromEntries(Object.entries({ ...maps, acting }).map(([name, map]) => [name, held(map)]));
+}
+
+function imports(source, filename, { values, composables, components, stubs, nuxt, acting }) {
   const descriptor = parse(source, filename);
   const declared = compileScript(descriptor).bindings ?? {};
   const template = descriptor.template?.content ?? "";
@@ -87,10 +100,10 @@ function imports(source, filename, { values, composables, components, stubs, nux
   return lines.join("\n");
 }
 
-function compile(raw, filename, maps) {
+function compile(raw, filename, names) {
   const source = parse(raw, filename).scriptSetup ? raw : `<script setup lang="ts"></script>\n${raw}`;
   const at = parse(source, filename).scriptSetup.loc.start.offset;
-  const withImports = `${source.slice(0, at)}\n${imports(source, filename, maps, isRegion(filename) ? regionComposables(filename, maps) : undefined)}\n${source.slice(at)}`;
+  const withImports = `${source.slice(0, at)}\n${imports(source, filename, names)}\n${source.slice(at)}`;
   return stripTypeScriptTypes(compileScript(parse(withImports, filename), { inlineTemplate: true }).content);
 }
 
@@ -115,8 +128,8 @@ function load(href, context, next) {
   if (/\/composables\/[^/]+(?<!\.test)\.ts$/.test(href))
     return { format: "module", shortCircuit: true, source: composable(readFileSync(fileURLToPath(href), "utf8"), autoImports()) };
   if (!href.endsWith(".vue")) return next(href, context);
-  const filename = fileURLToPath(href);
-  return { format: "module", shortCircuit: true, source: compile(readFileSync(filename, "utf8"), filename, autoImports()) };
+  const filename = fileURLToPath(href), raw = readFileSync(filename, "utf8"), names = given(raw, filename, autoImports());
+  return { format: "module", shortCircuit: true, source: kept.keep(filename, [raw, ...Object.values(names).map((map) => [...map])], () => compile(raw, filename, names)) };
 }
 
 /* A package the console depends on (vue…), imported by a layer that lives outside it (an extension's, ADR 0057): looked for from the console. */
