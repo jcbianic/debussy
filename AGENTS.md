@@ -162,8 +162,8 @@ says why for each entry, and only shrinks.
   console, the review.
 - **What stands below the bricks names none.** Artefact, Journal, Chantier and Host know their owner as an opaque key, in their code
   and in their own tests. `test_what_stands_below_the_bricks_names_none` (`APART`).
-- **A rule is written once.** Two functions with the same body are one rule in two places: what two bricks both need lives below both
-  (the kernel, or the lower brick), what two files of a package both need in one of them. `test_no_rule_is_written_twice`
+- **A rule is written once.** Two functions with the same body, names apart, are one rule in two places: what two bricks both need lives
+  below both (the kernel, or the lower brick), what two files of a package both need in one of them. `test_no_rule_is_written_twice`
   (`WRITTEN_TWICE`).
 - **A domain rule is computed once, in its brick; the edges show it.** An edge that filters, groups or orders by a rule of the domain
   holds a rule in the wrong place: move it into the brick's view and test it there. The review.

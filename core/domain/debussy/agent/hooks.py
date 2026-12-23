@@ -15,12 +15,11 @@ defines one. It is read again only when its `stat` moves (`Catalogue`), so a hoo
 from __future__ import annotations
 
 import os
-import tomllib
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from debussy.agent.catalogue import Catalogue
+from debussy.agent.catalogue import Catalogue, tables
 from debussy.agent.identity import SERVER
 from debussy.session import Hook
 
@@ -35,7 +34,7 @@ class Hooks:
 
     def __init__(self, root: Path | None):
         self._root = root
-        self._hooks = Catalogue(root / FILE if root is not None else None, _parse)
+        self._hooks = Catalogue(root / FILE if root is not None else None, lambda path: tables(path, FILE, _hook))
 
     def read(self) -> tuple[dict[str, Hook], str]:
         return self._hooks.read()
@@ -68,20 +67,6 @@ class Hooks:
         if not os.access(path, os.X_OK):
             return f"le script {key} n'est pas exécutable"
         return ""
-
-
-def _parse(path: Path) -> tuple[dict[str, Hook], str]:
-    try:
-        table = tomllib.loads(path.read_text())
-    except (OSError, tomllib.TOMLDecodeError) as e:
-        return {}, f"{FILE} : {e}"
-    hooks: dict[str, Hook] = {}
-    for name, value in table.items():
-        try:
-            hooks[name] = _hook(name, value)
-        except ValueError as e:
-            return {}, f"{FILE}.{name} : {e}"
-    return hooks, ""
 
 
 def _hook(name: str, value: Any) -> Hook:

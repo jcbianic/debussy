@@ -206,11 +206,6 @@ export function cardContextDeposit(shelf: Pick<CardShelf, "form" | "versions"> |
   return shelf?.form === "questionnaire" ? last : undefined;
 }
 
-export function cardFileName(path: string): { name: string; dir: string } {
-  const i = path.lastIndexOf("/");
-  return i < 0 ? { name: path, dir: "" } : { name: path.slice(i + 1), dir: path.slice(0, i) };
-}
-
 export const cardFileUrl = (card: number, name: string) => `/api/cards/${card}/files/${encodeURIComponent(name)}`;
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 

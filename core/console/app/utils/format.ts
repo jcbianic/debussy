@@ -170,3 +170,8 @@ export function shortPath(path: string | null | undefined): string {
   const parts = (path ?? "").split("/").filter(Boolean);
   return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : (path ?? "");
 }
+
+export function splitPath(path: string): { name: string; dir: string } {
+  const i = path.lastIndexOf("/");
+  return i < 0 ? { name: path, dir: "" } : { name: path.slice(i + 1), dir: path.slice(0, i) };
+}

@@ -1139,7 +1139,8 @@ class _Service:
 
 
 # A rule is written once: two functions with the same body, statement for statement, are one rule kept in two places; the day one is fixed the other is not.
-# What two bricks both need lives below both; what two files of a package both need lives in one of them. Bodies under `TWICE_FROM` nodes and docstrings are not counted.
+# What two bricks both need lives below both; what two files of a package both need lives in one of them. Names do not tell two bodies
+# apart. Bodies under `TWICE_FROM` nodes and docstrings are not counted.
 # What is still written twice is listed here, each with why: a list that only shrinks, and that fails when a copy it names is gone.
 TWICE_FROM = 20
 WRITTEN_TWICE: dict[tuple[str, ...], str] = {
@@ -1155,19 +1156,33 @@ WRITTEN_TWICE: dict[tuple[str, ...], str] = {
     ): "a file's stamp for a cache, in the fonds' personas and in Agent's service",
     ("domain/debussy/agent/views.py:current", "domain/debussy/agent/views.py:current"): "two views of Agent with the same property",
     ("domain/debussy/card/model.py:rank", "domain/debussy/card/model.py:rank"): "two orders of Card's model with the same key",
+    (
+        "gateway/debussy_gateway/card.py:comment_card",
+        "gateway/debussy_gateway/card.py:review_card",
+    ): "two routes, each with its model",
 }
+
+
+# The names a body binds or reads in `ast.dump`: `Name(id=…)`, `arg(arg=…)` and `except … as x` (the one `name=` a `body=` follows).
+LOCAL_NAME = re.compile(r"(Name\(id=|arg\(arg=|name=(?=\'\w+\', body=))\'(\w+)\'")
+
+
+def ranked(body: list[ast.stmt]) -> str:
+    """`body` as `ast.dump` writes it, each name by its rank of appearance: two copies that differ by their names alone read the same."""
+    ranks: dict[str, int] = {}
+    return LOCAL_NAME.sub(lambda m: f"{m[1]}{ranks.setdefault(m[2], len(ranks))}", "\n".join(map(ast.dump, body)))
 
 
 @rule
 def bodies(nodes: Nodes) -> list[tuple[str, tuple[int, int]]]:
-    """The functions of a source, by name, each with the number of nodes of its body and the hash of what it says, its docstring aside."""
+    """The functions of a source, by name, each with the number of nodes of its body and the hash of what it says, its docstring and its names aside."""
     functions = [*nodes[ast.FunctionDef], *nodes[ast.AsyncFunctionDef]]
     texts = [(n.name, n.body[1:] if ast.get_docstring(n) is not None else n.body) for n in functions]
-    return [(name, (sum(1 for s in body for _ in ast.walk(s)), hash("\n".join(map(ast.dump, body))))) for name, body in texts]
+    return [(name, (sum(1 for s in body for _ in ast.walk(s)), hash(ranked(body)))) for name, body in texts]
 
 
 def written_twice(sources: Mapping[str, str], floor: int = TWICE_FROM) -> list[tuple[str, ...]]:
-    """The functions of `sources` (path: text) that share a body of `floor` nodes or more, each group as its sorted `path:name`s."""
+    """The functions of `sources` (path: text) that share a body of `floor` nodes or more, names apart, each group as its sorted `path:name`s."""
     seen: dict[tuple[int, int], list[str]] = {}
     for path, source in sources.items():
         for name, said in bodies(source):
@@ -1190,6 +1205,18 @@ def test_the_guard_of_a_rule_written_twice_bites():
     assert written_twice({"a.py": one, "b.py": other}, floor=10) == [("a.py:checked", "b.py:known")]
     assert written_twice({"a.py": one, "b.py": other.replace("==", "!=")}, floor=10) == []
     assert written_twice({"a.py": "def a(x):\n    return x.y()\n", "b.py": "def b(x):\n    return x.y()\n"}) == []
+
+
+@pytest.mark.proves("654:C4")
+def test_a_copy_whose_names_alone_differ_is_written_twice():
+    rule = (
+        "def {0}({1}):\n    {2} = []\n    for {3} in {1}:\n        try:\n            {2}.append(int({3}))\n"
+        "        except ValueError as {4}:\n            raise KeyError(str({4})) from None\n    return {2}\n"
+    )
+    one, other = rule.format("a", "rows", "out", "row", "e"), rule.format("b", "lines", "kept", "line", "err")
+    assert written_twice({"a.py": one, "b.py": other}, floor=10) == [("a.py:a", "b.py:b")]
+    for changed in (other.replace(".append", ".add"), other.replace("= []", "= [0]")):
+        assert written_twice({"a.py": one, "b.py": changed}, floor=10) == []
 
 
 # A brick or a module is tested through its package, as its callers use it: a test that reaches a file behind it breaks with the implementation, not the behaviour.

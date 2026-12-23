@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, aimedDay, dayLabel, dayOf, dayTime, daysUntil, duration, hour, lasting, localZone, shortPath, shortTime, decimal, usd, whole, zoneOr, elapsed } from "./format.ts";
+import { ago, aimedDay, dayLabel, dayOf, dayTime, daysUntil, duration, hour, lasting, localZone, shortPath, shortTime, splitPath, decimal, usd, whole, zoneOr, elapsed } from "./format.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -73,6 +73,11 @@ test("shortPath keeps the last two segments of a long path", () => {
   assert.equal(shortPath("/srv/demo"), "/srv/demo");
   assert.equal(shortPath(""), "");
   assert.equal(shortPath(null), "");
+});
+
+test("a path splits into its name and its folder", () => {
+  assert.deepEqual(splitPath("/w/core/a.py"), { name: "a.py", dir: "/w/core" });
+  assert.deepEqual(splitPath("a.py"), { name: "a.py", dir: "" });
 });
 
 test("a time spent is said short", () => {
