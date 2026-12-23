@@ -243,6 +243,12 @@ test("the sidebar names the agent that holds the instance's post, and the browse
   const said = readFileSync(file, "utf8");
   assert.match(said, /^\[instance\]$/m);
   writeFileSync(file, said.replace(/^\[instance\]$/m, `[instance]\nsteward = "${JSON.parse(made.stdout).id}"`));
+  const asked = await visit("/instance");   // the post is read when the instance starts: the page says so, and restarts it
+  const restart = asked.page.locator("[data-test=attention-act-restart]");
+  await restart.click();
+  await restart.filter({ hasText: "Confirmer le redémarrage" }).click();
+  await asked.page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor({ timeout: 90_000 });
+  await asked.page.close();
   const page = await context.newPage();
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
