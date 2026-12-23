@@ -792,7 +792,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_account_vibe_quota_cli.py": 52,
     "cli/tests/test_agent_cli.py": 757,
     "cli/tests/test_agent_merge_cli.py": 57,
-    "cli/tests/test_board_cli.py": 997,  # card 664: the case of `board show` saying what a lot means; card 647 (T1): the three exclusive options and `--abandoned` in the lot's cases
+    "cli/tests/test_board_cli.py": 999,  # card 664: the case of `board show` saying what a lot means, on one line and on several; card 647 (T1): the three exclusive options and `--abandoned` in the lot's cases
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 105,

@@ -954,6 +954,8 @@ def test_tell_to_a_lot_of_a_board_without_the_post_is_exit_3(world, cli):
 def test_show_says_what_a_lot_means(world, cli):
     world.define("b", FLOW + '\n[lots]\nmeaning = "Une version."\n')
     assert "what a lot means: Une version." in cli("board", "show", "--id", "b").output
+    world.define("c", FLOW + '\n[lots]\nmeaning = "Une version.\\n- une branche"\n')
+    assert "what a lot means: Une version.\n  - une branche" in cli("board", "show", "--id", "c").output
 
 
 @pytest.mark.proves("598:C6", "635:C2")
