@@ -185,7 +185,7 @@ def test_reading_takes_no_lock_and_touches_no_index(clone, tmp_path):
     assert index.stat().st_mtime != 2_000_000
 
 
-def test_the_cost_is_three_reads_and_one_per_worktree_read_with_no_lock_and_no_fetch(clone, tmp_path, monkeypatch):
+def test_the_cost_is_two_processes_and_one_per_worktree_read_with_no_lock_and_no_fetch(clone, tmp_path, monkeypatch):
     for i in range(30):
         run(clone, "branch", f"b{i:02d}", "main")
     for i in range(20):
@@ -195,7 +195,7 @@ def test_the_cost_is_three_reads_and_one_per_worktree_read_with_no_lock_and_no_f
     t = clone_tree(clone, lambda _: drawn)
     argv = read(log)
     assert sum(b.state is not None for b in t.branches) == 10
-    assert len(argv) == 3 + 10 + 1  # for-each-ref, worktree list, the last fetch; each worktree drawn, and the root
+    assert len(argv) == 2 + 10 + 1  # for-each-ref, worktree list (the last fetch starts no process); each worktree drawn, and the root
     assert all("--no-optional-locks" in a.split() for a in argv) and not any(" fetch" in a for a in argv)
     assert sum(" status " in f" {a} " for a in argv) == 11
 

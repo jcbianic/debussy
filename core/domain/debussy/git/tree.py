@@ -10,7 +10,7 @@ tree included, renames followed) and the lines of every tracked file. Text is re
     tree(root)   the tree whose root is `root`; None when git says nothing there (no repository, no commit, git that cannot run or
                  does not answer). Raises nothing.
     clone_tree(root, drawn, keep)   the shape of the clone at `root` (`Topology`): its trunk and its branches, the state of the root's worktree and
-                 of the `drawn` branches' ones, the local branch each ref of `keep` found: 3 + D reads (D ≤ the drawn plus the root), no fetch and no lock; never None, git that
+                 of the `drawn` branches' ones, the local branch each ref of `keep` found: 2 + D processes (D ≤ the drawn plus the root), no fetch and no lock; never None, git that
                  does not answer is `answered=False`.
     retire(root, folder, keep)   the one write of the module into a Product (ADR 0063 D3, amended by card 554): reads the worktree at `folder` now, asks
                  `keep(state)` why it must stay and, only when the answer is empty, `git worktree remove` it, never forced, branches and commits left
@@ -18,7 +18,6 @@ tree included, renames followed) and the lines of every tracked file. Text is re
 
 from __future__ import annotations
 
-import os
 import shlex
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
@@ -26,6 +25,7 @@ from pathlib import Path
 
 from debussy.git._process import DEFAULT_BRANCHES, Done, git
 from debussy.git.branch import Ref, fetched, local
+from debussy.git.repository import kept
 from debussy.git.repository import root as root_of
 from debussy.git.topology import FORMAT, SEP, Topology, WorktreeState, read, status, worktrees
 from debussy.git.topology import branch as heading
@@ -90,16 +90,14 @@ class Drift:
 def drift(root: Path, commit: str) -> Drift | None:
     """How far the worktree at `root` is from `commit`; None when git says nothing: `root` is no worktree's root (a folder inside
     another repository is not its own worktree), no commit, git that cannot run. Raises nothing."""
-    prefix = git("rev-parse", "--show-prefix", folder=root)
-    head = git("rev-parse", "--short", "HEAD", folder=root)
+    here = git("rev-parse", "--show-prefix", "--short", "HEAD", folder=root)
     status = git("status", "--porcelain", folder=root)
-    if not (prefix.ok and head.ok and status.ok) or prefix.out.strip():
+    prefix, _, head = here.out.partition("\n")
+    if not (here.ok and status.ok) or prefix:
         return None
-    ahead = None
-    if git("merge-base", "--is-ancestor", commit, "HEAD", folder=root).ok:
-        count = git("rev-list", "--count", f"{commit}..HEAD", folder=root)
-        ahead = int(count.out.strip()) if count.ok and count.out.strip().isdigit() else None
-    return Drift(head.out.strip(), ahead, len([x for x in status.out.splitlines() if x.strip()]))
+    count = git("rev-list", "--left-right", "--count", f"{commit}^0...HEAD", folder=root)  # `^0`: git takes an empty side for HEAD
+    missing, ahead = count.out.split() if count.ok else ("", "")  # what `commit` has that HEAD lacks: nothing, for an ancestor
+    return Drift(head.strip(), int(ahead) if missing == "0" else None, len([x for x in status.out.splitlines() if x.strip()]))
 
 
 def clone_tree(root: Path, drawn: Callable[[Topology], Collection[str]] = lambda _: (), keep: Sequence[Ref] = ()) -> Topology:
@@ -142,20 +140,15 @@ def _state(folder: Path, gone: bool) -> WorktreeState:
     if not read_.ok:
         return WorktreeState(str(folder), answered=False)
     modified, conflict = status(read_.out)
-    return WorktreeState(str(folder), modified=modified, conflict=conflict, operation=_operation(folder))
+    return WorktreeState(str(folder), modified=modified, conflict=conflict, operation=operation(folder))
 
 
-def _operation(folder: Path) -> str:
-    """`rebase` or `merge` when one is under way in the worktree at `folder`: the marks git leaves in its administrative folder, which
-    its `.git` file (a linked worktree) or folder names. Starts no process."""
-    mark = folder / ".git"
-    try:
-        admin = mark.parent / mark.read_text().removeprefix("gitdir:").strip() if mark.is_file() else mark
-    except OSError:
-        return ""
-    if (admin / "rebase-merge").exists() or (admin / "rebase-apply").exists():
+def operation(folder: Path) -> str:
+    """`rebase` or `merge` when one is under way in the worktree at `folder`: the marks git leaves where it keeps it. Starts no process."""
+    own, _ = kept(folder)
+    if (own / "rebase-merge").exists() or (own / "rebase-apply").exists():
         return "rebase"
-    return "merge" if (admin / "MERGE_HEAD").exists() else ""
+    return "merge" if (own / "MERGE_HEAD").exists() else ""
 
 
 def _refs(root: Path) -> Topology:
@@ -286,14 +279,4 @@ def position(folder: Path) -> Position:
                 Incoming(c, s, stamp(instant(w))) for line in log.out.splitlines() if len(f := line.split(SEP)) == 3 for c, s, w in [f]
             )
     pull = f"git -C {shlex.quote(str(folder))} pull {'--rebase' if h.ahead else '--ff-only'}" if h.behind else ""
-    return Position(True, h.commit[:7], h.branch, h.upstream, h.gone, h.behind, h.ahead, modified, incoming, _fetched(at), pull)
-
-
-def _fetched(at: Path) -> str:
-    """The stamp of the last fetch: the mtime of `FETCH_HEAD`, looked at in a plain clone with no process; a linked worktree asks git."""
-    if (at / ".git").is_dir():
-        try:
-            return stamp(os.stat(at / ".git" / "FETCH_HEAD").st_mtime)
-        except OSError:
-            return ""
-    return fetched(at)
+    return Position(True, h.commit[:7], h.branch, h.upstream, h.gone, h.behind, h.ahead, modified, incoming, fetched(at), pull)

@@ -11,6 +11,8 @@ tree a folder is in (a look at the folders, no process).
                            at most, under the repository's lock; whether it worked, never raises (cards 226, 343)
     update(folder)         that copy put at its remote's HEAD, detached, whatever happened to the branch (a force-push, a rename)
     root(folder)           the root of the tree `folder` is in, or None when it is in none
+    kept(at)               where git keeps the worktree whose root is `at`: the folder of its own and its repository's, by a look at the files
+    kept_for(folder)       the same for any folder of a repository, or a bare one: git is asked when `folder` has no `.git`
     tagged(repo)           each commit a tag brings and the first tag that holds it (tags in the order of their date, one `rev-list` a tag), as
                            `{full commit id: tag}`; a commit in none is absent; empty when git cannot say
     revision(repo, ref)    the full id `ref` names in a copy (a commit, or `<commit>:<path>`: a folder's tree at that commit), or None
@@ -76,22 +78,21 @@ def refresh(folder: Path, prune: bool = True, remote: str | None = "origin") -> 
     """`folder`'s `remote` fetched (`None`: the one its branch follows), the branches it no longer has pruned unless `prune` is False (a clone
     keeps its `origin/card-*` once their branch is merged and deleted): whether it worked. Under the repository's lock, shared with the
     pin's push. Raises nothing; a copy or a clone is read as it is when not."""
-    at = git("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD", folder=folder)
-    path = Path(at.out.strip()) if at.ok and at.out.strip() else None
-    before = _mtime(path)
+    own, repository = kept_for(folder)
+    before = _mtime(mark := own / "FETCH_HEAD")
     args = ["fetch", *(["--prune"] if prune else []), *([remote] if remote else ["--no-auto-maintenance"])]
-    with held(folder):
+    with held(repository):
         if git(*args, folder=folder).ok:
             return True
-    if path is not None and before is not None:  # git empties FETCH_HEAD before it connects: a failed try must not pass for a fetch
+    if before is not None:  # git empties FETCH_HEAD before it connects: a failed try must not pass for a fetch
         with suppress(OSError):
-            os.utime(path, ns=(before, before))
+            os.utime(mark, ns=(before, before))
     return False
 
 
-def _mtime(path: Path | None) -> int | None:
+def _mtime(path: Path) -> int | None:
     try:
-        return path.stat().st_mtime_ns if path is not None else None
+        return path.stat().st_mtime_ns
     except OSError:
         return None
 
@@ -110,6 +111,32 @@ def update(folder: Path) -> None:
 def root(folder: Path) -> Path | None:
     """The nearest folder, `folder` or above it, that holds a `.git` (a folder, or the file of a linked worktree)."""
     return next((p for p in (folder, *folder.parents) if (p / ".git").exists()), None)
+
+
+def kept(at: Path) -> tuple[Path, Path]:
+    """Where git keeps the worktree whose root is `at`: the folder of its own (its `HEAD`, its `FETCH_HEAD`, the marks of a merge) and its
+    repository's (the refs). Both are its `.git`, but for a linked worktree, whose `.git` is a file that names the first, which names the
+    second in `commondir`. Read from those files, no process; a folder that is no worktree's root is kept in a `.git` that is not there."""
+    own = at / said.removeprefix("gitdir:").strip() if (said := text(at / ".git")) else at / ".git"
+    return own, own / shared if (shared := text(own / "commondir")) else own
+
+
+def kept_for(folder: Path) -> tuple[Path, Path]:
+    """The same for a folder that is no worktree's root, as far as its caller knows: one below it, by a link too, or a bare repository.
+    With no `.git` in it to read, git is asked."""
+    if (folder / ".git").exists():
+        return kept(folder)
+    said = git("rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", folder=folder).out.split("\n")
+    return (Path(said[0]), Path(said[1])) if len(said) == 3 else kept(folder)
+
+
+def text(path: Path) -> str | None:
+    """A small file of git's, read as bytes (cheaper than a text file's open): None when it is not there, or is a folder."""
+    try:
+        with open(path, "rb") as f:
+            return f.read().decode().strip()
+    except OSError:
+        return None
 
 
 _FULL_SHA = re.compile(r"[0-9a-f]{40}(?![0-9a-f])")
@@ -233,15 +260,12 @@ def blob(repo: Path, commit: str, path: str, limit: int) -> bytes | None:
     """The file `path` of `repo` at `commit`, as bytes. None when there is no such file (a folder is none); INVALID (TOO_BIG) when it is
     over `limit` bytes: its size is read first, so a huge file is never read."""
     spec = f"{commit}:{path}"
-    kind = git("cat-file", "-t", spec, folder=repo)
-    if not kind.ok or kind.out.strip() != "blob":
-        return None
     size = git("cat-file", "-s", spec, folder=repo)
     if not size.ok:
         return None
-    if int(size.out) > limit:
+    if int(size.out) > limit and git("cat-file", "-t", spec, folder=repo).out.strip() == "blob":
         raise invalid("TOO_BIG", f"{path} fait {int(size.out)} octets : {limit} au plus")
-    return content("cat-file", "blob", spec, folder=repo)
+    return content("cat-file", "blob", spec, folder=repo)  # a folder is refused here, whatever its size
 
 
 def file_at_tag(url: str, tag: str, path: str, cache: Path, limit: int) -> bytes | None:
