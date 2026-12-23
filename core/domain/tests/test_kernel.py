@@ -23,7 +23,7 @@ from debussy.kernel.process import PROC, _state_in, runs
 from debussy.kernel.settings import Settings, checkout
 from debussy.kernel.sqlite import PAIRS, Ledger, Settled, _statements, pairs
 from debussy.kernel.stamp import stat_stamp
-from debussy.kernel.text import TITLE_MAX, duration, opening_title
+from debussy.kernel.text import TITLE_MAX, clipped_title, duration, opening_title
 
 
 def test_a_caller_is_the_director_unless_declared():
@@ -426,6 +426,16 @@ def test_an_opening_title_is_the_first_non_empty_line_folded_and_cut():
     cut = opening_title("x" * 300)
     assert len(cut) == TITLE_MAX and cut.endswith("x…")
     assert opening_title("") == opening_title(" \n\t \n") == ""
+
+
+@pytest.mark.parametrize("gap", [" ", "\n\n  ", "\u00a0", " " * 30, "\x1f\x85"])
+def test_a_clipped_title_is_the_whole_text_folded_then_cut_wherever_its_spaces_are(gap):
+    for words in range(12):
+        for tail in ("", gap, "x" * 30):
+            text = gap + gap.join("mot"[: 1 + i % 3] for i in range(words)) + tail
+            whole = " ".join(text.split())
+            for at in (2, 7, 10, 20):
+                assert clipped_title(text, at) == (whole if len(whole) <= at else whole[: at - 1] + "…")
 
 
 def test_a_metered_lock_counts_the_outermost_take_only(tmp_path):

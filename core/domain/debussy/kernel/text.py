@@ -28,8 +28,10 @@ def checked_text(text: str) -> str:
 
 
 def clipped_title(text: str, at: int = TITLE_MAX) -> str:
-    """A title composed by Debussy (`Steward du board <name>`): its whitespace folded to one line, cut to `at` (`TITLE_MAX`) with an ellipsis."""
-    text = " ".join(text.split())
+    """A title composed by Debussy (`Steward du board <name>`): its whitespace folded to one line, cut to `at` (`TITLE_MAX`) with an ellipsis.
+    The head of a long text is folded alone when it is enough: a page clips the whole reports of hundreds of sessions."""
+    head = " ".join(text[: 2 * at].split())
+    text = head if len(head) > at else " ".join(text.split())
     return text if len(text) <= at else text[: at - 1] + "…"
 
 
