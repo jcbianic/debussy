@@ -8,6 +8,7 @@ test("a link per tab, in their order, under a named navigation", async () => {
   const { find, findAll } = await mount(Tabs, { tabs: [{ to: "/observability/host", label: "Machine" }, { to: "/observability/account", label: "Compte" }], label: "Observabilité" });
   assert.equal(find("nav")!.getAttribute("aria-label"), "Observabilité");
   assert.deepEqual(findAll("a").map((a) => [a.getAttribute("href"), a.textContent]), [["/observability/host", "Machine"], ["/observability/account", "Compte"]]);
+  assert.deepEqual(findAll("a").map((a) => a.getAttribute("aria-current-value")), ["page", "page"], "the link of the page shown says it is the current one: what the tab is underlined by");
 });
 
 test("a badge on the tabs that have a count, none on the others", async () => {

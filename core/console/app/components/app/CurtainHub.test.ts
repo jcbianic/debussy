@@ -44,6 +44,13 @@ test("each sign hangs on its landmark, in pixels of the lake, its entries as lin
   assert.equal(find("[data-test=hub-link-board-b]")!.hasAttribute("data-paused"), true);
 });
 
+test("the link of the page shown says it is the current one, on a sign as on the shore", async () => {
+  const { findAll } = await mount(CurtainHub, { open: true, hub: HUB });
+  const links = findAll("a[data-test^=hub-link-]");
+  assert.equal(links.length, 4);
+  assert.deepEqual(links.filter((a) => a.getAttribute("aria-current-value") !== "page"), []);
+});
+
 test("the legend offers to resume where the Director was, and holds the shore, nothing else", async () => {
   const { find } = await mount(CurtainHub, { open: true, hub: HUB, kept: { scene: null, name: "atelier", version: "1.0.0" }, here: "Carte 128" });
   const legend = find(".hub__legend")!;

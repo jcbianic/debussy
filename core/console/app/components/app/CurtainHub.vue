@@ -49,7 +49,7 @@ const away = (e: MouseEvent) => {
       <nav class="hub__signs" :aria-label="t('shell.curtain.hub.signs')">
         <div v-for="sign in hub.signs" :key="sign.landmark" class="hub__sign" :data-side="sign.mark.side" :data-end="sign.mark.end || undefined" :style="{ '--sk-hub-x': sign.mark.x, '--sk-hub-y': sign.mark.y, '--sk-hub-reach': sign.mark.reach }" :data-test="`hub-${sign.landmark}`">
           <div class="hub__tag">
-            <NuxtLink v-for="item in sign.items" :key="item.id" :to="item.to" class="hub__link" :data-paused="item.paused || undefined" :data-test="`hub-link-${item.id}`">
+            <NuxtLink v-for="item in sign.items" :key="item.id" :to="item.to" aria-current-value="page" class="hub__link" :data-paused="item.paused || undefined" :data-test="`hub-link-${item.id}`">
               <UIcon :name="item.icon" class="hub__icon" />
               <span class="hub__label">{{ item.label }}</span>
               <small v-if="note(item)" class="hub__note" :data-tone="item.badgeTone">{{ note(item) }}</small>
@@ -63,7 +63,7 @@ const away = (e: MouseEvent) => {
           <UIcon name="i-lucide-undo-2" class="hub__icon" /><span class="hub__label">{{ t("shell.curtain.hub.resume") }}</span>
           <small v-if="here" class="hub__note">{{ here }}</small><span class="hub__keys"><UKbd :value="t('shell.curtain.hub.escape')" /></span>
         </button>
-        <NuxtLink v-for="item in hub.shore" :key="item.id" :to="item.to" class="hub__link" :data-test="`hub-link-${item.id}`">
+        <NuxtLink v-for="item in hub.shore" :key="item.id" :to="item.to" aria-current-value="page" class="hub__link" :data-test="`hub-link-${item.id}`">
           <UIcon :name="item.icon" class="hub__icon" /><span class="hub__label">{{ item.label }}</span>
         </NuxtLink>
       </div>

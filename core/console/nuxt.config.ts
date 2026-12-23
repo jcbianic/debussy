@@ -44,6 +44,8 @@ export default defineNuxtConfig({
     experimental: { typedOptionsAndMessages: "default", httpCacheDuration: 31536000 },
   },
   css: ["~/assets/css/main.css"],
+  // `<NuxtLink>` is the console's own (app/components/NuxtLink.ts): Nuxt's has a priority of 10, and a folder of components the number of its layers.
+  components: [{ path: "~/components", priority: 100 }],
   // A page's scripts come in a few files, never one for each set of modules two pages share (a hundred files a page, asked six at a time on a network, each linked by hand at
   // a navigation): what the app starts with, the shell (the layout and all it draws, on every page), and what pages share, by the pages that share it.
   vite: { $client: { build: { rolldownOptions: { output: { codeSplitting: { groups: [
@@ -57,9 +59,9 @@ export default defineNuxtConfig({
   runtimeConfig: { coreUrl: "http://127.0.0.1:3151" },   // NUXT_CORE_URL sets it when the console runs: a build serves any gateway
   routeRules: { "/": { ssr: false } },
   spaLoadingTemplate: curtainTemplate,
-  // Nothing is fetched on speculation: a link loads its page when the pointer or the focus comes to it, not as soon as it is seen (the
-  // sidebar links to every page, so each load would fetch and evaluate them all), and the first bytes carry no `<link rel=prefetch>` of
-  // the chunks a page might import one day.
+  // Nothing is fetched on speculation: a link loads its page when the pointer or the focus comes to it (plugins/links.client.ts; the option is for the links Nuxt UI
+  // draws), not as soon as it is seen (the sidebar links to every page, so each load would fetch and evaluate them all), and the first bytes carry no
+  // `<link rel=prefetch>` of the chunks a page might import one day.
   experimental: { spaLoadingTemplateLocation: "body", defaults: { nuxtLink: { prefetchOn: { visibility: false, interaction: true } } } },
   hooks: {
     "build:before": writeCurtainTemplate,

@@ -13,7 +13,7 @@ const choose = (e: MouseEvent) => {
 <template>
   <aside id="rail" class="rail" :data-collapsed="folded || undefined" :data-drawer="open || undefined" :role="narrow ? 'dialog' : undefined" :aria-modal="narrow && open ? 'true' : undefined" :aria-label="t('shell.sidebar.navigation')" @click="choose">
     <div class="rail__brand">
-      <NuxtLink to="/" class="rail__id" :aria-label="t('shell.sidebar.home', { name: brand.name })" data-test="brand">
+      <NuxtLink to="/" aria-current-value="page" class="rail__id" :aria-label="t('shell.sidebar.home', { name: brand.name })" data-test="brand">
         <span class="rail__logo">
           <img :src="brand.logo && !broken ? brand.logo : '/debussy-mark.svg'" alt="" width="42" height="42" data-test="brand-logo" @error="broken = true">
         </span>
