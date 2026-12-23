@@ -73,8 +73,9 @@ test("459 « Revue N » and « Déplier » end the bar, from the page's slot; on
   const { find } = await mount(ArtifactBar, props("demo"), { end: () => h("button", { id: "end" }, "Déplier") });
   const bar = find("[data-test=card-artifact-bar]")!;
   assert.ok(bar.lastElementChild!.contains(bar.querySelector("#end")), "last");
-  assert.ok(bar.firstElementChild!.contains(bar.querySelector("[data-test=card-bar-talk]")), "the Échange leads");
-  assert.ok(bar.children[1]!.contains(bar.querySelector("[role=tablist]")), "then the tabs");
+  const main = bar.firstElementChild!;
+  assert.ok(main.firstElementChild!.contains(bar.querySelector("[data-test=card-bar-talk]")), "the Échange leads");
+  assert.ok(main.children[1]!.contains(bar.querySelector("[role=tablist]")), "then the tabs");
 });
 
 const TOOLS = (slot: { stop: (tab: string) => boolean }) => [["metrics", "Métriques"], ["echange", "Échange"], ["journal", "Journal"]].map(([tab, label]) => h("button", { id: `card-tab-${tab}`, role: "tab", type: "button", "aria-selected": "false", tabindex: slot.stop(tab!) ? 0 : -1, "data-test": `card-tab-${tab}` }, label));
