@@ -198,7 +198,7 @@
       "find": "Trouver dans la Bibliothèque",
       "source": "Source",
       "allSources": "Toutes les sources",
-      "sourceOption": "{source} ({n})",
+      "sourceOption": "{source} · {n} élément | {source} · {n} éléments",
       "filterBy": "Filtrer par {source}",
       "filter": "Filtrer",
       "search": "Chercher partout",
@@ -289,6 +289,7 @@
       "retell": "Lui redire",
       "retellTitle": "Redire la réponse à {name}"
     },
+    "draftLink": "voir le brouillon",
     "post": {
       "handler": "Prend les cartes « {label} »",
       "stageSteward": "Garde l'état « {label} »",

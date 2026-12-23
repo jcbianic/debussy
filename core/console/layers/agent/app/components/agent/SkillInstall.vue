@@ -23,7 +23,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
               <BaseCheck :model-value="skill.agents.includes(a.id)" :disabled="busy" @update:model-value="tick(a.id, $event)">{{ a.name }}</BaseCheck>
             </li>
           </ul>
-          <p class="agent-title" data-test="install-note">{{ t("agent.skillPage.tickNote", { first: skill.state === "library" ? t("agent.skillPage.pulledFirst") : "" }) }}</p>
+          <p class="agent-title" data-test="install-note">{{ t("agent.skillPage.tickNote", { first: skill.state === "library" ? t("agent.skillPage.pulledFirst") : "" }) }} <BaseDraftLink /></p>
         </template>
         <BaseEmpty v-else>{{ t("agent.libraryPage.installNoAgent") }}</BaseEmpty>
       </div>

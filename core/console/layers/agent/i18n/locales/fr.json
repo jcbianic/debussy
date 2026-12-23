@@ -289,7 +289,6 @@
       "hooks": "Hooks",
       "hooksProblem": "{names} — lancement refusé : {why}",
       "hooksUnheld": "{names} — hooks non tenus (son harnais n'en joue aucun)",
-      "skillMissing": "{name} (absent)",
       "tools": "Outils",
       "never": "Jamais",
       "core": "le core",
@@ -307,6 +306,7 @@
       "cancel": "Annuler",
       "editRole": "Modifier le rôle",
       "addRole": "Ajouter un rôle",
+      "skillMissing": "{name} (absent)",
       "id": "Identifiant"
     },
     "roster": {
@@ -383,7 +383,6 @@
       "plug": "Brancher une source",
       "write": "Écrire un skill",
       "metaSources": "{n} source | {n} sources",
-      "metaSkills": "{n} skill de l'instance ou tiré | {n} skills de l'instance ou tirés",
       "check": "Vérifier",
       "checkHint": "Relire les sources : leurs mises à jour",
       "reread": "Relire",
@@ -411,14 +410,15 @@
       "sectionOffered": "{n} à tirer",
       "folderUpdates": "{n} mise à jour | {n} mises à jour",
       "elsewhere": "{n} homonyme rangé ailleurs | {n} homonymes rangés ailleurs",
-      "sourcesNote": "Brancher une source ne donne rien aux agents : on en tire les skills voulus, inscrits à leur version dans library.toml (à committer), puis on les installe sur un agent. « Vérifier » relit les sources et dit leurs mises à jour.",
+      "sourcesNote": "Brancher une source ne donne rien aux agents : on en tire les skills voulus, inscrits à leur version dans library.toml (écrit dans le brouillon, à publier), puis on les installe sur un agent. « Vérifier » relit les sources et dit leurs mises à jour.",
       "updatesNote": "Rien ne s'applique seul : une mission en cours garde sa version, les suivantes ont la nouvelle.",
       "upgradeAll": "Tout mettre à jour ({n})",
       "upgradeThese": "Mettre à jour ceux-ci | Mettre à jour ces {n}",
       "updatesAvatars": "Avatars changés dans leur source : comparez les deux images, puis remplacez la vôtre ou gardez-la.",
       "seeChange": "Voir le changement",
       "upToDate": "Tout est à jour. « Vérifier » relit les sources.",
-      "updatesPersonas": "Personas changées dans leur source : remplacez votre fichier ou gardez-le. La distribution ne bouge pas."
+      "updatesPersonas": "Personas changées dans leur source : remplacez votre fichier ou gardez-le. La distribution ne bouge pas.",
+      "metaSkills": "{n} skill de l'instance ou tiré | {n} skills de l'instance ou tirés"
     },
     "library": {
       "skills": "{n} skill | {n} skills",
@@ -431,15 +431,15 @@
     "skillPage": {
       "reading": "Lecture du skill…",
       "upgradeTo": "Mettre à jour vers {update}",
-      "own": "Faire sien",
-      "ownHint": "Le copier dans skills/ de l'instance pour le modifier : il ne suivra plus sa bibliothèque",
+      "own": "Copier dans l'instance pour le modifier",
+      "ownHint": "Copié dans skills/ de l'instance, il ne suivra plus sa bibliothèque",
       "dropOwnTitle": "Supprimer skills/{name} ?",
       "dropTitle": "Retirer {name} du catalogue ?",
       "dropOwn": "Supprimer",
       "drop": "Retirer",
       "dropOwnSubmit": "Supprimer son dossier",
       "dropSubmit": "Retirer sa ligne de library.toml",
-      "dropOwnNote": "Son dossier est supprimé du dépôt de l'instance (committez-le).",
+      "dropOwnNote": "Son dossier est supprimé du dépôt de l'instance : écrit dans le brouillon, à publier.",
       "dropNoteLibrary": "Sa ligne de library.toml s'en va ; sa bibliothèque le propose toujours.",
       "dropNote": "{what} Refusé tant qu'un agent l'a installé.",
       "updateTitle": "Mise à jour : {from} → {to}",
@@ -453,8 +453,12 @@
       "draft": "Le SKILL.md",
       "agents": "Agents",
       "noAgent": "Aucun agent n'a de fichier dans l'instance.",
-      "tickNote": "Cocher écrit skills = […] dans le fichier de l'agent (à committer){first} ; ses missions en cours gardent leurs skills.",
-      "pulledFirst": ", le skill tiré d'abord"
+      "tickNote": "Cocher écrit skills = […] dans le fichier de l'agent{first} : écrit dans le brouillon, à publier. Ses missions en cours gardent leurs skills.",
+      "pulledFirst": ", le skill tiré d'abord",
+      "missing": "Aucun skill « {name} » dans la bibliothèque.",
+      "all": "Tous les skills",
+      "written": "Écrit dans le brouillon",
+      "undo": "Annuler"
     },
     "skillWrite": {
       "create": "Créer",
@@ -479,7 +483,7 @@
       "name": "Discussion"
     },
     "skills": {
-      "info": "Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les missions nées après ; le fichier de l'agent est écrit, à committer.",
+      "info": "Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les missions nées après : écrit dans le brouillon, à publier.",
       "installed": "Installés",
       "uninstall": "Désinstaller {name}",
       "noneInstalled": "Aucun skill installé : l'agent n'a que ceux de Claude Code.",
@@ -614,7 +618,6 @@
         "absentPill": "variable absente | variables absentes",
         "defined": "mcp.toml",
         "notDefined": "absent de mcp.toml",
-        "seen": "Vus dans les runs",
         "seenNote": "connecteurs du compte que personne ne définit ni ne nomme : ceux qu'un run a appelés, ou qu'il a vus en échec",
         "seenFailed": "en échec",
         "colServer": "Serveur",
@@ -625,7 +628,8 @@
         "noAgent": "aucun",
         "agentsOf": "{n} agent | {n} agents",
         "localWhy": "se règle dans .env.local",
-        "connect": "Se connecter"
+        "connect": "Se connecter",
+        "seen": "Vus dans les runs"
       },
       "account": "compte",
       "next": "prochaine mission",
@@ -769,12 +773,8 @@
       "cancel": "Annuler",
       "text": "Texte des instructions",
       "effect": "Prend effet à la prochaine affectation.",
-      "written": "Écrit",
-      "committing": "Commit en cours",
-      "committed": "Commité",
+      "written": "Dans le brouillon, pas encore publié",
       "copyHash": "Copier l'identifiant du commit",
-      "notCommitted": "Fichier écrit, pas encore commité : {why}",
-      "retry": "Réessayer le commit",
       "message": "Message du commit (facultatif)",
       "abandon": "Abandonner les modifications ?",
       "abandonYes": "Abandonner",
@@ -782,7 +782,8 @@
       "conflict": "Le fichier a changé depuis l'ouverture de l'éditeur. Votre brouillon est gardé, rien n'a été écrit.",
       "see": "Voir l'écart",
       "restart": "Repartir de la nouvelle version",
-      "notWritten": "Rien n'a été écrit : {why}"
+      "notWritten": "Rien n'a été écrit : {why}",
+      "published": "Publié"
     }
   }
 }

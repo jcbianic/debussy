@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import type { SkillDetail } from "../utils/agentSkills.ts";
 import { useSkill } from "./useSkill.ts";
 
@@ -56,4 +56,34 @@ test("a refusal is kept with its why", async () => {
   assert.equal(await result.drop(), false);
   assert.match(result.failure.value, /installé sur lead/);
   await unmount();
+});
+
+test("a box ticked says it is written, with the act that undoes it", async () => {
+  plays();
+  gateway.on("PATCH /api/agents/lead", () => ({ agent: { id: "lead" }, skills: [] }));
+  const { result, unmount } = await mountComposable(() => useSkill(ref("tdd")));
+  await settle();
+  await result.install("lead");
+  const toast = nuxt.toasts.at(-1) as { title: string; actions?: { label: string; onClick: () => void }[] };
+  assert.equal(toast.title, "Écrit dans le brouillon");
+  assert.equal(toast.actions![0]!.label, "Annuler");
+  toast.actions![0]!.onClick();
+  await settle();
+  assert.deepEqual(gateway.to("PATCH /api/agents/lead").map((c) => c.body), [{ install: ["tdd"] }, { uninstall: ["tdd"] }]);
+  await unmount();
+});
+
+test("a name the library does not hold is missing, once the answer came; another failure says why", async () => {
+  plays();
+  gateway.on("GET /api/skills/nope", () => { throw gateway.failure(404, "pas de skill 'nope'"); });
+  const gone = await mountComposable(() => useSkill(ref("nope")));
+  await settle();
+  assert.deepEqual([gone.result.missing.value, gone.result.unread.value], [true, ""]);
+  await gone.unmount();
+  gateway.on("GET /api/skills/tdd", () => { throw gateway.failure(409, "la source est illisible"); });
+  const bad = await mountComposable(() => useSkill(ref("tdd")));
+  await settle();
+  assert.equal(bad.result.missing.value, false);
+  assert.match(bad.result.unread.value, /illisible/);
+  await bad.unmount();
 });

@@ -31,12 +31,13 @@ useHead({ title: name });
       <BaseFormDialog v-if="s.state !== 'library'" v-model:open="dropping" :title="s.state === 'own' ? t('agent.skillPage.dropOwnTitle', { name: s.name }) : t('agent.skillPage.dropTitle', { name: s.name })"
                       :trigger="s.state === 'own' ? t('agent.skillPage.dropOwn') : t('agent.skillPage.drop')" trigger-icon="i-lucide-trash-2" color="error" variant="outline"
                       :submit="s.state === 'own' ? t('agent.skillPage.dropOwnSubmit') : t('agent.skillPage.dropSubmit')" :busy="skill.busy.value" :error="dropping ? skill.failure.value : ''" data-test="skill-drop-open" @submit="drop">
-        <p class="agent-title">{{ t("agent.skillPage.dropNote", { what: s.state === "own" ? t("agent.skillPage.dropOwnNote") : t("agent.skillPage.dropNoteLibrary") }) }}</p>
+        <p class="agent-title">{{ t("agent.skillPage.dropNote", { what: s.state === "own" ? t("agent.skillPage.dropOwnNote") : t("agent.skillPage.dropNoteLibrary") }) }} <BaseDraftLink v-if="s.state === 'own'" /></p>
       </BaseFormDialog>
     </template>
     <AgentSkill v-if="skill.detail.value" :detail="skill.detail.value" :agents="skill.agents.value" :busy="skill.busy.value" :error="dropping ? '' : skill.failure.value"
                 @install="skill.install" @uninstall="skill.uninstall" @save="skill.edit" />
-    <BaseNotice v-else-if="skill.failure.value" tone="bad" icon="i-lucide-circle-alert">{{ skill.failure.value }}</BaseNotice>
+    <BaseEmpty v-else-if="skill.missing.value" data-test="skill-missing">{{ t("agent.skillPage.missing", { name }) }} <NuxtLink to="/library/skills">{{ t("agent.skillPage.all") }}</NuxtLink></BaseEmpty>
+    <BaseNotice v-else-if="skill.unread.value" tone="bad" icon="i-lucide-circle-alert" data-test="skill-unread">{{ skill.unread.value }}</BaseNotice>
     <BaseEmpty v-else>{{ t("agent.skillPage.reading") }}</BaseEmpty>
   </AppPage>
 </template>

@@ -50,7 +50,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
         </li>
       </ul>
       <BaseEmpty v-else>{{ t("agent.skillPage.noAgent") }}</BaseEmpty>
-      <p class="agent-title">{{ t("agent.skillPage.tickNote", { first: detail.skill.state === "library" ? t("agent.skillPage.pulledFirst") : "" }) }}</p>
+      <p class="agent-title">{{ t("agent.skillPage.tickNote", { first: detail.skill.state === "library" ? t("agent.skillPage.pulledFirst") : "" }) }} <BaseDraftLink /></p>
     </section>
     </div>
   </div>

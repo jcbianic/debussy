@@ -18,7 +18,7 @@ export function useAgentInstructions(id: Ref<string>, refresh: () => Promise<unk
   );
   held.data = read.data as Ref<Instructions | null | undefined>;
   const commit = computed(() => read.data.value?.commit ?? null);
-  usePolling(read.refresh, { key: () => `agent-instructions-${id.value}:commit`, ms: 2000, during: () => shown() && commit.value?.state === "committing", outside: true });
+  usePolling(read.refresh, { key: () => `agent-instructions-${id.value}:commit`, ms: 10_000, during: () => shown() && commit.value?.state === "written", outside: true });
   const subject = () => `agent(${id.value}) : instructions`;
   const asking = ref(false);
   const gap = computed(() => (conflict.value ? agentDiffLines(text.original.value, conflict.value.text) : []));
@@ -51,14 +51,6 @@ export function useAgentInstructions(id: Ref<string>, refresh: () => Promise<unk
     await refresh();
     return true;
   }
-  async function retry(): Promise<boolean> {
-    const now = read.data.value;
-    if (!now || busy.value) return false;
-    const done = await guarded(() => api.edit(id.value, { instructions: now.text, fingerprint: now.fingerprint, message: message.value.trim() || subject() }));
-    if (!done) return false;
-    read.data.value = done.instructions;
-    return true;
-  }
   function restart() {
     if (!conflict.value) return;
     fingerprint.value = conflict.value.fingerprint;
@@ -67,5 +59,5 @@ export function useAgentInstructions(id: Ref<string>, refresh: () => Promise<unk
   function cancel() { if (text.dirty.value) asking.value = true; else abandon(); }
   function abandon() { text.stop(); conflict.value = null; asking.value = false; }
   const keep = () => { asking.value = false; };
-  return { editing: text.editing, draft: text.draft, dirty: text.dirty, conflict, gap, failure, busy, commit, message, asking, edit, save, retry, restart, cancel, abandon, keep };
+  return { editing: text.editing, draft: text.draft, dirty: text.dirty, conflict, gap, failure, busy, commit, message, asking, edit, save, restart, cancel, abandon, keep };
 }

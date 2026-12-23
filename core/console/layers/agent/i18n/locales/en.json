@@ -289,7 +289,6 @@
       "hooks": "Hooks",
       "hooksProblem": "{names} — launch refused: {why}",
       "hooksUnheld": "{names} — hooks not held (its harness plays none)",
-      "skillMissing": "{name} (missing)",
       "tools": "Tools",
       "never": "Never",
       "core": "the core",
@@ -307,6 +306,7 @@
       "cancel": "Cancel",
       "editRole": "Edit the role",
       "addRole": "Add a role",
+      "skillMissing": "{name} (missing)",
       "id": "ID"
     },
     "roster": {
@@ -383,7 +383,6 @@
       "plug": "Plug in a source",
       "write": "Write a skill",
       "metaSources": "{n} source | {n} sources",
-      "metaSkills": "{n} skill of the instance or pulled | {n} skills of the instance or pulled",
       "check": "Check",
       "checkHint": "Read the sources again: their updates",
       "reread": "Reread",
@@ -411,14 +410,15 @@
       "sectionOffered": "{n} to pull",
       "folderUpdates": "{n} update | {n} updates",
       "elsewhere": "{n} namesake kept elsewhere | {n} namesakes kept elsewhere",
-      "sourcesNote": "Plugging in a source gives agents nothing: the skills wanted are pulled from it, pinned to their version in library.toml (to commit), then installed on an agent. “Check” reads the sources again and tells their updates.",
+      "sourcesNote": "Plugging in a source gives agents nothing: the skills wanted are pulled from it, pinned to their version in library.toml (written to the draft, to publish), then installed on an agent. “Check” reads the sources again and tells their updates.",
       "updatesNote": "Nothing applies by itself: an mission under way keeps its version, the next ones get the new one.",
       "upgradeAll": "Update all ({n})",
       "upgradeThese": "Update this one | Update these {n}",
       "updatesAvatars": "Avatars changed in their source: compare the two images, then replace yours or keep it.",
       "seeChange": "See the change",
       "upToDate": "Everything is up to date. “Check” reads the sources again.",
-      "updatesPersonas": "Personas changed in their source: replace your file or keep it. The cast does not move."
+      "updatesPersonas": "Personas changed in their source: replace your file or keep it. The cast does not move.",
+      "metaSkills": "{n} skill of the instance or pulled | {n} skills of the instance or pulled"
     },
     "library": {
       "skills": "{n} skill | {n} skills",
@@ -431,15 +431,15 @@
     "skillPage": {
       "reading": "Reading the skill…",
       "upgradeTo": "Update to {update}",
-      "own": "Make it its own",
-      "ownHint": "Copy it into the instance's skills/ to edit it: it will no longer follow its library",
+      "own": "Copy into the instance to edit it",
+      "ownHint": "Copied into the instance's skills/, it will no longer follow its library",
       "dropOwnTitle": "Delete skills/{name}?",
       "dropTitle": "Remove {name} from the catalogue?",
       "dropOwn": "Delete",
       "drop": "Remove",
       "dropOwnSubmit": "Delete its folder",
       "dropSubmit": "Remove its line from library.toml",
-      "dropOwnNote": "Its folder is deleted from the instance's repository (commit it).",
+      "dropOwnNote": "Its folder is deleted from the instance's repository: written to the draft, to publish.",
       "dropNoteLibrary": "Its line of library.toml goes; its library still offers it.",
       "dropNote": "{what} Refused while an agent has it installed.",
       "updateTitle": "Update: {from} → {to}",
@@ -453,8 +453,12 @@
       "draft": "The SKILL.md",
       "agents": "Agents",
       "noAgent": "No agent has a file in the instance.",
-      "tickNote": "Ticking writes skills = […] in the agent's file (to commit){first}; its missions under way keep their skills.",
-      "pulledFirst": ", the skill pulled first"
+      "tickNote": "Ticking writes skills = […] in the agent's file{first}: written to the draft, to publish. Its missions under way keep their skills.",
+      "pulledFirst": ", the skill pulled first",
+      "missing": "No skill “{name}” in the library.",
+      "all": "All skills",
+      "written": "Written to the draft",
+      "undo": "Undo"
     },
     "skillWrite": {
       "create": "Create",
@@ -479,7 +483,7 @@
       "name": "Discussion"
     },
     "skills": {
-      "info": "A session of the agent has only these skills, never those of the repository it works in. A change holds for the missions born after it; the agent's file is written, to be committed.",
+      "info": "A session of the agent has only these skills, never those of the repository it works in. A change holds for the missions born after it: written to the draft, to publish.",
       "installed": "Installed",
       "uninstall": "Uninstall {name}",
       "noneInstalled": "No skill installed: the agent has only Claude Code's.",
@@ -614,7 +618,6 @@
         "absentPill": "variable missing | variables missing",
         "defined": "mcp.toml",
         "notDefined": "missing from mcp.toml",
-        "seen": "Seen in runs",
         "seenNote": "account connectors nobody defines or names: those a run called, or saw failing",
         "seenFailed": "failed",
         "colServer": "Server",
@@ -625,7 +628,8 @@
         "noAgent": "none",
         "agentsOf": "{n} agent | {n} agents",
         "localWhy": "set in .env.local",
-        "connect": "Log in"
+        "connect": "Log in",
+        "seen": "Seen in runs"
       },
       "account": "account",
       "next": "next mission",
@@ -769,12 +773,8 @@
       "cancel": "Cancel",
       "text": "Instructions text",
       "effect": "Takes effect at the next assignment.",
-      "written": "Written",
-      "committing": "Committing",
-      "committed": "Committed",
+      "written": "In the draft, not published yet",
       "copyHash": "Copy the commit id",
-      "notCommitted": "File written, not committed yet: {why}",
-      "retry": "Retry the commit",
       "message": "Commit message (optional)",
       "abandon": "Discard the changes?",
       "abandonYes": "Discard",
@@ -782,7 +782,8 @@
       "conflict": "The file changed since the editor was opened. Your draft is kept, nothing was written.",
       "see": "See the gap",
       "restart": "Restart from the new version",
-      "notWritten": "Nothing was written: {why}"
+      "notWritten": "Nothing was written: {why}",
+      "published": "Published"
     }
   }
 }

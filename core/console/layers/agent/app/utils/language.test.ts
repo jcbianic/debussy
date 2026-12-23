@@ -4,10 +4,12 @@ import { tongueOf } from "../../../../test/i18n.ts";
 import { COST_WINDOWS, agentTabs, costWindows, learningAmong, runBars } from "./assignments.ts";
 import { askLabel, documentSize, lastEdit, modeHint, modeLabel } from "./agentDocuments.ts";
 import { skillAgents, skillState, skillUpdate, skillUse } from "./agentSkills.ts";
+import { tk } from "../../../../app/utils/i18n.ts";
 import { sourceKinds } from "./library.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
+const KEYS_WRITTEN = [tk("agent.libraryPage.sourcesNote"), tk("agent.skillPage.dropOwnNote"), tk("agent.skillPage.tickNote"), tk("agent.skills.info")];
 
 test("a skill's use counts its calls, each word agreeing with its number, at 0, 1 and 2", () => {
   const use = (tongue: typeof fr, calls: number) => skillUse({ calls, never_used: false, last_used: "2026-11-16T21:00:00Z" }, "UTC", tongue);
@@ -34,8 +36,8 @@ test("a skill's state, its update, its agents are said in English, and in French
 });
 
 test("the tabs, the views, the choices and the windows are said in the reader's language, from their keys", () => {
-  assert.deepEqual(agentTabs(3, 2, 5, 6, 7, { count: "4", problems: 0 }, en).map((t) => t.label), ["Missions · 3", "Delegations · 5", "Versions · 2", "Skills · 6", "Connectors · 4", "Documents · 7", "Costs", "Instructions"]);
-  assert.match(agentTabs(0, 0, 0, 0, 0, { count: "0", problems: 0 }, en)[0]!.hint, /^each with the version of the agent/);
+  assert.deepEqual(agentTabs({ missions: 3, versions: 2, given: 5, skills: 6, missing: 2, documents: 7, connectors: { count: "4", problems: 0 } }, "assignments", en).map((t) => t.label), ["Missions · 3", "Delegations · 5", "Costs", "Instructions", "Versions · 2", "Skills · 4 · 2 missing", "Connectors · 4", "Documents · 7"]);
+  assert.match(agentTabs({ missions: 0, versions: 0, given: 0, skills: 0, missing: 0, documents: 0, connectors: { count: "0", problems: 0 } }, "assignments", en)[0]!.hint, /^each with the version of the agent/);
   assert.deepEqual(learningAmong(en).map((a) => a.label), ["Since its version", "The latest", "All"]);
   assert.deepEqual(learningAmong(fr).map((a) => a.label), ["Depuis sa version", "Les dernières", "Toutes"]);
   assert.deepEqual(costWindows(en).map((w) => w.label), ["7 days", "30 days", "90 days", "All"]);
@@ -55,4 +57,14 @@ test("a document's mode, size, last edit and question are said in the reader's l
 test("the run bars say their runs, each agreeing with its number, at 0, 1 and 2", () => {
   const costs = (n: number) => ({ runs: { histogram: [{ runs: n, count: 1 }] } }) as unknown as Parameters<typeof runBars>[0];
   assert.deepEqual([0, 1, 2].map((n) => runBars(costs(n), en)[0]!.label), ["0 runs", "1 run", "2 runs"]);
+});
+
+test("no text on what is written asks the Director for a commit: it is in the draft, to publish", () => {
+  for (const [tongue, said] of [[fr, /écrit dans le brouillon, à publier/i], [en, /written to the draft, to publish/i]] as const) {
+    for (const key of KEYS_WRITTEN) {
+      const text = tongue.label(key);
+      assert.doesNotMatch(text, /commit/i, key);
+      assert.match(text, said, key);
+    }
+  }
 });

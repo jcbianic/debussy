@@ -198,7 +198,7 @@
       "find": "Find in the Library",
       "source": "Source",
       "allSources": "All sources",
-      "sourceOption": "{source} ({n})",
+      "sourceOption": "{source} · {n} item | {source} · {n} items",
       "filterBy": "Filter by {source}",
       "filter": "Filter",
       "search": "Search everywhere",
@@ -289,6 +289,7 @@
       "retell": "Tell again",
       "retellTitle": "Tell {name} the reply again"
     },
+    "draftLink": "see the draft",
     "post": {
       "handler": "Handles “{label}” cards",
       "stageSteward": "Keeps the “{label}” state",
