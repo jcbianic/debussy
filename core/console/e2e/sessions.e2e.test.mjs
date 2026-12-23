@@ -1933,7 +1933,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
 
 test("the archived cards are listed apart; one is unarchived from its page and is back on its board", EACH, async () => {
   await page.goto(`${BASE}/observability/cards`);
-  await page.locator("[data-test=card-filters] button", { hasText: "Archivées" }).click();
+  await page.locator("[data-test=card-filters]").getByRole("button", { name: "Archivées", exact: true }).click();
   await page.waitForURL("**/observability/cards?archived=1");
   await cardRow("Une carte de trop").waitFor();
   assert.equal(await cardRow("Le tableau des cartes").count(), 0);
@@ -5035,12 +5035,13 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
   assert.equal(new Set(tops).size, 1, `the tabs moved: ${tops}`);
 });
 
-test("the row of tabs of Observabilité fades where tabs are left to see: at 1200 px the last ones, then the first ones once scrolled; none when all fit", EACH, async () => {
+test("the row of tabs of Observabilité fades where tabs are left to see: at 1120 px the last ones, then the first ones once scrolled; none when all fit", EACH, async () => {
+  await page.setViewportSize({ width: 1120, height: 800 });   // the rail open, the badges out: only what asks for attention has one
   await page.goto(`${BASE}/observability/sessions`);
   const row = page.locator("nav.tabs");
   await hydrated();   // the fade is measured by the browser, once the page is its own
   const { scrollWidth, clientWidth } = await row.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
-  assert.ok(scrollWidth > clientWidth, `the six tabs overflow at 1200 px (${scrollWidth} > ${clientWidth})`);
+  assert.ok(scrollWidth > clientWidth, `the six tabs overflow at 1120 px (${scrollWidth} > ${clientWidth})`);
   assert.equal(await row.getAttribute("data-fade"), "end");
   assert.notEqual(await row.evaluate((el) => getComputedStyle(el).maskImage), "none");
   await row.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
