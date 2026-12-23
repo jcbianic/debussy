@@ -94,6 +94,17 @@ def test_the_verdict_is_the_last_run_that_has_one(world):
     assert x.session == world.sessions.get("two").session.id  # the last run that said anything, not the one that judged
 
 
+def test_among_the_runs_of_one_second_the_first_that_ended_speaks_for_all(world):
+    one, two = run_of(world, "one", mcp=["github"]), run_of(world, "two", mcp=["github"], owner="ticket:2")
+    for run, status in ((two, "failed"), (one, "connected")):
+        world.agent.init(run, servers=(("github", status),))
+        end(world, run)
+    with world.ledger.lock:
+        world.ledger.db.execute("UPDATE runs SET started_at='2026-11-08T10:00:00Z'")
+    (x,) = world.sessions.servers_seen(["lead"], 36500)["lead"]
+    assert (x.session, x.verdict, x.status) == (world.sessions.get("two").session.id, "failed", "failed")
+
+
 def test_needs_auth_is_a_failure_and_a_failed_call_alone_judges_nothing(world):
     one = run_of(world, "one", mcp=["a", "b"])
     world.agent.init(one, servers=(("a", "needs-auth"),))
@@ -308,6 +319,10 @@ def test_a_kept_answer_never_says_the_past(file_world):
     with contextlib.closing(sqlite3.connect(w.ledger.path)) as other, other:  # another process
         other.execute("UPDATE sessions SET role = 'review'")
     assert said() == {"lead": [], "review": [("github", 1, False)]}
+    for given in (("lead", "review"), ("review", "lead"), ("review", "review")):  # two sessions that swap their roles: as many of each
+        with contextlib.closing(sqlite3.connect(w.ledger.path)) as other, other:
+            other.executemany("UPDATE sessions SET role = ? WHERE name = ?", zip(given, ("one", "two"), strict=True))
+        assert [r for r, xs in said().items() if xs] == [given[0]]
     w.at = "2026-12-08T09:59:59Z"
     assert said()["review"] == [("github", 1, False)]
     w.at = "2026-12-08T10:00:00Z"  # the thirty days of the first run are over

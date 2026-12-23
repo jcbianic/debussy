@@ -137,6 +137,19 @@ def test_a_list_of_sessions_or_of_assignments_is_cut_and_counted_on_an_index_alo
         assert whole and all("COVERING INDEX" in p for p in whole), whole
 
 
+def test_what_the_runs_of_a_role_said_of_their_servers_is_found_from_its_sessions(world):
+    _birth(world, "lead-1", "ticket:1")
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        world.sessions.servers_seen(["lead"])
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    plan = [str(r[3]) for s in sent for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + s)]
+    assert any("SEARCH s USING INDEX sessions_role" in p for p in plan), plan
+    assert not [p for p in plan if p.startswith("SCAN") and p.split()[1] in {"s", "r", "x", "y"}], plan
+
+
 def _birth(world, name: str, owner: str):
     return world.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="lead", owner=owner)), DIRECTOR)
 
