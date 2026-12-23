@@ -1,6 +1,6 @@
-"""What was judged of a card is kept from a read to the next (`Reading._judged`): a board read again when one card moved reads that one, and
-what is kept never answers the past. After each write, what is read of the cards is what a reading that keeps nothing says. Through the
-interface, on an in-memory ledger."""
+"""What was judged of a card is kept from a read to the next (`Reading._judged`), and so are the Director's waits on it (`Reading.waits`): a board
+or a digest read again when one card moved reads that one, and what is kept never answers the past. After each write, what is read of the
+cards is what a reading that keeps nothing says. Through the interface, on an in-memory ledger."""
 
 import pytest
 
@@ -113,19 +113,21 @@ FREE = Caller("session", "id-0099")  # a session no card owns: the card's own ru
 
 
 def said(w):
-    """All that a reading of activity says of the cards: the tiles of their boards, the list, the Board Steward's signals."""
+    """All that is said of the cards from what is kept: the tiles of their boards, the list, the Board Steward's signals, the journal's digest."""
     reads = w.cards.reads
     on = {b: (reads.on_board(b).model_dump(), reads.signals(b, gaps=True).model_dump()) for b in ("kept", "other")}
-    return {**on, "list": w.cards.list(limit=50, activity=True).model_dump()}
+    return {**on, "list": w.cards.list(limit=50, activity=True).model_dump(), "digest": w.journal.digest("*", days=31).model_dump()}
 
 
 def anew(w):
     """The same, said by a reading that keeps nothing."""
-    kept, w.cards._reading._kept = w.cards._reading._kept, {}
+    reading = w.cards._reading
+    kept, waited = reading._kept, reading._waited
+    reading._kept, reading._waited = {}, {}
     try:
         return said(w)
     finally:
-        w.cards._reading._kept = kept
+        reading._kept, reading._waited = kept, waited
 
 
 def new(w, title, board="kept"):
@@ -302,7 +304,8 @@ def test_what_a_transaction_rolled_back_wrote_is_not_kept(two):
     assert progress() == "En route"
 
 
-def test_a_board_read_again_reads_the_card_that_moved_alone(two, monkeypatch):
+@pytest.mark.parametrize("reading", [lambda w: w.cards.reads.on_board("kept"), lambda w: w.journal.digest("*")], ids=["board", "digest"])
+def test_what_is_read_again_reads_the_card_that_moved_alone(two, monkeypatch, reading):
     read: list[str] = []
     of_each = Journal.of_each
 
@@ -315,7 +318,7 @@ def test_a_board_read_again_reads_the_card_that_moved_alone(two, monkeypatch):
 
     def again():
         read.clear()
-        two.cards.reads.on_board("kept")
+        reading(two)
         return set(read)
 
     assert again() == {f"card:{c}" for c in cards}

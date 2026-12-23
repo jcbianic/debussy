@@ -3511,46 +3511,10 @@ class _Reader:
         with c._lock:
             asked = None if isinstance(owners, Every) else [int(o.removeprefix("card:")) for o in owners]
             wanted = set(moved) | {d.owner(x.id) for x in c._store.listed(archived=False, ids=asked)}
-            cards = c._store.cards(int(o.removeprefix("card:")) for o in sorted(wanted))
-            owners = [d.owner(n) for n in cards]
-            journals, deposits = c._journals.of_each(owners), c._artifacts.of_each(owners)
+            cards = [x for _, x in sorted(c._store.cards(int(o.removeprefix("card:")) for o in wanted).items())]
         known: dict[str, Cycles] = {}
-        for b in sorted({x.board for x in cards.values() if x.board}):
+        for b in sorted({x.board for x in cards if x.board}):
             with suppress(DomainError):
                 known[b] = c._cycle_for(b)
-        said = c._words(cards.values(), known)
-        found: builtins.list[Wait] = []
-        for n, card in sorted(cards.items()):
-            journal, held = journals[d.owner(n)], deposits[d.owner(n)]
-            cycles = known.get(card.board)
-            words = said.get((card.board, card.type), Words())
-            end, going = card.archived_at or at, card.archived_at is None
-            found += [
-                Wait(owner=d.owner(n), owner_name=card.title, start=w.start, end=w.end, open=w.open, what=list(w.decisions))
-                for w in tl.waits(journal, c._reading.awaits(card, journal, held, cycles), end, going)
-            ]
-            found += _asked(card, journal, words, end, going)
+        found = c._reading.waits(cards, known, c._words(cards, known), at)
         return sorted((w for w in found if w.start < until and (w.open or w.end > since)), key=lambda w: (w.start, w.owner))
-
-
-def _asked(card: CardEntry, journal: Sequence[Entry], words: Words, end: str, live: bool) -> builtins.list[Wait]:
-    """The lines of a kind the Director may answer, each waiting from its line to the line that answers it, else to `end` (open while the
-    card goes on)."""
-    replied = {j.answered(e): e for e in journal if e.kind in words.answers and j.answered(e)}
-    out: builtins.list[Wait] = []
-    for e in journal:
-        if e.kind in words.director_asks:
-            answer = replied.get(e.id or 0)
-            if answer is not None and words.answers[answer.kind] != e.kind:
-                answer = None
-            out.append(
-                Wait(
-                    owner=d.owner(card.id),
-                    owner_name=card.title,
-                    start=e.at,
-                    end=answer.at if answer else end,
-                    open=answer is None and live,
-                    what=[e.text],
-                )
-            )
-    return out

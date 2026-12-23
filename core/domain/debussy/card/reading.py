@@ -6,11 +6,12 @@
   facts, families, journal, held, phases, awaits   what a card's journal and deposits say, and what the board's cycles make of it
   card, names, board_names, words, learned, asked   a card seen as the console shows it, and the names and labels it shows
   walk, served, served_of   what each agent of a board serves, from one walk of the registry
+  waits(cards, known, words, at)   the Director's waits on these cards, which the journal's digest counts
 
 It holds no `Cards` and no lambda that reads one: it is given the objects it reads (the store, the lock, the journals, the artifacts, the
 sessions, the assignments, the boards, the pass) and the callables `Cards` is given itself. The lock is `Cards`'s: a read here is made under it,
-or opens it, as it was in `service.py`; the bodies are the ones that were there. It keeps one thing from a read to the next: what was judged
-of a card (`_Kept`), until something it was judged on moves."""
+or opens it, as it was in `service.py`; the bodies are the ones that were there. It keeps two things from a read to the next: what was judged
+of a card (`_Kept`) and the Director's waits on it (`_Waited`), until something they were read on moves."""
 
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ from debussy.card import measure as ms
 from debussy.card import model as d
 from debussy.card import timeline as tl
 from debussy.card.board import Board as Boards
+from debussy.card.journal import Words
 from debussy.card.model import CardEntry, Job, Lent
 from debussy.card.pass_ import MAX_DELEGATION_DEPTH, Pass
 from debussy.card.store import CardStore
@@ -61,7 +63,7 @@ from debussy.cycle import (
     Facts,
     Sort,
 )
-from debussy.journal import Entry, Journal
+from debussy.journal import Entry, Journal, Wait
 from debussy.kernel.caller import Caller, director, is_director, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.errors import DomainError
@@ -79,7 +81,7 @@ class Linked:
 
 
 UNLINKED = Linked()
-KEPT = 2048  # the cards whose judgement is kept from a read to the next (`Reading._judged`): every card at work of a large instance
+KEPT = 2048  # the cards of which something is kept from a read to the next (`Reading._keep`): every card at work of a large instance
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,17 @@ class _Kept:
             and facts.talking == j.in_discussion(self.judged.told, reach.current(), reach.below())
             and (self.judged.stay is not None or not j.overstays(c, cycles, now))
         )
+
+
+@dataclass(frozen=True)
+class _Waited:
+    """The Director's waits on a card, kept from a digest of the journal to the next with what they were read on: the place of its journal's last
+    line, which every change of its deposits moves (`_Kept.holds`), its board's cycles, its row. Those open ran to the instant they were read at."""
+
+    place: int
+    cycles: Cycles | None
+    card: CardEntry
+    waits: tuple[Wait, ...]
 
 
 @dataclass(frozen=True)
@@ -309,6 +322,7 @@ class Reading:
         self._cycle_for, self._post_of, self._clock, self._jobs_of = cycle_for, post_of, clock, jobs
         self._ended_shown, self._history = ended_shown, history
         self._kept: dict[int, _Kept] = {}  # by card, the first judged first
+        self._waited: dict[int, _Waited] = {}  # by card, the first read first
         self._keeping = threading.Lock()
 
     def activity(
@@ -455,10 +469,7 @@ class Reading:
         cards linked to each; `reach`: its sessions, which say whether the Director's last message is taken in; `now`: what a stay is set
         against its target at. A card nothing of which moved since it was judged is not read again (`_Kept.holds`): a board read again when
         one card moved reads that one."""
-        with self._lock:  # the places before the lines: what is judged is then never older than the place it is kept at
-            last = self._journals.last([d.owner(c.id) for c, _ in cards], None)
-            settled = not self._store.in_transaction()  # a line written here may still be rolled back, and its place be given to another
-        places = {c.id: (e.id or 0) if (e := last.get(d.owner(c.id))) else 0 for c, _ in cards}
+        places, settled = self._places([c for c, _ in cards])
         found: dict[int, j.Judged] = {}
         for c, y in cards:
             kept = self._kept.get(c.id)
@@ -467,13 +478,25 @@ class Reading:
         if moved := [(c, y) for c, y in cards if c.id not in found]:
             found |= (judged := self._judge(moved, families, reach, now))
             if settled:
-                with self._keeping:
-                    for c, y in moved:
-                        self._kept.pop(c.id, None)
-                        self._kept[c.id] = _Kept(places[c.id], y, c.archived_at is not None, judged[c.id])
-                    while len(self._kept) > KEPT:
-                        del self._kept[next(iter(self._kept))]
+                self._keep(self._kept, {c.id: _Kept(places[c.id], y, c.archived_at is not None, judged[c.id]) for c, y in moved})
         return found
+
+    def _places(self, cards: Sequence[CardEntry]) -> tuple[dict[int, int], bool]:
+        """The place of the last line of each card's journal, read before the lines (what is made of them is then never older than the place it
+        is kept at), and whether it may be kept: a line written here may still be rolled back, and its place be given to another."""
+        with self._lock:
+            last = self._journals.last([d.owner(c.id) for c in cards], None)
+            settled = not self._store.in_transaction()
+        return {c.id: (e.id or 0) if (e := last.get(d.owner(c.id))) else 0 for c in cards}, settled
+
+    def _keep[T](self, kept: dict[int, T], read: Mapping[int, T]) -> None:
+        """What was `read` of these cards, kept as the last read, `KEPT` cards at most."""
+        with self._keeping:
+            for n, x in read.items():
+                kept.pop(n, None)
+                kept[n] = x
+            while len(kept) > KEPT:
+                del kept[next(iter(kept))]
 
     def _judge(
         self,
@@ -1187,6 +1210,33 @@ class Reading:
         awaited = cycles.cards.awaited
         return j.awaits(journal, held, c.type, lambda f: tuple(x.label for x in awaited(f)))
 
+    def waits(
+        self, cards: Sequence[CardEntry], known: Mapping[str, Cycles], words: Mapping[tuple[str, str], Words], at: str
+    ) -> builtins.list[Wait]:
+        """The Director's waits on these cards (`_Reader.waits` says which they are), card by card. `known`, `words`: their boards' cycles and
+        what these declare; `at`: now, which an open wait runs to. A card nothing of which moved since its waits were read is not read again."""
+        places, settled = self._places(cards)
+        found: dict[int, tuple[Wait, ...]] = {}
+        for c in cards:
+            kept = self._waited.get(c.id)
+            if kept is not None and (kept.place, kept.card) == (places[c.id], c) and kept.cycles is known.get(c.board):
+                found[c.id] = kept.waits
+        if moved := [c for c in cards if c.id not in found]:
+            with self._lock:
+                owners = [d.owner(c.id) for c in moved]
+                journals, deposits = self._journals.of_each(owners), self._artifacts.of_each(owners)
+            read: dict[int, _Waited] = {}
+            for c, o in zip(moved, owners, strict=True):
+                cycles, end, live = known.get(c.board), c.archived_at or at, c.archived_at is None
+                decided = tl.waits(journals[o], self.awaits(c, journals[o], deposits[o], cycles), end, live)
+                mine = [Wait(owner=o, owner_name=c.title, start=w.start, end=w.end, open=w.open, what=list(w.decisions)) for w in decided]
+                mine += _asked(c, journals[o], words.get((c.board, c.type), Words()), end, live)
+                read[c.id] = _Waited(places[c.id], cycles, c, tuple(mine))
+            found |= {n: x.waits for n, x in read.items()}
+            if settled:
+                self._keep(self._waited, read)
+        return [w.model_copy(update={"end": at}) if w.open else w for c in cards for w in found[c.id]]
+
     def card(
         self,
         c: CardEntry,
@@ -1379,3 +1429,26 @@ class Reading:
             for r in x.runs:
                 runs[(x.id, r.n)] = tl.Run(x.id, labels.get(x.id, x.name), r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
         return builtins.list(runs.values())
+
+
+def _asked(card: CardEntry, journal: Sequence[Entry], words: Words, end: str, live: bool) -> list[Wait]:
+    """The lines of a kind the Director may answer, each waiting from its line to the line that answers it, else to `end` (open while the
+    card goes on)."""
+    replied = {j.answered(e): e for e in journal if e.kind in words.answers and j.answered(e)}
+    out: list[Wait] = []
+    for e in journal:
+        if e.kind in words.director_asks:
+            answer = replied.get(e.id or 0)
+            if answer is not None and words.answers[answer.kind] != e.kind:
+                answer = None
+            out.append(
+                Wait(
+                    owner=d.owner(card.id),
+                    owner_name=card.title,
+                    start=e.at,
+                    end=answer.at if answer else end,
+                    open=answer is None and live,
+                    what=[e.text],
+                )
+            )
+    return out
