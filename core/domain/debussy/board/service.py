@@ -166,7 +166,7 @@ from debussy.board.views import (
     issue_group_view,
 )
 from debussy.card import BOARD_ID, Cards, RoutineRun, checked_state, fold
-from debussy.cycle import Cycles
+from debussy.cycle import Cycles, Post
 from debussy.ids import Ids
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
@@ -2314,7 +2314,7 @@ def _busy(a: AssignmentView) -> bool:
     return s is not None and s.busy
 
 
-def _on_duty(x: definition.Definition, post: d.Post, live: Sequence[AssignmentView]) -> set[str]:
+def _on_duty(x: definition.Definition, post: Post, live: Sequence[AssignmentView]) -> set[str]:
     """The agents on duty at `post`, one of `x`'s: those of its reliefs not archived (`live`), known by the thread they were born
     with (`_birth_of` reads them the same way): a conversation of its steward, a state's stage steward. Another post has no relief."""
     if post.function == d.BOARD_STEWARD:

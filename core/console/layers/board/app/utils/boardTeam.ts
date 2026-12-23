@@ -80,8 +80,10 @@ export const boardRecruitPosts = (r: Pick<BoardRecruit, "posts">, tongue: Tongue
 export const boardRecruitSub = (r: Pick<BoardRecruit, "posts" | "department">, tongue: Tongue): string => boardRecruitPosts(r, tongue) || r.department || "";
 
 /** Why a recruit cannot be sent away, or "" when it can: a holder is freed from the Configurer page, never from the team's list. */
-export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">, tongue: Tongue): string =>
-  r.posts[0] ? tongue.t("board.recruit.kept", { name: r.agent_name, post: postSaid(r.posts[0], tongue) }) : "";
+export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">, tongue: Tongue): string => {
+  const { t } = tongue;
+  return r.posts[0] ? t("board.recruit.kept", { name: r.agent_name, post: postSaid(r.posts[0], tongue) }) : "";
+};
 
 /** Who the board's steward is: the holder of its post (the head of its recruits), none for a board without one. */
 export const boardHeadOf = (board: BoardView): string | undefined => board.steward?.agent;
