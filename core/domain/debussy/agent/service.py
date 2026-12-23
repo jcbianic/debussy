@@ -323,7 +323,7 @@ class Assignments:
             current = self._sessions.held(_own(old), old.entry.role)
             # read where the birth is written: what the brick above saw at rest may have started since, from another process
             if current and self._sessions.states([current.id])[current.id].live:
-                raise refused("WORKING", f"{old.entry.name} travaille : arrête d'abord son run")
+                raise refused("WORKING", f"{old.entry.name} travaille : arrêtez d'abord son run")
             birth = birth.model_copy(update={"runner": birth.runner or old.entry.runner})  # a relief stays where the relieved was
             new = self._born(req.name.strip() or old.entry.name, birth, role, caller, launch, kept)
         tell = self._address(new, req.text.strip(), req.files)

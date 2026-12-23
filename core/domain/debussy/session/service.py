@@ -267,7 +267,7 @@ class Sessions:
             if isinstance(refusal, barriers.Refused):
                 raise _Refusal(refused(refusal.code, refusal.why), Event(at, caller, "leave", s.id, outcome="refused", detail=refusal.code))
             if any(r.live for r in self._store.runs(s.id)):
-                why = f"{s.name} travaille : arrête d'abord son run"
+                why = f"{s.name} travaille : arrêtez d'abord son run"
                 raise _Refusal(refused("WORKING", why), Event(at, caller, "leave", s.id, outcome="refused", detail="WORKING"))
             ask = self._store.add_message(Message(s.id, at, checked_text(text), by=caller))
             assert ask.id is not None
