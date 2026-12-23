@@ -200,6 +200,13 @@ def test_a_board_the_grammar_refuses_is_refused_with_its_definition_code(lab):
     assert refusal(lambda: lab.boards.pull("casse", DIRECTOR, "acme/boards")) == (Kind.INVALID, "DEFINITION")
 
 
+def test_a_board_is_refused_and_none_of_its_agents_said_unknown_while_library_toml_is_malformed(lab):
+    lock = lab.folder.parent / "library.toml"
+    lock.write_text(lock.read_text() + '\n[[agent]]\nname = "abcdef"\n')
+    assert refusal(lambda: lab.boards.preview("flux", "acme/boards")) == (Kind.INVALID, "BAD_SKILLS")
+    assert refusal(lambda: lab.boards.pull("flux", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_SKILLS")
+
+
 def test_an_unplugged_source_and_an_unoffered_word_are_not_found(lab):
     assert refusal(lambda: lab.boards.preview("flux", "acme/other")) == (Kind.NOT_FOUND, "NO_SOURCE")
     assert refusal(lambda: lab.boards.preview("nope", "acme/boards")) == (Kind.NOT_FOUND, "NO_BOARD")

@@ -727,13 +727,8 @@ class Assignments:
         """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0076), and those
         a template of the package gives (an agent with no file is generic, and the instance's attention says which template to pull:
         ADR 0042, D1 bis)."""
-        return sorted(
-            {
-                *(f for f in self._files() if self._templates.referents.adopted(f)),
-                *(t.id for t in self._templates.list() if not t.source),
-                *self._templates.referents.words(),
-            }
-        )
+        origins = self._templates.referents.origins()
+        return sorted({*origins, *(word for word in origins.values() if word), *self._templates.ids()})
 
     def answers(self, agents: Iterable[str], skills: Iterable[str] = ()) -> Answers:
         """What the instance has of the words `agents` and the skills `skills` (a file at the form of an emitted id is inscribed as it is met, nothing else is written): each agent by the rule of
@@ -753,7 +748,7 @@ class Assignments:
         try:
             referred = templates.referents.resolve(word)
         except DomainError as e:
-            if word in templates.referents.words() or any(t.id == word and not t.source for t in templates.list()):
+            if word in templates.referents.words():  # refuses itself when what `resolve` met is `library.toml`, not two agents
                 return AgentAnswer(word=word, state="two", why=e.why)
         else:
             mine = referred != word or templates.referents.adopted(word)
