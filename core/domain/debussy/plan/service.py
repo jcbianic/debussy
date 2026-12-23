@@ -110,20 +110,19 @@ class Plan:
             known = {i.source for i in self._store.all()}
         found: dict[str, PlanIssue] = {}
         failures: list[str] = []
-        for board in self._boards.list().boards:
-            if boards and board.id not in boards:
+        asked = {board: groups for board, groups in self._boards.issue_groups().items() if not boards or board in boards}
+        named = self._boards.named(f"board:{board}" for board in asked)
+        for board, group in ((board, group) for board, groups in asked.items() for group in groups):
+            try:
+                read = self._cards.armable(board, group, fresh)
+            except DomainError as e:
+                failures.append(e.why)
                 continue
-            for group in board.issues:
-                try:
-                    read = self._cards.armable(board.id, group.id, fresh)
-                except DomainError as e:
-                    failures.append(e.why)
-                    continue
-                for x in read.issues:
-                    found.setdefault(x.issue.ref, PlanIssue(
-                        source=x.issue.ref, number=x.issue.number, title=x.issue.title, body=x.issue.body, url=x.issue.url,
-                        board=board.id, board_name=board.name, group=group.id, card=x.card,
-                    ))  # fmt: skip
+            for x in read.issues:
+                found.setdefault(x.issue.ref, PlanIssue(
+                    source=x.issue.ref, number=x.issue.number, title=x.issue.title, body=x.issue.body, url=x.issue.url,
+                    board=board, board_name=named.get(f"board:{board}", ""), group=group, card=x.card,
+                ))  # fmt: skip
         return PlanIssues(
             issues=[i for i in found.values() if f"issue:{i.source}" not in known], failure="; ".join(dict.fromkeys(failures))
         )

@@ -772,7 +772,8 @@ INTERFACE = {
     "board": (
         86,  # card 670 (T1): + `SCHEMA_V25`, the signed switch of a routine
         # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
-        78,  # card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show)
+        79,  # card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show); + `issue_groups`,
+        # every board's groups in one read, for the plan: the list, light, no longer says them
     ),
     "card": (
         124,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of; card 670: + `SCHEMA_V34`, the card that chose

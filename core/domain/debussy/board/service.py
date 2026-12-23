@@ -1862,19 +1862,17 @@ class Boards:
         return FileView(path=path, status="invalid" if problem else "changed", problem=problem, text=text)
 
     def list(self, *, query: str = "", limit: int = 0, offset: int = 0, caller: Caller = DIRECTOR) -> BoardListing:
-        """The boards, in the order of the instance's groups (by id without any), narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
+        """The boards as lists draw them (`ListedBoard`), in the order of the instance's groups (by id without any), narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
         `offset` skipped; `total` says how many match. `hidden` on each board is the `caller`'s own choice (card 287); the anonymous one hides nothing. `pending`: the boards being created (their Board Steward writing their file,
-        until the pass registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
+        until the pass registers them); `unloaded`: the files of the folder that are no board (yet), and why. Every page of the console reads it: it asks the ledger the same few times whatever the number of boards."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
-        with self._agents.naming():  # the stewards at work and each board's posts name the agents: one `stat` of their files for all
+        with self._agents.naming():  # the boards being created and the files that are no board name agents: one `stat` of their files
             return self._listing(query, limit, offset, caller)
 
     def _listing(self, query: str, limit: int, offset: int, caller: Caller) -> BoardListing:
         with self._lock:
             matching, known = self._store.listed(query=query), self._store.ids()
-            found = self._sorted(matching)[offset : offset + limit if limit else None]
-            total = len(matching)
             pending = [
                 Pending(
                     id=board,
@@ -1885,40 +1883,17 @@ class Boards:
                 for a in self._agents.list(role=d.STEWARD_ROLE, named=False).assignments
                 if a.owner.startswith("board:") and (board := a.owner.removeprefix("board:")) not in known
             ]
-            groups = {b.id: self._store.groups(b.id) for b in found}
-            capacities = {b.id: self._store.capacity(b.id) for b in found}
-            by_state = {b.id: self._state_capacity(b) for b in found}
-            paused = {b.id: self._store.state_pause(b.id) for b in found}
-            halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
-            applied = {b.id: self._store.preset(b.id) for b in found}
-            lots = {b.id: self._store.lots(b.id) for b in found}
+            paused = self._store.boards_paused()
             hidden = self._store.hidden(caller.ref) if is_director(caller) and caller.ref else set()
-        names = self._names(*found)
-        places = self._places()
-        first = self._read_first()
+        self._read_first()  # no list draws it: what the polled reads of a board answer from (`_seen`)
+        groups = self._groups()
+        place, order = _places(groups), _order(groups)
         return BoardListing(
             boards=[
-                ListedBoard(
-                    **dict(
-                        self._view(
-                            b,
-                            names,
-                            groups[b.id],
-                            capacities[b.id],
-                            by_state[b.id],
-                            paused[b.id],
-                            halted[b.id],
-                            applied[b.id],
-                            places(b.id),
-                            first,
-                            lots[b.id],
-                        )
-                    ),
-                    hidden=b.id in hidden,
-                )
-                for b in found
+                ListedBoard.of(b, _problem(b.definition) or _parsed(b.definition), place(b.id), b.id in paused, b.id in hidden)
+                for b in sorted(matching, key=lambda b: order(b.id))[offset : offset + limit if limit else None]
             ],
-            total=total,
+            total=len(matching),
             unloaded=self._unloaded(known),
             pending=pending,
         )
@@ -2032,6 +2007,13 @@ class Boards:
                 raise not_found("TYPE", f"le board « {x.name} » n'a pas de type de carte {type.strip()!r} : {known}")
             t = found
         return CardTypeText(board=id, type=t.id, text=prompts.card_type(t, x.recipes))
+
+    def issue_groups(self) -> dict[str, builtins.list[str]]:
+        """The issue groups of every board that has some, by its id, in the order of `list`: each group by its id, in the order it was set.
+        Every board's in one read of the ledger, for who asks them all (the plan); what a group filters is said by the board (`get`)."""
+        with self._lock:
+            kept = self._store.issue_groups()
+        return {board: kept[board] for board in sorted(kept, key=_order(self._groups()))}
 
     def issue_group(self, board: str, group: str = "", kind: str = "issues") -> IssueSource:
         """One of the board's groups of `kind` (`issues`, or `pulls`; "" the first of that kind) and the repository it reads on GitHub: what a
@@ -2155,21 +2137,8 @@ class Boards:
         view.artifacts_first = [ArtifactRank(type=t, origin=o) for t, o in ranked(_parsed(b.definition).artifacts_first, first, declared)]
         return view.named(self._agents.agent_names({p.agent for p in view.posts()}))
 
-    def _places(self) -> Callable[[str], tuple[str, int]]:
-        """Where each board stands among the instance's groups, read once: its group's name ("" for none) and its rank. A board no group
-        names is in the one after them all; a group of no board still holds its rank."""
-        found = self._groups()
-        named = {id: (name, n) for n, (name, ids) in enumerate(found) for id in ids}
-        return lambda id: named.get(id, ("", len(found)))
-
     def _place(self, id: str) -> tuple[str, int]:
-        return self._places()(id)
-
-    def _sorted(self, boards: builtins.list[BoardEntry]) -> builtins.list[BoardEntry]:
-        """The boards in the order the instance's groups give: by group, then in the order of its list, then by id."""
-        order = {id: n for _, ids in self._groups() for n, id in enumerate(ids)}
-        place = self._places()
-        return sorted(boards, key=lambda b: (place(b.id)[1], order.get(b.id, 0), b.id))
+        return _places(self._groups())(id)
 
     def _one_self(self, id: str, x: definition.Definition) -> None:
         """Refused (INVALID) when `x`, the definition of board `id`, says `self` and another board of the instance already does: one
@@ -2374,6 +2343,20 @@ def _filled(text: str, slots: Sequence[str], values: Mapping[str, str]) -> str:
     filled = grammar.slots_filled(text, {k: v.strip() for k, v in values.items()})
     grammar.parse(filled)
     return filled
+
+
+def _places(groups: Sequence[Group]) -> Callable[[str], tuple[str, int]]:
+    """Where each board stands among the instance's `groups`: its group's name ("" for none) and its rank. A board no group names is in
+    the one after them all; a group of no board still holds its rank."""
+    named = {id: (name, n) for n, (name, ids) in enumerate(groups) for id in ids}
+    return lambda id: named.get(id, ("", len(groups)))
+
+
+def _order(groups: Sequence[Group]) -> Callable[[str], tuple[int, int, str]]:
+    """What sorts boards, by their ids, as the instance's `groups` say: by group, then in the order of its list, then by id."""
+    order = {id: n for _, ids in groups for n, id in enumerate(ids)}
+    place = _places(groups)
+    return lambda id: (place(id)[1], order.get(id, 0), id)
 
 
 def _is_self(text: str) -> bool:

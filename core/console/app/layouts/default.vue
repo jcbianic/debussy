@@ -202,7 +202,7 @@ await settledReads();
       </AppHeader>
       <main id="main" class="shell__main" :aria-busy="arrivingLate || undefined"><slot /><AppArrival v-if="arrivingLate" :name="crumbs.at(-1)?.label ?? ''" /></main>
     </div>
-    <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :busy="fab.adding.busy.value"
+    <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :read="fab.read.value" :unread="fab.unread.value" :busy="fab.adding.busy.value"
                      :error="fab.adding.failure.value" @submit="fab.add" />
     <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />

@@ -390,19 +390,16 @@ def list_(
     offset: Annotated[int, typer.Option(min=0, help="Skip the first N boards.")] = 0,
     as_json: Json = False,
 ) -> None:
-    """The boards, in the instance's order of groups (by id without any), and the files that are no board yet."""
+    """The boards, in the instance's order of groups (by id without any), and the files that are no board yet; `board show` says a board whole."""
 
-    def row(b: BoardView) -> str:
-        shape = "unreadable" if b.problem else f"{len(b.states)} state(s)"
-        return (
-            f"{b.id:<20} {shape:>11}  {b.name}"
+    def text(listing: BoardListing) -> str:
+        rows = [
+            f"{b.id:<20} {'unreadable' if b.problem else f'{len(b.states)} state(s)':>11}  {b.name}"
             + (f"  [{b.group}]" if b.group else "")
             + ("  (self)" if b.is_self else "")
             + (f"  [model {b.model}]" if b.model else "")
-        )
-
-    def text(listing: BoardListing) -> str:
-        rows = [row(b) for b in listing.boards]
+            for b in listing.boards
+        ]
         rows += [f"-- {len(listing.boards)} of {listing.total} board(s)"]
         rows += [f"not a board: {u.path}: {u.problem}" for u in listing.unloaded]
         return "\n".join(rows)

@@ -26,7 +26,7 @@ const COUNTED = { todo: 2, doing: 0 };
 test("a board's cards are spread by state in its columns' order, empty states included, each placed along the flow", () => {
   assert.deepEqual(boardPipeline(BOARD, COUNTED), [{ id: "todo", label: "À faire", n: 2, progress: 0 }, { id: "doing", label: "doing", n: 0, progress: 100 }]);
   assert.deepEqual(boardPipeline({ ...BOARD, columns: [] }, COUNTED), []);
-  assert.deepEqual(boardPipeline({ ...BOARD, columns: [{ id: "x", label: "X", states: ["todo"], drain: false }] }, {}), [{ id: "todo", label: "À faire", n: 0, progress: 0 }]);
+  assert.deepEqual(boardPipeline({ ...BOARD, columns: [{ states: ["todo"] }] }, {}), [{ id: "todo", label: "À faire", n: 0, progress: 0 }]);
 });
 
 test("a board's entry says its cards and those still open, the ended ones apart, in both languages", () => {

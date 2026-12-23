@@ -19,7 +19,8 @@ another brick, an extension):
     from debussy.board import Boards, NewBoard
     made = boards.create(NewBoard(name="Livraison", brief="…"), caller)   # the system emits its id (`made.board`, `k7m2qx`: ADR 0076); its Board Steward, an agent, writes boards/k7m2qx.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
-    boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
+    boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them; `list` says of each board what a list draws, `get` a board whole
+    boards.issue_groups()                        # the issue groups of every board, by its id: one read of the ledger, for who asks them all
     boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that are not of its team; boards.recruit("livraison", NewRecruit(agent="ravel"))  # into the team
     boards.dismiss("livraison", "ravel")         # out of its `recruits`; refused for a holder
     boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0079): the agents that hold its posts, each once, its steward's holder first, then those its `recruits` lists: a read of the agents' files, of its own

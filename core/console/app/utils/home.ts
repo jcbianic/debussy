@@ -17,7 +17,7 @@ type Reading<T> = Readonly<Ref<T>>;
 
 export interface HomeReads {
   cards: Reading<Schemas["AwaitingCard"][] | undefined>; cardsError: Reading<unknown>;
-  boards: Reading<readonly (Pick<Schemas["BoardView"], "id" | "name" | "color" | "icon"> & Partial<Pick<Schemas["BoardView"], "is_self" | "model" | "states">>)[]>;
+  boards: Reading<readonly (Pick<Schemas["ListedBoard"], "id" | "name" | "color" | "icon"> & Partial<Pick<Schemas["ListedBoard"], "is_self" | "model" | "states">>)[]>;
   cardThreads?: Reading<readonly HomeCardRead[] | undefined>;
   upkeep: Reading<Pick<Schemas["UpkeepState"], "attention"> | null | undefined>;
   lines?: Reading<readonly Line[] | undefined>; linesError?: Reading<unknown>; resumeBoard?: (id: string) => Promise<unknown>;

@@ -513,6 +513,13 @@ class BoardStore:
             for r in self._db.execute(sql, (board,))
         ]
 
+    def issue_groups(self) -> dict[str, list[str]]:
+        """The ids of the issue groups of every board that has some, in the order of `groups`."""
+        found: dict[str, list[str]] = {}
+        for board, id in self._db.execute("SELECT board, id FROM board_issue_groups WHERE kind='issues' ORDER BY rowid"):
+            found.setdefault(board, []).append(id)
+        return found
+
     def set_group(self, board: str, g: IssueGroup) -> None:
         """The board's group `g.id` set to `g`: a new one comes last, one set again keeps its place."""
         self._db.execute(

@@ -1,10 +1,10 @@
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
-import { boardIcon, boardPath, boardSelfTag, boardsOwn, type BoardCounts, type BoardView, type ListedBoard } from "./boards.ts";
+import { boardIcon, boardPath, boardSelfTag, boardsOwn, type BoardCounts, type ListedBoard } from "./boards.ts";
 
-type Listed = BoardView & Partial<Pick<ListedBoard, "hidden">>;
+type Listed = Pick<ListedBoard, "id" | "name" | "icon" | "color" | "is_self" | "group" | "group_rank" | "paused" | "problem" | "post" | "states" | "columns"> & Partial<Pick<ListedBoard, "hidden">>;
 
-export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: Readonly<Record<string, number>>): PipelineSegment[] {
+export function boardPipeline(b: Pick<ListedBoard, "states" | "columns">, counts: Readonly<Record<string, number>>): PipelineSegment[] {
   const labels = new Map(b.states.map((s) => [s.id, s.label]));
   const states = b.columns.flatMap((c) => c.states);
   return states.map((s, i) => ({ id: s, label: labels.get(s) ?? s, n: counts[s] ?? 0, progress: states.length > 1 ? Math.round((i / (states.length - 1)) * 100) : 0 }));
