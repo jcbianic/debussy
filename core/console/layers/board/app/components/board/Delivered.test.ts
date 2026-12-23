@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { deliveredFilter, type BoardDelivered } from "../../utils/boardDelivered.ts";
+import { tongueOf } from "../../../../../test/i18n.ts";
+import { dayTime, localZone } from "../../../../../app/utils/format.ts";
+import { deliveredFilter, deliveredShape, type BoardDelivered } from "../../utils/boardDelivered.ts";
 import Delivered from "./Delivered.vue";
 
-const card = (id: number, theme: string) => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, parent: 0, asked_from: "" });
+const card = (id: number, theme: string) => ({ id, title: `Carte ${id}`, theme, type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: `2026-11-${10 + id}T12:00:00Z`, archived: false, cost_usd: 0, parent: 0, asked_from: "" });
 const full = (): BoardDelivered => ({ board: "flux", board_name: "Flux", total: 3, themes: [{ theme: "Quota", cards: 2 }, { theme: "", cards: 1 }], cards: [card(3, ""), card(2, "Quota"), card(1, "Quota")], parents: [] });
 const empty = (): BoardDelivered => ({ board: "flux", board_name: "Flux", total: 0, themes: [], cards: [], parents: [] });
 const props = (more = {}) => ({ delivered: full(), failure: "", filtered: false, shape: "islands", ...more });
@@ -48,8 +50,8 @@ test("the network is drawn when the shape is the network, the islands when it is
 test("a switch says which shape is drawn and asks for the other", async () => {
   const { find, findAll, emitted } = await mount(Delivered, props({ shape: "network" }));
   const buttons = findAll("[data-test=delivered-shape]") as HTMLElement[];
-  assert.deepEqual(buttons.map((b) => b.getAttribute("aria-pressed")), ["true", "false"]);
-  buttons[1]!.click();
+  assert.deepEqual(buttons.map((b) => b.getAttribute("aria-pressed")), ["false", "true", "false"]);
+  buttons[2]!.click();
   assert.deepEqual(emitted.shape, [["islands"]]);
   assert.ok(find("[data-test=delivered-shapes]"));
 });
@@ -77,4 +79,16 @@ test("the release axis is a switch of the network, pressed when it is on, and th
   assert.equal(find("[data-test=delivered-axis]")!.getAttribute("aria-pressed"), "true");
   await set({ shape: "islands" });
   assert.equal(find("[data-test=delivered-axis]"), null);
+});
+
+test("the list says of each card delivered its title, a link to its page, when at the reader's hour, and its cost, in the brick's order", async () => {
+  const view = { ...full(), cards: [{ ...card(3, ""), title: "Mode sombre de la boutique", cost_usd: 8.98 }, { ...card(1, "Quota"), cost_usd: 0.49 }] };
+  const { find, findAll } = await mount(Delivered, props({ delivered: view, shape: deliveredShape({}) }));
+  const rows = findAll("[data-test=delivered-row]");
+  assert.deepEqual(rows.map((r) => [...r.querySelectorAll("td")].map((td) => td.textContent!.trim())), [
+    ["Mode sombre de la boutique", dayTime("2026-11-13T12:00:00Z", localZone(), tongueOf("fr")), "8,98\u00a0$US"], ["Carte 1", dayTime("2026-11-11T12:00:00Z", localZone(), tongueOf("fr")), "0,49\u00a0$US"],
+  ]);
+  assert.deepEqual(rows.map((r) => r.querySelector("a")!.getAttribute("href")), ["/cards/3", "/cards/1"]);
+  assert.deepEqual(findAll("[data-test=delivered-shape]").map((b) => [b.textContent, b.getAttribute("aria-pressed")]), [["Liste", "true"], ["Réseau", "false"], ["Îlots", "false"]]);
+  assert.equal(find("[data-test=board-delivered-network]"), null);
 });

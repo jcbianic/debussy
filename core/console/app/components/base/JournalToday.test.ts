@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { inLanguage } from "../../../test/i18n.ts";
 import { mount } from "../../../test/mount.ts";
 import type { JournalDigest } from "../../utils/journal.ts";
 import JournalToday from "./JournalToday.vue";
@@ -90,4 +91,14 @@ test("UX 92: past six, a line says how many others and leads to the journal narr
   assert.equal(box(find, "waiting").querySelector("[data-test=journal-today-rest]"), null);
   const whole = await mount(JournalToday, props({ digest: many }));
   assert.equal(box(whole.find, "moved").querySelectorAll(".journal-chip").length, 14);
+});
+
+test("one card that changed state is said in the singular, several in the plural, and the waits of the day stand apart from what waits now, in both languages", async () => {
+  const said = async (moved: string[]) => {
+    const { find } = await mount(JournalToday, props({ digest: DIGEST({ days: [{ ...DIGEST().days[0]!, moved }] }) }));
+    return [box(find, "moved").querySelector("span")!.textContent, box(find, "waiting").querySelector("span")!.textContent];
+  };
+  assert.deepEqual(await said(["card:7"]), ["a changé d'état", "vous attend maintenant · aujourd'hui, 2 attentes, la plus longue 2 h 10"]);
+  assert.equal((await said(["card:7", "card:42"]))[0], "ont changé d'état");
+  await inLanguage("en", async () => assert.deepEqual(await said(["card:7"]), ["changed state", "waits for you now · today, 2 waits, the longest 2 h 10"]));
 });

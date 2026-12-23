@@ -61,7 +61,7 @@ const pick = (day: string) => { if (dragged) { dragged = false; return; } range(
       </template>
       <span v-else-if="lens === 'reading'" class="delivered-filters__state" data-test="delivered-release-state">{{ t('board.delivered.release.reading') }}</span>
       <span v-else-if="lens === 'unanswered'" class="delivered-filters__state" data-test="delivered-release-state">{{ t('board.delivered.release.unanswered') }}</span>
-      <button v-else type="button" class="delivered-filters__option" data-test="delivered-release-open" @click="emit('lens')">{{ t('board.delivered.release.label') }}</button>
+      <button v-else type="button" class="delivered-filters__option" data-test="delivered-release-open" @click="emit('lens')">{{ t('board.delivered.release.read') }}</button>
     </fieldset>
   </div>
 </template>

@@ -1363,7 +1363,6 @@
         "demandable": "{n} demandable | {n} demandables",
         "decisions": "{n} décision | {n} décisions",
         "journal": "{n} journal | {n} journaux",
-        "first": "passe d'abord : {first}",
         "pool": "pool {n}",
         "steward": "{name}",
         "cost": "coût {n}",
@@ -1371,7 +1370,9 @@
         "stay": "séjour {n}",
         "held": "{n} retenue | {n} retenues",
         "preset": "actif : {name}",
-        "heavy": "{n} lourde | {n} lourdes"
+        "heavy": "{n} lourde | {n} lourdes",
+        "firstAwaits": "les cartes qui vous attendent passent d'abord",
+        "firstFailed": "les échecs passent d'abord"
       },
       "reason": {
         "clone": "{places} : pas cloné ici",
@@ -1474,7 +1475,8 @@
       "shape": {
         "label": "Forme",
         "network": "Réseau",
-        "islands": "Îlots"
+        "islands": "Îlots",
+        "list": "Liste"
       },
       "filters": {
         "theme": "Thème",
@@ -1491,7 +1493,8 @@
         "none": "Sans release",
         "reading": "Lecture des releases…",
         "unanswered": "GitHub n'a pas répondu : les cartes sont montrées sans leur release.",
-        "axis": "Axe release"
+        "axis": "Axe release",
+        "read": "Lire les releases"
       },
       "mother": {
         "none": "Sans mère",
@@ -1500,5 +1503,10 @@
         "closed": "Mère close"
       }
     }
+      },
+      "column": {
+        "card": "Carte",
+        "delivered": "Livrée",
+        "cost": "Coût"
   }
 }

@@ -32,12 +32,9 @@ const lensWanted = computed(() => tab.value === "delivered" && !data.value?.boar
 const releases = useBoardReleases(id, () => lensWanted.value);
 const lens = computed(() => deliveredLens({ wanted: lensWanted.value, reading: releases.reading.value, failure: releases.failure.value, read: releases.releases.value }));
 const delivered = useBoardDelivered(id, search, () => tab.value === "delivered" && !data.value?.board.problem, () => releases.releases.value);
-// The shape of the delivered (`?shape=`): the network, or the islands on a phone screen unless the URL says otherwise.
-const phone = ref(false);
-onMounted(() => { phone.value = window.matchMedia(`(max-width: ${DELIVERED_NARROW - 1}px)`).matches; });
-const shape = computed(() => deliveredShape(route.query, phone.value));
+const shape = computed(() => deliveredShape(route.query));
 const chooseAxis = (on: boolean) => router.replace({ query: { ...route.query, axis: undefined, ...deliveredAxisQuery(on) } });
-const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, shape: undefined, ...deliveredShapeQuery(s, phone.value) } });
+const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, ...deliveredShapeQuery(s) } });
 const veille = useBoardStewards(id, () => !!data.value?.board.problem);
 // A link to its Routines (a card's mark, its page: `?rail=routines&routine=`) is read in the browser only, once the board is read and its fold drawn: the address is cleared, the section shown
 // (the rail says how: open, a popover, the drawer) and the routine ringed. On the server, `asideShow` would write its request into the payload.

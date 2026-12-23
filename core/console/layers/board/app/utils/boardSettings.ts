@@ -83,7 +83,6 @@ const F = {
   demandable: tk("board.settings.facts.demandable"),
   decisions: tk("board.settings.facts.decisions"),
   journal: tk("board.settings.facts.journal"),
-  first: tk("board.settings.facts.first"),
   pool: tk("board.settings.facts.pool"),
   steward: tk("board.settings.facts.steward"),
   cost: tk("board.settings.facts.cost"),
@@ -93,6 +92,8 @@ const F = {
   preset: tk("board.settings.facts.preset"),
   heavy: tk("board.settings.facts.heavy"),
 } as const;
+/** What `[activity] first` puts at the head of the line, by the word of the board's file. */
+const FIRST: Record<string, MessageKey> = { awaits: tk("board.settings.facts.firstAwaits"), failed: tk("board.settings.facts.firstFailed") };
 const said = (key: MessageKey, n?: number, params?: Record<string, string | number>): BoardSay => ({ key, n, params });
 const unit = (key: MessageKey, n?: number): BoardSay => ({ key, n });
 
@@ -162,7 +163,7 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
     case "columns": return { figure: counted(board.columns.length, U.columns), facts: some(when(board.columns.filter((c) => c.drain).length, F.drain)) };
     case "types": return { figure: counted(board.types.length, U.types), facts: some(when(sum(board.types, (t) => t.decisions.length), F.decisions), when(sum(board.types, (t) => t.journal.length), F.journal)) };
     case "artifacts": return { figure: counted(new Set(board.types.flatMap((t) => t.artifacts.map((a) => a.id))).size, F.artifacts), facts: some(when(asked("deposit"), F.required), when(asked("demand"), F.demandable)) };
-    case "activity": return { figure: board.activity.late ? { value: board.activity.late, unit: unit(U.late) } : { value: "" }, facts: board.activity.first ? [said(F.first, undefined, { first: board.activity.first })] : [] };
+    case "activity": return { figure: board.activity.late ? { value: board.activity.late, unit: unit(U.late) } : { value: "" }, facts: FIRST[board.activity.first] ? [said(FIRST[board.activity.first]!)] : [] };
     case "watch": return { figure: board.watch ? { value: `${board.watch.stalled}m`, unit: unit(U.alert) } : { value: "" }, facts: board.watch ? some(said(F.pool, board.watch.pool), said(F.steward, undefined, { name: board.watch.steward.agent_name })) : [] };
     case "split": return { figure: board.split_parent ? { value: board.split_parent } : { value: "" }, facts: [] };
     case "targets": return { figure: counted(board.targets.length, U.targets), facts: some(...(["cost", "lead", "stay"] as const).map((m) => when(board.targets.filter((x) => x.measure === m).length, F[m]))) };

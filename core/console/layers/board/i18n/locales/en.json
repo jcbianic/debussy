@@ -1371,7 +1371,9 @@
         "stay": "stay {n}",
         "held": "{n} held back | {n} held back",
         "preset": "active: {name}",
-        "heavy": "{n} heavy | {n} heavy"
+        "heavy": "{n} heavy | {n} heavy",
+        "firstAwaits": "cards awaiting you come first",
+        "firstFailed": "failures come first"
       },
       "reason": {
         "clone": "{places}: not cloned here",
@@ -1474,7 +1476,8 @@
       "shape": {
         "label": "Shape",
         "network": "Network",
-        "islands": "Islands"
+        "islands": "Islands",
+        "list": "List"
       },
       "filters": {
         "theme": "Theme",
@@ -1491,7 +1494,8 @@
         "none": "No release",
         "reading": "Reading the releases…",
         "unanswered": "GitHub did not answer: the cards are shown without their release.",
-        "axis": "Release axis"
+        "axis": "Release axis",
+        "read": "Read the releases"
       },
       "mother": {
         "none": "No mother",
@@ -1499,6 +1503,11 @@
         "open": "Mother in progress",
         "closed": "Mother closed"
       }
+      },
+      "column": {
+        "card": "Card",
+        "delivered": "Delivered",
+        "cost": "Cost"
     }
   }
 }

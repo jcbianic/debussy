@@ -196,7 +196,7 @@ test("a day's header takes the band of its hours and its facts from the digest, 
   const days = findAll("[data-test=journal-day]");
   assert.equal(days[0]!.getAttribute("data-day"), "2026-11-09");
   assert.equal(days[0]!.querySelectorAll("header .journal-heat i").length, 24);
-  assert.match(days[0]!.querySelector("header .journal-facts")!.textContent!, /1 ont bougé/);
+  assert.match(days[0]!.querySelector("header .journal-facts")!.textContent!, /1 a bougé/);
   assert.equal(days[1]!.querySelector("header .journal-heat"), null);
   await set({ digest: undefined });
   assert.equal(findAll("header .journal-heat").length, 0);

@@ -50,6 +50,7 @@ const released = [{ value: "v1", label: "v1", count: 2 }, { value: "unreleased",
 test("the release filter is a button until it is opened, which asks to read the releases", async () => {
   const { find, emitted } = await mount(DeliveredFilters, props());
   assert.equal(find("[data-test=delivered-option-release]"), null);
+  assert.deepEqual([find("[data-test=delivered-release] legend")!.textContent, find("[data-test=delivered-release-open]")!.textContent], ["Release", "Lire les releases"]);
   (find("[data-test=delivered-release-open]") as HTMLElement).click();
   assert.equal(emitted.lens!.length, 1);
 });

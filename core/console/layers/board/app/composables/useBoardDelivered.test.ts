@@ -61,8 +61,8 @@ test("a board that cannot be read says why and keeps nothing", async () => {
 const FILTERED = {
   ...DELIVERED, total: 2, themes: [{ theme: "Quota", cards: 1 }, { theme: "Chat", cards: 1 }],
   cards: [
-    { id: 2, title: "b", theme: "Quota", type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: "2026-11-12T12:00:00Z", archived: false, parent: 0, asked_from: "" },
-    { id: 1, title: "a", theme: "Chat", type: "fix", type_label: "Correctif", state: "done", state_label: "Livrée", delivered_at: "2026-11-11T12:00:00Z", archived: false, parent: 0, asked_from: "" },
+    { id: 2, title: "b", theme: "Quota", type: "work", type_label: "Travail", state: "done", state_label: "Livrée", delivered_at: "2026-11-12T12:00:00Z", archived: false, cost_usd: 0, parent: 0, asked_from: "" },
+    { id: 1, title: "a", theme: "Chat", type: "fix", type_label: "Correctif", state: "done", state_label: "Livrée", delivered_at: "2026-11-11T12:00:00Z", archived: false, cost_usd: 0, parent: 0, asked_from: "" },
   ],
 };
 

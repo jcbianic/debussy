@@ -756,7 +756,7 @@
       "sentBack": "renvoyée au handler",
       "facts": {
         "movedTitle": "Cartes qui ont changé d'état",
-        "moved": "{n} ont bougé",
+        "moved": "{n} a bougé | {n} ont bougé",
         "greenTitle": "Verdicts verts",
         "sentBackTitle": "Cartes renvoyées",
         "endedTitle": "Livrées et fermées",
