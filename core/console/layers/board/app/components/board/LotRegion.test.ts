@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { gateway, settle, startEach, tick } from "../../../../../test/composable.ts";
+import { nuxt } from "../../../../../test/nuxt.ts";
 import LotRegion from "./LotRegion.vue";
 
 startEach(import.meta.url);
@@ -274,4 +275,138 @@ test("664:C2 « Atterrir » unfolds it above the question, « Annuler » folds i
   assert.equal(unfolded(), false);
   await click(find, "lot-abandon");
   assert.equal(unfolded(), false);
+});
+
+type Mounted = Awaited<ReturnType<typeof mount>>;
+const went: unknown[] = [];
+const posts = () => gateway.calls.filter((c) => c.method === "POST");
+const serveRename = (initial: L[]) => {
+  serve(initial);
+  went.length = 0;
+  gateway.on("POST /api/boards/flux/lots/1.9.0/rename", ({ body }: { body: { to: string } }) => {
+    lots = lots.map((l) => (l.name === "1.9.0" ? { ...l, name: body.to } : l));
+    return { board: "flux", lots };
+  });
+};
+const button = (m: Mounted, test: string) => m.find(`[data-test=${test}]`) as HTMLButtonElement;
+const nameField = (m: Mounted) => m.find("[data-test=lot-rename-field]") as HTMLInputElement | null;
+const renaming = async (m: Mounted) => { await click(m.find, "lot-rename-edit"); await nextTick(); return nameField(m)!; };
+const type = async (el: HTMLInputElement, value: string) => { el.value = value; el.dispatchEvent(new Event("input")); await nextTick(); };
+const press = async (el: HTMLElement, key: string) => { el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); await nextTick(); await nextTick(); };
+const why = () => [...document.querySelectorAll("[data-test=board-lothead] [role=alert]")].map(text).join(" | ");
+const region = async (name = "1.9.0") => {
+  const m = await mount(LotRegion, { clock, board: "flux", lot: name });
+  await settle();
+  return m;
+};
+
+test("663:C1 the pencil is there in the three states, off while the goal is edited or a question is asked", async () => {
+  for (const state of ["open", "landed", "abandoned"]) {
+    serveRename([lot("1.9.0", state)]);
+    const m = await region();
+    assert.equal(button(m, "lot-rename-edit").disabled, false, state);
+    assert.equal(button(m, "lot-rename-edit").getAttribute("aria-label"), "Renommer le lot");
+    m.unmount();
+  }
+  serveRename([lot("1.9.0")]);
+  const m = await region();
+  await click(m.find, "lot-goal-edit");
+  assert.equal(button(m, "lot-rename-edit").disabled, true);
+  await click(m.find, "lot-goal-cancel");
+  await click(m.find, "lot-abandon");
+  assert.equal(button(m, "lot-rename-edit").disabled, true);
+});
+
+test("663:C1 the field opens on the name, selected, counted, and the other gestures give way", async () => {
+  serveRename([lot("1.9.0")]);
+  const m = await region();
+  const input = await renaming(m);
+  assert.equal(input.value, "1.9.0");
+  assert.equal(input.getAttribute("aria-label"), "Nom du lot");
+  assert.equal(document.activeElement, input);
+  assert.equal([input.selectionStart, input.selectionEnd].join("-"), "0-5");
+  assert.equal(text(m.find("[data-test=lot-rename-count]")), "5/40");
+  assert.equal(m.find("[data-test=lot-land]"), null);
+  assert.equal(m.find("[data-test=lot-goal-edit]"), null);
+});
+
+test("663:C1 Escape, the cross, leaving and the same name send nothing", async () => {
+  serveRename([lot("1.9.0")]);
+  const m = await region();
+  let input = await renaming(m);
+  await type(input, "autre");
+  await press(input, "Escape");
+  assert.equal(nameField(m), null);
+  input = await renaming(m);
+  await type(input, "autre");
+  await click(m.find, "lot-rename-cancel");
+  await nextTick();
+  assert.equal(nameField(m), null);
+  input = await renaming(m);
+  await type(input, "autre");
+  input.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+  await nextTick();
+  assert.equal(nameField(m), null);
+  input = await renaming(m);
+  await type(input, "  1.9.0 ");
+  await press(input, "Enter");
+  await settle();
+  assert.equal(nameField(m), null);
+  assert.deepEqual(posts(), []);
+});
+
+test("663:C5 a refused text turns ✓ off and Enter sends nothing; an empty one says so only at Enter", async () => {
+  serveRename([lot("1.9.0"), lot("1.10.0", "open", "", 3)]);
+  const m = await region();
+  const input = await renaming(m);
+  await type(input, "1.10.0");
+  assert.equal(button(m, "lot-rename-save").disabled, true);
+  assert.equal(why(), "1.10.0 existe déjà (ouvert, 3 cartes)");
+  assert.equal(input.getAttribute("aria-invalid"), "true");
+  await press(input, "Enter");
+  await type(input, "   ");
+  assert.equal(button(m, "lot-rename-save").disabled, true);
+  assert.equal(why(), "");
+  await press(input, "Enter");
+  assert.equal(why(), "Un lot porte un nom");
+  assert.equal(nameField(m), input);
+  assert.deepEqual(posts(), []);
+});
+
+test("663:C1 Enter sends {to} with blanks folded; done, the new name shows, the address is replaced, the pencil has the focus and no notice was ever drawn", async () => {
+  serveRename([lot("1.9.0", "open", "Le but", 2)]);
+  const m = await region();
+  nuxt.onNavigate = async (to, options) => { went.push([to, options]); await m.set({ lot: "Lot neuf" }); };   // the route follows
+  const input = await renaming(m);
+  await type(input, "  Lot    neuf ");
+  let notice = false;
+  const seen = new MutationObserver(() => { if (document.querySelector("[data-test=lot-unknown]")) notice = true; });
+  seen.observe(document.body, { childList: true, subtree: true });
+  await press(input, "Enter");
+  await settle();
+  seen.disconnect();
+  assert.deepEqual(posts().map((c) => c.body), [{ to: "Lot neuf" }]);
+  assert.deepEqual(went, [["/boards/flux/lots/Lot%20neuf", { replace: true }]]);
+  assert.equal(notice, false);
+  assert.equal(text(m.find("[data-test=lot-name]")), "Lot neuf");
+  assert.equal(nameField(m), null);
+  assert.equal(active(), "lot-rename-edit");
+});
+
+test("663:C5 a name taken meanwhile is refused once, under the field, the text kept", async () => {
+  serveRename([lot("1.9.0")]);
+  gateway.on("POST /api/boards/flux/lots/1.9.0/rename", () => { throw gateway.failure(409, "2.0.0 existe déjà", "LOT_TAKEN"); });
+  const m = await region();
+  nuxt.onNavigate = (to) => went.push(to);
+  const input = await renaming(m);
+  await type(input, "2.0.0");
+  await press(input, "Enter");
+  await settle();
+  assert.equal(nameField(m)!.value, "2.0.0");
+  assert.match(why(), /^2\.0\.0 existe déjà$/);
+  assert.equal(m.find("[data-test=lot-error]"), null);
+  assert.equal(button(m, "lot-rename-save").disabled, true);
+  await press(input, "Escape");
+  assert.equal(m.find("[data-test=lot-error]"), null);
+  assert.deepEqual(went, []);
 });

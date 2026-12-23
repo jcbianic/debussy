@@ -711,7 +711,7 @@
         "boardHandover": "a passé la main à sa relève : {text}",
         "boardRotation": "a relevé un task steward : {text}",
         "boardNoted": "a noté : {text}",
-        "boardLot": { "created": "a déclaré le lot {text}", "goal": "a changé l'objectif du lot {text}", "landed": "a fait atterrir le lot {text}", "abandoned": "a abandonné le lot {text}", "opened": "a rouvert le lot {text}", "removed": "a retiré le lot {text}", "bare": "a agi sur le lot {text}" },
+        "boardLot": { "created": "a déclaré le lot {text}", "goal": "a changé l'objectif du lot {text}", "landed": "a fait atterrir le lot {text}", "abandoned": "a abandonné le lot {text}", "opened": "a rouvert le lot {text}", "removed": "a retiré le lot {text}", "renamed": "a renommé le lot {text}", "bare": "a agi sur le lot {text}" },
         "boardIncidentCauseCard": "a signalé un incident ({cause}) sur la carte {card} : {text}",
         "boardIncidentCause": "a signalé un incident ({cause}) : {text}",
         "boardIncidentCard": "a signalé un incident sur la carte {card} : {text}",

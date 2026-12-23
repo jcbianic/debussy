@@ -711,7 +711,7 @@
         "boardHandover": "handed over to its relief: {text}",
         "boardRotation": "relieved a task steward: {text}",
         "boardNoted": "noted: {text}",
-        "boardLot": { "created": "declared the lot {text}", "goal": "changed the goal of the lot {text}", "landed": "landed the lot {text}", "abandoned": "abandoned the lot {text}", "opened": "reopened the lot {text}", "removed": "removed the lot {text}", "bare": "acted on the lot {text}" },
+        "boardLot": { "created": "declared the lot {text}", "goal": "changed the goal of the lot {text}", "landed": "landed the lot {text}", "abandoned": "abandoned the lot {text}", "opened": "reopened the lot {text}", "removed": "removed the lot {text}", "renamed": "renamed the lot {text}", "bare": "acted on the lot {text}" },
         "boardIncidentCauseCard": "flagged an incident ({cause}) on card {card}: {text}",
         "boardIncidentCause": "flagged an incident ({cause}): {text}",
         "boardIncidentCard": "flagged an incident on card {card}: {text}",

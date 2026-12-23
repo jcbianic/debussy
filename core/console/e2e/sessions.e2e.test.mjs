@@ -10429,6 +10429,33 @@ test("an agent's views fit in their bar at 1440 px with the rail open, the other
   }
 });
 
+test("663:C1 a lot is renamed from its page: the address, the title, the crumbs and the strip follow, the focus is on the pencil, and Back returns to the board", EACH, async () => {
+  const before = errors.length;
+  const board = await boardNamed("Rebaptême", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Rebaptême"\n'));
+  assert.equal(debussy("board", "lot", "--id", board, "--name", "1.9.0").status, 0);
+  const lotAt = (name) => `${BASE}/boards/${board}/lots/${name}`;
+  await page.goto(`${BASE}/boards/${board}`);
+  await hydrated();
+  await page.locator("[data-test=board-lotstrip]").getByRole("button", { name: /^1\.9\.0/ }).click();
+  await page.getByRole("link", { name: "Ouvrir la page du lot 1.9.0" }).click();
+  await page.locator("[data-test=lot-name]", { hasText: "1.9.0" }).waitFor();
+  await page.locator("[data-test=lot-rename-edit]").click();
+  await page.locator("[data-test=lot-rename-field]").fill("1.10.0");
+  await page.locator("[data-test=lot-rename-field]").press("Enter");
+  await page.waitForURL(lotAt("1.10.0"));
+  await page.locator("[data-test=lot-name]", { hasText: "1.10.0" }).waitFor();
+  await page.locator("h1", { hasText: "1.10.0" }).waitFor();
+  await crumbs().locator("[aria-current=page]", { hasText: "1.10.0" }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-test") === "lot-rename-edit");
+  assert.equal(await page.locator("[data-test=lot-unknown]").count(), 0);
+  await page.goBack();
+  await page.waitForURL((url) => url.pathname === `/boards/${board}`);
+  await page.locator("[data-test=board-lotstrip]").getByRole("button", { name: /^1\.10\.0/ }).waitFor();
+  await page.goto(lotAt("1.9.0"));
+  await page.locator("[data-test=lot-unknown]").waitFor();
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);

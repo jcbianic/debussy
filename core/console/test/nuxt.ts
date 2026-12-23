@@ -49,6 +49,8 @@ export const nuxt = {
   hydrating: false,
   route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]>, hash: "" }),
   navigations: [] as unknown[],
+  /** What the router does of a navigation, when a test needs it: the route a region is given follows. */
+  onNavigate: undefined as ((to: unknown, options?: unknown) => unknown) | undefined,
   toasts: [] as { id?: string; open?: boolean; icon?: string; color?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string; onClick?: () => void }[] }[],
   states: new Map<string, Ref<unknown>>(),
   data: new Map<string, { data: Ref<unknown>; error: Ref<unknown>; reading?: Promise<void>; peers?: Set<() => void> }>(),
@@ -66,10 +68,10 @@ export const nuxt = {
 
 export function reset() {
   gateway.routes.clear(); gateway.calls.length = 0;
-  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.held.length = 0; nuxt.kept = false; nuxt.reloads = 0; nuxt.hydrating = false; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.onNavigate = undefined; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.held.length = 0; nuxt.kept = false; nuxt.reloads = 0; nuxt.hydrating = false; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
 }
 
-export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
+export const navigateTo = async (to: unknown, options?: unknown) => { nuxt.navigations.push(to); await nuxt.onNavigate?.(to, options); };
 /* As Nuxt UI's: `add` gives the toast its id; `remove` closes it, and a test still reads it, `open` false. */
 export const useToast = () => ({
   add: (t: (typeof nuxt.toasts)[number]) => { t.id ??= `toast-${nuxt.toasts.length}`; nuxt.toasts.push(t); return t; },
