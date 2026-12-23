@@ -1318,7 +1318,9 @@ test("the sidebar folds and remembers it", EACH, async () => {
   await page.waitForSelector(".shell[data-collapsed]");
   await page.reload();
   await page.waitForSelector(".shell[data-collapsed]");
+  await hydrated();   // before, the button is only what the server drew: the click would be lost
   await page.getByRole("button", { name: "Déplier la barre" }).click();
+  await page.waitForSelector(".shell:not([data-collapsed])");
 });
 
 test("above 1100 px the rail folds into a gutter: its button, and an icon per section that opens it alone in a popover; every page remembers it", EACH, async () => {
