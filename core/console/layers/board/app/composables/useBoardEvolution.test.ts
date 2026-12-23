@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
+import { useState } from "../../../../test/nuxt.ts";
 import { useBoardEvolution } from "./useBoardEvolution.ts";
 
 startEach(import.meta.url);
@@ -10,10 +11,11 @@ type Detail = Parameters<typeof useBoardEvolution>[0];
 const detail = () => ref({ board: { id: "prod" } } as never) as Detail;
 const card = (id: number) => ({ id, title: `Carte ${id}`, state: "cadrage", asked_from: "board:prod" });
 const listing = (...ids: number[]) => ({ cards: ids.map(card), total: ids.length, activity: Object.fromEntries(ids.map((i) => [i, { handler: `s-${i}`, handler_name: "Boulanger" }])), board_name: "", state_label: "" });
-const SELF = { boards: [{ id: "sep3ey", name: "Medicis", is_self: true }], total: 1 };
+/** The instance has a board of its own, as the shell says it. */
+const own = () => { useState("evolution-board", () => "").value = "Medicis"; };
 
 test("the open requests of the board are read while its panel is open, and not before", async () => {
-  gateway.on("GET /api/boards", SELF);
+  own();
   gateway.on("GET /api/cards", listing(212, 209));
   const open = ref(false);
   const { result, unmount } = await mountComposable(() => useBoardEvolution(detail(), open));
@@ -27,7 +29,6 @@ test("the open requests of the board are read while its panel is open, and not b
 });
 
 test("without a board of its own nothing is offered and nothing is read", async () => {
-  gateway.on("GET /api/boards", { boards: [], total: 0 });
   const open = ref(true);
   const { result, unmount } = await mountComposable(() => useBoardEvolution(detail(), open));
   await settle();
@@ -37,7 +38,7 @@ test("without a board of its own nothing is offered and nothing is read", async 
 });
 
 test("asking opens the card, shows its handler's conversation, and reads the requests again", async () => {
-  gateway.on("GET /api/boards", SELF);
+  own();
   gateway.on("GET /api/cards", listing(212));
   gateway.on("POST /api/cards/requests", { card: card(214), session: "s-214" });
   const open = ref(true);
@@ -56,7 +57,7 @@ test("asking opens the card, shows its handler's conversation, and reads the req
 });
 
 test("a handler that waits for its place is said waiting, and found once it has a session", async () => {
-  gateway.on("GET /api/boards", SELF);
+  own();
   let said = listing(212);
   gateway.on("GET /api/cards", () => said);
   gateway.on("POST /api/cards/requests", { card: card(214), session: "" });
@@ -75,7 +76,7 @@ test("a handler that waits for its place is said waiting, and found once it has 
 });
 
 test("a refusal is said and leaves the panel where it was", async () => {
-  gateway.on("GET /api/boards", SELF);
+  own();
   gateway.on("GET /api/cards", listing());
   gateway.on("POST /api/cards/requests", () => { throw gateway.failure(409, "Cette instance n'a pas de board à elle."); });
   const open = ref(true);
@@ -89,7 +90,7 @@ test("a refusal is said and leaves the panel where it was", async () => {
 });
 
 test("picking a request shows its conversation; leaving goes back to the steward's", async () => {
-  gateway.on("GET /api/boards", SELF);
+  own();
   gateway.on("GET /api/cards", listing(212, 209));
   const open = ref(true);
   const { result, unmount } = await mountComposable(() => useBoardEvolution(detail(), open));
@@ -104,7 +105,7 @@ test("picking a request shows its conversation; leaving goes back to the steward
 });
 
 test("what is said to a request's handler goes through its card, with the files", async () => {
-  gateway.on("GET /api/boards", SELF);
+  own();
   gateway.on("GET /api/cards", listing(212));
   gateway.on("POST /api/cards/212/handler", { outcome: "queued" });
   const open = ref(true);
@@ -118,7 +119,7 @@ test("what is said to a request's handler goes through its card, with the files"
 });
 
 test("after a relief the panel reads the handler's session the activity gives now", async () => {
-  gateway.on("GET /api/boards", SELF);
+  own();
   let said = listing(212);
   gateway.on("GET /api/cards", () => said);
   const open = ref(true);

@@ -1,9 +1,16 @@
+// The board the instance evolves by, its own: the shell reads the boards on every page and says which it is (`provideEvolution`, app/layouts/default.vue), so no
+// page reads them again to know whether the gesture is there. Said once mounted: the server draws no gesture, and the browser hydrates onto the same.
+const ownBoard = () => useState<string | null>("evolution-board", () => null);
+
+/** Said by the shell: the boards it reads, as they are read. */
+export function provideEvolution(boards: Ref<readonly { is_self: boolean; name: string }[]>) {
+  const own = ownBoard();
+  onMounted(() => watch(boards, (all) => { own.value = all.find((b) => b.is_self)?.name ?? null; }, { immediate: true }));
+}
+
 export function useEvolution() {
   const gateway = useGateway();
-  const own = ref<string | null>(null);
-  if (!import.meta.server) {
-    gateway<{ boards: { is_self: boolean; name: string }[] }>("/api/boards").then((l) => { const self = l.boards.find((b) => b.is_self); own.value = self ? self.name ?? "" : null; }, () => { own.value = null; });
-  }
+  const own = ownBoard();
   return {
     available: computed(() => own.value !== null),
     target: computed(() => own.value ?? ""),
