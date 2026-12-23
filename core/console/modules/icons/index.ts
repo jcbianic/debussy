@@ -14,9 +14,9 @@ export default defineNuxtModule({
     const own = join(nuxt.options.rootDir, "app/assets/icons");
     const icons = () => {
       const said = iconsSaid(Object.values((nuxt.options.appConfig as { ui?: { icons?: Record<string, string> } }).ui?.icons ?? {}).join(" "));   // those Nuxt UI draws of itself
-      for (const layer of nuxt.options._layers) for (const file of globSync("**/*.{vue,ts}", { cwd: layer.config.srcDir, exclude: (f) => f === "node_modules" })) iconsSaid(readFileSync(join(layer.config.srcDir, file), "utf8"), said);
+      for (const layer of nuxt.options._layers) for (const file of globSync("**/*.{vue,ts}", { cwd: layer.config.srcDir, exclude: (f) => f === "node_modules" }).sort()) iconsSaid(readFileSync(join(layer.config.srcDir, file), "utf8"), said);
       const debussy = Object.fromEntries((existsSync(own) ? globSync("*.svg", { cwd: own }) : []).map((f) => [basename(f, ".svg"), readFileSync(join(own, f), "utf8").replace(/^[\s\S]*?<svg([^>]*)>/, (_, a: string) => `<g${a.replace(/\s(xmlns|viewBox)="[^"]*"/g, "")}>`).replace(/<\/svg>\s*$/, "</g>")]));
-      return [...said].sort().flatMap((name) => {
+      return [...said].flatMap((name) => {   // as the sources say them, file by file: `iconSheet` keeps together those a page draws together
         const [set, icon] = [name.slice(0, name.indexOf(":")), name.slice(name.indexOf(":") + 1)];
         const body = set === "debussy" ? debussy[icon] : lucide.icons[icon]?.body ?? lucide.icons[lucide.aliases?.[icon]?.parent ?? ""]?.body;
         return body ? [{ name, body }] : [];
