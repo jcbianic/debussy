@@ -1226,7 +1226,7 @@ test("stopping interrupts the run and keeps the session; archiving takes it off 
   await page.fill("[data-test=message]", "encore un [lent]");
   await page.click("button[type=submit][aria-label='Envoyer']");
   await page.click("button:has-text('Arrêter')");
-  await page.waitForSelector("[data-test=status]:has-text('stopped')");
+  await page.waitForSelector("[data-test=status]:has-text('arrêtée')");
   assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);
   await said("arrêté : arrêtée depuis la console").waitFor();
   await page.click("button:has-text('Archiver')");
@@ -4776,10 +4776,10 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
   const second = await create("plafond-deux", "attends ton tour");
   assert.equal(second.outcome, "held");
   assert.match(second.why, /en attente d.une place/);
-  await page.locator("[data-test=capacity]", { hasText: "1 message(s) en attente" }).waitFor({ timeout: 20000 });
+  await page.locator("[data-test=capacity]", { hasText: "1 message en attente" }).waitFor({ timeout: 20000 });
   await page.click("[data-test=ceilings-more]");
   await cap.getByText("2", { exact: true }).waitFor();
-  await page.locator("[data-test=capacity]", { hasText: "0 message(s) en attente" }).waitFor({ timeout: 20000 });
+  await page.locator("[data-test=capacity]", { hasText: "0 message en attente" }).waitFor({ timeout: 20000 });
   await page.getByRole("button", { name: "Remettre la valeur de l'environnement" }).click();   // the instance's own value again, for the tests that follow
   await page.locator("[data-test=ceilings-source]", { hasText: "valeur par défaut" }).waitFor();
   assert.equal((await cap.innerText()).trim(), "4");
@@ -4910,7 +4910,7 @@ test("a state's capacity is set from the chip in its column's head: the second c
   assert.match(await toldOf(second.id, /en file à l'état landing/), /en file à l'état landing/);
   await move(first.id, "done");
   await text(/1 \/ 1 places$/).waitFor();
-  assert.match(await toldOf(second.id, /À vous/), /À vous/);
+  assert.match(await toldOf(second.id, /À toi/), /À toi/);
   await page.locator("[data-test=board-card]", { hasText: "Seconde carte" }).locator("[data-test=board-card-band]", { hasText: "En file" }).waitFor({ state: "hidden" });
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-3-its-turn.png") });
 });
@@ -4939,8 +4939,8 @@ test("a state is paused from its popover: a card that arrives waits in line, and
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-pause-1-paused-card-in-line.png") });   // for a demo, not a check
   await page.locator("[data-test=column-limit-pause]").click();
   await tile.locator("[data-test=board-card-band]", { hasText: /en file/i }).waitFor({ state: "hidden" });
-  for (let i = 0; i < 100 && !/À vous/.test(await told(late.id)); i++) await new Promise((r) => setTimeout(r, 200));
-  assert.match(await told(late.id), /À vous/);
+  for (let i = 0; i < 100 && !/À toi/.test(await told(late.id)); i++) await new Promise((r) => setTimeout(r, 200));
+  assert.match(await told(late.id), /À toi/);
 });
 
 test("the floating button puts a card on a board from a page that is none, and says where it went", EACH, async () => {
@@ -6426,7 +6426,7 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   assert.equal(await costs.locator("[data-test=agent-cost-figures] > *").count(), 3);
   const points = costs.locator("[data-test=agent-cost-chart] .line-chart__point");
   await points.first().waitFor();
-  assert.match((await points.first().getAttribute("aria-label")) ?? "", /\d\d:\d\d · \$\d+\.\d\d$/);
+  assert.match((await points.first().getAttribute("aria-label")) ?? "", /\d\d:\d\d · \d+,\d\d\s\$US$/);
   const usual = costs.locator("[data-test=agent-cost-usual]");   // the note says the usual range once the agent has run enough sessions (8), else why there is no band: how many it has run by now depends on the tests before this one
   const said = await usual.innerText();
   assert.match(said, /^(histoire insuffisante \(\d+\/8\) sur |plage habituelle .+ · \d+ session\(s\), )/);
@@ -9954,7 +9954,7 @@ test("a questionnaire is a bubble in the conversation: an option is chosen there
   await page.locator("[data-test=card-answered-tri]", { hasText: "Activité" }).waitFor();
 });
 
-test("two Directors act on one card: the journal signs each by their login, and /director says who asks", EACH, async () => {
+test("two Directors act on one card: the journal signs each by their name (a login without one), and /director says who asks", EACH, async () => {
   const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('carol', 'Carol'))"], { cwd: core, env, encoding: "utf8" });
   assert.equal(invited.status, 0, invited.stderr);
   const welcome = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret: invited.stdout.trim(), password: "le mot de passe de carol" }) });
@@ -9970,11 +9970,11 @@ test("two Directors act on one card: the journal signs each by their login, and 
   assert.equal((await as(cookie, `/cards/${id}/unarchive`, { method: "POST" })).status, 200);
   const journal = (await (await as(carol, `/cards/${id}`)).json()).journal;
   assert.deepEqual(journal.filter((l) => ["created", "archived", "unarchived"].includes(l.kind)).map((l) => [l.actor, l.actor_name]),
-    [["director:jc", "jc"], ["director:carol", "carol"], ["director:jc", "jc"]]);
+    [["director:jc", "jc"], ["director:carol", "Carol"], ["director:jc", "jc"]]);
   const [name, ...value] = cookie.split("=");
   await page.context().addCookies([{ name, value: value.join("="), url: BASE }]);   // the page is opened with jc's badge, whichever test ran before
   await page.goto(`${BASE}/cards/${id}?vue=journal`);
-  await page.locator("[data-test=journal] li", { hasText: /carol a archivé la carte/ }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: /Carol a archivé la carte/ }).waitFor();
   await page.locator("[data-test=journal] li", { hasText: /jc a désarchivé la carte/ }).waitFor();
 });
 
