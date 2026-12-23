@@ -76,12 +76,12 @@ test("a definition that reads and checks has no such line", async () => {
 
 test("the banner counts the families of the file, those set and those by default", async () => {
   const { find } = await mount(SettingsHealth, props({ tally: { families: 13, set: 4, default: 9 } }));
-  assert.match(find("[data-test=board-health-tally]")!.textContent!, /13 familles · 4 réglées · 9 par défaut/);
+  assert.match(find("[data-test=board-health-tally]")!.textContent!, /13 sections · 4 réglées · 9 par défaut/);
 });
 
 test("the date and the count are two words apart, not one run together", async () => {
   const { find } = await mount(SettingsHealth, props({ tally: { families: 13, set: 13, default: 0 } }));
-  assert.match(find("[data-test=board-health-status]")!.textContent!, /\d\d\/\d\d \d\d:\d\d\s+13 familles/);
+  assert.match(find("[data-test=board-health-status]")!.textContent!, /\d\d\/\d\d \d\d:\d\d\s+13 sections/);
 });
 
 const alerts = [{ family: "repositories" as const, status: "warn" as const, kind: "clone" as const, place: "docs" }, { family: "routines" as const, status: "warn" as const, kind: "routine" as const, place: "routines" }];

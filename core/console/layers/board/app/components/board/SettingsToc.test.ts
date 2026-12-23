@@ -19,8 +19,8 @@ test("the dock is a navigation of its own: a chip per family, each leading to it
 test("a chip is an icon and a number, named by its family and its status, which it says in its title and its label", async () => {
   const { find } = await mount(SettingsToc, { families: list });
   const chip = find("[data-test=board-toc-states]")!;
-  assert.equal(chip.getAttribute("title"), "États — à surveiller");
-  assert.equal(chip.getAttribute("aria-label"), "États, à surveiller");
+  assert.equal(chip.getAttribute("title"), "États — à vérifier");
+  assert.equal(chip.getAttribute("aria-label"), "États, à vérifier");
   assert.equal(chip.querySelector(".board-chip__n")!.textContent, "7");
   assert.equal(find("[data-test=board-toc-board] .board-chip__n")!.textContent, "", "a figure that is no number is not said");
   assert.equal(find("[data-test=board-toc-states] .board-chip__label"), null, "only the current chip says its name");

@@ -10,8 +10,8 @@ test("the pastille says the status in full, and the tile its family and its figu
   const { find } = await mount(SettingsTile, { family: family({ status: "warn", count: 2 }) });
   const tile = find("[data-test=board-tile-watch]")!;
   assert.equal(tile.getAttribute("data-status"), "warn");
-  assert.equal(find("[data-test=board-tile-status]")!.getAttribute("aria-label"), "à surveiller");
-  assert.equal(tile.getAttribute("aria-label"), "Veille : 30m avant alerte, à surveiller");
+  assert.equal(find("[data-test=board-tile-status]")!.getAttribute("aria-label"), "à vérifier");
+  assert.equal(tile.getAttribute("aria-label"), "Veille : 30m avant alerte, à vérifier");
   assert.match(tile.textContent!, /Veille/);
 });
 
@@ -55,4 +55,14 @@ test("534:C1 an iconed fact is drawn as its icon and number with its phrase as t
   assert.deepEqual(marks.map((m) => m.textContent!.trim()), ["1", "2"]);
   assert.deepEqual(marks.map((m) => m.getAttribute("title")), ["1 Board Steward", "2 Stage Stewards"]);
   assert.equal(find("[data-test=board-tile-faces]")!.children.length, 2);
+});
+
+test("UX 93: a tile to check writes its reason under its figure; one with no figure is named by its section alone", async () => {
+  const { find } = await mount(SettingsTile, { family: family({ id: "repositories", status: "warn", figure: { value: "Product" }, alerts: [{ kind: "clone", place: "product" }] }) });
+  assert.equal(find("[data-test=board-tile-figure]")!.textContent!.trim(), "Product");
+  assert.equal(find("[data-test=board-tile-reason]")!.textContent, "product : pas cloné ici");
+  const bare = await mount(SettingsTile, { family: family({ id: "activity", figure: { value: "" } }) });
+  assert.equal(bare.find("[data-test=board-tile-figure]"), null);
+  assert.equal(bare.find("[data-test=board-tile-reason]"), null);
+  assert.equal(bare.find("[data-test=board-tile-activity]")!.getAttribute("aria-label"), "Activité, réglé");
 });

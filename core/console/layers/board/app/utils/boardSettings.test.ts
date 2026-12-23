@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardFile } from "./boards.ts";
-import { boardHealth, boardProblemFamily, boardLine, boardAlerts, boardDockAt, boardSettings, boardTally, boardPostHolders, boardPostTally } from "./boardSettings.ts";
+import { boardHealth, boardProblemFamily, boardLine, boardAlerts, boardDockAt, boardSettings, boardTally, boardPostHolders, boardPostTally, boardReasons } from "./boardSettings.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
 
 const file = (status: BoardFile["status"], problem = ""): BoardFile => ({ path: "/i/boards/b.toml", status, problem, text: "" });
 const board = (more = {}) => ({ problem: "", ...more });
@@ -96,6 +97,32 @@ test("an absent clone or a held routine is a warning on its family", () => {
   assert.deepEqual(fam(list, "repositories").alerts.map((a) => a.kind), ["clone"]);
   assert.equal(fam(list, "routines").status, "warn");
   assert.equal(fam(list, "states").status, "default");
+});
+
+test("UX 93: a tile to check writes why, with the repositories it is about, and one that is not says nothing", () => {
+  const absent = (repository: string) => ({ repository, path: "/x", present: false, designated: false });
+  const list = boardSettings(detail({ clones: [absent("product"), absent("site")] }, { repositories: [{ default: true }] }), {}, [], [{ held: "paused" }] as never);
+  const { label } = tongueOf("fr");
+  const why = (id: string, tongue = label) => boardReasons(fam(list, id)).map((x) => tongue(x.key, { ...x.params, n: x.n }));
+  assert.deepEqual(why("repositories"), ["product, site : pas cloné ici"]);
+  assert.deepEqual(why("routines"), ["une routine retenue"]);
+  assert.deepEqual(why("states"), []);
+  assert.deepEqual(why("repositories", tongueOf("en").label), ["product, site: not cloned here"]);
+});
+
+test("UX 93: with no `[[repositories]]` the tile says « Product », what the board works on, but nothing when there is none", () => {
+  const value = (repositories: unknown[], places: Record<string, number> | null = {}, more = {}) => fam(boardSettings(detail({}, { repositories, ...more }), places, [], []), "repositories").figure.value;
+  assert.equal(value([{ default: true }]), "Product");
+  assert.equal(value([]), "—");
+  assert.equal(value([{}, {}], { "repositories[0]": 4, "repositories[1]": 7 }), 2);
+  assert.equal(value([{}], null, { problem: "decisions : x" }), "—");
+});
+
+test("UX 93: a section that is set and has no figure is read by a name, never a dash", () => {
+  const list = boardSettings(detail({}, { name: "Boutique", activity: { first: "awaits", late: 0 } }), { board: 1, "activity.first": 3, split: 5, watch: 7 }, [], []);
+  assert.equal(fam(list, "board").figure.value, "Boutique");
+  assert.deepEqual(["activity", "split", "watch"].map((id) => fam(list, id).figure.value), ["", "", ""]);
+  assert.ok(list.filter((f) => f.status === "set").every((f) => f.figure.value !== "—"));
 });
 
 test("a routine that only waits or runs is not held back", () => {
