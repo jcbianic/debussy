@@ -277,11 +277,11 @@ class CycleRules:
         return tuple(k.id for k in self._cycle.type_of(facts).journal)
 
     def question(self, facts: d.Facts) -> tuple[str, ...]:
-        """The kind of line the Director answers on the card's type (ADR 0046, D5), the one the core asks him with, then the kinds of his
-        answers to it; empty: the type has none."""
+        """The kind of line the Director answers on the card's type (ADR 0046, D5), the one the core asks him with, then every kind of a
+        question and of an answer he may write on it; empty: the type has none."""
         t = self._cycle.type_of(facts)
         q = t.question()
-        return (q.id, *(k.id for k in t.journal if k.by == "director" and k.answers == q.id)) if q else ()
+        return (q.id, *(x for k in t.journal if k.answers and d.may_write(k, "director") for x in (k.answers, k.id))) if q else ()
 
     def demand(self, facts: d.Facts, to: str, required: Sequence[str], optional: Sequence[str], anytime: bool = False) -> Asked:
         """A demand the card may be given for its next step (`to`: "" the next one of its path), or refused (`judge.Cycle.demand`); a wish (`anytime`) has no step and no label."""

@@ -421,6 +421,37 @@ def test_debussy_paused_the_question_due_waits_until_it_resumes(asking):
     assert len(questions(asking, c)) == 1
 
 
+OTHER_KINDS = ASKING.replace(
+    'answers = "question"\n',
+    'answers = "question"\n'
+    '\n[[types.journal]]\nid = "note"\nanswers = "question"\n'  # anyone may answer with it, the Director too
+    '\n[[types.journal]]\nid = "scope"\nby = "session"\n'
+    '\n[[types.journal]]\nid = "scope-answer"\nby = "director"\nanswers = "scope"\n',
+)
+
+
+@pytest.mark.parametrize(("asked", "answer"), [("question", "note"), ("scope", "scope-answer")])
+def test_an_answer_of_the_director_of_any_kind_opens_a_call(asking, asked, answer):
+    asking.define("veille", OTHER_KINDS)
+    c = last_try(asking)
+    asking.cards.write(c, Write(kind=asked, text="Quoi ?"), HANDLER)
+    (*_, q) = [x for x in asking.journal.of(f"card:{c}") if x.kind == asked]
+    asking.cards.write(c, Write(kind=answer, text="Ceci.", to=q.id), DIRECTOR)
+    stop_again(asking, c, relaunch=False)
+    asking.sweep()
+    assert len(stewards(asking)["task-veille-1"]) == 3
+
+
+def test_debussy_paused_a_card_finished_still_ends_its_keepers_rotation(asking):
+    (c,) = stall(asking)
+    asking.sweep()
+    rest(asking)
+    asking.paused = True
+    asking.cards.set(c, Change.to_state("done"))
+    asking.sweep()
+    assert [a.archived for a in gardiens(asking)] == [True] and len(rotations(asking)) == 1
+
+
 def test_a_card_that_enters_a_new_state_starts_its_tries_again(asking):
     c = last_try(asking)
     fall_back(asking)

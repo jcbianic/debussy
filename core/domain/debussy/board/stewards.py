@@ -238,6 +238,7 @@ class TaskPass:
             return
         if self._paused():
             self._refused()  # the pause is not in the ledger: the pass is not settled, the first one once it resumes judges
+            self._ended(board, caller)
             return
         now = self._clock()  # read once: what is due and what is told are judged on the same instant
         by_id = {c.id: c for c in seen.cards}

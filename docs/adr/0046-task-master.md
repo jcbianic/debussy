@@ -78,7 +78,8 @@ core pose sa phrase fixe, une fois, si le même arrêt dure encore `stalled` min
 dans le même état sans qu'une question ait été posée depuis. La garantie « plus de carte muette » tient toujours sans l'obéissance d'un
 agent : elle arrive plus tard. Rien de neuf n'est gardé : la preuve `watch` dit l'essai et l'arrêt, la ligne `watch` du journal dit
 l'heure de l'appel, la dernière ligne dit si le Directeur a répondu. `n` ne dépasse plus `tries` ; l'appel qui suit une réponse se dit
-« après une réponse du Directeur ». Debussy en pause, ni appel ni question : les deux partent à la reprise. Le coût d'une entrée gagne un
+« après une réponse du Directeur ». Carte silencieuse (D2 bis) : la ligne `watch` remet le silence à zéro, le secours attend `silent`
+minutes, pas `stalled`. Debussy en pause, ni appel ni question : les deux partent à la reprise. Le coût d'une entrée gagne un
 run du task steward par réponse du Directeur.
 
 **D6. La visibilité : la ronde est lisible, et ne fait pas taire `stalled`.** Chaque signalement que le task master reçoit laisse une ligne
