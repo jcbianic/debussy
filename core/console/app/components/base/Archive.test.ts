@@ -70,7 +70,7 @@ test("667:C6 cancelling or Escape archives nothing, gives the focus back to « A
 
 test("667:C6 an Escape that ends a character composition cancels nothing", async () => {
   const { find, why, escape } = await open();
-  await escape(why(), { isComposing: true });
+  assert.deepEqual(await escape(why(), { isComposing: true }), { prevented: true, reached: false });
   assert.ok(button(find, "archive-confirm"));
 });
 

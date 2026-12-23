@@ -20,9 +20,9 @@ function send() {
 }
 /** Keeps the key from what else it would close (the rail's open section, the mobile panel); closed, the block lets it through. */
 function escape(e: KeyboardEvent) {
-  if (!confirming.value || e.isComposing) return;
+  if (!confirming.value) return;
   e.preventDefault(); e.stopPropagation();
-  cancel();
+  if (!e.isComposing) cancel();
 }
 // Still here once the send is over: it was refused.
 watch(() => props.busy, (busy) => {
