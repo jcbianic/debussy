@@ -2,7 +2,8 @@ import { nextTick } from "vue";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { ListedBoard } from "../../utils/boards.ts";
+import { tongueOf } from "../../../../../test/i18n.ts";
+import { type ListedBoard, boardStatesSaid, boardsCounted } from "../../utils/boards.ts";
 import Table from "./Table.vue";
 
 const board = (id: string, name: string, problem = "", hidden = false): ListedBoard => ({
@@ -15,7 +16,7 @@ test("a board's row shows its states in order, its name links to its configurati
   const { findAll, emitted } = await mount(Table, { boards: [board("le flux", "Le flux"), board("self", "Soi")] });
   const [first, second] = findAll("[data-test=board-row]");
   assert.equal(first!.querySelector("a")!.getAttribute("href"), "/instance/boards/le%20flux");
-  assert.match(first!.textContent!, /Le flux\s*À faire → Fait/);
+  assert.match(first!.textContent!, /Le flux\s*2 états, de À faire à Fait/);
   (second!.querySelector(".board-states") as HTMLElement).click();
   assert.deepEqual(emitted.select, [["self"]]);
 });
@@ -97,4 +98,22 @@ test("« Masqué » emits the board's id to be left out of the bar, « Affiché 
   button(b!, "Affiché").click();
   assert.deepEqual(emitted.bar, [["a", false], ["b", true]]);
   assert.equal(emitted.select, undefined);
+});
+
+test("UX 90: the course is a short phrase, its chain in the tip, and « ⋯ » stands beside the name", async () => {
+  const { find } = await mount(Table, { boards: [board("a", "A")] });
+  const cell = find("[data-test=board-states]")!;
+  assert.equal(cell.textContent, "2 états, de À faire à Fait");
+  assert.equal(cell.getAttribute("title"), "À faire → Fait");
+  assert.ok(find("[data-test=board-row] .board-name [data-test=board-more]"));
+  assert.equal(find(".board-actions [data-test=board-more]"), null);
+  assert.equal(boardStatesSaid({ states: [{ label: "Fait" }] }, tongueOf("fr")), "Fait");
+});
+
+test("UX 90: the page asks a board's name, never an id, and counts the boards apart from the posts'", () => {
+  const fr = tongueOf("fr"), en = tongueOf("en");
+  assert.equal(fr.t("board.list.searchPlaceholder"), "Nom du board");
+  assert.equal(en.t("board.list.searchPlaceholder"), "Board name");
+  assert.deepEqual([boardsCounted(1, 0, fr), boardsCounted(4, 1, fr), boardsCounted(0, 2, fr)], ["1 board", "4 boards · 1 de poste", "0 board · 2 de poste"]);
+  assert.equal(boardsCounted(2, 1, en), "2 boards · 1 of a post");
 });

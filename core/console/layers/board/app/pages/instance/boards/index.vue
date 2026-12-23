@@ -1,6 +1,7 @@
 <script setup lang="ts">
 definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("shell.sidebar.boards") }] });
 const { t } = useI18n();
+const tongue = useTongue();
 useHead({ title: () => t("shell.sidebar.boards") });
 
 const query = ref("");
@@ -24,7 +25,7 @@ const configure = (id: string) => navigateTo(boardConfigPath(id));
 <template>
   <AppPage>
     <template #title>{{ t('board.list.title') }}</template>
-    <template v-if="data" #meta><BaseMeta><span data-test="board-count">{{ t('board.list.count', { n: own.length }) }}</span></BaseMeta></template>
+    <template v-if="data" #meta><BaseMeta><span data-test="board-count">{{ boardsCounted(own.length, ofPosts.length, tongue) }}</span></BaseMeta></template>
     <template #actions>
       <BoardNew v-model:open="creation.open.value" v-model:form="creation.form.value" :busy="creation.busy.value" :error="creation.failure.value" :ready="creation.ready.value" @submit="create" />
     </template>

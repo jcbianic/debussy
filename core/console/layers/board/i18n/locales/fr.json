@@ -331,6 +331,7 @@
       "pointsList": "Cartes terminées, de la plus ancienne à la plus récente"
     },
     "table": {
+      "course": "{first} | {n} états, de {first} à {last}",
       "board": "Board",
       "states": "États",
       "definition": "Définition",
@@ -818,9 +819,10 @@
     "list": {
       "title": "Boards",
       "count": "{n} board | {n} boards",
+      "countPosts": "{n} de poste",
       "gateway": "La passerelle ne répond pas.",
       "searchLabel": "Chercher un board",
-      "searchPlaceholder": "id ou nom",
+      "searchPlaceholder": "Nom du board",
       "noMatch": "Aucun board ne correspond.",
       "none": "Aucun board.",
       "posts": "Boards de poste",

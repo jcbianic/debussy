@@ -331,6 +331,7 @@
       "pointsList": "Finished cards, oldest to latest"
     },
     "table": {
+      "course": "{first} | {n} states, from {first} to {last}",
       "board": "Board",
       "states": "States",
       "definition": "Definition",
@@ -818,9 +819,10 @@
     "list": {
       "title": "Boards",
       "count": "{n} board | {n} boards",
+      "countPosts": "{n} of a post | {n} of posts",
       "gateway": "The gateway is not responding.",
       "searchLabel": "Search a board",
-      "searchPlaceholder": "id or name",
+      "searchPlaceholder": "Board name",
       "noMatch": "No board matches.",
       "none": "No board.",
       "posts": "Post boards",

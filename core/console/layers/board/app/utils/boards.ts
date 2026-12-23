@@ -84,6 +84,14 @@ export const boardsOwn = <B extends Pick<BoardView, "post">>(boards: readonly B[
 /** The boards the core gives the posts: the page of the instance's boards lists them apart, read only. */
 export const boardsOfPosts = <B extends Pick<BoardView, "post">>(boards: readonly B[]): B[] => boards.filter(boardIsPost);
 
+/** A board's course in a cell: how many states, from the first to the last. The whole chain is the cell's tip. */
+export const boardStatesSaid = ({ states }: { states: readonly { label: string }[] }, { t }: Tongue): string =>
+  t("board.table.course", { n: states.length, first: states[0]?.label ?? "", last: states.at(-1)?.label ?? "" });
+
+/** « 4 boards · 1 de poste »: the instance's own, then those the core gives the posts, when there are any. */
+export const boardsCounted = (own: number, ofPosts: number, { t }: Tongue): string =>
+  [t("board.list.count", { n: own }), ...(ofPosts ? [t("board.list.countPosts", { n: ofPosts })] : [])].join(" · ");
+
 export const boardArmPullOffered = (b: Pick<BoardView, "repositories" | "types">): boolean => b.repositories.length > 0 && b.types.length > 0;
 
 export const boardArmOffered = (b: Pick<BoardView, "issues" | "types" | "repositories">): boolean => b.types.length > 0 && (b.issues.length > 0 || boardArmPullOffered(b));
