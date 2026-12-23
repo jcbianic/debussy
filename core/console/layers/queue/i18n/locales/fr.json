@@ -1,6 +1,8 @@
 {
   "queue": {
     "title": "File",
+    "waitingCount": "{n} job en attente | {n} jobs en attente",
+    "pausedMark": "file en pause",
     "state": {
       "queued": "en attente",
       "running": "en cours",

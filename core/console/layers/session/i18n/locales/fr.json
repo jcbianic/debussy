@@ -2,6 +2,7 @@
   "session": {
     "title": "Sessions",
     "one": "Session",
+    "runningCount": "{n} session en cours | {n} sessions en cours",
     "commands": {
       "chat": "Conversation",
       "tree": "Arbre",
@@ -54,6 +55,7 @@
       "default": "valeur par défaut"
     },
     "ceilings": {
+      "envHint": "celle de DEBUSSY_CAP au démarrage",
       "less": "Une session de moins à la fois",
       "more": "Une session de plus à la fois",
       "perTime": "sessions à la fois · {source}",
@@ -349,6 +351,7 @@
     },
     "runners": {
       "hub": "siège",
+      "hubHint": "la machine qui héberge l'instance",
       "shared": "travail partagé",
       "protocol": "protocole {n}",
       "heard": "entendu {when}",

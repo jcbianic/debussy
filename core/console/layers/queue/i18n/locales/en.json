@@ -1,6 +1,8 @@
 {
   "queue": {
     "title": "Queue",
+    "waitingCount": "{n} job waiting | {n} jobs waiting",
+    "pausedMark": "line paused",
     "state": {
       "queued": "waiting",
       "running": "running",

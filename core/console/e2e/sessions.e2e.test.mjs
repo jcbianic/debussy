@@ -1214,6 +1214,7 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.emulateMedia({ reducedMotion: null });
   await page.goto(`${BASE}/observability/host`);
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").innerText(), "1");
+  assert.equal(await page.locator("[data-test=tab-count-Sessions]").getAttribute("title"), "1 session en cours");
   await page.locator("[data-test=tab-count-Sessions]").waitFor({ state: "detached", timeout: 20000 });
   await page.goto(`${BASE}/observability/sessions/demo`);
   await said("Réponse à : un run un peu long [lent]").waitFor({ timeout: 20000 });
@@ -1873,10 +1874,8 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
   await page.goto(`${BASE}/observability/cards`);
-  assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
-  await page.goto(`${BASE}/observability/host`);   // the badges of Cartes and Missions are on every tab of the page, so their tabs do not jump from one to the next
-  await page.locator("[data-test=tab-count-Cartes]").waitFor();
-  assert.match(await page.locator("[data-test=tab-count-Missions]").innerText(), /^[\d–]+$/);
+  await cardRow("Le tableau des cartes").waitFor();
+  assert.equal(await page.locator("[data-test=tab-count-Missions]").count(), 0);   // a badge counts what asks for attention, never a total
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "observability-badges.png") });   // for a demo, not a check
   await page.goto(`${BASE}/cards/2?vue=journal`);
   await page.waitForURL("**/cards/2?vue=journal");
@@ -1890,7 +1889,6 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.locator("[data-test=card-filters] button", { hasText: "Archivées" }).click();
   await page.waitForURL("**/observability/cards?archived=1");
   await cardRow("Une carte de trop").waitFor();
-  assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
   assert.equal(await cardRow("Le tableau des cartes").count(), 0);
   await cardRow("Une carte de trop").locator("a").click();
   await page.waitForURL("**/cards/2");
@@ -4135,7 +4133,6 @@ test("Observabilité opens on its first tab, the Sessions; its tab Machine shows
   await page.click("[data-test=tab-Machine]");
   await page.waitForURL(/\/observability\/host$/);
   assert.equal(await page.locator("[data-test=tab-Machine]").getAttribute("aria-current"), "page");
-  await page.locator("[data-test=tab-count-Cartes]").waitFor();
   await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
   await page.locator("[data-test=host-history] svg").first().waitFor();   // the gateway's pass sampled the machine when it started; a machine that reports its thermal pressure draws a second chart
@@ -4989,8 +4986,6 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
     tops.push((await page.locator("nav.tabs").boundingBox()).y);
   }
   assert.equal(new Set(tops).size, 1, `the tabs moved: ${tops}`);
-  await page.goto(`${BASE}/observability/assignments`);
-  assert.match(await page.locator("[data-test=tab-count-Missions]").innerText(), /^\d+$/);
 });
 
 test("the row of tabs of Observabilité fades where tabs are left to see: at 1200 px the last ones, then the first ones once scrolled; none when all fit", EACH, async () => {

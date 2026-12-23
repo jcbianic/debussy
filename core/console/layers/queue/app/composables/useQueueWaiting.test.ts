@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, startEach, tick } from "../../../../test/composable.ts";
 import type { QueueJob } from "../utils/queue.ts";
-import { useQueueRunning } from "./useQueueRunning.ts";
+import { useQueueWaiting } from "./useQueueWaiting.ts";
 
 startEach(import.meta.url);
 
@@ -12,34 +12,34 @@ const job = (over: Partial<QueueJob> = {}): QueueJob => ({
 });
 const ceilings = (paused_at: string | null) => ({ cap: { value: 1 }, paused_at });
 
-test("two jobs running give 2, read without any history", async () => {
-  gateway.on("GET /api/queue/jobs", () => [job({ id: 1 }), job({ id: 2 }), job({ id: 3, state: "queued", started_at: null })]);
+test("two jobs waiting give 2, one that runs does not count, read without any history", async () => {
+  gateway.on("GET /api/queue/jobs", () => [job({ id: 1 }), job({ id: 2, state: "queued", started_at: null }), job({ id: 3, state: "queued", started_at: null })]);
   gateway.on("GET /api/queue/ceilings", () => ceilings(null));
-  const { result, unmount } = await mountComposable(() => useQueueRunning());
+  const { result, unmount } = await mountComposable(() => useQueueWaiting());
   await tick(0);
-  assert.equal(result.value, 2);
+  assert.deepEqual(result.value, { count: 2, title: "2 jobs en attente" });
   assert.deepEqual(gateway.to("GET /api/queue/jobs")[0]?.query, { history: 0 });
   await unmount();
 });
 
-test("no job running and no pause give no badge", async () => {
-  gateway.on("GET /api/queue/jobs", () => [job({ state: "queued", started_at: null })]);
+test("no job waiting and no pause give no badge", async () => {
+  gateway.on("GET /api/queue/jobs", () => [job()]);
   gateway.on("GET /api/queue/ceilings", () => ceilings(null));
-  const { result, unmount } = await mountComposable(() => useQueueRunning());
+  const { result, unmount } = await mountComposable(() => useQueueWaiting());
   await tick(0);
   assert.equal(result.value, undefined);
   await unmount();
 });
 
-test("no job running during the pause give the mark alone, and jobs running give both", async () => {
+test("no job waiting during the pause gives the mark alone, and a job waiting gives both", async () => {
   let jobs: QueueJob[] = [];
   gateway.on("GET /api/queue/jobs", () => jobs);
   gateway.on("GET /api/queue/ceilings", () => ceilings("2026-11-11T10:00:00Z"));
-  const { result, unmount } = await mountComposable(() => useQueueRunning());
+  const { result, unmount } = await mountComposable(() => useQueueWaiting());
   await tick(0);
   assert.deepEqual(result.value, { mark: "file en pause" });
-  jobs = [job()];
+  jobs = [job({ state: "queued", started_at: null })];
   await tick(5_000);
-  assert.deepEqual(result.value, { count: 1, mark: "file en pause" });
+  assert.deepEqual(result.value, { count: 1, title: "1 job en attente", mark: "file en pause" });
   await unmount();
 });

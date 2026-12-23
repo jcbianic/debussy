@@ -210,6 +210,7 @@
       "allSourcesN": "All sources ({n})"
     },
     "observability": {
+      "blocked": "{n} card blocked: it waits for you | {n} cards blocked: they wait for you",
       "label": "Observability"
     },
     "pager": {

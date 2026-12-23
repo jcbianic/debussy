@@ -12,6 +12,7 @@ test("the Hub's runner is the siège, for the shared work, and has no id to copy
   const { find, findAll } = await draw([HUB]);
   const row = find("[data-test=runner]")!;
   assert.match(row.textContent ?? "", /siège/);
+  assert.equal(row.querySelector("b")!.getAttribute("title"), "la machine qui héberge l'instance");
   assert.match(row.textContent ?? "", /travail partagé/);
   assert.equal(findAll("[data-test=copy-id]").length, 0);
 });

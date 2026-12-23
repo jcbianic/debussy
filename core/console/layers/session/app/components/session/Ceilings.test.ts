@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import Ceilings from "./Ceilings.vue";
 
 const CEILINGS = { cap: 4, cap_source: "ledger" as const, cap_min: 1, cap_max: 99, budget_usd: null, period: "day" as const, spent: 0, budget_min: 0.01 };
@@ -111,4 +112,13 @@ test("a budget emptied or below the least is never asked, even by Enter; a budge
 test("a refused budget is shown by the same notice as a refused cap", async () => {
   const { find } = await mount(Ceilings, props({ error: "INVALID: le budget est d'au moins 0,01 $" }));
   assert.match(find("[data-test=ceilings-error]")!.textContent ?? "", /au moins 0,01/);
+});
+
+test("« valeur de l'environnement » says which, in a tooltip, in both languages; a cap set here needs none", async () => {
+  const said = async () => (await mount(Ceilings, props({ ceilings: { ...CEILINGS, cap_source: "env" } }))).find("[data-test=ceilings-source]")!.getAttribute("title");
+  assert.equal(await said(), "celle de DEBUSSY_CAP au démarrage");
+  assert.equal(await inLanguage("en", said), "the one DEBUSSY_CAP gave at the start");
+  const { find } = await mount(Ceilings, props());
+  assert.equal(find("[data-test=ceilings-source]")!.getAttribute("title"), null);
+  assert.equal(button(find, "ceilings-reset")!.getAttribute("title"), "celle de DEBUSSY_CAP au démarrage");
 });

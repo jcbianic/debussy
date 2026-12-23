@@ -21,8 +21,8 @@ const source = computed(() => label(CAP_SOURCES[props.ceilings.cap_source]));
       <span class="num sess-ceilings__value" data-test="ceilings-cap">{{ ceilings.cap }}</span>
       <UButton icon="i-lucide-plus" color="neutral" variant="outline" size="xs" :aria-label="$t('session.ceilings.more')" :disabled="busy || ceilings.cap >= ceilings.cap_max" data-test="ceilings-more" @click="$emit('set', ceilings.cap + 1)" />
     </div>
-    <p class="sess-ceilings__source" data-test="ceilings-source">{{ $t('session.ceilings.perTime', { source }) }}</p>
-    <UButton v-if="ceilings.cap_source === 'ledger'" color="neutral" variant="link" size="xs" :disabled="busy" data-test="ceilings-reset" @click="$emit('reset')">{{ $t('session.ceilings.reset') }}</UButton>
+    <p class="sess-ceilings__source" :title="ceilings.cap_source === 'env' ? $t('session.ceilings.envHint') : undefined" data-test="ceilings-source">{{ $t('session.ceilings.perTime', { source }) }}</p>
+    <UButton v-if="ceilings.cap_source === 'ledger'" color="neutral" variant="link" size="xs" :disabled="busy" :title="$t('session.ceilings.envHint')" data-test="ceilings-reset" @click="$emit('reset')">{{ $t('session.ceilings.reset') }}</UButton>
     <form class="sess-ceilings__budget" data-test="ceilings-budget-form" @submit.prevent="valid && $emit('budget', usd, period)">
       <label for="ceilings-budget">{{ $t('session.ceilings.budget') }}</label>
       <input id="ceilings-budget" v-model="amount" class="select" type="number" step="any" :min="ceilings.budget_min" placeholder="$" data-test="ceilings-budget">
