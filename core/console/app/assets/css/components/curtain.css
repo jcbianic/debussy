@@ -17,6 +17,8 @@
 @supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed, .curtain-door, .curtain-music, .hub { --sk-px: 3px; } }
 .curtain-leave-active { transition: opacity 200ms ease; }
 .curtain-leave-to { opacity: 0; }
+/* The door leaving for the lake: its opacity would shut it under the hub's curtain, so it passes over. The console leaving for the door holds no door: it stays put. */
+.curtain-leave-active:has(.curtain-door) { position: relative; z-index: 1002; }
 
 .curtain__world { position: absolute; width: var(--sk-sw); height: calc(var(--sk-sw) * 432 / 480); left: var(--sk-left); top: var(--sk-top); }
 .curtain__head { display: contents; }

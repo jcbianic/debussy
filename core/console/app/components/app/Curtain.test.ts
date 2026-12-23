@@ -251,3 +251,50 @@ test("up, down, up: the music comes back unready", async () => {
     unmount();
   });
 });
+
+// The animations of a drawing, stood in (happy-dom runs none): one per `.curtain` node, so that a rewritten drawing has new ones, not started.
+async function animated(scene: number | null, run: (of: (root: Element | null) => number | null) => Promise<void>) {
+  const all = new WeakMap<Element, { startTime: number | null }[]>();
+  const proto = HTMLElement.prototype as unknown as { getAnimations?: () => unknown };
+  const was = proto.getAnimations;
+  proto.getAnimations = function (this: Element) {
+    const node = this.matches(".curtain") ? this : this.querySelector(".curtain")!;
+    if (!all.has(node)) all.set(node, [{ startTime: null }]);
+    return all.get(node)!;
+  };
+  // What is already on screen: the door's scene, inside the application.
+  const app = document.createElement("div");
+  app.id = "__nuxt";
+  app.innerHTML = '<div class="curtain" data-test="curtain"></div>';
+  document.body.append(app);
+  all.set(app.firstElementChild!, [{ startTime: scene }]);
+  try { await run((root) => (root as HTMLElement).getAnimations()[0]!.startTime as number | null); } finally { proto.getAnimations = was; app.remove(); }
+}
+
+test("hub: it takes over the scene already on screen, the door's, so the moon does not rise again", async () => {
+  await animated(400, async (start) => {
+    const { find, unmount } = await mount(Curtain, { state: "hub" });
+    assert.equal(start(find(".curtain")), 400);
+    unmount();
+  });
+});
+
+test("hub: a rewritten drawing (the instance's name read after the mount) keeps the start", async () => {
+  await animated(400, async (start) => {
+    const { find, set, unmount } = await mount(Curtain, { state: "hub", kept: null });
+    const before = find(".curtain");
+    await set({ kept: KEPT });
+    await nextTick();
+    assert.notEqual(find(".curtain"), before, "the drawing was written again");
+    assert.equal(start(find(".curtain")), 400);
+    unmount();
+  });
+});
+
+test("down: nothing is taken from a scene of the application, so « longer than usual » waits its turn", async () => {
+  await animated(400, async (start) => {
+    const { find, unmount } = await mount(Curtain, { state: "down" });
+    assert.equal(start(find(".curtain-host__drawing .curtain")), null);
+    unmount();
+  });
+});

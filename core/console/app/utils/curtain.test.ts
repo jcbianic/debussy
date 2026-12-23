@@ -372,3 +372,8 @@ test("with no player, the listening line is out of the flow, under the door: the
   const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(flat, /\.curtain-door \.curtain__listen--door\s*{[^}]*position:\s*absolute[^}]*top:\s*calc\(100% \+/);
 });
+
+test("the door that leaves passes over the lake, so that it fades rather than vanish under it; the way back to the door is untouched", () => {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(flat, /\.curtain-leave-active:has\(\.curtain-door\)\s*{[^}]*position:\s*relative;[^}]*z-index:\s*1002/);
+});
