@@ -25,7 +25,7 @@ test("a quota window, its pace, who read it and when it starts again are said in
   const quota = (over: object = {}) => ({ reading: { seen_at: "2026-11-09T08:48:00Z", windows: [], source: "run", session_name: "alpha" }, level: "ok", fresh: true, probed_at: null, problem: "", expected: {}, ...over }) as never;
   assert.equal(quotaSeen(quota(), NOW, en), "read 12 min ago by session alpha");
   assert.equal(quotaSeen(quota({ fresh: false }), NOW, en), "read 12 min ago by session alpha (stale)");
-  assert.equal(quotaSeen(quota({ reading: null }), NOW, en), "never read: no session has run, and the probe has said nothing");
+  assert.equal(quotaSeen(quota({ reading: null }), NOW, en), "not read yet");
   const resets = (at: string) => quotaResets(win({ resets_at: at }), NOW, "UTC", en);
   assert.equal(resets("2026-11-09T08:00:00Z"), "has started again");
   assert.equal(resets("2026-11-09T09:30:00Z"), "starts again in 30 min");

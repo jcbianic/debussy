@@ -25,7 +25,7 @@ test("a window says where it stands against its target", async () => {
 test("never read, a failed probe, and a failed measure are said", async () => {
   const { find, findAll } = await mount(Quota, { quota: { reading: null, level: "neutral", fresh: false, probed_at: "x", problem: "pas connecté" }, busy: false, failure: "erreur" });
   assert.equal(find("[data-test^=quota-seven]"), null);
-  assert.match(find("[data-test=quota-seen]")!.textContent!, /^jamais lu/);
+  assert.match(find("[data-test=quota-seen]")!.textContent!, /^pas encore lu/);
   assert.deepEqual(findAll("[role=alert]").map((n) => n.textContent!.trim()), ["La sonde a échoué : pas connecté", "erreur"]);
 });
 

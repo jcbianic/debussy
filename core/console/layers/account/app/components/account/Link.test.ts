@@ -8,7 +8,7 @@ test("it leads to the account's page, marked current there, an icon alone when t
   const a = find("[data-test=account-link]")!;
   assert.equal(a.getAttribute("href"), "/account");
   assert.equal(a.getAttribute("aria-current"), null);
-  assert.equal(a.textContent, "Compte");
+  assert.equal(a.textContent, "Comptes");
   assert.equal(a.getAttribute("aria-label"), null, "its visible text names it (UX 100)");
   await set({ current: true, collapsed: true });
   assert.equal(a.getAttribute("aria-current"), "page");

@@ -1,8 +1,7 @@
 {
   "account": {
-    "title": "Compte",
+    "title": "Comptes",
     "quota": "Quota",
-    "page": "Comptes",
     "expectedSaid": "Claude Code est connecté à {seen}, mais cette instance attend {email} : les sessions consomment le quota de {seen}.",
     "fact": {
       "email": "Email",
@@ -32,7 +31,7 @@
       "below": "en dessous de la cible (cible {target} %)"
     },
     "seen": {
-      "never": "jamais lu : aucune session n'a tourné, et la sonde n'a rien dit",
+      "never": "pas encore lu",
       "bySession": "par la session {name}",
       "byProbe": "par la sonde",
       "stale": " (périmé)",
@@ -69,7 +68,8 @@
     "code": "Code de connexion",
     "validate": "Valider",
     "again": "Recommencer",
-    "empty": { "title": "Aucun provider : aucune session ne peut tourner.", "said": "Ajoutez celui de vos agents." },
+    "untracked": "Le quota n'est pas suivi sans provider.",
+    "empty": { "title": "Aucun provider ajouté : le quota n'est pas suivi.", "said": "Les sessions tournent sous le compte du CLI de cette machine." },
     "add": { "button": "Ajouter un provider", "choose": "Choisir un provider" },
     "remove": "Retirer",
     "removeConfirm": "Retirer {name} de cette instance ? Debussy s'en déconnecte ; les agents qui tournent sur {name} ne peuvent plus tourner.",

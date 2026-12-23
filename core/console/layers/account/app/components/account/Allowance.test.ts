@@ -74,7 +74,7 @@ test("a failed reading is a notice, the old reading stays; a failed measure too"
 
 test("never read says so, and without the gateway it says so", async () => {
   const empty = await mount(Allowance, props(quota({ reading: null })));
-  assert.match(empty.find("[data-test=quota-seen]")!.textContent!, /^jamais lu/);
+  assert.match(empty.find("[data-test=quota-seen]")!.textContent!, /^pas encore lu/);
   const none = await mount(Allowance, props(null));
   assert.match(none.find("[data-test=quota-seen]")!.textContent!, /passerelle/);
 });
