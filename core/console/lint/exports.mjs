@@ -17,14 +17,14 @@ export const UNUSED = {
   "app/utils/journal.ts": { "journalEpisodes": "only tests name it" },
   "app/utils/keys.ts": { "goId": "only tests name it (a comment of nav.ts said the word)", "CONSOLE_COMMANDS": "only tests name it", "PALETTE_GROUPS": "only tests name it", "shortcutKey": "only tests name it", "whileTyping": "only tests name it" },
   "app/utils/libraryFilter.ts": { "libraryFrom": "only tests name it" },
-  "app/utils/locale.ts": { "DEFAULT_LANGUAGE": "only tests name it", "pluralRules": "only tests name it" },
+  "app/utils/locale.ts": { "DEFAULT_LANGUAGE": "only tests name it" },
   "app/utils/markdown.ts": { "parseInline": "only tests name it" },
   "app/utils/nav.ts": { "HOME_NAV": "only tests name it" },
   "app/utils/page.ts": { "PAGE_SIZE": "only tests name it" },
   "app/utils/persona.ts": { "providerVoice": "only tests name it" },
   "app/utils/polling.ts": { "LEDGER_QUIET_MS": "only tests name it", "ledgerFeed": "only tests name it" },
   "app/utils/provider.ts": { "CLAUDE": "only tests name it" },
-  "app/utils/reachable.ts": { "CURTAIN_DELAY_MS": "only tests name it", "DOWN_AFTER": "only tests name it", "FAILED_AFTER_MS": "only tests name it", "MIN_SHOWN_MS": "only tests name it", "reachCanLeave": "only tests name it" },
+  "app/utils/reachable.ts": { "CURTAIN_DELAY_MS": "only tests name it", "DOWN_AFTER": "only tests name it", "FAILED_AFTER_MS": "only tests name it", "MIN_SHOWN_MS": "only tests name it" },
   "app/utils/reword.ts": { "COMPOSER_SURFACES": "only tests name it" },
   "app/utils/role.ts": { "ROLE_HUES": "only tests name it" },
   "app/utils/tile.ts": { "TILE_FACES": "only tests name it" },
@@ -38,13 +38,11 @@ export const UNUSED = {
   "layers/board/app/utils/boardFlowIcons.ts": { "FLOW_ICONS": "only tests name it" },
   "layers/board/app/utils/boardNav.ts": { "boardNavItems": "only tests name it", "boardPipeline": "only tests name it", "BOARDS_NAV": "only tests name it" },
   "layers/board/app/utils/boardRoutines.ts": { "BOARD_ROUTINE_HELD": "only tests name it" },
-  "layers/board/app/utils/boards.ts": { "boardDefaultRepository": "only tests name it", "boardSources": "only tests name it" },
   "layers/board/app/utils/boardSettings.ts": { "boardProblemFamily": "only tests name it" },
   "layers/board/app/utils/boardStewards.ts": { "BOARD_RELIEFS_SHOWN": "only tests name it", "BOARD_STEWARD_STATUS": "only tests name it", "boardStageKey": "only tests name it" },
-  "layers/board/app/utils/boardTeam.ts": { "BOARD_PEEK_CARDS": "only tests name it", "BOARD_PILLS": "only tests name it", "BOARD_PRESENCE": "only tests name it", "boardRecruitState": "only tests name it" },
+  "layers/board/app/utils/boardTeam.ts": { "BOARD_PEEK_CARDS": "only tests name it", "BOARD_PILLS": "only tests name it", "BOARD_PRESENCE": "only tests name it" },
   "layers/board/app/utils/boardWorkflow.ts": { "entryWords": "only tests name it", "flowKey": "only tests name it" },
   "layers/card/app/composables/useCardDiffReading.ts": { "CARD_DIFF_BY_STORE": "only tests name it" },
-  "layers/card/app/utils/cardCaptures.ts": { "cardProofsPaired": "only tests name it" },
   "layers/card/app/utils/cardClone.ts": { "STALE_FETCH_MS": "only tests name it" },
   "layers/card/app/utils/cardCloneLayout.ts": { "commitsOf": "only tests name it" },
   "layers/card/app/utils/cardCommands.ts": { "CARD_QUESTION_CONTEXT": "only tests name it" },
@@ -57,9 +55,8 @@ export const UNUSED = {
   "layers/instance/app/utils/instance.ts": { "stewardWork": "only tests name it", "updateLag": "only tests name it" },
   "layers/instance/app/utils/palettes.ts": { "SWATCH_TOKENS": "only tests name it" },
   "layers/plan/app/utils/planAddress.ts": { "planTabQuery": "only tests name it" },
-  "layers/queue/app/utils/queue.ts": { "queueBusy": "only tests name it", "queueStateWords": "only tests name it" },
   "layers/session/app/utils/chat.ts": { "TICKS_AFTER": "only tests name it", "toolSummary": "only tests name it" },
-  "layers/session/app/utils/sessions.ts": { "DEFAULT_SIZE": "only tests name it", "ENDED": "only tests name it", "ONGOING": "only tests name it", "SORT_KEYS": "only tests name it", "STATUS_FILTERS": "only tests name it" },
+  "layers/session/app/utils/sessions.ts": { "DEFAULT_SIZE": "only tests name it", "ONGOING": "only tests name it", "SORT_KEYS": "only tests name it", "STATUS_FILTERS": "only tests name it" },
   "layers/session/app/utils/sessionTree.ts": { "countsText": "only tests name it", "GEOMETRY": "only tests name it", "messageId": "only tests name it", "pairCounts": "only tests name it", "pairItems": "only tests name it", "partiesOf": "only tests name it", "treeHues": "only tests name it", "waitText": "only tests name it" },
 };
 
@@ -92,7 +89,7 @@ export function deadExports(sources) {
 }
 
 export function consoleSources() {
-  const globs = ["app/**/*.{ts,vue}", "layers/*/app/**/*.{ts,vue}", "server/**/*.ts", "*.ts", "e2e/probe/**/console/**/*.{ts,vue}", "../../extensions/*/debussy_*/console/**/*.{ts,vue}"];
+  const globs = ["app/**/*.{ts,vue}", "layers/*/app/**/*.{ts,vue}", "server/**/*.ts", "*.ts", "i18n/*.ts", "e2e/probe/**/console/**/*.{ts,vue}", "../../extensions/*/debussy_*/console/**/*.{ts,vue}"];
   const files = globs.flatMap((g) => globSync(g, { cwd: ROOT, exclude: (name) => name === "node_modules" || name.startsWith(".") }));
   return Object.fromEntries(files.filter((f) => !TEST.test(f)).map((f) => [f, readFileSync(resolve(ROOT, f), "utf8")]));
 }

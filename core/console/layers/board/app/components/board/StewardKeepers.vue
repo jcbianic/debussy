@@ -2,7 +2,7 @@
 import type { BoardStewardState } from "../../utils/boardStewards";
 const { usd } = useFormat();
 
-defineProps<{ entry: BoardStewardState; chosen: string; target: string; now: number }>();
+defineProps<{ entry: BoardStewardState; chosen: string; target: string; }>();
 defineEmits<{ choose: [name: string] }>();
 const { t } = useI18n();
 const line = (m: BoardStewardState, k: BoardStewardState["keepers"][number]) => {

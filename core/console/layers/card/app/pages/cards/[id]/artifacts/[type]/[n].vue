@@ -53,7 +53,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
         <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('card.artifactPage.backToCard')" data-test="artifact-back" />
       </BaseFold>
       <BaseFold name="card-artifact-feedback" :title="t('card.feedback.title')" icon="i-lucide-message-square-text" :count="feedback.count.value" :tone="feedback.count.value ? 'active' : undefined">
-        <CardFeedback :groups="feedback.rows.value" :numbers="feedback.numbers.value" :focus="feedback.focus.value" :who="who" @discard="feedback.discard" @amend="feedback.amend" @focus="feedback.hover" @open="(g, item, i) => (g.type === shelf?.type && g.version === version?.n ? feedback.go(i) : navigateTo(cardFeedbackPath(data!.card, g, item)))">
+        <CardFeedback :groups="feedback.rows.value" :numbers="feedback.numbers.value" :focus="feedback.focus.value" @discard="feedback.discard" @amend="feedback.amend" @focus="feedback.hover" @open="(g, item, i) => (g.type === shelf?.type && g.version === version?.n ? feedback.go(i) : navigateTo(cardFeedbackPath(data!.card, g, item)))">
           <template #finish><CardFeedbackRegion :card="id" shape="block" /></template>
         </CardFeedback>
       </BaseFold>

@@ -19,7 +19,6 @@
     },
     "recruit": {
       "kept": "{name} tient un poste ({post}) : il se libère depuis la page Configurer.",
-      "awaits": "vous attend",
       "awaitsSuffix": " : vous attend",
       "cards": "{n} carte en cours | {n} cartes en cours",
       "reliefs": "{n} relève | {n} relèves",
@@ -812,11 +811,6 @@
       "edgeTypes": "Types de carte qui la prennent : {types}.",
       "edgeNoType": "Aucun type ne la prend.",
       "enter": "Pour entrer en {state}, {needs}."
-    },
-    "sources": {
-      "any": "depuis tout état",
-      "none": "depuis aucun état",
-      "from": "depuis {states}"
     },
     "file": {
       "same": "à jour : la définition active est celle du fichier",

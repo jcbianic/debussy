@@ -26,15 +26,15 @@ test("a box with none says so, and the miniature tells the level", async () => {
 });
 
 test("« ← DAG » and the miniature lead back, a chip leads to its box, the ready ones before and after are one click away", async () => {
-  const { find, emitted } = await mount(DagTrail, { boxes: BOXES, current: "d", before: "x", after: "y", labels: { x: "Avant", y: "Après" } });
+  const { find, emitted } = await mount(DagTrail, { boxes: BOXES, current: "d", before: "a", after: "e" });
   for (const sel of ["[data-test=card-dag-back]", "[data-test=card-dag-mini]"]) { (find(sel) as HTMLElement).click(); await tick(); }
   assert.equal(emitted.back!.length, 2);
   (find("[data-test=card-dag-needs] button") as HTMLElement).click();
   (find("[data-test=card-dag-previous]") as HTMLElement).click();
   (find("[data-test=card-dag-next]") as HTMLElement).click();
   await tick();
-  assert.deepEqual(emitted.open, [["a"], ["x"], ["y"]]);
-  assert.match(find("[data-test=card-dag-previous]")!.textContent!, /Avant/);
+  assert.deepEqual(emitted.open, [["a"], ["a"], ["e"]]);
+  assert.match(find("[data-test=card-dag-previous]")!.textContent!, /‹ A/);
 });
 
 test("for the narrow screen the trail adds the strip of marks and one line: the level, what the box comes after, what it unblocks", async () => {

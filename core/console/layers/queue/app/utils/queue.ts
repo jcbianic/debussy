@@ -2,29 +2,18 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
 import type { Tone } from "~/utils/tone";
 import { duration, hour, lasting, type Tongue } from "../../../../app/utils/format.ts";
-import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import { tk } from "../../../../app/utils/i18n.ts";
 
 export type QueueJob = Schemas["JobView"];
-export type QueueState = QueueJob["state"];
 export type QueueCeilings = Schemas["QueueCeilings"];
 export type SetQueueCeilings = Schemas["SetQueueCeilings"];
 export type QueueOutput = Schemas["OutputView"];
 
-const STATE_WORDS: Record<QueueState, MessageKey> = {
-  queued: tk("queue.state.queued"),
-  running: tk("queue.state.running"),
-  done: tk("queue.state.done"),
-  cancelled: tk("queue.state.cancelled"),
-  expired: tk("queue.state.expired"),
-};
-
-export const queueStateWords = (state: QueueState, { label }: Tongue): string => label(STATE_WORDS[state]);
 
 export const queueWorking = (jobs: readonly QueueJob[]): QueueJob[] => jobs.filter((j) => j.state === "running");
 export const queueWaiting = (jobs: readonly QueueJob[]): QueueJob[] => jobs.filter((j) => j.state === "queued").sort((a, b) => (a.place ?? 0) - (b.place ?? 0));
 /** the gateway gives them in the order they were asked */
 export const queueRecent = (jobs: readonly QueueJob[]): QueueJob[] => jobs.filter((j) => j.state !== "queued" && j.state !== "running").reverse();
-export const queueBusy = (jobs: readonly QueueJob[]): boolean => jobs.some((j) => j.state === "queued" || j.state === "running");
 
 export const queueWaited = (j: QueueJob, now: number, tongue: Tongue): string => duration(j.requested_at, j.started_at ?? j.ended_at, now, tongue);
 

@@ -6,7 +6,6 @@ import type { Language } from "./locale";
 
 export interface Tongue { language: Language; t: (key: MessageKey, params?: Record<string, unknown>) => string; label: (key: MessageKey, params?: Record<string, unknown>) => string }
 
-export const shortId = (id: string) => id.slice(0, 8);
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 /** The one primitive: an instant as its civil parts in a zone (24 h clock, `h23`), or null when it is unreadable. Formatters are cached

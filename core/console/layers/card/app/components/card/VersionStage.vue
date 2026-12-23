@@ -7,7 +7,7 @@ import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
-const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>>; view: CardTextView; sources?: Readonly<Record<number, CardSource>>; review?: CardReview; who?: Voice }>();
+const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; texts: Readonly<Record<number, string>>; view: CardTextView; sources?: Readonly<Record<number, CardSource>>; review?: CardReview; who?: Voice }>();
 const emit = defineEmits<{ "update:view": [view: CardTextView]; frame: [el: HTMLIFrameElement, mounted: boolean]; buffer: [item: CardFeedbackItem]; discardFeedback: [index: number] }>();
 const commentable = (d: CardArtifact) => cardLineCommentable(props.shelf.form) && !!props.sources?.[d.id];
 const viewOf = (d: CardArtifact) => cardViewShown(props.view, cardViews(cardArtifactIsMarkdown(d), !!props.sources?.[d.id]?.revision));

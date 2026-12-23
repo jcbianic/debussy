@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardShotPath, cardShotAt, cardCaptureOffer, cardClipNote } from "./cardCaptures.ts";
+import { cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardShotPath, cardShotAt, cardCaptureOffer, cardClipNote } from "./cardCaptures.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -9,7 +9,6 @@ test("a version's proofs are grouped by key in the plan's order, a config is rea
   const proofs = [p("a", "d=m,t=dark", true), p("b", "", false), p("a", "d=x,t=light", false)];
   const keys = cardCaptureKeys(proofs);
   assert.deepEqual(keys.map((k) => [k.key, k.proofs.length]), [["a", 2], ["b", 1]]);
-  assert.equal(cardProofsPaired(proofs), 1);
   assert.equal(cardConfigText("device=mobile,theme=dark", FR_TONGUE), "mobile · dark");
   assert.equal(cardConfigText("", FR_TONGUE), "sans axe");
 });

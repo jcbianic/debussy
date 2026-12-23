@@ -100,7 +100,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
           </BaseFold>
         </template>
         <template #feedback>
-          <CardFeedback :groups="feedback.rows.value" :numbers="feedback.numbers.value" :focus="feedback.focus.value" :who="reviewer" @discard="feedback.discard" @amend="feedback.amend" @focus="feedback.hover" @open="(g, item) => navigateTo(cardFeedbackPath(data!.card, g, item))">
+          <CardFeedback :groups="feedback.rows.value" :numbers="feedback.numbers.value" :focus="feedback.focus.value" @discard="feedback.discard" @amend="feedback.amend" @focus="feedback.hover" @open="(g, item) => navigateTo(cardFeedbackPath(data!.card, g, item))">
             <template #finish><CardFeedbackRegion :card="String(data.card.id)" shape="block" /></template>
           </CardFeedback>
         </template>

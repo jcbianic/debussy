@@ -96,8 +96,6 @@ export function cardConfigsShown<T>(proofs: readonly T[], current: T | undefined
   return { shown, rest: proofs.filter((p) => !shown.includes(p)) };
 }
 
-export const cardProofsPaired = (proofs: readonly CardProof[]) => proofs.filter((p) => p.before && p.after).length;
-
 export const cardShotPath = (card: number, s: { type: string; version: number; key: string; config: string }) =>
   `${cardTabPath({ id: card }, s.type)}#shot=${s.version}:${encodeURIComponent(s.key)}:${encodeURIComponent(s.config)}`;
 

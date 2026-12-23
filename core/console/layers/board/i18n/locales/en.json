@@ -19,7 +19,6 @@
     },
     "recruit": {
       "kept": "{name} holds a post ({post}): it is freed from the Configure page.",
-      "awaits": "waits for you",
       "awaitsSuffix": ": waits for you",
       "cards": "{n} card in progress | {n} cards in progress",
       "reliefs": "{n} relief | {n} reliefs",
@@ -812,11 +811,6 @@
       "edgeTypes": "Card types that take it: {types}.",
       "edgeNoType": "No type takes it.",
       "enter": "To enter {state}, {needs}."
-    },
-    "sources": {
-      "any": "from any state",
-      "none": "from no state",
-      "from": "from {states}"
     },
     "file": {
       "same": "up to date: the active definition is the file's",

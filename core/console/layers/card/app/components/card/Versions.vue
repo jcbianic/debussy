@@ -6,7 +6,7 @@ import type { CardTextView } from "../../utils/cardText";
 import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 
-const props = defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[]; review?: CardReview; who?: Voice; merging?: boolean; now?: number }>();
+const props = defineProps<{ shelf: CardShelf; card: number; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[]; review?: CardReview; who?: Voice; merging?: boolean; now?: number }>();
 const emit = defineEmits<{ merge: [artifact: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; show: [n: number]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number] }>();
 const current = computed(() => cardVersionShown(props.shown, props.shelf.versions));
 const latest = computed(() => props.shelf.versions.at(-1)?.n ?? 0);
@@ -41,7 +41,7 @@ const page = computed(() => cardArtifactHasPage(props.shelf) && !!version.value?
           </div>
         </template>
       </CardVersionRow>
-      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" :sources="sources" :view="chosen" :review="review" :who="who" @update:view="view = $event" @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" @discard-feedback="(i) => emit('discardFeedback', i)" >
+      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :texts="texts" :sources="sources" :view="chosen" :review="review" :who="who" @update:view="view = $event" @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" @discard-feedback="(i) => emit('discardFeedback', i)" >
         <template v-if="$slots.server" #server="slot"><slot name="server" v-bind="slot" /></template>
       </CardVersionStage>
     </template>

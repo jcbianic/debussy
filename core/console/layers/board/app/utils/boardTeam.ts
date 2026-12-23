@@ -92,9 +92,6 @@ export const boardFaceOf = (recruits: readonly BoardRecruit[], agent: string): {
   return r ? { id: r.agent, name: r.agent_name, has_face: r.has_face } : undefined;
 };
 
-export const boardRecruitState = (r: Pick<BoardRecruit, "agent_name" | "working" | "awaits" | "cards">, { t }: Tongue): string =>
-  [r.agent_name, r.working ? t("board.presence.working") : "", r.awaits ? t("board.recruit.awaits") : "", r.cards ? t("board.recruit.cards", { n: r.cards }) : ""].filter(Boolean).join(", ");
-
 export const boardRecruitFilterText = (r: Pick<BoardRecruit, "agent_name" | "cards">, { t }: Tongue): string =>
   t("board.recruit.filter", { n: r.cards, name: r.agent_name });
 

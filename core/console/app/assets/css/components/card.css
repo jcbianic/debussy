@@ -275,12 +275,6 @@
 }
 
 .card-versions { display: flex; flex-direction: column; gap: 10px; }
-.card-version { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
-.card-version:not([open]) { background: transparent; }
-.card-version[open] > * + * { margin-top: 10px; }
-.card-version__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; list-style: none; }
-.card-version__head::-webkit-details-marker { display: none; }
-.card-version__head b { color: var(--sk-ink); font-size: 13.5px; }
 .card-version__files { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .card-artifact__versions { flex: 1 1 320px; }
 .card-artifact__links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -617,9 +611,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
   .card-talk-ask button, .card-talk-field button, .card-talk-asks__badge { min-height: 44px; min-width: 44px; }
 }
 
-.card-sessions { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
-.card-sessions li { display: flex; align-items: center; gap: 8px; }
-.card-sessions small { color: var(--sk-ink2); font-size: 12px; }
 
 .rail-summary { display: flex; flex-direction: column; gap: 8px; }
 .rail-summary__title { display: flex; align-items: baseline; gap: 6px; margin: 0; font-size: 14px; }
@@ -654,9 +645,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-agent .pill { grid-area: status; }
 .rail-talk { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .rail-talk__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
-.rail-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
-.rail-list li { display: flex; align-items: center; gap: 8px; }
-.rail-list li small { margin-left: auto; color: var(--sk-ink2); }
 .rail-gates { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .rail-gates li { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .rail-gates__open, .rail-gates__hold { color: var(--sk-ink2); }
