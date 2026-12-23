@@ -80,12 +80,12 @@ test("a stream piped into the answer travels compressed whole: the answer says w
 });
 
 test("a browser that does not read holds the source back: nothing piles up in the console", async () => {
-  // Text of little redundancy (base64 of random bytes), so that what is compressed is about as big as what is read from the source.
-  let read = 0;
+  // Text of little redundancy (base64 of random bytes), so that what is compressed is about as big as what is read from the source; it ends once a last part is asked for, after the wait.
+  let read = 0, last = 512;
   const server = createServer((_, res) => {
     compressAnswer(res, "gzip");
     res.setHeader("content-type", "text/plain");
-    Readable.from((function* () { for (let i = 0; i < 512; i++) { read += 65536; yield randomBytes(49152).toString("base64"); } })()).pipe(res);
+    Readable.from((function* () { for (let i = 0; i < last; i++) { read += 65536; yield randomBytes(49152).toString("base64"); } })()).pipe(res);
   });
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
   try {
@@ -93,11 +93,12 @@ test("a browser that does not read holds the source back: nothing piles up in th
     answer.pause();
     for (let before = -1; read !== before;) { before = read; await new Promise((ok) => setTimeout(ok, 150)); }   // until the source waits
     assert.ok(read < 32 * 1024 * 1024, `the whole source read (${read} bytes) while the browser read nothing`);
+    last = read / 65536 + 16;
     const chunks: Buffer[] = [];
     answer.on("data", (c: Buffer) => chunks.push(c));
     answer.resume();
     await new Promise((ok) => answer.on("end", ok));
-    assert.equal(gunzipSync(Buffer.concat(chunks)).length, 32 * 1024 * 1024);
+    assert.equal(gunzipSync(Buffer.concat(chunks)).length, last * 65536);
   } finally {
     server.closeAllConnections();
     server.close();
