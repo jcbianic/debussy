@@ -235,7 +235,17 @@ test("a layer names of another layer only what its interface lists: a call, a re
 
 test("a type of another layer is no call: its name need not be in the interface (ADR 0104 D2: the types are not listed)", async () => {
   assert.deepEqual(await eslintRules("layers/card/app/utils/goodType.ts", "export const view = (): PairView | null => null;\nexport const items: ItemView[] = [];\n"), []);
+  assert.deepEqual(await eslintRules("layers/card/app/utils/goodType.ts", "export const pair: pairView[] = [];\n"), [], "not even when a value bears its name too");
   assert.ok((await eslintRules("layers/card/app/utils/badValue.ts", "export const view = pairView;\n")).includes("debussy/layer-calls"), "a value of the same file is still refused");
+});
+
+test("an export the text's reading misses is refused: neither `layer-calls` nor the dead exports' test would hold its name", async () => {
+  const missed = async (code, path) => (await eslintRules(path, `${code}\n`)).filter((r) => r === "debussy/plain-export").length;
+  for (const code of ["export const a = 1, b = 2;", "export const a = 1,\n  b = 2;", "export const a = {\n  c: 1,\n}, b = 2;", "export const a=1,b=2;", "export let a: number, b: number;", "export const { a } = f();", "export enum E { A }", "export const enum E { A }", "export var a = 1;",
+    "export abstract class A {}", "export namespace N { export const a = 1; }", "export\nconst a = 1;", "  export const a = 1;", "f(); export const a = 1;", "export{ a };\nconst a = 1;", "export * from \"./b\";", "export const é = 1;", "export default  function a() {}"])
+    for (const path of ["app/utils/bad.ts", "layers/card/app/composables/useBad.ts"]) assert.equal(await missed(code, path), 1, code);
+  assert.equal(await missed("export const a = (b = 1, c = 2) => [b, c];\nexport let d: Map<string, number>;\nexport async function* e() {}\nexport class F {}\nexport { g, h as i };\nconst g = 1, h = 2;\nexport function j(a: string): void;\nexport function j() {}\n"
+    + "export type T = 1;\nexport type * from \"./t\";\nexport interface U { a: 1 }\nexport declare const v: number;\nexport default function w() {}", "app/utils/good.ts"), 0);
 });
 
 test("a layer's interface is drawn by the others, whatever the name's prefix says", async () => {

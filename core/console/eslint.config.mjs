@@ -58,6 +58,13 @@ export default withNuxt(
     rules: { "debussy/layer-calls": ["error", { extension: true }] },
   },
   {
+    name: "debussy/plain-export",
+    files: ["app/**/*.ts", "layers/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    plugins: { debussy: plugin },
+    rules: { "debussy/plain-export": "error" },
+  },
+  {
     name: "debussy/session-link",
     files: ["app/**/*.{ts,vue}", "layers/**/*.{ts,vue}"],
     ignores: [SESSION_PATH_HOME, "layers/session/nuxt.config.ts", "**/*.test.ts"],

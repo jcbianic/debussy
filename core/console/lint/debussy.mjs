@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compileScript, parse } from "vue/compiler-sfc";
-import { declaredInterface, owners, shellInterface } from "./nuxt-maps.mjs";
+import { declaredInterface, exportsIn, owners, shellInterface } from "./nuxt-maps.mjs";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -164,6 +164,25 @@ const layerCalls = {
     const services = context.sourceCode.parserServices;
     if (!services?.defineTemplateBodyVisitor) return script;
     return services.defineTemplateBodyVisitor({ CallExpression: script.CallExpression, VElement: element, VExpressionContainer: expression }, script);
+  },
+};
+
+/* `layer-calls` and the dead exports' test read a file's exports in its text (`exportsIn`): the parser says here which ones that reading misses. */
+const plainExport = {
+  meta: { type: "problem", docs: { description: "an export is written in a form `exportsIn` reads" }, schema: [],
+    messages: { missed: "`exportsIn` (lint/nuxt-maps.mjs) reads no « {{name}} » in this export, so neither `layer-calls` nor the dead exports' test would hold it: write `export` at the start of a line, and one name a statement" } },
+  create(context) {
+    const read = exportsIn(context.sourceCode.text);
+    const check = (node, name) => { if (!read.has(name)) context.report({ node, messageId: "missed", data: { name } }); };
+    return {
+      ExportAllDeclaration(node) { if (node.exportKind !== "type") check(node, "*"); },
+      ExportDefaultDeclaration(node) { if (node.declaration.id) check(node, node.declaration.id.name); },
+      ExportNamedDeclaration(node) {
+        if (node.exportKind === "type") return;
+        for (const { exportKind, exported } of node.specifiers) if (exportKind !== "type") check(node, exported.name ?? exported.value);
+        for (const v of node.declaration ? context.sourceCode.getDeclaredVariables(node.declaration) : []) if (v.scope.type === "module") check(node, v.name);
+      },
+    };
   },
 };
 
@@ -388,4 +407,4 @@ const uNamedWhole = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole } };
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "plain-export": plainExport, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole } };

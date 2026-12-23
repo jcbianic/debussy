@@ -18,7 +18,8 @@ export const textWidth = (chars: number, glyph: number) => chars * glyph;
 
 export const trayColumn = (compact: boolean) => (compact ? { x: -285, w: 210 } : { x: -505, w: 240 });
 
-export const RM = 16, GAP = 3;
+export const RM = 16;
+const GAP = 3;
 const rad = (d: number) => (d * Math.PI) / 180, deg = (r: number) => (r * 180) / Math.PI;
 
 export interface Box { x: number; y: number; w: number; h: number }
