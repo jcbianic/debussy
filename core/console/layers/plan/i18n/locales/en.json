@@ -220,7 +220,8 @@
       "quiet": "quiet",
       "collapsed": "Close the conversation to see the team again.",
       "source": "Declared in {file}",
-      "emptyTitle": "The plan has no team yet",
+      "emptyTitle": "No team of the plan",
+      "emptyHow": "how to declare one",
       "emptyBody": "A recruit reads the plan and sorts it with you; arming stays your act. The team is declared in the instance, like a board's:",
       "emptyPr": "It goes through the instance's PR. An agent must exist first: Agents page."
     },

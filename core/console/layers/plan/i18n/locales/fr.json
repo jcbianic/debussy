@@ -220,7 +220,8 @@
       "quiet": "silencieux",
       "collapsed": "Fermez la conversation pour revoir l'équipe.",
       "source": "Déclarée dans {file}",
-      "emptyTitle": "Le plan n'a pas encore d'équipe",
+      "emptyTitle": "Pas d'équipe du plan",
+      "emptyHow": "comment en déclarer une",
       "emptyBody": "Une recrue lit le plan et le trie avec vous ; armer reste votre geste. L'équipe se déclare dans l'instance, comme celle d'un board :",
       "emptyPr": "Elle passe par la PR de l'instance. Un agent doit d'abord exister : page Agents."
     },

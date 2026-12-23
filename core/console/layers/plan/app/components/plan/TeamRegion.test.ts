@@ -43,11 +43,26 @@ test("346:C2 with a conversation open, the team shrinks to faces, the one spoken
   assert.deepEqual(emitted["update:recruit"], [["ravel"]]);
 });
 
-test("346:C1 a plan with no team names the file that declares it, and the line to write", async () => {
+test("346:C1 a plan with no team is a closed section counting 0; unfolded it is one line, which gives the file and the line to write when asked", async () => {
   gateway.on("GET /api/plan/recruits", []);
   const { find } = await region();
-  assert.match(find("[data-test=plan-team-empty]")!.textContent ?? "", /plans\/plan\.toml/);
-  assert.match(find("[data-test=plan-team-empty] pre")!.textContent ?? "", /recruits = \[/);
+  const fold = find("section.fold")!;
+  const click = async (selector: string) => { (find(selector) as HTMLElement).click(); await settle(); };
+  assert.equal(fold.hasAttribute("data-open"), false);
+  assert.equal(find(".fold__head .num")!.textContent, "0");
+  assert.equal(find("pre"), null);
+  await click(".fold__head");
+  assert.equal(fold.hasAttribute("data-open"), true);
+  assert.equal(find("[data-test=plan-team-empty]")!.textContent?.trim(), "Pas d'équipe du plan · comment en déclarer une");
+  await click("[data-test=plan-team-empty] button");
+  assert.match(find("[data-test=plan-team-empty] pre")!.textContent ?? "", /plans\/plan\.toml\s+recruits = \[/);
+});
+
+test("a plan with a team opens its section, which says how many they are", async () => {
+  gateway.on("GET /api/plan/recruits", [recruit("satie", "Satie"), recruit("ravel", "Ravel")]);
+  const { find } = await region();
+  assert.equal(find("section.fold")!.hasAttribute("data-open"), true);
+  assert.equal(find(".fold__head .num")!.textContent, "2");
 });
 
 test("393:C1 a recruit with a title shows it after its name, one without shows none", async () => {
