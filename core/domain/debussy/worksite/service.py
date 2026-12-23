@@ -184,8 +184,8 @@ class Worksites:
 
     def home(self, key: str) -> str:
         """The owner's folder, `<root>/<key>`, resolved (a path git says is resolved too) and **not made**: where its worktrees are when
-        they are kept in it. Empty with no root, or for a key at an atelier (its folder is not on this host)."""
-        return "" if self._root is None or self._where(key) else str((self._root / key).resolve())
+        they are kept in it. Empty with no root. It does not ask where the key works: the caller's to know."""
+        return "" if self._root is None else str((self._root / key).resolve())
 
     def clone(self, root: Path, drawn: Callable[[Topology], Collection[str]] = lambda _: (), keep: Sequence[Ref] = ()) -> Topology:
         """The shape of the clone at `root` (its trunk and its branches), read by the module Git with no fetch and no lock; the worktrees of

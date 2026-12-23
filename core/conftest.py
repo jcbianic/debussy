@@ -900,7 +900,7 @@ class World:
     def with_servers(self, root: Path) -> Worksites:
         """The cards given a worksite at `root` where servers are launched, in a PATH-only environment, a short grace: its calls watched
         like every adapter (never with the ledger's lock held). The servers still running are stopped when the World closes."""
-        sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, merges=self._merges)
+        sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, merges=self._merges, where=self.cards._runner_at)
         for verb in ("open", "serve", "server", "stop", "servers", "sweep", "releases"):
             setattr(sites, verb, outside(self.ledger, f"a worksite's {verb}", getattr(sites, verb)))
         self.cards._worksite = self.cards.servers._worksite = self.cards.reads._worksite = self.cards.merges._worksite = (
