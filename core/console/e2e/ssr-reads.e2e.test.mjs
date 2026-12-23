@@ -176,6 +176,7 @@ test("596:N2 the sidebar's counts come within 2 s, as the gateway says", { timeo
   await context.addCookies([{ name, value: value.join("="), url: instance.url }]);
   const page = await context.newPage();
   await page.goto(`${instance.url}/cards/${first}`);
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);   // before, the button is only what the server drew: the click would be lost
   await page.getByRole("button", { name: "Déplier la barre" }).click();   // folded, the rail draws no hint
   const hint = page.locator(`[data-test=nav-board-${BOARD}-hint]`);
   await hint.waitFor({ timeout: 2000 }).catch(async (e) => { throw new Error(`${e.message}\n${await page.locator("nav, aside").first().innerHTML()}`); });
