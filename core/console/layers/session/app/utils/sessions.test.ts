@@ -90,7 +90,7 @@ test("the list is « filtered » only when a search, a status or the archived re
 });
 
 const v = (name: string, o: Partial<SessionView> = {}): SessionView => ({
-  id: `id-${name}`, name, label: name, status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, owner: "director", owner_name: "director", requester: "director", requester_name: "director", role: "", thread: "",
+  id: `id-${name}`, name, label: name, agent_name: "", for_name: "", place: "", place_name: "", status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, owner: "director", owner_name: "director", requester: "director", requester_name: "director", role: "", thread: "",
   cwd: "", cut_at: "", model: "", effort: "", harness: "claude", runner: "", cost_usd: 0, runs: 1, pending: 0, awaits: false, pending_since: "", sub_sessions: 0, tree_active: 0, tree_pending: 0, tree_cost_usd: 0, archived: false, title: "", archived_reason: "", context: null, failure: "", heard: "", said: "", held: "", held_at: "", held_why: "", archived_at: null, ...o,
 });
 

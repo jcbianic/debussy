@@ -16,7 +16,7 @@ test("no runs going, and the first read not done, are no badge: only a run going
   assert.deepEqual(gateway.to("GET /api/sessions")[0]!.query, { limit: 1 });
   running = 2;
   await tick(10_000);
-  assert.equal(result.value?.count, 2, "2 runs: a badge of 2");
+  assert.deepEqual(result.value, { count: 2, title: "2 sessions en cours" }, "2 runs: a badge of 2");
   running = 0;
   await tick(10_000);
   assert.equal(result.value, undefined, "back to 0: the badge goes");

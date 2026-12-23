@@ -19,10 +19,11 @@ const emit = defineEmits<{ pick: [id: number | string] }>();
 const bottom = computed(() => props.min ?? 0);
 const top = computed(() => props.max ?? 100);
 const gridlines = computed(() => props.grid ?? [0, 25, 50, 75, 100]);
-const { dayTime, decimal } = useFormat();
+const { dayTime } = useFormat();
+const tongue = useTongue();
 // three labels, the bottom, the middle and the top; with no scale given the chart is of shares, and its top says so
 const share = computed(() => props.min === undefined && props.max === undefined);
-const ticks = computed(() => [top.value, (top.value + bottom.value) / 2, bottom.value].map((v, i) => (props.tick ? props.tick(v) : `${decimal(v)}${share.value && i < 2 ? " %" : ""}`)));
+const ticks = computed(() => [top.value, (top.value + bottom.value) / 2, bottom.value].map((v, i) => (props.tick ? props.tick(v) : `${decimal(v, tongue.value)}${share.value && i < 2 ? " %" : ""}`)));
 const chosen = ref("");
 const alone = computed(() => (props.series.some((s) => s.key === chosen.value) ? chosen.value : ""));
 const isolate = (key: string) => { chosen.value = alone.value === key ? "" : key; };

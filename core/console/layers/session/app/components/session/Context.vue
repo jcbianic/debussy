@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ContextView } from "../../utils/sessions";
 
-const { whole } = useFormat();
+const tongue = useTongue();
 defineProps<{ context: ContextView }>();
 </script>
 
@@ -11,8 +11,8 @@ defineProps<{ context: ContextView }>();
       :value="context.share ?? 0"
       :tone="contextTone(context.level)"
       :label="context.share === null ? '—' : `${Math.round(context.share * 100)} %`"
-      :caption="context.share === null ? `${$t('session.context.used', { used: whole(context.used) })} · ${$t('session.context.unknown')}` : $t('session.context.tokens', { used: whole(context.used), window: whole(context.window) })"
+      :caption="context.share === null ? `${$t('session.context.used', { used: whole(context.used, tongue) })} · ${$t('session.context.unknown')}` : $t('session.context.tokens', { used: whole(context.used, tongue), window: whole(context.window, tongue) })"
     />
-    <p v-if="context.share !== null" class="sess-context__left num">{{ $t('session.context.left') }} <b>{{ whole(Math.max(0, context.window - context.used)) }}</b></p>
+    <p v-if="context.share !== null" class="sess-context__left num">{{ $t('session.context.left') }} <b>{{ whole(Math.max(0, context.window - context.used), tongue) }}</b></p>
   </div>
 </template>
