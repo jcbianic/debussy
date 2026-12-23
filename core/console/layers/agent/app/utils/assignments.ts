@@ -60,18 +60,27 @@ export const listChange = (before: string[] | null | undefined, after: string[] 
 /** What goes into the URL: nothing for its assignments, so that an agent has a plain address. */
 export const agentTabQuery = (tab: AgentTab): Record<string, string> => (tab === "assignments" ? {} : { view: tab });
 
-export const agentTabs = (
-  assignments: number, versions: number, delegations = 0, skills = 0, documents = 0, connectors: { count: string; problems: number } = { count: "0", problems: 0 }, { t }: Tongue,
-): { id: AgentTab; label: string; hint: string; alert?: string }[] => [
-  { id: "assignments", label: t("agent.tab.assignments", { n: assignments }), hint: t("agent.tabHint.assignments") },
-  { id: "delegations", label: t("agent.tab.delegations", { n: delegations }), hint: t("agent.tabHint.delegations") },
-  { id: "versions", label: t("agent.tab.versions", { n: versions }), hint: t("agent.tabHint.versions") },
-  { id: "skills", label: t("agent.tab.skills", { n: skills }), hint: t("agent.tabHint.skills") },
-  { id: "connectors", label: t("agent.tab.connectors", { n: connectors.count }), hint: t("agent.tabHint.connectors"), ...(connectors.problems ? { alert: t("agent.tab.toSettle", { n: connectors.problems }) } : {}) },
-  { id: "documents", label: t("agent.tab.documents", { n: documents }), hint: t("agent.tabHint.documents") },
+export type AgentTabEntry = { id: AgentTab; label: string; hint: string; alert?: string; more?: boolean };
+export type AgentTabCounts = { missions: number; given: number; versions: number; skills: number; missing: number; documents: number; connectors: { count: string; problems: number } };
+
+/** The views of an agent's page, `more` for those kept under « Plus ». The delegations are there only for an agent that gave some, or while they are open: those
+ * it received are among its missions. The skills are those its sessions have, the ones the instance does not hold said apart. */
+export const agentTabs = (n: AgentTabCounts, tab: AgentTab, { t }: Tongue): AgentTabEntry[] => [
+  { id: "assignments", label: t("agent.tab.assignments", { n: n.missions }), hint: t("agent.tabHint.assignments") },
+  ...(n.given || tab === "delegations" ? [{ id: "delegations" as const, label: t("agent.tab.delegations", { n: n.given }), hint: t("agent.tabHint.delegations") }] : []),
   { id: "costs", label: t("agent.tab.costs"), hint: t("agent.tabHint.costs") },
   { id: "instructions", label: t("agent.tab.instructions"), hint: t("agent.tabHint.instructions") },
+  { id: "versions", label: t("agent.tab.versions", { n: n.versions }), hint: t("agent.tabHint.versions"), more: true },
+  { id: "skills", label: n.missing ? t("agent.tab.skillsMissing", { held: n.skills - n.missing, n: n.missing }) : t("agent.tab.skills", { n: n.skills }), hint: t("agent.tabHint.skills"), more: true },
+  { id: "connectors", label: t("agent.tab.connectors", { n: n.connectors.count }), hint: t("agent.tabHint.connectors"), more: true, ...(n.connectors.problems ? { alert: t("agent.tab.toSettle", { n: n.connectors.problems }) } : {}) },
+  { id: "documents", label: t("agent.tab.documents", { n: n.documents }), hint: t("agent.tabHint.documents"), more: true },
 ];
+
+/** The page of the agent that keeps the instance (the one that writes its connectors): empty when no agent holds that post. */
+export const instanceStewardPath = (listing: Pick<AgentListing, "places"> | null | undefined): string => {
+  const holds = listing?.places.flatMap((p) => p.agents).find((a) => a.posts.some((p) => p.function === "instance-steward"));
+  return holds ? agentPath(holds.agent) : "";
+};
 
 export const AGENT_COMMANDS: PageCommands = { page: tk("agent.one"), list: [
   { id: "agent.assignments", label: tk("agent.commands.assignments"), icon: "i-lucide-briefcase", keys: ["a"] },

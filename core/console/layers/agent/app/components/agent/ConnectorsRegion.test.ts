@@ -15,7 +15,7 @@ const NO_KEY = {
 };
 const props = { agent: "r", now: Date.parse("2026-11-26T10:14:00Z") };
 const serve = (connectors: unknown) => {
-  gateway.on("GET /api/agents/r", () => ({ agent: { id: "r", name: "Ravel" }, versions: [{ number: 14, declared: true }], connectors }));
+  gateway.on("GET /api/agents/r", () => ({ agent: { id: "r", name: "Ravel", shown: "Ravel" }, versions: [{ number: 14, declared: true }], connectors }));
   gateway.on("GET /api/connectors", () => ({ entries: [entry("github"), entry("linear")], seen: [], to_fix: 0, unreadable: "", tally: [], using: 0, absent: 0 }));
   gateway.on("PATCH /api/agents/r", () => ({ agent: "r" }));
   gateway.on("GET /api/agents/r/strict", () => NO_KEY.strict);

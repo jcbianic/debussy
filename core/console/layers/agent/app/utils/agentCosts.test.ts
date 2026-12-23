@@ -16,12 +16,13 @@ const costs = (over: Partial<Record<string, unknown>> = {}) => ({
   ...over,
 }) as unknown as AgentCosts;
 
-test("the three figures are the total with its sessions, the median per session and the share of the delegations", () => {
+test("the three figures are the total with its delegated part and its window, the median with its sessions and the share of the delegations", () => {
   const [total, median, share] = agentCostFigures(costs(), fr);
-  assert.deepEqual([total!.value, total!.label], ["10,00\u00a0$US", "3 sessions"]);
-  assert.deepEqual([median!.value, median!.label], ["1,50\u00a0$US", "médiane par session"]);
+  assert.deepEqual([total!.value, total!.label], ["10,00\u00a0$US", "dont 4,00\u00a0$US délégués · 7 j"]);
+  assert.deepEqual([median!.value, median!.label], ["1,50\u00a0$US", "médiane par session · 3 sessions"]);
   assert.deepEqual([share!.value, share!.label], ["40 %", "en délégations"]);
-  assert.deepEqual(agentCostFigures(costs(), en).map((f) => f.label), ["3 sessions", "median per session", "in delegations"]);
+  assert.deepEqual(agentCostFigures(costs(), en).map((f) => f.label), ["of which $4.00 delegated · 7 d", "median per session · 3 sessions", "in delegations"]);
+  assert.equal(agentCostFigures(costs({ since: "" }), fr)[0]!.label, "dont 4,00\u00a0$US délégués · tout l'historique");
 });
 
 test("a cost that is all delegated reads 100 %, and none at all reads 0 %, never NaN", () => {

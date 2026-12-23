@@ -31,7 +31,7 @@ const nothing = computed(() => filtering.value && !sections.value.some((g) => g.
   <div class="agent-skills" data-test="agent-skills">
     <BaseNotice v-if="error && !open" tone="bad" icon="i-lucide-circle-alert" data-test="agent-skills-error">{{ error }}</BaseNotice>
     <BaseNotice tone="info" icon="i-lucide-info">
-      {{ t("agent.skills.info") }}
+      {{ t("agent.skills.info") }} <BaseDraftLink />
       <i18n-t keypath="agent.skills.manage" tag="span"><template #link><NuxtLink to="/library" class="agent-skill-name" data-test="agent-skills-page">{{ t("agent.libraryPage.title") }}</NuxtLink></template></i18n-t>
     </BaseNotice>
     <div v-if="tiles.length" class="skills-toolbar">

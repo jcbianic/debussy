@@ -18,10 +18,10 @@ const assignment = (o: Partial<AssignmentView>): AssignmentView =>
   }) as AssignmentView;
 const owners: Owners = { ticket: (ref, name) => ({ icon: "i-lucide-ticket", label: `#${ref} ${name}`, to: `/tickets/${ref}` }) };
 
-test("the columns are Mission, Agent, Pour, Session and Coût, the Session's header explaining itself", async () => {
+test("the columns are Mission, Agent, Pour, Coût and Session, the Session's header explaining itself", async () => {
   const { findAll } = await mount(Table, { assignments: [assignment({})] });
-  assert.deepEqual(findAll("th").map((th) => th.textContent), ["Mission", "Agent", "Pour", "Session", "Coût"]);
-  assert.match(findAll("th")[3]!.getAttribute("title")!, /session Claude Code[\s\S]*seuil[\s\S]*neuve/);
+  assert.deepEqual(findAll("th").map((th) => th.textContent), ["Mission", "Agent", "Pour", "Coût", "Session"]);
+  assert.match(findAll("th")[4]!.getAttribute("title")!, /session Claude Code[\s\S]*seuil[\s\S]*neuve/);
 });
 
 test("a mission reads by its title, else by its name, with its name, its age and, when it is, « archivée » under it", async () => {
@@ -64,17 +64,18 @@ test("the session is its status and a link to it; none yet says so, and a missio
   const { findAll } = await mount(Table, { assignments });
   const [live, none, due] = findAll("[data-test=assignment-row]");
   assert.equal(live!.querySelector("a[href='/observability/sessions/id-0001']")!.textContent, "lead-7");
-  assert.equal(live!.querySelector(".pill")!.getAttribute("data-tone"), "active");
+  assert.equal(live!.querySelector("td:first-child .pill")!.getAttribute("data-tone"), "active", "the status is on the mission's own line");
+  assert.equal(live!.querySelectorAll(".pill").length, 1);
   assert.match(live!.textContent!, /0,50\u00a0\$US/);
   assert.doesNotMatch(live!.textContent!, /nouvelle session/);
-  assert.match(none!.textContent!, /aucune encore[\s\S]*0,00\u00a0\$US/);
+  assert.match(none!.textContent!, /0,00\u00a0\$US[\s\S]*aucune encore/);
   assert.match(due!.textContent!, /nouvelle session au prochain tour/);
 });
 
 test("on an agent's page the second column is the version it was born of, and the agent is not repeated", async () => {
   const assignments = [{ ...assignment({}), version: 2 }];
   const { findAll, find } = await mount(Table, { assignments, version: true });
-  assert.deepEqual(findAll("th").map((th) => th.textContent), ["Mission", "Version", "Pour", "Session", "Coût"]);
+  assert.deepEqual(findAll("th").map((th) => th.textContent), ["Mission", "Version", "Pour", "Coût", "Session"]);
   assert.match(find("[data-test=assignment-row]")!.textContent!, /v2/);
   assert.equal(find("[data-test=assignment-agent]"), null);
 });

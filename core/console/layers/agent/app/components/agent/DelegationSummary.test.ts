@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { mount } from "../../../../../test/mount.ts";
 import type { AgentDelegations } from "../../utils/agentDelegations.ts";
 import DelegationSummary from "./DelegationSummary.vue";
@@ -14,7 +15,7 @@ const many = summary(Array.from({ length: 12 }, (_, i) => ({ agent: `a${i}`, age
 
 test("the head says the delegations given, received and the number of agents", async () => {
   const { find } = await mount(DelegationSummary, { summary: some });
-  assert.match(find("[data-test=summary-tally]")!.textContent!.replace(/\s+/g, " "), /↗ 25.↙ 5.3 agents/);
+  assert.match(find("[data-test=summary-tally]")!.textContent!.replace(/\s+/g, " "), /↗ Confiées 25.↙ Reçues 5.3 agents/);
 });
 
 test("393:C6 a partner shows its title beside its name, and none when it has none (393:C8)", async () => {
@@ -33,7 +34,7 @@ test("a partner is one line with its two bars; a way with none cannot be picked"
   assert.equal(farrenc.querySelectorAll("button").length, 3);
   assert.equal((lines[1]!.querySelector("[data-test=bar-received]") as HTMLButtonElement).disabled, true);
   assert.equal((lines[2]!.querySelector("[data-test=bar-given]") as HTMLButtonElement).disabled, true);
-  assert.match(farrenc.querySelector("[data-test=bar-given]")!.getAttribute("aria-label")!, /14 délégations données à Farrenc/);
+  assert.match(farrenc.querySelector("[data-test=bar-given]")!.getAttribute("aria-label")!, /14 délégations confiées à Farrenc/);
 });
 
 test("a click on the line picks the partner, on a bar the partner and its way; the picked one is pressed", async () => {
@@ -73,4 +74,18 @@ test("510:C4 a partner that has a face shows it, another shows its initial", asy
   assert.equal(farrenc!.querySelector("img")!.getAttribute("src"), "/api/agents/f1/face");
   assert.equal(chopin!.querySelector("img"), null);
   assert.equal(chopin!.querySelector(".persona__initial")!.textContent, "C");
+});
+
+test("the head agrees its number of agents, in French and in English, and calls « confiées » what the agent gave", async () => {
+  const one = summary([{ agent: "f1", agent_name: "Farrenc", title: "", description: "", has_face: false, given: 0, received: 59 }], 0, 59);
+  const head = async () => { const { find } = await mount(DelegationSummary, { summary: one }); const h = find("[data-test=summary-tally]")!; return [h.textContent!.replace(/\s+/g, " ").trim(), h.getAttribute("aria-label"), find(".agent-dcols")!.textContent!]; };
+  const [said, label, cols] = await head();
+  assert.match(said!, /Confiées 0.*Reçues 59.*[^\d]1 agent$/);
+  assert.equal(label, "0 confiées, 59 reçues, 1 agent");
+  assert.match(cols!, /↗ confiées/);
+  await inLanguage("en", async () => {
+    const [en, enLabel] = await head();
+    assert.match(en!, /Given 0.*Received 59.*[^\d]1 agent$/);
+    assert.equal(enLabel, "0 given, 59 received, 1 agent");
+  });
 });

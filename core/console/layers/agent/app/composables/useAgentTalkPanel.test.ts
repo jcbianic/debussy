@@ -5,7 +5,7 @@ import { useAgentTalkPanel } from "./useAgentTalkPanel.ts";
 
 startEach(import.meta.url);
 
-const detail = (id: string, name = "") => ({ agent: { id, name }, conversations: [], conversation: null });
+const detail = (id: string, name = "") => ({ agent: { id, name, shown: name || `Agent sans nom` }, conversations: [], conversation: null });
 
 test("showing an agent opens its panel on it: its detail is read once, and its title says who is spoken to", async () => {
   gateway.on("GET /api/agents/ravel", detail("ravel", "Maurice Ravel"));
@@ -29,7 +29,7 @@ test("choosing another agent shows it, not the previous one", async () => {
   result.show("satie");
   assert.equal(result.detail.value, null);
   await tick(0);
-  assert.equal(result.title.value, "Conversation avec satie");
+  assert.equal(result.title.value, "Conversation avec Agent sans nom");
   await unmount();
 });
 

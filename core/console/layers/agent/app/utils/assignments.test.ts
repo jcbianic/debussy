@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import {
   agentPlace,
   AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, organisationPath, agentTab, agentTabQuery, agentVersion, lineDiff, listChange, agentTabs, costWindow, costWindowQuery,
-  emptyLearning, toCostsQuery, toLearningRequest,
+  emptyLearning, instanceStewardPath, toCostsQuery, toLearningRequest, type AgentTab,
 } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
+
+const COUNTS = { missions: 0, versions: 0, given: 0, skills: 0, missing: 0, documents: 0, connectors: { count: "4", problems: 0 } };
 
 test("an agent's page is at its id, escaped", () => {
   assert.equal(agentPath("lead"), "/agents/lead");
@@ -34,9 +36,29 @@ test("its view is in the URL: its assignments by default, its instructions or it
   assert.equal(agentTab({ view: "autre" }), "assignments");
   assert.deepEqual(agentTabQuery("assignments"), {});
   assert.deepEqual(agentTabQuery("versions"), { view: "versions" });
-  assert.deepEqual(agentTabs(3, 2, 5, 6, 7, { count: "4", problems: 0 }, FR_TONGUE).map((t) => [t.id, t.label]), [
-    ["assignments", "Missions · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["skills", "Skills · 6"], ["connectors", "Connecteurs · 4"], ["documents", "Documents · 7"], ["costs", "Coûts"], ["instructions", "Instructions"],
-  ]);
+  const said = agentTabs({ ...COUNTS, missions: 3, versions: 2, given: 5, skills: 6, documents: 7 }, "assignments", FR_TONGUE);
+  assert.deepEqual(said.filter((t) => !t.more).map((t) => [t.id, t.label]), [["assignments", "Missions · 3"], ["delegations", "Délégations · 5"], ["costs", "Coûts"], ["instructions", "Instructions"]]);
+  assert.deepEqual(said.filter((t) => t.more).map((t) => [t.id, t.label]), [["versions", "Versions · 2"], ["skills", "Skills · 6"], ["connectors", "Connecteurs · 4"], ["documents", "Documents · 7"]]);
+});
+
+test("an agent that gave no delegation has no tab for them, unless it is the one open", () => {
+  const ids = (tab: AgentTab) => agentTabs(COUNTS, tab, FR_TONGUE).map((t) => t.id);
+  assert.equal(ids("assignments").includes("delegations"), false);
+  assert.equal(ids("delegations").includes("delegations"), true);
+});
+
+test("the skills the instance does not hold are said apart from those the agent has", () => {
+  const skills = (n: number, missing: number) => agentTabs({ ...COUNTS, skills: n, missing }, "skills", FR_TONGUE).find((t) => t.id === "skills")!.label;
+  assert.equal(skills(3, 3), "Skills · 0 · 3 absents");
+  assert.equal(skills(3, 1), "Skills · 2 · 1 absent");
+  assert.equal(skills(3, 0), "Skills · 3");
+});
+
+test("the page of the agent that keeps the instance is its post's holder's, none when nobody holds it", () => {
+  const places = (fn: string) => ({ places: [{ scope: "instance", name: "", agents: [{ agent: "k7m2qx", posts: [{ post: "", function: fn }], recruit: false }] }] });
+  assert.equal(instanceStewardPath(places("instance-steward")), "/agents/k7m2qx");
+  assert.equal(instanceStewardPath(places("handler")), "");
+  assert.equal(instanceStewardPath(null), "");
 });
 
 test("a command per view, each showing it, and one that opens « Apprendre de ses missions »", () => {
@@ -88,7 +110,7 @@ test("a conversation's place is « instance » for the Director's own, the name 
 });
 
 test("the Connecteurs tab warns, for sight and for screen readers, only when something is to settle", () => {
-  const tab = (problems: number) => agentTabs(0, 0, 0, 0, 0, { count: "compte", problems }, FR_TONGUE).find((t) => t.id === "connectors")!;
+  const tab = (problems: number) => agentTabs({ ...COUNTS, connectors: { count: "compte", problems } }, "assignments", FR_TONGUE).find((t) => t.id === "connectors")!;
   assert.equal(tab(0).alert, undefined);
   assert.equal(tab(2).alert, "2 à régler");
   assert.equal(tab(0).label, "Connecteurs · compte");

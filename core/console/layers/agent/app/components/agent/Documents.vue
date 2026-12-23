@@ -18,7 +18,7 @@ const { zone } = useFormat();
 <template>
   <div class="agent-documents" data-test="agent-documents">
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-circle-alert" data-test="agent-documents-error">{{ error }}</BaseNotice>
-    <BaseEmpty v-if="!list.owns.length" data-test="agent-documents-none"><i18n-t keypath="agent.documents.none" tag="span"><template #owns><code>{{ OWNS }}</code></template></i18n-t></BaseEmpty>
+    <BaseEmpty v-if="!list.owns.length" data-test="agent-documents-none">{{ $t("agent.documents.none") }} <code class="agent-title">{{ OWNS }}</code></BaseEmpty>
     <div v-else class="agent-documents__layout">
       <nav class="agent-documents__list" :aria-label="$t('agent.documents.label')">
         <section v-for="g in groups" :key="g.owned.path" data-test="agent-documents-group">

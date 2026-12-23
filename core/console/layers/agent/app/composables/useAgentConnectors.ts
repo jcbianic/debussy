@@ -8,7 +8,7 @@ export function useAgentConnectors(agent: MaybeRefOrGetter<string>) {
   const page = useAgent(id);
   const catalogue = useRead<ConnectorCatalogue>(LIBRARY_KEYS.connectors, () => api.connectors(), { lazy: true, server: false });
   const connectors = computed(() => page.data.value?.connectors ?? null);
-  const name = computed(() => page.data.value?.agent.name || id.value);
+  const name = computed(() => page.data.value?.agent.shown ?? "");
   const act = useAgentConnect(id, name, connectors, () => Promise.all([page.refresh(), catalogue.refresh()]));
   const candidates = computed(() => (catalogue.data.value && connectors.value ? attachable(catalogue.data.value, connectors.value.attachable) : []));
   const version = computed(() => page.data.value?.versions.find((v) => v.declared)?.number);

@@ -21,10 +21,10 @@ const width = (n: number) => ({ "--sk-fill": (n / view.value.max).toFixed(3) });
   </section>
   <section v-else class="agent-dsum" :data-picked="partner ? '' : undefined" :aria-label="$t('agent.delegations.summary.label')" data-test="delegations-summary">
     <div class="agent-dsum__head">
-      <h3 class="agent-dsum__tally" :aria-label="$t('agent.delegations.summary.tally', { given: summary.given, received: summary.received, agents: summary.partners.length })" data-test="summary-tally">
-        <span><span class="agent-arr agent-arr--given">↗</span> <b>{{ summary.given }}</b></span><span class="agent-dsum__sep">·</span>
-        <span><span class="agent-arr agent-arr--received">↙</span> <b>{{ summary.received }}</b></span><span class="agent-dsum__sep">·</span>
-        <span class="agent-dsum__k"><b>{{ summary.partners.length }}</b> {{ $t('agent.delegations.summary.agents') }}</span>
+      <h3 class="agent-dsum__tally" :aria-label="$t('agent.delegations.summary.tally', { given: summary.given, received: summary.received, agents: $t('agent.delegations.summary.agents', { n: summary.partners.length }) })" data-test="summary-tally">
+        <span><span class="agent-arr agent-arr--given" aria-hidden="true">↗</span> {{ $t('agent.delegations.summary.givenTally') }} <b>{{ summary.given }}</b></span><span class="agent-dsum__sep">·</span>
+        <span><span class="agent-arr agent-arr--received" aria-hidden="true">↙</span> {{ $t('agent.delegations.summary.receivedTally') }} <b>{{ summary.received }}</b></span><span class="agent-dsum__sep">·</span>
+        <span class="agent-dsum__k">{{ $t('agent.delegations.summary.agents', { n: summary.partners.length }) }}</span>
       </h3>
       <span class="agent-dsum__when" :title="$t('agent.delegations.summary.allHint')">{{ $t('agent.delegations.summary.all') }}</span>
     </div>

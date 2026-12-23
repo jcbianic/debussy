@@ -28,11 +28,13 @@
       "costs": "Coûts",
       "instructions": "Instructions",
       "connectors": "Connecteurs · {n}",
-      "toSettle": "{n} à régler"
+      "toSettle": "{n} à régler",
+      "more": "Plus",
+      "skillsMissing": "Skills · {held} · {n} absent | Skills · {held} · {n} absents"
     },
     "tabHint": {
       "assignments": "chacune avec la version de l'agent dont elle est née",
-      "delegations": "celles que ses missions ont données, celles qu'il a reçues",
+      "delegations": "celles que ses missions ont confiées ; celles qu'il a reçues sont aussi parmi ses missions",
       "versions": "ce que l'agent était à la naissance de ses missions",
       "skills": "ceux installés sur l'agent, leur usage, et le catalogue des bibliothèques de l'instance",
       "documents": "les documents que l'agent garde : les consulter, les éditer, l'interroger",
@@ -125,8 +127,8 @@
       "unreadable": "Impossible de lire les coûts de cet agent.",
       "own": "Propre",
       "delegated": "Délégué",
-      "noDelegation": "Aucune délégation n'a été donnée dans cette fenêtre.",
-      "perSession": "médiane par session",
+      "noDelegation": "Aucune délégation n'a été confiée dans cette fenêtre.",
+      "perSession": "médiane par session · {sessions}",
       "percent": "{n} %",
       "chart": "Coût de chaque session, la plus ancienne à gauche",
       "legend": "une session par point, la plus ancienne à gauche",
@@ -142,7 +144,10 @@
       "overDays": "sur {n} jours",
       "overAll": "sur toute la période",
       "chartUsual": "{chart}. plage habituelle jusqu'à {high}, médiane {median}",
-      "sessionCost": "coût d'une session"
+      "sessionCost": "coût d'une session",
+      "ofWhich": "dont {delegated} délégués · {window}",
+      "days": "{n} j",
+      "whole": "tout l'historique"
     },
     "runs": {
       "resolved": "Résolues",
@@ -157,43 +162,45 @@
       "unreadable": "Impossible de lire les missions de cet agent."
     },
     "delegations": {
-      "given": "Données · {n}",
+      "given": "Confiées · {n}",
       "received": "Reçues · {n}",
       "noneGiven": "Ses missions n'ont rien délégué.",
       "noneReceived": "Aucun agent ne lui a délégué de travail.",
       "unreadable": "Impossible de lire les délégations de cet agent.",
       "none": "Aucune délégation : cet agent n'a rien délégué, et personne ne lui a délégué de travail.",
       "partner": "un agent",
-      "givenTo": "Données à {name} · {n}",
+      "givenTo": "Confiées à {name} · {n}",
       "receivedFrom": "Reçues de {name} · {n}",
       "noneGivenTo": "Ses missions n'ont rien délégué à {name}.",
       "noneReceivedFrom": "{name} ne lui a rien délégué.",
-      "hiddenGiven": "{n} données à {name}, masquées",
-      "hiddenReceived": "{n} reçues de {name}, masquées",
+      "hiddenGiven": "{n} confiée à {name}, masquée | {n} confiées à {name}, masquées",
+      "hiddenReceived": "{n} reçue de {name}, masquée | {n} reçues de {name}, masquées",
       "show": "afficher",
       "filter": "Filtre",
       "clear": "Retirer le filtre {name}",
       "summary": {
         "label": "Délégations par partenaire",
         "loading": "Délégations par partenaire, en cours de lecture",
-        "tally": "{given} délégations données, {received} reçues, {agents} agents",
-        "agents": "agents",
+        "tally": "{given} confiées, {received} reçues, {agents}",
+        "agents": "{n} agent | {n} agents",
         "all": "tout l'historique",
         "allHint": "Tout l'historique : l'onglet ne suit pas la fenêtre des Coûts",
-        "givenCol": "↗ données",
+        "givenCol": "↗ confiées",
         "receivedCol": "reçues ↙",
         "agentCol": "agent",
         "more": "+ {n} autres",
         "fold": "Replier",
         "row": "{name} : ↗ {given} · ↙ {received} · filtrer",
-        "barGiven": "{n} délégations données à {name}",
-        "barReceived": "{n} délégations reçues de {name}",
-        "unreadable": "Le classement par partenaire ne se lit pas. Les tableaux restent consultables."
+        "barGiven": "{n} délégation confiée à {name} | {n} délégations confiées à {name}",
+        "barReceived": "{n} délégation reçue de {name} | {n} délégations reçues de {name}",
+        "unreadable": "Le classement par partenaire ne se lit pas. Les tableaux restent consultables.",
+        "givenTally": "Confiées",
+        "receivedTally": "Reçues"
       }
     },
     "documents": {
       "label": "Documents de l'agent",
-      "none": "Cet agent ne garde aucun document : {owns} dans son fichier le dit.",
+      "none": "Cet agent ne garde aucun document.",
       "empty": "Aucun document Markdown sous ce chemin.",
       "pick": "Choisissez un document pour le lire.",
       "save": "Enregistrer",
@@ -305,9 +312,7 @@
       "save": "Enregistrer",
       "cancel": "Annuler",
       "editRole": "Modifier le rôle",
-      "addRole": "Ajouter un rôle",
-      "skillMissing": "{name} (absent)",
-      "id": "Identifiant"
+      "addRole": "Ajouter un rôle"
     },
     "roster": {
       "cost": "Coût propre (tout l'historique)",
@@ -345,7 +350,7 @@
       "noAssignment": "Aucune mission.",
       "agentRail": "Agent",
       "agentViewLabel": "Vue de l'agent",
-      "affectationsMeta": "{n} mission · {cost} | {n} missions · {cost}",
+      "affectationsMeta": "{n} mission · {cost} en propre · tout l'historique | {n} missions · {cost} en propre · tout l'historique",
       "talkTitle": "Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils",
       "undeclared": "Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses missions restent.",
       "noAssignmentYet": "Aucune mission ne l'a encore joué.",
@@ -496,7 +501,7 @@
       "update": "Mettre à jour",
       "manage": "Les sources et les mises à jour se gèrent sur la page {link}.",
       "available": "À installer",
-      "gone": "plus au catalogue",
+      "gone": "absent du catalogue : ses sessions ne l'ont pas | absents du catalogue : ses sessions ne les ont pas",
       "called": "appelé, pas installé",
       "pull": "Tirer et installer {name}",
       "search": "Chercher un skill",
@@ -518,7 +523,9 @@
       },
       "form": {
         "plugin": "plugin"
-      }
+      },
+      "remove": "Retirer",
+      "removeOne": "Retirer {name}"
     },
     "libraryAvatars": {
       "count": "{n} avatar | {n} avatars",
@@ -646,11 +653,11 @@
       "noneSeen": "Aucun connecteur, et aucun vu dans ses runs.",
       "strict": "Ses sessions n'ont que ces connecteurs, définis dans mcp.toml.",
       "vibe": "Mistral Vibe : la clé mcp est ignorée, l'état n'est pas lu.",
-      "noKey": "Pas de clé mcp : reçoit les {seen} connecteurs du compte. En 30 j il en a appelé {called}.",
+      "noKey": "Il reçoit tous les connecteurs du compte : rien n'est restreint.",
       "unreadable": "mcp.toml ne définit rien : {why}",
       "seenInRuns": "Vus dans ses runs",
       "declared": "Déclarés",
-      "idle": "{n} jamais appelés, masqués · appels sur 30 j",
+      "idle": "{n} jamais appelé en 30 j | {n} jamais appelés en 30 j",
       "leaks": "Vus sans être déclarés",
       "notInKey": "n'est pas dans mcp",
       "notInToml": "absent de mcp.toml",
@@ -772,7 +779,10 @@
       "kind": {
         "local": "local",
         "remote": "distant"
-      }
+      },
+      "noKeyUse": "{seen} vus dans ses runs, {called} appelés en 30 j",
+      "idleShow": "L'afficher | Afficher les {n}",
+      "idleHide": "Masquer"
     },
     "instructions": {
       "edit": "Modifier",

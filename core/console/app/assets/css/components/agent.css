@@ -175,7 +175,7 @@
 .library-avatars { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); gap: 10px; }
 .library-avatar { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); min-width: 0; position: relative; }
 .library-avatar__image { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 50%; background: var(--sk-sunk); border: 1px solid var(--sk-line); }
-.library-avatar__name { max-width: 100%; font: 500 12.5px/1.25 var(--sk-font-mono); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-avatar__name { max-width: 100%; font-size: 12.5px; font-weight: 500; line-height: 1.25; text-align: center; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .library-avatar__moved { position: absolute; top: 8px; right: 8px; color: var(--sk-warn); }
 .library-avatar > .btn, .library-avatar > button, .library-avatar__pulled { margin-top: auto; height: 28px; }
 .library-avatar__pulled { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ok); font-size: 12.5px; font-weight: 600; }
@@ -470,6 +470,12 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-head > .persona__face { flex: none; }
 .page[data-compact] .agent-head { gap: 8px; }
 .page[data-compact] .agent-head > .persona__face { width: 28px; height: 28px; font-size: 12px; }
+.agent-tabs { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.agent-tabs__more { display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 30px; padding: 0 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.agent-tabs__more:hover, .agent-tabs__more[aria-pressed="true"] { background: var(--sk-raised); color: var(--sk-ink); }
+.agent-tabs__more[aria-pressed="true"] { font-weight: 600; }
+.agent-what__line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mcp-idle { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; }
 
 /* A phone: an agent is a card, its name and its line, then its cost; the places it holds are read on its page. */
 @media (max-width: 640px) {

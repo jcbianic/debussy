@@ -73,7 +73,7 @@ test("a question is general, or about the document open; an empty one is not sen
 
 test("an agent that keeps nothing says so", async () => {
   const { find } = await mount(Documents, { ...props, list: { agent: "x", owns: [], documents: [] } });
-  assert.match(find("[data-test=agent-documents-none]")!.textContent!, /ne garde aucun document/);
+  assert.match(find("[data-test=agent-documents-none]")!.textContent!, /Cet agent ne garde aucun document\.\s*owns/);
 });
 
 test("a file dropped on the question goes up with it, and files alone are a question", async () => {

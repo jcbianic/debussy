@@ -28,11 +28,13 @@
       "costs": "Costs",
       "instructions": "Instructions",
       "connectors": "Connectors · {n}",
-      "toSettle": "{n} to settle"
+      "toSettle": "{n} to settle",
+      "more": "More",
+      "skillsMissing": "Skills · {held} · {n} missing | Skills · {held} · {n} missing"
     },
     "tabHint": {
       "assignments": "each with the version of the agent it was born of",
-      "delegations": "those its missions gave, those it received",
+      "delegations": "those its missions gave; those it received are also among its missions",
       "versions": "what the agent was when its missions were born",
       "skills": "those installed on the agent, their use, and the catalogue of the instance's libraries",
       "documents": "the documents the agent keeps: read them, edit them, ask it about them",
@@ -126,7 +128,7 @@
       "own": "Own",
       "delegated": "Delegated",
       "noDelegation": "No delegation was given in this window.",
-      "perSession": "median per session",
+      "perSession": "median per session · {sessions}",
       "percent": "{n}%",
       "chart": "Cost of each session, the oldest on the left",
       "legend": "one session per point, the oldest on the left",
@@ -142,7 +144,10 @@
       "overDays": "over {n} days",
       "overAll": "over all time",
       "chartUsual": "{chart}. usual range up to {high}, median {median}",
-      "sessionCost": "cost of a session"
+      "sessionCost": "cost of a session",
+      "ofWhich": "of which {delegated} delegated · {window}",
+      "days": "{n} d",
+      "whole": "whole history"
     },
     "runs": {
       "resolved": "Resolved",
@@ -168,16 +173,16 @@
       "receivedFrom": "Received from {name} · {n}",
       "noneGivenTo": "Its missions delegated nothing to {name}.",
       "noneReceivedFrom": "{name} delegated nothing to it.",
-      "hiddenGiven": "{n} given to {name}, hidden",
-      "hiddenReceived": "{n} received from {name}, hidden",
+      "hiddenGiven": "{n} given to {name}, hidden | {n} given to {name}, hidden",
+      "hiddenReceived": "{n} received from {name}, hidden | {n} received from {name}, hidden",
       "show": "show",
       "filter": "Filter",
       "clear": "Remove the {name} filter",
       "summary": {
         "label": "Delegations by partner",
         "loading": "Delegations by partner, being read",
-        "tally": "{given} delegations given, {received} received, {agents} agents",
-        "agents": "agents",
+        "tally": "{given} given, {received} received, {agents}",
+        "agents": "{n} agent | {n} agents",
         "all": "whole history",
         "allHint": "The whole history: this tab does not follow the Costs window",
         "givenCol": "↗ given",
@@ -186,14 +191,16 @@
         "more": "+ {n} more",
         "fold": "Fold",
         "row": "{name}: ↗ {given} · ↙ {received} · filter",
-        "barGiven": "{n} delegations given to {name}",
-        "barReceived": "{n} delegations received from {name}",
-        "unreadable": "The ranking by partner cannot be read. The tables remain usable."
+        "barGiven": "{n} delegation given to {name} | {n} delegations given to {name}",
+        "barReceived": "{n} delegation received from {name} | {n} delegations received from {name}",
+        "unreadable": "The ranking by partner cannot be read. The tables remain usable.",
+        "givenTally": "Given",
+        "receivedTally": "Received"
       }
     },
     "documents": {
       "label": "The agent's documents",
-      "none": "This agent keeps no document: {owns} in its file says so.",
+      "none": "This agent keeps no document.",
       "empty": "No Markdown document under this path.",
       "pick": "Pick a document to read it.",
       "save": "Save",
@@ -305,9 +312,7 @@
       "save": "Save",
       "cancel": "Cancel",
       "editRole": "Edit the role",
-      "addRole": "Add a role",
-      "skillMissing": "{name} (missing)",
-      "id": "ID"
+      "addRole": "Add a role"
     },
     "roster": {
       "cost": "Own cost (whole history)",
@@ -345,7 +350,7 @@
       "noAssignment": "No mission.",
       "agentRail": "Agent",
       "agentViewLabel": "The agent's view",
-      "affectationsMeta": "{n} mission · {cost} | {n} missions · {cost}",
+      "affectationsMeta": "{n} mission · {cost} of its own · whole history | {n} missions · {cost} of its own · whole history",
       "talkTitle": "Talk to the agent itself: it acts in the repository, with its tools",
       "undeclared": "Neither the core nor the instance declares this agent: its file was deleted, or it is declared elsewhere. Its missions remain.",
       "noAssignmentYet": "No mission has played it yet.",
@@ -496,7 +501,7 @@
       "update": "Update",
       "manage": "Sources and updates are managed on the {link} page.",
       "available": "To install",
-      "gone": "no longer in the catalogue",
+      "gone": "missing from the catalogue: its sessions do not have it | missing from the catalogue: its sessions do not have them",
       "called": "called, not installed",
       "pull": "Pull and install {name}",
       "search": "Search a skill",
@@ -518,7 +523,9 @@
       },
       "form": {
         "plugin": "plugin"
-      }
+      },
+      "remove": "Remove",
+      "removeOne": "Remove {name}"
     },
     "libraryAvatars": {
       "count": "{n} avatar | {n} avatars",
@@ -646,11 +653,11 @@
       "noneSeen": "No connector, and none seen in its runs.",
       "strict": "Its sessions have only these connectors, defined in mcp.toml.",
       "vibe": "Mistral Vibe: the mcp key is ignored, the state is not read.",
-      "noKey": "No mcp key: receives the account's {seen} connectors. In 30 days it called {called}.",
+      "noKey": "It receives all the connectors of the account: nothing is restricted.",
       "unreadable": "mcp.toml defines nothing: {why}",
       "seenInRuns": "Seen in its runs",
       "declared": "Declared",
-      "idle": "{n} never called, hidden · calls over 30 days",
+      "idle": "{n} never called in 30 d | {n} never called in 30 d",
       "leaks": "Seen without being declared",
       "notInKey": "is not in mcp",
       "notInToml": "missing from mcp.toml",
@@ -772,7 +779,10 @@
       "kind": {
         "local": "local",
         "remote": "remote"
-      }
+      },
+      "noKeyUse": "{seen} seen in its runs, {called} called in 30 d",
+      "idleShow": "Show it | Show the {n}",
+      "idleHide": "Hide"
     },
     "instructions": {
       "edit": "Edit",

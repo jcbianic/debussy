@@ -5,7 +5,7 @@ export function useAgentTalkPanel() {
   const { data, refresh } = useRead(() => `agent-talk-panel-${agent.value}`, () => (agent.value ? api.agent(agent.value) : Promise.resolve(null)), { watch: [agent] });
   const detail = computed(() => (data.value && data.value.agent.id === agent.value ? data.value : null));
   const talk = useAgentConversation(detail, refresh);
-  const title = computed(() => t("agent.page.conversation", { name: detail.value?.agent.name || agent.value }));
+  const title = computed(() => t("agent.page.conversation", { name: detail.value?.agent.shown ?? "" }));
   const show = (id: string) => {
     talk.pick("");
     agent.value = id;

@@ -17,7 +17,7 @@ const costs = (count: number) => ({
 
 test("it shows three figures and one chart of the sessions, in place of the tiles, the histogram and the day bars", async () => {
   const { find, findAll } = await mount(Costs, { costs: costs(4) });
-  assert.deepEqual(findAll("[data-test=agent-cost-figures] > *").map((f) => [f.querySelector("b")!.textContent, f.querySelector("small")!.textContent]), [["10,00\u00a0$US", "4 sessions"], ["1,50\u00a0$US", "médiane par session"], ["40 %", "en délégations"]]);
+  assert.deepEqual(findAll("[data-test=agent-cost-figures] > *").map((f) => [f.querySelector("b")!.textContent, f.querySelector("small")!.textContent]), [["10,00\u00a0$US", "dont 4,00\u00a0$US délégués · 12 j"], ["1,50\u00a0$US", "médiane par session · 4 sessions"], ["40 %", "en délégations"]]);
   assert.ok(find("[data-test=agent-cost-chart] .line-chart"));
   assert.equal(findAll(".line-chart__point").length, 4);
   assert.ok(!find("[data-test=agent-cost-histogram]"));

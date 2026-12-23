@@ -54,7 +54,9 @@ test("a skill says its use, never used when it is; pr is no longer in the catalo
   const { find, findAll } = await mount(Skills, props);
   const tile = (n: string) => find(`[data-test=agent-skills-installed] [data-skill=${n}]`)?.closest("[data-test=skill-tile]") ?? findAll("[data-test=skill-tile]").find((c) => c.textContent!.includes(n))!;   // this mount's tiles alone: another test's, left in the document, are not its
   assert.match(tile("tdd").textContent!, /3 appels · dernier 2026-11-16/);
-  assert.match(tile("pr").textContent!, /plus au catalogue/);
+  assert.match(tile("pr").textContent!, /absent du catalogue : ses sessions ne l'ont pas/);
+  const remove = tile("pr").querySelector("[data-test=agent-skill-remove]")!;
+  assert.deepEqual([remove.textContent!.trim(), remove.getAttribute("aria-label")], ["Retirer", "Retirer pr"]);
   assert.equal(find("button[data-skill=pr]"), null);
   assert.match(tile("verify").textContent!, /appelé, pas installé/);
   assert.equal(tile("verify").querySelector("button"), null);

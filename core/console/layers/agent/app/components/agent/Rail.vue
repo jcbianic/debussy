@@ -3,11 +3,12 @@ import type { AgentDetail, AgentPost, AgentView, PersonaView } from "../../utils
 import type { FieldState, SettingsField } from "../../composables/useAgentSettings.ts";
 import type { AgentSettings as SettingsView } from "../../utils/agentSettings.ts";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
+import { postSaid } from "../../../../../app/utils/post.ts";
 
 type SettingsFields = Partial<Record<SettingsField, FieldState>>;
 const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[]; busy?: boolean; error?: string; personas?: PersonaView[]; faces?: string[]; personaBusy?: boolean; personaError?: string; settings: SettingsView; settingsBusy?: boolean; settingsFailure?: string; harnesses?: AgentDetail["harnesses"]; settingsRefused?: string; settingsDropped?: { key: string; value: string }[]; settingsTrack?: { fields: SettingsFields; publication: string } }>();
 const emit = defineEmits<{
-  copy: [id: string]; save: [title: string, description: string];
+  save: [title: string, description: string];
   edit: [change: { harness?: string; model?: string; effort?: string }];
   cast: [word: string]; write: [word: string, name: string, face: string, personality: string, to: string]; drop: [word: string];
 }>();
@@ -21,6 +22,7 @@ const title = ref("");
 const description = ref("");
 watch(editing, (on) => { if (on) { title.value = props.agent.title ?? ""; description.value = props.agent.description ?? ""; } });
 const { t } = useI18n();
+const tongue = useTongue();
 const BY: Record<string, MessageKey> = { core: tk("agent.rail.core"), instance: tk("agent.rail.instance") };
 const label = useLabel();
 const connectors = computed(() => {
@@ -35,15 +37,20 @@ const hooks = computed(() => {
   const names = named.map((h) => h.name).join(", ");
   return [{ label: t("agent.rail.hooks"), value: problem ? t("agent.rail.hooksProblem", { names, why: problem }) : unheld ? t("agent.rail.hooksUnheld", { names }) : names, mono: true }];
 });
+const skills = computed(() => {
+  const missing = props.agent.skills_missing ?? [];
+  const held = props.agent.skills.filter((n) => !missing.includes(n));
+  return [...held, ...(missing.length ? [`${missing.join(", ")} (${t("agent.skills.gone", missing.length)})`] : [])].join(", ");
+});
 const facts = computed(() => [
   { label: t("agent.rail.declaredBy"), value: props.agent.declared_by.map((w) => (BY[w] ? label(BY[w]) : w)).join(" + ") || t("agent.rail.nobody") },
-  { label: t("agent.rail.skills"), value: props.agent.skills.map((n) => (props.agent.skills_missing?.includes(n) ? t("agent.rail.skillMissing", { name: n }) : n)).join(", ") },
+  { label: t("agent.rail.skills"), value: skills.value },
   { label: t("agent.rail.connectors"), value: connectors.value, mono: true },
   ...hooks.value,
   { label: t("agent.rail.tools"), value: props.agent.allowed_tools.join(", ") || t("agent.rail.all"), mono: true },
   { label: t("agent.rail.never"), value: props.agent.disallowed_tools.join(", ") || t("agent.rail.none"), mono: true },
 ]);
-const held = computed(() => props.posts.map((p) => ({ label: p.post, value: p.scope_name })));
+const held = computed(() => props.posts.map((p) => ({ label: postSaid(p, tongue.value), value: p.scope_name })));
 </script>
 
 <template>
@@ -79,7 +86,6 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: p.sc
         <UButton v-if="agent.title" size="xs" color="neutral" variant="ghost" icon="i-lucide-pen-line" :label="$t('agent.rail.editRole')" data-test="agent-role-edit-open" @click="editing = true" />
         <UButton v-else size="xs" color="neutral" variant="ghost" icon="i-lucide-plus" :label="$t('agent.rail.addRole')" data-test="agent-role-add" @click="editing = true" />
       </template>
-      <p data-test="agent-id">{{ $t('agent.rail.id') }} · <BaseCopyId :id="agent.id" @copy="(id) => $emit('copy', id)" /></p>
       <p v-if="agent.department" data-test="agent-department">{{ $t('agent.rail.department') }} · <NuxtLink :to="`${organisationPath()}?view=departments`" class="agent-link">{{ agent.department }}</NuxtLink></p>
     </div>
   </BaseFold>
@@ -90,7 +96,7 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: p.sc
   <BaseFold name="agent-rail-posts" :title="$t('agent.rail.posts')" icon="i-lucide-network">
     <div data-test="agent-posts">
       <BaseFacts :facts="held" />
-      <p v-for="p in posts.filter((x) => x.requests)" :key="`${p.scope} ${p.post}`"><NuxtLink :to="boardPath(p.requests)" class="agent-link" data-test="agent-post-requests">{{ $t('agent.rail.requests', { post: p.post, scope: p.scope_name }) }}</NuxtLink></p>
+      <p v-for="p in posts.filter((x) => x.requests)" :key="`${p.scope} ${p.function} ${p.post}`"><NuxtLink :to="boardPath(p.requests)" class="agent-link" data-test="agent-post-requests">{{ $t('agent.rail.requests', { post: postSaid(p, tongue), scope: p.scope_name }) }}</NuxtLink></p>
       <BaseEmpty v-if="!posts.length">{{ $t('agent.rail.noPost') }}</BaseEmpty>
     </div>
   </BaseFold>
