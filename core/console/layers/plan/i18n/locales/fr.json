@@ -200,7 +200,7 @@
       "reopened": "Rouverte",
       "deliver": "Marquer livrée",
       "title": "Releases",
-      "hint": "Les features rangées dans une release en prennent l'horizon. Elle est prête quand chaque entrée est finie ; seul le Directeur la livre, et elle se fige.",
+      "hint": "Les features rangées dans une release en prennent l'horizon. Elle est prête quand chaque entrée est finie ; vous seul la livrez, et elle se fige.",
       "none": "Aucune release à livrer.",
       "bare": "Aucune feature rangée : glissez-en une dans sa colonne",
       "name": "Nom",

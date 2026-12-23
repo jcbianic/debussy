@@ -21,14 +21,14 @@ const drag = (e: DragEvent) => e.dataTransfer?.setData("text/plain", props.intak
     <span class="plan-tile__meta">
       <span v-if="issue">{{ issue }}</span>
       <span v-if="intake.board_name" class="plan-tile__board" data-test="plan-tile-board"><BaseMark :icon="look?.icon ?? 'i-lucide-layout-dashboard'" :tint="look?.color" />{{ intake.board_name }}</span>
-      <span v-if="intake.addressee" class="plan-tile__addressee" data-test="plan-tile-addressee">→ {{ intake.addressee }}</span>
+      <span v-if="intake.addressee" class="plan-tile__addressee" data-test="plan-tile-addressee">→ {{ intake.addressee_name || intake.addressee }}</span>
       <span v-if="!armed && word" class="plan-badge" :data-triage="blocked ? 'blocked' : intake.triage">{{ tongue.label(word) }}</span>
       <span v-if="armable" class="plan-badge" data-armable data-test="plan-tile-armable">{{ t("plan.frontier.now") }}</span>
       <BaseCopyId v-if="intake.board_name" :id="intake.board" @copy="emit('copy', $event)" />
     </span>
     <span v-if="intake.progress" class="plan-tile__progress" :data-phase="intake.progress.phase" data-test="plan-tile-progress">
       <span v-if="phase" class="plan-badge">{{ tongue.label(phase) }}</span>
-      <span>{{ intake.progress.state }}</span>
+      <span>{{ intake.progress.state_label || intake.progress.state }}</span>
       <span v-if="intake.progress.sub_total">{{ t("plan.subs", { done: intake.progress.sub_done, total: intake.progress.sub_total }) }}</span>
     </span>
     <PlanBlockers v-if="!armed && (intake.blockers?.length || candidates)" :blockers="intake.blockers ?? []" :candidates="candidates" @change="(by: string[]) => emit('block', intake.key, by)" />

@@ -69,3 +69,10 @@ test("a refusal of the plan is told and the release stays", async () => {
   assert.match(find("[data-test=plan-failure]")!.textContent ?? "", /acte du Directeur/);
   assert.equal(findAll("[data-test=plan-release]").length, 1);
 });
+
+test("the note on delivering speaks to the Director, « vous », never of them", async () => {
+  serve([release(1, "1.0", "open")]);
+  const { body } = await region().then((m) => ({ body: m.find("[data-test=plan-releases]")!.textContent ?? "" }));
+  assert.match(body, /vous seul la livrez/);
+  assert.doesNotMatch(body, /Directeur/);
+});

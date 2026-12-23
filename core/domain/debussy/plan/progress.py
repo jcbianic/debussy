@@ -16,6 +16,7 @@ class CardRead(Protocol):
 
     id: int
     state: str
+    state_label: str
     column: str
     word: str
     outcome: str
@@ -36,7 +37,7 @@ def phase(p: CardRead) -> Literal["working", "finished", "failed", "archived"]:
 
 def of(p: CardRead) -> IntakeProgress:
     return IntakeProgress(
-        card=p.id, phase=phase(p), state=p.state, column=p.column, word=p.word,
+        card=p.id, phase=phase(p), state=p.state, state_label=p.state_label, column=p.column, word=p.word,
         sub_done=p.sub_done, sub_failed=p.sub_failed, sub_total=p.sub_total,
     )  # fmt: skip
 

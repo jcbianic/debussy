@@ -18,7 +18,7 @@ from typing import overload
 from debussy.agent import Assignments, Birth, Conversation
 from debussy.board import Boards, Talks
 from debussy.card import Arm, Cards, CardView, NewCard
-from debussy.kernel.caller import DIRECTOR, Caller, is_director
+from debussy.kernel.caller import DIRECTOR, Caller, director, is_director
 from debussy.kernel.caller import key as caller_key
 from debussy.kernel.clock import instant, now
 from debussy.kernel.director import Login
@@ -86,8 +86,14 @@ class Plan:
         named = self._boards.named(f"board:{b}" for b in boards) if self._boards is not None and boards else {}
         return {b: named.get(f"board:{b}", "") for b in boards}
 
+    def _called(self, intakes: Iterable[m.Intake]) -> dict[str, str]:
+        """The display name of each Director these intakes are addressed to, by their login, as every view says a party (`Assignments.names`)."""
+        keys = {i.addressee: caller_key(director(i.addressee)) for i in intakes if i.addressee}
+        named = self._agents.names(keys.values()) if self._agents is not None and keys else {}
+        return {login: named.get(k, "") for login, k in keys.items()}
+
     def _shown(self, i: m.Intake) -> IntakeView:
-        return IntakeView.of(i, board_name=self._names([i]).get(i.board, ""))
+        return IntakeView.of(i, board_name=self._names([i]).get(i.board, ""), addressee_name=self._called([i]).get(i.addressee, ""))
 
     def _on_boards(self, boards: Iterable[str], code: str) -> None:
         """INVALID `code` unless every one of `boards` is a board of the instance."""
@@ -372,8 +378,8 @@ class Plan:
             raise not_found("NOT_FOUND", f"pas de feature {cut.scope!r}")
         alive = [i for i in intakes if i.triage not in ("dropped", "merged")]
         seen = self._progress(alive)
-        names = self._names(alive)
-        views = {i.id: IntakeView.of(i, seen.get(i.id), _own(i, by_id), names.get(i.board, "")) for i in alive}
+        names, called = self._names(alive), self._called(alive)
+        views = {i.id: IntakeView.of(i, seen.get(i.id), _own(i, by_id), names.get(i.board, ""), called.get(i.addressee, "")) for i in alive}
         armed = {n for n, v in views.items() if v.progress is not None or v.card is not None}
         for n, blockers in self._blocking(blocks, intakes, alive, seen).items():
             blocked = any(b.holds for b in blockers)

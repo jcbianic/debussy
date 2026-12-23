@@ -44,7 +44,7 @@ test("a tile dropped on a column asks to place it there", async () => {
   assert.deepEqual(emitted.place, [["intake:3", "next", ""]]);
 });
 
-const progress = (more: Record<string, unknown> = {}) => ({ card: 12, phase: "working", state: "framing", column: "", word: "travaille", sub_done: 0, sub_failed: 0, sub_total: 0, ...more });
+const progress = (more: Record<string, unknown> = {}) => ({ card: 12, phase: "working", state: "framing", state_label: "Cadrage", column: "", word: "travaille", sub_done: 0, sub_failed: 0, sub_total: 0, ...more });
 const live = (...tiles: ReturnType<typeof tile>[]) => ({ key: "live", live: true, tiles });
 const armed = (n: number, title: string, more: Record<string, unknown> = {}) => tile(n, title, { card: 12, progress: progress(more) });
 
@@ -64,6 +64,8 @@ test("the live column comes first, says it holds what was armed from the plan, a
   assert.equal(armedTile.querySelector("[data-test=plan-tile-horizon]"), null);
   assert.equal(armedTile.querySelector("[data-test=plan-tile-arm]"), null);
   assert.match(armedTile.querySelector("[data-test=plan-tile-progress]")!.textContent ?? "", /travaille/);
+  assert.match(armedTile.querySelector("[data-test=plan-tile-progress]")!.textContent ?? "", /Cadrage/);
+  assert.doesNotMatch(armedTile.textContent ?? "", /framing/, "the state's id is no word for a person");
   assert.match(first.querySelector("[data-test=plan-column-note]")!.textContent ?? "", /Les cartes créées sur un board n'y paraissent pas/);
   assert.equal(findAll("[data-test=plan-column-note]").length, 1);
   assert.ok(find("[data-test=plan-column]"));

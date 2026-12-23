@@ -137,6 +137,7 @@ def test_an_armed_intake_says_where_its_card_is_and_a_finished_card_finishes_it_
     card = w.plans.arm(key, DIRECTOR)
     at = seen(w, key).progress
     assert (at.card, at.phase, at.state) == (card.id, "working", "framing") and at.word
+    assert at.state_label == w.cards.get(str(card.id)).card.state_label
     w.cards.set(str(card.id), Change.to_state("done"))
     before = tables(w)
     assert seen(w, key).progress.phase == "finished"
@@ -240,7 +241,7 @@ def test_an_intake_addressed_to_boris_is_armed_by_alma_in_his_name_and_its_handl
     alma, boris = hub.runners.join("alma", "laptop").id, hub.runners.join("boris", "desk").id
     key = ready_idea(hub)
     hub.plans.set(key, PlanChange.addressed("boris"), director("alma"))
-    assert seen(hub, key).addressee == "boris"
+    assert (seen(hub, key).addressee, seen(hub, key).addressee_name) == ("boris", "Boris")
     card = hub.plans.arm(key, director("alma"))
     assert hub.cards.get(str(card.id)).card.director == "boris"
     assert runner_of(hub, card.id) == boris != alma

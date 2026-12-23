@@ -2539,6 +2539,7 @@ class Cards:
                 made[c.id] = CardProgress(
                     id=c.id,
                     state=c.state,
+                    state_label=rd.state_label(cycles, c) if cycles is not None else c.state,
                     column=next((col.id for col in cycles.columns if c.state in col.states), "") if cycles is not None else "",
                     word=doing[c.id].word if c.id in doing else "",
                     outcome=at(c.state),

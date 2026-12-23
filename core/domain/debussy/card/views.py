@@ -2005,13 +2005,14 @@ class BoardLines(View):
 
 
 class CardProgress(View):
-    """How far a card has come, read for a brick above that follows it (`Cards.progress`), computed and never kept: its state, its column on
+    """How far a card has come, read for a brick above that follows it (`Cards.progress`), computed and never kept: its state (`state_label`, what its board calls it), its column on
     its board, its activity word (empty: archived, or on a board that no longer reads), its outcome (`success` or `failure` at an end
     state of its board, empty in progress), whether it is archived, the issue it was armed from (empty: none) and, for a parent card, how
     many of its sub-cards not archived ended well (`sub_done`), ended badly (`sub_failed`) and how many there are (`sub_total`)."""
 
     id: int
     state: str
+    state_label: str = ""
     column: str = ""
     word: str = ""
     outcome: str = ""

@@ -21,6 +21,7 @@ id = "framing"
 
 [[states]]
 id = "build"
+label = "Construction"
 
 [[states]]
 id = "done"
@@ -61,6 +62,13 @@ def test_a_card_at_an_end_state_says_success_or_failure_and_one_in_progress_says
     on = prog.cards.reads.on_board("prog")
     column = next(col.id for col in on.columns for s in col.states if s.state == "framing")
     assert found[going].column == column
+
+
+def test_a_card_says_the_label_its_board_gives_its_state(prog):
+    n = new(prog)
+    prog.cards.set(str(n), Change.to_state("build"))
+    p = prog.cards.progress(ids=[n])[n]
+    assert (p.state, p.state_label) == ("build", "Construction")
 
 
 def test_a_parent_card_counts_its_sub_cards_not_archived_and_a_later_split_does_not_move_the_card(prog):

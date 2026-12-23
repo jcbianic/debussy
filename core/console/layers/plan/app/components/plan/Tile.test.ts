@@ -26,9 +26,9 @@ test("an intake whose blockers are all finished is no longer blocked: « Armer �
   assert.ok(find("[data-test=plan-tile-arm]"));
 });
 
-test("an intake addressed to a Director says « → boris »; one addressed to nobody says nothing", async () => {
-  const to = await mount(Tile, { intake: intake({ addressee: "boris" }), horizons: [], horizon: "now" });
-  assert.equal(to.find("[data-test=plan-tile-addressee]")!.textContent?.trim(), "→ boris");
+test("an intake addressed to a Director is said by their display name, never their login; one addressed to nobody says nothing", async () => {
+  const to = await mount(Tile, { intake: intake({ addressee: "boris", addressee_name: "Boris Vian" }), horizons: [], horizon: "now" });
+  assert.equal(to.find("[data-test=plan-tile-addressee]")!.textContent?.trim(), "→ Boris Vian");
   const nobody = await mount(Tile, { intake: intake(), horizons: [], horizon: "now" });
   assert.equal(nobody.find("[data-test=plan-tile-addressee]"), null);
 });

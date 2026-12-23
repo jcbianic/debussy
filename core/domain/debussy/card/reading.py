@@ -139,6 +139,11 @@ def parties(cards: Iterable[CardEntry]) -> Iterator[Caller]:
             yield director(c.director)
 
 
+def state_label(cycles: Cycles, c: CardEntry) -> str:
+    """The label of the state a card is in, on its board's cycles."""
+    return next((s.label for s in cycles.cards.states if s.id == c.state), c.state)
+
+
 def _busy(session: Lent | None) -> bool:
     """Whether a session runs, or has a sub-session that does or a message waiting: an agent is at work through it."""
     return session is not None and session.busy

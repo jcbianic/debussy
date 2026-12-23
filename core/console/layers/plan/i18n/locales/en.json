@@ -200,7 +200,7 @@
       "reopened": "Reopened",
       "deliver": "Mark delivered",
       "title": "Releases",
-      "hint": "Features filed in a release take its horizon. It is ready when every intake is finished; only the Director delivers it, and it is then frozen.",
+      "hint": "Features filed in a release take its horizon. It is ready when every intake is finished; only you deliver it, and it is then frozen.",
       "none": "No release to deliver.",
       "bare": "No feature filed: drag one into its column",
       "name": "Name",
