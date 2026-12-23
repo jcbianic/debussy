@@ -7,7 +7,7 @@ import ThreadReply from "./ThreadReply.vue";
 const thread = (o: Partial<HomeThread> = {}): HomeThread => ({ key: "assignment:a1", type: "conversation", state: "director", agent: "Ravel", title: "T", place: "", since: "2026-11-27T10:00:00Z", minutes: 5, session: "s1", said: "Tu valides le découpage ?", ...o });
 type Mounted = Awaited<ReturnType<typeof mount>>;
 const area = (m: Mounted, scope = "") => m.find(`${scope} textarea`) as HTMLTextAreaElement;
-const write = async (m: Mounted, el: HTMLTextAreaElement, text: string) => { el.value = text; el.dispatchEvent(new Event("input", { bubbles: true })); await m.set({}); };
+const write = async (m: Mounted, el: HTMLTextAreaElement, text: string) => { el.value = text; el.dispatchEvent(new Event("input", { bubbles: true })); await m.set({ draft: text }); };
 const submit = async (m: Mounted, el: HTMLTextAreaElement) => { el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true })); await m.set({}); };
 
 test("a conversation at the Director's hand shows what the agent last said, then a composer through which the text is written", async () => {
@@ -17,7 +17,10 @@ test("a conversation at the Director's hand shows what the agent last said, then
   await write(m, area(m), "Oui, vas-y.");
   await submit(m, area(m));
   assert.deepEqual(m.emitted.send![0], ["Oui, vas-y."]);
-  assert.equal(area(m).value, "", "emptied once sent");
+  assert.equal(area(m).value, "Oui, vas-y.", "631:C12 kept until the send is accepted: the parent empties it");
+  assert.deepEqual(m.emitted.draft!.at(-1), ["Oui, vas-y."]);
+  await m.set({ draft: "" });
+  assert.equal(area(m).value, "");
 });
 
 test("a thread that said nothing shows no quotation; an empty draft sends nothing", async () => {
@@ -62,4 +65,8 @@ test("563:C5 a question of a card is compact when the reply is", async () => {
   assert.ok(on.find("[data-test=question][data-compact]"));
   const off = await mount(ThreadReply, { thread: thread({ card: 3, waiting: [line] as never }) });
   assert.equal(off.find("[data-test=question][data-compact]"), null);
+});
+
+test("631:C11 a text begun elsewhere is in the field", async () => {
+  assert.equal(area(await mount(ThreadReply, { thread: thread(), draft: "Commencé" })).value, "Commencé");
 });

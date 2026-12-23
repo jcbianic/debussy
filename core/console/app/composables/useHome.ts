@@ -1,5 +1,5 @@
 import type { InjectionKey } from "vue";
-import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, THREAD_OUTCOME_WORDS, homeBoardLines, homeCardThreads, homeGroups, homeHand, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
+import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, homeBoardLines, homeCardThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFailed, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -44,17 +44,45 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const calm = computed(() => cards.value === "ok" && attention.value === "ok" && threadsRead.value === "ok" && total.value === 0);
   const scope = ref<HomeScope>("");
   const types = ref<ThreadType[]>([...THREAD_TYPES]);
-  const threadView = computed(() => homeThreadView(threads.value, scope.value, types.value, reads.held?.value));
-  const handGroups = computed(() => (scope.value === "hand"
-    ? homeHand(homeThreadView(threads.value, "hand", types.value, reads.held?.value).rows, (reads.cards.value ?? []).filter((a) => !threaded.value.has(a.card.board)), looks.value, now.value) : null));
+  const listsCards = computed(() => scope.value === "" || scope.value === "hand");
+  const threadView = computed(() => {
+    const view = homeThreadView(threads.value, scope.value, types.value);
+    const waiting = (reads.cards.value ?? []).filter((a) => !threaded.value.has(a.card.board));
+    return { ...view, groups: homeThreadGroups(view.rows, scope.value, waiting, looks.value, now.value, held.hold.value) };
+  });
+  // A change of filter starts again: nothing held, no refusal kept.
+  const held = useThreadHold();
+  const failed = ref<HomeFailed | null>(null);
+  const drafts = ref<Record<string, string>>({});   // by conversation: a text stays until a send is accepted
+  let read = false;   // a conversation is read in the page: the order stands
+  const drawnKeys = () => threadView.value.groups.flatMap((g) => g.rows.map((r) => r.key));
+  const reading = (on: boolean) => { read = on; if (on) held.freeze(drawnKeys()); else held.thaw(); };
+  watch([scope, types], () => { held.thaw(); if (read) held.freeze(drawnKeys()); failed.value = null; });
+  /** What an act on `key` needs before the server is asked: the order now drawn, and whether the list draws that row. */
+  const drawn = (key: string) => {
+    const rows = threadView.value.groups.flatMap((g) => g.rows);
+    if (failed.value?.key === key) failed.value = null;
+    return { order: rows.map((r) => r.key), row: rows.find((r) => r.key === key), scope: scope.value, types: types.value };
+  };
+  const hold = (at: ReturnType<typeof drawn>, row: HomeThread) => { if (at.scope === scope.value && at.types === types.value) held.take(at.order, row); };
+  const said = (row: HomeThread): HomeThread => ({ ...row, state: "agent", trace: "said", said: "", door: undefined, waiting: undefined, why: undefined });
+  // A second click of a double-click lands where the row changed under it: for 600 ms after a closing it does nothing.
+  let shut = -Infinity;
+  const justShut = () => Date.now() - shut < 600;
   const folded = ref<string[]>([]);
   const fold = (key: string) => { folded.value = folded.value.includes(key) ? folded.value.filter((k) => k !== key) : [...folded.value, key]; };
-  // Under « À toi » the list is reading until the cards are, and a card read that failed is a notice: it is never taken for « nothing ».
-  const listRead = computed<"loading" | "ok">(() => (threadsRead.value === "loading" || (scope.value === "hand" && cards.value === "loading") ? "loading" : "ok"));
-  const listNotices = computed<HomeSource[]>(() => [...notices.value, ...(scope.value === "hand" && cards.value === "failed" ? ["cards" as const] : [])]);
+  // Where cards are listed (« Tout », « À toi ») the list is reading until they are, and a card read that failed is a notice: it is never taken for « nothing ».
+  const listRead = computed<"loading" | "ok">(() => (threadsRead.value === "loading" || (listsCards.value && cards.value === "loading") ? "loading" : "ok"));
+  const listNotices = computed<HomeSource[]>(() => [...notices.value, ...(listsCards.value && cards.value === "failed" ? ["cards" as const] : [])]);
   const toggleType = (type: ThreadType) => { types.value = types.value.includes(type) ? types.value.filter((k) => k !== type) : THREAD_TYPES.filter((k) => k === type || types.value.includes(k)); };
   const allTypes = () => { types.value = [...THREAD_TYPES]; };
-  const openThread = (thread: HomeThread) => { if (!homeOpensInPanel(thread)) void navigateTo(`/cards/${thread.card}`); else reads.openThread?.(thread, { scope: scope.value, types: types.value }); };
+  /** Whether the page reads it: a card opens on its own page. */
+  const openThread = (thread: HomeThread): boolean => {
+    if (justShut()) return false;
+    if (homeOpensInPanel(thread)) return true;
+    void navigateTo(`/cards/${thread.card}`);
+    return false;
+  };
   const pageThread = (thread: HomeThread) => { if (thread.card) void navigateTo(`/cards/${thread.card}`); else if (thread.session) void navigateTo(sessionPath({ id: thread.session })); };
   const made = computed(() => reads.fresh?.value ?? null);
   watch(made, (m) => { if (m) { scope.value = ""; types.value = [...THREAD_TYPES]; } });
@@ -76,17 +104,22 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const refusedAt = computed(() => reads.refusedAt?.value ?? "");
   const notify = useNotify();
   const { t } = useI18n();
-  const label = useLabel();
   const acting = useAct();
   const gateway = useGateway();
   const answered = computed(() => reads.answered?.value ?? []);
-  const refused = (title = t("shell.home.answers.refused")) => notify.failed(title, acting.failure.value);
+  const refused = () => notify.failed(t("shell.home.answers.refused"), acting.failure.value);
   const answer = async (card: number, reply: AskReply) => {
-    let said = { told: "", why: "" };
-    if (!(await acting.run(async () => { said = await gateway<Schemas["Written"]>(`/api/cards/${card}/journal`, { method: "POST", body: reply }); }))) return refused();
-    if (said.told === "held" || (!said.told && said.why)) notify.held(t("shell.home.answers.notTold"), said.why);
-    else notify.said(t("shell.home.answers.sent"));
-    await reads.refresh?.();
+    const key = `card:${card}`;
+    const at = drawn(key);
+    let got = { told: "", why: "" };
+    if (!(await acting.run(async () => { got = await gateway<Schemas["Written"]>(`/api/cards/${card}/journal`, { method: "POST", body: reply }); }))) {
+      failed.value = { key, act: "send", why: acting.failure.value };
+      return refused();
+    }
+    if (at.row) hold(at, said(at.row));
+    if (got.told === "held" || (!got.told && got.why)) notify.held(t("shell.home.answers.notTold"), got.why);
+    else if (!at.row) notify.said(t("shell.home.answers.sent"));
+    await held.during(Promise.resolve(reads.refresh?.()));
   };
   const retell = async (card: number, line: number) => {
     let said = { name: "", outcome: "", why: "" };
@@ -99,26 +132,44 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     talk: (d) => `/api/agents/${d.agent}/conversations`, recruit: (d) => `/api/boards/${d.board}/recruits/${d.agent}/conversations`, steward: (d) => `/api/boards/${d.board}/steward`,
     about: (d) => `/api/agents/${d.about}/discuss`, instance: (_, session) => `/api/sessions/${session}/messages`,
   };
+  const draft = (key: string, text: string) => {
+    const { [key]: _, ...rest } = drafts.value;
+    drafts.value = text ? { ...rest, [key]: text } : rest;
+  };
   const canReply = homeCanReply;
   const composing = ref("");
   const compose = (th: HomeThread | null) => { composing.value = th?.key ?? ""; };
   const reply = async (th: HomeThread, text: string): Promise<boolean> => {
     const door = th.door;
     if (!door) return false;
-    let said = { outcome: "", why: "" };
+    let got = { outcome: "", why: "" };
     const body = door.kind === "instance" ? { text } : { text, conversation: door.name };
-    if (!(await acting.run(async () => { said = await gateway<{ outcome: string; why: string }>(DOORS[door.kind](door, th.session), { method: "POST", body }); }))) { refused(); return false; }
-    if (said.outcome === "held") notify.held(t("shell.home.answers.notTold"), said.why);
-    else notify.said(t("shell.home.answers.sent"));
+    const at = drawn(th.key);
+    if (!(await acting.run(async () => { got = await gateway<{ outcome: string; why: string }>(DOORS[door.kind](door, th.session), { method: "POST", body }); }))) {
+      failed.value = { key: th.key, act: "send", why: acting.failure.value };
+      return false;
+    }
+    if (got.outcome === "held") notify.held(t("shell.home.answers.notTold"), got.why);
+    draft(th.key, "");
     if (composing.value === th.key) composing.value = "";
-    await reads.refreshThreads?.();
+    if (at.row) hold(at, said(at.row));
+    await held.during(Promise.resolve(reads.refreshThreads?.()));
     return true;
   };
   const canClose = homeCanClose;
-  const close = async (th: HomeThread, outcome: "done" | "dropped"): Promise<boolean> => {
-    if (!(await acting.run(() => gateway(`/api/assignments/${encodeURIComponent(th.key)}/close`, { method: "POST", body: { outcome } })))) { refused(t("shell.home.threads.closing.refused")); return false; }
-    notify.said(t("shell.home.threads.closing.said", { outcome: label(THREAD_OUTCOME_WORDS[outcome]) }));
-    await reads.refreshThreads?.();
+  /** `taken` is told as soon as the server took it, before the lists are read again. */
+  const close = async (th: HomeThread, outcome: "done" | "dropped", taken?: () => void): Promise<boolean> => {
+    if (justShut()) return false;
+    shut = Date.now();
+    const at = drawn(th.key);
+    if (!(await acting.run(() => gateway(`/api/assignments/${encodeURIComponent(th.key)}/close`, { method: "POST", body: { outcome } })))) {
+      failed.value = { key: th.key, act: "close", why: acting.failure.value };
+      return false;
+    }
+    taken?.();
+    if (composing.value === th.key) composing.value = "";
+    if (at.row) hold(at, { ...at.row, state: "closed", outcome, trace: "closed", said: "", waiting: undefined });
+    await held.during(Promise.resolve(reads.refreshThreads?.()));
     return true;
   };
   const relaunchThread = async (th: HomeThread) => {
@@ -147,6 +198,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const act = (a: ThreadAct) => {
     if (a.act === "answer") return answer(a.card, a.reply);
     if (a.act === "send") return reply(a.thread, a.text);
+    if (a.act === "draft") return draft(a.thread.key, a.text);
     if (a.act === "close") return close(a.thread, a.outcome);
     if (a.act === "relaunch") return relaunchThread(a.thread);
     if (a.act === "cancel") return compose(null);
@@ -154,7 +206,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (a.act === "pull") return openPull(a.thread.card ?? 0);
     if (a.thread.type === "learning" && a.thread.card) return readPull(a.thread.card);
   };
-  return { setup: reads.setup, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, handGroups, folded, fold, listRead, listNotices };
+  return { setup: reads.setup, conversation: reads.conversation, failed, drafts, pointer: held.pointer, hold: held.hold, reading, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, folded, fold, listRead, listNotices };
 }
 
 const heldWhy = (a: { why?: string } | undefined): string => a?.why ?? "";

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { HomeHandGroup as HandGroupData, HomeRead, HomeScope, HomeSource, HomeThread, HomeThreadView, ThreadAct, ThreadType } from "~/utils/home";
+import type { HomeFailed, HomeRead, HomeScope, HomeSource, HomeThread, HomeThreadGroup, HomeThreadView, ThreadAct, ThreadType } from "~/utils/home";
 
-const props = withDefaults(defineProps<{ view: HomeThreadView; scope: HomeScope; types: readonly ThreadType[]; read: HomeRead; hand?: readonly HandGroupData[] | null; folded?: readonly string[]; notices?: readonly HomeSource[]; composing?: string; fresh?: { session: string; card: number } | null; pulls?: Readonly<Record<number, string>>; busy?: boolean; failure?: string }>(), { hand: null, folded: () => [], notices: () => [], composing: "", fresh: null, pulls: () => ({}), busy: false, failure: "" });
+const props = withDefaults(defineProps<{ view: HomeThreadView & { groups: readonly HomeThreadGroup[] }; scope: HomeScope; types: readonly ThreadType[]; read: HomeRead; folded?: readonly string[]; notices?: readonly HomeSource[]; composing?: string; fresh?: { session: string; card: number } | null; pulls?: Readonly<Record<number, string>>; drafts?: Readonly<Record<string, string>>; busy?: boolean; failed?: HomeFailed | null; current?: string }>(), { current: "", folded: () => [], notices: () => [], composing: "", fresh: null, pulls: () => ({}), drafts: () => ({}), busy: false, failed: null });
 const emit = defineEmits<{ scope: [scope: HomeScope]; type: [type: ThreadType]; types: []; fold: [key: string]; open: [thread: HomeThread]; page: [thread: HomeThread]; act: [a: ThreadAct] }>();
 const { t } = useI18n();
 const counted = (id: "hand" | "agent" | "queued" | "failed", word: string) => (props.view.counts[id] ? `${word} ${props.view.counts[id]}` : word);
@@ -23,7 +23,7 @@ const empty = computed(() => label(THREAD_EMPTY_WORDS[props.scope]));
 <template>
   <section class="threads" :aria-label="t('shell.home.threads.title')" data-test="home-threads">
     <header class="threads__head">
-      <h2>{{ t('shell.home.threads.title') }}<small v-if="scope === 'hand'">{{ t('shell.home.threads.scopeHand') }}</small><small v-else>{{ t('shell.home.threads.scope') }}</small></h2>
+      <h2>{{ t('shell.home.threads.title') }}</h2>
       <BaseSegmented :model-value="scope" :options="scopes" :label="t('shell.home.threads.label')" data-test="threads-scope" @update:model-value="(s) => emit('scope', s)" />
       <div class="threads__types" role="group" :aria-label="t('shell.home.threads.typesLabel')" data-test="threads-types">
         <button v-for="k in THREAD_TYPES" :key="k" type="button" :aria-pressed="shown(k)" :title="shown(k) ? typeName(k) : t('shell.home.threads.typeHidden', { type: typeName(k) })" :aria-label="typeName(k)" :data-type="k" @click="emit('type', k)">
@@ -36,19 +36,16 @@ const empty = computed(() => label(THREAD_EMPTY_WORDS[props.scope]));
       <div v-for="w in [60, 44, 52]" :key="w" class="threads__ghost"><i /><i /><i :style="{ width: `${w}%` }" /></div>
     </div>
     <template v-else>
-      <template v-if="hand?.length">
-        <HomeHandGroup v-for="g in hand" :key="g.key" :group="g" :folded="folded.includes(g.key)" :composing="composing" :fresh="fresh" :pulls="pulls" :busy="busy" :failure="failure" @fold="emit('fold', $event)" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
+      <template v-if="view.groups.length">
+        <HomeHandGroup v-for="g in view.groups" :key="g.key" :group="g" :scope="scope" :folded="folded.includes(g.key)" :composing="composing" :fresh="fresh" :pulls="pulls" :busy="busy" :drafts="drafts" :failed="failed" :current="current" @fold="emit('fold', $event)" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
       </template>
-      <ul v-else-if="!hand && view.rows.length" class="threads__list">
-        <HomeThreadRow v-for="th in view.rows" :key="th.key" :thread="th" :composing="composing === th.key" :fresh="homeIsFresh(th, fresh)" :pull="th.card ? pulls[th.card] : undefined" :busy="busy" :failure="failure" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
-      </ul>
       <div v-else class="threads__empty" data-test="threads-empty">
         <template v-if="view.typesOff">
           <p>{{ t('shell.home.threads.typesOff') }}</p>
           <button type="button" class="link" data-test="threads-all-types" @click="emit('types')">{{ t('shell.home.threads.showTypes') }}</button>
         </template>
         <template v-else>
-          <p v-if="!(scope === 'hand' && notices.includes('cards'))" :class="{ 'threads__said': scope === 'hand' }">{{ empty }}</p>
+          <p v-if="!notices.includes('cards')" :class="{ 'threads__said': scope === 'hand' }">{{ empty }}</p>
           <button v-if="scope !== ''" type="button" class="link" @click="emit('scope', '')">{{ t('shell.home.threads.seeAll') }}</button>
           <button v-else type="button" class="link" @click="emit('scope', 'closed')">{{ t('shell.home.threads.seeClosed') }}</button>
         </template>

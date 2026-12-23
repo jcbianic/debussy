@@ -126,10 +126,7 @@ test("the menu's gestures leave the row as one `act` carrying the thread", async
   click(m.find("[data-test=thread-menu]"));
   await m.set({});
   click(m.find("[data-act=relaunch]"));
-  click(m.find("[data-test=thread-menu]"));
-  await m.set({});
-  click(m.find("[data-act=close-done]"));
-  assert.deepEqual(m.emitted.act!.map((a) => a[0]), [{ act: "opened", thread: th }, { act: "relaunch", thread: th }, { act: "opened", thread: th }, { act: "close", thread: th, outcome: "done" }]);
+  assert.deepEqual(m.emitted.act!.map((a) => a[0]), [{ act: "opened", thread: th }, { act: "relaunch", thread: th }]);
 });
 
 test("the menu's open and page are the row's own events, so that a click and the menu do the same", async () => {
@@ -150,10 +147,11 @@ test("a reply sent from the row leaves as `act` send, with the thread and the te
   const area = m.find("[data-surface=reply] textarea") as HTMLTextAreaElement;
   area.value = "Oui";
   area.dispatchEvent(new Event("input", { bubbles: true }));
-  await m.set({});
+  await m.set({ draft: "Oui" });
+  assert.deepEqual(m.emitted.act!.at(-1), [{ act: "draft", thread: th, text: "Oui" }]);
   area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
   await m.set({});
-  assert.deepEqual(m.emitted.act![0], [{ act: "send", thread: th, text: "Oui" }]);
+  assert.deepEqual(m.emitted.act!.at(-1), [{ act: "send", thread: th, text: "Oui" }]);
 });
 
 test("a thread just made is marked, once, for the list to show it", async () => {
@@ -162,78 +160,103 @@ test("a thread just made is marked, once, for the list to show it", async () => 
 });
 
 test("563 a late row carries the alarm clock before its age, and a row on time none", async () => {
-  const late = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 4, late: true }), grouped: true });
+  const late = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 4, late: true }) });
   assert.ok(late.find("[data-test=thread-late]"));
   assert.equal(late.find("[data-test=thread-late]")!.getAttribute("title"), "En retard");
   assert.equal((await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 4 }) })).find("[data-test=thread-late]"), null);
 });
 
-const grouped = (o: Partial<HomeThread> = {}) => mount(ThreadRow, { thread: thread({ type: "card", state: "director", agent: "", session: "", card: 5, word: "awaits", ...o }), grouped: true });
+const carded = (o: Partial<HomeThread> = {}) => mount(ThreadRow, { thread: thread({ type: "card", state: "director", agent: "", session: "", card: 5, word: "awaits", ...o }) });
 
-test("563:C5 in a group the first icon is the gesture's: hand, hammer, alert, bubble", async () => {
+test("631:C1 a card that awaits draws its gesture's icon: hand, hammer, alert", async () => {
   const cases = [["asks", "i-lucide-hand"], ["awaits", "i-lucide-gavel"], ["failed", "i-lucide-circle-alert"]] as const;
   for (const [word, icon] of cases) {
-    const m = await grouped({ word, waiting: word === "asks" ? [{ id: 1, text: "?", answerable: [], actor_name: "", label: "" }] as never : undefined });
+    const m = await carded({ word, waiting: word === "asks" ? [{ id: 1, text: "?", answerable: [], actor_name: "", label: "" }] as never : undefined });
     assert.equal(m.find("[data-test=thread-state] *")!.getAttribute("data-icon"), icon);
-    assert.equal(m.find("li")!.getAttribute("data-grouped"), "true");
   }
-  const talk = await mount(ThreadRow, { thread: thread({ state: "director" }), grouped: true });
-  assert.equal(talk.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-message-circle");
+  const talk = await mount(ThreadRow, { thread: thread({ state: "director" }) });
+  assert.equal(talk.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-hand", "a conversation draws its state");
+  assert.equal(talk.find("[data-test=thread-state]")!.getAttribute("title"), "À toi");
+  const closed = await carded({ type: "request", state: "closed", outcome: "success", word: undefined });
+  assert.equal(closed.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-check", "a card that awaits nothing draws its state");
 });
 
 test("563:C5 a card that leads to its page says the gesture's word, and « Trancher → » asks for the page", async () => {
-  const m = await grouped();
+  const m = await carded();
   const go = m.find("[data-test=thread-go]") as HTMLElement;
   assert.equal(go.textContent!.trim(), "Trancher →");
   go.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   assert.equal(m.emitted.page!.length, 1);
-  assert.equal((await grouped({ word: "failed" })).find("[data-test=thread-go]")!.textContent!.trim(), "Voir pourquoi →");
+  assert.equal((await carded({ word: "failed" })).find("[data-test=thread-go]")!.textContent!.trim(), "Voir pourquoi →");
 });
 
 test("563:C5 a card with a question has no button: it is answered in place; a conversation has none either", async () => {
-  assert.equal((await grouped({ word: "asks", waiting: [{ id: 1, text: "?", answerable: [], actor_name: "", label: "" }] as never })).find("[data-test=thread-go]"), null);
-  assert.equal((await mount(ThreadRow, { thread: thread({ state: "director" }), grouped: true })).find("[data-test=thread-go]"), null);
+  assert.equal((await carded({ word: "asks", waiting: [{ id: 1, text: "?", answerable: [], actor_name: "", label: "" }] as never })).find("[data-test=thread-go]"), null);
+  assert.equal((await mount(ThreadRow, { thread: thread({ state: "director" }) })).find("[data-test=thread-go]"), null);
 });
 
-test("563:C5 the reason of a stop is read on the row; out of a group nothing changes", async () => {
-  assert.equal((await grouped({ word: "failed", why: "outil manquant" })).find("[data-test=thread-why]")!.textContent!.trim(), "outil manquant");
-  const plain = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", session: "", card: 5, word: "failed", why: "x" }) });
-  assert.equal(plain.find("[data-test=thread-go]"), null);
-  assert.equal(plain.find("[data-test=thread-why]"), null);
-  assert.equal(plain.find("li")!.getAttribute("data-grouped"), null);
-  assert.equal(plain.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-hand");
+test("563:C5 the reason of a stop is read on the row", async () => {
+  assert.equal((await carded({ word: "failed", why: "outil manquant" })).find("[data-test=thread-why]")!.textContent!.trim(), "outil manquant");
 });
 
-test("563:C5 the alarm clock is the group's: out of a group a late row has none", async () => {
-  assert.equal((await mount(ThreadRow, { thread: thread({ type: "request", state: "director", session: "", card: 4, late: true }) })).find("[data-test=thread-late]"), null);
+test("631:C1 a row under its board does not say the board's name again; off the boards it keeps its place", async () => {
+  assert.equal((await mount(ThreadRow, { thread: thread({ type: "board", board: "debussy", place: "Debussy" }) })).find("[data-test=thread-place]"), null);
+  assert.ok((await mount(ThreadRow, { thread: thread({ type: "request", session: "", card: 9, place: "Équipe RH" }) })).find("[data-test=thread-place]"));
 });
 
 test("563:C5 a learning or a request that awaits a verdict or failed says « Trancher → » or « Voir pourquoi → », with its gesture's icon", async () => {
   for (const [word, go, icon] of [["awaits", "Trancher →", "i-lucide-gavel"], ["failed", "Voir pourquoi →", "i-lucide-circle-alert"]] as const) {
     for (const type of ["learning", "request"] as const) {
-      const m = await grouped({ type, word });
+      const m = await carded({ type, word });
       assert.equal(m.find("[data-test=thread-go]")!.textContent!.trim(), go);
       assert.equal(m.find("[data-test=thread-state] *")!.getAttribute("data-icon"), icon);
     }
   }
 });
 
-test("563:C5 a conversation in a group says « Reprendre »: the gesture's icon is titled with it", async () => {
-  const m = await mount(ThreadRow, { thread: thread({ state: "director" }), grouped: true });
-  assert.equal(m.find("[data-test=thread-state]")!.getAttribute("title"), "Reprendre");
-  assert.match(m.find("[data-test=thread-state] .sr-only")!.textContent!, /Reprendre/);
-  const card = await grouped({ word: "awaits" });
-  assert.equal(card.find("[data-test=thread-state]")!.getAttribute("title"), "Trancher");
-  assert.equal((await mount(ThreadRow, { thread: thread({ state: "director" }) })).find("[data-test=thread-state]")!.getAttribute("title"), "À toi", "out of a group, the state");
-});
-
 test("641:C9 a verdict's row says the cards it frees, each a link, one that waits for another too marked", async () => {
   const unblocks = [{ id: 610, still: [] }, { id: 621, still: [610] }];
-  const { find, findAll } = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 609, unblocks }), grouped: true });
+  const { find, findAll } = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 609, unblocks }) });
   const line = find("[data-test=thread-frees]")!;
   assert.match(line.textContent!, /Débloque/);
   assert.deepEqual(findAll("[data-test=thread-frees] a").map((a) => [a.getAttribute("href"), a.textContent!.trim(), a.hasAttribute("data-partial")]), [["/cards/610", "610", false], ["/cards/621", "621", true]]);
   assert.match(line.getAttribute("title")!, /610/);
   const none = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 1, unblocks: [] }) });
   assert.equal(none.find("[data-test=thread-frees]"), null);
+});
+
+test("631:C6 a row that can be closed carries ✓ and ✕, which close and open nothing", async () => {
+  const th = thread({ state: "director", title: "Découper" });
+  const m = await mount(ThreadRow, { thread: th });
+  assert.equal(m.find("[data-act=close-done]")!.getAttribute("aria-label"), "Terminer « Découper »");
+  click(m.find("[data-act=close-dropped]"));
+  assert.deepEqual(m.emitted.act, [[{ act: "close", thread: th, outcome: "dropped" }]]);
+  assert.equal(m.emitted.open, undefined);
+});
+
+test("631:C9 no button while the agent works or the line holds it; a delegation at work draws ▷ in their place", async () => {
+  for (const state of ["agent", "queued", "closed"] as const) assert.equal((await mount(ThreadRow, { thread: thread({ state }) })).find("[data-act=close-done]"), null, state);
+  const busy = await mount(ThreadRow, { thread: thread({ state: "failed", working: true }) });
+  assert.equal(busy.find("[data-act=close-done]"), null);
+  assert.equal(busy.find("[data-test=thread-working]")!.getAttribute("title"), "Une délégation travaille encore");
+  assert.equal((await mount(ThreadRow, { thread: thread({ state: "failed" }) })).find("[data-test=thread-working]"), null);
+});
+
+test("631:C6 a row held is marked, and one replied to says « répondu »", async () => {
+  const said = await mount(ThreadRow, { thread: thread({ state: "agent", trace: "said" }) });
+  assert.ok(said.find("li")!.hasAttribute("data-trace"));
+  assert.equal(said.find("[data-test=thread-outcome]")!.textContent!.trim(), "répondu");
+  const closed = await mount(ThreadRow, { thread: thread({ state: "closed", outcome: "done", trace: "closed" }) });
+  assert.equal(closed.find("[data-test=thread-outcome]")!.textContent!.trim(), "fait");
+});
+
+test("631:C10 631:C12 a refusal is written under the row it concerns: the closing's under it, the send's above the field", async () => {
+  const closing = await mount(ThreadRow, { thread: thread(), failed: { key: "assignment:a1", act: "close", why: "Ravel travaille" } });
+  assert.equal(closing.find("[role=alert]")!.textContent!.trim(), "Clôture refusée : Ravel travaille");
+  const sending = await mount(ThreadRow, { thread: thread({ state: "director", door: DOOR }), failed: { key: "assignment:a1", act: "send", why: "mise en pause" } });
+  assert.match(sending.find("[data-surface=reply]")!.textContent!, /mise en pause/);
+  assert.equal(sending.find("[data-test=thread-refused]"), null);
+  const answering = await mount(ThreadRow, { thread: thread({ key: "card:3", card: 3, state: "director" }), failed: { key: "card:3", act: "send", why: "non" } });
+  assert.match(answering.find("[data-test=thread-refused]")!.textContent!, /Réponse refusée : non/);
+  assert.equal((await mount(ThreadRow, { thread: thread(), failed: { key: "assignment:other", act: "close", why: "x" } })).find("[role=alert]"), null);
 });

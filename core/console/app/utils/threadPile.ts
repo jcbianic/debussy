@@ -1,43 +1,24 @@
-// The pile of the Home's panel: the threads the Director steps through (↑ ↓) once the panel is open on one. A pure model, held by `useThreadPile`. The pile is the list seen
-// when the panel opened, frozen: a reply or a new sort moves no thread in it. It holds keys, never positions: `at` is the thread shown.
-import { homeOpensInPanel, type HomeThread } from "./home.ts";
-
-export interface ThreadPile {
-  rows: readonly string[];
-  out: readonly string[];
-  at: string | null;
-  tally: { done: number; dropped: number; replied: readonly string[] };
-}
+// Where the Director reads in the Home's list: the conversations drawn, in the order they are drawn (`useThreadHold` keeps it still while one is read), stepped through one by one.
+// A pure model, held by `useThreadPile`. It holds keys, never positions.
+import { homeOpensInPanel, type HomeThreadGroup } from "./home.ts";
 
 export interface PilePlace { at: number; of: number; prev: string | null; next: string | null }
 
-export const pileOpen = (rows: readonly Pick<HomeThread, "key">[], at: string): ThreadPile => ({ rows: rows.map((r) => r.key), out: [], at, tally: { done: 0, dropped: 0, replied: [] } });
+/** The conversations the list draws: a card opens on its page, and a folded group draws none. */
+export const pileShown = (groups: readonly HomeThreadGroup[], folded: readonly string[]): string[] =>
+  groups.filter((g) => !folded.includes(g.key)).flatMap((g) => g.rows).filter(homeOpensInPanel).map((r) => r.key);
 
-export const pileSuite = (pile: ThreadPile, known: ReadonlyMap<string, HomeThread>): string[] =>
-  pile.rows.filter((key) => { const th = known.get(key); return !pile.out.includes(key) && !!th && homeOpensInPanel(th); });
+/** What is stepped through: those drawn, less those closed while reading (`out`). The one read (`at`) is in it, after the one it followed in the last suite (`seen`); `seen` null: it is apart, a filter started again without it. */
+export function pileSuite(shown: readonly string[], out: ReadonlySet<string>, at: string | null, seen: readonly string[] | null): string[] {
+  const suite = shown.filter((k) => k === at || !out.has(k));
+  if (at === null || seen === null || suite.includes(at)) return suite;
+  const before = seen.slice(0, Math.max(0, seen.indexOf(at))).reverse().find((k) => suite.includes(k));
+  suite.splice(before === undefined ? 0 : suite.indexOf(before) + 1, 0, at);
+  return suite;
+}
 
-export function pilePlace(suite: readonly string[], at: string): PilePlace | null {
+/** `at` 0: the one read is apart from the suite, whose first is the way in. */
+export function pilePlace(suite: readonly string[], at: string): PilePlace {
   const i = suite.indexOf(at);
-  return i < 0 ? null : { at: i + 1, of: suite.length, prev: suite[i - 1] ?? null, next: suite[i + 1] ?? null };
-}
-
-export function pileStep(suite: readonly string[], at: string | null, step: 1 | -1): string | null {
-  if (at === null) return step === -1 ? suite[suite.length - 1] ?? null : null;
-  const i = suite.indexOf(at);
-  return suite[i + step] ?? at;
-}
-
-export function pileClose(pile: ThreadPile, suite: readonly string[], key: string, outcome: "done" | "dropped"): ThreadPile {
-  const tally = { ...pile.tally, [outcome]: pile.tally[outcome] + 1 };
-  return { ...pile, out: [...pile.out, key], tally, at: pile.at === key ? suite[suite.indexOf(key) + 1] ?? null : pile.at };
-}
-
-export const pileReplied = (pile: ThreadPile, key: string): ThreadPile =>
-  pile.tally.replied.includes(key) ? pile : { ...pile, tally: { ...pile.tally, replied: [...pile.tally.replied, key] } };
-
-export function pileArrive(pile: ThreadPile, view: readonly string[], known: ReadonlyMap<string, HomeThread>): ThreadPile {
-  const fresh = view.filter((key) => !pile.rows.includes(key));
-  if (!fresh.length) return pile;
-  const next = { ...pile, rows: [...pile.rows, ...fresh] };
-  return pile.at === null ? { ...next, at: fresh.find((key) => { const th = known.get(key); return !!th && homeOpensInPanel(th); }) ?? null } : next;
+  return { at: i + 1, of: suite.length, prev: i > 0 ? suite[i - 1]! : null, next: suite[i + 1] ?? null };
 }

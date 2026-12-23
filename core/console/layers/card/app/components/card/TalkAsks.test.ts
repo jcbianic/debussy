@@ -298,3 +298,13 @@ test("555:C4 a citation is drawn under the message that cites, and under the ans
   const order = findAll("[data-test=chat] [data-test=card-mark], [data-test=chat] [data-test=bubble]").map((e) => e.getAttribute("data-type") ?? e.textContent?.trim());
   assert.deepEqual(order, ["Relis le cadrage", "framing", "Fait.", "plan"]);
 });
+
+test("631:C13 a handler's thread that cannot be read keeps the asks and the field, and does not say there is no handler", async () => {
+  session = Promise.reject(gateway.failure(500, "boum"));
+  (session as Promise<unknown>).catch(() => {});
+  const { find } = await mount(TalkAsks, props());
+  const start = find("[data-test=card-talk-start]")!;
+  assert.ok(start.querySelector("[data-test=thread-failed]"));
+  assert.ok(start.querySelector("[data-test=card-ask-14]"));
+  assert.doesNotMatch(start.textContent!, /Pas de handler|La conversation se lit/);
+});

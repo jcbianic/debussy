@@ -25,3 +25,15 @@ test("busy, both buttons are disabled", async () => {
   assert.equal((m.find("[data-act=close-done]") as HTMLButtonElement).disabled, true);
   assert.equal((m.find("[data-act=close-dropped]") as HTMLButtonElement).disabled, true);
 });
+
+test("631:C16 on a row the two buttons are marks alone, each naming its conversation", async () => {
+  const m = await mount(ThreadClose, { busy: false, about: "Découper" });
+  assert.equal(m.find("[role=group]")!.getAttribute("aria-label"), "Clore « Découper »");
+  const done = m.find("[data-act=close-done]")!;
+  assert.equal(done.textContent!.trim(), "");
+  assert.equal(done.getAttribute("aria-label"), "Terminer « Découper »");
+  assert.equal(done.getAttribute("title"), "Terminer");
+  assert.equal(m.find("[data-act=close-dropped]")!.getAttribute("aria-label"), "Abandonner « Découper »");
+  click(done);
+  assert.deepEqual(m.emitted.close, [["done"]]);
+});

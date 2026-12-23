@@ -4,7 +4,6 @@ import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import Inspect from "./Inspect.vue";
-import ThreadPane from "./ThreadPane.vue";
 
 startEach(import.meta.url);
 
@@ -21,15 +20,6 @@ const unfold = async (find: (s: string) => Element | null) => {
   (find("[data-test=say-more]") as HTMLElement).click();
   await settle();
 };
-
-test("a thread's panel unfolds a cut say to its whole", async () => {
-  (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
-  serve();
-  const { find } = await mount(ThreadPane, { title: "t", session: "s1", chat, error: false, now: 0, persona: null });
-  await unfold(find);
-  assert.equal(gateway.to("GET /api/sessions/s1/verbatim").length, 1);
-  assert.match(find(".say__text")?.textContent ?? "", /jusqu'au bout/);
-});
 
 test("the inspector of a sub-session unfolds a cut say to its whole", async () => {
   (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });

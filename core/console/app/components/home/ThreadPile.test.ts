@@ -59,3 +59,8 @@ test("when N grows, the count is flagged for a moment; it is not at the start, n
   await m.set({ place: place(2, 4) });
   assert.equal(at().classList.contains("pile__at--grew"), false);
 });
+
+test("a conversation apart from the list has no number in it", async () => {
+  const m = await mount(ThreadPile, { place: { at: 0, of: 2, prev: null, next: "n" }, title: "T" });
+  assert.equal(m.find("[data-test=pile-at]")!.textContent!.replace(/\s+/g, ""), "–/2");
+});

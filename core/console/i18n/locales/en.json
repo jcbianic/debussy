@@ -390,7 +390,8 @@
         "notTold": "Reply written, not delivered",
         "refused": "Reply refused",
         "see": "see #{id}",
-        "relaunched": "Conversation relaunched"
+        "relaunched": "Conversation relaunched",
+        "refusedBecause": "Answer refused: {why}"
       },
       "awaiting": "To deal with",
       "cardsFailed": "The cards that wait could not be read: what is listed here may be stale, and the absence of a card says nothing.",
@@ -484,14 +485,14 @@
         "none": "No request possible: talk to the instance's steward first."
       },
       "hand": {
-        "said": "{label}: {n} request, the oldest has waited {since}.|{label}: {n} requests, the oldest has waited {since}.",
-        "saidLate": "{label}: {n} request, {late} late, the oldest has waited {since}.|{label}: {n} requests, {late} late, the oldest has waited {since}.",
+        "said": "{label}: {n} row|{label}: {n} rows",
+        "saidLate": "{n} late",
+        "saidHand": "{n} yours, the oldest has waited {since}",
         "oldest": "Longest wait"
       },
       "threads": {
         "title": "Threads",
         "scope": "Off board",
-        "scopeHand": "yours · boards included",
         "late": "Late",
         "label": "Filter by state",
         "typesLabel": "Filter by type",
@@ -550,8 +551,7 @@
           "metaClick": "⌘ click",
           "relaunch": "Relaunch",
           "pull": "Open the PR",
-          "decide": "Rule on it",
-          "close": "Close"
+          "decide": "Rule on it"
         },
         "reply": {
           "placeholder": "Your reply to {agent}…",
@@ -563,26 +563,31 @@
           "prev": "Previous thread",
           "next": "Next thread",
           "at": "{at} / {of}",
-          "said": "Thread {at} of {of}: {title}",
-          "end": {
-            "empty": "Nothing left in this list",
-            "rest": "End of the list",
-            "done": "Done",
-            "dropped": "Dropped",
-            "replied": "Replied",
-            "back": "See the thread left again | See the {n} threads left again",
-            "home": "Back to the Home"
-          }
+          "said": "Thread {at} of {of}: {title}"
         },
         "closing": {
           "done": "Mark done",
           "dropped": "Drop",
-          "refused": "Close refused",
           "label": "Close:",
           "group": "Close the conversation",
           "doneTitle": "Close the conversation as done",
           "droppedTitle": "Close the conversation as dropped",
-          "said": "Conversation closed: {outcome}"
+          "about": "Close “{title}”",
+          "doneAbout": "Finish “{title}”",
+          "droppedAbout": "Drop “{title}”",
+          "refusedBecause": "Closing refused: {why}"
+        },
+        "said": "replied",
+        "working": "A delegation is still working",
+        "read": {
+          "back": "Back to the list",
+          "label": "Reading",
+          "hide": "Close the reading",
+          "session": "Open the session's page",
+          "reading": "Reading the conversation…",
+          "working": "{agent} is working",
+          "delegated": "A delegation is working",
+          "review": "Read again"
         }
       }
     },

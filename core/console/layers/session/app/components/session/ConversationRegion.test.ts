@@ -365,3 +365,12 @@ test("637 an `autofocus` composer asks the field to take the focus, without sess
     off.unmount();
   }
 });
+
+test("631:C13 a conversation that cannot be read says it in place of the messages: nothing says it is being read, nor that there is none", async () => {
+  serve();
+  gateway.on("GET /api/sessions/s1", () => { throw gateway.failure(500, "boum"); });
+  const { find } = await region({ session: "s1" }, { empty: () => h("p", { "data-test": "nothing-yet" }), unread: () => h("p", { "data-test": "kept" }) });
+  assert.ok(find("[data-test=thread-failed]"));
+  assert.equal(find("[data-test=nothing-yet]"), null);
+  assert.ok(find("[data-test=kept]"), "what a caller keeps under the failure");
+});

@@ -40,6 +40,7 @@ test("without a steward, the panel says the first message makes it born, and sen
 });
 
 test("a steward leads to its session page by its id, while its conversation is read", async () => {
+  gateway.on("GET /api/sessions/s1", () => new Promise(() => {}));   // never answers: a read that fails says so instead
   const { find } = await mount(Steward, { ...base, steward, shown: "s1" });
   assert.equal(find("[data-test=board-steward-page]")!.getAttribute("href"), "/observability/sessions/s1");
   assert.equal(find("[data-test=board-steward-page]")!.textContent, "Session");
