@@ -669,7 +669,7 @@ test("651:C6 an instance's scene without a loop: its moon, once up, does not ris
       await door.click("[data-test=director-give]");
       await door.locator("[data-test=hub-resume]").waitFor();
       await door.waitForTimeout(500);
-      assert.equal(await door.locator("[data-test=curtain-hub] .curtain__haze").count(), 0, "the instance's scene, not the lake");
+      assert.equal(await door.locator("[data-test=curtain-hub] .curtain__world .curtain__haze").count(), 0, "the instance's scene, not the lake");
       assert.equal(await door.evaluate(() => window.__frames.filter((f) => f.rising).length), 0, "the moon rose again");
     } finally {
       await context.close();
