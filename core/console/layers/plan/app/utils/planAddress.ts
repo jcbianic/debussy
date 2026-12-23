@@ -49,6 +49,9 @@ export function planCut(query: RouteQuery): PlanCut {
   return { columns, rows, scope: scope.join(":") || "all", boards };
 }
 
+/** What tells two cuts apart, the one an answer carries from the one the address asks. */
+export const planCutKey = (cut: { columns: string; rows: string; scope: string; boards?: readonly string[] }): string => [cut.columns, cut.rows, cut.scope, (cut.boards ?? []).join(",")].join(":");
+
 /** The key a read of the plan at `cut` is kept under: `plan` for the plain cut (shared with the sidebar, whose badge counts the whole instance), else `plan:` and the cut's query. The one place that says it. */
 export const planReadKey = (cut: PlanCut): string => {
   const q = new URLSearchParams(planCutQuery(cut)).toString();

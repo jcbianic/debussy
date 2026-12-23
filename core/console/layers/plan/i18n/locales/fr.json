@@ -95,27 +95,28 @@
       "capture": "noter une idée"
     },
     "road": {
-      "hint": "Glissez une entrée d'un horizon à l'autre, ou choisissez son horizon sur la carte.",
+      "hint": "Glissez une entrée d'un horizon à l'autre, ou choisissez son horizon sur sa tuile.",
+      "hintRelease": "Glissez une feature dans une release pour l'y ranger, ou dans « Sans release » pour l'en sortir.",
       "none": "Sans horizon",
       "move": "Horizon de l'entrée",
       "horizons": {
         "now": "Maintenant",
         "next": "Ensuite",
         "later": "Plus tard",
-        "live": "En cours"
+        "live": "Armées depuis le plan"
       },
       "empty": "Rien n'est encore rangé : rangez des entrées au tri, elles viennent ici.",
       "problem": "Le fichier des horizons n'est pas lu : {why}. La dernière définition valide reste en service.",
       "moved": "Entrée placée dans « {horizon} ».",
       "gatewayDown": "La passerelle ne répond pas : la feuille de route se relira dès qu'elle reviendra.",
       "rows": {
-        "none": "Libre",
+        "none": "Sans regroupement",
         "feature": "Par feature",
         "board": "Par board"
       },
       "noFeature": "Sans feature",
       "noBoard": "Sans board",
-      "group": "Regrouper",
+      "group": "Lignes :",
       "columns": {
         "horizon": "Horizon",
         "release": "Release"
@@ -123,7 +124,7 @@
       "noRelease": "Sans release",
       "filed": "Feature rangée dans « {release} ».",
       "unfiled": "Feature sortie de sa release.",
-      "columnsLabel": "Colonnes"
+      "columnsLabel": "Colonnes :"
     },
     "arm": {
       "action": "Armer",
@@ -151,7 +152,7 @@
       "archived": "archivée"
     },
     "subs": "{done}/{total} sous-cartes",
-    "live": "Les cartes armées, lues sur leurs boards : on n'y déplace rien.",
+    "live": "Les cartes nées d'une entrée de ce plan. Les cartes créées sur un board n'y paraissent pas.",
     "nav": {
       "label": "Planification",
       "yours": "{n} à armer pour vous",
@@ -193,7 +194,7 @@
       "none": "Rien à armer pour l’instant."
     },
     "release": {
-      "open": "En cours",
+      "open": "Ouverte",
       "ready": "Prête",
       "delivered": "Livrée",
       "reopened": "Rouverte",

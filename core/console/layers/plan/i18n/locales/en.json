@@ -95,27 +95,28 @@
       "capture": "note an idea"
     },
     "road": {
-      "hint": "Drag an intake from one horizon to another, or pick its horizon on the card.",
+      "hint": "Drag an intake from one horizon to another, or pick its horizon on its tile.",
+      "hintRelease": "Drag a feature into a release to file it there, or into “No release” to take it out.",
       "none": "No horizon",
       "move": "The intake's horizon",
       "horizons": {
         "now": "Now",
         "next": "Next",
         "later": "Later",
-        "live": "In progress"
+        "live": "Armed"
       },
       "empty": "Nothing is placed yet: rank intakes in the triage and they come here.",
       "problem": "The horizons file is not read: {why}. The last valid definition stays in use.",
       "moved": "Intake placed in “{horizon}”.",
       "gatewayDown": "The gateway does not answer: the road will be read again as soon as it is back.",
       "rows": {
-        "none": "Free",
+        "none": "Ungrouped",
         "feature": "By feature",
         "board": "By board"
       },
       "noFeature": "No feature",
       "noBoard": "No board",
-      "group": "Group",
+      "group": "Rows:",
       "columns": {
         "horizon": "Horizon",
         "release": "Release"
@@ -123,7 +124,7 @@
       "noRelease": "No release",
       "filed": "Feature filed in “{release}”.",
       "unfiled": "Feature taken out of its release.",
-      "columnsLabel": "Columns"
+      "columnsLabel": "Columns:"
     },
     "arm": {
       "action": "Arm",
@@ -151,7 +152,7 @@
       "archived": "archived"
     },
     "subs": "{done}/{total} sub-cards",
-    "live": "The armed cards, read on their boards: nothing is moved here.",
+    "live": "The cards born from an intake of this plan. Cards created on a board do not show here.",
     "nav": {
       "label": "Planning",
       "yours": "{n} to arm for you",
@@ -193,7 +194,7 @@
       "none": "Nothing to arm for now."
     },
     "release": {
-      "open": "In progress",
+      "open": "Open",
       "ready": "Ready",
       "delivered": "Delivered",
       "reopened": "Reopened",

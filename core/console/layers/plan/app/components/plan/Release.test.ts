@@ -12,7 +12,7 @@ test("a release says its name, its indicative date, its progress and its state, 
   assert.match(text, /1\.0/);
   assert.match(text, /2027-03-01/);
   assert.match(find("[data-test=plan-feature-progress]")!.textContent ?? "", /1\/4 finies, 3 en cours/);
-  assert.match(find("[data-test=plan-release-state]")!.textContent ?? "", /En cours/);
+  assert.match(find("[data-test=plan-release-state]")!.textContent ?? "", /Ouverte/);
   assert.doesNotMatch(text, /release:2/);
 });
 
