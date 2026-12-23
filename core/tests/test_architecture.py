@@ -762,11 +762,11 @@ def test_the_interface_guard_bites():
 # a view (pydantic) and a Protocol (a port) are walked through, not counted, and a function the package exports is a name, not a verb.
 INTERFACE = {
     "session": (
-        67,  # UX 48: + `SCHEMA_V28` (a report's run); card 661: + `SCHEMA_V29`, the request of a session that leaves
+        68,  # UX 48: + `SCHEMA_V28` (a report's run); card 661: + `SCHEMA_V29`, the request of a session that leaves; + `SCHEMA_V30`, the ledger's entry that lets the lists of sessions be cut and counted on an index
         38,  # card 661: + `leave`, the last run a session is asked for before its relief; `SessionState.said` and `.awaits`, fields until then, are worked out when asked; `SessionState.of` is gone
     ),
     "agent": (
-        67,  # card 661: + `Leave`, that request through the one door `tell`
+        68,  # card 661: + `Leave`, that request through the one door `tell`; + `SCHEMA_V16`, the ledger's entry that finds a page of the assignments and a thread by an index
         58,  # card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads; + `filed`: the setup counts the agents the instance declares, without reading what each of them cost
     ),
     "board": (

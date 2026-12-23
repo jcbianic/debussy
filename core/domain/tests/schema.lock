@@ -145,3 +145,5 @@ fdbd1f26af333a2b board.SCHEMA_V22
 6e70c536d80d2bd6 session.SCHEMA_V29
 ea3b823ad13cae7d board.SCHEMA_V25
 0aeb653aceb0ba12 card.SCHEMA_V34
+c0702fb1b781a21b session.SCHEMA_V30
+c1aae42ce444c796 agent.SCHEMA_V16

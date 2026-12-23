@@ -442,6 +442,22 @@ def test_the_list_is_narrowed_and_paged(world):
     assert kind_of(lambda: world.assignments.list(limit=-1)) == (Kind.INVALID, "PAGE")
 
 
+def test_the_list_of_the_archived_ones_and_of_the_others_page_and_count_as_the_whole_list_says(world):
+    for n in range(4):
+        tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
+    for n in (0, 2):
+        world.sessions.archive(world.assignments.get(f"lead-{n}").assignment.current.id)
+    with world.ledger.lock:  # the session of `lead-3` goes to `lead-2`: one is left with none, the other has an archived one and this one
+        world.ledger.db.execute("UPDATE sessions SET owner_ref='3' WHERE owner_kind='assignment' AND owner_ref='4'")
+    whole = world.assignments.list(archived=None).assignments
+    assert [(a.name, a.archived) for a in whole] == [("lead-3", False), ("lead-2", False), ("lead-1", False), ("lead-0", True)]
+    for archived in (None, False, True):
+        kept = [a.name for a in whole if archived is None or a.archived is archived]
+        pages = [world.assignments.list(archived=archived, limit=2, offset=at) for at in (0, 2)]
+        assert [a.name for page in pages for a in page.assignments] == kept
+        assert {page.total for page in pages} == {len(kept)}
+
+
 def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_leaves_the_others(tmp_path):
     path = tmp_path / "l.sqlite"
     old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V1)], migrate=True)

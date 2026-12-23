@@ -127,27 +127,28 @@ SCHEMA_V14 = "CREATE INDEX assignments_role ON assignments(role);"
 
 SCHEMA_V15 = "ALTER TABLE assignments ADD COLUMN runner TEXT NOT NULL DEFAULT '';"
 
-# The owner is found by its primary key: `CAST(.. AS INTEGER)` reads a numeric prefix, so the text equality keeps only the canonical references.
-_OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
+# A page of the assignments, the newest first, and the conversations of a thread, found without reading every row.
+SCHEMA_V16 = """
+    CREATE INDEX assignments_born ON assignments(born_at);
+    CREATE INDEX assignments_thread ON assignments(thread);
+"""
 
-
-def _listed(source: str) -> str:
-    """The query that reads an assignment with its sessions counted and summed and the name of its owner, over `source`: the table, or
-    a page of it already cut (`Store.listed`), so that the sessions are counted for the rows kept and not for all."""
-    return f"""
-    SELECT a.*,
-      (SELECT COUNT(*) FROM sessions s WHERE {_OWN}) AS n_sessions,
-      (SELECT COUNT(*) FROM sessions s WHERE {_OWN} AND s.archived_at IS NULL) AS n_live,
-      (SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN}) AS cost,
+# The sessions of an assignment (`x`), by the index of their owner, which says which are archived and what each cost: no session is read.
+_OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(x.id AS TEXT)"
+_COST = f"(SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN})"
+_LIVE = f"SELECT 1 FROM sessions s WHERE {_OWN} AND s.archived_at IS NULL"
+# It is archived once it had sessions and none is left: one with no session yet is not.
+_ARCHIVED = f"(EXISTS (SELECT 1 FROM sessions s WHERE {_OWN}) AND NOT EXISTS ({_LIVE}))"
+_NEWEST = " ORDER BY x.born_at DESC, x.id DESC"
+# The assignments of a page (their ids, `k`) as a read shows them: their sessions counted and summed, and the name of their owner, found by its
+# primary key: `CAST(.. AS INTEGER)` reads a numeric prefix, so the text equality keeps only the canonical references.
+_LISTED = f"""
+    SELECT x.*,
+      (SELECT COUNT(*) FROM sessions s WHERE {_OWN}) AS n_sessions, (SELECT COUNT(*) FROM ({_LIVE})) AS n_live, {_COST} AS cost,
       COALESCE(o.name, '') AS owner_name
-    FROM {source} a
-    LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND o.id = CAST(a.owner_ref AS INTEGER)
-      AND CAST(o.id AS TEXT) = a.owner_ref"""
-
-
-_LISTED = _listed("assignments")
-
-_ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
+    FROM ({{page}}) p CROSS JOIN assignments x ON x.id = p.k
+    LEFT JOIN assignments o ON x.owner_kind = 'assignment' AND o.id = CAST(x.owner_ref AS INTEGER) AND CAST(o.id AS TEXT) = x.owner_ref
+    {_NEWEST}"""
 # The tree of each assignment given: `d` is MATERIALIZED and each recursive step puts the table on the left of a CROSS JOIN, so SQLite computes `d` once and reads through `(owner_kind, owner_ref)` instead of re-evaluating it for every row.
 _TREE = """
     WITH RECURSIVE
@@ -337,15 +338,11 @@ class AssignmentStore:
             given_by=given_by,
             born_of=born_of,
         )
-        if limit and archived is None:  # nothing computed is asked: cut the page on the table, then count the sessions of its rows
-            page = f"(SELECT * FROM assignments x{sql} ORDER BY x.born_at DESC, x.id DESC LIMIT ? OFFSET ?)"
-            sql, args = f"SELECT * FROM ({_listed(page)}) x ORDER BY x.born_at DESC, x.id DESC", [*args, limit, offset]
-        else:
-            sql = f"SELECT * FROM ({_LISTED}) x{sql} ORDER BY x.born_at DESC, x.id DESC"
-            if limit:
-                sql += " LIMIT ? OFFSET ?"
-                args += [limit, offset]
-        return [_load(r) for r in self._db.execute(sql, args)]
+        page = f"SELECT x.id AS k FROM assignments x{sql}"  # cut on the table alone: the sessions are counted for the rows it keeps
+        if limit:
+            page += f"{_NEWEST} LIMIT ? OFFSET ?"
+            args += [limit, offset]
+        return [_load(r) for r in self._db.execute(_LISTED.format(page=page), args)]
 
     def counted(
         self,
@@ -358,12 +355,11 @@ class AssignmentStore:
         given_by: str = "",
         born_of: Sequence[tuple[str, str]] = (),
     ) -> int:
-        """How many match, exactly. Without `archived` (which reads the sessions) only the table is read, no row loaded."""
+        """How many match, exactly, no row loaded; `archived` alone reads the sessions, by the index of their owner."""
         sql, args = self._where(
             owner=owner, role=role, thread=thread, archived=archived, delegation=delegation, given_by=given_by, born_of=born_of
         )
-        source = "assignments" if archived is None else f"({_LISTED})"
-        return int(self._db.execute(f"SELECT COUNT(*) FROM {source} x{sql}", args).fetchone()[0])
+        return int(self._db.execute(f"SELECT COUNT(*) FROM assignments x{sql}", args).fetchone()[0])
 
     def delegations(self, role: str) -> tuple[dict[str, int], dict[str, int]]:
         """The delegations of an agent counted by partner, over the whole history: `(given, received)`, the agent each was given to and
@@ -377,9 +373,7 @@ class AssignmentStore:
     def by_role(self) -> dict[str, tuple[int, float]]:
         """Every role an assignment has, archived ones included, with how many have it and what their own sessions cost: one grouping in
         SQL, a row a role, no assignment nor session loaded."""
-        rows = self._db.execute(
-            f"SELECT a.role, COUNT(*), SUM((SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN})) FROM assignments a GROUP BY a.role"
-        )
+        rows = self._db.execute(f"SELECT x.role, COUNT(*), SUM({_COST}) FROM assignments x GROUP BY x.role")
         return {r[0]: (int(r[1]), float(r[2] or 0)) for r in rows}
 
     def born(self, role: str) -> list[tuple[str, str]]:
@@ -395,9 +389,8 @@ class AssignmentStore:
         each was born: `(agent, args, how many, when the first was born, what their own sessions cost)`. What its versions, its count of
         assignments and their cost are read from: one grouping in SQL, no assignment nor session loaded."""
         rows = self._db.execute(
-            "SELECT a.agent, a.args, COUNT(*) AS n, MIN(a.born_at) AS since,"
-            f" SUM((SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN})) AS cost"
-            " FROM assignments a WHERE a.role = ? GROUP BY a.agent, a.args ORDER BY MIN(a.born_at), MIN(a.id)",
+            f"SELECT x.agent, x.args, COUNT(*) AS n, MIN(x.born_at) AS since, SUM({_COST}) AS cost"
+            " FROM assignments x WHERE x.role = ? GROUP BY x.agent, x.args ORDER BY MIN(x.born_at), MIN(x.id)",
             (role,),
         )
         return [(r["agent"], r["args"], int(r["n"]), r["since"], float(r["cost"] or 0)) for r in rows]
@@ -438,7 +431,7 @@ class AssignmentStore:
         given = json.dumps([[root, o.kind, o.ref] for root, o in owners])
         return self._db.execute(
             f"{_REACH} SELECT d.root, d.id, NULL, d.depth, d.parent, a.name, a.role, a.thread, a.born_at AS at, a.id AS n"
-            " FROM d JOIN assignments a ON a.id = d.id WHERE ?"
+            " FROM d CROSS JOIN assignments a ON a.id = d.id WHERE ?"
             " UNION ALL SELECT d.root, d.id, s.id, NULL, NULL, NULL, NULL, NULL, s.started_at, s.rowid FROM d CROSS JOIN sessions s"
             " ON s.owner_kind = 'assignment' AND s.owner_ref = d.ref"
             " UNION ALL SELECT p.root, NULL, s.id, NULL, NULL, NULL, NULL, NULL, s.started_at, s.rowid FROM p CROSS JOIN sessions s"
@@ -544,7 +537,8 @@ class AssignmentStore:
             terms.append(f"(x.owner_kind, x.owner_ref) IN {PAIRS}")  # one parameter: a chain of ORs stops at 1000
             args.append(pairs(owners))
         if role:
-            terms.append("x.role = ?")
+            # The `+` keeps an owner's few assignments to the owner's index: SQLite has no statistics, and takes the role's, which holds hundreds
+            terms.append("+x.role = ?" if owner is not None else "x.role = ?")
             args.append(role)
         if delegation:
             terms.append("x.owner_kind = 'assignment'")

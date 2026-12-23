@@ -338,6 +338,16 @@ SCHEMA_V29 = """
     ALTER TABLE sessions ADD COLUMN last_ask INTEGER NOT NULL DEFAULT 0;
 """
 
+# What a list asks of every session, read from an index: a row is some 4 KB, most of it what the session was launched with. The sessions not
+# archived in the order they started, with what narrows and counts them (`archived_at`, though NULL there, lets the index answer alone);
+# those of a role; and, by owner, which are archived and what each cost.
+SCHEMA_V30 = """
+    CREATE INDEX sessions_open ON sessions(started_at, status, owner_kind, archived_at) WHERE archived_at IS NULL;
+    CREATE INDEX sessions_role ON sessions(role);
+    DROP INDEX sessions_owner;
+    CREATE INDEX sessions_owner ON sessions(owner_kind, owner_ref, archived_at, cost_usd);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -353,31 +363,20 @@ _NOW = (
     " LEFT JOIN runs r ON r.rowid = (SELECT x.rowid FROM runs x WHERE x.session_id = s.id ORDER BY x.n DESC LIMIT 1)"
     " LEFT JOIN messages h ON h.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered')"
 )
-_FROM = (
-    " FROM sessions s"
-    " LEFT JOIN sessions o ON s.owner_kind = 'session' AND o.id = s.owner_ref"
-    " LEFT JOIN sessions q ON s.requester_kind = 'session' AND q.id = s.requester_ref"
-)
+_OWNER = " LEFT JOIN sessions o ON s.owner_kind = 'session' AND o.id = s.owner_ref"
 _LISTED = (
-    "SELECT s.*,"
-    " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id) AS n_runs,"
-    " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS n_pending,"
-    " COALESCE((SELECT r.result <> '' FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1), 0) AS said,"
-    " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS pending_since,"
+    f"{_WAITING} SELECT s.*, (SELECT COUNT(*) FROM runs x WHERE x.session_id = s.id) AS n_runs,"
+    " COALESCE(w.n, 0) AS n_pending, COALESCE(w.since, '') AS pending_since,"
     " (SELECT COUNT(*) FROM sessions c WHERE c.owner_kind = 'session' AND c.owner_ref = s.id AND c.archived_at IS NULL) AS n_sub_sessions,"
-    " (SELECT m.state FROM messages m WHERE m.id = s.last_ask) AS ask_state,"
-    " (SELECT r.status FROM messages m JOIN runs r ON r.id = m.run_id WHERE m.id = s.last_ask) AS ask_status,"
-    " (SELECT r.result FROM messages m JOIN runs r ON r.id = m.run_id WHERE m.id = s.last_ask) AS ask_result,"
-    " (SELECT r.result FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_result,"
-    " (SELECT r.missing FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_missing,"
-    " (SELECT r.status FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_status,"
-    " (SELECT r.rate_limits FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_rate_limits,"
-    " (SELECT r.ended_at FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_ended_at,"
-    " (SELECT m.sender_kind FROM messages m WHERE m.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered'))"
-    " AS heard_kind,"
-    " (SELECT m.sender_ref FROM messages m WHERE m.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered'))"
-    " AS heard_ref,"
-    " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name" + _FROM
+    " k.state AS ask_state, a.status AS ask_status, a.result AS ask_result,"
+    " r.result AS last_result, r.missing AS last_missing, r.status AS last_status, r.rate_limits AS last_rate_limits,"
+    " r.ended_at AS last_ended_at, h.sender_kind AS heard_kind, h.sender_ref AS heard_ref,"
+    " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name"
+)
+# Beside them, who asked for it, and of a session that leaves the request of its last run (`k`) and the run that read it (`a`).
+_SHOWN = (
+    f"{_OWNER} LEFT JOIN sessions q ON s.requester_kind = 'session' AND q.id = s.requester_ref{_NOW}"
+    " LEFT JOIN messages k ON k.id = s.last_ask LEFT JOIN runs a ON a.id = k.run_id"
 )
 # The orders a list can take: a column, read so that descending is the natural way (the newest, the dearest, what needs an eye first).
 # The status ranks what runs, then what waits, then what went wrong, then what was stopped, then what is done.
@@ -416,6 +415,8 @@ def _where(
     places: Mapping[str, str] | None = None,
     named: tuple[Owner, ...] = (),
 ) -> tuple[str, list[Any]]:
+    """The sessions these arguments keep, as what follows `FROM sessions s`, and its parameters; a search alone reads who owns them."""
+    owner_name = ""
     terms: list[str] = []
     args: list[Any] = []
     for column, value in (("s.id", id), ("s.status", status), ("s.role", role), ("s.thread", thread)):
@@ -449,7 +450,8 @@ def _where(
         for _, bound in columns:
             args += [*bound, like]
         args.append(pairs(named))
-    return (" WHERE " + " AND ".join(terms) if terms else ""), args
+        owner_name = _OWNER
+    return owner_name + (" WHERE " + " AND ".join(terms) if terms else ""), args
 
 
 def _row(obj: DataclassInstance) -> dict[str, Any]:
@@ -637,25 +639,26 @@ class SessionStore:
         `statuses` any of several; `owners` any of several; `archived` True or False keeps only the archived or the other ones; `query`
         is a text searched in the name, id, folder, role, thread and owner (case ignored), the sessions of the owners `named` found with it; `roots` keeps the roots of their trees (no
         session owns them). `sort` is a key of `SORTS`, descending unless `asc`, the newest first among equals. `limit` caps the count
-        (0: all) after `offset` skipped some. Each says what its tree does and costs (`trees`)."""
+        (0: all) after `offset` skipped some. Each says what its tree does and costs (`trees`). The page is cut on the keys alone: a row
+        is some 4 KB, and the rest is read of the sessions it shows."""
         where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots, owners, places, named)
-        sql = _LISTED + where + f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}, s.started_at DESC, s.rowid DESC"
-        if limit:
-            sql += " LIMIT ?"
-            args.append(limit)
-        elif offset:
-            sql += " LIMIT -1"  # SQLite wants a LIMIT before an OFFSET
-        if offset:
-            sql += " OFFSET ?"
-            args.append(offset)
-        rows = self._db.execute(sql, args).fetchall()
+        newest = "" if sort == "started" else ", s.started_at DESC"  # said twice, SQLite would sort what an index gives in order
+        order = f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}{newest}, s.rowid DESC"
+        page = ""
+        if limit or offset:
+            page = f"{order} LIMIT ? OFFSET ?"
+            args += [limit or -1, offset]  # SQLite wants a LIMIT before an OFFSET: -1 is none
+        rows = self._db.execute(
+            f"{_LISTED} FROM (SELECT s.rowid AS k FROM sessions s{where}{page}) p CROSS JOIN sessions s ON s.rowid = p.k{_SHOWN}{order}",
+            args,
+        ).fetchall()
         trees = self.trees({r["id"]: r["cost_usd"] for r in rows})
         return [
             Listed(
                 _load(SessionEntry, r),
                 runs=r["n_runs"],
                 pending=r["n_pending"],
-                said=bool(r["said"]),
+                said=bool(r["last_result"]),
                 pending_since=r["pending_since"],
                 sub_sessions=r["n_sub_sessions"],
                 leaving=leaving(r["last_ask"], r["ask_state"] or "", r["ask_status"] or "", r["ask_result"] or ""),
@@ -757,7 +760,7 @@ class SessionStore:
     ) -> int:
         """How many sessions `listed` would find with the same arguments, whatever its limit and offset."""
         where, args = _where("", status, statuses, owner, role, thread, archived, query, roots, owners, places, named)
-        return int(self._db.execute("SELECT COUNT(*)" + _FROM + where, args).fetchone()[0])
+        return int(self._db.execute(f"SELECT COUNT(*) FROM sessions s{where}", args).fetchone()[0])
 
     def owners(self) -> list[str]:
         """Every owner that holds a session, once."""
@@ -770,11 +773,13 @@ class SessionStore:
 
     def spent(self, since: str, runner: str = "") -> float:
         """What the runs of the sessions at this runner ('' the hub's own) started at or after `since` cost, in dollars (a run that has not said yet counts for nothing)."""
-        # CROSS JOIN fixes the order: the runs of the period by `runs_started`, then each one's session, not every session of the runner first
-        sql = (
-            "SELECT COALESCE(SUM(r.cost_usd), 0) FROM runs r CROSS JOIN sessions s ON s.id = r.session_id"
-            " WHERE r.started_at >= ? AND s.runner = ?"
-        )
+        # the runs of the period by `runs_started`, then each one's session (CROSS JOIN fixes the order), not every session of the runner
+        # first; and no session at all while none was ever given to another runner, for every run is the hub's then
+        alone = not runner and self._db.execute("SELECT 1 FROM sessions WHERE runner > '' LIMIT 1").fetchone() is None
+        sql = "SELECT COALESCE(SUM(r.cost_usd), 0) FROM runs r"
+        if alone:
+            return float(self._db.execute(f"{sql} WHERE r.started_at >= ?", (since,)).fetchone()[0])
+        sql += " CROSS JOIN sessions s ON s.id = r.session_id WHERE r.started_at >= ? AND s.runner = ?"
         return float(self._db.execute(sql, (since, runner)).fetchone()[0])
 
     def ceiling_cap(self, runner: str = "") -> int | None:
