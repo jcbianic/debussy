@@ -64,16 +64,14 @@ test("a tint draws the icon on a tile of that colour; without one, the icon alon
   assert.equal(find("[data-test=nav-instance] > [data-icon]")!.getAttribute("data-icon"), "i-lucide-rocket");
 });
 
-test("its tooltip says the shortcut that goes to it, folded or not; unfolded and without one, there is no tooltip", async () => {
+test("its tooltip says the shortcut that goes to it, folded or not; unfolded and without one, it says nothing", async () => {
   const { find, set } = await mount(RailLink, { item: { ...item, keys: ["g i"] }, collapsed: true });
-  const enter = async () => { find("[data-test=nav-instance]")!.dispatchEvent(new Event("pointerenter")); await nextTick(); };
-  await enter();   // made when a pointer enters the entry (`BaseTip`)
-  assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "G I");
+  const tip = () => [find("[data-kbds]")?.getAttribute("data-kbds") || null, find("[data-tip]")!.hasAttribute("data-disabled")];
+  assert.deepEqual(tip(), ["G I", false]);
   await set({ collapsed: false });
-  assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "G I");
+  assert.deepEqual(tip(), ["G I", false]);
   await set({ item: { ...item, keys: [] } });
-  await enter();
-  assert.equal(find("[data-tip]"), null);
+  assert.deepEqual(tip(), [null, true]);
   assert.ok(find("[data-test=nav-instance]"), "the entry is drawn all the same");
 });
 

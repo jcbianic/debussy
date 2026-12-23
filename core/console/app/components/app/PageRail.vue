@@ -84,14 +84,14 @@ function step(e: KeyboardEvent) {
       </button>
     </div>
     <nav v-if="!aside.narrow.value" ref="nav" class="page__gutter" :aria-label="$t('shell.rail.sections', { label })" data-test="rail-gutter" @keydown="step">
-      <BaseTip v-for="s in sections" :key="s.title" :text="s.title" :disabled="peek === s" :content="{ side: 'left' }">
+      <UTooltip v-for="s in sections" :key="s.title" :text="s.title" :disabled="peek === s" :content="{ side: 'left' }">
         <button type="button" class="page__close page__icon" :data-active="peek === s || undefined" :aria-label="railName(s)" aria-haspopup="dialog" :aria-expanded="peek === s"
                 aria-controls="page-rail-peek" @click="toggle(s)">
           <UIcon :name="s.icon" class="icon-l" />
           <i v-if="s.flag" class="page__dot" :data-kind="s.flag.kind" aria-hidden="true" />
           <b v-else-if="s.alert" class="page__tally" aria-hidden="true">{{ s.alert.count }}</b>
         </button>
-      </BaseTip>
+      </UTooltip>
     </nav>
     <div id="page-rail-peek" ref="popover" class="page__peek" popover="manual" role="dialog" aria-labelledby="page-rail-peek-title" data-test="rail-peek">
       <div class="page__peek-head">

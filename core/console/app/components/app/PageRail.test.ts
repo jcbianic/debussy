@@ -25,7 +25,7 @@ test("a gutter icon is named in full: the title and its state, the flag before t
 test("the gutter draws a dot per flag and a count per alert, with the icon's full name, and nothing else of the section", () => {
   const nav = template.split('class="page__gutter"')[1]!.split("</nav>")[0]!;
   assert.match(nav, /:aria-label="railName\(s\)"/);
-  assert.match(nav, /<BaseTip[^>]*:text="s\.title"[^>]*side:\s*'left'/, "the tooltip, at the left of the icon");
+  assert.match(nav, /<UTooltip[^>]*:text="s\.title"[^>]*side:\s*'left'/, "the tooltip, at the left of the icon");
   assert.match(nav, /v-if="s\.flag"[^>]*class="page__dot"[^>]*:data-kind="s\.flag\.kind"/);
   assert.match(nav, /v-else-if="s\.alert"[^>]*class="page__tally"/);
   assert.match(nav, /@keydown/, "the arrows are the nav's own");
@@ -124,7 +124,7 @@ test("the gutter's icons carry the popover's aria and the popover is a non-modal
   assert.match(nav, /aria-haspopup="dialog"/);
   assert.match(nav, /:aria-expanded="peek === s"/);
   assert.match(nav, /aria-controls="page-rail-peek"/);
-  assert.match(nav, /<BaseTip[^>]*:disabled="peek === s"/, "no tooltip on the active icon");
+  assert.match(nav, /<UTooltip[^>]*:disabled="peek === s"/, "no tooltip on the active icon");
   assert.match(template, /id="page-rail-peek"[^>]*popover="manual"[^>]*role="dialog"[^>]*aria-labelledby="page-rail-peek-title"/);
   assert.match(template, /id="page-rail-peek-title"[^>]*tabindex="-1"/);
   assert.match(template, /\$t\('shell\.rail\.closePeek'\)/);
