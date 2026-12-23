@@ -134,6 +134,8 @@ test("on a phone a column takes the screen, its tabs lead to the next, and a mot
   const grid = page.locator("[data-test=board-columns]");
   assert.equal(await grid.evaluate((e) => getComputedStyle(e).scrollSnapType), "x mandatory");
   assert.ok(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), "the page itself never scrolls sideways");
+  const [left, right] = await page.locator(".page__main").evaluate((e) => { const r = e.getBoundingClientRect(), pad = parseFloat(getComputedStyle(e).paddingRight); return [Math.round(r.left), Math.round(innerWidth - r.right + pad)]; });
+  assert.equal(right, left, "the rail is a drawer: the page keeps the same margin on both sides");
   const inside = (sel) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), cut: e.scrollWidth - e.clientWidth }; });
   const column = await inside("[data-test=board-column-framing]");
   assert.ok(column.left >= 0 && column.right <= 390, `the first column spans ${column.left} to ${column.right}`);
