@@ -47,7 +47,7 @@ test("a Tailwind utility class in a template is refused, the project's own class
 });
 
 test("a component that fetches, navigates or calls a brick's composable is refused: the page orchestrates", async () => {
-  for (const script of ['await $fetch("/api/sessions");', 'await useRequestFetch()("/api/sessions");', 'await useGateway()("/api/sessions");', 'navigateTo("/");', "const { data } = useAsyncData('k', () => Promise.resolve(1));", "usePolling(() => Promise.resolve());", "const s = useSessionCapacity();"]) {
+  for (const script of ['await $fetch("/api/sessions");', 'await useRequestFetch()("/api/sessions");', 'await useServerFetch()("/api/sessions");', 'await useGateway()("/api/sessions");', 'navigateTo("/");', "const { data } = useAsyncData('k', () => Promise.resolve(1));", "usePolling(() => Promise.resolve());", "const s = useSessionCapacity();"]) {
     assert.ok((await eslintRules("layers/session/app/components/session/Bad.vue", vue(script))).includes("no-restricted-syntax"), script);
   }
   assert.ok((await eslintRules("app/components/app/Bad.vue", vue("", '<button @click="navigateTo(\'/\')">x</button>'))).includes("vue/no-restricted-syntax"));

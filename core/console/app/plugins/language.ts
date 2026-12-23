@@ -29,7 +29,7 @@ export default defineNuxtPlugin({
       language.value = decide(door);
       await speak(language.value);
     }, { global: true });
-    if (import.meta.server) known.value = await useRequestFetch()<Schemas["Director"]>("/api/director").catch(() => null);
+    if (import.meta.server) known.value = await useServerFetch()<Schemas["Director"]>("/api/director").catch(() => null);
     // A page drawn in the browser alone (`/`, cold start: `ssr: false`) has no server to decide: nothing to mismatch, the browser decides, with the same rule.
     if (import.meta.client && !language.value) known.value ??= await $fetch<Schemas["Director"]>("/api/director").catch(() => null);
     if (import.meta.server || !language.value) language.value = decide(door);
