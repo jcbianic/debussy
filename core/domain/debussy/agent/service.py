@@ -1726,7 +1726,7 @@ class Assignments:
     def _labelled(self, owners: Sequence[str]) -> dict[str, Called]:
         with self._lock:  # two reads of `assignments` whatever the number of owners: the owners, then those above them
             asked = {o: int(o[11:]) for o in dict.fromkeys(owners) if o.startswith("assignment:") and o[11:].isdigit()}
-            read = self._store.entries(list(dict.fromkeys(asked.values())))
+            read = self._store.works_for({*asked.values()})
             found = {o: read[i] for o, i in asked.items() if i in read}
             above = self._store.above([asked[o] for o, e in found.items() if e.owner.kind == "assignment"])
         ends = {o: above[asked[o]][1] if asked[o] in above else e.owner for o, e in found.items()}
@@ -1820,10 +1820,10 @@ class Assignments:
             states = self._sessions.states({p for p in at.values() if not p.startswith("assignment:")})
             ids = {int(p[11:]) for p in at.values() if p.startswith("assignment:") and p[11:].isdigit()}
             with self._lock:
-                entries = self._store.entries(sorted(ids))
+                read = self._store.works_for(ids)
             for s, place in list(at.items()):
                 if place.startswith("assignment:"):
-                    e = entries.get(int(place[11:])) if place[11:].isdigit() else None
+                    e = read.get(int(place[11:])) if place[11:].isdigit() else None
                     owner = key(e.owner) if e is not None else None
                     talk[s] = talk[s] or bool(e and e.read_only)
                     held[s] = e.thread if e else held[s]
@@ -1851,26 +1851,26 @@ class Assignments:
         with self._lock:
             found, links = self._store.reach(list(parsed.items()), depth) if parsed else ([], [])
         states = self._sessions.states({sid for _, _, sid in links})
-        held: dict[str, dict[int | None, list[SessionState]]] = {o: {} for o in parsed}
+        held: dict[tuple[str, int | None], list[SessionState]] = {}
         for root, aid, sid in links:
-            held[root].setdefault(aid, []).append(states[sid])
+            held.setdefault((root, aid), []).append(states[sid])
         beneath: dict[str, list[d.Beneath]] = {o: [] for o in parsed}
         for x in found:
             beneath[x.root].append(x)  # grouped once: not a pass over `found` per owner
-        mine = {o: d.reached_order(x) for o, x in beneath.items()}
-        own = {a.key for x in mine.values() for a in x if a.depth == 0}
+        own = {x.key for x in found if x.depth == 0}
         said = self.labels(sorted(own)) if own and labelled else {}  # one ask for every owner: only the sessions its own assignments hold
         result: dict[str, Reach] = {}
-        for root, reaching in mine.items():
+        for root, reaching in beneath.items():
             reached = []
-            for a in reaching:
-                sessions = held[root].get(a.id, [])
-                if a.depth == 0 and (current := d.held(sessions, a.role)) is not None and a.key in said:
-                    sessions = [replace(s, label=said[a.key].label) if s is current else s for s in sessions]
+            for a in d.reached_order(reaching):
+                name, sessions = a.key, held.get((root, a.id), [])
+                if a.depth == 0 and name in said and (current := d.held(sessions, a.role)) is not None:
+                    shown = SessionState(**{**vars(current), "label": said[name].label})
+                    sessions = [shown if s is current else s for s in sessions]
                 reached.append(
                     Reached(
                         depth=a.depth,
-                        key=a.key,
+                        key=name,
                         name=a.name,
                         role=a.role,
                         archived=bool(sessions) and all(s.archived for s in sessions),
@@ -1881,7 +1881,7 @@ class Assignments:
                         thread=a.thread,
                     )
                 )
-            result[root] = Reach(direct=tuple(held[root].get(None, ())), assignments=tuple(reached))
+            result[root] = Reach(direct=tuple(held.get((root, None), ())), assignments=tuple(reached))
         return result
 
     def _file(self, id: str) -> str:

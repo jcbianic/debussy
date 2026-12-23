@@ -207,19 +207,15 @@ def hand(*, archived: bool, current: SessionView | None, working: bool, born_at:
     return Handing("idle", since)
 
 
-class Placed(Protocol):
-    """An assignment reached below an owner: how deep, who it is, whose delegation it is (empty at depth 0), and when it was born."""
+class WorksFor(NamedTuple):
+    """Whom an assignment works for, in which role, to hold what and under which title: what a label and a climb read of hundreds of
+    them, without what they were born with (`AssignmentStore.works_for`)."""
 
-    @property
-    def depth(self) -> int: ...
-    @property
-    def key(self) -> str: ...
-    @property
-    def parent(self) -> str: ...
-    @property
-    def born_at(self) -> str: ...
-    @property
-    def id(self) -> int: ...
+    role: str
+    owner: Owner
+    thread: str
+    title: str
+    read_only: bool
 
 
 class Beneath(NamedTuple):
@@ -239,20 +235,19 @@ class Beneath(NamedTuple):
         return f"assignment:{self.id}"
 
 
-def reached_order[P: Placed](found: Sequence[P]) -> list[P]:
-    """The assignments reached below one owner, level by level: the owner's own newest first, then each level in the order of its
-    parents, the siblings of a parent newest first (`born_at`, then `id`, both descending). Not the level's newest first: two parents
-    whose children were born in turn keep their children apart, as the page and the pass have always read them."""
-    by: dict[tuple[int, str], list[P]] = {}
+def reached_order(found: Sequence[Beneath]) -> list[Beneath]:
+    """The assignments reached below one owner, given newest first, level by level: the owner's own, then each level in the order of its
+    parents, the siblings of a parent newest first. Not the level's newest first: two parents whose children were born in turn keep
+    their children apart, as the page and the pass have always read them."""
+    by: dict[tuple[int, str], list[Beneath]] = {}
     for a in found:
         by.setdefault((a.depth, a.parent), []).append(a)
-    ordered: list[P] = []
-    level = sorted(by.get((0, ""), []), key=lambda a: (a.born_at, a.id), reverse=True)
-    depth = 0
+    ordered: list[Beneath] = []
+    level, depth = by.get((0, ""), []), 0
     while level:
         ordered += level
         depth += 1
-        level = [c for a in level for c in sorted(by.get((depth, a.key), []), key=lambda c: (c.born_at, c.id), reverse=True)]
+        level = [c for a in level for c in by.get((depth, a.key), ())]
     return ordered
 
 

@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.agent.model import AssignmentEntry, Beneath, Listed
+from debussy.agent.model import AssignmentEntry, Beneath, Listed, WorksFor
 from debussy.kernel.caller import Caller, CallerKind, Owner
 from debussy.kernel.sqlite import PAIRS, Ledger, pairs
 
@@ -277,13 +277,17 @@ class AssignmentStore:
             found.sort(key=lambda x: x.archived)  # stable: the newest first among the not archived, then among the archived
         return found[0] if found else None
 
-    def entries(self, ids: Sequence[int]) -> dict[int, AssignmentEntry]:
-        """The entries of these assignment ids in one read of `assignments` alone (no session counted): what a label needs. One JSON
+    def works_for(self, ids: Iterable[int]) -> dict[int, WorksFor]:
+        """Whom each of these assignments works for, by its id, in one read of `assignments` alone; an unknown id is left out. One JSON
         parameter, so no limit of 999 variables."""
-        if not ids:
+        given = json.dumps(sorted(ids))
+        if given == "[]":
             return {}
-        rows = self._db.execute("SELECT * FROM assignments WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(list(ids)),))
-        return {int(e.id): e for e in map(_entry, rows) if e.id is not None}
+        rows = self._db.execute(
+            "SELECT id, role, owner_kind, owner_ref, thread, title, read_only FROM assignments WHERE id IN (SELECT value FROM json_each(?))",
+            (given,),
+        )
+        return {id: WorksFor(role, Owner(kind, ref), thread, title, bool(read_only)) for id, role, kind, ref, thread, title, read_only in rows}
 
     def above(self, ids: Sequence[int]) -> dict[int, tuple[str, Owner]]:
         """For each of these assignments that another owns: the role of the one just above it, and the owner the climb ends at, the first
@@ -413,27 +417,31 @@ class AssignmentStore:
 
     def reach(self, owners: Sequence[tuple[str, Owner]], depth: int) -> tuple[list[Beneath], list[tuple[str, int | None, str]]]:
         """What each owner (`root`, its owner) reaches down to `depth` levels (0 for its own assignments): its assignments, as
-        `Beneath`, and the sessions of those assignments and those given to the owner by hand, archived ones too, newest first, as
-        `(root, assignment id or None, session id)`. One climb, one read, whatever the number of owners and levels; no count, no cost."""
+        `Beneath`, and the sessions of those assignments and those given to the owner by hand, archived ones too, as `(root, assignment id
+        or None, session id)`, both newest first. One climb, one read, whatever the number of owners and levels; no count, no cost."""
         rows = self._climb(owners, depth, assignments=True)
-        return [Beneath(r[1], r[3], r[4], r[2], r[5], r[6], r[7], r[8]) for r in rows if r[0] == "a"], [
-            (r[1], r[2], r[9]) for r in rows if r[0] == "s"
+        found = [
+            Beneath(root, level, parent, id, name, role, born_at, thread)
+            for root, id, sid, level, parent, name, role, thread, born_at, _ in rows
+            if sid is None
         ]
+        return found, [(r[0], r[1], r[2]) for r in rows if r[2] is not None]
 
     def below(self, owners: Sequence[tuple[str, Owner]], depth: int) -> list[tuple[str, str]]:
         """The sessions each owner (`root`, its owner) reaches, as `(root, session id)`, newest first: `reach`'s climb, its sessions alone."""
-        return [(r[1], r[9]) for r in self._climb(owners, depth, assignments=False)]
+        return [(r[0], r[2]) for r in self._climb(owners, depth, assignments=False)]
 
     def _climb(self, owners: Sequence[tuple[str, Owner]], depth: int, *, assignments: bool) -> list[sqlite3.Row]:
-        """The one climb below the owners, `reach` and `below` read: rows `(kind, root, assignment id, depth, parent, name, role, born_at,
-        thread, session id, started_at, rowid)`, `a` for an assignment reached (what `assignments` asks), `s` for a session, newest first."""
+        """The one climb below the owners, `reach` and `below` read: rows `(root, assignment id, session id, depth, parent, name, role,
+        thread, when it was born or started, its order)`, newest first: an assignment reached (no session id, what `assignments` asks), or
+        a session."""
         given = json.dumps([[root, o.kind, o.ref] for root, o in owners])
         return self._db.execute(
-            f"{_REACH} SELECT 'a' AS k, d.root, d.id, d.depth, d.parent, a.name, a.role, a.born_at, a.thread, NULL, NULL AS at, NULL AS n"
+            f"{_REACH} SELECT d.root, d.id, NULL, d.depth, d.parent, a.name, a.role, a.thread, a.born_at AS at, a.id AS n"
             " FROM d JOIN assignments a ON a.id = d.id WHERE ?"
-            " UNION ALL SELECT 's', d.root, d.id, NULL, NULL, NULL, NULL, NULL, NULL, s.id, s.started_at, s.rowid FROM d CROSS JOIN sessions s"
+            " UNION ALL SELECT d.root, d.id, s.id, NULL, NULL, NULL, NULL, NULL, s.started_at, s.rowid FROM d CROSS JOIN sessions s"
             " ON s.owner_kind = 'assignment' AND s.owner_ref = d.ref"
-            " UNION ALL SELECT 's', p.root, NULL, NULL, NULL, NULL, NULL, NULL, NULL, s.id, s.started_at, s.rowid FROM p CROSS JOIN sessions s"
+            " UNION ALL SELECT p.root, NULL, s.id, NULL, NULL, NULL, NULL, NULL, s.started_at, s.rowid FROM p CROSS JOIN sessions s"
             " ON s.owner_kind = p.kind AND s.owner_ref = p.ref"
             " ORDER BY at DESC, n DESC",
             (given, depth - 1, assignments),
