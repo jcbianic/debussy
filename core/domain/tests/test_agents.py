@@ -714,6 +714,9 @@ def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
         posts=lambda: [held, holding("other")],
     )
     assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
+    # an agent with no file that no assignment plays is known by the post it holds
+    assert [p.agent for p in world.assignments.agent("other").posts] == ["other"]
+    assert world.assignments.agent_assignments("other").total == world.assignments.delegations("other").given == 0
 
 
 def test_an_agent_whose_file_is_gone_is_still_read_by_its_assignments_and_listed_declared_by_nobody(world):

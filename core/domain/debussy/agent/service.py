@@ -1120,50 +1120,51 @@ class Assignments:
         assignments, those born with the thread `talk`. An agent nobody declares is read by its assignments and its posts; NOT_FOUND
         without any. The files are read with the lock released."""
         d.checked_agent(id)
-        with self._lock:
-            lineage = self._store.lineage(id)
-            talked = self._store.listed(role=id, thread="talk", archived=None)
-            given = self._store.counted(given_by=id)
-            received = self._store.counted(role=id, delegation=True)
-            of, names = self._around(talked)
-            played = set(self._store.roles())
-        known = self._organisation({*played, id})
-        mine, error = known.declared[id]
-        posts = [p for p in self._held() if p.agent == id]
-        self._known(id, known, lineage, posts)
-        versions = d.numbered(lineage)
-        now = d.fingerprint((mine or Agent(id)).kept()) if mine and not error else ""
-        mine_ = [a for a in talked if is_director(a.entry.owner)]
-        elsewhere = [a for a in talked if not (is_director(a.entry.owner) or a.entry.owner.kind == "assignment")]
-        personas = self.agent_names({id})
-        shown = {a.entry.id: self._shown(a, names, d.held(of.get(_own(a), []), id), personas) for a in (*mine_, *elsewhere)}
-        talks = [shown[a.entry.id] for a in mine_]  # « Converser » is the ADR 0050's: the Director's, at the instance
-        every = [shown[a.entry.id] for a in talked if a.entry.id in shown]
-        owners = self._owner_names({key(a.entry.owner) for a in talked})  # one ask of the port for the page, the lock released
-        every = self._named(every, owners)
-        places = {k: owners[k] for k in {c.owner for c in every} if k in owners} if elsewhere else {}
-        about = self._discussions(id, names)
-        count = sum(n for _, _, n, _, _ in lineage)
-        return AgentDetail(
-            agent=known.view(id, count, sum(c for *_, c in lineage), self._missing(mine)),
-            settings=AgentSettings.of(mine, self._harness_model(mine)),
-            harnesses=self._harnesses_of(mine, any(p.on_duty for p in posts)),
-            posts=posts,
-            versions=[AgentVersion.of(v, now) for v in versions],
-            counts=AgentCounts(
-                missions=count,
-                versions=len(versions),
-                given=given,
-                received=received,
-            ),
-            conversations=every,
-            places=places,
-            conversation=live(talks),
-            discussions=about,
-            discussion=live(about),
-            file=self._file(id),
-            connectors=self._connectors_of(id, mine, error, known.mcp_problem),
-        )
+        with self.naming():  # as `list`
+            with self._lock:
+                lineage = self._store.lineage(id)
+                talked = self._store.listed(role=id, thread="talk", archived=None)
+                given = self._store.counted(given_by=id)
+                received = self._store.counted(role=id, delegation=True)
+                of, names = self._around(talked)
+                played = set(self._store.roles())
+            self._known(id, bool(lineage))
+            known = self._organisation({*played, id})
+            mine, error = known.declared[id]
+            posts = [p for p in self._held() if p.agent == id]
+            versions = d.numbered(lineage)
+            now = d.fingerprint((mine or Agent(id)).kept()) if mine and not error else ""
+            mine_ = [a for a in talked if is_director(a.entry.owner)]
+            elsewhere = [a for a in talked if not (is_director(a.entry.owner) or a.entry.owner.kind == "assignment")]
+            personas = self.agent_names({id})
+            shown = {a.entry.id: self._shown(a, names, d.held(of.get(_own(a), []), id), personas) for a in (*mine_, *elsewhere)}
+            talks = [shown[a.entry.id] for a in mine_]  # « Converser » is the ADR 0050's: the Director's, at the instance
+            every = [shown[a.entry.id] for a in talked if a.entry.id in shown]
+            owners = self._owner_names({key(a.entry.owner) for a in talked})  # one ask of the port for the page, the lock released
+            every = self._named(every, owners)
+            places = {k: owners[k] for k in {c.owner for c in every} if k in owners} if elsewhere else {}
+            about = self._discussions(id, names)
+            count = sum(n for _, _, n, _, _ in lineage)
+            return AgentDetail(
+                agent=known.view(id, count, sum(c for *_, c in lineage), self._missing(mine)),
+                settings=AgentSettings.of(mine, self._harness_model(mine)),
+                harnesses=self._harnesses_of(mine, any(p.on_duty for p in posts)),
+                posts=posts,
+                versions=[AgentVersion.of(v, now) for v in versions],
+                counts=AgentCounts(
+                    missions=count,
+                    versions=len(versions),
+                    given=given,
+                    received=received,
+                ),
+                conversations=every,
+                places=places,
+                conversation=live(talks),
+                discussions=about,
+                discussion=live(about),
+                file=self._file(id),
+                connectors=self._connectors_of(id, mine, error, known.mcp_problem),
+            )
 
     def _harnesses_of(self, agent: Agent | None, relief: bool) -> list[AgentHarness]:
         """Each harness `agent` may be switched to: why it cannot launch, what the switch removes of its file and what that harness does
@@ -1399,11 +1400,10 @@ class Assignments:
         with the lock released."""
         d.checked_agent(id)
         with self._lock:
-            probe = self._store.listed(role=id, archived=None, limit=1)
             played = set(self._store.roles())
             given, received = self._store.delegations(id)
+        self._known(id, id in played)
         known = self._organisation({*played, id})
-        self._known(id, known, probe, [p for p in self._held() if p.agent == id])
         rows = d.partners(given, received, known.names)
         return AgentDelegations(
             given=sum(given.values()),
@@ -1445,30 +1445,29 @@ class Assignments:
         if partner:
             where = {"given_by": id, "role": partner} if among == "given" else {"role": id, "given_by": partner}
         with self._lock:
-            probe = self._store.listed(role=id, archived=None, limit=1)
-            played = set(self._store.roles())
-        known = self._organisation({*played, id})
-        self._known(id, known, probe, [p for p in self._held() if p.agent == id])
-        with self._lock:
-            born = self._store.born(id)
-            if version is not None and among != "given":
-                pairs = [pair for pair, n in d.numbering(born).items() if n == version]
-                if not pairs:
-                    raise not_found("VERSION", f"pas de version {version} de l'agent {id!r}")
-                where["born_of"] = pairs
-            found = self._store.listed(archived=None, limit=limit, offset=offset, **where)
-            total = self._store.counted(archived=None, **where)
-            number = d.numbering(born) if among != "given" and found else {}
-            of, names = self._around(found)
-        personas = self.agent_names({a.entry.role for a in found})
-        views = [
-            AgentAssignment(
-                **dict(self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas)),
-                version=number[(a.entry.agent, a.entry.args)] if number else 0,
-            )
-            for a in found
-        ]
-        return AgentAssignments(assignments=self._named(views), total=total)
+            played = self._store.counted(role=id) > 0
+        self._known(id, played)
+        with self.naming():  # as `list`
+            with self._lock:
+                born = self._store.born(id)
+                if version is not None and among != "given":
+                    pairs = [pair for pair, n in d.numbering(born).items() if n == version]
+                    if not pairs:
+                        raise not_found("VERSION", f"pas de version {version} de l'agent {id!r}")
+                    where["born_of"] = pairs
+                found = self._store.listed(archived=None, limit=limit, offset=offset, **where)
+                total = self._store.counted(archived=None, **where)
+                number = d.numbering(born) if among != "given" and found else {}
+                of, names = self._around(found)
+            personas = self.agent_names({a.entry.role for a in found})
+            views = [
+                AgentAssignment(
+                    **dict(self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas)),
+                    version=number[(a.entry.agent, a.entry.args)] if number else 0,
+                )
+                for a in found
+            ]
+            return AgentAssignments(assignments=self._named(views), total=total)
 
     def _around(self, found: Sequence[Listed]) -> tuple[dict[str, list[SessionView]], dict[str, str]]:
         """The sessions of the assignments `found`, by owner, and the names of who asked for one; under the lock of its caller."""
@@ -1487,10 +1486,10 @@ class Assignments:
         personas = self.agent_names({a.entry.role for a in found})
         return [self._shown(a, names, d.held([s for s in sessions if s.owner == _own(a)], a.entry.role), personas) for a in found]
 
-    def _known(self, id: str, known: _Organisation, held: Sequence[Any], posts: Sequence[AgentPost]) -> None:
-        """NOT_FOUND unless the instance declares `id`, an assignment plays it or it holds a post."""
-        mine, error = known.declared[id]
-        if mine is None and not error and not held and not posts:
+    def _known(self, id: str, played: bool) -> None:
+        """NOT_FOUND unless an assignment plays `id` (`played`), the instance has its file (one that does not read counts) or it holds a
+        post: asked in that order, each read only when the one before says no."""
+        if not played and self._declarations(id) == (None, "") and all(p.agent != id for p in self._held()):
             raise not_found(
                 "UNKNOWN",
                 f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue, il ne tient aucun poste",
@@ -1508,8 +1507,8 @@ class Assignments:
         with self._lock:
             held = self._store.listed(role=id, archived=None)
             played = set(self._store.roles())
+        self._known(id, bool(held))
         known = self._organisation({*played, id})
-        self._known(id, known, held, [p for p in self._held() if p.agent == id])
         if version is not None:
             number = {a.entry.id: v.number for v in d.versions(held) for a in v.assignments}
             held = [a for a in held if number[a.entry.id] == version]
@@ -1700,13 +1699,14 @@ class Assignments:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des assignments, pas {limit}, {offset}")
         o = self._owner(owner) if owner else None
         role = self._seen(role)
-        with self._lock:
-            found = self._store.listed(owner=o, role=role, thread=thread, archived=archived, limit=limit, offset=offset)
-            total = self._store.counted(owner=o, role=role, thread=thread, archived=archived)
-            of, names = self._around(found)
-        personas = self.agent_names({a.entry.role for a in found})
-        views = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas) for a in found]
-        return AssignmentListing(assignments=self._named(views) if named else views, total=total)
+        with self.naming():  # its sessions, its owners and its agents name them on one `stat` of their files
+            with self._lock:
+                found = self._store.listed(owner=o, role=role, thread=thread, archived=archived, limit=limit, offset=offset)
+                total = self._store.counted(owner=o, role=role, thread=thread, archived=archived)
+                of, names = self._around(found)
+            personas = self.agent_names({a.entry.role for a in found})
+            views = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas) for a in found]
+            return AssignmentListing(assignments=self._named(views) if named else views, total=total)
 
     def names(self, ids: Iterable[str]) -> dict[str, str]:
         """What a person reads of each of these parties, by key (`Sessions.names`), for a brick above that names no Session and shows a
