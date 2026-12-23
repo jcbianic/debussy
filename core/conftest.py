@@ -657,6 +657,9 @@ UPSTREAM = "https://example.org/debussy.git"
 SHEBANG = f"#!{sys.executable} -IS\n"
 FAKE_VIBE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-vibe-account.py"
 FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"
+# What `python3 -ISc` is given to be a server that lets in whoever connects, all that a card's server is asked by the tests: no file, whose path
+# could pass the 120 characters of a board's command, and the C module, for `socket` imports enum and selectors.
+ANSWERS = "import _socket, signal; s = _socket.socket(); s.bind(('127.0.0.1', {port})); s.listen(); signal.pause()"
 LOGGED_IN = {
     "loggedIn": True,
     "authMethod": "claude.ai",

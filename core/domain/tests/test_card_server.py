@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from conftest import seen_of
+from conftest import ANSWERS, seen_of
 from debussy.card import Change, Decide, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -19,7 +19,7 @@ name = "Auto"
 
 [[recipes]]
 id = "apercu"
-run = "python3 -m http.server {port} --bind 127.0.0.1"
+run = "python3 -ISc \\"ANSWERS\\""
 cwd = "web"
 ready = "3m"
 
@@ -60,7 +60,7 @@ label = "Cadrage"
 id = "shown"
 label = "Montrée"
 when = { decision = "look" }
-"""
+""".replace("ANSWERS", ANSWERS)
 
 
 @pytest.fixture
@@ -97,7 +97,7 @@ def waits(w, states=("up", "failed")):
 def test_a_server_is_off_with_what_its_board_declares_before_anything_is_deposited(card):
     s = card.cards.servers.read("1", "app")
     assert (s.state, s.port, s.commit, s.path, s.cwd, s.within) == ("off", 0, "", "", "web", 60)
-    assert s.run[-2:] == ["--bind", "127.0.0.1"] and "{port}" in s.run
+    assert s.run == ["python3", "-ISc", ANSWERS]
 
 
 def test_the_whole_cycle_deposit_serve_read_stop(card, tmp_path):
