@@ -372,6 +372,17 @@ def test_what_an_owner_has_through_its_agents_and_the_current_session_of_the_one
     assert world.assignments.owned_by(["ticket:9"])["ticket:9"].assignments == []
 
 
+def test_at_work_only_the_owners_a_live_session_works_for_are_read_in_the_order_asked(world):
+    for n in (7, 8, 9):
+        tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
+    world.agent.finish(world.sessions.get("lead-8").runs[-1].id)
+    world.sessions.sweep()
+    owned = world.assignments.owned_by(["ticket:9", "ticket:8", "ticket:7"], working=True)
+    assert list(owned) == ["ticket:9", "ticket:8", "ticket:7"]
+    assert [[a.name for a in o.assignments] for o in owned.values()] == [["lead-9"], [], ["lead-7"]]
+    assert owned["ticket:8"].sessions == []
+
+
 def test_more_owners_than_a_query_may_chain_are_read_at_once(world):
     tell(world, "lead-7", "x", LEAD)
     tell(world, "lead-8", "y", Birth(role="lead", owner="ticket:8"))

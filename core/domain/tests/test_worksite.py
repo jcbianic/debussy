@@ -609,14 +609,13 @@ def test_the_keys_are_read_from_the_listing_with_no_stat_a_folder(tmp_path, monk
     assert stats == []
 
 
-def test_an_owner_s_home_is_its_folder_resolved_and_not_made_and_empty_with_no_root_or_at_an_atelier(tmp_path):
+def test_an_owner_s_home_is_its_folder_resolved_and_not_made_and_empty_with_no_root(tmp_path):
     real = tmp_path / "real"
     real.mkdir()
     (tmp_path / "link").symlink_to(real)  # git says a worktree's path resolved: the home is said the same way
     sites = Worksites(tmp_path / "link")
     assert sites.home("12") == str(real / "12") and not (real / "12").exists()
     assert Worksites(None).home("12") == ""
-    assert Worksites(tmp_path, where=lambda key: "far").home("12") == ""
 
 
 def test_a_copy_made_between_the_look_for_it_and_the_lock_is_kept(tmp_path, monkeypatch):

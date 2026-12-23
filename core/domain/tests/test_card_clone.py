@@ -555,6 +555,46 @@ def test_a_worktree_in_the_folder_of_a_finished_card_is_spent_whatever_its_name(
     assert [(b.name, b.card) for b in t.spent] == [("odd-name", n)]
 
 
+def statements(world) -> int:
+    """How many SQL statements one read of the board's clone sends."""
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        world.cards.clone("act")
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    return len(sent)
+
+
+def delivered(world):
+    n = card(world)
+    rest(world, n)
+    finish(world, n)
+
+
+@pytest.mark.proves("656:C2")
+def test_reading_the_clone_sends_as_many_statements_whatever_the_number_of_delivered_cards(sites, two):
+    two.clone("act")
+    delivered(two)
+    one = statements(two)
+    for _ in range(11):
+        delivered(two)
+    assert statements(two) == one
+
+
+def test_a_worktree_in_the_local_folder_of_a_card_placed_elsewhere_is_not_its_own(sites, two):
+    app = Path(two.clone("act").path)
+    n = card(two)
+    branches(app, ["odd-name"])
+    (sites / "sites").mkdir(parents=True, exist_ok=True)
+    worktree(app, sites / "sites" / str(n), "odd-name")
+    rest(two, n)
+    finish(two, n)
+    two.atelier[str(n)] = "far"
+    t = two.cards.clone("act")
+    assert t.spent == [] and [(b.name, b.side) for b in t.branches] == [("odd-name", "work")]
+
+
 def test_the_head_wins_over_the_name_for_the_card_that_owns_a_branch(two):
     app = Path(two.clone("act").path)
     a = card(two, "feature-x")

@@ -5,7 +5,7 @@ no route and no screen of its own, and it names no brick: its owner is a key it 
     sites.bench("12")                            # the owner's bench, `<benches>/12`, made now, in no repository; empty: none
     sites.open("12", ["", "api"])                # the owner's folder and its work folders, made now (`Place`); None: none could be
     sites.changes("work-12", [("", clone)])      # what a branch changed in each clone (`Changes`)
-    sites.home("12")                             # the owner's folder, `<root>/12`, resolved and not made; empty with no root or at an atelier
+    sites.home("12")                             # the owner's folder, `<root>/12`, resolved and not made; empty with no root
     sites.tree(path)                             # what git says of a tree now
     sites.clone(path, drawn)                     # the shape of a clone (its trunk, its branches, the worktrees `drawn` names), no fetch, no lock
     sites.releases(clone, "owner/name")          # the release of each merged pull request: the first tag of the clone that holds its merge commit

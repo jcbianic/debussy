@@ -2194,9 +2194,10 @@ class Cards:
         """Every card of the board, finished and archived ones too, with the head it asks of this clone (`branches.wanted`, GitHub never
         asked) in the same order; for each, whether it is open and delivered, its live sessions (every live session of the instance, climbed to
         the card that owns it by `agents.roots`, never the console's page), its pull request deposited, and its folder (`Worksites.home`, a path
-        resolved on the file system, not the ledger). The lock released."""
-        rules_of = self._cycle_for
-        ends = [s.id for s in rules_of(board).cards.states if s.end]
+        resolved on the file system; empty for a card that works elsewhere than at the Hub, `_runners_of`). The ledger is read in groups,
+        never card by card. The lock released."""
+        rules = self._cycle_for(board).cards
+        ends = [s.id for s in rules.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
             every = self._store.listed(board=board, archived=None)
@@ -2212,13 +2213,16 @@ class Cards:
             if v.id in roots and roots[v.id][0] in by_owner:
                 mine.setdefault(by_owner[roots[v.id][0]], []).append(v)
         opened = {c.id for c in live}
+        directors = {c.id: c.director for c in every}
+        runners = self._runners_of([c.id for c in every if not self._said_where(str(c.id))], directors.__getitem__)
         cards, heads = [], []
         for c, owner in zip(every, owners, strict=True):
             [w] = bs.wanted(c.id, [(repository, default, path, titles.get(repository, ""))], j.declared(declared[owner]))
             held = [(n, a.deposit.url) for n, a in sorted(deposits.get(owner, {}).items()) if is_pull(a.deposit.url)]
             pull = (bs.pulls_of(held, titles).get(repository) or [(0, "")])[-1][1]
-            delivered = bool(c.state) and rules_of(c.board).cards.outcome(c.state) == "success"
-            cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull, self._worksite.home(str(c.id)), delivered))
+            delivered = bool(c.state) and rules.outcome(c.state) == "success"
+            home = self._worksite.home(str(c.id)) if runners.get(c.id) == "" else ""  # elsewhere, its folder is not on this host
+            cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull, home, delivered))
             heads.append(w.head)
         return cards, heads
 
@@ -3326,15 +3330,36 @@ class Cards:
         raise refused("NOT_YOURS", f"carte {m.id} : seuls le Directeur et le handler de la carte la découpent")
 
     def _runner_of(self, key: str) -> str:
-        """The runner a card's key works at (empty: the Hub): the one its handler's session works at, else its Director's live one (`Runners.of`;
-        a shared card has none). The only thing Card reads of the register (ADR 0106, D8)."""
-        if self._runners is None or not key.isdigit():
+        """The runner a card's key works at (`_runners_of`, for one card)."""
+        if not key.isdigit():
             return ""
-        if (handler := self._pass.handler(int(key))) is not None and handler.current is not None:
-            return str(handler.current.runner)
-        with self._lock:
-            c = self._store.card(int(key))
-        return self._runners.of(c.director) if c is not None else ""
+
+        def director(id: int) -> str:
+            with self._lock:
+                c = self._store.card(id)
+            return c.director if c is not None else ""
+
+        return self._runners_of([int(key)], director)[int(key)]
+
+    def _runners_of(self, ids: Sequence[int], director: Callable[[int], str]) -> dict[int, str]:
+        """The runner each card of `ids` works at (empty: the Hub): the one its handler's session works at, else its Director's live one
+        (`Runners.of`; a shared card has none), `director` asked only for a card whose handler says none. One read of the handlers for all,
+        one of the register per Director. The only thing Card reads of the register (ADR 0106, D8)."""
+        if self._runners is None:
+            return dict.fromkeys(ids, "")
+        owned = self._agents.owned_by([d.owner(i) for i in ids])
+        of_director: dict[str, str] = {}
+        at = {}
+        for i in ids:
+            handler = owned[d.owner(i)].assignment()
+            if handler is not None and handler.current is not None:
+                at[i] = str(handler.current.runner)
+                continue
+            name = director(i)
+            if name not in of_director:
+                of_director[name] = self._runners.of(name)
+            at[i] = of_director[name]
+        return at
 
     def _runner_at(self, key: str) -> str:
         """The runner a card's key works at, said once for the worksite and the diff: the one `where` says, else `_runner_of`'s."""

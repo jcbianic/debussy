@@ -25,7 +25,10 @@ test("532 the board page awaits its geometry's reads on the client too, and the 
   }
 });
 
-test("638:C3 the board page asks for the drains after every read it draws from", () => {
-  const drained = lines.find((l) => l.startsWith("const drained = useBoardDrains("));
-  for (const read of ["b.whole", "readAnswered(recruited.ready)", "readAnswered(veille.ready)"]) assert.ok(drained?.includes(read), `the drains wait for ${read}`);
+test("638:C3 656:C4 the board page asks for the drains and the clone's alert after every read it draws from", () => {
+  const read = lines.find((l) => l.startsWith("const read = Promise.all("));
+  for (const one of ["b.whole", "readAnswered(recruited.ready)", "readAnswered(veille.ready)"]) assert.ok(read?.includes(one), `\`read\` holds ${one}`);
+  for (const asker of ["const drained = useBoardDrains(", "const cloneAlert = useCardCloneAlert("]) {
+    assert.match(lines.find((l) => l.startsWith(asker)) ?? "", /, read\);/, `${asker} waits for \`read\``);
+  }
 });
