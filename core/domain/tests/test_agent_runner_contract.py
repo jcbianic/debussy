@@ -37,12 +37,12 @@ out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t2
 out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t2", "content": ""}]}})
 out({"type": "assistant", "message": {"content": [], "usage": {"input_tokens": 1000}}})
 out({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": 0.2, "resetsAt": 1794236400, "status": "allowed"}}}})
+open(os.path.join(os.environ["GATES"], "token"), "w").write(os.environ["DEBUSSY_TOKEN"])  # before it speaks: for a test that cannot know the token of a run at a runner
 out({"type": "assistant", "message": {"content": [{"type": "text", "text": "je travaille"}]}})
 if os.environ.get("BIG"):  # a long input and a long answer, for the cases that read a run whole
     out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t3", "name": "Write", "input": {"file_path": "/w/big.py", "content": "w" * 5000}}]}})
     out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t3", "content": "o" * 7000}]}})
 gate = os.path.join(os.environ["GATES"], os.environ["DEBUSSY_TOKEN"])
-open(os.path.join(os.environ["GATES"], "token"), "w").write(os.environ["DEBUSSY_TOKEN"])  # for a test that cannot know the token of a run at a runner
 while not os.path.exists(gate):
     time.sleep(0.02)
 out({"type": "result", "result": open(gate).read(), "total_cost_usd": 0.01, "num_turns": 1, "is_error": False, "modelUsage": {"m": {"contextWindow": 200000}}})
@@ -78,11 +78,11 @@ def say(text):
     out({{"type": "message", "role": "assistant", "content": [{{"type": "text", "text": text}}]}})
 effect("read_file", {{"filePath": "/w/a.py"}}, "42 lignes")
 effect("edit", {{"filePath": "/w/a.py", "oldString": "x", "newString": "y"}}, "")
+open(os.path.join(os.environ["GATES"], "token"), "w").write(os.environ["DEBUSSY_TOKEN"])  # before it speaks, as STUB
 say("je travaille")
 if os.environ.get("BIG"):
     effect("write_file", {{"filePath": "/w/big.py", "content": "w" * 5000}}, "o" * 7000)
 gate = os.path.join(os.environ["GATES"], os.environ["DEBUSSY_TOKEN"])
-open(os.path.join(os.environ["GATES"], "token"), "w").write(os.environ["DEBUSSY_TOKEN"])
 while not os.path.exists(gate):
     time.sleep(0.02)
 say(open(gate).read())
