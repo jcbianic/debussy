@@ -12,3 +12,32 @@ test("a search field in view takes the focus without scrolling the page: the scr
   focusSearch();
   assert.deepEqual(seen, [{ preventScroll: true }]);
 });
+
+test("a field a compact header hides takes it as soon as the header, back at the page's top, shows it", () => {
+  document.body.innerHTML = `<div id="main"><input data-search></div>`;
+  const field = document.querySelector<HTMLInputElement>("#main [data-search]")!;
+  let shown = false;
+  Object.defineProperty(field, "offsetParent", { get: () => (shown ? document.body : null) });
+  const frames: FrameRequestCallback[] = [], scrolls: unknown[] = [];
+  const { requestAnimationFrame: raf, scrollTo } = window;
+  Object.assign(globalThis, { requestAnimationFrame: (f: FrameRequestCallback) => frames.push(f) });
+  window.scrollTo = ((to: unknown) => { scrolls.push(to); }) as typeof window.scrollTo;
+  try {
+    focusSearch();
+    frames.shift()!(0);
+    assert.notEqual(document.activeElement?.tagName, "INPUT");
+    shown = true;
+    frames.shift()!(16);
+    assert.equal(document.activeElement?.tagName, "INPUT");
+    assert.deepEqual([scrolls, frames.length], [[{ top: 0 }], 0], "back at the top once, and nothing left to wait for");
+
+    document.body.innerHTML = `<div id="main"></div>`;
+    focusSearch();
+    let waited = 0;
+    while (frames.length && waited < 100) { frames.shift()!(0); waited++; }
+    assert.equal(waited, 31, "a page without a field is given up");
+  } finally {
+    Object.assign(globalThis, { requestAnimationFrame: raf });
+    window.scrollTo = scrollTo;
+  }
+});

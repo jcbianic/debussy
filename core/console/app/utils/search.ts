@@ -1,8 +1,16 @@
 /** The page's search field (`data-search`) put in reach and focused: a compact header hides it, so the page first goes back to its top, where the
- * header unfolds (its transition is the CSS's), and the focus follows. */
+ * header unfolds, and the focus follows as soon as the field is there (within two or three frames; given up after `FRAMES`, on a page that has none). */
+const FRAMES = 30;
+
 export function focusSearch(): void {
-  const field = () => document.querySelector<HTMLElement>("#main [data-search]");
-  if (field()?.offsetParent) { field()?.focus({ preventScroll: true }); return; }   // in view: no scroll, which would turn the header compact and hide the field
+  const focused = () => {
+    const field = document.querySelector<HTMLElement>("#main [data-search]");
+    if (!field?.offsetParent) return false;
+    field.focus({ preventScroll: true });   // no scroll, which would turn the header compact and hide the field
+    return true;
+  };
+  if (focused()) return;
   window.scrollTo({ top: 0 });
-  window.setTimeout(() => field()?.focus(), 250);
+  const next = (left: number) => requestAnimationFrame(() => { if (!focused() && left) next(left - 1); });
+  next(FRAMES);
 }
