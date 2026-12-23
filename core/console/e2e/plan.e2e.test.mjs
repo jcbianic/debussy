@@ -78,6 +78,8 @@ after(teardown);
 
 const cards = async () => (await (await gateway("/cards?all=true")).json()).total;
 const plan = async () => (await gateway("/plan")).json();
+/** The board and the type an idea is ranked on: nobody chose them for the Director. The board has one type, which comes with it. */
+const choose = () => page.locator("[data-test=plan-board]").selectOption({ label: "Le plan" });
 const triaged = async (state) => (await plan()).columns.flatMap((c) => c.tiles).filter((t) => t.intake.triage === state).map((t) => t.intake.title);
 
 test("a plan with nothing in it welcomes a first use, and the sidebar leads to the page", EACH, async () => {
@@ -102,7 +104,13 @@ test("an idea is noted with the key n, and comes in front, raw, in the list to s
 });
 
 test("it is ranked ready from the keyboard (r): it leaves the list, and no card is born", EACH, async () => {
-  await page.locator("[data-test=plan-board]").waitFor();   // the engine registers the board file on its next pass: the form offers it from then on
+  await page.locator("[data-test=plan-board] option", { hasText: "Le plan" }).waitFor({ state: "attached" });   // the engine registers the board file on its next pass: the form offers it from then on
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("r");
+  assert.equal(await page.locator("[data-test=plan-rank]").isDisabled(), true, "nothing is ranked on a board nobody chose");
+  assert.deepEqual(await triaged("ready"), []);
+  await choose();
+  assert.equal(await page.locator("[data-test=plan-type]").inputValue(), "carte");
   await page.evaluate(() => document.activeElement?.blur());   // no field holds the focus: the keys are the page's
   await page.keyboard.press("r");
   await page.locator("[data-test=plan-empty-done]").waitFor();
@@ -202,7 +210,7 @@ test("the road puts an intake in « Ensuite », and nothing else changes; the co
   assert.deepEqual(errors, []);
 });
 
-test("a ready intake is armed from the road: the board's load is shown, the card is born on its board, the tile moves to « En cours » and z does not undo it", EACH, async () => {
+test("a ready intake is armed from the road: the board's load is shown, the card is born on its board, the tile moves to the live column and z does not undo it", EACH, async () => {
   const ranked = await gateway("/plan/changes", { method: "POST", headers: json, body: JSON.stringify({ key: "intake:1", change: { kind: "triaged", triage: "ready", board: BOARD, type: "carte", brief: "Une lecture plein écran" } }) });
   assert.equal(ranked.status, 200);
   await page.goto(`${BASE}/plan?vue=route`);
@@ -241,10 +249,12 @@ test("a feature is made while ranking, a second intake joins it, the road drags 
   await page.locator("[data-test=plan-feature-pick]").selectOption("__new");
   await page.locator("[data-test=plan-feature-title]").fill("Planifier");
   await page.locator("[data-test=plan-feature-destination]").fill("Le Directeur trie sans créer de carte.");
+  await choose();
   await page.locator("[data-test=plan-rank]").click();
   await page.locator("[data-test=plan-intake]", { hasText: "Trier les idées" }).waitFor({ state: "detached" });
   await page.locator("[data-test=plan-intake]", { hasText: "Lire la feuille de route" }).click();
   await page.locator("[data-test=plan-feature-pick]").selectOption({ label: "Planifier" });
+  await choose();
   await page.locator("[data-test=plan-rank]").click();
   await page.locator("[data-test=plan-intake]", { hasText: "Lire la feuille de route" }).waitFor({ state: "detached" });
   const features = (await plan()).columns.flatMap((c) => c.tiles).filter((t) => t.kind === "feature").map((t) => t.feature);
@@ -268,10 +278,20 @@ test("a feature is made while ranking, a second intake joins it, the road drags 
   await hydrated();
   await page.locator("[data-test=plan-feature-open]", { hasText: "Planifier" }).click();
   await page.waitForURL(/\/plan\/features\/1$/);
-  await page.locator("[data-test=plan-feature-head]").waitFor();
+  await page.locator("[data-test=plan-feature-meta]").waitFor();
+  assert.match(await page.locator("[data-test=plan-feature-meta]").innerText(), /Horizon : Maintenant\s+Sans release/);
+  assert.equal(await page.getByRole("heading", { name: "Planifier" }).count(), 1, "the title is said once");
+  await page.waitForFunction(() => document.querySelector(".crumbs__cur[aria-current=page]")?.textContent === "Planifier");
   assert.match(await page.locator("[data-test=plan-feature-destination]").innerText(), /sans créer de carte/);
   assert.match(await page.locator("[data-test=plan-feature-progress]").innerText(), /0\/2 finies/);
   assert.equal(await page.locator("[data-test=plan-featureview] [data-test=plan-tile]").count(), 2);
+  assert.equal(await page.getByRole("button", { name: "Armer", exact: true }).count(), 2, "one « Armer » an intake");
+  for (const path of ["/plan/features/1", "/plan?vue=route"]) {
+    await page.goto(`${BASE}${path}`);
+    await hydrated();
+    await page.locator("[data-test=plan-tile-board], [data-test=plan-feature]").first().waitFor();
+    assert.ok(!(await page.locator("body").innerText()).includes(BOARD), `${path} shows the board's id`);
+  }
   assert.deepEqual(errors, []);
 });
 
@@ -287,7 +307,7 @@ test("a blocked intake offers no « Armer » and says what it waits for; its blo
 
   await page.goto(`${BASE}/plan/features/${feature.split(":")[1]}`);
   await hydrated();
-  const frontier = page.locator("[data-test=plan-frontier-item]");
+  const frontier = page.locator("[data-test=plan-tile]", { has: page.locator("[data-test=plan-tile-armable]") });
   await frontier.first().waitFor();
   assert.deepEqual(await frontier.allInnerTexts().then((t) => t.map((x) => /Poser le socle/.test(x))), [true]);
   const tile = page.locator(`[data-test=plan-tile][data-tile="${second}"]`);
@@ -299,8 +319,30 @@ test("a blocked intake offers no « Armer » and says what it waits for; its blo
   assert.equal(moved.status, 0, moved.stderr + moved.stdout);
   await page.goto(`${BASE}/plan/features/${feature.split(":")[1]}`);
   await hydrated();
-  await page.locator("[data-test=plan-frontier-item]", { hasText: "Bâtir dessus" }).waitFor();
+  await frontier.filter({ hasText: "Bâtir dessus" }).waitFor();
   assert.equal(await page.locator(`[data-test=plan-tile][data-tile="${second}"]`).locator("[data-test=plan-tile-arm]").count(), 1);
+  assert.deepEqual(errors, []);
+});
+
+test("while the cut by release is read, the road keeps the horizons it draws, dimmed, then draws the releases", EACH, async () => {
+  assert.equal((await gateway("/plan/releases", { method: "POST", headers: json, body: JSON.stringify({ name: "2.4", date: "2099-12-18" }) })).status, 201);
+  await page.goto(`${BASE}/plan?vue=route`);
+  await hydrated();
+  const heads = () => page.locator("[data-test=plan-column-head]").evaluateAll((els) => els.map((e) => e.firstChild.textContent.trim()));
+  const horizons = await heads();
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route(/\/api\/plan\?.*columns=release/, async (route) => { await held; await route.continue(); });
+  await page.locator("[data-test=plan-axis]", { hasText: "Release" }).click();
+  await page.waitForURL(/coupe=release/);
+  await page.locator("[data-test=plan-grid][aria-busy=true]").waitFor();
+  assert.deepEqual(await heads(), horizons, "horizons and releases are mixed");
+  release();
+  await page.locator("[data-test=plan-grid][aria-busy=false]").waitFor();
+  assert.deepEqual(await heads(), ["Armées depuis le plan", "2.4", "Sans release"]);
+  assert.match(await page.locator("[data-test=plan-release-date-shown]").innerText(), /^ven\. 18 déc\. · dans \d+ j$/);
+  assert.match(await page.locator("[data-test=plan-release-bare]").innerText(), /Aucune feature rangée/);
+  await page.unroute(/\/api\/plan\?.*columns=release/);
   assert.deepEqual(errors, []);
 });
 
