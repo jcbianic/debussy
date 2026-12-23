@@ -9,11 +9,13 @@ const { director: who } = useDirectorSpeaker();
 const { extensionNav } = useAppConfig();
 const boardsNav = useBoardNav();
 const planNav = usePlanNav();
+const drawn = ref(false);   // the upkeep is read in the browser, or put in the payload by a page the layout is drawn before: the sidebar names who holds the instance's post once mounted, onto its role that the server drew
+onMounted(() => { drawn.value = true; });
 const operationNav = [useAgentNav(), useLibraryNav(), useObservabilityNav()];
 const sections = computed<NavSection[]>(() => [
   { id: "home", items: [homeEntry(hand.value, tongue.value), ...extensionEntries(extensionNav, about.value?.extensions, tongue.value), planNav.value] },
   { id: "boards", label: t("shell.sidebar.boards"), items: boardsNav.value.items },
-  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: stewardNamed(steward.agent.value, tongue.value) }] },
+  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: stewardNamed(drawn.value ? steward.agent.value : null, tongue.value) }] },
 ]);
 
 provide(MENTIONS, useMentions());
