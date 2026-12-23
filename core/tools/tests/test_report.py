@@ -536,6 +536,16 @@ def test_in_the_fast_track_a_declaration_not_run_is_said_not_measured(tmp_path):
     }
 
 
+def test_a_proof_that_no_run_looks_at_is_said_whatever_the_folder_of_the_console_that_holds_it(tmp_path):
+    for folder in ("layers/card/app", "modules", "node_modules/vue", ".nuxt"):
+        (tmp_path / "console" / folder).mkdir(parents=True)
+        (tmp_path / "console" / folder / "a.test.ts").write_text('test("309:C3 a contested box opens the review", () => {});\n')
+    assert rp.proof_figures(tmp_path, lambda s: None) == {
+        "proof:309:C3:console:console/layers/card/app/a.test.ts": 0,
+        "proof:309:C3:console:console/modules/a.test.ts": 0,
+    }
+
+
 @pytest.mark.proves("309:C1")
 def test_the_report_holds_the_proofs_beside_the_other_numbers(tmp_path, monkeypatch):
     monkeypatch.setattr(rp, "LISTS", {})
