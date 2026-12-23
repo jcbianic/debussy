@@ -1,4 +1,6 @@
-<script setup lang="ts" generic="R">
+<script setup lang="ts" generic="R extends object">
+import BaseTableRow from "./TableRow.ts";
+
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
   rows: readonly R[]; columns: readonly TableColumn[]; rowKey: (row: R) => string | number; rowAttrs?: (row: R) => Record<string, unknown>;
@@ -6,8 +8,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ sort: [key: string]; select: [row: R] }>();
 defineSlots<Record<`cell-${string}`, (p: { row: R }) => unknown>>();
-const raw = (row: R, id: string) => (row as Record<string, unknown>)[id] ?? "";
 const attrsOf = (row: R) => props.rowAttrs?.(row) ?? {};
+const pick = (row: object) => { if (props.selectable) emit("select", row as R); };
+const drawn = fromTop(() => props.rows.length, { first: 50 });   // the rows whose cells set the columns (`.table`, base.css): those that come below move nothing
+const shown = computed(() => (drawn.value < props.rows.length ? props.rows.slice(0, drawn.value) : props.rows));
 const sorted = (c: TableColumn) => !!c.sort && props.sort?.key === c.sort;
 const ariaSort = (c: TableColumn) => (!c.sort ? undefined : !sorted(c) ? "none" : props.sort!.asc ? "ascending" : "descending");
 </script>
@@ -27,9 +31,7 @@ const ariaSort = (c: TableColumn) => (!c.sort ? undefined : !sorted(c) ? "none" 
         </tr>
       </thead>
       <tbody>
-        <tr v-for="row in rows" :key="rowKey(row)" v-bind="attrsOf(row)" @click="selectable && emit('select', row)">
-          <td v-for="c in columns" :key="c.id" :class="c.class" :data-align="c.align" :data-l="c.label || undefined"><slot :name="`cell-${c.id}`" :row="row">{{ raw(row, c.id) }}</slot></td>
-        </tr>
+        <BaseTableRow v-for="row in shown" :key="rowKey(row)" :row="row" :columns="columns" :cells="$slots" v-bind="attrsOf(row)" @pick="pick" />
       </tbody>
     </table>
   </div>

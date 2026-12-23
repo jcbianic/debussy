@@ -377,7 +377,7 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
   .sess-table thead, .sess-table :is(.sess-thread, .sess-for, .sess-when) { display: none; }
   .sess-table, .sess-table tbody { display: block; }
   .sess-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
-  .sess-table td { padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .sess-table td { max-width: none; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
   .sess-table .sess-name { grid-area: 1 / 1 / 2 / 3; }
   .sess-table .sess-tree { display: flex; margin-left: 0; }
   .sess-table .sess-tree__leaf { display: none; }
