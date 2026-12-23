@@ -4026,7 +4026,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   assert.match(await row("board.team").innerText(), /Équipe du board\s*E/);
   // UX 95: a command two pages declare has one row, its pages said, and no id is read in the table.
   assert.equal(await row("card.focus").count(), 1);
-  assert.match(await row("card.focus").innerText(), /Page Carte, Page Artefact[\s\S]*F sur la page Carte, prise par .+ sur la page Artefact/);
+  assert.match(await row("card.focus").innerText(), /Page Artefact, Page Carte[\s\S]*F sur la page Carte, prise par .+ sur la page Artefact/);
   assert.doesNotMatch(await page.locator("[data-test=shortcuts]").innerText(), /\b(go|card|board|session)\.\w/);
   assert.equal(await page.locator("[data-test=shortcuts-unchanged]").innerText(), "rien n'a changé");
   // « g m » for the account, saved with ⌘S from the field: written in debussy.toml, and it acts at once, without a restart
