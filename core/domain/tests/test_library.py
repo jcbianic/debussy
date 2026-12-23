@@ -81,18 +81,23 @@ def test_two_processes_pulling_at_once_lose_no_line(tmp_path: Path) -> None:
         import sys
         from pathlib import Path
         from debussy.library import Line, Upstream
-        tmp, kind, i = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-        up = Upstream(tmp / "library.toml", tmp / "runtime")
-        d = up.declare(kind, check=lambda n: n, only="x")
-        d.edit(lambda refs, lines: (refs, [*lines, Line(f"{kind}{i}", "o/r", "p", "a" * 40)]))
+        tmp, kind = Path(sys.argv[1]), sys.argv[2]
+        d = Upstream(tmp / "library.toml", tmp / "runtime").declare(kind, check=lambda n: n, only="x")
+        print("ready", flush=True)
+        sys.stdin.read()  # until both are, so that their writes meet
+        for i in range(50):
+            d.edit(lambda refs, lines: (refs, [*lines, Line(f"{kind}{i}", "o/r", "p", "a" * 40)]))
         """
     )
-    for i in range(20):
-        procs = [subprocess.Popen([sys.executable, "-I", "-c", script, str(tmp_path), k, str(i)]) for k in ("skill", "avatar")]
-        assert [p.wait() for p in procs] == [0, 0]
-        up = _up(tmp_path)
-        assert len(_open(up, "skill").lines()) == i + 1
-        assert len(_open(up, "avatar").lines()) == i + 1
+    run, pipe = [sys.executable, "-I", "-c", script, str(tmp_path)], subprocess.PIPE
+    procs = [subprocess.Popen([*run, kind], stdin=pipe, stdout=pipe) for kind in ("skill", "avatar")]
+    assert [p.stdout and p.stdout.readline() for p in procs] == [b"ready\n"] * 2
+    for p in procs:
+        assert p.stdin
+        p.stdin.close()
+    assert [p.wait() for p in procs] == [0, 0]
+    up = _up(tmp_path)
+    assert (len(_open(up, "skill").lines()), len(_open(up, "avatar").lines())) == (50, 50)
 
 
 def test_a_kind_declared_by_a_test_is_counted_among_a_source_s_offers(tmp_path: Path) -> None:
