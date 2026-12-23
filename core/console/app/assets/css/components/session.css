@@ -373,7 +373,7 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 
 /* A phone: a session is a card of two lines, its name, then its status and its cost. */
 @media (max-width: 640px) {
-  .sess-table thead, .sess-table :is(.sess-thread, .sess-cwd, .sess-when) { display: none; }
+  .sess-table thead, .sess-table :is(.sess-thread, .sess-for, .sess-when) { display: none; }
   .sess-table, .sess-table tbody { display: block; }
   .sess-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
   .sess-table td { padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
