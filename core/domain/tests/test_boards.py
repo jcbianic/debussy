@@ -1796,6 +1796,8 @@ def test_the_workflow_carries_each_state_s_typed_entry(world):
     assert [s.entry for s in w.states if s.id != "review"] == [[], [], [], []]
     kids = FLOW.replace('from = ["review"]\nend = "success"', 'from = ["review"]\nwhen = { children = "ended" }\nend = "success"')
     assert [(n.kind, n.hand) for n in world.boards.check(kids).workflow.states[3].entry] == [("children", "children")]
+    tested = FLOW.replace('when = { artifact = "diff" }', "when = { tested = true }")
+    assert [(n.kind, n.label, n.hand) for n in world.boards.check(tested).workflow.states[2].entry] == [("tested", "", "handler")]
 
 
 DECIDED = (

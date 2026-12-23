@@ -1,10 +1,10 @@
 import atexit
 import contextlib
 import dataclasses
+import functools
 import itertools
 import json
 import os
-import re
 import shutil
 import sqlite3
 import subprocess
@@ -25,7 +25,7 @@ from debussy import account, build, instance, runtime
 from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
-from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, confined, post_of
+from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, confined, grammar, post_of
 from debussy.build import Debussy, card_history, card_jobs, marking, named_stages, waking
 from debussy.card import Cards, NewCard
 from debussy.documents import Documents
@@ -640,6 +640,16 @@ from = ["todo"]
 }
 
 
+@functools.cache
+def agents_named(text: str) -> tuple[str, ...]:
+    """The agents a board's text names, in its order, read once for the tests that define the same board; none when it does not read (its
+    adoption says so)."""
+    try:
+        return tuple(dict.fromkeys(id for _, id in grammar.named(grammar.parse(text))))
+    except DomainError:
+        return ()
+
+
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.assignments`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
@@ -1150,20 +1160,12 @@ class World:
 
     def declare_agents(self, text):
         """An empty file for each agent the posts of `text` name that the instance does not declare yet (a post takes declared agents)."""
-        agents = self.folder.parent / "agents"
-        for _ in range(20):
-            try:
-                self.boards.check(text)
-                return
-            except DomainError as e:
-                named = re.search(r"l'agent '([\w-]+)' n'est déclaré", e.why)
-                if named is None:
-                    return
-                agents.mkdir(parents=True, exist_ok=True)
-                (agents / f"{named[1]}.toml").write_text("")
-                self.registry.adopt(
-                    [named[1]], "agent"
-                )  # a fixture's agent is readable (`lead`): the registry adopts it, nothing emitted it
+        declared, agents = set(self.assignments.declared()), self.folder.parent / "agents"
+        if missing := [id for id in agents_named(text) if id not in declared]:
+            agents.mkdir(parents=True, exist_ok=True)
+            for id in missing:
+                (agents / f"{id}.toml").write_text("")
+            self.registry.adopt(missing, "agent")  # a fixture's agent is readable (`lead`): the registry adopts it, nothing emitted it
 
     def outdate(self, id, text):
         """The board `id` left on `text`, its file and its active definition, as one adopted under a grammar Debussy no longer reads

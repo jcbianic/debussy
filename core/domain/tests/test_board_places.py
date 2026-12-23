@@ -150,6 +150,11 @@ def test_a_board_of_a_post_has_a_place_for_its_board_keys_only():
     assert found == {"board": 1, "board.name": 2, "board.for": 3}
 
 
+def test_an_escaped_quote_ends_no_string():
+    found = places('[board]\nname = "a \\" [ b"\nfor = "steward:x"\n')
+    assert found == {"board": 1, "board.name": 2, "board.for": 3}
+
+
 def test_the_lines_are_those_of_the_text_whatever_its_line_ends():
     assert places("[board]\r\nname = 'x'\r\n\r\n[[states]]\r\nid = 'a'\r\n")["states[0].id"] == 5
 
