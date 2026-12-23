@@ -23,6 +23,9 @@ test("folded, its accessible name is its label then what its badge counts, and t
   const plan = { ...item, id: "plan", label: "Planification", hint: undefined, tag: undefined, badge: 6, badgeLabel: "6 en attente" };
   const { find, set } = await mount(RailLink, { item: plan, path: "/", collapsed: true });
   assert.equal(find("[data-test=nav-plan]")!.getAttribute("aria-label"), "Planification, 6 en attente");
+  assert.equal(find("[data-test=nav-plan]")!.getAttribute("delay-duration"), null, "the tooltip's delay is not the link's");
+  find("[data-test=nav-plan]")!.dispatchEvent(Object.assign(new Event("pointerenter"), { pointerType: "mouse", buttons: 0 }));
+  await nextTick();
   assert.equal(find("[data-kbds]")!.getAttribute("data-tip"), "Planification, 6 en attente");
   await set({ item: { ...plan, badge: undefined, badgeLabel: undefined } });
   assert.equal(find("[data-test=nav-plan]")!.getAttribute("aria-label"), "Planification");
