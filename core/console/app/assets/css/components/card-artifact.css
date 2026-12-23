@@ -175,6 +175,9 @@
 .source__table--lines .source__row[data-pending][data-focus] { background: color-mix(in oklab, var(--sk-warn) 24%, transparent); box-shadow: inset 2px 0 0 var(--sk-warn); }
 .source__row[data-pulse] { animation: source-pulse 1.2s ease-out 1; }
 @keyframes source-pulse { from { background: color-mix(in oklab, var(--sk-warn) 45%, transparent); } }
+/* Without motion the signal is still, for as long: the theme cuts every animation to nothing, and a signal ends with its own. */
+@media (prefers-reduced-motion: reduce) { .source__row[data-pulse] { animation-name: source-pulse-still; animation-duration: 1.2s !important; } }
+@keyframes source-pulse-still { from, to { background: color-mix(in oklab, var(--sk-warn) 45%, transparent); } }
 .source__tag { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 8px; padding: 0 5px; border: 0; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-tint-on); font: 600 11px/1 var(--sk-font-ui); cursor: pointer; vertical-align: 1px; }
 .source__tag[data-kind="conform"] { background: var(--sk-ok); }
 .source__tag[data-kind="adjust"] { background: var(--sk-bad); }
@@ -306,6 +309,8 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__table--md .source__row[data-focus] { box-shadow: -11px 0 0 0 var(--sk-float), -16px 0 0 0 var(--sk-trait); }
 .source__table--md .source__row[data-pulse] { animation: source-pulse-trait 1.2s ease-out 1; }
 @keyframes source-pulse-trait { from { box-shadow: -11px 0 0 0 var(--sk-float), -20px 0 0 0 var(--sk-accent); } }
+@media (prefers-reduced-motion: reduce) { .source__table--md .source__row[data-pulse] { animation-name: source-pulse-trait-still; } }
+@keyframes source-pulse-trait-still { from, to { box-shadow: -11px 0 0 0 var(--sk-float), -20px 0 0 0 var(--sk-accent); } }
 /* The numbers of the pending items (before the text in the Formatted view): floated into the left margin, net width nil, so that they take no line and shorten none. */
 /* A pending item in the margin: its badge takes the tints of `.source__tag` (not its class: in the Formatted view that one floats at -27px); the one lit, with its passage, is ringed. */
 .card-thread__n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-tint-on); font: 600 11px/1 var(--sk-font-ui); }
