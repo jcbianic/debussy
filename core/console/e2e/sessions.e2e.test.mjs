@@ -2693,8 +2693,9 @@ test("459 a card on an artifact is in focus from the first render, `f` unfolds, 
 });
 
 test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, « Revue » in a popover, « Déplier », a note centred on its measure", EACH, async () => {
+  // Its board names a repository: without one its cards move no code forward, and have no Diff (UX 50).
   const type = '[[types]]\nid = "barre"\nstates = ["todo", "done"]\n[[types.artifacts]]\nid = "framing"\nlabel = "Cadrage"\nform = "file"\n[[types.artifacts]]\nid = "plan"\nlabel = "Plan"\nform = "file"\n';
-  writeFileSync(join(instance, "boards", "barre.toml"), '[board]\nname = "Barre"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n' + type);
+  writeFileSync(join(instance, "boards", "barre.toml"), '[board]\nname = "Barre"\n[[repositories]]\nid = "demo"\nrepository = "acme/demo"\ndefault = true\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n' + type);
   for (let i = 0; i < 100 && (await gateway("/boards/barre")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const id = (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à barre", board: "barre", type: "barre" }) })).json()).id;
   const note = join(tmp, "barre.md");
@@ -2705,17 +2706,17 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   const focused = async () => (await root().getAttribute("data-focus")) !== null;
   const vue = () => new URL(page.url()).searchParams.get("vue");
   const bar = page.locator("[data-test=card-artifact-bar]");
-  const pos = () => page.locator("[data-test=card-bar-pos]").innerText().then((t) => t.replace(/\s+/g, ""));
+  const pos = () => page.locator("[data-test=card-bar-pos]").innerText().then((t) => t.replace(/\s+/g, " ").trim());
   await page.goto(`${BASE}/cards/${id}?vue=framing`);
   await hydrated();
   assert.equal(await bar.isVisible(), true);
   assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-framing", "card-tab-plan", "card-tab-diff", "card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "the pieces, the Diff of the result stage (523), then the card's own views");
   assert.equal(await page.locator("[data-test=card-tab-framing]").getAttribute("aria-selected"), "true");
-  assert.equal(await pos(), "1/2");
+  assert.equal(await pos(), "Artefact 1 sur 2");   // what it counts is said, so it is not read as a version (UX 49)
   assert.equal(await page.locator("[data-test=card-bar-prev]").isDisabled(), true);
   await page.click("[data-test=card-bar-next]");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "plan");
-  assert.equal(await pos(), "2/2");
+  assert.equal(await pos(), "Artefact 2 sur 2");
   assert.equal(await focused(), true);
   await page.click("[data-test=card-tab-framing]");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
@@ -2911,6 +2912,8 @@ id = "answer"
 label = "Réponse"
 by = "director"
 `;
+/** The same board, whose cards move code forward: without a repository of its own a board's cards have no Diff (UX 50). */
+const coding = (board) => board.replace("[[types]]", '[[repositories]]\nid = "demo"\nrepository = "acme/demo"\ndefault = true\n[[types]]');
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 /** A real restart, with no rebuild, leaves the gateway and the console away for about a second and a half: less than two polls of the page.
  *  So that the curtain has an outage to draw over, the browser too cannot reach `/api` for `ms` (a refused connection, as a server that is
@@ -2938,7 +2941,7 @@ const boardNamed = async (name, definition) => {
 };
 
 test("a card's handler deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", EACH, async () => {
-  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  writeFileSync(join(instance, "boards", "livraison.toml"), coding(LIVRAISON));
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une démo à valider", board: "livraison" }),
@@ -5379,7 +5382,7 @@ test("a type with two versions shows one at a time: a chip chooses it, the addre
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
-test("the page of an artifact is one line of header (the version's tools, the title kept for the page's name) and no row under it, and the document begins under it", EACH, async () => {
+test("the page of an artifact is one line of header (the version's tools, the title kept for the page's name) and under it the row of the versions alone, then the document", EACH, async () => {
   const id = await prototypeCard("Une note en deux versions, en pleine page");
   for (const [i, text] of ["Premier jet.", "Second jet."].entries()) {
     const note = join(tmp, `ligne-${i}.md`);
@@ -5401,7 +5404,9 @@ test("the page of an artifact is one line of header (the version's tools, the ti
     const title = page.locator("h1.page-title");
     assert.match(await title.textContent(), /version 1/);
     assert.ok((await title.boundingBox()).width <= 1, "and is out of sight");
-    assert.equal(await page.locator("[data-test=artifact-tools]:visible").count(), 0, "an older version too has no row under the bar");
+    // The versions have their row on the page too (UX 41); the tools beside them on the card's tab are in the header's line here.
+    assert.equal(await page.locator("[data-test=artifact-tools] [data-test=card-version-row]:visible").count(), 1, "the versions are on the page");
+    assert.equal(await page.locator("[data-test=artifact-tools] [data-test=artifact-views]:visible").count(), 0, "and nothing the header says is said again");
     assert.equal(await page.locator("[data-test=artifact-older]:visible").count(), 1);
     const doc = await page.locator("[data-test=artifact-page] .md").first().boundingBox();
     assert.ok(doc.y <= 230, `the document begins ${doc.y}px from the top`);   // 180 before the text's own head, then the sheet's 28 px of padding
@@ -5417,7 +5422,7 @@ test("the page of an artifact is one line of header (the version's tools, the ti
 
 // What the same test read on the base (`next` at ef7963548, in a throwaway worktree), on a 1440×900 window, the page not scrolled: the first file of the shown version on the tab, the document on the page of the artifact.
 const BEFORE = { tab: 431.75, page: 210.59375 };
-const AFTER_TAB = 220, AFTER_PAGE = 146, AT_LEAST_LESS = 180;   // the head of a text's table sits above its first block
+const AFTER_TAB = 220, AFTER_PAGE = 204, AT_LEAST_LESS = 180;   // the head of a text's table sits above its first block; on the page, the row of its versions too (UX 41): 146 with one version
 
 async function measuredCard(issue, title) {
   writeFileSync(join(instance, "boards", "mesure.toml"),
@@ -5445,7 +5450,7 @@ async function measuredCard(issue, title) {
   return id;
 }
 
-test("measure: at 1440×900 the document of a file tab begins at 220 px at most, and that of the page of the artifact at 146 px, with no scroll", EACH, async () => {
+test("measure: at 1440×900 the document of a file tab begins at 220 px at most, and that of the page of the artifact at 204 px, under the row of its versions, with no scroll", EACH, async () => {
   const id = await measuredCard(7, "Une carte à mesurer");
   const before = errors.length;
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -6209,7 +6214,7 @@ test("a board's header turns compact once its page is scrolled, and does not fli
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("on a card's page, from the first render and with no scroll, the header is a line of 56 px at the bar and the course is glued under it and the tabs below, on a file tab and on Échange", EACH, async () => {
+test("on a card's page, from the first render and with no scroll, the header is a line of 56 px at the bar and the course is glued under it and the tabs below, on a file tab and on Échange, where it is folded under 900 px", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des barres qui restent", board: "livraison" }) });
@@ -6221,6 +6226,10 @@ test("on a card's page, from the first render and with no scroll, the header is 
     await page.locator("[data-test=card-panel]").waitFor();
     for (const [width, height] of [[1280, 800], [800, 800]]) {
       await page.setViewportSize({ width, height });
+      if (tab === "echange" && width <= 900) {   // the thread holds the screen: the course is behind its button, opened here (UX 32)
+        assert.equal(await page.locator("[data-test=card-course]").isVisible(), false, "the course is folded");
+        await page.locator("[data-test=card-course-fold]").click();
+      }
       await page.evaluate(() => scrollTo(0, 0));
       const at = await page.evaluate(() => {
         const top = (q) => document.querySelector(q).getBoundingClientRect().top;
@@ -6290,7 +6299,7 @@ test("a compact header docks to the bar across the whole column, square, and the
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("on a card's Échange tab the page does not scroll: the thread alone does, and its composer stays in the window; on a window under 520 px tall the page scrolls instead", EACH, async () => {
+test("on a card's Échange tab the page does not scroll: the thread alone does, and its composer stays in the window; under 900 px wide or 520 px tall the page scrolls too", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const brief = Array.from({ length: 30 }, (_, i) => `Une ligne du brief, la ${i + 1}.`).join("\n\n");
@@ -6312,7 +6321,8 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
   for (const [width, height] of [[1280, 800], [800, 800]]) {
     await page.setViewportSize({ width, height });
     const m = await measure();
-    assert.ok(m.scroll <= m.window, `${width}×${height}: the page is ${m.scroll} px tall in a window of ${m.window}`);
+    if (width > 900) assert.ok(m.scroll <= m.window, `${width}×${height}: the page is ${m.scroll} px tall in a window of ${m.window}`);
+    else assert.ok(m.thread.clientHeight >= 320, `${width}×${height}: the thread is ${m.thread.clientHeight} px tall, not 20rem at least`);   // the page scrolls there, the thread has a height of its own (UX 32)
     assert.ok(m.thread.scrollHeight > m.thread.clientHeight, `${width}×${height}: the thread does not scroll by itself`);
     assert.ok(m.tell <= m.window, `${width}×${height}: the composer ends at ${m.tell}, out of the window`);
   }
@@ -9965,7 +9975,7 @@ test("a question of the handler is a bubble in the conversation, the field answe
 });
 
 test("`?vue=` wins over the tab a card opens on, even with a verdict awaited", EACH, async () => {
-  const board = await boardNamed("Vue", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Vue"\n'));
+  const board = await boardNamed("Vue", () => coding(LIVRAISON).replace('name = "Livraison"\n', 'name = "Vue"\n'));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une vue demandée", board }) })).json();
   const demo = join(tmp, `vue-${id}.png`);
   writeFileSync(demo, PIXEL);
