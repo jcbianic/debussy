@@ -61,3 +61,58 @@ test("652:C3 a click pulls, reads the position again without a fetch, and the pi
   assert.ok(find("[data-test=repository-pull]"));
   assert.equal(find("[data-test=repository-result]"), null);
 });
+
+// the popover open on a late repository, one click done
+async function clicked(align: () => unknown) {
+  gateway.on("GET /api/instance/repository", () => repo());
+  gateway.on("POST /api/instance/align", align);
+  const mounted = await mount(Region, {});
+  await settle();
+  const pull = async () => { (mounted.find("[data-test=repository-pull]") as HTMLButtonElement).click(); await settle(); };
+  mounted.find("[data-popover]")!.dispatchEvent(new window.Event("mouseenter"));
+  await settle();
+  await pull();
+  return { ...mounted, pull };
+}
+const said = (el: Element | null) => el!.textContent!.trim();
+const refuses = (detail: string, code: string) => () => { throw gateway.failure(409, detail, code); };
+
+test("652:C5 a refusal says nothing moved, a line per file, and « Réessayer » clears it", async () => {
+  const why = "la racine ne peut pas être alignée :\nfichier suivi modifié : boards/produit.toml ;\nfichier non suivi dans la définition : agents/relecteur.toml";
+  const { find, pull } = await clicked(refuses(why, "ALIGN_BLOCKED"));
+  assert.equal(said(find("[data-test=repository-unmoved]")), "Rien n'a bougé.");
+  assert.equal(said(find("[data-test=repository-refusal-why]")), why);
+  assert.equal(said(find("[data-test=repository-pull]")), "Réessayer");
+  assert.ok(find("[data-test=repository-command]"));
+  gateway.on("POST /api/instance/align", () => {
+    gateway.on("GET /api/instance/repository", () => repo({ behind: 0, gap: "", command: "" }));
+    return { start: "7afe0e8", end: "a1b2c3d", changed: ["boards/produit.toml"], following: "", reloaded: { restart: [] }, invalid: [] };
+  });
+  await pull();
+  assert.equal(find("[data-test=repository-refusal]"), null);
+  assert.ok(find("[data-test=repository-result]"));
+});
+
+test("652:C6 a remote that does not answer, then no taker, are each said", async () => {
+  const { find, pull } = await clicked(refuses("le distant ne répond pas : la racine reste où elle est", "ALIGN_FETCH"));
+  assert.equal(said(find("[data-test=repository-refusal-why]")), "le distant ne répond pas : la racine reste où elle est");
+  gateway.on("POST /api/instance/align", refuses("rien ne prend les demandes", "NO_TAKER"));
+  await pull();
+  assert.equal(said(find("[data-test=repository-refusal-why]")), "rien ne prend les demandes");
+});
+
+test("652:C6 a gateway that stops answering leaves the pill and the message", async () => {
+  const gone = () => { throw new Error("Failed to fetch"); };
+  const { find } = await clicked(() => { gateway.on("GET /api/instance/repository", gone); return gone(); });
+  assert.ok(find("[data-test=repository-pill]"));
+  assert.equal(said(find("[data-test=repository-refusal-why]")), "Failed to fetch");
+});
+
+test("652:C6 a failure after the fast-forward does not say nothing moved", async () => {
+  const { find } = await clicked(() => {
+    gateway.on("GET /api/instance/repository", () => repo({ behind: 0, gap: "", command: "" }));
+    throw gateway.failure(500, "le rechargement a échoué");
+  });
+  assert.equal(said(find("[data-test=repository-refusal-why]")), "le rechargement a échoué");
+  assert.equal(find("[data-test=repository-unmoved]"), null);
+});

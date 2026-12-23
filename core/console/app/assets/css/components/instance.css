@@ -122,6 +122,9 @@
 .instance-pop__text { margin: 0; font-size: 13px; line-height: 1.5; }
 .instance-pop__hint { margin: 0; color: var(--sk-ink3); font-size: 12px; }
 .instance-pop__act { display: grid; gap: 6px; }
+.instance-pop__refusal { align-items: flex-start; font-size: 13px; }
+.instance-pop__refusal-text { display: grid; gap: 2px; min-width: 0; }
+.instance-pop__refusal-why { white-space: pre-line; }   /* the server says one cause a line */
 .instance-pop__result { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; font-size: 13px; }
 .instance-pop__result > :first-child { margin-top: 2px; color: var(--sk-ok); }
 .instance-pop__result .instance-pop__hint { grid-column: 2; }

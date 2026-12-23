@@ -2,7 +2,7 @@
 // a last check that failed fades the pill (`data-stale`) and says why in the popover, nothing red
 import type { InstanceAligned, InstanceRepository } from "../../utils/instance";
 
-const props = defineProps<{ repository: InstanceRepository | null; clock: () => number; checking: boolean; failure: string; pulling: boolean; pulled: InstanceAligned | null }>();
+const props = defineProps<{ repository: InstanceRepository | null; clock: () => number; checking: boolean; failure: string; pulling: boolean; pulled: InstanceAligned | null; refusal: string }>();
 const emit = defineEmits<{ check: []; copy: [command: string]; pull: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -51,8 +51,15 @@ const name = computed(() => props.repository!.folder.split("/").filter(Boolean).
         </template>
         <p v-if="repository.ahead" class="instance-pop__text" data-test="repository-here">{{ t("instance.repository.aheadHere", { n: repository.ahead }) }}</p>
         <p v-if="repository.modified" class="instance-pop__text" data-test="repository-modified">{{ t("instance.repository.modified", { n: repository.modified }) }}</p>
+        <BaseNotice v-if="refusal" tone="bad" icon="i-lucide-circle-alert" class="instance-pop__refusal" data-test="repository-refusal">
+          <span class="instance-pop__refusal-text">
+            <b v-if="repository.behind" data-test="repository-unmoved">{{ t("instance.repository.unmoved") }}</b>
+            <span class="instance-pop__refusal-why" data-test="repository-refusal-why">{{ refusal }}</span>
+          </span>
+        </BaseNotice>
         <div v-if="repository.gap === 'behind'" class="instance-pop__act">
-          <UButton size="sm" block icon="i-lucide-arrow-down-to-line" :loading="pulling" :label="pulling ? t('instance.repository.pulling') : t('instance.repository.pull', { n: repository.behind }, repository.behind)" data-test="repository-pull" @click="emit('pull')" />
+          <UButton size="sm" block :color="refusal ? 'neutral' : undefined" :variant="refusal ? 'outline' : undefined" :icon="refusal ? 'i-lucide-rotate-cw' : 'i-lucide-arrow-down-to-line'" :loading="pulling"
+                   :label="pulling ? t('instance.repository.pulling') : refusal ? t('instance.repository.retry') : t('instance.repository.pull', { n: repository.behind }, repository.behind)" data-test="repository-pull" @click="emit('pull')" />
           <p class="instance-pop__hint" data-test="repository-pull-hint">{{ t("instance.repository.pullHint") }}</p>
         </div>
         <div v-if="repository.command" class="instance-attention__login">

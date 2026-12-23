@@ -435,6 +435,8 @@
       "copy": "Copy the command",
       "pull": "Pull {n} commit | Pull {n} commits",
       "pulling": "Pulling…",
+      "retry": "Try again",
+      "unmoved": "Nothing moved.",
       "pullHint": "If the pin changed, Debussy updates itself and restarts.",
       "pulled": "Repository pulled: {n} file changed | Repository pulled: {n} files changed",
       "reloaded": "Boards and agents reloaded.",
