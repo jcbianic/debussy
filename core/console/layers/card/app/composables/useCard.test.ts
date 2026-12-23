@@ -150,3 +150,46 @@ test("a reply writes the draft of the field as a line naming the line it answers
   await settle();
   await unmount();
 });
+
+const SENDS = {
+  tell: { route: "handler", go: (card: ReturnType<typeof useCard>) => card.tell(), failure: (card: ReturnType<typeof useCard>) => card.telling.failure.value },
+  reply: { route: "journal", go: (card: ReturnType<typeof useCard>) => card.reply({ kind: "answer", to: 14 }), failure: (card: ReturnType<typeof useCard>) => card.replying.failure.value },
+};
+for (const [verb, { route, go, failure }] of Object.entries(SENDS)) {
+  const sending = async () => {
+    let answer!: (v: unknown) => void, refuse!: (e: unknown) => void;
+    gateway.on("GET /api/cards/1", {});
+    gateway.on(`POST /api/cards/1/${route}`, () => new Promise((yes, no) => { answer = yes; refuse = no; }));
+    const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+    const [first, second] = [new File(["a"], "a.txt"), new File(["b"], "b.txt")];
+    result.message.value = "Une seule.";
+    result.files.value = [first];
+    const going = go(result);
+    await settle();
+    return { result, unmount, going, first, second, answer: () => answer({}), refuse: () => refuse(gateway.failure(409, "carte archivée")) };
+  };
+
+  test(`${verb}: the field of the Échange empties as the text leaves, before the send is answered, and what is written meanwhile stays`, async () => {
+    const { result, unmount, going, answer } = await sending();
+    assert.equal(result.message.value, "");
+    assert.deepEqual(result.files.value, []);
+    result.message.value = "Et le tri ?";
+    answer();
+    assert.equal(await going, true);
+    assert.deepEqual(gateway.to(`POST /api/cards/1/${route}`).map((c) => c.body), [{ ...(verb === "reply" ? { kind: "answer", to: 14 } : {}), text: "Une seule.", files: [{ name: "a.txt", data: "YQ==" }] }]);
+    assert.equal(result.message.value, "Et le tri ?");
+    await unmount();
+  });
+
+  test(`${verb}: a text refused comes back in the field with its files, before what was written since`, async () => {
+    const { result, unmount, going, first, second, refuse } = await sending();
+    result.message.value = "Et le tri ?";
+    result.files.value = [second];
+    refuse();
+    assert.equal(await going, false);
+    assert.equal(failure(result), "carte archivée");
+    assert.equal(result.message.value, "Une seule.\n\nEt le tri ?");
+    assert.deepEqual(result.files.value, [first, second]);
+    await unmount();
+  });
+}

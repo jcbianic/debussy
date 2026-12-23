@@ -160,6 +160,16 @@ async function atSession(name) {
 }
 // The row of the session named `name`: by its link, whole. Never by a substring of the row, which a sub-session's « sous-session de demo » would match too.
 const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+/** What the page posts is answered only once `release` is called: until then the change stream alone draws it (ADR 0087). */
+const holdAnswers = async () => {
+  let release;
+  const released = new Promise((r) => { release = r; });
+  const late = async (route) => { if (route.request().method() !== "POST") return route.fallback(); const response = await route.fetch(); await released; await route.fulfill({ response }); };
+  await page.route("**/api/**", late);
+  return { release, stop: async () => { release(); await page.unroute("**/api/**", late); } };
+};
+/** Enter, once the message before is gone: a composer sends nothing while one still goes. */
+const pressEnter = async (field) => { await field.locator("xpath=ancestor::form").locator("button[type=submit]:enabled").waitFor(); await field.press("Enter"); };
 // The Compte page opens empty on a new instance: a test of a provider's section adds it first, if the instance has not yet (the ledger keeps it).
 async function addProvider(harness) {
   const section = page.locator(`[data-test=provider-region][data-provider=${harness}]`);
@@ -6306,7 +6316,7 @@ test("on a card's Échange the run bar joins the Conversation/Arbre bar: one bar
   for (let i = 1; i <= 2; i++) {
     await page.locator("[data-test=runnav] .runnav__now b", { hasText: `run ${i}` }).waitFor();
     await tell.fill(`Un message, le ${i}.`);
-    await tell.press("Enter");
+    await pressEnter(tell);
     await page.locator("[data-test=runnav] .runnav__now b", { hasText: `run ${i + 1}` }).waitFor();
   }
   for (const [width, height] of [[1440, 900], [1280, 800]]) {
@@ -7372,21 +7382,16 @@ test("on a 560 px window the send button of the session page and of the board st
   const converse = async (field, thread, what) => {
     posts = 0;
     sent.length = 0;
-    // The first answer is held until its message is drawn: the thread is read again by the change stream, whatever the send does (ADR 0087).
-    let answer;
-    const drawn = new Promise((r) => { answer = r; });
-    const late = async (route) => { if (route.request().method() !== "POST") return route.fallback(); const response = await route.fetch(); await drawn; await route.fulfill({ response }); };
-    await page.route("**/api/**", late);
+    const held = await holdAnswers();
     try {
       for (let i = 1; i <= 6; i++) {
         await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
-        await field.locator("xpath=ancestor::form").locator("button[type=submit]:enabled").waitFor();   // Enter sends nothing while the message before still goes
-        await field.press("Enter");
+        await pressEnter(field);
         await thread.getByText(`${what} ${i} :`).first().waitFor();
         assert.equal(await field.inputValue(), "", `${what}: Enter leaves the text in the area`);
-        answer();
+        held.release();
       }
-    } finally { answer(); await page.unroute("**/api/**", late); }
+    } finally { await held.stop(); }
     await inView(field, `${what}, long thread`);
     await page.locator(".chat__scroll").first().evaluate((e) => { e.scrollTop = 0; });
     const down = page.locator(".chat__down");
@@ -7412,7 +7417,7 @@ test("on a 560 px window the send button of the session page and of the board st
     await page.route("**/api/**", refuse);
     try {
       await field.fill("Un message refusé.");
-      await field.press("Enter");
+      await pressEnter(field);
       await field.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
       assert.equal(await field.inputValue(), "Un message refusé.", `${what}: a refused message comes back in the area`);
       await inView(field, `${what}, failure`);
@@ -7454,11 +7459,16 @@ test("on a card's Échange at 560 px tall the send button stays in view, with a 
   await hydrated();
   const tell = page.locator("[data-test=card-tell]");
   await tell.waitFor();
-  for (let i = 1; i <= 6; i++) {
-    await tell.fill(`Échange ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
-    await tell.press("Enter");
-    await page.locator("[data-test=chat]", { hasText: `Échange ${i} :` }).waitFor();
-  }
+  const held = await holdAnswers();
+  try {
+    for (let i = 1; i <= 6; i++) {
+      await tell.fill(`Échange ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
+      await pressEnter(tell);
+      await page.locator("[data-test=chat]", { hasText: `Échange ${i} :` }).waitFor();
+      assert.equal(await tell.inputValue(), "", "Enter leaves the text in the area");
+      held.release();
+    }
+  } finally { await held.stop(); }
   const inView = () => tell.evaluate((el) => { const b = el.closest("form").querySelector("button[type=submit]").getBoundingClientRect(); return [b.top, b.bottom, innerHeight]; });
   const [top, bottom, height] = await inView();
   assert.ok(top >= 0 && bottom <= height, `long thread: the button is at ${top}-${bottom} in a window of ${height}`);
@@ -7466,8 +7476,9 @@ test("on a card's Échange at 560 px tall the send button stays in view, with a 
   await page.route("**/api/**", refuse);
   try {
     await tell.fill("Un message refusé.");
-    await tell.press("Enter");
+    await pressEnter(tell);
     await tell.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
+    assert.equal(await tell.inputValue(), "Un message refusé.", "a refused message comes back in the area");
     const [t, b, h] = await inView();
     assert.ok(t >= 0 && b <= h, `failure: the button is at ${t}-${b} in a window of ${h}`);
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-560.png") });   // for a demo, not a check

@@ -37,13 +37,11 @@ export function useCard(id: Ref<string>) {
   const message = ref("");
   const files = ref<File[]>([]);
   const reply = async (r: CardReply) => read(await replying.run(async () => {
-    await api.write(id.value, { ...r, text: message.value.trim(), ...(files.value.length ? { files: files.value } : {}) });
-    message.value = ""; files.value = [];
+    await sendDraft({ text: message, files }, (said, sent) => api.write(id.value, { ...r, text: said.trim(), ...(sent.length ? { files: sent } : {}) }));
     await refresh();
   }));
   const tell = () => telling.run(async () => {
-    await api.tell(id.value, message.value, await Promise.all(files.value.map(toUpload)));
-    message.value = ""; files.value = [];
+    await sendDraft({ text: message, files }, async (said, sent) => api.tell(id.value, said, await Promise.all(sent.map(toUpload))));
     await refresh();
   });
 
