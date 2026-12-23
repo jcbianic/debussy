@@ -58,8 +58,8 @@ export default defineNuxtConfig({
   // /api/** is relayed by server/api/[...path].ts (after the Host and Origin check), not by a route rule: those run before the middleware.
   runtimeConfig: { coreUrl: "http://127.0.0.1:3151" },   // NUXT_CORE_URL sets it when the console runs: a build serves any gateway
   spaLoadingTemplate: curtainTemplate,
-  // Nothing is fetched on speculation: a link loads its page when the pointer or the focus comes to it (plugins/links.client.ts; the option is for the links Nuxt UI
-  // draws), not as soon as it is seen (the sidebar links to every page, so each load would fetch and evaluate them all), and the first bytes carry no
+  // A page is asked for when the reader comes to its link (plugins/ahead.client.ts: its code when he reaches it, what it reads once he rests on it; the option is for the links
+  // Nuxt UI draws), not as soon as the link is seen (the sidebar links to every page, so each load would fetch and evaluate them all), and the first bytes carry no
   // `<link rel=prefetch>` of the chunks a page might import one day.
   experimental: { spaLoadingTemplateLocation: "body", defaults: { nuxtLink: { prefetchOn: { visibility: false, interaction: true } } } },
   hooks: {

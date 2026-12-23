@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import http from "node:http";
 import zlib from "node:zlib";
-import { appendFileSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1023,7 +1023,7 @@ test("creating a session lands on its page and the answer comes", EACH, async ()
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+Demo/);
 });
 
-test("a page left lets its reads go and keeps their answers: seen again, it draws them at once and reads them again behind", EACH, async () => {
+test("a page left lets its reads go and keeps their answers: seen again once the ledger has moved, it draws them at once and reads them again behind", EACH, async () => {
   const id = new URL(page.url()).pathname.split("/").pop();
   const before = errors.length;
   await hydrated();
@@ -1031,14 +1031,24 @@ test("a page left lets its reads go and keeps their answers: seen again, it draw
   await page.waitForURL((u) => u.pathname === "/observability/sessions");
   // its read (Nuxt's entry, which holds the page it drew) is let go, its answer kept
   await page.waitForFunction((k) => !(k in window.useNuxtApp()._asyncData) && window.useNuxtApp().payload.data[k] !== undefined, `session-${id}`);
+  // The mark moves and nothing the page says does: a file of the instance it stamps is touched. The tab heard it once an answer it asked for says the new one.
+  const heard = new Set(), hear = (r) => heard.add(r.headers()["x-debussy-mark"]);
+  const mark = async () => (await gateway("/health")).headers.get("x-debussy-mark");
+  const was = await mark();
+  page.on("response", hear);
+  utimesSync(join(instance, "debussy.toml"), new Date(), new Date());
+  for (let i = 0; i < 100 && ((await mark()) === was || ![...heard].some((m) => m && m !== was)); i++) await new Promise((r) => setTimeout(r, 100));
+  page.off("response", hear);
+  assert.ok([...heard].some((m) => m && m !== was), "the tab never heard that the mark moved");
   let release;
   const held = new Promise((r) => { release = r; });
   const reads = `**/api/sessions/${id}**`;   // its detail and its trace, held until the page has drawn
   await page.route(reads, async (r) => { await held; await r.continue(); });
-  await page.goBack();
-  await said("Réponse à : bonjour la session").waitFor();
-  assert.equal(await page.evaluate((k) => window.useNuxtApp()._asyncData[k].status.value, `session-${id}`), "pending", "its read again is under way");
-  release();
+  try {
+    await page.goBack();
+    await said("Réponse à : bonjour la session").waitFor();
+    assert.equal(await page.evaluate((k) => window.useNuxtApp()._asyncData[k].status.value, `session-${id}`), "pending", "its read again is under way");
+  } finally { release(); }   // held after a failure, they would starve this session's page in every test after this one
   await page.waitForFunction((k) => window.useNuxtApp()._asyncData[k].status.value === "success", `session-${id}`);
   await page.unroute(reads);
   assert.deepEqual(errors.slice(before), []);

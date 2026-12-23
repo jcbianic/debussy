@@ -149,6 +149,19 @@ test("while the gateway's stream is open, a read of the ledger waits for a move,
   }
 });
 
+test("a move said between a page's setup, which read, and its timers' start, once it is mounted, is read at the first period", async () => {
+  LEDGER.said("g:1");
+  gateway.on("GET /api/a", { n: 1 });
+  const still = await mountComposable(() => usePolledRead("still", () => $fetch("/api/a"), { ms: 1000 }));
+  await tick(2000);
+  assert.equal(gateway.to("GET /api/a").length, 1, "nothing moved");
+  await still.unmount();
+  const moved = await mountComposable(() => { const read = usePolledRead("moved", () => $fetch("/api/a"), { ms: 1000 }); LEDGER.said("g:2"); return read; });
+  await tick(2000);
+  assert.equal(gateway.to("GET /api/a").length, 3, "read as it was set up, then once more");
+  await moved.unmount();
+});
+
 function hide(hidden: boolean) {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
   document.dispatchEvent(new Event("visibilitychange"));

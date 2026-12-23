@@ -14,7 +14,7 @@ export function usePolledRead<T, D = undefined>(
 ) {
   const held: { data?: Ref<T | D | undefined> } = {};   // the key's data as it stands, once useRead gave it
   const shown = () => !o.during || o.during();
-  const asyncData = useRead(key, () => fetch().then((answer) => keepSame(held.data?.value, answer)), { watch: o.watch, default: o.default, immediate: shown(), fresh: o.fresh });
+  const asyncData = useRead(key, fetch, { watch: o.watch, default: o.default, immediate: shown(), fresh: o.fresh, make: (answer) => keepSame(held.data?.value, answer) });
   const { data, error, refresh } = asyncData;
   held.data = data as Ref<T | D | undefined>;
   // Nuxt reads a key that changes at once for a reader that read at once at setup, or when the old key held data: a reader hidden at

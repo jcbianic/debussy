@@ -19,10 +19,11 @@ export function usePolling(fn: () => Promise<unknown>, o: { ms?: number; key?: M
   const timer = (o.outside ? outside : timers).follow(read, o.ms ?? 2000);
   const keyed = () => (o.key === undefined ? own : toValue(o.key));
   const held = () => !o.during || o.during();
-  const hold = (k: ReturnType<typeof keyed>, on: boolean) => (on ? timer.to(k) : timer.release());
+  const hold = (k: ReturnType<typeof keyed>, on: boolean, moved = false) => (on ? timer.to(k, moved) : timer.release());
+  const at = LEDGER.mark;   // the timers start once the page is mounted: a move said since its setup, which read or kept what it draws, was heard by none of them
   let unwatch: (() => void) | undefined;
   onMounted(() => {
-    hold(keyed(), held());
+    hold(keyed(), held(), LEDGER.mark !== at);
     unwatch = watch([keyed, held], ([k, on], [, was]) => { hold(k, on); if (on && !was) void read(); });
   });
   onBeforeUnmount(() => { unwatch?.(); timer.release(); });

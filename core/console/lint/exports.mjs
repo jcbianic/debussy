@@ -22,7 +22,7 @@ export const UNUSED = {
   "app/utils/nav.ts": { "HOME_NAV": "only tests name it" },
   "app/utils/page.ts": { "PAGE_SIZE": "only tests name it" },
   "app/utils/persona.ts": { "providerVoice": "only tests name it" },
-  "app/utils/polling.ts": { "LEDGER_QUIET_MS": "only tests name it", "ledgerFeed": "only tests name it" },
+  "app/utils/polling.ts": { "ledgerFeed": "only tests name it" },
   "app/utils/provider.ts": { "CLAUDE": "only tests name it" },
   "app/utils/reachable.ts": { "CURTAIN_DELAY_MS": "only tests name it", "DOWN_AFTER": "only tests name it", "FAILED_AFTER_MS": "only tests name it", "MIN_SHOWN_MS": "only tests name it" },
   "app/utils/reword.ts": { "COMPOSER_SURFACES": "only tests name it" },

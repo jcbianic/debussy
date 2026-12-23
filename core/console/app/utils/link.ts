@@ -2,7 +2,7 @@
 // Nuxt's is two stateful components a link, which resolve its route, and again at each navigation, to say whether it leads to the current page: a board draws 350. Here a link says so
 // only when asked (`aria-current-value`). A link that is not to a page of the console (another address, another tab), or that Nuxt UI draws itself (`custom`), is Nuxt's own.
 import { h, type Component, type FunctionalComponent } from "vue";
-import type { RouteLocationRaw, Router } from "vue-router";
+import type { RouteLocationRaw, RouteLocationResolved, Router } from "vue-router";
 
 type Click = (e: MouseEvent) => void;
 interface LinkProps { to?: RouteLocationRaw; replace?: boolean; ariaCurrentValue?: string; custom?: boolean; external?: boolean; target?: string }
@@ -12,6 +12,13 @@ const ROOTED = /^\/(?![/\\\t\n\r])/;
 const clicks = new WeakMap<Router, { push: Click; replace: Click }>();
 
 const addressOf = (router: Router, link: Element) => link.getAttribute("href")!.slice(router.options.history.base.length);
+
+/** The page of the console a drawn link leads to in this tab, whatever drew it; none for another site's, another tab's, a file's, or an address that is no page's. */
+export function pageOf(router: Router, link: Element): RouteLocationResolved | null {
+  if (!ROOTED.test(link.getAttribute("href") ?? "") || link.matches("[target], [download]")) return null;
+  const to = router.resolve(addressOf(router, link));
+  return to.matched.length ? to : null;
+}
 
 /** A plain click goes to the page. One with a key or another button is the browser's, and one a handler has prevented before is that handler's: Vue Router's own guard. */
 const goes = (router: Router, how: "push" | "replace"): Click => (e) => {
@@ -44,16 +51,4 @@ export function plainLink(full: Component, router: () => Router): FunctionalComp
   Link.props = { to: null as unknown as ObjectConstructor, replace: Boolean, ariaCurrentValue: String, custom: Boolean, external: Boolean, target: String };
   Link.displayName = "NuxtLink";
   return Link;
-}
-
-/** Hears a document's events, and calls `then` with a page's address each time the reader comes to a link to it. */
-export function pointed(router: Router, then: (to: string) => void): (e: Event) => void {
-  let last: Element | null = null;
-  return ({ target }) => {
-    const link = target instanceof Element ? target.closest("a[href]") : null;
-    if (link === last) return;
-    last = link;
-    const to = link && ROOTED.test(link.getAttribute("href")!) && addressOf(router, link);
-    if (to && router.resolve(to).matched.length) then(to);
-  };
 }

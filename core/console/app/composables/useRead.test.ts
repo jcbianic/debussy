@@ -1,63 +1,94 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { browserReads, readRule, useRead } from "./useRead.ts";
-import { gateway, nuxt, mountComposable, startEach } from "../../test/composable.ts";
+import { ledgerFeed } from "../utils/polling.ts";
+import { gateway, nuxt, mountComposable, startEach, tick } from "../../test/composable.ts";
 
 startEach(import.meta.url);
 
 // A request's payload, as Nuxt holds it: the answers read so far, by key, and the reads that failed; and its reads (`reads`), each with
 // the count of its readers, which counts the times it is read again (`executed`).
-type App = Parameters<ReturnType<typeof readRule>["getCachedData"]>[1];
+type Rule = ReturnType<typeof readRule>;
+type App = Parameters<Rule["left"]>[0];
 const app = (o: { hydrating?: boolean; data?: Record<string, unknown>; errors?: Record<string, unknown>; fixed?: Record<string, unknown>; reads?: Record<string, number> } = {}) => {
   const executed: string[] = [];
   const reads = Object.entries(o.reads ?? {}).map(([k, deps]) => [k, { _deps: deps, execute: async () => { executed.push(k); } }]);
   return Object.assign({ isHydrating: o.hydrating ?? false, payload: { data: o.data ?? {}, _errors: o.errors ?? {} }, static: { data: o.fixed ?? {} }, _asyncData: Object.fromEntries(reads) } as unknown as App, { executed });
 };
-const behind = () => new Promise<void>((r) => queueMicrotask(r));   // the read behind is asked once Nuxt holds the key's read
-const server = readRule(true);
-const browser = readRule(false);
+const behind = () => tick(1);   // the read behind is asked once Nuxt holds the key's read
+const initial = { cause: "initial" } as const;
+/** A tab's rule, while the gateway's stream says its marks, on a clock the test moves. */
+const open = (kept?: number) => {
+  let at = 0;
+  const feed = ledgerFeed();
+  feed.said("1");
+  return { feed, rule: readRule(false, kept, feed, () => at), later: (ms: number) => { at += ms; } };
+};
+/** A read whose answers the test gives (`says`), in the order they were asked. */
+const asked = (key: string, outside?: boolean) => {
+  const answers: ((v: unknown) => void)[] = [];
+  return { key, outside, fetch: () => new Promise<unknown>((r) => { answers.push(r); }), get times() { return answers.length; }, says: async (v: unknown) => { answers.at(-1)!(v); await behind(); } };
+};
+/** What a page that arrives does with `read`: draws what the tab keeps, else asks it, joining the read under way if the rule says so. */
+const arrives = (rule: Rule, tab: App, read: { key: string; fetch: () => Promise<unknown> }, o: { fresh?: boolean } = {}) => {
+  tab._asyncData[read.key] = { _deps: 1, execute: async () => { (tab as unknown as { executed: string[] }).executed.push(read.key); } } as unknown as App["_asyncData"][string];
+  return rule.cached(o)(read.key, tab, initial) ?? rule.noted(tab, read.key, read.fetch);
+};
 
 test("on the server, a key the layout already read answers what it answered: the page that asks it again draws the same as the header", () => {
   const request = app({ data: { "instance-upkeep": { sessions: ["running"] } } });
-  assert.deepEqual(server.getCachedData("instance-upkeep", request, { cause: "initial" }), { sessions: ["running"] });
-  assert.equal(server.getCachedData("instance", request, { cause: "initial" }), undefined, "a key not read yet is read");
+  const kept = readRule(true).cached();
+  assert.deepEqual(kept("instance-upkeep", request, initial), { sessions: ["running"] });
+  assert.equal(kept("instance", request, initial), undefined, "a key not read yet is read");
+  assert.equal(kept("instance-upkeep", request, { cause: "refresh:manual" }), undefined, "a refresh asked for reads");
 });
 
 test("on the server, a key asked again while its read is under way joins that read: one read per key per request", () => {
-  assert.equal(server.dedupe, "defer");
-  assert.equal(browser.dedupe, "cancel", "in the browser the newest ask wins: a watch or the refresh after an act supersedes a read under way");
+  assert.equal(readRule(true).dedupe, "defer");
+  assert.equal(readRule(false).dedupe, "cancel", "in the browser the newest ask wins: a watch or the refresh after an act supersedes a read under way");
 });
 
-test("on the server, a refresh asked for reads", () => {
-  const request = app({ data: { a: 1 } });
-  assert.equal(server.getCachedData("a", request, { cause: "refresh:manual" }), undefined);
+test("on the server, the page's reads are asked before it is set up, once each: its answer is nothing to the request until its reader takes it", async () => {
+  const rule = readRule(true), request = app(), board = asked("board"), failed = asked("failed");
+  rule.ahead(request, board);
+  rule.ahead(request, board);
+  rule.ahead(request, { ...failed, fetch: () => Promise.reject(new Error("502")) });
+  await board.says("the board");
+  assert.deepEqual([board.times, request.payload.data], [1, {}], "asked once, and what nobody would draw is not in the payload");
+  assert.equal(await arrives(rule, request, board), "the board");
+  assert.equal(board.times, 1, "the page draws the answer it finds");
+  await assert.rejects(rule.noted(request, "failed", async () => 1), /502/, "a failure too: the page says it");
+  const other = app();
+  assert.equal(rule.cached()("board", other, initial), undefined);
+  void arrives(rule, other, board);
+  assert.equal(board.times, 2, "another request is another page: it reads for itself");
 });
 
 test("in the browser, the payload while it hydrates; then a new reader that reads at once draws the key's last answer, and the key is read again behind it", async () => {
-  assert.equal(browser.getCachedData("a", app({ hydrating: true, data: { a: 1 } }), { cause: "initial" }), 1);
+  const kept = readRule(false).cached();
+  assert.equal(kept("a", app({ hydrating: true, data: { a: 1 } }), initial), 1);
   const tab = app({ data: { a: 1 }, reads: { a: 1 } });
-  assert.equal(browser.getCachedData("a", tab, { cause: "initial" }), 1, "a page seen again draws at once");
+  assert.equal(kept("a", tab, initial), 1, "a page seen again draws at once");
   await behind();
   assert.deepEqual(tab.executed, ["a"], "and reads the key again: its answer wins");
-  assert.equal(browser.getCachedData("b", tab, { cause: "initial" }), undefined, "a key never read is read");
-  assert.equal(browser.getCachedData("a", app({ data: { a: 1 }, fixed: { a: 2 } }), { cause: "watch" }), 2);
-  assert.equal(browser.getCachedData("a", app({ data: { a: 1 }, fixed: { a: 2 } }), { cause: "refresh:manual" }), undefined, "a refresh reads");
+  assert.equal(kept("b", tab, initial), undefined, "a key never read is read");
+  assert.equal(kept("a", app({ data: { a: 1 }, fixed: { a: 2 } }), { cause: "watch" }), 2);
+  assert.equal(kept("a", app({ data: { a: 1 }, fixed: { a: 2 } }), { cause: "refresh:manual" }), undefined, "a refresh reads");
 });
 
 test("in the browser, no last answer to a reader that does not read at once or draws only what it read, nor of a key whose last read failed", async () => {
   const tab = app({ data: { a: 1, b: 2 }, errors: { b: new Error("502") }, reads: { a: 1, b: 1 } });
-  assert.equal(browser.cached({ immediate: false }), browser.getCachedDataFresh, "a holder not shown reads nothing, and draws nothing old");
-  assert.equal(browser.cached({ fresh: true }), browser.getCachedDataFresh, "a page that fixes something on the first answer draws it from a read (ADR 0102's seen)");
-  assert.equal(browser.cached({}), browser.getCachedData);
-  assert.equal(browser.getCachedDataFresh("a", tab, { cause: "initial" }), undefined);
-  assert.equal(browser.getCachedData("b", tab, { cause: "initial" }), undefined, "the failure is read again, never the answer before it");
+  const rule = readRule(false);
+  assert.equal(rule.cached({ immediate: false })("a", tab, initial), undefined, "a holder not shown reads nothing, and draws nothing old");
+  assert.equal(rule.cached({ fresh: true })("a", tab, initial), undefined, "a page that fixes something on the first answer draws it from a read (ADR 0102's seen)");
+  assert.equal(rule.cached()("b", tab, initial), undefined, "the failure is read again, never the answer before it");
   await behind();
   assert.deepEqual(tab.executed, []);
 });
 
 test("in the browser, the key read again behind is read only while a reader holds it", async () => {
   const tab = app({ data: { a: 1 }, reads: { a: 0 } });
-  assert.equal(browser.getCachedData("a", tab, { cause: "initial" }), 1);
+  assert.equal(readRule(false).cached()("a", tab, initial), 1);
   await behind();
   assert.deepEqual(tab.executed, []);
 });
@@ -85,33 +116,152 @@ test("in the browser, a key read again since it was left keeps its answer when i
 });
 
 test("in the browser, a key left before the tab's last act is read before it is drawn: the card just archived does not show on its board", () => {
-  let acts = 0;
+  const { rule, feed } = open();
   const tab = app({ data: { a: 1, b: 2 }, reads: { a: 0, b: 0 } });
-  const rule = readRule(false, 8, () => acts);
   rule.left(tab, "a");
-  acts += 1;   // the tab archived a card
+  feed.acted();   // the tab archived a card
   rule.left(tab, "b");
-  assert.equal(rule.getCachedData("a", tab, { cause: "initial" }), undefined, "left before the act: read");
-  assert.equal(rule.getCachedData("b", tab, { cause: "initial" }), 2, "left after it: drawn at once, read behind");
+  assert.equal(rule.cached()("a", tab, initial), undefined, "left before the act: read");
+  assert.equal(rule.cached()("b", tab, initial), 2, "left after it: drawn at once, read behind");
 });
 
 test("in the browser, a reader's first ask joins the read under way, unless that read began before the tab's last act", async () => {
-  let acts = 0;
-  const rule = readRule(false, 8, () => acts);
-  assert.equal(rule.first("a"), "defer", "nothing is under way: it reads");
+  const { rule, feed } = open();
+  const tab = app();
+  assert.equal(rule.first(tab, "a"), "defer", "nothing is under way: it reads");
   let answer!: (n: number) => void;
-  const under = rule.noted("a", () => new Promise<number>((r) => { answer = r; }));
-  assert.equal(rule.first("a"), "defer", "the shell and the page ask the boards at once: one read");
-  acts += 1;
-  assert.equal(rule.first("a"), "cancel", "a read begun before the act may say the state before it");
-  assert.equal(rule.first("b"), "defer");
-  const newer = rule.noted("a", async () => 2);
-  assert.equal(rule.first("a"), "defer", "the newest read began after the act");
+  const under = rule.noted(tab, "a", () => new Promise<number>((r) => { answer = r; }));
+  assert.equal(rule.first(tab, "a"), "defer", "the shell and the page ask the boards at once: one read");
+  feed.acted();
+  assert.equal(rule.first(tab, "a"), "cancel", "a read begun before the act may say the state before it");
+  assert.equal(rule.first(tab, "b"), "defer");
+  const newer = rule.noted(tab, "a", async () => 2);
+  assert.equal(rule.first(tab, "a"), "defer", "the newest read began after the act");
   answer(1);
   assert.deepEqual([await under, await newer], [1, 2]);
-  await assert.rejects(rule.noted("a", async () => { throw new Error("502"); }), /502/);
-  acts += 1;
-  assert.equal(rule.first("a"), "defer", "a read that ended, a failure included, is under way no longer");
+  await assert.rejects(rule.noted(tab, "a", async () => { throw new Error("502"); }), /502/);
+  feed.acted();
+  assert.equal(rule.first(tab, "a"), "defer", "a read that ended, a failure included, is under way no longer");
+});
+
+test("in the browser, what a page reads is asked before it is there: the page joins the read under way, or draws its answer and asks nothing", async () => {
+  const { rule, later } = open();
+  const tab = app(), board = asked("board"), cards = asked("cards");
+  for (const read of [board, cards, board]) rule.ahead(tab, read);   // the pointer rests on the link, then presses it
+  await board.says({ name: "Debussy" });
+  later(20_000);   // he rests there
+  assert.deepEqual(arrives(rule, tab, board), { name: "Debussy" }, "drawn at once");
+  const joined = arrives(rule, tab, cards) as Promise<unknown>;
+  await cards.says(["a card"]);
+  assert.deepEqual(await joined, ["a card"]);
+  assert.deepEqual([board.times, cards.times, tab.executed], [1, 1, []], "one request a key, and none again behind");
+});
+
+test("in the browser, an answer read ahead is read again once the ledger moved, behind what it draws, and before it is drawn once the tab acted", async () => {
+  const { rule, feed } = open();
+  const tab = app(), board = asked("board"), cards = asked("cards"), late = asked("late");
+  for (const read of [board, cards]) { rule.ahead(tab, read); await read.says({ at: 1 }); }
+  feed.said("2");
+  assert.deepEqual(arrives(rule, tab, board), { at: 1 });
+  rule.ahead(tab, late);
+  feed.said("3");
+  const joined = arrives(rule, tab, late) as Promise<unknown>;
+  await late.says({ at: 2 });
+  await behind();
+  assert.deepEqual([await joined, tab.executed], [{ at: 2 }, ["board", "late"]], "what moved while it was under way, before its reader could hear it, is read too");
+  feed.acted();
+  assert.ok(arrives(rule, tab, cards) instanceof Promise);
+  assert.equal(cards.times, 2, "the act changed what it says");
+  assert.equal(rule.first(tab, "cards"), "defer");
+});
+
+test("in the browser, an answer of the ledger holds no longer than an open page's; one of nothing the mark says, or while no mark is said, holds for the arrival alone", async () => {
+  const { rule, feed, later } = open();
+  const tab = app(), board = asked("board"), plain = asked("plain", true);
+  for (const read of [board, plain]) { rule.ahead(tab, read); await read.says({ at: 1 }); }
+  later(1_999);
+  arrives(rule, tab, plain, { fresh: true });
+  await behind();
+  assert.deepEqual([plain.times, tab.executed], [1, []], "the arrival's own, to a reader that draws no other");
+  later(1);
+  arrives(rule, tab, plain);
+  await behind();
+  assert.deepEqual(tab.executed, ["plain"]);
+  assert.ok(arrives(rule, tab, plain, { fresh: true }) instanceof Promise);
+  later(27_999);
+  arrives(rule, tab, board);
+  await behind();
+  assert.deepEqual(tab.executed, ["plain"], "nothing moved: the board is as it was");
+  feed.lost();
+  arrives(rule, tab, board);
+  await behind();
+  assert.deepEqual(tab.executed, ["plain", "board"], "the stream is closed: nothing says it");
+  feed.said("1");
+  later(1);
+  arrives(rule, tab, board);
+  await behind();
+  assert.deepEqual(tab.executed, ["plain", "board", "board"], "what a view judges by the time, a card late, is read again");
+});
+
+test("in the browser, what a reader read of a key asked ahead holds as well; another key's answer, the same object, says nothing of it", async () => {
+  const { rule } = open();
+  const tab = app(), board = asked("board"), twin = asked("twin");
+  rule.ahead(tab, board);
+  rule.ahead(tab, twin);
+  await board.says({ at: 1 });
+  const again = rule.noted(tab, "board", async () => ({ at: 1 }), () => tab.payload.data.board as { at: number });   // the same said again: the object held is kept (`keepSame`)
+  assert.equal(await again, tab.payload.data.board);
+  tab.payload.data.twin = tab.payload.data.board;
+  arrives(rule, tab, board);
+  arrives(rule, tab, twin);
+  await behind();
+  assert.deepEqual(tab.executed, ["twin"]);
+});
+
+test("in the browser, a key is asked ahead only when it would be read: not one held, nor one whose answer holds, nor while the page hydrates", async () => {
+  const { rule, feed } = open();
+  const tab = app({ data: { held: 1 }, reads: { held: 1 } }), held = asked("held"), board = asked("board"), loading = asked("loading");
+  rule.ahead(tab, held);
+  rule.ahead(tab, board);
+  await board.says({ at: 1 });
+  rule.ahead(tab, board);
+  rule.ahead(app({ hydrating: true }), loading);
+  assert.deepEqual([held.times, board.times, loading.times], [0, 1, 0]);
+  feed.said("2");
+  rule.ahead(tab, board);
+  assert.equal(board.times, 2, "the ledger moved: the page would read it");
+  feed.acted();
+  rule.ahead(tab, board);
+  assert.equal(board.times, 3, "the read under way began before the act");
+});
+
+test("in the browser, a failure asked ahead is the page's to ask again; an answer nobody came for is forgotten among the keys left", async () => {
+  const { rule } = open(1);
+  const tab = app({ data: { failed: 1 }, errors: { failed: new Error("502"), board: new Error("502") } });
+  rule.ahead(tab, { key: "failed", fetch: () => Promise.reject(new Error("502")) });
+  await behind();
+  assert.equal(await arrives(rule, tab, { key: "failed", fetch: async () => 2 }), 2);
+  for (const read of [asked("board"), asked("cards")]) { rule.ahead(tab, read); await read.says({ at: 1 }); }
+  assert.deepEqual([tab.payload.data, Object.keys(tab.payload._errors)], [{ failed: 1, cards: { at: 1 } }, ["failed"]], "and the failure before it with it");
+});
+
+test("in the browser, that there is nothing there (404) is an answer: asked ahead, the page that arrives says it and does not ask twice; pointed at long before, it is asked again", async () => {
+  const { rule, later } = open();
+  const none = Object.assign(new Error("404"), { statusCode: 404 });
+  let times = 0;
+  const agent = { key: "agent", fetch: () => { times += 1; return Promise.reject(none); } };
+  const tab = app();
+  for (let pointed = 0; pointed < 2; pointed++) { rule.ahead(tab, agent); await behind(); }
+  assert.equal(rule.first(tab, "agent"), "defer");
+  await assert.rejects(async () => arrives(rule, tab, agent), none);
+  assert.equal(times, 1);
+  await assert.rejects(rule.noted(tab, "agent", agent.fetch), none);
+  assert.equal(times, 2, "said once: a refresh asks");
+  rule.ahead(tab, { ...agent, key: "card" });
+  await behind();
+  later(2_000);
+  await assert.rejects(async () => arrives(rule, tab, { ...agent, key: "card" }), none);
+  assert.equal(times, 4);
 });
 
 const read = (key: string) => useRead(key, async () => 1);

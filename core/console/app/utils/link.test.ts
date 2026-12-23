@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { defineComponent, h, nextTick, shallowRef } from "vue";
 import type { RouteLocationRaw, Router } from "vue-router";
 import { mount } from "../../test/mount.ts";
-import { plainLink, pointed } from "./link.ts";
+import { pageOf, plainLink } from "./link.ts";
 
 /* A router as the link asks of it: the console served under `base`, `/lost` no page of it. A page is one record for all its addresses, its last part a param of it. */
 function routerAt(path: string, base = "") {
@@ -93,16 +93,10 @@ test("a link says it is the current page only when asked, by its page alone, how
   }
 });
 
-test("the reader comes to a link to a page: its address is told once until he leaves it, whatever he crosses in it; not one elsewhere, nor one that is no page", () => {
+test("the page a drawn link leads to is read from its address, under the console's base; none for one elsewhere, another tab's, a file's, nor one that is no page", () => {
   const { router } = routerAt("/", "/debussy");
-  const told: string[] = [];
-  const hear = pointed(router, (to) => told.push(to));
-  const at = document.createElement("div");
-  at.innerHTML = `<a href="/debussy/cards/1?tab=diff"><i></i><b></b></a><p></p><a href="https://example.org/">2</a><a href="/debussy/lost">3</a><a>4</a>`;
-  const [first, inner, other, ...rest] = ["a", "a i", "a b", "p", "a[href^=https]", "a[href$=lost]", "a:not([href])"].map((s) => at.querySelector(s)!);
-  const come = (...targets: (Element | Document)[]) => { for (const target of targets) hear({ target } as unknown as Event); };
-  come(first!, inner!, other!, document, ...rest);
-  assert.deepEqual(told, ["/cards/1?tab=diff"]);
-  come(inner!);
-  assert.deepEqual(told, ["/cards/1?tab=diff", "/cards/1?tab=diff"], "come back to it, it is told again: what was fetched may be old");
+  const page = (html: string) => { const at = document.createElement("div"); at.innerHTML = html; return pageOf(router, at.querySelector("a")!); };
+  assert.equal(page(`<a href="/debussy/cards/1?tab=diff">1</a>`)?.path, "/cards/1");
+  for (const other of [`<a href="https://example.org/">`, `<a href="//example.org/debussy">`, `<a href="/debussy/cards/1" target="_blank">`, `<a href="/debussy/api/file" download>`, `<a href="/debussy/lost">`, "<a>"])
+    assert.equal(page(other), null, other);
 });

@@ -8,7 +8,8 @@
 // period only while that stream is closed. A read whose tick gives its promise is never read again on top of itself, and rests in proportion
 // to what it took (`breath`): a machine under load is asked less, not more. Tested by `pnpm test`.
 
-export interface Clock { start: (tick: () => unknown, ms: number) => unknown; stop: (handle: unknown) => void }
+/** `moved`: the ledger moved since what `tick` reads was last read, before the clock started (`changing`). */
+export interface Clock { start: (tick: () => unknown, ms: number, moved?: boolean) => unknown; stop: (handle: unknown) => void }
 
 export type TimerKey = string | symbol;
 
@@ -25,12 +26,12 @@ export const intervals: Clock = {
 
 export function whileShown(clock: Clock, page: () => Page = () => document): Clock {
   return {
-    start(tick, ms) {
+    start(tick, ms, moved) {
       const doc = page();
       let missed = false;
       const shown = () => { if (missed && !doc.hidden) { missed = false; tick(); } };
       doc.addEventListener("visibilitychange", shown);
-      return { inner: clock.start(() => { if (doc.hidden) { missed = true; return; } return tick(); }, ms), doc, shown };
+      return { inner: clock.start(() => { if (doc.hidden) { missed = true; return; } return tick(); }, ms, moved), doc, shown };
     },
     stop(handle) {
       const h = handle as { inner: unknown; doc: Page; shown: () => void };
@@ -100,6 +101,8 @@ export function ledgerFeed() {
   const wake = (move: boolean) => { for (const hear of [...heard]) hear(move); };
   return {
     get live() { return live; },
+    /** The last mark said: a read asked at it says what the ledger said until another is. */
+    get mark() { return mark; },
     /** How many acts this tab made (`acted`). */
     get acts() { return acts; },
     said(now: string) {
@@ -175,9 +178,8 @@ export function streaming(feed: LedgerFeed, make: () => Stream, allowed: () => b
  *  comes with an act of this tab waits for no period: who acted sees what it did everywhere at once, the slow counts of the shell included. */
 export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () => Date.now(), held: () => boolean = () => false): Clock {
   return {
-    start(tick, ms) {
+    start(tick, ms, moved = false) {
       const pace = breath(now, ms);
-      let moved = false;
       let acts = feed.acts;   // the tab's acts this read has followed
       const read = () => { moved = false; pace.run(tick); };
       const leave = feed.hear((move) => {
@@ -266,7 +268,7 @@ export function changed(before: string | null | undefined, now: string | null | 
 export function sharedTimers(clock: Clock = whileShown(intervals)) {
   type Held = { ticks: { tick: () => unknown; ms: number }[]; ms: number; handle: unknown };
   const held = new Map<TimerKey, Held>();
-  const run = (t: Held) => clock.start(() => t.ticks.at(-1)?.tick(), t.ms);
+  const run = (t: Held, moved = false) => clock.start(() => t.ticks.at(-1)?.tick(), t.ms, moved);
   function pace(t: Held): boolean {
     const ms = Math.min(...t.ticks.map((x) => x.ms));
     if (ms === t.ms) return false;
@@ -275,11 +277,11 @@ export function sharedTimers(clock: Clock = whileShown(intervals)) {
     t.handle = run(t);
     return true;
   }
-  function take(key: TimerKey, tick: () => unknown, ms: number) {
+  function take(key: TimerKey, tick: () => unknown, ms: number, moved = false) {
     const t = held.get(key);
     if (t) { t.ticks.push({ tick, ms }); pace(t); return; }
     const made: Held = { ticks: [{ tick, ms }], ms, handle: undefined };
-    made.handle = run(made);
+    made.handle = run(made, moved);
     held.set(key, made);
   }
   function give(key: TimerKey, tick?: () => unknown) {
@@ -296,10 +298,10 @@ export function sharedTimers(clock: Clock = whileShown(intervals)) {
     follow(tick: () => unknown, ms: number) {
       let current: TimerKey | undefined;
       return {
-        to(key: TimerKey) {
+        to(key: TimerKey, moved = false) {
           if (key === current) return;
           if (current !== undefined) give(current, tick);
-          take(key, tick, ms);
+          take(key, tick, ms, moved);
           current = key;
         },
         release() {

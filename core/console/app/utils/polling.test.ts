@@ -271,6 +271,22 @@ test("a clock of the ledger ticks on its period while the stream is closed, and 
   assert.deepEqual([ticks, m.running()], [5, 0], "stopped: no tick, from the feed or the period");
 });
 
+test("a timer that starts once the ledger moved reads at its first period what was read before the move; one that starts on what still holds waits for a move", () => {
+  const feed = ledgerFeed();
+  feed.said("a:1");
+  const read: string[] = [];
+  for (const moved of [true, false]) {
+    const m = manual();
+    let at = 0;
+    const timer = sharedTimers(whileShown(changing(m.clock, feed, () => at), () => page().page)).follow(() => read.push(`${moved} at ${at}`), 2000);
+    timer.to("a", moved);
+    at = 2000; m.fire();
+    at = 4000; m.fire();
+    timer.release();
+  }
+  assert.deepEqual(read, ["true at 2000"]);
+});
+
 test("moves closer together than the period read once a period: a busy ledger costs no more than polling did", () => {
   const feed = ledgerFeed();
   const m = manual();

@@ -1,6 +1,6 @@
 // How the console reads the gateway: with the Director's session (ADR 0027). During SSR, the browser's cookie goes along (`useServerFetch`).
 // In the browser, a 401 leads back to the door, the page asked for kept in `then`, rather than saying the same refusal on every tick; on /login it is a wrong key: the page says it.
-// A write that succeeded is an act of the tab (`acted`, useRead). Each read, answered or not, also tells useReachable whether the server was reached. On the server it keeps the mark the gateway says each
+// A write that succeeded is an act of the tab (`LEDGER.acted`). Each read, answered or not, also tells useReachable whether the server was reached. On the server it keeps the mark the gateway says each
 // read was made at (`renderMark`): the browser's feed of the ledger starts from it (plugins/changes.client.ts), so the stream's first mark
 // wakes no read when nothing moved. A caller's own hooks are kept, after this one.
 export function useGateway(): typeof $fetch {
@@ -28,7 +28,7 @@ export function useGateway(): typeof $fetch {
   // a write that succeeded is an act of the tab: the answers it kept from before are read again before a page draws them (useRead)
   return ((url: string, opts: { method?: string } = {}) => {
     const out = fetch(url, opts as never);
-    if (!["GET", "HEAD"].includes((opts.method ?? "GET").toUpperCase())) void out.then(acted, () => undefined);
+    if (!["GET", "HEAD"].includes((opts.method ?? "GET").toUpperCase())) void out.then(() => LEDGER.acted(), () => undefined);
     return out;
   }) as typeof $fetch;
 }

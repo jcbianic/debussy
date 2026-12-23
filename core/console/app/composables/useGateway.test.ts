@@ -44,9 +44,9 @@ test("an answer is the gateway's", async () => {
 
 test("a write that succeeded is an act of the tab: an answer kept from before it is read before a page draws it; a read or a refusal is none", async () => {
   const rule = readRule(false);
-  type App = Parameters<typeof rule.getCachedData>[1];
+  type App = Parameters<typeof rule.left>[0];
   const tab = { isHydrating: false, payload: { data: { a: 1, b: 2 }, _errors: {} }, static: { data: {} }, _asyncData: { a: { _deps: 0 }, b: { _deps: 0 } } } as unknown as App;
-  const kept = (k: string) => rule.getCachedData(k, tab, { cause: "initial" });
+  const kept = (k: string) => rule.cached()(k, tab, { cause: "initial" });
   gateway.on("GET /api/limits", {});
   gateway.on("POST /api/cards/2/archive", () => { throw gateway.failure(409, "déjà archivée"); });
   const { result, unmount } = await mountComposable(() => useGateway());

@@ -5,76 +5,132 @@
 // mismatches »). Nuxt reads a key again on the server each time a component asks for it once the first read has answered: the layout
 // draws its header with the first answer, a page that asks the same key afterwards (the upkeep, the instance, the steward) writes a
 // second into the payload, and when the gateway moved in between (a run that ended, a restart) the header hydrates onto other text.
+//
+// A page is as quick as its reads begin early: those its meta declares (`reads`) are asked before it is set up (`readAhead`), and the page
+// that arrives finds them under way or answered.
 import type { AsyncDataOptions, NuxtApp } from "#app";
 import type { Ref } from "vue";
 
 type Cause = "initial" | "refresh:hook" | "refresh:manual" | "watch";
 
+/** A read written once, for the composable that holds its key and for the page that asks it ahead (`readAhead`). Its `key` says all that `fetch`
+ *  asks: what one asked under it, the other draws. `outside`: it reads neither the ledger nor a file its mark stamps, so nothing says it moved. */
+export interface ConsoleRead<T = unknown> { key: string; fetch: () => Promise<T>; outside?: boolean }
+
+/** A read written once, as useRead and usePolledRead take it: its key and what it asks, those it has now for one that changes. */
+export const readOf = <T>(read: ConsoleRead<T> | (() => ConsoleRead<T>)): readonly [MaybeRefOrGetter<string>, () => Promise<T>] =>
+  (typeof read === "function" ? [() => read().key, () => read().fetch()] : [read.key, read.fetch]);
+
 /** How many answers the tab keeps of the keys no reader holds any longer: a page holds twenty to forty keys, so the last page or two. */
 const KEPT = 64;
 
-/** The acts this tab made (a write through useGateway that succeeded): an answer kept from before the last one says the state the act
- *  changed, so a page seen again after it is read before it is drawn (the card archived must not show on its board for a moment). */
-let acts = 0;
-/** Said by useGateway once a write of this tab succeeded. */
-export function acted() { acts += 1; LEDGER.acted(); }
+/** How old an answer may be and still be the arrival's own: from the link pointed at, or pressed, to the page set up. */
+const ARRIVAL_MS = 2_000;
 
-/** Nuxt's `getCachedData` for every read: on the server, a key already read in this request answers what it answered (one request, one
- *  answer per key, whoever asks); in the browser, the payload while it hydrates, then, to a new reader that reads at once (`now`), the
- *  key's last answer if the tab kept it and that read did not fail: a page seen again draws at once, and the key is read again behind it,
- *  whose answer wins, a failure included. A reader that does not read at once is given no answer it would not read again, nor is one that
- *  draws only what it read (`fresh`, useRead), nor a key left before the tab's last act (`stale`); a refresh reads. */
-function sameInRequest(key: string, app: NuxtApp, ctx: { cause: Cause }, server: boolean, now: boolean, stale: (key: string) => boolean): unknown {
-  if (server && ctx.cause === "initial") return app.payload.data[key];
-  if (app.isHydrating) return app.payload.data[key];
-  if (now && ctx.cause === "initial" && app.payload.data[key] !== undefined && !app.payload._errors[key] && !stale(key)) {
-    queueMicrotask(() => { const read = app._asyncData[key]; if (read?._deps) void read.execute(); });   // once Nuxt holds the key's read
-    return app.payload.data[key];
-  }
-  return ctx.cause === "refresh:manual" || ctx.cause === "refresh:hook" ? undefined : app.static.data[key];
-}
+/** What a read asked, when, and what the ledger's feed said then: its mark, the tab's acts. */
+interface Asked { key: string; at: number; mark: string; acts: number }
+/** A read under way; `ahead`, its answer to come, when it was asked before its reader was there; `none`: the gateway answered that there is nothing there. */
+interface Begun { asked: Asked; ahead?: Promise<unknown>; none?: boolean }
 
-/** What every read asks of Nuxt: its cached data by `sameInRequest` (`getCachedData`, and `getCachedDataFresh` for a reader that does
- *  not read at once or draws only what it read), what a key asked again while its read is under way does (`dedupe`), and what a key no reader holds any longer
- *  loses (`left`). On the server a key asked again joins the read under way (`defer`): the shell asks one key from several composables
- *  (the boards from four), and Nuxt's own `cancel` would drop the read under way and send it again for each, so that a page's render read
- *  each such key two to four times and waited for the last. In the browser the newest ask wins (`cancel`): a watch, or the refresh after
+/** What every read asks of Nuxt: its cached data (`cached`), what a key asked again while its read is under way does (`dedupe`), and what a key
+ *  no reader holds any longer loses (`left`). On the server a key asked again joins the read under way (`defer`): the shell asks one key from
+ *  several composables (the boards from four), and Nuxt's own `cancel` would drop the read under way and send it again for each, so that a page's
+ *  render read each such key two to four times and waited for the last. In the browser the newest ask wins (`cancel`): a watch, or the refresh after
  *  an act, supersedes a read under way, whose answer may say the state before the act. But a reader's first ask joins it (`first`), for
  *  the same reason as at the server, unless that read began before the tab's last act. */
-export function readRule(server: boolean = import.meta.server, kept: number = KEPT, done: () => number = () => acts) {
+export function readRule(server: boolean = import.meta.server, kept: number = KEPT, feed: LedgerFeed = LEDGER, now: () => number = Date.now) {
   const gone = new Map<string, number>();   // the keys no reader holds, whose answers the tab keeps, with the acts made when each was left: the oldest left first
-  const begun = new Map<string, number>();   // the keys whose read is under way, with the acts made when it began
-  const stale = (key: string) => (gone.get(key) ?? done()) < done();
-  const getCachedData = (key: string, app: NuxtApp, ctx: { cause: Cause }) => sameInRequest(key, app, ctx, server, true, stale);
-  const getCachedDataFresh = (key: string, app: NuxtApp, ctx: { cause: Cause }) => sameInRequest(key, app, ctx, server, false, stale);
+  const under = new WeakMap<NuxtApp, Map<string, Begun>>();   // the reads under way: a server has an app a request
+  const declared = new Map<string, boolean>();   // the keys the pages declare, and whether the ledger's mark says that what they read moved
+  const asks = new WeakMap<object, Asked>();   // how the browser asked each answer of theirs: by the answer, since a read may be superseded and its answer never held
+  const underWay = (app: NuxtApp) => under.get(app) ?? under.set(app, new Map()).get(app)!;
+  /** The read of `key` one who asks it now joins: under way since the tab's last act or, for the arrival it was asked for, answered that there is nothing there. */
+  const joined = (app: NuxtApp, key: string) => {
+    const begun = underWay(app).get(key);
+    return begun?.asked.acts === feed.acts && (!begun.none || now() - begun.asked.at < ARRIVAL_MS) ? begun : undefined;
+  };
+  const askedNow = (key: string): Asked => ({ key, at: now(), mark: feed.mark, acts: feed.acts });
+  const noting = <T>(answer: T, asked: Asked): T => { if (declared.has(asked.key) && Object(answer) === answer) asks.set(answer as object, asked); return answer; };
+  /** How `answer` was asked under `key` since the tab's last act: nothing for one the server asked, nor for one another key gave (`keepSame`). */
+  const askOf = (key: string, answer: unknown) => { const asked = asks.get(answer as object); return asked?.key === key && asked.acts === feed.acts ? asked : undefined; };
+  const young = (key: string, answer: unknown, ms = ARRIVAL_MS) => now() - (askOf(key, answer)?.at ?? -Infinity) < ms;
+  /** Whether a read of `key` would say `answer` again: the ledger's mark did not move since it was asked, nor too long a time, by which a view also
+   *  judges (a card late): that of an open page while nothing moves. Of a read outside the ledger, or while no mark is said, only the arrival's own holds. */
+  const holds = (key: string, answer: unknown) => {
+    if (!feed.live || !declared.get(key)) return young(key, answer);
+    return askOf(key, answer)?.mark === feed.mark && young(key, answer, LEDGER_QUIET_MS);
+  };
+  /** An answer kept from before the tab's last act says the state the act changed: a page seen again after it is read before it is drawn (the card
+   *  archived must not show on its board for a moment). */
+  const stale = (key: string) => (gone.get(key) ?? feed.acts) < feed.acts;
+  const again = (app: NuxtApp, key: string) => { const read = app._asyncData[key]; if (read?._deps) void read.execute(); };
+  /** The answer of a key no reader holds is kept among the last `kept`; beyond, the oldest are forgotten, but one read again meanwhile. */
+  const keep = (app: NuxtApp, key: string, acts: number) => {
+    gone.delete(key);
+    gone.set(key, acts);
+    for (const old of [...gone.keys()].slice(0, Math.max(0, gone.size - kept))) {
+      gone.delete(old);
+      if (app._asyncData[old]) continue;
+      declared.delete(old);
+      for (const answers of [app.payload.data, app.payload._errors]) Reflect.deleteProperty(answers, old);
+    }
+  };
   return {
-    getCachedData,
-    getCachedDataFresh,
-    /** A reader's own: `getCachedDataFresh` for one that does not read at once or draws only what it read (useRead's `fresh`). */
-    cached: (o: { immediate?: boolean; fresh?: boolean }) => (o.immediate === false || o.fresh ? getCachedDataFresh : getCachedData),
+    /** A reader's `getCachedData`: on the server, a key already read in this request answers what it answered (one request, one answer per key, whoever
+     *  asks); in the browser, the payload while it hydrates, then, to a new reader that reads at once, the key's last answer if the tab kept it and
+     *  that read did not fail: a page seen again draws at once, and the key is read again behind it, whose answer wins, a failure included, unless a read
+     *  would say the same (`holds`). A `fresh` reader (useRead) draws none older than its arrival but one that holds; a refresh reads. */
+    cached: (o: { immediate?: boolean; fresh?: boolean } = {}) => (key: string, app: NuxtApp, ctx: { cause: Cause }): unknown => {
+      const answer = app.payload.data[key];
+      if (app.isHydrating || (server && ctx.cause === "initial")) return answer;
+      if (ctx.cause === "initial" && o.immediate !== false && answer !== undefined && !app.payload._errors[key]) {
+        if (holds(key, answer)) return answer;
+        if (o.fresh ? young(key, answer) : !stale(key)) { queueMicrotask(() => again(app, key)); return answer; }   // once Nuxt holds the key's read
+      }
+      return ctx.cause === "refresh:manual" || ctx.cause === "refresh:hook" ? undefined : app.static.data[key];
+    },
     dedupe: server ? ("defer" as const) : ("cancel" as const),
     /** What a reader's first ask of `key` does while a read of it is under way. */
-    first: (key: string) => (server || (begun.get(key) ?? done()) === done() ? ("defer" as const) : ("cancel" as const)),
-    /** `fetch`, its read noted as under way until it ends. */
-    noted<T>(key: string, fetch: () => Promise<T>): Promise<T> {
-      if (server) return fetch();
-      const at = done();
-      begun.set(key, at);
-      return fetch().finally(() => { if (begun.get(key) === at) begun.delete(key); });
+    first: (app: NuxtApp, key: string) => (server || !underWay(app).has(key) || joined(app, key) ? ("defer" as const) : ("cancel" as const)),
+    /** Asks a read before its reader is there: not of a key another holds, nor one under way since the tab's last act, nor one whose answer still
+     *  holds. At the server its answer waits for the reader, and is nothing to the request until then; in the browser it is kept as the answer of a key
+     *  left. A failure is forgotten, and the page asks again; that there is nothing there (404) is an answer, which the page says at once. */
+    ahead(app: NuxtApp, { key, fetch, outside }: ConsoleRead) {
+      if (!server && app.isHydrating) return;   // an answer the server did not give is not the page's to hydrate on
+      if (!server) declared.set(key, !outside);
+      const reads = underWay(app);
+      if (app._asyncData[key]?._deps || joined(app, key) || holds(key, app.payload.data[key])) return;
+      const mine: Begun = { asked: askedNow(key), ahead: fetch() };
+      reads.set(key, mine);
+      const ended = (answer?: unknown) => {
+        if (server || reads.get(key) !== mine) return;   // its reader took it, or it was asked again
+        reads.delete(key);
+        if (answer === undefined || app._asyncData[key]?._deps) return;
+        app.payload.data[key] = noting(answer, mine.asked);
+        Reflect.deleteProperty(app.payload._errors, key);
+        keep(app, key, mine.asked.acts);
+      };
+      mine.ahead!.then(ended, (failure: unknown) => { mine.none = isNotFound(failure); if (!mine.none) ended(); });
+    },
+    /** The read of `key` for its reader, noted as under way until it ends: the one asked ahead, if the tab did nothing since, or else `fetch`. `make`:
+     *  what the reader makes of the answer. */
+    noted<T>(app: NuxtApp, key: string, fetch: () => Promise<T>, make: (answer: T) => T = (answer) => answer): Promise<T> {
+      const reads = underWay(app), begun = joined(app, key), before = begun?.ahead && begun;
+      const mine: Begun = { asked: before ? before.asked : askedNow(key) };
+      reads.set(key, mine);
+      const moved = declared.get(key) && mine.asked.mark !== feed.mark;   // since it was asked ahead: its reader was not there to hear it
+      return ((before ? before.ahead : fetch()) as Promise<T>).then((answer) => {
+        if (moved) setTimeout(() => { if (!reads.has(key)) again(app, key); }, 0);   // once Nuxt holds the answer
+        return noting(make(answer), mine.asked);
+      }).finally(() => { if (reads.get(key) === mine) reads.delete(key); });
     },
     /** Nuxt's own purge, which it skips once `getCachedData` is the console's: a key no reader holds any longer (Nuxt's count,
      *  `_deps`) loses its read (Nuxt's entry), which holds its readers' closures, and through them the page they drew: without it a
-     *  tab kept every page it ever showed. Its answer is kept among the last `kept` keys left, for the page seen again; beyond, the
-     *  oldest are forgotten, but one read again meanwhile. */
+     *  tab kept every page it ever showed. Its answer is kept, for the page seen again. */
     left(app: NuxtApp, key: string) {
       if (app._asyncData[key]?._deps) return;   // another reader holds it, or a new one already
       Reflect.deleteProperty(app._asyncData, key);   // plain objects, by key
-      gone.delete(key);
-      gone.set(key, done());
-      for (const old of [...gone.keys()].slice(0, Math.max(0, gone.size - kept))) {
-        gone.delete(old);
-        if (!app._asyncData[old]) for (const answers of [app.payload.data, app.payload._errors]) Reflect.deleteProperty(answers, old);
-      }
+      keep(app, key, feed.acts);
     },
   };
 }
@@ -92,14 +148,23 @@ export function browserReads<R>(make: () => R, server = false): R {
   try { return make(); } finally { inBrowser = outer; }
 }
 
+/** Asks `reads` before the page that draws them is there: at the server behind the layout's own (layouts/default.vue), in the browser once the reader
+ *  points at a link to it, and at the latest when he goes there (plugins/ahead.client.ts). */
+export function readAhead(reads: readonly ConsoleRead[]) {
+  const app = useNuxtApp();
+  for (const read of reads) RULE.ahead(app, read);
+}
+
 /** `useAsyncData` under `key`, by the rules of `readRule`; in the browser, what it read is let go once no reader holds its key (`forget`).
- *  `fresh`: the reader draws only what it read, never the key's kept answer of a page seen again, for its page fixes something on the
- *  first answer (what the Director read, ADR 0102; the tab or the version a card opens on; the page of a list the address says), which a
- *  kept answer would fix on the past. Every reader of a key says the same (Nuxt asks the first). */
-export function useRead<T, D = undefined>(key: MaybeRefOrGetter<string>, fetch: () => Promise<T>, o: Omit<AsyncDataOptions<T, T, [], D>, "getCachedData" | "transform" | "pick" | "dedupe"> & { fresh?: boolean } = {}) {
-  const { fresh, ...given } = o;
-  const options = { ...given, ...(inBrowser ? { server: false } : {}), dedupe: RULE.first(toValue(key)) as "cancel" | "defer", getCachedData: RULE.cached(o) as (k: string, app: NuxtApp, ctx: { cause: Cause }) => T | undefined };
-  const read = useAsyncData(key, () => RULE.noted(toValue(key), fetch), options);
+ *  `fresh`: the reader draws only what was read for its arrival, never the key's kept answer of a page seen again, for its page fixes something on
+ *  the first answer (what the Director read, ADR 0102; the tab or the version a card opens on; the page of a list the address says), which a
+ *  kept answer would fix on the past, unless nothing moved since. Every reader of a key says the same (Nuxt asks the first). `make`: what the
+ *  reader makes of each answer (usePolledRead). */
+export function useRead<T, D = undefined>(key: MaybeRefOrGetter<string>, fetch: () => Promise<T>, o: Omit<AsyncDataOptions<T, T, [], D>, "getCachedData" | "transform" | "pick" | "dedupe"> & { fresh?: boolean; make?: (answer: T) => T } = {}) {
+  const { fresh, make, ...given } = o;
+  const app = useNuxtApp();
+  const options = { ...given, ...(inBrowser ? { server: false } : {}), dedupe: RULE.first(app, toValue(key)) as "cancel" | "defer", getCachedData: RULE.cached(o) as (k: string, app: NuxtApp, ctx: { cause: Cause }) => T | undefined };
+  const read = useAsyncData(key, () => RULE.noted(app, toValue(key), fetch, make), options);
   options.dedupe = RULE.dedupe;   // Nuxt took the first ask's when it made the read, and reads it here for each one after: a watch, a refresh
   if (import.meta.client && getCurrentScope()) forget(key);
   return read;
@@ -116,7 +181,7 @@ export function readReady(read: PromiseLike<unknown> & { status: Ref<string> }):
 }
 
 /** Resolves once the read behind a `ready` (of `readReady`) has answered what it has under way. `ready` does not say it of a page seen
- *  again: drawn on the key's kept answer, it resolves at once, and the key is read again behind it (`sameInRequest`), in a microtask
+ *  again: drawn on the key's kept answer, it resolves at once, and the key is read again behind it (`cached`), in a microtask
  *  queued before this one is waited for. */
 export function readAnswered(ready: Promise<unknown>): Promise<void> {
   return ready.then(() => new Promise<void>((done) => {
