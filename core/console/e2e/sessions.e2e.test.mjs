@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, freePort, metaKey, onKilled } from "./env.mjs";
+import { cleanEnv, e2ePorts, freePort, metaKey, onKilled, up } from "./env.mjs";
 
 // Each test's own limit, given in place so that node keeps its line: the run's `--test-timeout` bounds a whole file, which node runs in a process
 // of its own as one test of the run; `before` has its own.
@@ -46,14 +46,6 @@ const gateway = async (path, init = {}) => {
   try { return await ask(); } catch (e) { if (e?.cause?.code !== "UND_ERR_SOCKET") throw e; return ask(); }
 };
 const json = { "content-type": "application/json" };
-
-async function until(url, what) {
-  for (let i = 0; i < 600; i++) {   // the first time, `debussy start` builds the console
-    try { if ((await fetch(url)).ok) return; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error(`${what} does not answer (${url})`);
-}
 
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
@@ -99,8 +91,7 @@ before(async () => {
   const started = spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: ["ignore", "pipe", "pipe"] });
   for (const [stream, out] of [[started.stdout, process.stdout], [started.stderr, process.stderr]]) stream.on("data", (chunk) => { serviceOutput += chunk; out.write(chunk); });   // seen, and kept: a test reads what the services said
   procs.unshift(started);   // the first: `debussy stop` ends it, and the last test waits for it (the fake Mistral above is not the start)
-  await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
-  await until(BASE, "the console");
+  await up(started, `http://127.0.0.1:${GATEWAY}/health`, BASE);
   // The boards and agents the tests write by hand at a word (`boards/livraison.toml`), read from this file, inscribed in the registry once as a
   // fixture would (ADR 0076): a file at an id nothing emitted is left aside. The two the instance starts with are adopted by the new ledger;
   // `boardNamed` and `agentNamed` ask the system for an id.

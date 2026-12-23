@@ -42,6 +42,17 @@ export async function e2ePorts(prefix, shell = process.env) {
   return ports;
 }
 
+/** Resolves once each of `urls` answers, `start` being the `debussy start` that brings them up, and rejects as soon as it has ended: its output says why. The first start of a checkout builds the console, and another waits for it: five minutes. */
+export async function up(start, ...urls) {
+  for (const url of urls) {
+    for (let i = 0; !(await fetch(url).then((r) => r.ok, () => false)); i++) {
+      if (start.exitCode !== null || start.signalCode) throw new Error(`\`debussy start\` ended (${start.signalCode ?? start.exitCode}) before ${url} answered`);
+      if (i === 1500) throw new Error(`${url} does not answer`);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+}
+
 const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };
 
 /** A `node:test` `after` does not run when the run is killed, and what it would have removed stays (a `debussy-e2e-*` folder, a gateway): runs `teardown` once on SIGTERM, SIGINT or SIGHUP, then exits 128+n. A SIGKILL runs no handler. */

@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv, e2ePorts, metaKey, onKilled } from "../../../core/console/e2e/env.mjs";
+import { cleanEnv, e2ePorts, metaKey, onKilled, up } from "../../../core/console/e2e/env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const core = join(here, "..", "..", "..", "core");
@@ -28,14 +28,6 @@ const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd:
 const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 const usageDir = () => join(tmp, "runtime", "extensions", "usage");
 
-async function until(url, what) {
-  for (let i = 0; i < 600; i++) {
-    try { if ((await fetch(url)).ok) return; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error(`${what} does not answer (${url})`);
-}
-
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-usage-"));
   aside = mkdtempSync(join(tmpdir(), "debussy-e2e-usage-aside-"));
@@ -53,8 +45,7 @@ before(async () => {
   const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
-  await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
-  await until(BASE, "the console");
+  await up(procs[0], `http://127.0.0.1:${GATEWAY}/health`, BASE);
   const adopted = spawnSync("uv", ["run", "python", "-c", "import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
     + "Ids(open_ledger(Settings.from_env().ledger)).adopt([sys.argv[1]], 'board')", BOARD], { cwd: core, env, encoding: "utf8" });
   assert.equal(adopted.status, 0, adopted.stderr);

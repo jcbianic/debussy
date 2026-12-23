@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, onKilled } from "./env.mjs";
+import { cleanEnv, e2ePorts, onKilled, up } from "./env.mjs";
 
 const EACH = { timeout: 120_000 };
 const here = dirname(fileURLToPath(import.meta.url));
@@ -21,11 +21,6 @@ let root, env, browser, page, cookie;
 const json = { "content-type": "application/json" };
 const gateway = (path) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { headers: { cookie } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function until(what, ask, { tries = 600, pause = 200 } = {}) {
-  for (let i = 0; i < tries; i++) { if (await ask()) return; await sleep(pause); }
-  throw new Error(`${what}: never`);
-}
 
 function brokenExtension(folder) {
   const pkg = join(folder, "debussy_broken");
@@ -52,8 +47,7 @@ before(async () => {
   const login = spawnSync("uv", ["run", "python", "-c", `from debussy.kernel.settings import Settings; Settings.from_env().directors.found('${LOGIN}', '${LOGIN}', '${PASSWORD}')`], { cwd: core, env, encoding: "utf8" });
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
-  await until("the gateway", () => fetch(`http://127.0.0.1:${GATEWAY}/health`).then((r) => r.ok, () => false));
-  await until("the console", () => fetch(BASE).then((r) => r.ok, () => false));
+  await up(procs[0], `http://127.0.0.1:${GATEWAY}/health`, BASE);
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   browser = await chromium.launch();

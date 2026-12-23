@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, freePort, onKilled } from "./env.mjs";
+import { cleanEnv, e2ePorts, freePort, onKilled, up } from "./env.mjs";
 
 const EACH = { timeout: 120_000 };
 const here = dirname(fileURLToPath(import.meta.url));
@@ -58,8 +58,7 @@ before(async () => {
   const login = spawnSync("uv", ["run", "python", "-c", `from debussy.kernel.settings import Settings; Settings.from_env().directors.found('${LOGIN}', '${LOGIN}', '${PASSWORD}')`], { cwd: core, env: hubEnv, encoding: "utf8" });
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env: hubEnv, stdio: "inherit" }));
-  await until("the gateway", async () => fetch(`http://127.0.0.1:${GATEWAY}/health`).then((r) => r.ok, () => false), { tries: 600 });
-  await until("the console", async () => fetch(BASE).then((r) => r.ok, () => false), { tries: 600 });
+  await up(procs[0], `http://127.0.0.1:${GATEWAY}/health`, BASE);
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   door = `https://127.0.0.1:${doorPort}`;

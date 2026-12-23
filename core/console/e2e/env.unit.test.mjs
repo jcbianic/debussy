@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
-import { cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, freePort, isFree, metaKey } from "./env.mjs";
+import { cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, freePort, isFree, metaKey, up } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -58,6 +58,19 @@ test("a port the environment names is kept when it is free, and refused when ano
   } finally {
     server.close();
   }
+});
+
+test("a start is waited for until what it brings up answers, and no longer once it has ended", async () => {
+  const start = spawn(process.execPath, ["-e", "process.stdin.resume()"], { stdio: ["pipe", "ignore", "inherit"] });
+  const port = await freePort(), url = `http://127.0.0.1:${port}/`;
+  const server = createServer((s) => s.once("data", () => s.end("HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")));
+  const waited = up(start, url);
+  server.listen(port, "127.0.0.1");
+  await waited;
+  server.close();
+  const lost = up(start, url);
+  start.kill();
+  await assert.rejects(lost, { message: `\`debussy start\` ended (SIGTERM) before ${url} answered` });
 });
 
 async function killed(signal) {
