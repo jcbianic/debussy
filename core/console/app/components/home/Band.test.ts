@@ -10,7 +10,7 @@ const capacity = { running: 1, cap: 3, waiting: 0, paused: false, budget_held: f
 const health = (o: Record<string, unknown> = {}) => homeHealth({ capacity, host: { level: "ok" }, quota: { level: "ok" }, held: "", ...o } as never, FR_TONGUE);
 const quota = { level: "ok", reading: { windows: [{ used: 0.62, reset: false }] } };
 const props = (o: { band?: Record<string, unknown>; health?: unknown; filter?: string; loading?: boolean } = {}) => ({
-  band: homeBand({ loading: o.loading ?? false, hand: 2, agent: 1, queued: 0, failed: 3, calm: false, quota: quota as never, ...o.band }, FR_TONGUE),
+  band: homeBand({ loading: o.loading ?? false, hand: 2, cards: 1, agent: 1, queued: 0, failed: 3, calm: false, quota: quota as never, ...o.band }, FR_TONGUE),
   health: o.health ?? health(), filter: o.filter ?? "", loading: o.loading ?? false,
 });
 
@@ -44,6 +44,7 @@ test("the figures are drawn with their tone, and a zero is marked as such", asyn
   const { find } = await mount(Band, props());
   assert.equal(find("[data-filter=hand]")!.getAttribute("data-tone"), "human");
   assert.equal(find("[data-filter=hand] .band__n")!.textContent, "2");
+  assert.equal(find("[data-filter=hand]")!.getAttribute("title"), "1 fil + 1 carte");
   assert.equal(find("[data-filter=failed]")!.getAttribute("data-tone"), "bad");
   assert.equal(find("[data-filter=queued]")!.hasAttribute("data-zero"), true);
   assert.equal(find("[data-filter=agent]")!.hasAttribute("data-zero"), false);
@@ -91,7 +92,7 @@ test("the place for « + Demande » is a slot, empty until a demand can be made"
 
 test("in English, the counters and the quota are in English", async () => {
   await inLanguage("en", async () => {
-    const { find } = await mount(Band, { ...props({ band: { hand: 0, agent: 0, failed: 0, calm: true } }), band: homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: true, quota: null }, tongueOf("en")) });
+    const { find } = await mount(Band, { ...props({ band: { hand: 0, agent: 0, failed: 0, calm: true } }), band: homeBand({ loading: false, hand: 0, cards: 0, agent: 0, queued: 0, failed: 0, calm: true, quota: null }, tongueOf("en")) });
     assert.match(find("[data-filter=hand]")!.textContent!, /Nothing awaits you/);
     assert.match(find("[data-test=home-quota]")!.textContent!, /Quota/);
   });

@@ -444,10 +444,11 @@
         "queue": "Queue"
       },
       "unreadable": "cannot be read",
-      "running": "{running}/{cap} running",
+      "running": "{running} of {cap} places",
       "waiting": "{count}, {n} waiting",
-      "budget": "budget reached: {count}",
-      "pausedCount": "paused: {count}",
+      "budget": "budget reached, {count}",
+      "pausedCount": "paused, {count}",
+      "sessions": "Sessions: {said}",
       "hostOk": "machine calm",
       "hostWarn": "machine to watch",
       "hostBad": "machine saturated",
@@ -478,11 +479,13 @@
       "band": {
         "label": "What awaits you, what runs",
         "hand": "Yours",
-        "agent": "Running",
-        "queued": "Queued",
-        "failed": "Failed",
+        "agent": "Threads running",
+        "queued": "Threads queued",
+        "failed": "Threads failed",
         "calm": "Nothing awaits you",
-        "reading": "Reading…"
+        "reading": "Reading…",
+        "threads": "{n} thread | {n} threads",
+        "cards": "{n} card | {n} cards"
       },
       "demand": {
         "open": "Request",

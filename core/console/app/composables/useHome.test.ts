@@ -40,6 +40,8 @@ test("nothing awaits and both reads said so: calm, and the band says so", async 
 test("the hand of the band counts the cards that await, and the filters it presses are the Director's pick, toggled", async () => {
   const { result, unmount } = await open(reads({ cards: ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z")]) }));
   assert.deepEqual(result.band.value.counts.map((c) => c.n), [2, 0, 0, 0], "no thread is read yet: what runs, waits and failed are 0");
+  assert.equal(result.threadView.value.counts.hand, 2, "the filter « À vous » says the number of the tile");
+  assert.equal(result.band.value.counts[0]!.title, "0 fil + 2 cartes");
   assert.equal(result.band.value.calm, false);
   assert.equal(result.filter.value, "");
   result.pick("failed");

@@ -57,6 +57,7 @@ const open = (l: HomeBoardLine) => props.unfolded.includes(l.board.id);
       <span><UIcon name="i-lucide-hand" class="icon-s" />{{ t('shell.home.boards.awaiting') }}</span>
       <span><UIcon name="i-lucide-play" class="icon-s" />{{ t('shell.home.boards.running') }}</span>
       <span><UIcon name="i-lucide-pause" class="icon-s" />{{ t('shell.home.boards.queued') }}</span>
+      <span v-if="lines.some((l) => l.line.failed && !l.line.problem)" data-test="home-boards-legend-failed"><UIcon name="i-lucide-circle-alert" class="icon-s" />{{ t('shell.home.boards.failedCards') }}</span>
       <span><UIcon name="i-lucide-check" class="icon-s" />{{ t('shell.home.boards.delivered') }}</span>
     </p>
   </section>

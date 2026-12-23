@@ -26,6 +26,14 @@ test("failures are drawn, in the bad tone, when there are some", async () => {
   assert.equal(find("[data-test=home-board-debussy-failed]")!.getAttribute("data-tone"), "bad");
 });
 
+test("UX 1: the legend names the icon of the failed cards as soon as a line draws it, and only then", async () => {
+  const some = await mount(Boards, props([line("debussy", { failed: 1 }), line("site")]));
+  const named = some.find("[data-test=home-boards-legend-failed]")!;
+  assert.equal(named.textContent!.trim(), "échouées");
+  assert.equal(named.querySelector("[data-icon]")!.getAttribute("data-icon"), some.find("[data-test=home-board-debussy-failed] [data-icon]")!.getAttribute("data-icon"));
+  assert.equal((await mount(Boards, props([line("debussy")]))).find("[data-test=home-boards-legend-failed]"), null);
+});
+
 test("the hand opens the cards that wait: it says it is open, emits unfold, and the unfolded cards emit their answers", async () => {
   const cards = [wait(1, "debussy")];
   const closed = await mount(Boards, props([line("debussy", { awaiting: 1 })], {}, cards));

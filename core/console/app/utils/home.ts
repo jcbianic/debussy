@@ -119,7 +119,7 @@ export function homeHealth(i: { capacity: Capacity | null | undefined; host: Hos
   const worst = judged.reduce((w, p) => (RANK[p.level] > RANK[w.level] ? p : w), judged[0]!);
   const level = worst.level;
   const why = { part: worst.label.toLowerCase(), said: worst.said };
-  const headline = level === "ok" ? t("shell.home.healthOk") : level === "unknown" ? t("shell.home.healthUnknown", why) : level === "bad" ? t("shell.home.healthBad", why) : t("shell.home.healthWarn", why);
+  const headline = level === "ok" ? t("shell.home.healthOk") : worst.id === "capacity" && level !== "unknown" ? t("shell.home.sessions", { said: worst.said }) : level === "unknown" ? t("shell.home.healthUnknown", why) : level === "bad" ? t("shell.home.healthBad", why) : t("shell.home.healthWarn", why);
   return { level, headline, parts, to: worst.to };
 }
 
@@ -128,8 +128,8 @@ export type HomeScope = HomeFilter | "" | "closed";
 const COUNTERS: readonly { key: HomeFilter; tone: HomeCount["tone"] | ((n: number) => HomeCount["tone"]) }[] = [
   { key: "hand", tone: (n) => (n ? "human" : "") }, { key: "agent", tone: "" }, { key: "queued", tone: "" }, { key: "failed", tone: (n) => (n ? "bad" : "") },
 ];
-/** `n`: null while the reads are not done (no figure, never a zero); `said`: its label; `zero`: a figure of 0, drawn dim (never the calm tick). */
-export interface HomeCount { key: HomeFilter; n: number | null; tone: "" | "human" | "bad" | "ok"; zero: boolean; said: string }
+/** `n`: null while the reads are not done (no figure, never a zero); `said`: its label; `zero`: a figure of 0, drawn dim (never the calm tick); `title`: what the hand adds up, its threads and its cards. */
+export interface HomeCount { key: HomeFilter; n: number | null; tone: "" | "human" | "bad" | "ok"; zero: boolean; said: string; title?: string }
 export interface HomeQuota { state: "loading" | "unreadable" | "none" | "ok"; level: "ok" | "warn" | "bad"; pct: number; said: string }
 export interface HomeBand { counts: HomeCount[]; calm: boolean; quota: HomeQuota }
 
@@ -145,13 +145,15 @@ function bandQuota(q: Quota | null | undefined, { t }: Tongue): HomeQuota {
   return { state: "ok", level: q.level, pct, said: `${pct} %` };
 }
 
-export function homeBand(i: { loading: boolean; hand: number; agent: number; queued: number; failed: number; calm: boolean; quota: Quota | null | undefined }, tongue: Tongue): HomeBand {
+/** `cards`: how many of the `hand` are cards on boards; the rest are threads. */
+export function homeBand(i: { loading: boolean; hand: number; cards: number; agent: number; queued: number; failed: number; calm: boolean; quota: Quota | null | undefined }, tongue: Tongue): HomeBand {
   const { t, label } = tongue;
   const counts = COUNTERS.map(({ key, tone }): HomeCount => {
     const n = i[key];
     if (i.loading) return { key, n: null, tone: "", zero: false, said: label(COUNT_WORDS[key]) };
     if (key === "hand" && i.calm) return { key, n, tone: "ok", zero: false, said: t("shell.home.band.calm") };
-    return { key, n, tone: typeof tone === "function" ? tone(n) : tone, zero: n === 0, said: label(COUNT_WORDS[key]) };
+    const title = key === "hand" && n ? { title: `${t("shell.home.band.threads", { n: n - i.cards })} + ${t("shell.home.band.cards", { n: i.cards })}` } : {};
+    return { key, n, tone: typeof tone === "function" ? tone(n) : tone, zero: n === 0, said: label(COUNT_WORDS[key]), ...title };
   });
   return { counts, calm: !i.loading && i.calm, quota: bandQuota(i.quota, tongue) };
 }

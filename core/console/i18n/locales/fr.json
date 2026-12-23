@@ -444,10 +444,11 @@
         "queue": "File"
       },
       "unreadable": "lecture impossible",
-      "running": "{running}/{cap} en cours",
+      "running": "{running} sur {cap} places",
       "waiting": "{count}, {n} en attente",
-      "budget": "budget atteint : {count}",
-      "pausedCount": "en pause : {count}",
+      "budget": "budget atteint, {count}",
+      "pausedCount": "en pause, {count}",
+      "sessions": "Sessions : {said}",
       "hostOk": "machine au calme",
       "hostWarn": "machine à surveiller",
       "hostBad": "machine saturée",
@@ -478,11 +479,13 @@
       "band": {
         "label": "Ce qui vous attend, ce qui tourne",
         "hand": "À vous",
-        "agent": "En cours",
-        "queued": "En file",
-        "failed": "Échoué",
+        "agent": "Fils en cours",
+        "queued": "Fils en file",
+        "failed": "Fils en échec",
         "calm": "Rien ne vous attend",
-        "reading": "Lecture…"
+        "reading": "Lecture…",
+        "threads": "{n} fil | {n} fils",
+        "cards": "{n} carte | {n} cartes"
       },
       "demand": {
         "open": "Demande",
