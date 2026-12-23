@@ -7,8 +7,8 @@ export type CardCourseRow =
   | { kind: "piece"; key: string; tab: string; label: string; state: CardPieceState; version: number }
   | { kind: "tool"; key: string; tab: string };
 
-/** Before a decision, the pieces to answer (role `answer`), then the others; the free pieces of the stage before a decision (the plan, the architecture) follow that decision, after the piece it judges. In the result stage with one decision: the piece judged, the Diff, the pieces of the stage, no piece after; with several, the pieces of the stage come after those of the decisions. */
-export function cardCourseRows(d: Pick<CardDetail, "course" | "groups">): CardCourseRow[] {
+/** Before a decision, the pieces to answer (role `answer`), then the others; the free pieces of the stage before a decision (the plan, the architecture) follow that decision, after the piece it judges. In the result stage with one decision: the piece judged, the Diff, the pieces of the stage, no piece after (a card that touches no code has no Diff: `codes`); with several, the pieces of the stage come after those of the decisions. */
+export function cardCourseRows(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "codes">>): CardCourseRow[] {
   const shelves = d.groups.flatMap((g) => g.types);
   const piece = (p: { type: string; role: string }, decision?: CardStage["decisions"][number]): CardCourseRow[] => {
     const shelf = shelves.find((s) => s.type === p.type);
@@ -31,14 +31,15 @@ export function cardCourseRows(d: Pick<CardDetail, "course" | "groups">): CardCo
     const later = (x: CardStage["decisions"][number]) => x.pieces.filter((p) => p.role !== "judged" && p.role !== "answer");
     rows.push(
       ...g.decisions.flatMap((x) => x.pieces.filter((p) => p.role === "judged").flatMap((p) => piece(p, x))),
-      tool(CARD_DIFF_TAB),
+      ...(d.codes === false ? [] : [tool(CARD_DIFF_TAB)]),
       ...g.decisions.flatMap((x) => later(x).flatMap((p) => piece(p, x))), ...g.pieces.flatMap((p) => piece(p)),
       ...g.decisions.flatMap((x) => x.pieces.filter((p) => p.role === "answer").flatMap((p) => piece(p, x))),
     );
   });
   // What the card deposited that its type's course does not place (a free deposit `free:<word>`, a type its board no longer declares) stays one click away.
   const placed = new Set(rows.flatMap((r) => (r.kind === "piece" ? [r.tab] : [])));
-  return [...rows, ...shelves.filter((s) => s.count > 0 && !placed.has(s.type)).flatMap((s) => piece({ type: s.type, role: "free" }))];
+  const once = rows.filter((r, i) => rows.findIndex((x) => x.key === r.key) === i);   // a piece two stages take is drawn where it comes first
+  return [...once, ...shelves.filter((s) => s.count > 0 && !placed.has(s.type)).flatMap((s) => piece({ type: s.type, role: "free" }))];
 }
 
 /** The one rule the rail and the bar both apply, in a stage; the list is the domain's (Board), this only orders. */
@@ -78,15 +79,15 @@ export function cardCourseRail(d: Pick<CardDetail, "course" | "outcome"> & Parti
 }
 
 /** The card's own views (the Échange, the Journal, the Timeline, the Metrics, the Contract) and a piece still expected are not artifacts. */
-export function cardIsArtifact(d: Pick<CardDetail, "groups">, tab: string): boolean {
-  return tab === CARD_DIFF_TAB || d.groups.some((g) => g.types.some((s) => s.type === tab && s.versions.length > 0));
+export function cardIsArtifact(d: Pick<CardDetail, "groups"> & Partial<Pick<CardDetail, "codes">>, tab: string): boolean {
+  return (tab === CARD_DIFF_TAB && d.codes !== false) || d.groups.some((g) => g.types.some((s) => s.type === tab && s.versions.length > 0));
 }
 
 export type CardArtifactTab = { tab: string; label: string; awaits: boolean };
 export type CardArtifactBar = { groups: { key: string; stage: string; tabs: CardArtifactTab[] }[]; at: number | null; count: number; prev: string | null; next: string | null };
 
 /** Stages are told apart by their key, not their name; the Diff is in the result stage. Given a `stage`, the groups are that stage's and the strays, the Diff apart. What the stage expects, or could still take, is the rail's (`cardRailPieces`). */
-export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "artifacts_first">>, tab: string, stage?: string): CardArtifactBar {
+export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "artifacts_first" | "codes">>, tab: string, stage?: string): CardArtifactBar {
   // Membership only (which stage holds a type): the rank is applied below, not through the rail's order.
   const stages = cardCourseRail({ course: d.course, outcome: "" }).flatMap((r, at) => (r.kind === "stage" ? [{ key: r.stage, label: r.label, at, pieces: r.pieces }] : []));
   const result = d.course.find((g) => g.result)?.stage;
@@ -119,7 +120,7 @@ export function cardStageChoice(d: Pick<CardDetail, "course">, tab: string): str
   return cardStageOf(d, tab) || stages.find((g) => g.status === "current")?.stage || stages[0]?.stage || "";
 }
 
-export function cardArtifactStep(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "artifacts_first">>, tab: string, by: number): string | null {
+export function cardArtifactStep(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "artifacts_first" | "codes">>, tab: string, by: number): string | null {
   const bar = cardArtifactBar(d, tab), tabs = bar.groups.flatMap((g) => g.tabs);
   return bar.at === null ? ((by > 0 ? tabs[0] : tabs.at(-1))?.tab ?? null) : by > 0 ? bar.next : bar.prev;
 }
@@ -130,13 +131,15 @@ export function cardArtifactTarget(d: Pick<CardDetail, "card" | "groups">, tab: 
   return shelf && last && cardArtifactHasPage(shelf) ? cardArtifactPath(d.card, tab, last.n) : cardTabPath(d.card, tab);
 }
 
-export type CardRailLine = { tab: string; label: string; state: CardPieceState; asked: "" | "optional" | "required"; ask: boolean; require: { state: string; label: string } | null; held: "" | "missing" | "answers" | "feedback" };
+/** `decided`: when the last version of a piece judged was, empty on any other. */
+export type CardRailLine = { tab: string; label: string; state: CardPieceState; asked: "" | "optional" | "required"; ask: boolean; require: { state: string; label: string } | null; held: "" | "missing" | "answers" | "feedback"; decided: string };
 export type CardRailTray = { tab: string; label: string; form: string };
 
 /** The state, the label and the version are the course's (`cardCourseRows`): the rule is not written again. A card archived is read and no longer asked. */
 export function cardRailPieces(d: Pick<CardDetail, "course" | "groups" | "demands" | "ask_steps" | "type" | "card"> & Partial<Pick<CardDetail, "held">>, pieces: readonly string[]): { lines: CardRailLine[]; tray: CardRailTray[] } {
   const rows = cardCourseRows(d).flatMap((r) => (r.kind === "piece" ? [r] : []));
   const open = !d.card.archived_at;
+  const shelfDecided = (type: string) => d.groups.flatMap((g) => g.types).find((s) => s.type === type)?.versions.at(-1)?.decision?.at ?? "";
   const lines = pieces.flatMap((type) => {
     const r = rows.find((x) => x.tab === type);
     if (!r) return [];
@@ -146,7 +149,7 @@ export function cardRailPieces(d: Pick<CardDetail, "course" | "groups" | "demand
     // Why the Gate is shut on this piece, when it is: absent, deposited before the answers (`count` 0) or before the Director's feedback.
     const why = (d.held ?? []).flatMap((x) => x.reasons).find((x) => x.type === type && (x.kind === "missing" || x.kind === "stale"));
     const held = !why ? "" : why.kind === "missing" ? "missing" : why.count > 0 ? "feedback" : "answers";
-    return [{ tab: type, label: r.label, state: r.state, asked, ask: open && r.version === 0 && !asked, require: step ? { state: step.state, label: step.label } : null, held } satisfies CardRailLine];
+    return [{ tab: type, label: r.label, state: r.state, asked, ask: open && r.version === 0 && !asked, require: step ? { state: step.state, label: step.label } : null, held, decided: r.state === "decided" ? shelfDecided(type) : "" } satisfies CardRailLine];
   });
   const shelved = new Set(d.groups.flatMap((g) => g.types.map((s) => s.type)));
   const tray = open ? pieces.flatMap((type) => { const a = shelved.has(type) ? undefined : d.type?.artifacts.find((x) => x.id === type); return a ? [{ tab: type, label: a.label, form: a.form }] : []; }) : [];

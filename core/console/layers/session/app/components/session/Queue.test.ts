@@ -44,3 +44,10 @@ test("while it waits, the agent's dots come under the messages, in its name; oth
   await set({ waiting: false });
   assert.equal(find("[data-test=bubble-coming]"), null);
 });
+
+test("a report that waits is drawn as one, by its fields (UX 48)", async () => {
+  const report = { id: "s9", name: "menu", label: "Le menu", archived: false, n: 1, status: "done" as const, result: "" };
+  const { find } = await mount(Queue, { session: "s", queue: [{ ...waiting("La délégation menu (sh4b0a) a fini son run 1 : done."), sender: "s9", sender_name: "Vivaldi · pour Bach", report }] });
+  assert.equal(find("[data-test=report] > b")?.textContent, "Vivaldi · pour Bach a fini · terminée");
+  assert.doesNotMatch(find("[data-test=bubble]")?.textContent ?? "", /sh4b0a/);
+});

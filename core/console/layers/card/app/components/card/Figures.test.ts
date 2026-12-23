@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { mount } from "../../../../../test/mount.ts";
 import type { CardCost, CardDetail } from "../../utils/cards.ts";
 import type { CardMeasure } from "../../utils/cardMeasure.ts";
@@ -157,4 +158,12 @@ test("rail: when the figures out of range are the cost's or the delay's, the mea
   const { find } = await mount(Figures, { detail: out, cost, timeline, rail: true });
   assert.equal(find("[data-test=figures-all-in]"), null);
   assert.equal(find("[data-section=measure] [data-test=figures-nothing-here]")!.textContent!.trim(), "Rien ne sort ici");
+});
+
+test("a cost not read says it is being read; « no run has cost » is only said of a cost read at 0 (UX 51)", async () => {
+  const said = async (c: unknown) => (await mount(Figures, { detail: detail(), cost: c, timeline: null } as never)).find("[data-section=cost] [data-test=rail-no-cost]")?.textContent;
+  assert.match((await said(null))!, /^Lecture du coût…$/);
+  assert.equal(await said({ ...cost, total_usd: 0 }), "Aucun run n'a encore coûté.");
+  assert.equal(await said(cost), undefined);
+  await inLanguage("en", async () => { assert.match((await said(null))!, /^Reading/); });
 });

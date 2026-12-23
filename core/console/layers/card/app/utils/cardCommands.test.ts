@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { CONSOLE_COMMANDS, keyCatalogue } from "../../../../app/utils/keys.ts";
-import { CARD_COMMANDS, cardActs, cardColumnActs, cardDiffActs, CARD_ARTIFACT_COMMANDS, cardArtifactViewed } from "./cardCommands.ts";
+import { CARD_COMMANDS, cardActs, cardColumnActs, cardDiffActs, cardViewActs, CARD_ARTIFACT_COMMANDS, cardArtifactViewed } from "./cardCommands.ts";
 test("459 card commands declare card.focus with f, given only with an act, and no card.artifact.open any more", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.focus")?.keys, ["f"]);
   assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.artifact.open"), false);
@@ -179,4 +179,16 @@ test("624:C4 ⇧J and ⇧K say « piece of the diff », true in the Diff tab and
   const fr = tongueOf("fr"), en = tongueOf("en");
   assert.deepEqual([fr.t("card.commands.diffHunkNext"), fr.t("card.commands.diffHunkPrevious")], ["Morceau de diff suivant", "Morceau de diff précédent"]);
   assert.deepEqual([en.t("card.commands.diffHunkNext"), en.t("card.commands.diffHunkPrevious")], ["Next piece of the diff", "Previous piece of the diff"]);
+});
+
+test("each view of the card's own has its command, said in both languages, with no key by default; so has the list of the artifacts (UX 53)", () => {
+  const ids = ["card.view.talk", "card.view.diff", "card.view.journal", "card.view.timeline", "card.view.metrics", "card.artifacts"];
+  const mine = CARD_COMMANDS.list.filter((c) => ids.includes(c.id));
+  assert.deepEqual(mine.map((c) => [c.id, c.keys]), ids.map((id) => [id, []]));
+  assert.deepEqual(mine.map((c) => tongueOf("fr").label(c.label)), ["Échange", "Diff", "Journal", "Chronologie", "Métriques", "Aller à l'artefact…"]);
+  assert.deepEqual(mine.map((c) => tongueOf("en").label(c.label)), ["Talk", "Diff", "Journal", "Timeline", "Metrics", "Go to the artifact…"]);
+  const opened: string[] = [], acts: Record<string, (() => void) | undefined> = cardViewActs((tab) => opened.push(tab), () => opened.push("artifacts"));
+  for (const id of ids) acts[id]!();
+  assert.deepEqual(opened, ["echange", "diff", "journal", "timeline", "metrics", "artifacts"]);
+  assert.deepEqual(Object.values(cardViewActs()).filter(Boolean), [], "no card, no act");
 });

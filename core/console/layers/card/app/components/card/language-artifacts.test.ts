@@ -25,7 +25,7 @@ test("the author of a version and the expected answer say their words in English
     assert.equal(text((await mount(ArtifactAuthor, { name: "me", kind: "director" })).find, "[data-test=artifact-author-none]"), "Deposited by the Director: no session to talk to.");
     const shelf = (open: number) => ({ type: "questions", label: "Questions", open });
     const expected = (open: number) => mount(Expected, { shelves: [shelf(open)], card: { id: 7, state: "validation" }, boardName: "Self" });
-    assert.equal(text((await expected(1)).find, "[data-test=card-expected]"), "SelfNo. 7validationAnswer awaited: Questions — 1 open questionAnswer");
+    assert.equal(text((await expected(1)).find, "[data-test=card-expected]"), "Answer awaited: Questions · 1 open questionAnswer");
     assert.match(text((await expected(2)).find, "[data-test=card-expected]"), /2 open questions/);
     const recap = { text: "Done.", by: "archivist", by_name: "archivist", at: "2026-11-09T10:00:00Z" };
     assert.match(text((await mount(RecapText, { recap })).find, "[data-test=card-recap]"), /^What is kept of it · archivist/);
@@ -52,9 +52,9 @@ test("the versions of a type are said in English: the chips, the older version's
 test("a version's page, its questionnaire's answers and its steps are said in English", async () => {
   await inLanguage("en", async () => {
     const page = (more = {}) => mount(ArtifactPage, { shelf: FRAMING, version: FRAMING.versions[0], deposit: FRAMING.versions[0]!.deposits[0], card: 1, texts: {}, ...more });
-    assert.equal(text((await page({ version: undefined })).find, "[data-test=artifact-missing]"), "This version does not exist.");
+    assert.equal(text((await page({ version: undefined })).find, "[data-test=artifact-missing]"), "This version does not exist. See the latest version (v2)");
     assert.equal(text((await page()).find, "[data-test=artifact-older]"), "older · See the latest");
-    assert.equal(text((await page({ shelf: PR })).find, "[data-test=artifact-nolink]"), "A link has no page: it opens from the card's tab.");
+    assert.equal(text((await page({ shelf: PR })).find, "[data-test=artifact-link-tab]"), "Open the card's tab");
     assert.deepEqual((await page()).findAll(".segmented button").map((b) => b.textContent!.trim()), ["Formatted", "Source"]);
     const done = QUESTIONS_DONE.versions[0]!.deposits[0]!.questions;
     const answered = await mount(QuestionAnswered, { question: done[0] });

@@ -62,6 +62,19 @@ export type CardZone = Schemas["Zone"];
 export type CardFrame = Schemas["Frame"];
 export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; zone?: CardZone; frame?: CardFrame; excerpt?: string; nth?: number; files?: File[] };
 
+/** Whether the answers given may still be changed, and in whose words the gesture is said: the reader's own (`mine`), another's (`theirs`), or `none`. */
+export type CardAnswersEdit = "mine" | "theirs" | "none";
+
+/** The card reached its end or left its board: what was judged on it is read, no longer judged. */
+export const cardOver = (d: Pick<CardDetail, "outcome" | "card">) => !!d.outcome || !!d.card.archived_at;
+
+/** Answers prepare a decision (their piece stands under it, in the role `answer`): once it is taken green, or the card over, nothing changes them. */
+export function cardAnswersEdit(d: Pick<CardDetail, "outcome" | "card" | "course">, shelf: CardShelf, me: string): CardAnswersEdit {
+  if (cardOver(d) || d.course.some((s) => s.decisions.some((x) => x.status === "taken" && x.green && x.pieces.some((p) => p.type === shelf.type && p.role === "answer")))) return "none";
+  const actors = shelf.versions.at(-1)?.deposits.flatMap((x) => x.questions.flatMap((q) => (q.answer ? [q.answer.actor] : []))) ?? [];
+  return me && actors.some((a) => a !== me) ? "theirs" : "mine";
+}
+
 export const CARD_JOURNAL_TAB = "journal";
 export const CARD_DIFF_TAB = "diff";
 export type CardDiff = Schemas["CardDiff"];
@@ -107,11 +120,20 @@ export function cardTabLabel(tab: string, groups: readonly CardGroup[], { label 
   return fixed[tab] ? label(fixed[tab]) : groups.flatMap((g) => g.types).find((t) => t.type === tab)?.label ?? tab;
 }
 
-export function cardCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, tab: string, groups: readonly CardGroup[], tongue: Tongue) {
+export function cardCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, tab: string, groups: readonly CardGroup[], tongue: Tongue, mother: CardMother | null = null) {
+  return [...cardTrail(card, boardName, tongue, mother), { label: cardTabLabel(tab, groups, tongue) }];
+}
+
+export type CardMother = { id: number; title: string };
+/** The card a sub-card was cut from (ADR 0069); none on the mother itself. */
+export const cardMother = (d: Pick<CardDetail, "card" | "split">): CardMother | null => (d.split && d.split.parent !== d.card.id ? { id: d.split.parent, title: d.split.title } : null);
+
+/** Where a card is read: its board, the card it was cut from, then itself; a card with no board is a line of Observabilité. */
+export function cardTrail(card: Pick<CardView, "id" | "title" | "board">, boardName: string, { t }: Tongue, mother: CardMother | null = null) {
   return [
-    { label: boardName || card.board, to: cardHome(card) },
+    ...(card.board ? [{ label: boardName || card.board, to: cardHome(card) }] : [{ label: t("shell.observability.label"), to: "/observability" }, { label: t("card.title"), to: CARDS_LIST }]),
+    ...(mother ? [{ label: mother.title, to: cardPath(mother) }] : []),
     { label: card.title, to: cardPath(card) },
-    { label: cardTabLabel(tab, groups, tongue) },
   ];
 }
 
@@ -145,10 +167,10 @@ export const cardFindingPath = (card: number, f: { type: string; version: number
 /** A link is only a reference to somewhere else. */
 export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form !== "link";
 
-export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number, { t }: Tongue) {
+export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number, tongue: Tongue, mother: CardMother | null = null) {
+  const { t } = tongue;
   return [
-    ...(card.board ? [{ label: boardName || card.board, to: cardHome(card) }] : [{ label: t("shell.observability.label"), to: "/observability" }, { label: t("card.title"), to: CARDS_LIST }]),
-    { label: card.title, to: cardPath(card) },
+    ...cardTrail(card, boardName, tongue, mother),
     { label, to: cardTabPath(card, type) },
     { label: t("card.artifactPage.version", { n }) },
   ];
@@ -295,8 +317,13 @@ export function cardVersionState(shelf: { awaited: boolean; versions: readonly {
 /** The domain names a card's mission's owner by its title. */
 export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });
 
-/** A missing head is not one: the card has no branch yet. */
-export const cardDiffWarned = (sources: readonly CardDiffSource[]) => sources.filter((s) => s.missing === "base" || s.missing === "clone").length;
+/** The pull request a source is read on, or the one its branch has; undefined: none. */
+export const cardDiffPull = (s: Pick<CardDiffSource, "pulls" | "pull" | "pull_url">) => {
+  const read = s.pulls.find((p) => p.read);
+  return read ? { number: read.number, url: read.url } : s.pull ? { number: s.pull, url: s.pull_url } : undefined;
+};
+/** The sources whose diff exists but does not read: no base, no clone, or a head that was declared or has a pull request. A card that has not pushed its branch yet has no diff: it is not one. */
+export const cardDiffUnread = (sources: readonly CardDiffSource[]) => sources.filter((s) => s.missing === "base" || s.missing === "clone" || (s.missing === "head" && (s.missing_from !== "default" || !!cardDiffPull(s))));
 
 export const cardPullWord = (state: string, t: Tongue["t"]) => (state === "open" ? t("card.changes.pullState.open") : state === "merged" ? t("card.changes.pullState.merged") : state === "closed" ? t("card.changes.pullState.closed") : "");
 

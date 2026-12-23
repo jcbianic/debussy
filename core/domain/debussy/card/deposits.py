@@ -369,7 +369,9 @@ class Deposits:
                 files.append(DepositedFile(name=a.name, path=str(path)))
             except OSError as e:
                 raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} ne se lit pas ({e.strerror})") from None
-        return Deposited(card=c.id, type=type, label=words.artifacts.get(type, type), form=form, version=version or len(found), files=files)
+        return Deposited(
+            card=c.id, type=type, label=j.type_label(words.artifacts, type), form=form, version=version or len(found), files=files
+        )
 
     def handoffs(self, ids: Iterable[int]) -> list[Handoff]:
         """The handoff of each of these cards whose type declares one: its type, its label, and `version`, the number of the last version a

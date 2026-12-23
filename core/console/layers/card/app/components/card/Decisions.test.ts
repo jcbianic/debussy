@@ -27,6 +27,16 @@ test("at rest it is one line: the decision's name, the piece it is taken on, the
   assert.ok(bar.contains(find("[data-test=card-note-validation]")), "the note's field is on the line, folded or not");
 });
 
+test("a diff that was not read is said on the line, and « Validé » stays offered (UX 33)", async () => {
+  const { find, emitted } = await mount(Decisions, { ...BASE, open: false, unread: true });
+  assert.equal(find("[data-test=card-decision-bar] [data-test=card-decision-unread]")!.textContent, "Le diff n'a pas été lu");
+  const ok = find("[data-test=card-option-validation-ok]") as HTMLButtonElement;
+  assert.equal(ok.disabled, false);
+  ok.click();
+  assert.equal(emitted.decide?.length, 1);
+  assert.equal(!!(await mount(Decisions, { ...BASE, open: false })).find("[data-test=card-decision-unread]"), false);
+});
+
 test("unfolded, it says the piece: version, when and by whom it was deposited, since when it waits; the buttons have not moved", async () => {
   const { find, set } = await mount(Decisions, { ...BASE, open: false });
   const before = find("[data-test=card-decision-bar]")!.contains(find("[data-test=card-option-validation-ok]"));

@@ -17,6 +17,7 @@ export function useFormat() {
     zone,
     hour: (iso: string | null | undefined) => hour(iso, zone.value),
     shortTime: (iso: string | null | undefined, now?: number) => shortTime(iso, zone.value, tongue.value, now),
+    shortDay: (iso: string | null | undefined) => shortDay(iso, zone.value, tongue.value),
     dayTime: (at: string | number) => dayTime(at, zone.value, tongue.value),
     duration: (start: string, end: string | null, now: number) => duration(start, end, now, tongue.value),
     lasting: (seconds: number) => lasting(seconds, tongue.value),

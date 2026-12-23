@@ -146,6 +146,29 @@ test("523 cardArtifactBar: stages are told apart by their key, not their name: t
   assert.deepEqual(cardArtifactBar({ course: twin, groups: [{ label: "", types: SHELVES }] } as never, "demo", "framing").groups.map((g) => g.tabs.map((t) => t.tab)), [["questions", "framing"]], "two stages of one name: the chosen one's pieces alone");
 });
 
+test("a piece two stages take is under the first one, where the rail draws it, in the bar as in the course (UX 40)", () => {
+  const course = COURSE.map((g) => (g.stage === "build" ? { ...g, pieces: [{ type: "questions", role: "free" }, { type: "framing", role: "free" }, ...g.pieces] } : g));
+  const d = { course, groups: [{ label: "", types: SHELVES }] } as never;
+  const bar = cardArtifactBar(d, "framing").groups.map((g) => [g.key, g.tabs.map((t) => t.tab)]);
+  assert.deepEqual(bar[0], ["framing", ["questions", "framing"]], "not under « En cours », which takes them again");
+});
+
+test("the bar's (stage, tab) are the course's, artifacts alone (UX 40)", () => {
+  const plan = { ...PR, type: "plan", label: "Le plan" };
+  const course = COURSE.map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }] } : g.stage === "build" ? { ...g, pieces: [{ type: "questions", role: "free" }] } : g));
+  const d = { course, groups: [{ label: "", types: [...SHELVES, plan] }], outcome: "" } as never;
+  const drawn = cardCourseRail(d).flatMap((r) => (r.kind === "stage" ? r.pieces.map((tab) => [r.stage, tab]) : []));   // each piece under the first stage that holds it
+  const first = cardCourseRows(d).filter((r) => cardIsArtifact(d, r.tab)).map((r) => [r.tab === "diff" ? "validation" : drawn.find(([, tab]) => tab === r.tab)![0], r.tab]);
+  assert.deepEqual(cardArtifactBar(d, "framing").groups.flatMap((g) => g.tabs.map((t) => [g.key, t.tab])), first);
+});
+
+test("a card that touches no code has no Diff, in its course nor in its bar (UX 50)", () => {
+  const d = { course: COURSE, groups: [{ label: "", types: SHELVES }], codes: false } as never;
+  assert.deepEqual(named(cardCourseRows(d)), ["piece:questions", "piece:framing", "piece:demo", "piece:pr"]);
+  assert.equal(cardIsArtifact(d, "diff"), false);
+  assert.deepEqual(cardArtifactBar(d, "framing").groups.flatMap((g) => g.tabs.map((t) => t.tab)), ["questions", "framing", "demo", "pr"]);
+});
+
 test("459 cardArtifactTarget: the artifact's page on its latest version, else the card's tab (the Diff, a link)", () => {
   const d = { card: { id: 7 }, groups: [{ label: "", types: SHELVES }] } as never;
   const latest = FRAMING.versions.at(-1)!.n;

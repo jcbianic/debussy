@@ -34,6 +34,16 @@ test("mounted, it reads the diff once and draws the files; a card that moves whi
   unmount();
 });
 
+test("a card that touches no code says so at the diff's own address, with no git ref, and git is not asked (UX 50)", async () => {
+  serve(() => card({ codes: false }));
+  const { find, unmount } = await mount(DiffRegion, { card: "42" });
+  await settle();
+  assert.equal(find("[data-test=card-changes-codeless]")!.textContent, "Cette carte ne touche pas de code.");
+  assert.equal(!!find("[data-test=card-changes]"), false);
+  assert.equal(diffReads(), 0);
+  unmount();
+});
+
 test("the review's queue lives in the browser's session: a comment kept there is back when the region is mounted again", async () => {
   keep(new Map());
   serve();

@@ -385,7 +385,7 @@ class Assignments:
             if self._sessions.held(_own(owner), owner.entry.role) is None or not self._at_rest(r.owner, r.role):
                 continue
             try:
-                self._speak(owner, d.reported(r.name, agent, r.n, r.status, r.result), Caller("session", r.session))
+                self._speak(owner, d.reported(r.name, agent, r.n, r.status, r.result), Caller("session", r.session), ended=r.n)
             except DomainError:  # paused meanwhile (a hard barrier): this word is lost, the owner reads its delegation's session itself
                 continue
             told += 1
@@ -2256,12 +2256,12 @@ class Assignments:
         )
         return Listed(self._store.add(entry))
 
-    def _speak(self, a: Listed, text: str, caller: Caller, files: Sequence[Attachment] = ()) -> Told:
+    def _speak(self, a: Listed, text: str, caller: Caller, files: Sequence[Attachment] = (), ended: int = 0) -> Told:
         """`text` told to the agent's current session, the one it holds in its role (`Sessions.held`); while it has none, Session starts
         it in the same transaction, bearing the agent's name when it is free, its brief told before the text. A current session whose
         context reached the threshold gives way to a new one, at the launch of its next run, or holds what it is told for its relief
-        (`LaunchTerms`)."""
-        return self._sessions.tell(self._address(a, text, files), caller)
+        (`LaunchTerms`). `ended`: the run of `caller` whose end `text` tells, 0 for none."""
+        return self._sessions.tell(self._address(a, text, files).model_copy(update={"ended": ended}), caller)
 
     def _address(self, a: Listed, text: str, files: Sequence[Attachment] = ()) -> Tell:
         """The tell to the agent's current session, with how to start it and when it gives way (its threshold, read now)."""

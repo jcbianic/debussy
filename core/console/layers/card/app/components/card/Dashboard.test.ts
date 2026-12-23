@@ -81,7 +81,7 @@ test("while an answer is awaited, the foot says so in one line; once given, the 
   const { find, set, emitted } = await mount(Dashboard, props({ detail: detail() }));
   assert.equal(find("[data-test=card-decisions]"), null);
   const line = find("[data-test=card-expected]")!;
-  assert.match(line.textContent!, /Self.*n° 1.*validation.*Réponse attendue.*Questions.*1 question ouverte/s);
+  assert.match(line.textContent!, /^\s*Réponse attendue : Questions · 1 question ouverte\s*Répondre\s*$/);
   (find("[data-test=card-expected] button") as HTMLButtonElement).click();
   assert.deepEqual(emitted.tab, [["questions"]]);
   await set({ detail: answered() });
@@ -176,6 +176,28 @@ test("a link type's tab draws its links and a button that asks the page to read 
   assert.equal(find("[data-test=card-links-refresh]"), null);
 });
 
+test("on the talk the course folds behind « Parcours », shut at first and again once a tab is opened (UX 32)", async () => {
+  const { find, set } = await mount(Dashboard, props({ tab: "echange" }));
+  const fold = find("[data-test=card-course-fold]") as HTMLButtonElement;
+  assert.equal(fold.textContent!.trim(), "Parcours");
+  assert.equal(fold.getAttribute("aria-expanded"), "false");
+  assert.equal(find("[data-test=card-course]")!.id, fold.getAttribute("aria-controls"));
+  assert.equal(find(".card-split")!.hasAttribute("data-course"), false);
+  fold.click();
+  await nextTick();
+  assert.equal(fold.getAttribute("aria-expanded"), "true");
+  assert.ok(find(".card-split")!.hasAttribute("data-course"));
+  await set({ tab: "journal" });
+  await nextTick();
+  assert.equal(find(".card-split")!.hasAttribute("data-course"), false);
+});
+
+test("a card that touches no code has no Diff among its tools (UX 50)", async () => {
+  const { find } = await mount(Dashboard, props({ tab: "demo", detail: detail({ codes: false }) }));
+  assert.equal(!!find("[data-test=card-tab-diff]"), false);
+  assert.ok(find("[data-test=card-tab-journal]"));
+});
+
 test("the diff tab is a titled panel that holds the diff slot, the dashboard knowing nothing of the diff", async () => {
   const { find } = await mount(Dashboard, props({ tab: "diff" }), { diff: () => h("p", { "data-test": "slotted" }, "la région") });
   assert.match(find("[data-test=card-panel]")!.textContent!, /Diff/);
@@ -227,6 +249,12 @@ test("a question that waits is a line at the foot, with the decisions: no ticket
   assert.equal(find(".card-foot"), null);
   await set({ detail: answered({ card: { ...answered().card, archived_at: "x" }, waiting: [WAITING] }) });
   assert.equal(find("[data-test=card-waiting]"), null);
+});
+
+test("on another Director's card the foot says whose answer the question waits for (UX 98)", async () => {
+  const theirs = answered({ awaited: [], waiting: [WAITING], for_reader: false, card: { ...answered().card, director_name: "Théo Marchand" } });
+  const { find } = await mount(Dashboard, props({ tab: "demo", detail: theirs }));
+  assert.match(find("[data-test=card-waiting]")!.textContent!, /Une question attend Théo Marchand/);
 });
 
 test("on the conversation's thread the question is a bubble and the foot does not repeat it; on the conversation's other views, it does", async () => {

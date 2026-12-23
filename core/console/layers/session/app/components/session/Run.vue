@@ -16,12 +16,10 @@ defineEmits<{ "in-force": []; unfold: [n: number, i: number]; retry: [n: number,
   <section class="chat__run" :data-state="run.live ? 'live' : run.failed ? 'bad' : undefined" :aria-label="t('session.runLabel', { n: run.n })">
     <span class="chat__anchor" :data-run="run.n" />
     <div class="chat__label">
-      <b>{{ t('session.run', { n: run.n }) }}</b>
+      <b data-test="run-n" :title="t('session.runs.debussy', { version: run.debussy || t('session.runs.debussyUnknown') })">{{ t('session.run', { n: run.n }) }}</b>
       <span>{{ duration(run.start, run.end, now) }}</span>
       <span v-if="run.turns">{{ t('session.runs.turns', { n: run.turns }) }}</span>
-      <span v-if="run.cost !== null">{{ usd(run.cost) }}</span>
-      <span v-for="m in run.models" :key="m.model" data-test="run-model" :title="m.estimated ? t('session.runs.modelAsked') : m.model">{{ m.estimated ? "~" : "" }}{{ m.family }} {{ usd(m.cost_usd) }}</span>
-      <span data-test="run-debussy" :title="t('session.runs.debussyTitle')">{{ run.debussy || t('session.runs.debussyUnknown') }}</span>
+      <span v-if="run.cost !== null" data-test="run-cost" :title="costTitle(run.models, usd, tongue) || undefined">{{ usd(run.cost) }}</span>
       <button v-if="run.applied === false" type="button" class="chat__unapplied" data-test="run-unapplied" data-opens="in-force" :title="t('session.inForce.unapplied.title')" @click="$emit('in-force')"><UIcon name="i-lucide-info" class="icon-s" />{{ t('session.inForce.unapplied.mark') }}</button>
       <BasePill v-if="run.live" tone="active">{{ t('session.live') }}</BasePill>
       <BasePill v-else-if="run.failed" tone="bad">{{ t('session.failed') }}</BasePill>
@@ -33,7 +31,8 @@ defineEmits<{ "in-force": []; unfold: [n: number, i: number]; retry: [n: number,
           <summary>{{ t('session.runs.brief', { n: m.preamble.split("\n").length }) }}</summary>
           <div class="chat__preamble-text">{{ m.preamble }}</div>
         </details>
-        <BaseBubble v-if="m.text || m.files.length" :side="senderSpeaker(m, who, tongue).bubble" :copy="m.text" data-test="bubble">{{ m.text }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
+        <BaseBubble v-if="m.report" :side="senderSpeaker(m, who, tongue).bubble" data-test="bubble"><SessionReport :report="m.report" :who="reporter(m, who)" /></BaseBubble>
+        <BaseBubble v-else-if="m.text || m.files.length" :side="senderSpeaker(m, who, tongue).bubble" :copy="m.text" data-test="bubble">{{ m.text }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
       </BasePersona>
       <small class="chat__seen"><UIcon name="i-lucide-check-check" class="icon-s chat__tick" />{{ senderSpeaker(m, who, tongue).by }} · {{ shortTime(m.at) }} · {{ t('session.runs.read') }}</small>
     </div>

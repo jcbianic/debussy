@@ -15,6 +15,11 @@ test("a crumb's label is a key, said in the reader's language, and a param's cru
   assert.deepEqual(resolveCrumbs(specs, { name: "demo" }, {}, tongueOf("en")), [{ label: "Observability", to: "/observability" }, { label: "demo" }]);
 });
 
+test("a label that takes a param says the value inside its text (UX 58)", () => {
+  assert.deepEqual(resolveCrumbs([{ label: tk("card.page.crumb"), param: "id" }], { id: "5" }, {}, french), [{ label: "Carte n° 5" }]);
+  assert.deepEqual(resolveCrumbs([{ label: tk("card.page.crumb"), param: "id" }], { id: "5" }, {}, tongueOf("en")), [{ label: "Card no. 5" }]);
+});
+
 test("a param's crumb says the name its page gives the value, when it gives one (a session's page: its id, its name)", () => {
   const specs = [{ label: OBSERVABILITY, to: "/sessions" }, { param: "key" }];
   assert.deepEqual(resolveCrumbs(specs, { key: "0b6a" }, { "0b6a": "demo" }, french), [{ label: "Observabilité", to: "/sessions" }, { label: "demo" }]);

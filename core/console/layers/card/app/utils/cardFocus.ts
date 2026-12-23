@@ -8,3 +8,6 @@ export function cardRoveFocus(e: KeyboardEvent, [back, forth]: readonly [string,
   e.stopPropagation();
   all[Math.min(all.length - 1, Math.max(0, at < 0 ? 0 : at + (e.key === forth ? 1 : -1)))]?.focus();
 }
+
+/** The keyboard goes to the bar of the artifacts, on the tab it holds: ← → choose from there. */
+export const cardArtifactsFocus = () => document.querySelector<HTMLElement>("[data-test=card-bar-tabs] [role=tab][tabindex='0']")?.focus();

@@ -138,3 +138,14 @@ test("532:H6 a card loaded directly opens on the tab the server drew, an unread 
   assert.deepEqual(cardOpeningNews(false, seen), { talk: true, pieces: ["framing"] });
   assert.equal(cardOpening(d, cardOpeningNews(false, seen)), CARD_TALK_TAB, "from the console: the message not read");
 });
+
+test("the handler of a card that is over is not said to wait: it wrote (UX 46)", () => {
+  const said = (outcome: string) => forYou({ handler: { name: "card-42", awaits: true } as never, outcome } as never, { talk: true, pieces: [] }).find((i) => i.kind === "handler")!.sub;
+  assert.deepEqual([said(""), said("success")], ["attend votre réponse", "a écrit"]);
+});
+
+test("on another Director's card the handler awaits their answer, by name, in both languages, never « votre » (UX 98)", () => {
+  const d = detailOf({ handler: { name: "card-42", awaits: true } as never, for_reader: false, card: { director_name: "Théo Marchand" } as never });
+  const said = (language: "fr" | "en") => cardForYou(d, { talk: true, pieces: [] }, tongueOf(language)).find((i) => i.kind === "handler")!.sub;
+  assert.deepEqual([said("fr"), said("en")], ["attend la réponse de Théo Marchand", "awaits Théo Marchand's answer"]);
+});

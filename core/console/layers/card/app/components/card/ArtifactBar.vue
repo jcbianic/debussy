@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Tab strip of the artifacts, under the stage they belong to. The strip alone scrolls; what only the page knows arrives by the `tools` and `end` slots.
 import { type CardDetail, CARD_TALK_TAB } from "../../utils/cards.ts";
+import type { ScrollEdges } from "~/utils/scroll";
 
 const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract" | "demands" | "handler" | "for_reader" | "card">>; tab: string; stage?: string; tools?: readonly string[]}>(), { tools: () => [], stage: undefined });
 const emit = defineEmits<{ tab: [tab: string] }>();
@@ -22,8 +23,20 @@ const show = () => {
   if (it.right > at.right) strip.scrollLeft += it.right - at.right;
   else if (it.left < at.left) strip.scrollLeft -= at.left - it.left;
 };
-onMounted(show);
-watch(() => props.tab, show, { flush: "post" });
+/** What the strip hides, and on which side: an arrow stands where tabs are left to see. */
+const edges = ref<ScrollEdges>();
+const measure = () => { if (tabs.value) edges.value = scrollEdges(tabs.value); };
+const slide = (dir: 1 | -1) => tabs.value?.scrollBy({ left: dir * tabs.value.clientWidth * 0.8, behavior: "smooth" });
+onMounted(() => {
+  show();
+  measure();
+  if (typeof ResizeObserver === "undefined" || !tabs.value) return;
+  const watching = new ResizeObserver(measure);
+  watching.observe(tabs.value);
+  onBeforeUnmount(() => watching.disconnect());
+});
+watch(() => props.tab, () => { show(); measure(); }, { flush: "post" });
+watch(shown, () => nextTick(measure));
 </script>
 
 <template>
@@ -33,7 +46,9 @@ watch(() => props.tab, show, { flush: "post" });
       <SessionLink v-if="detail.handler" :session="detail.handler" class="card-artifact-bar__session" data-test="card-course-session" />
       <small v-else class="card-artifact-bar__session" data-test="card-course-no-session">{{ t("card.course.noSession") }}</small>
     </div>
-    <div ref="tabs" class="card-artifact-bar__tabs" role="tablist" data-test="card-bar-tabs" @keydown="onKey">
+    <div class="card-artifact-bar__strip">
+    <button v-if="edges === 'start' || edges === 'both'" type="button" class="card-artifact-bar__more" data-side="start" tabindex="-1" :aria-label="t('card.bar.before')" :title="t('card.bar.before')" data-test="card-bar-before" @click="slide(-1)"><UIcon name="i-lucide-chevron-left" /></button>
+    <div ref="tabs" class="card-artifact-bar__tabs" role="tablist" :data-fade="edges" data-test="card-bar-tabs" @keydown="onKey" @scroll.passive="measure">
       <template v-for="g in bar.groups" :key="g.key">
         <span v-if="g.stage && stage === undefined" class="card-artifact-bar__stage" role="presentation" data-test="card-bar-stage">{{ g.stage }}</span>
         <button
@@ -44,9 +59,11 @@ watch(() => props.tab, show, { flush: "post" });
       <span v-if="stage !== undefined && !bar.groups.some((g) => g.key)" class="card-artifact-bar__none" data-test="card-bar-none">{{ t("card.bar.none", { stage: named }) }}</span>
       <slot name="tools" :stop="stop" />
     </div>
+    <button v-if="edges === 'end' || edges === 'both'" type="button" class="card-artifact-bar__more" data-side="end" tabindex="-1" :aria-label="t('card.bar.after')" :title="t('card.bar.after')" data-test="card-bar-after" @click="slide(1)"><UIcon name="i-lucide-chevron-right" /></button>
+    </div>
     <div class="card-artifact-bar__pos num" role="group" :aria-label="t('card.bar.position')">
       <button type="button" :disabled="!bar.prev" :aria-label="t('card.bar.prev')" :title="`${t('card.bar.prev')} [`" data-test="card-bar-prev" @click="bar.prev && emit('tab', bar.prev)"><UIcon name="i-lucide-chevron-left" /></button>
-      <span data-test="card-bar-pos">{{ bar.at ?? "–" }} / {{ bar.count }}</span>
+      <span data-test="card-bar-pos">{{ bar.at ? t("card.bar.at", { at: bar.at, n: bar.count }) : t("card.bar.count", { n: bar.count }, bar.count) }}</span>
       <button type="button" :disabled="!bar.next" :aria-label="t('card.bar.next')" :title="`${t('card.bar.next')} ]`" data-test="card-bar-next" @click="bar.next && emit('tab', bar.next)"><UIcon name="i-lucide-chevron-right" /></button>
     </div>
     <div v-if="$slots.end" class="card-artifact-bar__end"><slot name="end" /></div>

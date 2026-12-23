@@ -27,7 +27,7 @@ test("497:C1 the region draws the rank, the total and the column's name", async 
   const { find, unmount } = await mount(ColumnRegion, { card: "7" });
   await settle();
 
-  assert.equal(text(find("[data-test=card-column-place]")), "2 / 3 · En revue");
+  assert.equal(text(find("[data-test=card-column-place]")), "Carte 2 sur 3 · En revue");
   unmount();
 });
 
@@ -119,7 +119,7 @@ test("596:C1 the region does not hold its page: before its read answers it draws
   assert.equal(find("[data-test=card-column-place]"), null, "with no place yet");
   answer(board);
   await settle();
-  assert.equal(text(find("[data-test=card-column-place]")), "2 / 3 · En revue", "it fills in place");
+  assert.equal(text(find("[data-test=card-column-place]")), "Carte 2 sur 3 · En revue", "it fills in place");
   unmount();
 });
 
@@ -143,5 +143,5 @@ test("596:C3 no place is drawn before what awaits is known: its order comes firs
   const late = text(find("[data-test=card-column-place]"));
   unmount();   // before the asserts: a failure must not leave the polls running
   assert.ok(!early, "the column alone would give a rank that then moves");
-  assert.equal(late, "3 / 3 · En revue");
+  assert.equal(late, "Carte 3 sur 3 · En revue");
 });

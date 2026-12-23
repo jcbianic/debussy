@@ -12,9 +12,10 @@ function act() {
 }
 const activity = computed(() => tileActivity(props.detail.activity.word, tongue.value));
 const theirs = computed(() => tileTheirs(props.detail));
-const title = computed(() => (theirs.value ? t("shell.tile.awaitsOther", { name: props.detail.card.director_name }) : activity.value.label || props.detail.card.state_label || props.detail.card.state));
+const follows = computed(() => cardFollows(props.detail));
+const title = computed(() => (follows.value ? t("card.split.follows") : theirs.value ? t("shell.tile.awaitsOther", { name: props.detail.card.director_name }) : activity.value.label || props.detail.card.state_label || props.detail.card.state));
 const reports = computed(() => (tileAwaitedText(props.detail, tongue.value) || props.detail.activity.failure ? [] : tileReports(props.detail.activity)));
-const sub = computed(() => tileAwaitedText(props.detail, tongue.value) || props.detail.activity.failure || tileWait(props.detail.activity, tongue.value) || props.detail.activity.progress);
+const sub = computed(() => (follows.value ? cardSplitText(follows.value, tongue.value) : "") || cardStalled(props.detail, tongue.value) || tileAwaitedText(props.detail, tongue.value) || props.detail.activity.failure || tileWait(props.detail.activity, tongue.value) || props.detail.activity.progress);
 const jobs = computed(() => props.detail.activity.jobs.map((j) => ({
   job: j,
   text: j.started_at ? jobTimes(j, props.clock(), tongue.value) : t("card.rail.jobs.queued", { place: j.place, span: jobSpan(j, props.clock(), tongue.value) }),
@@ -28,10 +29,10 @@ const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
 </script>
 
 <template>
-  <section class="rail-summary" :data-word="theirs ? 'theirs' : detail.activity.word" :aria-label="t('card.rail.where')" data-test="rail-summary">
+  <section class="rail-summary" :data-word="follows ? 'follows' : theirs ? 'theirs' : detail.activity.word" :aria-label="t('card.rail.where')" data-test="rail-summary">
     <p class="rail-summary__title" data-test="rail-activity">
-      <UIcon :name="theirs ? 'i-lucide-user' : activity.icon" class="icon-s" /><b>{{ title }}</b>
-      <small v-if="detail.activity.since">{{ since }}</small>
+      <UIcon :name="follows ? 'i-lucide-split' : theirs ? 'i-lucide-user' : activity.icon" class="icon-s" /><b>{{ title }}</b>
+      <small v-if="detail.activity.since && !follows">{{ since }}</small>
     </p>
     <p v-if="reports.length" class="rail-summary__sub" data-test="rail-sub">
       <i18n-t keypath="shell.tile.wait.delegation" tag="span" :plural="reports.length" scope="global">

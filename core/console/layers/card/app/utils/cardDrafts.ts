@@ -15,6 +15,11 @@ export const cardDraftFrom = (answer?: { option: string; note: string } | null):
 export const cardDraftState = (d: CardAnswerDraft): CardDraftState => (d.other ? (d.free.trim() ? "done" : "todo") : d.option ? "done" : "none");
 export const cardDraftSent = (d: CardAnswerDraft): { option: string; note: string } =>
   d.other ? { option: "", note: d.free.trim() } : { option: d.option, note: (d.notes[d.option] ?? "").trim() };
+/** Whether the draft says what the card already carries: nothing of it waits to be sent. */
+export function cardDraftIsAnswer(d: CardAnswerDraft, answer?: { option: string; note: string } | null): boolean {
+  const sent = cardDraftSent(d);
+  return !!answer && sent.option === answer.option && sent.note === answer.note.trim();
+}
 export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
 /** A question rewritten since loses its draft: each question keeps the print it had when it was drafted. */
 export type CardBoxDraft = { drafts: Record<string, CardAnswerDraft>; prints: Record<string, string> };

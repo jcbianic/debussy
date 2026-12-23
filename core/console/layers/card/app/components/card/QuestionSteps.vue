@@ -3,10 +3,10 @@
 // The drafts (`v-model:drafts`) and the wider contexts unfolded (`v-model:contexts`) are the parent's to keep; starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it. `column` lists the questions beside the card; `compact` words the way on to fit one line.
 // `inline` is the look of the conversation's bubble: no note field and no closing word (the thread's field writes the free text, « Autre… » emits `other` to ask for it).
 import type { CardAnswerDraft as Draft } from "../../utils/cardDrafts";
-import type { CardQuestion } from "../../utils/cards";
+import type { CardAnswersEdit, CardQuestion } from "../../utils/cards";
 
 const { t } = useI18n();
-const props = defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean; column?: boolean; compact?: boolean; inline?: boolean }>();
+const props = withDefaults(defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean; column?: boolean; compact?: boolean; inline?: boolean; editable?: CardAnswersEdit }>(), { editable: "mine" });
 const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string, files: File[]]; other: [question: CardQuestion] }>();
 const every = computed(() => props.questions);
 
@@ -67,7 +67,10 @@ function removeNote(id: string, option: string) {
 const pickOther = (q: CardQuestion, e?: Event) => { if (props.inline) { e?.preventDefault(); emit("other", q); } else { patch(q.id, { other: true }); aim(`free\n${q.id}`); } };
 const edit = (i: number) => { fromRecap.value = true; step.value = i; };
 const state = (id: string) => cardDraftState(draftOf(id));
-const stateLabel = (id: string) => (state(id) === "done" ? t("card.steps.stateDone") : state(id) === "todo" ? t("card.steps.stateTodo") : t("card.steps.unanswered"));
+/** What the card carries for the question, by its own state; a choice not sent yet is a draft, whatever its question held before. */
+const drafted = (id: string) => state(id) === "done" && !cardDraftIsAnswer(draftOf(id), every.value.find((q) => q.id === id)?.answer);
+const mark = (id: string) => (drafted(id) ? "draft" : state(id));
+const stateLabel = (id: string) => ({ done: t("card.steps.stateDone"), draft: t("card.steps.stateDraft"), todo: t("card.steps.stateTodo"), none: t("card.steps.unanswered") })[mark(id)];
 const answered = (id: string) => state(id) === "done";
 // A question that follows an option (`after`) is asked only when its option is chosen by the draft (a free « Autre… » chooses none). Progress, recap and send read these alone.
 const steps = computed(() => {
@@ -77,6 +80,10 @@ const steps = computed(() => {
     if (!q.after || (shown.has(q.after.question) && !d!.other && d!.option === q.after.option)) shown.add(q.id);
   }
   return every.value.filter((q) => shown.has(q.id));
+});
+const tally = computed(() => {
+  const drafts = steps.value.filter((q) => drafted(q.id)).length, open = steps.value.filter((q) => !answered(q.id)).length;
+  return drafts ? [t("card.steps.drafts", { n: drafts }, drafts), ...(open ? [t("card.steps.without", { n: open }, open)] : [])].join(" · ") : "";
 });
 const complete = computed(() => steps.value.length > 0 && steps.value.every((q) => answered(q.id)));
 const recap = computed(() => step.value >= steps.value.length);
@@ -105,14 +112,15 @@ function send() {
   <template v-if="readOnly">
     <BaseNotice tone="info" icon="i-lucide-circle-check" data-test="card-done">{{ t("card.steps.done", { label: doneLabel, n: asked.length }) }}</BaseNotice>
     <CardQuestionAnswered v-for="q in asked" :key="q.id" :question="q" :shortcut="shortcut" :open="unfolded(q)" @update:open="(o) => unfold(q, o)" />
-    <div class="card-steps">
-      <UButton size="sm" color="neutral" variant="outline" :label="t('card.steps.edit')" data-test="card-edit" @click="reopen" />
+    <div v-if="editable !== 'none'" class="card-steps">
+      <UButton size="sm" color="neutral" variant="outline" :label="editable === 'theirs' ? t('card.steps.editTheirs') : t('card.steps.edit')" data-test="card-edit" @click="reopen" />
     </div>
   </template>
   <div v-else class="card-stepper" :data-column="column || undefined">
+    <p v-if="tally" class="card-stepper__tally num" data-test="card-steps-tally">{{ tally }}</p>
     <ol v-if="column" class="card-stepcol" :aria-label="t('card.steps.list')" data-test="card-steps-col">
       <li v-for="(q, i) in steps" :key="q.id">
-        <button type="button" :aria-current="i === step ? 'step' : undefined" :data-done="answered(q.id) || undefined" @click="goto(i)">
+        <button type="button" :aria-current="i === step ? 'step' : undefined" :data-done="mark(q.id) === 'done' || undefined" :data-draft="drafted(q.id) || undefined" :title="stateLabel(q.id)" @click="goto(i)">
           <span class="card-stepcol__n">{{ answered(q.id) ? "✓" : i + 1 }}</span><span>{{ q.text }}</span><span v-if="state(q.id) !== 'none'" class="card-stepcol__a">{{ shownAnswer(q.id) }}</span>
         </button>
       </li>
@@ -123,7 +131,7 @@ function send() {
     <article v-if="shown" :key="shown.id" class="card-question" :data-open="!answered(shown.id) || undefined" :data-test="`card-question-${shown.id}`">
       <CardQuestionHead :question="shown" :shortcut="shortcut" :open="unfolded(shown)" @update:open="(o) => unfold(shown!, o)" />
       <fieldset class="card-opts" :aria-label="shown.text">
-        <legend class="card-question__state" :data-state="state(shown.id)" :data-test="`card-state-${shown.id}`">{{ stateLabel(shown.id) }}</legend>
+        <legend class="card-question__state" :data-state="mark(shown.id)" :data-test="`card-state-${shown.id}`">{{ stateLabel(shown.id) }}</legend>
         <template v-for="o in shown.options" :key="o.id">
           <label class="card-opt" :data-chosen="(!draftOf(shown.id).other && draftOf(shown.id).option === o.id) || undefined">
             <input type="radio" :name="`opt-${shown.id}`" :checked="!draftOf(shown.id).other && draftOf(shown.id).option === o.id" :disabled="locked" :data-test="`card-answer-${shown.id}-${o.id}`" @click="choose(shown.id, o.id)">

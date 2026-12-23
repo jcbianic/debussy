@@ -3,7 +3,7 @@ what awaits the Director counts, for a named Director, his cards and the shared 
 
 import pytest
 
-from debussy.card import SCHEMA_V24, NewCard, Split, SubCard
+from debussy.card import SCHEMA_V24, Answer, NewCard, Split, SubCard
 from debussy.kernel.caller import DIRECTOR, Caller, director, engine
 from debussy.kernel.director import Login
 from debussy.kernel.errors import DomainError
@@ -219,6 +219,28 @@ def test_the_messages_and_the_lines_a_director_signs_name_them(three):
     [m] = [m for m in three.sessions.get(detail.handler.id).messages if m.text == "Bonjour"]
     assert (m.sender, m.sender_name) == ("director:alice", "Alice Martin")
     assert "Alice Martin" in {x.actor_name for x in detail.journal}
+
+
+QUESTIONS = """
+[[questions]]
+id = "theme"
+text = "Quel thème par défaut ?"
+context = "La boutique en a deux."
+options = [{ id = "system", label = "Celui du système" }, { id = "light", label = "Le clair" }]
+"""
+
+
+def test_an_answer_is_signed_by_the_name_of_the_director_who_gave_it(world, tmp_path):
+    asked = '[[types.artifacts]]\nid = "questions"\nlabel = "Questions"\nform = "questionnaire"\n\n[[types.decisions]]'
+    world.define("act", ACT.replace("[[types.decisions]]", asked))
+    logged(world, ("alice", "Alice Martin"))
+    c = str(born(world, ALICE))
+    (tmp_path / "questions.toml").write_text(QUESTIONS)
+    [q] = world.cards.deposits.deposit(c, "questions", [tmp_path / "questions.toml"], ALICE)
+    world.cards.write(c, Answer(artifact=q.id, question="theme", option="system"), ALICE)
+    shelf = next(t for g in world.cards.get(c).groups for t in g.types if t.type == "questions")
+    answer = shelf.versions[-1].deposits[0].questions[0].answer
+    assert (answer.actor, answer.actor_name) == ("director:alice", "Alice Martin")
 
 
 def test_the_cards_of_a_ledger_before_it_are_shared(tmp_path):

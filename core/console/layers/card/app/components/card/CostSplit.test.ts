@@ -40,3 +40,9 @@ test("a card that cost nothing says so", async () => {
   assert.match(find("[data-test=card-cost]")!.textContent!, /Aucun run/);
   assert.equal(find("[data-test=card-cost-parts]"), null);
 });
+
+test("a split of one line writes no bound under its axis; one of two writes both (UX 55)", async () => {
+  const { find, findAll } = await mount(CostSplit, { cost: cost({ families: [{ family: "sonnet", cost_usd: 8, estimated: false }] }) });
+  assert.equal(find("[data-test=card-cost-models] .bars__axis"), null);
+  assert.deepEqual(findAll("[data-test=card-cost-phases] .bars__axis span").map((s) => s.textContent), ["Cadrage", "Avant le premier état"]);
+});

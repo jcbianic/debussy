@@ -227,7 +227,7 @@ test("a longer journal (a reply was written) reads the thread again", async () =
 
 test("an answered ask stays in the tail until a run of the thread has begun after the answer", async () => {
   const answered = detail({ journal: [journalLine(14, { kind: "question", label: "Question au Directeur", text: "Une page ou deux ?", at: "2026-11-09T10:05:00Z" }), journalLine(17, { kind: "answer", label: "Réponse du Directeur", actor: "director", actor_name: "Directeur", text: "Une seule.", to: 14, at: "2026-11-09T10:09:00Z" })], handler });
-  const run = (start: string) => ({ ...IDLE, runs: [{ id: 1, started_at: start, ended_at: start, result: "ok", cost_usd: 0.1, input_tokens: 1, output_tokens: 1 }] });
+  const run = (start: string) => ({ ...IDLE, runs: [{ id: 1, started_at: start, ended_at: start, result: "ok", cost_usd: 0.1, models: [], input_tokens: 1, output_tokens: 1 }] });
   session = run("2026-11-09T10:07:00Z");
   assert.ok((await mount(TalkAsks, props({ detail: answered }))).find("[data-test=thread] [data-test=card-ask-14]"));
   session = run("2026-11-09T10:12:00Z");
@@ -266,7 +266,7 @@ test("453:C7 with no delegation shown, the thread is as it was: nothing of the b
 });
 
 const mark = (more = {}) => ({ kind: "deposit", where: "during", run: 1, message: 0, type: "framing", label: "Cadrage", form: "file", version: 1, latest: 1, state: "current", at: "2026-11-09T10:05:00Z", actor: "id-1", actor_name: "card-42", files: [{ id: 41, name: "cadrage.md", pruned: false }], ...more });
-const RUN = { id: "r1", n: 1, status: "done", started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:10:00Z", result: "Fait.", cost_usd: 0.1 };
+const RUN = { id: "r1", n: 1, status: "done", started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:10:00Z", result: "Fait.", cost_usd: 0.1, models: [] };
 const MARKS = [mark(), mark({ where: "reply", run: 1, type: "plan", label: "Plan", files: [{ id: 50, name: "plan.md", pruned: false }] }), mark({ where: "lead", run: 0, type: "note", label: "Note", files: [{ id: 30, name: "note.md", pruned: false }] })];
 
 test("555:C1 each mark of the card is drawn at its anchor of the thread: the lead at its head, a deposit of a run before its answer, one made after it under it", async () => {
@@ -307,4 +307,11 @@ test("631:C13 a handler's thread that cannot be read keeps the asks and the fiel
   assert.ok(start.querySelector("[data-test=thread-failed]"));
   assert.ok(start.querySelector("[data-test=card-ask-14]"));
   assert.doesNotMatch(start.textContent!, /Pas de handler|La conversation se lit/);
+});
+
+test("on another Director's card, the asks of the thread say whose answer they wait for (UX 98)", async () => {
+  const theirs = detail({ waiting: [WAITING], for_reader: false });
+  theirs.card = { ...theirs.card, director_name: "Théo Marchand" };
+  const { find } = await mount(TalkAsks, props({ detail: theirs }));
+  assert.match(find("[data-test=card-ask-state]")!.textContent!, /Attend la réponse de Théo Marchand/);
 });

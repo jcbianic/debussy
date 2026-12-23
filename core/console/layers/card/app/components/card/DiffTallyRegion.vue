@@ -9,6 +9,6 @@ const { files, warned, seenCount, all } = useCardDiffTally(() => props.card);
   <span v-if="warned" class="card-line__warn num" role="img" :aria-label="t('card.course.diffWarn', { n: warned }, warned)" :title="t('card.course.diffWarn', { n: warned }, warned)" data-test="card-course-diff-warn"><UIcon name="i-lucide-triangle-alert" />{{ warned }}</span>
   <span
     v-if="files != null" class="card-line__meta num" :data-done="all || undefined" :title="seenCount ? t('card.course.diffProgress', { seen: seenCount, n: files }, seenCount) : undefined" data-test="card-diff-tally"
-  >{{ seenCount ? `${seenCount}/${files}` : files }}</span>
+  >{{ warned && !files ? "—" : seenCount ? `${seenCount}/${files}` : files }}</span>
   <span v-if="all" class="card-line__seen" role="img" :aria-label="t('card.course.diffSeenAll')" data-test="card-diff-seen-all"><UIcon name="i-lucide-check" aria-hidden="true" /><span>{{ t("card.course.diffSeen") }}</span></span>
 </template>

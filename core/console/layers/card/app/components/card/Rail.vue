@@ -4,7 +4,7 @@
 import type { CardCost, CardDetail, CardLinkState, CardWrite } from "../../utils/cards";
 import type { CardTimelineView } from "../../utils/cardTimeline";
 import type { AskBody } from "../../../../../app/utils/ask";
-const { shortTime } = useFormat();
+const { shortTime, shortDay } = useFormat();
 const { t } = useI18n();
 const tongue = useTongue();
 
@@ -13,13 +13,13 @@ const props = withDefaults(
     detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string; asking?: boolean; askFailure?: string;
     clock?: () => number; links?: Readonly<Record<number, CardLinkState>>; cost?: CardCost | null; timeline?: CardTimelineView | null;
     pending?: number;
-    unread?: boolean; evolve?: boolean; talking?: boolean; talkFailure?: string; talked?: string; relieving?: boolean; relieveFailure?: string;
+    unread?: boolean; evolve?: boolean; talking?: boolean; talkFailure?: string; talked?: string;
   }>(),
-  { pending: 0, unread: false, evolve: false, writing: false, wrote: "", asking: false, askFailure: "", clock: () => 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
+  { pending: 0, unread: false, evolve: false, writing: false, wrote: "", asking: false, askFailure: "", clock: () => 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "" },
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const metricsOpen = defineModel<boolean>("metrics", { default: false });
-const emit = defineEmits<{ evolve: []; type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }]; relieve: [reason: string] }>();
+const emit = defineEmits<{ evolve: []; type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }] }>();
 const lineFiles = computed({ get: () => line.value.files ?? [], set: (files: File[]) => { line.value = { ...line.value, files }; } });
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
 function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
@@ -33,7 +33,12 @@ const card = computed(() => props.detail.card);
 const feedbackCount = computed(() => props.pending);
 const feedbackOpen = ref(true);
 watch(feedbackCount, (n, was) => { if (n > was) feedbackOpen.value = true; });
-const agentsFlag = computed(() => (props.detail.handler?.awaits ? { kind: "awaits" as const, label: t("card.rail.awaitsOne") } : props.unread ? { kind: "new" as const, label: t("card.rail.newMessage") } : undefined));
+/** A card that is over asks for nothing more: its fold says how it ended and when, nothing in the rail calls the Director (UX 46). */
+const over = computed(() => cardOver(props.detail));
+const awaits = computed(() => !over.value && !!props.detail.handler?.awaits);
+const where = computed(() => (props.detail.outcome && props.detail.activity.since ? t("card.rail.ended", { state: card.value.state_label || card.value.state, at: shortDay(props.detail.activity.since) }) : t("card.rail.summary")));
+const restart = computed(() => cardRestart(props.detail));
+const agentsFlag = computed(() => (awaits.value ? { kind: "awaits" as const, label: t("card.rail.awaitsOne") } : props.unread ? { kind: "new" as const, label: t("card.rail.newMessage") } : undefined));
 const summaryFlag = computed(() => (tileTheirs(props.detail) ? { kind: "other" as const, label: t("card.rail.awaitsOther", { name: card.value.director_name }) } : cardRailAction(props.detail, props.links, tongue.value)?.decide ? { kind: "awaits" as const, label: t("card.rail.awaitsYou") } : undefined));
 const signal = computed(() => cardFigureSignal(props.detail.signal, tongue.value));
 watch(() => props.detail.signal.outside, (out) => { if (out) metricsOpen.value = true; }, { immediate: true });   // a figure out of range opens the fold; folded again by hand, it stays so until another comes
@@ -49,7 +54,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
 </script>
 
 <template>
-  <BaseFold name="card-rail-summary" :title="t('card.rail.summary')" icon="i-lucide-gauge" :flag="summaryFlag"><CardRailSummary :detail="detail" :links="links" :clock="clock" @open="(tab) => emit('open', tab)" @decide="emit('decide')" /></BaseFold>
+  <BaseFold name="card-rail-summary" :title="where" icon="i-lucide-gauge" :flag="summaryFlag"><CardRailSummary :detail="detail" :links="links" :clock="clock" @open="(tab) => emit('open', tab)" @decide="emit('decide')" /><CardHandlerRegion v-if="restart" :card="String(card.id)" :shape="restart" /></BaseFold>
   <slot name="dependencies" />
   <BaseFold v-if="detail.split" name="card-rail-split" :title="t('card.split.title')" icon="i-lucide-split" :count="detail.split.total"><CardRailSplit :split="detail.split" :card="card.id" /></BaseFold>
   <BaseFold v-if="card.brief || card.brief_files.length" name="card-rail-brief" :title="t('card.dash.description')" icon="i-lucide-align-left">
@@ -64,9 +69,9 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
     <slot name="feedback" />
   </BaseFold>
   <BaseFold v-if="card.board" name="card-rail-agents" :title="t('card.rail.agents')" icon="i-lucide-message-circle" :count="detail.agents.length" :flag="agentsFlag">
-    <CardRailAgents :agents="detail.agents" :handler="detail.activity.handler_agent" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" @open="(tab) => emit('open', tab)" />
+    <CardRailAgents :agents="detail.agents" :handler="detail.activity.handler_agent" :awaits="awaits" :other="detail.for_reader ? '' : card.director_name" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" @open="(tab) => emit('open', tab)" />
     <UButton v-if="evolve" size="sm" color="neutral" variant="outline" icon="i-lucide-sprout" :label="t('card.rail.evolve')" data-test="rail-evolve" @click="emit('evolve')" />
-    <CardRelieve v-if="detail.handler && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
+    <CardHandlerRegion v-if="detail.handler && !card.archived_at && !restart" :card="String(card.id)" :shape="over ? 'reopen' : 'plain'" />
   </BaseFold>
   <CardRailTuning v-if="card.board" :detail="detail" />
   <BaseFold v-if="detail.gates.length" name="card-rail-gates" :open="detail.gates.some((g) => g.holds.some((h) => h.who === 'director'))" :title="t('card.rail.gates')" icon="i-lucide-door-open" :count="detail.gates.filter((g) => !g.open).length"><CardRailGates :gates="detail.gates" /></BaseFold>

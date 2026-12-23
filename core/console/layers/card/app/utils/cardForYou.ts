@@ -7,7 +7,7 @@ export type CardForYouEntry = { key: string; kind: "answer" | "decision" | "conv
 
 export type CardNews = { talk: boolean; pieces: readonly string[] };
 
-export type CardWaitsOn = Pick<CardDetail, "awaited" | "waiting" | "handler" | "course" | "groups">;
+export type CardWaitsOn = Pick<CardDetail, "awaited" | "waiting" | "handler" | "course" | "groups"> & Partial<Pick<CardDetail, "outcome" | "for_reader" | "card">>;
 
 type Wait = Pick<CardForYouEntry, "key" | "kind" | "tab"> & { say: (t: Tongue["t"]) => [label: string, sub: string] };
 
@@ -31,7 +31,8 @@ function waits(d: CardWaitsOn, news: CardNews): Wait[] {
   }
   for (const w of d.waiting) now.push({ key: `conversation:${w.id}`, kind: "conversation", tab: CARD_TALK_TAB, say: () => [w.actor_name, w.label] });
   const handler = d.handler;
-  if (news.talk && handler) now.push({ key: "handler", kind: "handler", tab: CARD_TALK_TAB, say: (t) => [t("card.forYou.talkWith"), handler.awaits ? t("card.forYou.talkAwaits") : t("card.forYou.handlerSaid")] });
+  const other = d.for_reader === false ? d.card?.director_name : "";   // the Director it waits for, when they are not its reader (UX 98)
+  if (news.talk && handler) now.push({ key: "handler", kind: "handler", tab: CARD_TALK_TAB, say: (t) => [t("card.forYou.talkWith"), handler.awaits && !d.outcome ? (other ? t("card.forYou.talkAwaitsOther", { name: other }) : t("card.forYou.talkAwaits")) : t("card.forYou.handlerSaid")] });
   const listed = new Set(now.map((i) => i.tab));
   for (const r of cardCourseRows(d)) {
     if (r.kind !== "piece" || !news.pieces.includes(r.tab) || listed.has(r.tab) || !r.version) continue;

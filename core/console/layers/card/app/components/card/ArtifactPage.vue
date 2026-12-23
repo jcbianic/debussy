@@ -14,7 +14,7 @@ const props = defineProps<{
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
   read?: CardSource | null; review?: CardReview; who?: Voice;
 }>();
-const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; }>();
+const emit = defineEmits<{ latest: []; show: [n: number]; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; prototype: [act: "send" | "drop"]; }>();
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });
@@ -25,6 +25,7 @@ const keyboard = useKeyboard();   // read in setup: a computed read on the serve
 const zoneKbds = computed(() => commandKbds(keyboard.bound.value, "card.viewer.zone"));
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 const upto = computed(() => ({ ...props.shelf, versions: props.shelf.versions.filter((v) => v.n <= (props.version?.n ?? 0)) }));
+const last = computed(() => props.shelf.versions.at(-1)?.n);
 const whole = computed(() => CARD_WHOLE_FORMS.includes(props.shelf.form));
 
 const views = computed(() => cardArtifactViews(props.shelf.form, props.deposit, props.read));
@@ -49,20 +50,33 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
 
 <template>
   <div class="card-artifact" data-test="artifact-page">
-    <BaseEmpty v-if="!version" data-test="artifact-missing">{{ t("card.artifactPage.missing") }}</BaseEmpty>
-    <BaseNotice v-else-if="shelf.form === 'link'" icon="i-lucide-link" data-test="artifact-nolink">{{ t("card.artifactPage.noLink") }}</BaseNotice>
+    <BaseEmpty v-if="!version" data-test="artifact-missing">
+      {{ t("card.artifactPage.missing") }}
+      <UButton v-if="last" size="sm" color="neutral" variant="outline" icon="i-lucide-history" :label="t('card.artifactPage.lastVersion', { n: last })" data-test="artifact-latest" @click="emit('latest')" />
+    </BaseEmpty>
+    <section v-else-if="shelf.form === 'link'" class="card-artifact__links" data-test="artifact-link">
+      <template v-for="d in version.deposits" :key="d.id">
+        <h2 class="card-artifact__link">{{ d.name === d.url ? shelf.label : d.name }}</h2>
+        <p class="card-artifact__url">{{ d.url }}</p>
+        <UButton :to="d.url" target="_blank" rel="noopener noreferrer" size="sm" icon="i-lucide-external-link" :label="t('card.artifactPage.openLink', { label: shelf.label })" data-test="artifact-link-open" />
+      </template>
+      <UButton :to="cardTabPath({ id: card }, shelf.type)" size="sm" color="neutral" variant="outline" icon="i-lucide-panel-top" :label="t('card.artifactPage.openTab')" data-test="artifact-link-tab" />
+    </section>
     <template v-else>
       <CardArtifactRecipe v-if="deposit?.recipe" :recipe-label="deposit.recipe_label" :job="deposit.job" :commit="deposit.commit" />
       <div class="card-artifact__tools" data-test="artifact-tools">
         <div v-if="several" class="card-artifact__files" data-test="artifact-files">
           <BaseSegmented :model-value="String(deposit?.id)" :options="files" :label="t('card.artifactPage.files')" @update:model-value="emit('file', Number($event))" />
         </div>
-        <div class="card-artifact__aside">
+        <CardVersionRow v-if="shelf.versions.length > 1" :shelf="shelf" :shown="version.n" class="card-artifact__versions" @show="(n) => emit('show', n)">
+          <template #aside><CardVersionTools v-model="view" :shelf="shelf" :version="version" :card="card" :deposit="deposit" :views="views" :revision="read?.revision" @latest="emit('latest')" /></template>
+        </CardVersionRow>
+        <div v-else class="card-artifact__aside">
           <CardVersionTools v-model="view" :shelf="shelf" :version="version" :card="card" :deposit="deposit" :views="views" :revision="read?.revision" @latest="emit('latest')" />
         </div>
       </div>
       <BaseClamp v-if="version.decision?.note"><blockquote class="card-line__note">{{ version.decision.note }}</blockquote></BaseClamp>
-      <CardQuestionnaire v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" v-model:contexts="contexts" :shelf="upto" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
+      <CardQuestionnaireRegion v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" v-model:contexts="contexts" :card="String(card)" :shelf="upto" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
       <CardDag
         v-else-if="shelf.form === 'dag' && dag" v-model:box="box" v-model:last="dagLast" v-model:drafts="boxDrafts" v-model:contexts="contexts" :fresh="dagFresh" :nodes="dag.nodes" :tally="dag.tally" :deposit="dag" :type="shelf.type" :version="{ n: version.n, at: dag.at }" :label="shelf.label"
         :busy="answering ?? false" :failure="answerFailure ?? ''" shortcut
@@ -73,7 +87,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
       <slot v-else-if="shelf.form === 'server'" name="server" :quote="quoteServer" />
       <template v-else-if="shelf.form === 'prototype' && deposit">
         <BaseNotice icon="i-lucide-refresh-cw" data-test="artifact-reload">{{ t("card.artifactPage.reload") }}</BaseNotice>
-        <CardPrototypeProposal v-if="proposal" :text="proposal" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
+        <CardPrototypeProposal v-if="proposal" :text="proposal" :busy="prototyping ?? false" @send="emit('prototype', 'send')" @ignore="emit('prototype', 'drop')" />
         <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="artifact-prototype-failure">{{ prototypeFailure }}</BaseNotice>
         <CardPrototypeStage
           v-model:zoning="zoning" :zone-kbds="zoneKbds" :card="card" :type="shelf.type" :version="version.n" :deposit="deposit" :pending="review?.items ?? []"

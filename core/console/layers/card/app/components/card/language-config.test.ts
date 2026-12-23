@@ -102,14 +102,14 @@ test("the review's queue and its files count the comments in English, at 0, 1 an
   const comment = (text: string) => ({ path: "core/tri.py", line: 4, side: "new" as const, text });
   await inLanguage("en", async () => {
     const none = await mount(ChangeQueue, { queue: [] });
-    assert.equal(text(none.find, "[data-test=card-queue-title]"), "Pending (0)");
-    assert.match(text(none.find, ".card-review-queue__none"), /No comment queued\. Nothing is sent until you click “Send the batch”\./);
+    assert.equal(text(none.find, "[data-test=card-queue-title]"), "Review (0)");
+    assert.match(text(none.find, ".card-review-queue__none"), /No comment in the review\. Nothing is sent until you click “Send the review”\./);
     const two = await mount(ChangeQueue, { queue: [comment("a"), comment("b")], sending: true });
     assert.equal(text(two.find, "[data-test=card-queue-send]"), "Sending…");
     const pending = (n: number) => mount(ChangeFiles, {
       groups: cardDiffContents(CHANGES, [SOURCE], { by: "module", filter: "", toggled: new Set(), seen: () => false, queue: Array.from({ length: n }, () => comment("q")) }).sections[0]!.groups, by: "module", selected: CHANGES[0],
     });
-    assert.equal((await pending(1)).find("[data-test=card-change-pending]")!.getAttribute("title"), "1 comment queued");
-    assert.equal((await pending(2)).find("[data-test=card-change-pending]")!.getAttribute("title"), "2 comments queued");
+    assert.equal((await pending(1)).find("[data-test=card-change-pending]")!.getAttribute("title"), "1 comment in the review");
+    assert.equal((await pending(2)).find("[data-test=card-change-pending]")!.getAttribute("title"), "2 comments in the review");
   });
 });

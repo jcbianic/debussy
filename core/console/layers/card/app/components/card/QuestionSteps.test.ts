@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { BRANCHING, QUESTIONS, QUESTIONS_DONE, QUESTIONS_WIDE } from "../../../test/fixtures.ts";
 import QuestionSteps from "./QuestionSteps.vue";
 
@@ -142,16 +143,37 @@ test("an empty « Autre » is to complete: said by the field, the state, the col
   await click(find("[data-test=card-prev]"));
   await type(find("[data-test=card-answer-free-mobile]"), "Un mot");
   assert.match(find("[data-test=card-other-hint-mobile]")!.textContent!, /Réponse libre/);
-  assert.equal(find("[data-test=card-state-mobile]")!.getAttribute("data-state"), "done");
+  assert.equal(find("[data-test=card-state-mobile]")!.getAttribute("data-state"), "draft");
 });
 
-test("each question carries its state: answered, to complete, or without answer", async () => {
+test("each question carries its state: a choice not sent is a draft, never « Répondue » (UX 31)", async () => {
   const { find } = await mount(QuestionSteps, { ...base, questions: open() });
   const state = () => find("[data-test=card-state-mobile]")!;
   assert.equal(state().getAttribute("data-state"), "none");
   assert.equal(state().textContent, "Sans réponse");
   await click(find("[data-test=card-answer-mobile-keep]"));
-  assert.equal(state().textContent, "Répondue");
+  assert.equal(state().textContent, "Brouillon · pas encore envoyé");
+  assert.equal(state().getAttribute("data-state"), "draft");
+});
+
+test("« Répondue » and the full tick are for an answer the card carries; the head counts drafts and questions without answer (UX 31)", async () => {
+  const [mobile, tri] = questionsOf(QUESTIONS);
+  const third = { ...tri!, id: "vue", text: "Quelle vue ?" };
+  const { find, findAll } = await mount(QuestionSteps, { ...base, column: true, questions: [mobile!, tri!, third] });
+  const button = (i: number) => findAll("[data-test=card-steps-col] button")[i]!;
+  assert.equal(find("[data-test=card-state-mobile]")!.textContent, "Répondue");
+  assert.ok(button(0).hasAttribute("data-done"));
+  assert.equal(find("[data-test=card-steps-tally]"), null, "nothing drafted, nothing to say");
+  await click(find("[data-test=card-next]"));
+  await click(find("[data-test=card-answer-tri-a]"));
+  assert.equal(button(1).hasAttribute("data-done"), false);
+  assert.ok(button(1).hasAttribute("data-draft"));
+  assert.equal(find("[data-test=card-steps-tally]")!.textContent, "1 brouillon · 1 sans réponse");
+  await click(button(0));
+  await click(find("[data-test=card-answer-mobile-keep]"));
+  assert.equal(find("[data-test=card-state-mobile]")!.textContent, "Brouillon · pas encore envoyé", "changing a sent answer is a draft too");
+  assert.equal(find("[data-test=card-steps-tally]")!.textContent, "2 brouillons · 1 sans réponse");
+  await inLanguage("en", async () => { await tick(); assert.equal(find("[data-test=card-steps-tally]")!.textContent, "2 drafts · 1 unanswered"); });
 });
 
 test("send carries every answer and the trimmed closing word, with no artifact", async () => {
@@ -270,7 +292,7 @@ test("`column`: the questions are listed beside the card, numbered, ticked once 
   await click(find("[data-test=card-answer-mobile-keep]"));
   await click(find("[data-test=card-next]"));
   assert.equal(buttons()[1]!.getAttribute("aria-current"), "step");
-  assert.ok(buttons()[0]!.hasAttribute("data-done"));
+  assert.ok(buttons()[0]!.hasAttribute("data-draft"));
   assert.match(buttons()[0]!.textContent!, /✓\s*Garder la colonne \?\s*La garder/);
   await click(buttons()[0]!);
   assert.equal(progress(find), "Question 1 / 2");
@@ -333,4 +355,10 @@ test("`inline`: a choice still moves on at once, the bubble has no « Suivant »
   const { find } = await mount(QuestionSteps, { ...base, inline: true, questions: open });
   await click(find("[data-test=card-answer-mobile-keep]"));
   assert.equal(progress(find), "Question 2 / 2");
+});
+
+test("the answers given are changed by a gesture said in the reader's own words, or another's, or by none once they prepared a verdict (UX 42)", async () => {
+  const edit = async (editable: "mine" | "theirs" | "none") => (await mount(QuestionSteps, { ...base, questions: questionsOf(QUESTIONS_DONE), editable })).find("[data-test=card-edit]")?.textContent?.trim();
+  assert.deepEqual([await edit("mine"), await edit("theirs"), await edit("none")], ["Modifier mes réponses", "Modifier les réponses", undefined]);
+  await inLanguage("en", async () => { assert.equal(await edit("theirs"), "Edit the answers"); });
 });

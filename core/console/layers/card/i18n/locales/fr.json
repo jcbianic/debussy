@@ -31,7 +31,8 @@
       "dagAfter": "DAG : la boîte après, dans le même niveau",
       "viewerFull": "Plein écran",
       "splitParent": "Carte mère",
-      "viewerZone": "Mode Zone"
+      "viewerZone": "Mode Zone",
+      "artifacts": "Aller à l'artefact…"
     },
     "artifact": "Artefact",
     "cancel": "Annuler",
@@ -45,7 +46,8 @@
       "previousTitle": "Précédente : n° {n} · {title}",
       "nextTitle": "Suivante : n° {n} · {title}",
       "first": "Première carte de la colonne {label}",
-      "last": "Dernière carte de la colonne {label}"
+      "last": "Dernière carte de la colonne {label}",
+      "place": "Carte {at} sur {of}"
     },
     "awaiting": "À vous : {n} · suivante →",
     "demand": {
@@ -68,8 +70,9 @@
     },
     "split": {
       "title": "Découpage",
-      "count": "{done} sur {total} finies",
-      "waiting": "{n} attend le Directeur | {n} attendent le Directeur"
+      "count": "{done}/{total} finies",
+      "waiting": "{n} attend un Directeur | {n} attendent un Directeur",
+      "follows": "Suit ses sous-cartes"
     },
     "outcome": {
       "success": "finie, réussie",
@@ -153,7 +156,10 @@
       "fold": "replier",
       "olderSessions": "+ {n} plus anciennes",
       "awaitsOther": "attend {name}",
-      "look": "Ouvrir"
+      "look": "Ouvrir",
+      "ended": "{state} le {at}",
+      "stalled": "Son dernier run a fini sans déposer {labels}",
+      "quoted": "« {label} »"
     },
     "gates": { "open": "ouverte", "who": { "handler": "tenue par le handler", "children": "tenue par les sous-cartes", "blockers": "tenue par d'autres cartes", "director": "tenue par le Directeur" } },
     "agents": {
@@ -165,7 +171,8 @@
       "placeholder": "Parler à {name} de cette carte…",
       "message": "Message à {name}",
       "start": "Démarrer",
-      "open": "Ouvrir la conversation →"
+      "open": "Ouvrir la conversation →",
+      "awaitsYou": "vous attend"
     },
     "cost": {
       "none": "Aucun run n'a encore coûté.",
@@ -189,7 +196,8 @@
         "delegation": "Délégations",
         "direct": "À la main",
         "subCards": "Sous-cartes"
-      }
+      },
+      "reading": "Lecture du coût…"
     },
     "time": {
       "work": "Travail",
@@ -265,7 +273,8 @@
       "hint": "Un nouveau handler, de l'agent tel qu'il est maintenant",
       "why": "Pourquoi ?",
       "reason": "Raison de la relève",
-      "confirm": "Confirmer la relève"
+      "confirm": "Confirmer la relève",
+      "reopen": "Rouvrir…"
     },
     "state": {
       "meta": "{n} cartes, dans l'ordre de l'état.",
@@ -288,9 +297,9 @@
       "archived": "archivée",
       "director": "Directeur : {name}",
       "shared": "partagée",
-      "since": "dans {state} depuis {time}",
       "notFound": "Carte introuvable : {id}",
-      "sinceNoState": "sans état depuis {time}"
+      "crumb": "Carte n° {n}",
+      "subCard": "Sous-carte de n° {id}"
     },
     "timeline": {
       "title": "Où est passé le temps",
@@ -449,8 +458,10 @@
       "reply": "Répondre",
       "placeholder": "Votre réponse",
       "refer": "Une question vous attend | {n} questions vous attendent",
+      "referOther": "Une question attend {name} | {n} questions attendent {name}",
       "open": "Répondre",
-      "badge": "Question en attente"
+      "badge": "Question en attente",
+      "waitsOther": "Attend la réponse de {name} depuis {time}"
     },
     "course": {
       "ask": "Demander « {label} »",
@@ -458,7 +469,18 @@
       "tray": "Demander un artefact de plus : {stage}",
       "trayLead": "un artefact de plus",
       "dismiss": "Fermer",
-      "tag": { "expected": "attendue", "optional": "facultative", "deposited": "déposée", "asked": "demandée", "required": "exigée", "missing": "manquante", "answers": "déposée avant vos réponses", "feedback": "déposée avant vos retours" },
+      "tag": {
+        "expected": "attendue",
+        "optional": "facultative",
+        "deposited": "déposée",
+        "asked": "demandée",
+        "required": "exigée",
+        "missing": "manquante",
+        "answers": "déposée avant vos réponses",
+        "feedback": "déposée avant vos retours",
+        "decided": "tranchée",
+        "decidedAt": "tranchée le {at}"
+      },
       "current": "en cours",
       "visited": "passée",
       "never": "jamais atteinte",
@@ -468,7 +490,8 @@
       "diffWarn": "{n} dépôt sans base | {n} dépôts sans base",
       "diffSeen": "Tout vu",
       "diffSeenAll": "tous les fichiers vus",
-      "diffProgress": "{seen} fichier vu sur {n} | {seen} fichiers vus sur {n}"
+      "diffProgress": "{seen} fichier vu sur {n} | {seen} fichiers vus sur {n}",
+      "fold": "Parcours"
     },
     "frieze": {
       "awaitsDecision": "attend votre décision",
@@ -476,7 +499,37 @@
       "upcoming": "à venir"
     },
     "tally": { "label": "Contrat", "verified": "{n} vérifié | {n} vérifiés", "to_see": "{n} à voir | {n} à voir", "contested": "{n} contesté | {n} contestés", "unproven": "{n} sans preuve | {n} sans preuve", "unmeasured": "{n} non mesuré | {n} non mesurés", "promised": "{n} promis | {n} promis", "off": "{n} hors contrat | {n} hors contrat" },
-    "contract": { "review": "Revue", "contested": "contesté", "offContract": "Constats hors contrat · {n}", "criterion": "Critère", "test": "Test", "capture": "Capture", "structure": "Structure", "promised": "promis", "notPromised": "non promise", "ticket": "Ticket", "promise": "{tickets} · promesse : {bricks}, {edges}, {interfaces}", "tickets": "{n} ticket | {n} tickets", "bricks": "{n} brique | {n} briques", "edges": "{n} arête | {n} arêtes", "interfaces": "{n} interface | {n} interfaces", "verified": "vérifié", "toSee": "à voir", "unproven": "sans preuve", "unmeasured": "non mesuré", "unmeasuredWhy": "non mesuré : {why}", "whyConsole": "la console", "whyTool": "l'outil", "whyFast": "suite rapide", "at": "au commit {commit}", "found": "constaté", "missing": "manque", "outside": "Hors contrat", "files": "{n} fichier | {n} fichiers" },
+    "contract": {
+      "review": "Revue",
+      "contested": "contesté",
+      "offContract": "Constats hors contrat · {n}",
+      "criterion": "Critère",
+      "test": "Test",
+      "capture": "Capture",
+      "structure": "Structure",
+      "promised": "promis",
+      "notPromised": "non promise",
+      "ticket": "Ticket",
+      "promise": "{tickets} · promesse : {bricks}, {edges}, {interfaces}",
+      "tickets": "{n} ticket | {n} tickets",
+      "bricks": "{n} brique | {n} briques",
+      "edges": "{n} arête | {n} arêtes",
+      "interfaces": "{n} interface | {n} interfaces",
+      "verified": "vérifié",
+      "toSee": "à voir",
+      "unproven": "sans preuve",
+      "unmeasured": "non mesuré",
+      "unmeasuredWhy": "non mesuré : {why}",
+      "whyConsole": "la console",
+      "whyTool": "l'outil",
+      "whyFast": "suite rapide",
+      "at": "au commit {commit}",
+      "found": "constaté",
+      "missing": "manque",
+      "outside": "Hors contrat",
+      "files": "{n} fichier | {n} fichiers",
+      "none": "Le cadrage de cette carte ne déclare pas de critères."
+    },
     "stale": { "code": "STALE", "at": "à {time}", "since": "depuis votre lecture.", "nothingSent": "rien envoyé", "noteKept": "note gardée", "codeHint": "409 en HTTP, 3 en CLI", "close": "Fermer" },
     "decisions": {
       "label": "Ce qu'elle attend",
@@ -502,7 +555,8 @@
         "back": "Renvoie au handler avec la note ; le verdict sera redemandé après un nouveau dépôt.",
         "noteRequired": "Note requise.",
         "noteOptional": "Note facultative."
-      }
+      },
+      "diffUnread": "Le diff n'a pas été lu"
     },
     "changes": {
       "reading": "Lecture du diff…",
@@ -583,7 +637,16 @@
         },
         "head": "Pas encore dans le clone : normal tant que la branche n'est pas poussée.",
         "clone": "Git ne répond pas dans ce clone : il manque, ou ce n'est pas un dépôt.",
-        "noBranch": "Elle n'a pas encore poussé sa branche : normal tant que rien n'est poussé."
+        "noBranch": "Elle n'a pas encore poussé sa branche : normal tant que rien n'est poussé.",
+        "headPulled": "La PR #{n} existe, mais sa branche manque dans ce clone : supprimée après la fusion, ou clone pas à jour."
+      },
+      "codeless": "Cette carte ne touche pas de code.",
+      "totalUnread": "— fichiers",
+      "onPull": "Lire le diff sur la PR #{n}",
+      "blind": {
+        "head": "Le diff ne se lit pas : la tête de la branche manque dans ce clone",
+        "base": "Le diff ne se lit pas : sa base manque dans ce clone",
+        "clone": "Le diff ne se lit pas : le clone du dépôt est illisible"
       }
     },
     "walkthrough": {
@@ -640,7 +703,7 @@
       "comment": "Commenter · glisser : plusieurs lignes",
       "placeholder": "Commentaire sur cette ligne…",
       "old": "Envoyé sur une ancienne version · {lines} : {anchor}",
-      "lost": "En attente · {lines}, absente du diff lu | En file · {lines}, absentes du diff lu",
+      "lost": "En attente · {lines}, absente du diff lu | En attente · {lines}, absentes du diff lu",
       "cut": "Diff tronqué : seules les premières lignes sont montrées.",
       "oneLine": "ligne {line}",
       "manyLines": "lignes {span}",
@@ -672,9 +735,9 @@
       "published": "Publié sur #{number} : {lines} sur leurs lignes, {body} dans le corps"
     },
     "queue": {
-      "label": "Commentaires en attente",
-      "title": "En attente ({n})",
-      "none": "Aucun commentaire en file. Rien n'est envoyé tant que vous ne cliquez pas sur « Envoyer le lot ».",
+      "label": "Revue",
+      "title": "Revue ({n})",
+      "none": "Aucun commentaire dans la revue. Rien n'est envoyé tant que vous ne cliquez pas sur « Envoyer la revue ».",
       "edit": "Modifier le commentaire",
       "save": "Enregistrer",
       "modify": "Modifier",
@@ -683,11 +746,11 @@
       "goto": "Aller à ce commentaire",
       "absent": "Ce fichier n'est plus dans le diff lu",
       "sending": "Envoi…",
-      "send": "Envoyer le lot"
+      "send": "Envoyer la revue"
     },
     "files": {
       "sent": "{n} commentaire envoyé | {n} commentaires envoyés",
-      "pending": "{n} commentaire en file | {n} commentaires en file"
+      "pending": "{n} commentaire dans la revue | {n} commentaires dans la revue"
     },
     "join": {
       "label": "La conversation de {name}",
@@ -751,7 +814,6 @@
     "artifactPage": {
       "version": "version {n}",
       "missing": "Cette version n'existe pas.",
-      "noLink": "Un lien n'a pas de page : il s'ouvre depuis l'onglet de la carte.",
       "files": "Fichiers de la version",
       "pruned": "{name} · fichier retiré par l'élagage",
       "reload": "Le prototype se recharge à chaque retour sur cette page : ce qu'il montrait est perdu, une proposition en attente est gardée.",
@@ -765,7 +827,11 @@
       "back": "Retour",
       "backToCard": "Retour à la carte",
       "outline": "Sommaire",
-      "author": "Auteur"
+      "author": "Auteur",
+      "none": "Cette carte n'a pas d'artefact « {type} ».",
+      "lastVersion": "Voir la dernière version (v{n})",
+      "openLink": "Ouvrir « {label} »",
+      "openTab": "Ouvrir l'onglet de la carte"
     },
     "source": {
       "label": "Source de {name}",
@@ -791,15 +857,17 @@
       "unfoldAll": "Tout déplier",
       "foldAll": "Tout replier",
       "waiting": "{n} en attente | {n} en attente",
-      "tally": "{total} proposition · {open} à trancher | {total} propositions · {open} à trancher"
+      "tally": "{total} proposition · {open} à trancher | {total} propositions · {open} à trancher",
+      "hintTouch": "Touchez une ligne pour la commenter"
     },
     "recap": {
       "kept": "Ce qu'on en garde"
     },
     "expected": {
-      "label": "Réponse attendue",
-      "ask": ": {label} — {open}",
-      "labelOther": "Réponse attendue de {name}"
+      "label": "Réponse attendue :",
+      "ask": "{label} · {open}",
+      "labelOther": "Réponse attendue de {name} :",
+      "title": "Réponse attendue"
     },
     "questions": {
       "open": "{n} question ouverte | {n} questions ouvertes"
@@ -844,7 +912,11 @@
       "previousCompact": "‹ Précédente",
       "next": "Suivant",
       "nextCompact": "Suivante · {n}/{of} ›",
-      "reviewCompact": "Revoir et envoyer ›"
+      "reviewCompact": "Revoir et envoyer ›",
+      "stateDraft": "Brouillon · pas encore envoyé",
+      "drafts": "{n} brouillon | {n} brouillons",
+      "without": "{n} sans réponse | {n} sans réponse",
+      "editTheirs": "Modifier les réponses"
     },
     "versions": {
       "none": "Rien n'est encore déposé.",
@@ -944,7 +1016,11 @@
       "keysEscape": "Échap",
       "keysClose": "fermer",
       "keysDone": "{a} configs sur {n} appréciées",
-      "seenBefore": "avant l'envoi"
+      "seenBefore": "avant l'envoi",
+      "at": "capture {at} sur {of}",
+      "configAt": "config {at} sur {of}",
+      "verdictOk": "v{n} · Validée par {who} le {date}",
+      "verdictBad": "v{n} · Refusée par {who} le {date}"
     },
     "zone": {
       "before": "avant",
@@ -1005,7 +1081,11 @@
       "none": "Rien de déposé à {stage}",
       "stageTabs": "Pièces de l'étape {stage}, puis les outils",
       "unfoldTitle": "Déplier le rail (f)",
-      "awaitsOther": "Attend la réponse de {name}"
+      "awaitsOther": "Attend la réponse de {name}",
+      "at": "Artefact {at} sur {n}",
+      "count": "{n} artefact | {n} artefacts",
+      "before": "Onglets précédents",
+      "after": "Onglets suivants"
     },
     "dash": {
       "description": "Description",
@@ -1270,12 +1350,13 @@
     },
     "awaitingAlone": "À vous : {n}",
     "forYou": {
-      "label": "À vous",
+      "label": "Non lu",
       "none": "rien d'autre",
       "tidy": "Ranger la traitée | Ranger les traitées",
       "decisionOn": "sur {piece} v{n} · votre décision",
       "decisionInJournal": "au journal · votre décision",
       "talkAwaits": "attend votre réponse",
+      "talkAwaitsOther": "attend la réponse de {name}",
       "handlerSaid": "a écrit",
       "tryPrototype": "à essayer",
       "talkWith": "Le handler",
@@ -1285,10 +1366,10 @@
       "opened": "ouverte",
       "answered": "répondu",
       "decided": "tranché",
-      "next": "prochain « À vous »"
+      "next": "prochain « Non lu »"
     },
     "feedback": {
-      "label": "Revue en attente",
+      "label": "Revue",
       "none": "Aucun commentaire en attente. Survolez une ligne d'un texte et cliquez sur +, ou « Commenter l'ensemble » sur une image : chaque commentaire rejoint la revue, qui part d'un seul envoi.",
       "newer": "v{n}, plus la dernière",
       "whole": "Sur l'ensemble",
@@ -1298,7 +1379,7 @@
         "gone": "artefact disparu : non envoyé",
         "lost": "pièces jointes perdues au rechargement"
       },
-      "title": "Revue en attente",
+      "title": "Revue",
       "group": "{label} · v{n}",
       "kind": {
         "comment": "Commentaire",
@@ -1319,7 +1400,7 @@
       "at": "à {at} : "
     },
     "review": {
-      "bar": "Revue en attente",
+      "bar": "Revue",
       "add": "Ajouter à la revue",
       "validate": "Valider",
       "strike": "Proposer de supprimer",

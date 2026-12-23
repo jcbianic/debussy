@@ -210,6 +210,15 @@ def is_free(type: str) -> bool:
     return type.startswith(FREE)
 
 
+def type_label(labels: Mapping[str, str], type: str) -> str:
+    """What a person reads of an artifact's type (ADR 0076): the board's label; a free deposit's own word (`free:road-note`: « Road note »);
+    else the type itself, one its board no longer declares."""
+    if type in labels or not is_free(type):
+        return labels.get(type, type)
+    word = type[len(FREE) :].replace("-", " ").replace("_", " ").strip()
+    return word[:1].upper() + word[1:] or type
+
+
 def free_type(type: str, link: bool) -> ArtifactTypeView | None:
     """The type of a free deposit `free:<word>`, a link when `link`, else a file; none for a type without the prefix (the board's to
     declare). The word follows the rule of a declared type's, or it is refused `ARTIFACT`. Never interactive, no recipe, no plan."""
@@ -217,7 +226,7 @@ def free_type(type: str, link: bool) -> ArtifactTypeView | None:
         return None
     if not WORD.fullmatch(type[len(FREE) :]):
         raise invalid("ARTIFACT", f"{type!r} : après « {FREE} », un mot (minuscules, chiffres, - et _, 40 caractères au plus)")
-    return ArtifactTypeView(id=type, label=type, form=undeclared(link), optional=True)
+    return ArtifactTypeView(id=type, label=type_label({}, type), form=undeclared(link), optional=True)
 
 
 def undeclared_form(held: Iterable[Artifact]) -> str:
@@ -1138,7 +1147,7 @@ def recalled(a: Artifact | None, line: int, lines: Iterable[Entry], held: Mappin
 
 
 def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes) -> ArtifactView:
-    label = words.artifacts.get(a.deposit.type, a.deposit.type)
+    label = type_label(words.artifacts, a.deposit.type)
     return ArtifactView.of(
         a,
         label,
@@ -1264,7 +1273,7 @@ def groups(
             types.append(
                 ArtifactsOfType(
                     type=t,
-                    label=a.label if a else t,
+                    label=a.label if a else type_label({}, t),
                     form=a.form if a else undeclared_form(x for v in held_versions for x in v.artifacts),
                     description=a.description if a else "",
                     cite=a.cite if a else True,
@@ -1524,7 +1533,7 @@ def read(
         )
         if e.kind == "artifact":
             t = e.data["type"]
-            line = line.model_copy(update={"artifact": t, "label": w.artifacts.get(t, t)})
+            line = line.model_copy(update={"artifact": t, "label": type_label(w.artifacts, t)})
         elif e.kind == "decision":
             x = chosen(e)
             line = line.model_copy(update={"decision": x.decision, "option": x.option, "green": x.green, "note": x.note})
@@ -1589,7 +1598,7 @@ def _line(e: Entry, c: CardEntry, w: Words, ranks: Mapping[str, int], names: Map
         line = line.model_copy(update={"files": file_refs(e.data["attached"])})
     if e.kind == "artifact":
         t = e.data["type"]
-        label = w.artifacts.get(t, t)
+        label = type_label(w.artifacts, t)
         line = line.model_copy(update={"label": label, "file": _file(e, label, row)})
     elif e.kind == "decision":
         x = chosen(e)

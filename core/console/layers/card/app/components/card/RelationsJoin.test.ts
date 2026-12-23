@@ -82,7 +82,7 @@ test("it says now only in a replay", async () => {
 test("341:C4 the star's panel unfolds the same call whole, through the same region", async () => {
   const content = Array.from({ length: 60 }, (_, i) => `row ${i}`).join("\n");
   serve();
-  gateway.on("GET /api/sessions/s2", { session: { id: "s2", name: "d1", status: "idle", owner: "director" }, runs: [{ id: "r1", n: 1, status: "done", started_at: "2026-01-01T00:00:00Z", ended_at: "2026-01-01T00:01:00Z", cost_usd: 0, turns: 1 }], messages: [] });
+  gateway.on("GET /api/sessions/s2", { session: { id: "s2", name: "d1", status: "idle", owner: "director" }, runs: [{ id: "r1", n: 1, status: "done", started_at: "2026-01-01T00:00:00Z", ended_at: "2026-01-01T00:01:00Z", cost_usd: 0, models: [], turns: 1 }], messages: [] });
   gateway.on("GET /api/sessions/s2/trace", { runs: [{ n: 1, id: "r1", steps: [
     { say: "", say_size: 0, say_cut: false, tool: { name: "Write", arg: "/w/a.py", output: "ok", ok: true, input_size: content.length + 30, input_cut: true, output_size: 2, output_cut: false } },
   ] }] });

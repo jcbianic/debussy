@@ -19,7 +19,7 @@ from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
 from debussy.kernel.views import View
 from debussy.session import model as d
-from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus, Working
+from debussy.session.model import Effort, Event, Listed, Message, MessageState, Run, RunStatus, SessionEntry, SessionStatus, Working
 from debussy.session.places import PlaceKey, is_key, well_formed
 
 _VARIABLE = re.compile(r"\$\{([A-Z_][A-Z0-9_]*)\}")
@@ -180,6 +180,9 @@ class Tell(BaseModel):
     start: Start | None = None
     owner: str = ""
     role: str = ""
+    ended: int = (
+        0  # it tells the end of this run (its number) of the session that tells it: a brick above's report of what it reads (`ended`)
+    )
     files: list[Attachment] = []  # kept with the message, which then needs no text; `FILES_MAX` at most, none over `FILE_MAX`
 
     @field_validator("owner")
@@ -291,6 +294,23 @@ class AttachmentView(View):
         return cls(name=name, label=name.split("-", 1)[-1], type=d.file_type(name), kind=d.file_kind(name))
 
 
+class ReportView(View):
+    """The end of a run that a message tells, in fields: the session that ran (`label`: its title, else its name), the run's number, how it
+    ended and the end of its result. Who worked is the message's sender."""
+
+    id: str
+    name: str
+    label: str
+    archived: bool
+    n: int
+    status: RunStatus
+    result: str = ""
+
+    @classmethod
+    def of(cls, r: Run, s: SessionEntry) -> ReportView:
+        return cls(id=s.id, name=s.name, label=s.title or s.name, archived=bool(s.archived), n=r.n, status=r.status, result=d.result_end(r))
+
+
 class MessageView(View):
     id: int | None
     at: str
@@ -302,9 +322,10 @@ class MessageView(View):
     files: list[AttachmentView] = []
     preamble: str = ""
     text: str = ""
+    report: ReportView | None = None  # the run whose end it tells its reader; None for any other message
 
     @classmethod
-    def of(cls, m: Message, names: Mapping[str, str]) -> MessageView:
+    def of(cls, m: Message, names: Mapping[str, str], ends: Mapping[tuple[str, int], tuple[Run, SessionEntry]] = {}) -> MessageView:
         return cls(
             preamble=m.body[: m.lead],
             text=m.body[m.lead + len(d.SEPARATOR) :] if m.lead else m.body,
@@ -316,6 +337,7 @@ class MessageView(View):
             state=m.state,
             run=m.run,
             files=[AttachmentView.of(n) for n in m.names],
+            report=ReportView.of(*ends[m.by.ref, m.ended]) if (m.by.ref, m.ended) in ends else None,
         )
 
 

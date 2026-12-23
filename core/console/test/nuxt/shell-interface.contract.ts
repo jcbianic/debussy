@@ -55,6 +55,7 @@ type _useFormat = Expect<Equal<ReturnType<typeof useFormat>, {
   hour: (iso: string | null | undefined) => string;
   shortTime: (iso: string | null | undefined, now?: number) => string;
   dayTime: (at: string | number) => string;
+  shortDay: (iso: string | null | undefined) => string;
   duration: (start: string, end: string | null, now: number) => string;
   lasting: (seconds: number) => string;
   elapsed: (start: string, end: string | null, now: number) => string;

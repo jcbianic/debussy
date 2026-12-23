@@ -15,6 +15,14 @@ test("« Terminer la revue (n) » counts what goes, and its popover says to whom
   assert.deepEqual(emitted.send, [[""]], "a review goes without a summary too");
 });
 
+test("with nothing said yet « Terminer la revue » is neutral; it takes its colour with the first comment (UX 44)", async () => {
+  const { find, set } = await mount(ReviewFinish, { count: 0, to: "" });
+  const tone = () => find("[data-test=review-finish]")!.getAttribute("color");
+  assert.equal(tone(), "neutral");
+  await set({ count: 1 });
+  assert.equal(tone(), "success");
+});
+
 test("one comment is said in the singular; nothing to send, the button is off; a refusal is said in the popover", async () => {
   const one = await mount(ReviewFinish, { count: 1, to: "" });
   assert.equal(one.find(".card-review-pop__lead")!.textContent, "1 commentaire en attente.");

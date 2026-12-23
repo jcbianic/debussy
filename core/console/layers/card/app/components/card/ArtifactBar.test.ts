@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "vue";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { mount } from "../../../../../test/mount.ts";
 import { COURSE, SHELVES } from "../../../test/fixtures.ts";
 import ArtifactBar from "./ArtifactBar.vue";
@@ -24,9 +25,9 @@ test("459 the dot is said in words, on what waits for the Director's answer", as
   assert.equal(find("[data-test=card-tab-framing] [data-test=card-bar-awaits]"), null);
 });
 
-test("459 a click on a tab, and ‹ ›, say the tab asked; ‹ and › are off at the ends; the position reads n / N", async () => {
+test("459 a click on a tab, and ‹ ›, say the tab asked; ‹ and › are off at the ends; the position says what it counts", async () => {
   const { find, emitted, set } = await mount(ArtifactBar, props("demo"));
-  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.replace(/\s+/g, ""), "3/5");
+  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artefact 3 sur 5");
   (find("[data-test=card-bar-next]") as HTMLElement).click();
   (find("[data-test=card-bar-prev]") as HTMLElement).click();
   (find("[data-test=card-tab-pr]") as HTMLElement).click();
@@ -36,7 +37,7 @@ test("459 a click on a tab, and ‹ ›, say the tab asked; ‹ and › are off 
   await set({ tab: "pr" });
   assert.equal((find("[data-test=card-bar-next]") as HTMLButtonElement).disabled, true);
   await set({ tab: "echange" });
-  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.replace(/\s+/g, ""), "–/5");
+  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "5 artefacts");
 });
 
 test("459 the open tab is brought into view in the strip, at the mount and each time the tab changes; the window does not scroll for it (532)", async () => {
@@ -176,7 +177,7 @@ test("526 « Échange » is the first control of the bar, before the tabs, and s
   assert.ok(find("[data-test=card-course-no-session]"), "no handler: it says so");
   assert.equal(bar.querySelector("[role=tablist]")!.contains(talk), false);
   assert.equal(findAll("[role=tab]").some((x) => x.getAttribute("data-test") === "card-bar-talk"), false);
-  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.replace(/\s+/g, ""), "3/5");
+  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artefact 3 sur 5");
 });
 
 test("526 a click on « Échange » says the talk tab", async () => {
@@ -192,3 +193,27 @@ test("a tab that waits for another Director names them, and its dot does not cal
   assert.ok(find("[data-test=card-tab-demo] .card-artifact-bar__dot")!.hasAttribute("data-theirs"));
   assert.equal((await mount(ArtifactBar, props("framing"))).find("[data-test=card-tab-demo] [data-test=card-bar-awaits]")!.textContent, "Attend votre réponse");
 });
+
+test("a strip that hides tabs fades and shows an arrow on the side where some are left to see (UX 49)", async () => {
+  const { find } = await mount(ArtifactBar, props("framing"));
+  const strip = find("[data-test=card-bar-tabs]") as HTMLElement;
+  const arrows = () => ["before", "after"].filter((a) => find(`[data-test=card-bar-${a}]`));
+  assert.deepEqual([strip.dataset.fade, arrows()], [undefined, []], "a strip that holds its tabs has neither");
+  const at = async (left: number) => {
+    for (const [name, value] of Object.entries({ scrollWidth: 645, clientWidth: 469, scrollLeft: left })) Object.defineProperty(strip, name, { value, configurable: true });
+    strip.dispatchEvent(new Event("scroll"));
+    await new Promise((r) => setTimeout(r));
+    return [strip.dataset.fade, arrows()];
+  };
+  assert.deepEqual(await at(0), ["end", ["after"]]);
+  assert.deepEqual(await at(80), ["both", ["before", "after"]]);
+  const asked: ScrollToOptions[] = [];
+  strip.scrollBy = ((o: ScrollToOptions) => { asked.push(o); }) as typeof strip.scrollBy;
+  (find("[data-test=card-bar-after]") as HTMLElement).click();
+  assert.ok(asked[0]!.left! > 0);
+  assert.deepEqual(await at(176), ["start", ["before"]]);
+});
+
+test("the position is said in English too (UX 49)", () => inLanguage("en", async () => {
+  assert.equal((await mount(ArtifactBar, props("demo"))).find("[data-test=card-bar-pos]")!.textContent!.trim(), "Artifact 3 of 5");
+}));

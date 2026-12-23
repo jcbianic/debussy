@@ -31,5 +31,5 @@ export function useCardDiff(card: () => string) {
   watch(read.moved, () => { if (read.stale.value) void read.refresh(); });
   const walk = () => (files.value?.length ? { step: files.value.length > 1 ? reader.step : undefined, seen: seenNext, hunk, note } : undefined);
   useCommands(() => cardDiffActs(walk()));
-  return { pull, files, branch, sources, read: read.refresh, busy: read.busy, failure, selected, select, step, seenNext, hunk, note, reading, act, queue, enqueue: review.enqueue, amend: review.amend, discard: review.discard, send: review.send, sending: review.sending, sendFailure: review.sendFailure };
+  return { pull, codeless: read.codeless, files, branch, sources, read: read.refresh, busy: read.busy, failure, selected, select, step, seenNext, hunk, note, reading, act, queue, enqueue: review.enqueue, amend: review.amend, discard: review.discard, send: review.send, sending: review.sending, sendFailure: review.sendFailure };
 }

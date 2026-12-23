@@ -34,7 +34,7 @@ const shown = (section: "cost" | "time") => (props.rail ? railed.value[section] 
         <p class="rail-cost__total"><b class="num" data-test="rail-cost-total">{{ usd(cost.total_usd) }}</b><small>{{ split.models }}</small></p>
         <CardStackBar v-if="!rail" name="rail-cost" :aria="split.parts.map((p) => `${p.label} ${p.pct} %`).join(', ')" :parts="split.parts.map((p) => ({ part: p.part, label: p.label, value: usd(p.cost_usd), grow: p.pct || 1, title: `${p.label} ${usd(p.cost_usd)}` }))" />
       </div>
-      <p v-else-if="!(rail && shown('cost').length)" class="rail-note" data-test="rail-no-cost">{{ t("card.cost.none") }}</p>
+      <p v-else-if="!(rail && shown('cost').length)" class="rail-note" data-test="rail-no-cost">{{ cost ? t("card.cost.none") : t("card.cost.reading") }}</p>
       <ul v-if="shown('cost').length" class="card-measure__modules"><CardReading v-for="r in shown('cost')" :key="r.key" :reading="r" /></ul>
     </section>
     <section class="card-figures__section" data-section="time" data-test="figures-section">

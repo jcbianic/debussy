@@ -3,9 +3,10 @@
 import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const tongue = useTongue();
-const props = defineProps<{ rows: readonly CardStepRow[]; pos: number }>();
+const props = defineProps<{ rows: readonly CardStepRow[]; pos: number; closed?: boolean }>();
 const emit = defineEmits<{ go: [pos: number] }>();
 const seen = computed(() => props.pos >= props.rows.length);
+const single = computed(() => props.rows.length === 1 && !seen.value);   // one capture has no way to go: its foot is what ends the review, alone
 const here = computed(() => props.rows[props.pos]);
 const groups = computed(() => props.rows.reduce<{ key: string; rows: CardStepRow[] }[]>((all, r) => {
   const last = all[all.length - 1];
@@ -39,9 +40,9 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
 
 <template>
   <nav class="card-progress" :aria-label="t('card.captures.progress')" data-test="card-progress">
-    <span class="card-progress__nav">
+    <span v-if="!single" class="card-progress__nav">
       <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" :aria-label="t('card.captures.previous')" :disabled="pos <= 0" data-test="card-progress-prev" @click="emit('go', pos - 1)" />
-      <span class="card-progress__pos num" data-test="card-progress-pos">{{ seen ? "✓" : pos + 1 }}/{{ rows.length }}</span>
+      <span class="card-progress__pos num" data-test="card-progress-pos">{{ seen ? "✓" : t("card.captures.configAt", { at: pos + 1, of: rows.length }) }}</span>
       <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-right" :aria-label="pos === rows.length - 1 ? t('card.captures.seen') : t('card.captures.nextConfig')" :disabled="seen" data-test="card-progress-next" @click="emit('go', pos + 1)" />
       <UPopover v-model:open="listing" :content="{ side: 'top', align: 'start', sideOffset: 8 }">
         <UButton ref="listButton" size="xs" color="neutral" variant="ghost" icon="i-lucide-list" :aria-label="t('card.captures.keysList')" :aria-expanded="listing" aria-haspopup="dialog" :title="t('card.captures.keysList')" data-test="card-progress-list" />
@@ -50,11 +51,11 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
         </template>
       </UPopover>
     </span>
-    <span class="card-progress__where" data-test="card-progress-where">
+    <span v-if="!single" class="card-progress__where" data-test="card-progress-where">
       <template v-if="seen"><b>{{ t("card.captures.seen") }}</b><small>{{ t("card.captures.seenBefore") }}</small></template>
       <template v-else><b>{{ here?.keyLabel }}</b><small>{{ here?.where }}</small></template>
     </span>
-    <span ref="track" class="card-progress__track" @scroll.passive="fade">
+    <span v-if="!single" ref="track" class="card-progress__track" @scroll.passive="fade">
       <ol class="card-progress__steps">
         <li v-for="g in groups" :key="g.key" class="card-progress__group" :style="{ flexGrow: g.rows.length }">
           <button
@@ -67,7 +68,7 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
         </li>
       </ol>
     </span>
-    <span class="card-progress__tally num" data-test="card-tally">
+    <span v-if="!closed && !single" class="card-progress__tally num" data-test="card-tally">
       <span data-mark="conform" :data-n="tally.conform"><span class="card-progress__word">{{ t("card.captures.tallyOk", { n: tally.conform }, tally.conform) }}</span></span> · <span data-mark="adjust" :data-n="tally.adjust"><span class="card-progress__word">{{ t("card.captures.tallyAdjust", { n: tally.adjust }) }}</span></span> · <span data-mark="none" :data-n="tally.none"><span class="card-progress__word">{{ t("card.captures.tallyNone", { n: tally.none }) }}</span></span><template v-if="tally.pending"> · <span class="card-progress__wait" data-mark="wait" :data-n="tally.pending"><span class="card-progress__word">{{ t("card.captures.tallyWait", { n: tally.pending }) }}</span></span></template>
     </span>
     <span v-if="!seen" class="card-progress__finish"><slot name="finish" /></span>

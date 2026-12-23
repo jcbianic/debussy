@@ -2,19 +2,25 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { CardForYouEntry } from "../../utils/cardForYou.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import ForYou from "./ForYou.vue";
 
 const item = (key: string, kind: CardForYouEntry["kind"], tab: string, more: Partial<CardForYouEntry> = {}): CardForYouEntry => ({ key, kind, tab, label: `L ${key}`, sub: `S ${key}`, done: false, ...more });
 const LIST = [item("decision:v", "decision", "demo"), item("answer:q", "answer", "questions"), item("piece:pr", "piece", "pr")];
 const text = (el: Element) => [...el.children].map((c) => c.textContent!.trim()).filter(Boolean).join(" ");
 
-test("« À vous » lists its entries, numbered, each with what it is and why it waits; the head counts them", async () => {
+test("« Non lu » lists its entries, numbered, each with what it is and why it waits; the head counts them", async () => {
   const { find, findAll } = await mount(ForYou, { items: LIST, active: "demo" });
   assert.deepEqual(findAll("[data-test=card-foryou-item]").map(text), ["1 L decision:v S decision:v", "2 L answer:q S answer:q", "3 L piece:pr S piece:pr"]);
   assert.equal(text(find("[data-test=card-foryou-head]")!), "3", "the head: its title, then the count");
-  assert.match(find("[data-test=card-foryou-head]")!.textContent!, /À vous/);
+  assert.equal(find("[data-test=card-foryou-head]")!.textContent!.replace(/\s+/g, " ").trim(), "Non lu · 3", "« À vous » is for what asks for a gesture (UX 37)");
   assert.equal(find("[data-test=card-foryou-tidy]"), null, "nothing to tidy");
 });
+
+test("in English the head reads « Unread · 3 » (UX 37)", () => inLanguage("en", async () => {
+  const { find } = await mount(ForYou, { items: LIST, active: "demo" });
+  assert.equal(find("[data-test=card-foryou-head]")!.textContent!.replace(/\s+/g, " ").trim(), "Unread · 3");
+}));
 
 test("a click asks for the view of the entry; the one open is marked as the current", async () => {
   const { findAll, emitted } = await mount(ForYou, { items: LIST, active: "questions" });
@@ -48,4 +54,14 @@ test("with no entry, nothing is drawn", async () => {
 test("532 each entry carries `data-tab`, the view it opens", async () => {
   const { findAll } = await mount(ForYou, { items: LIST, active: "demo" });
   assert.deepEqual(findAll("[data-test=card-foryou-item]").map((i) => i.getAttribute("data-tab")), ["demo", "questions", "pr"]);
+});
+
+test("on a card that is over, what was not read is folded under « Non lu · n », with no numbered pill once open (UX 46)", async () => {
+  const { find, findAll, set } = await mount(ForYou, { items: LIST, active: "", over: true });
+  const head = find("[data-test=card-foryou-fold]") as HTMLButtonElement;
+  assert.equal(head.textContent!.trim(), "Non lu · 3");
+  assert.deepEqual([head.getAttribute("aria-expanded"), findAll("[data-test=card-foryou-item]").length], ["false", 0]);
+  head.click(); await set({});
+  assert.equal(findAll("[data-test=card-foryou-item]").length, 3);
+  assert.deepEqual(findAll(".card-foryou__rank").map((r) => r.textContent!.trim()), ["", "", ""]);
 });

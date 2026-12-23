@@ -21,8 +21,9 @@ watch(() => props.busy, (now) => { if (!now && chose.value) { chose.value = fals
 const emit = defineEmits<{ reread: []; merge: [artifact: number] }>();
 const merger = ref<{ ask: () => void } | null>(null);
 const mark = computed(() => CARD_SOURCE_ICON[props.source.source]);
-const noBranch = computed(() => props.source.copied && props.source.missing === "head" && props.source.missing_from === "default");
-const warned = computed(() => props.source.missing === "base" || props.source.missing === "clone");
+const noBranch = computed(() => props.source.copied && props.source.missing === "head" && props.source.missing_from === "default" && !cardDiffPull(props.source));
+const pull = computed(() => cardDiffPull(props.source));
+const warned = computed(() => cardDiffUnread([props.source]).length > 0);
 </script>
 
 <template>
@@ -54,7 +55,7 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
       </code>
       <span v-if="source.runner_name" class="card-repo__copy" data-test="card-repo-runner"><UIcon name="i-lucide-laptop" class="icon-s" />{{ t("card.changes.atRunner", { name: source.runner_name }) }}</span>
       <span v-if="source.fetched_at && !source.stale" class="card-repo__copy" data-test="card-repo-read"><UIcon name="i-lucide-clock" class="icon-s" />{{ t("card.changes.readAgo", { ago: ago(source.fetched_at, now) }) }}</span>
-      <span class="card-repo__n num" data-test="card-repo-counts">{{ source.files }} · <i class="card-add">+{{ source.added }}</i> <i class="card-del">−{{ source.removed }}</i></span>
+      <span v-if="!warned" class="card-repo__n num" data-test="card-repo-counts">{{ source.files }} · <i class="card-add">+{{ source.added }}</i> <i class="card-del">−{{ source.removed }}</i></span>
     </header>
     <CardMergeFailure :merge="source.merge" :now="now" @retry="merger?.ask()" />
     <BaseNotice v-if="source.missing" :tone="warned ? 'warn' : undefined" :icon="warned ? 'i-lucide-triangle-alert' : 'i-lucide-info'" data-test="card-repo-notice">
@@ -67,6 +68,7 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
         <small class="mono">{{ t("card.changes.looked", { where: source.looked.join(", ") }) }}</small>
         <small v-if="noBranch">{{ t("card.changes.fix.noBranch") }}</small>
         <small v-else-if="source.missing === 'clone'">{{ t("card.changes.fix.clone") }}</small>
+        <small v-else-if="source.missing === 'head' && pull" data-test="card-repo-head-pulled">{{ t("card.changes.fix.headPulled", { n: pull.number }) }}</small>
         <small v-else-if="source.missing === 'head'">{{ t("card.changes.fix.head") }}</small>
         <small v-else-if="source.missing_from === 'declared'">{{ t("card.changes.fix.base.declared") }}</small>
         <small v-else-if="source.missing_from === 'pull'">{{ t("card.changes.fix.base.pull") }}</small>

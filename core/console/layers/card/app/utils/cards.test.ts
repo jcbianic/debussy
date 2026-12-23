@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardFindingPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffWarned, cardContextsToggled } from "./cards.ts";
+import { cardMother, cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardFindingPath, cardArtifactHasPage, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardVersionShown, cardVersionState, cardVersionsFresh, cardContextKey, cardContextKeys, cardContextDeposit, cardArtifactIsSvg, cardOpensStages, cardLandings, CARD_METRICS_TAB, cardLinkSource, cardVideoAt, cardDiffUnread, cardContextsToggled } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, DEMO, QUESTIONS, QUESTIONS_WIDE, COURSE } from "../../test/fixtures.ts";
 import type { CardGroup, CardShelf } from "./cards.ts";
@@ -160,6 +160,21 @@ test("a card's trail is its board by its name, itself by its title, and the tab 
   assert.equal(cardCrumbs(card, "", "demo", groups, FR_TONGUE)[0]?.label, "le flux");
   assert.equal(cardCrumbs(card, "x", "demo", groups, FR_TONGUE)[2]?.label, "La démo");
   assert.deepEqual(["journal", "timeline", "echange", "inconnu"].map((t) => cardCrumbs(card, "x", t, [], FR_TONGUE)[2]?.label), ["Journal", "Chronologie", "Échange", "inconnu"]);
+});
+
+test("a sub-card's trail names the card it was cut from, between its board and itself (UX 47)", () => {
+  const card = { id: 21, title: "Simulateur d'échéances", board: "shop" };
+  const split = { parent: 16, title: "Tunnel de commande" };
+  const mother = cardMother({ card, split } as never);
+  assert.deepEqual(mother, { id: 16, title: "Tunnel de commande" });
+  assert.deepEqual(cardCrumbs(card, "Boutique", "echange", [], FR_TONGUE, mother).map((c) => c.label), ["Boutique", "Tunnel de commande", "Simulateur d'échéances", "Échange"]);
+  assert.deepEqual(cardArtifactCrumbs(card, "Boutique", "framing", "Cadrage", 1, FR_TONGUE, mother)[1], { label: "Tunnel de commande", to: "/cards/16" });
+  assert.equal(cardMother({ card: { id: 16 }, split } as never), null, "the mother has none");
+  assert.equal(cardMother({ card, split: null } as never), null);
+});
+
+test("a card with no board is drawn under Observabilité's cards", () => {
+  assert.deepEqual(cardCrumbs({ id: 3, title: "Seule", board: "" }, "", "diff", [], FR_TONGUE).map((c) => c.label), ["Observabilité", "Cartes", "Seule", "Diff"]);
 });
 
 test("a session of a card is drawn under its card, under its board; a board's steward under its board; a free one by its page's crumbs", () => {
@@ -396,9 +411,11 @@ test("a decision that opens the stage the card is already in says where the way 
 const SOURCE = { repository: "app", repository_name: "acme/app", clone: "/c/app", head: "card-7", base: "origin/HEAD", source: "default" as const, copied: false, missing: "" as const, missing_from: "" as const, looked: [], files: 0, added: 0, removed: 0, fetched_at: "", pull: 0, pull_state: "", pull_url: "", chosen: false, pulls: [], stale: false, runner_name: "", artifact: 0, merge: null, publish: null };
 
 test("the diff's warning counts the repositories without a base or a clone, never one without a head", () => {
-  assert.equal(cardDiffWarned([]), 0);
-  assert.equal(cardDiffWarned([SOURCE, { ...SOURCE, missing: "head" }]), 0);
-  assert.equal(cardDiffWarned([{ ...SOURCE, missing: "base" }, { ...SOURCE, missing: "clone" }, { ...SOURCE, missing: "head" }, SOURCE]), 2);
+  const unborn = { ...SOURCE, missing: "head" as const, missing_from: "default" as const };
+  assert.deepEqual(cardDiffUnread([]), []);
+  assert.deepEqual(cardDiffUnread([SOURCE, unborn]), []);
+  assert.equal(cardDiffUnread([{ ...SOURCE, missing: "base" }, { ...SOURCE, missing: "clone" }, unborn, SOURCE]).length, 2);
+  assert.equal(cardDiffUnread([{ ...unborn, pull: 464 }, { ...unborn, missing_from: "declared" }]).length, 2, "a head that was pushed or declared is missing");
 });
 
 test("every extension a lexer of highlight reads is text, so that no language is coloured out of reach", () => {

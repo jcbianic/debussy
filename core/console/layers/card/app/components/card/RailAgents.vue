@@ -3,7 +3,7 @@
 import type { CardAgent } from "../../utils/cardRail";
 
 const { t } = useI18n();
-const props = defineProps<{ agents: readonly CardAgent[]; handler?: string; busy: boolean; failure: string; told: string; card?: number }>();
+const props = defineProps<{ agents: readonly CardAgent[]; handler?: string; awaits?: boolean; other?: string; busy: boolean; failure: string; told: string; card?: number }>();
 const emit = defineEmits<{ talk: [say: { agent: string; text: string; files?: File[] }]; open: [tab: string] }>();
 const SHOWN = 3;
 const chosen = ref("");
@@ -35,6 +35,7 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
         <b>{{ a.name }}</b>
         <BaseRole :title="a.title" :description="a.description" />
         <small>{{ t("card.agents.interventions", { n: a.interventions }) }}</small>
+        <BasePill v-if="awaits && a.id === handler" :tone="other ? undefined : 'warn'" data-test="rail-agent-awaits">{{ other ? t("card.bar.awaitsOther", { name: other }) : t("card.agents.awaitsYou") }}</BasePill>
         <SessionStatus v-if="a.sessions[0]" :status="a.sessions[0].status" />
       </button>
       <button type="button" class="rail-agent-toggle" :aria-expanded="unfolded.has(a.id)" :aria-label="t('card.rail.sessionsOf', { name: a.name })" :data-test="`sessions-toggle-${a.id}`" @click="unfold(a.id)">{{ unfolded.has(a.id) ? "▾" : "▸" }} {{ a.sessions.length }}</button>

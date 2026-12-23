@@ -424,6 +424,7 @@ class Message:
     delivered_at: str | None = None
     by: Caller = DIRECTOR
     files: str = ""
+    ended: int = 0  # the number of the run of its sender (a session) whose end it tells: 0 when it tells none
     lead: int = 0  # the characters of `body` that are instructions put before the text (then a separator): 0 when none
 
     @property

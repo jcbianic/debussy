@@ -9,12 +9,23 @@
 .card-column__btn:focus-visible { outline-offset: -2px; }
 .card-column__btn[aria-disabled="true"] { color: var(--sk-ink3); opacity: .38; cursor: default; }
 
-/* The right of the line tightens before the title gives up (the same container as card-page.css: the header's own width, not the screen's: with the rail open it is about 840 px at 1280). From 900 px « 3 / 7 » stands alone, and the meta gives up its type and its Director, which the rail repeats: the title keeps about what it had before the place was there. */
+/* The right of the line tightens before the title gives up (the same container as card-page.css: the header's own width, not the screen's: with the rail open it is about 840 px at 1280). From 900 px « Carte 3 sur 7 » stands alone, under 700 px its arrows do, and the meta gives up its type and its Director, which the rail repeats: the title keeps about what it had before the place was there. */
 @container (max-width: 900px) {
-  .card-column__label, .card-column__dot, .card-head__type, [data-test="card-director"] { display: none; }
+  .card-column__label, .card-column__dot, .card-head__director { display: none; }
 }
+@container (max-width: 1040px) { .card-head__type { display: none; } }
+@media (min-width: 641px) { @container (max-width: 1040px) { .page-head .card-title { min-width: 10ch; } .page-head .page-title:has(> .card-title) { min-width: calc(10ch + 28px); } } }   /* on a phone the title has no floor: it would push the number under the actions */
 @container (max-width: 700px) {
   .page[data-head="line"] .page-head__actions { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow-x: auto; scrollbar-width: none; }
+  .card-column__place { display: none; }
   .card-column { position: sticky; right: 0; padding-left: 10px; background: var(--sk-docked); box-shadow: -10px 0 10px -6px var(--sk-docked); }
 }
-.card-column--waiting { min-inline-size: 179px; }
+/* On a phone the title keeps enough to be read: the board's icon goes, and the right of the line scrolls in a third of it. */
+@container (max-width: 460px) {
+  .page-head .page-title > .page-head__lead { display: none; }
+  .page[data-head="line"] .page-head__actions { max-width: 34%; }
+}
+.card-column--waiting { min-inline-size: 236px; }
+/* A sub-card keeps the link to its mother (UX 47): the column's label, which the state says too, gives its place. */
+.card-head__mother { white-space: nowrap; }
+@container (min-width: 701px) and (max-width: 1040px) { .page-head:has(.card-head__mother) .card-column__label, .page-head:has(.card-head__mother) .card-column__dot { display: none; } .page-head .page-head__main > .meta:has(.card-head__mother) { flex-shrink: 0; } }

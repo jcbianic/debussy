@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "vue";
 import { mount } from "../../../test/mount.ts";
+import { inLanguage } from "../../../test/i18n.ts";
 import Viewer from "./Viewer.vue";
 
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
@@ -176,4 +177,13 @@ test("the zoom is a model, local when unbound", async () => {
   assert.equal(bound.find("[data-test=viewer-zoom-level]")!.textContent, "300 %");
   await bound.set({ zoom: 200 });
   assert.equal(bound.find("[data-test=viewer]")!.getAttribute("data-zoom"), "200");
+});
+
+test("the full screen's button is named in the reader's language", async () => {
+  await inLanguage("en", async () => {
+    const { find, set } = await mount(Viewer, {});
+    assert.equal(find("[data-test=viewer-full]")?.getAttribute("aria-label"), "Full screen");
+    await set({ full: true });
+    assert.equal(find("[data-test=viewer-full]")?.getAttribute("aria-label"), "Leave full screen (Esc)");
+  });
 });

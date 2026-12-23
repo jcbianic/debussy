@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { CardAgent } from "../../utils/cardRail.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import RailAgents from "./RailAgents.vue";
 
 const sess = (id: string, name: string, archived = false) => ({ id, name, status: "terminée", started_at: "2026-11-19T10:00:00Z", archived });
@@ -21,6 +22,31 @@ test("each agent that intervened is a face with its name, its role and its inter
   assert.match(find("[data-test=rail-agent-steward]")!.textContent!, /1 intervention(?!s)/);
   assert.equal(find("[data-test=rail-agent-steward] .pill")!.textContent, "terminée");
   assert.equal(find("[data-test=rail-talk]"), null);
+});
+
+test("the handler that awaits says so on its own line, and the others do not (UX 36)", async () => {
+  const { find } = await mount(RailAgents, props({ handler: "card-handler", awaits: true }));
+  assert.equal(find("[data-test=rail-agent-card-handler] [data-test=rail-agent-awaits]")!.textContent, "vous attend");
+  assert.equal(!!find("[data-test=rail-agent-steward] [data-test=rail-agent-awaits]"), false);
+  const other = await mount(RailAgents, props({ handler: "card-handler", awaits: true, other: "Camille" }));
+  assert.match(other.find("[data-test=rail-agent-awaits]")!.textContent!, /Camille/);
+  assert.equal(!!(await mount(RailAgents, props({ handler: "card-handler" }))).find("[data-test=rail-agent-awaits]"), false);
+});
+
+test("in English the handler's line reads « waiting for you » (UX 36)", () => inLanguage("en", async () => {
+  const { find } = await mount(RailAgents, props({ handler: "card-handler", awaits: true }));
+  assert.equal(find("[data-test=rail-agent-awaits]")!.textContent, "waiting for you");
+}));
+
+test("a session's status is a word of the catalogue, on the agent's line as on its sessions (UX 36)", async () => {
+  for (const [status, word] of [["done", "terminée"], ["failed", "en échec"], ["running", "en cours"]] as const) {
+    const said = [{ ...agents[0]!, sessions: [{ ...agents[0]!.sessions[0]!, status }] }] as unknown as CardAgent[];
+    const { find, set } = await mount(RailAgents, props({ agents: said }));
+    (find("[data-test=sessions-toggle-card-handler]") as HTMLButtonElement).click();
+    await set({});
+    assert.equal(find("[data-test=rail-agent-card-handler] [data-test=status]")!.textContent, word);
+    assert.equal(find("[data-test=sessions-of-card-handler] [data-test=status]")!.textContent, word);
+  }
 });
 
 test("an agent with a role shows it under its name and in its tooltip, one without shows nothing", async () => {

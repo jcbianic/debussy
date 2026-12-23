@@ -17,12 +17,10 @@ test("a card with no state yet says so, outlined", async () => {
   assert.equal(pill.getAttribute("data-outline"), "true");
 });
 
-test("given how long it has been so, the pill carries that apart from its text, for the header to draw in it when it is narrow: its text stays the state's word", async () => {
-  const { find } = await mount(State, { state: "on-hold", since: "3 j" });
-  const pill = find("[data-test=card-state]")!;
-  assert.equal(pill.getAttribute("data-since"), "3 j");
-  assert.equal(pill.textContent, "on-hold");
-  assert.equal((await mount(State, { state: "on-hold" })).find("[data-test=card-state]")!.getAttribute("data-since"), null);
+test("one pill says the state by its board's label and for how long, its id in the title (UX 43)", async () => {
+  const pill = (await mount(State, { state: "go", label: "En attente du Go", since: "2 j 6 h" })).find("[data-test=card-state]")!;
+  assert.deepEqual([pill.textContent, pill.getAttribute("title")], ["En attente du Go · 2 j 6 h", "go"]);
+  assert.equal((await mount(State, { state: "", since: "3 j" })).find("[data-test=card-state]")!.textContent, "sans état", "no state, nothing to count");
 });
 
 test("a state is shown by its board's label, its id in the title", async () => {

@@ -3,5 +3,5 @@ export function useCardContract(id: Ref<string>) {
   const api = useCardsApi();
   const { data, error } = usePolledRead(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id], fresh: true });
   const contract = computed(() => data.value?.contract ?? null);
-  return { contract, error };
+  return { contract, read: computed(() => !!data.value), error };
 }

@@ -31,7 +31,8 @@
       "dagAfter": "DAG: the box after, in the same level",
       "viewerFull": "Full screen",
       "splitParent": "Parent card",
-      "viewerZone": "Zone mode"
+      "viewerZone": "Zone mode",
+      "artifacts": "Go to the artifact…"
     },
     "artifact": "Artifact",
     "cancel": "Cancel",
@@ -45,7 +46,8 @@
       "previousTitle": "Previous: #{n} · {title}",
       "nextTitle": "Next: #{n} · {title}",
       "first": "First card in the column {label}",
-      "last": "Last card in the column {label}"
+      "last": "Last card in the column {label}",
+      "place": "Card {at} of {of}"
     },
     "awaiting": "Yours: {n} · next →",
     "demand": {
@@ -68,8 +70,9 @@
     },
     "split": {
       "title": "Split",
-      "count": "{done} of {total} done",
-      "waiting": "{n} waiting for the Director | {n} waiting for the Director"
+      "count": "{done}/{total} done",
+      "waiting": "{n} waits for a Director | {n} wait for a Director",
+      "follows": "Follows its sub-cards"
     },
     "outcome": {
       "success": "finished, succeeded",
@@ -153,7 +156,10 @@
       "fold": "fold",
       "olderSessions": "+ {n} older",
       "awaitsOther": "awaiting {name}",
-      "look": "Open"
+      "look": "Open",
+      "ended": "{state} on {at}",
+      "stalled": "Its last run ended without depositing {labels}",
+      "quoted": "“{label}”"
     },
     "gates": { "open": "open", "who": { "handler": "held by the handler", "children": "held by the sub-cards", "blockers": "held by other cards", "director": "held by the Director" } },
     "agents": {
@@ -165,7 +171,8 @@
       "placeholder": "Talk to {name} about this card…",
       "message": "Message to {name}",
       "start": "Start",
-      "open": "Open the conversation →"
+      "open": "Open the conversation →",
+      "awaitsYou": "waiting for you"
     },
     "cost": {
       "none": "No run has cost anything yet.",
@@ -189,7 +196,8 @@
         "delegation": "Delegations",
         "direct": "By hand",
         "subCards": "Sub-cards"
-      }
+      },
+      "reading": "Reading the cost…"
     },
     "time": {
       "work": "Work",
@@ -265,7 +273,8 @@
       "hint": "A new handler, of the agent as it is now",
       "why": "Why?",
       "reason": "Reason for the relief",
-      "confirm": "Confirm the relief"
+      "confirm": "Confirm the relief",
+      "reopen": "Reopen…"
     },
     "state": {
       "meta": "{n} cards, in the state's order.",
@@ -288,9 +297,9 @@
       "archived": "archived",
       "director": "Director: {name}",
       "shared": "shared",
-      "since": "in {state} for {time}",
       "notFound": "Card not found: {id}",
-      "sinceNoState": "stateless for {time}"
+      "crumb": "Card no. {n}",
+      "subCard": "Sub-card of No. {id}"
     },
     "timeline": {
       "title": "Where the time went",
@@ -449,8 +458,10 @@
       "reply": "Answer",
       "placeholder": "Your answer",
       "refer": "A question is waiting for you | {n} questions are waiting for you",
+      "referOther": "A question is waiting for {name} | {n} questions are waiting for {name}",
       "open": "Answer",
-      "badge": "Question waiting"
+      "badge": "Question waiting",
+      "waitsOther": "Awaiting {name}'s answer for {time}"
     },
     "course": {
       "ask": "Ask for “{label}”",
@@ -458,7 +469,18 @@
       "tray": "Ask for one more artifact: {stage}",
       "trayLead": "one more artifact",
       "dismiss": "Close",
-      "tag": { "expected": "expected", "optional": "optional", "deposited": "deposited", "asked": "asked for", "required": "required", "missing": "missing", "answers": "deposited before your answers", "feedback": "deposited before your feedback" },
+      "tag": {
+        "expected": "expected",
+        "optional": "optional",
+        "deposited": "deposited",
+        "asked": "asked for",
+        "required": "required",
+        "missing": "missing",
+        "answers": "deposited before your answers",
+        "feedback": "deposited before your feedback",
+        "decided": "decided",
+        "decidedAt": "decided on {at}"
+      },
       "current": "in progress",
       "visited": "gone through",
       "never": "never reached",
@@ -468,7 +490,8 @@
       "diffWarn": "{n} repository without a base | {n} repositories without a base",
       "diffSeen": "All seen",
       "diffSeenAll": "all files seen",
-      "diffProgress": "{seen} file seen of {n} | {seen} files seen of {n}"
+      "diffProgress": "{seen} file seen of {n} | {seen} files seen of {n}",
+      "fold": "Course"
     },
     "frieze": {
       "awaitsDecision": "awaits your decision",
@@ -476,7 +499,37 @@
       "upcoming": "to come"
     },
     "tally": { "label": "Contract", "verified": "{n} verified | {n} verified", "to_see": "{n} to see | {n} to see", "contested": "{n} contested | {n} contested", "unproven": "{n} without proof | {n} without proof", "unmeasured": "{n} not measured | {n} not measured", "promised": "{n} promised | {n} promised", "off": "{n} outside the contract | {n} outside the contract" },
-    "contract": { "review": "Review", "contested": "contested", "offContract": "Findings outside the contract · {n}", "criterion": "Criterion", "test": "Test", "capture": "Capture", "structure": "Structure", "promised": "promised", "notPromised": "not promised", "ticket": "Ticket", "promise": "{tickets} · promise: {bricks}, {edges}, {interfaces}", "tickets": "{n} ticket | {n} tickets", "bricks": "{n} brick | {n} bricks", "edges": "{n} edge | {n} edges", "interfaces": "{n} interface | {n} interfaces", "verified": "verified", "toSee": "to see", "unproven": "unproven", "unmeasured": "not measured", "unmeasuredWhy": "not measured: {why}", "whyConsole": "the console", "whyTool": "the tool", "whyFast": "the fast track", "at": "at {commit}", "found": "found", "missing": "missing", "outside": "Outside the contract", "files": "{n} file | {n} files" },
+    "contract": {
+      "review": "Review",
+      "contested": "contested",
+      "offContract": "Findings outside the contract · {n}",
+      "criterion": "Criterion",
+      "test": "Test",
+      "capture": "Capture",
+      "structure": "Structure",
+      "promised": "promised",
+      "notPromised": "not promised",
+      "ticket": "Ticket",
+      "promise": "{tickets} · promise: {bricks}, {edges}, {interfaces}",
+      "tickets": "{n} ticket | {n} tickets",
+      "bricks": "{n} brick | {n} bricks",
+      "edges": "{n} edge | {n} edges",
+      "interfaces": "{n} interface | {n} interfaces",
+      "verified": "verified",
+      "toSee": "to see",
+      "unproven": "unproven",
+      "unmeasured": "not measured",
+      "unmeasuredWhy": "not measured: {why}",
+      "whyConsole": "the console",
+      "whyTool": "the tool",
+      "whyFast": "the fast track",
+      "at": "at {commit}",
+      "found": "found",
+      "missing": "missing",
+      "outside": "Outside the contract",
+      "files": "{n} file | {n} files",
+      "none": "This card's framing declares no criteria."
+    },
     "stale": { "code": "STALE", "at": "at {time}", "since": "since you read it.", "nothingSent": "nothing sent", "noteKept": "note kept", "codeHint": "409 over HTTP, 3 on the CLI", "close": "Close" },
     "decisions": {
       "label": "What it awaits",
@@ -502,7 +555,8 @@
         "back": "Goes back to the handler with the note; the verdict is asked again after a new deposit.",
         "noteRequired": "Note required.",
         "noteOptional": "Note optional."
-      }
+      },
+      "diffUnread": "The diff was not read"
     },
     "changes": {
       "reading": "Reading the diff…",
@@ -583,7 +637,16 @@
         },
         "head": "Not in the clone yet: expected until the branch is pushed.",
         "clone": "Git does not answer in this clone: it is missing, or not a repository.",
-        "noBranch": "It has not pushed its branch yet: expected until something is pushed."
+        "noBranch": "It has not pushed its branch yet: expected until something is pushed.",
+        "headPulled": "PR #{n} exists, but its branch is missing from this clone: deleted after the merge, or the clone is out of date."
+      },
+      "codeless": "This card touches no code.",
+      "totalUnread": "— files",
+      "onPull": "Read the diff on PR #{n}",
+      "blind": {
+        "head": "The diff cannot be read: the head of the branch is missing from this clone",
+        "base": "The diff cannot be read: its base is missing from this clone",
+        "clone": "The diff cannot be read: the clone of the repository is unreadable"
       }
     },
     "walkthrough": {
@@ -672,9 +735,9 @@
       "published": "Published on #{number}: {lines} on their lines, {body} in the body"
     },
     "queue": {
-      "label": "Pending comments",
-      "title": "Pending ({n})",
-      "none": "No comment queued. Nothing is sent until you click “Send the batch”.",
+      "label": "Review",
+      "title": "Review ({n})",
+      "none": "No comment in the review. Nothing is sent until you click “Send the review”.",
       "edit": "Edit the comment",
       "save": "Save",
       "modify": "Edit",
@@ -683,11 +746,11 @@
       "goto": "Go to this comment",
       "absent": "This file is no longer in the diff read",
       "sending": "Sending…",
-      "send": "Send the batch"
+      "send": "Send the review"
     },
     "files": {
       "sent": "{n} comment sent | {n} comments sent",
-      "pending": "{n} comment queued | {n} comments queued"
+      "pending": "{n} comment in the review | {n} comments in the review"
     },
     "join": {
       "label": "{name}'s conversation",
@@ -751,7 +814,6 @@
     "artifactPage": {
       "version": "version {n}",
       "missing": "This version does not exist.",
-      "noLink": "A link has no page: it opens from the card's tab.",
       "files": "Files of the version",
       "pruned": "{name} · file removed by pruning",
       "reload": "The prototype reloads each time you come back to this page: what it showed is lost, a pending proposal is kept.",
@@ -765,7 +827,11 @@
       "back": "Back",
       "backToCard": "Back to the card",
       "outline": "Outline",
-      "author": "Author"
+      "author": "Author",
+      "none": "This card has no “{type}” artifact.",
+      "lastVersion": "See the latest version (v{n})",
+      "openLink": "Open “{label}”",
+      "openTab": "Open the card's tab"
     },
     "source": {
       "label": "Source of {name}",
@@ -791,15 +857,17 @@
       "unfoldAll": "Unfold all",
       "foldAll": "Fold all",
       "waiting": "{n} pending | {n} pending",
-      "tally": "{total} proposal · {open} to settle | {total} proposals · {open} to settle"
+      "tally": "{total} proposal · {open} to settle | {total} proposals · {open} to settle",
+      "hintTouch": "Tap a line to comment on it"
     },
     "recap": {
       "kept": "What is kept of it"
     },
     "expected": {
-      "label": "Answer awaited",
-      "ask": ": {label} — {open}",
-      "labelOther": "Answer awaited from {name}"
+      "label": "Answer awaited:",
+      "ask": "{label} · {open}",
+      "labelOther": "Answer awaited from {name}:",
+      "title": "Answer awaited"
     },
     "questions": {
       "open": "{n} open question | {n} open questions"
@@ -844,7 +912,11 @@
       "previousCompact": "‹ Previous",
       "next": "Next",
       "nextCompact": "Next · {n}/{of} ›",
-      "reviewCompact": "Review and send ›"
+      "reviewCompact": "Review and send ›",
+      "stateDraft": "Draft · not sent yet",
+      "drafts": "{n} draft | {n} drafts",
+      "without": "{n} unanswered | {n} unanswered",
+      "editTheirs": "Edit the answers"
     },
     "versions": {
       "none": "Nothing is deposited yet.",
@@ -944,7 +1016,11 @@
       "keysEscape": "Esc",
       "keysClose": "close",
       "keysDone": "{a} of {n} configs appraised",
-      "seenBefore": "before it is sent"
+      "seenBefore": "before it is sent",
+      "at": "capture {at} of {of}",
+      "configAt": "config {at} of {of}",
+      "verdictOk": "v{n} · Approved by {who} on {date}",
+      "verdictBad": "v{n} · Refused by {who} on {date}"
     },
     "zone": {
       "before": "before",
@@ -1005,7 +1081,11 @@
       "none": "Nothing deposited at {stage}",
       "stageTabs": "Pieces of the {stage} stage, then the tools",
       "unfoldTitle": "Unfold the rail (f)",
-      "awaitsOther": "Awaiting {name}'s answer"
+      "awaitsOther": "Awaiting {name}'s answer",
+      "at": "Artifact {at} of {n}",
+      "count": "{n} artifact | {n} artifacts",
+      "before": "Previous tabs",
+      "after": "Next tabs"
     },
     "dash": {
       "description": "Description",
@@ -1270,12 +1350,13 @@
     },
     "awaitingAlone": "Yours: {n}",
     "forYou": {
-      "label": "For you",
+      "label": "Unread",
       "none": "nothing else",
       "tidy": "Clear handled",
       "decisionOn": "on {piece} v{n} · your decision",
       "decisionInJournal": "in the journal · your decision",
       "talkAwaits": "awaits your answer",
+      "talkAwaitsOther": "awaits {name}'s answer",
       "handlerSaid": "wrote",
       "tryPrototype": "to try",
       "talkWith": "The handler",
@@ -1285,10 +1366,10 @@
       "opened": "open",
       "answered": "answered",
       "decided": "decided",
-      "next": "next « For you »"
+      "next": "next « Unread »"
     },
     "feedback": {
-      "label": "Pending review",
+      "label": "Review",
       "none": "No pending comment. Hover a line of a text and click +, or « Comment on the whole » on an image: each comment joins the review, which goes in one send.",
       "newer": "v{n}, plus the latest",
       "whole": "On the whole",
@@ -1298,7 +1379,7 @@
         "gone": "artifact gone: not sent",
         "lost": "attachments lost on reload"
       },
-      "title": "Pending review",
+      "title": "Review",
       "group": "{label} · v{n}",
       "kind": {
         "comment": "Comment",
@@ -1319,7 +1400,7 @@
       "at": "at {at}: "
     },
     "review": {
-      "bar": "Pending review",
+      "bar": "Review",
       "add": "Add to review",
       "validate": "Approve",
       "strike": "Propose deleting",
