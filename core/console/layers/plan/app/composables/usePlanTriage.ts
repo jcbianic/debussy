@@ -77,6 +77,7 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   }
 
   const rank = async () => {
+    if (!planRankable(form.value, feature.value)) return false;   // the key and the form's Enter pass here too, not the button alone
     const then = (key: string) => attach(key).then(async (attached) => [...attached, ...(await address(key))]);
     return decide({ kind: "triaged", triage: "ready", board: form.value.board, type: form.value.type, brief: form.value.brief }, label(tk("plan.done.ranked")), then);
   };

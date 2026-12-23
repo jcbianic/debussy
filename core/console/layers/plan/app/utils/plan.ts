@@ -65,16 +65,22 @@ export const planLooks = (listing: Pick<Schemas["BoardListing"], "boards"> | und
 
 export interface PlanForm { board: string; type: string; brief: string }
 
-/** The form an intake starts with: its own board, type and brief when it has them, else the first board of the scope that can take a card, else the first board, and its first type. */
+/** The type a form takes without being asked: the board's only one, else none, for the Director chooses (ADR 0110, D2). */
+const onlyType = (board: PlanBoard | undefined): string => (board?.types.length === 1 ? board.types[0]!.id : "");
+
+/** The form an intake starts with: its own board, type and brief when it has them, else the board of a scope of one board, else none: nothing is chosen in the Director's place. */
 export function planForm(intake: Pick<PlanIntake, "board" | "type" | "brief"> | undefined, boards: readonly PlanBoard[], scope: readonly string[] = []): PlanForm {
-  const board = boards.find((b) => b.id === intake?.board) ?? boards.find((b) => scope.includes(b.id)) ?? boards[0];
-  const type = board?.types.find((t) => t.id === intake?.type) ?? board?.types[0];
-  return { board: board?.id ?? "", type: type?.id ?? "", brief: intake?.brief ?? "" };
+  const board = boards.find((b) => b.id === intake?.board) ?? (scope.length === 1 ? boards.find((b) => b.id === scope[0]) : undefined);
+  const type = board?.types.find((t) => t.id === intake?.type)?.id ?? onlyType(board);
+  return { board: board?.id ?? "", type, brief: intake?.brief ?? "" };
 }
 
-/** The same form on another board: the types are the board's, so the type goes back to its first. */
+/** The same form on another board: the types are the board's, so the type is chosen again. */
 export const planFormOn = (form: PlanForm, board: string, boards: readonly PlanBoard[]): PlanForm =>
-  ({ ...form, board, type: boards.find((b) => b.id === board)?.types[0]?.id ?? "" });
+  ({ ...form, board, type: onlyType(boards.find((b) => b.id === board)) });
+
+/** Whether « Ranger : prête » may be done: a board and a type are chosen, and a new feature has its title. */
+export const planRankable = (form: PlanForm, feature: PlanFeatureChoice): boolean => !!form.board && !!form.type && (feature.feature !== PLAN_NEW_FEATURE || !!feature.title.trim());
 
 export const PLAN_MOTIVES: readonly { id: string; label: MessageKey }[] = [
   { id: "done", label: tk("plan.drop.done") },

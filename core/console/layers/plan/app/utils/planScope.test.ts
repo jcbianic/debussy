@@ -31,9 +31,12 @@ test("491:C6 an idea has a board to be born on only in a scope of one board", ()
   assert.equal(planCaptureBoard({ boards: [] }), "");
 });
 
-test("491:C6 ranking an intake without a board proposes the scope's, else the first; the intake's own comes first", () => {
-  const boards = [{ id: "a", name: "A", types: [{ id: "t", label: "t" }] }, { id: "p", name: "P", types: [{ id: "u", label: "u" }] }];
-  assert.equal(planForm({ board: "", type: "", brief: "" }, boards, ["p"]).board, "p");
-  assert.equal(planForm({ board: "", type: "", brief: "" }, boards, []).board, "a");
-  assert.equal(planForm({ board: "a", type: "", brief: "" }, boards, ["p"]).board, "a");
+test("491:C6 an intake keeps its own board, else takes that of a scope of one board, else has none, and no type is chosen for the Director", () => {
+  const boards = [{ id: "a", name: "A", types: [{ id: "t", label: "t" }, { id: "v", label: "v" }] }, { id: "p", name: "P", types: [{ id: "u", label: "u" }] }];
+  const bare = { board: "", type: "", brief: "" };
+  assert.deepEqual(planForm(bare, boards, []), bare);
+  assert.deepEqual(planForm(bare, boards, ["a", "p"]), bare);
+  assert.deepEqual(planForm(bare, boards, ["p"]), { board: "p", type: "u", brief: "" }, "a board's only type is no choice");
+  assert.deepEqual(planForm(bare, boards, ["a"]), { board: "a", type: "", brief: "" });
+  assert.deepEqual(planForm({ board: "a", type: "v", brief: "b" }, boards, ["p"]), { board: "a", type: "v", brief: "b" });
 });

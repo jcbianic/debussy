@@ -10,6 +10,7 @@ startEach(import.meta.url);
 
 const idea = (n: number, title: string, more: Record<string, unknown> = {}) =>
   ({ key: `intake:${n}`, source: "idea", title, brief: "", board: "", group: "", type: "", triage: "raw", reason: "", done_by: null, merged_into: "", card: null, horizon: "", created_at: "2026-12-01T10:00:00Z", created_by: "director", created_by_name: "director", ...more });
+const CHOSEN = { board: "b1", type: "feature" };
 const board = (id: string, name: string, types: string[], more: Record<string, unknown> = {}) => ({ id, name, problem: "", post: false, types: types.map((t) => ({ id: t, label: t })), ...more });
 
 function serve(raw: ReturnType<typeof idea>[]) {
@@ -48,11 +49,17 @@ test("j and k move the choice and stop at the ends", async () => {
   await unmount();
 });
 
-test("the form starts on the first board and its first type, with the brief of the idea", async () => {
+test("the form of an idea without a board chooses none, and `rank` (the key R) sends nothing until a board and a type are; a board's only type is taken", async () => {
   serve([idea(1, "A", { brief: "Pour le tri" })]);
   const { result, unmount } = await mountComposable(() => usePlanTriage());
   await result.ready;
-  assert.deepEqual({ ...result.form.value }, { board: "b1", type: "feature", brief: "Pour le tri" });
+  assert.deepEqual({ ...result.form.value }, { board: "", type: "", brief: "Pour le tri" });
+  assert.equal(await result.rank(), false);
+  result.form.value = { ...result.form.value, board: "b1" };
+  await settle();
+  assert.equal(result.form.value.type, "", "two types: the Director chooses");
+  assert.equal(await result.rank(), false);
+  assert.equal(gateway.to("POST /api/plan/changes").length, 0);
   result.form.value = { ...result.form.value, board: "b2" };
   await settle();
   assert.equal(result.form.value.type, "page");
@@ -60,7 +67,7 @@ test("the form starts on the first board and its first type, with the brief of t
 });
 
 test("ranking sends the board, the type and the brief as a ready triage, reads again, and makes no card", async () => {
-  const live = serve([idea(1, "A", { brief: "b" }), idea(2, "B")]);
+  const live = serve([idea(1, "A", { ...CHOSEN, brief: "b" }), idea(2, "B")]);
   const { result, unmount } = await mountComposable(() => usePlanTriage());
   await result.ready;
   await result.rank();
@@ -115,7 +122,7 @@ test("an idea noted is sent as such, and becomes the one in front", async () => 
 });
 
 test("a refusal of the gateway is told, and nothing is undone", async () => {
-  serve([idea(1, "A")]);
+  serve([idea(1, "A", CHOSEN)]);
   gateway.on("POST /api/plan/changes", () => { throw gateway.failure(422, "une entrée prête a un board, un type et un brief", "NOT_READY"); });
   const { result, unmount } = await mountComposable(() => usePlanTriage());
   await result.ready;
@@ -211,7 +218,7 @@ test("z does not undo an arming, and an armed intake is not a target of a merge"
 const FEATURES = [{ key: "feature:1", title: "Planifier", destination: "x", horizon: "now", intakes: [], progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } }];
 
 test("ranking into a feature sends the triage, then the attachment, and one undo gives back both, the attachment first", async () => {
-  const live = serve([idea(1, "A", { brief: "b" })]);
+  const live = serve([idea(1, "A", { ...CHOSEN, brief: "b" })]);
   gateway.on("GET /api/plan", () => ({ cut: {}, columns: [{ key: "now", tiles: FEATURES.map((feature) => ({ kind: "feature", feature })) }], triage: live }));
   gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
     const { key, change } = call.body as { key: string; change: { kind: string } };
@@ -231,7 +238,7 @@ test("ranking into a feature sends the triage, then the attachment, and one undo
 });
 
 test("ranking into a new feature makes it first, with its destination, and attaches the intake to it", async () => {
-  serve([idea(1, "A", { brief: "b" })]);
+  serve([idea(1, "A", { ...CHOSEN, brief: "b" })]);
   gateway.on("POST /api/plan/features", () => ({ ...FEATURES[0]!, key: "feature:7", title: "Neuve" }));
   const { result, unmount } = await mountComposable(() => usePlanTriage());
   await result.ready;
@@ -243,7 +250,7 @@ test("ranking into a new feature makes it first, with its destination, and attac
 });
 
 test("ranking with no feature sends the triage alone", async () => {
-  serve([idea(1, "A", { brief: "b" })]);
+  serve([idea(1, "A", { ...CHOSEN, brief: "b" })]);
   const { result, unmount } = await mountComposable(() => usePlanTriage());
   await result.ready;
   await result.rank();
@@ -253,7 +260,7 @@ test("ranking with no feature sends the triage alone", async () => {
 });
 
 test("424:C4 ranking to a Director sends the addressee after the triage, and one undo gives back the former one first", async () => {
-  const live = serve([idea(1, "A", { brief: "b", addressee: "alma" })]);
+  const live = serve([idea(1, "A", { ...CHOSEN, brief: "b", addressee: "alma" })]);
   gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => {
     const { key, change } = call.body as { key: string; change: { kind: string } };
     if (change.kind === "triaged") live.splice(0, 1);
