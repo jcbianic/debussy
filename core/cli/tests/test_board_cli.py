@@ -911,10 +911,11 @@ def test_a_lot_name_too_long_or_missing_and_both_states_are_exit_2(world, cli):
     world.add_board("p", "todo")
     assert cli("board", "lot", "--id", "p", "--name", "x" * 41).exit_code == 2
     assert cli("board", "lot", "--id", "p").exit_code == 2
-    assert cli("board", "lot", "--id", "p", "--name", "a", "--landed", "--open").exit_code == 2
+    for two in (["--landed", "--open"], ["--abandoned", "--open"], ["--landed", "--abandoned"]):
+        assert cli("board", "lot", "--id", "p", "--name", "a", *two).exit_code == 2
 
 
-@pytest.mark.proves("568:C3")
+@pytest.mark.proves("568:C3", "647:C8")
 def test_the_director_lands_and_reopens_a_lot_a_session_is_refused(world, cli):
     from debussy.agent import AssignmentTell, Birth
 
@@ -933,6 +934,9 @@ def test_the_director_lands_and_reopens_a_lot_a_session_is_refused(world, cli):
     assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--open", env=inside).exit_code == 3
     assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--landed").output.strip() == "lot 1.9.0 (landed)"
     assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--open").output.strip() == "lot 1.9.0 (open)"
+    refused = cli("board", "lot", "--id", "p", "--name", "1.9.0", "--abandoned", env=inside)
+    assert refused.exit_code == 3 and "DIRECTOR" in refused.output
+    assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--abandoned").output.strip() == "lot 1.9.0 (abandoned)"
 
 
 LOTS = FLOW + '\n[lots]\nsteward = "gestionnaire"\n'

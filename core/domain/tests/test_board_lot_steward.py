@@ -57,8 +57,8 @@ def test_a_lots_steward_writes_the_goal_of_its_open_lot(board):
     [
         lambda b, s: b.boards.lot("p", SetLot(name="Autre lot", goal="x"), s),  # another lot
         lambda b, s: b.boards.lot("p", SetLot(name="2.0.0", goal="x"), s),  # a new one
-        lambda b, s: b.boards.lot("p", SetLot(name="1.9.0", goal="x", landed=True), s),
-        lambda b, s: b.boards.lot("p", SetLot(name="1.9.0", landed=False), s),
+        lambda b, s: b.boards.lot("p", SetLot(name="1.9.0", goal="x", state="landed"), s),
+        lambda b, s: b.boards.lot("p", SetLot(name="1.9.0", state="open"), s),
         lambda b, s: b.boards.unlot("p", "1.9.0", s),
         lambda b, s: b.boards.unlot("p", "Autre lot", s),
     ],
@@ -75,7 +75,7 @@ def test_what_is_the_directors_stays_refused_to_a_lots_steward_and_the_journal_d
 @pytest.mark.proves("635:C9")
 def test_the_goal_of_a_landed_lot_is_the_directors(board):
     steward = steward_of(board)
-    board.boards.lot("p", SetLot(name="1.9.0", landed=True))
+    board.boards.lot("p", SetLot(name="1.9.0", state="landed"))
     before = board.journal.page("board:p").model_dump()
     e = refusal(lambda: board.boards.lot("p", SetLot(name="1.9.0", goal="x"), steward))
     assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR")
@@ -224,11 +224,11 @@ def test_a_lot_cannot_be_removed_while_its_steward_works_and_stays(lots):
 @pytest.mark.proves("598:C11")
 def test_a_landed_lot_refuses_a_message_and_a_reopened_one_takes_it_in_the_same_conversation(lots):
     one = lots.boards.tell("p", "a", lot="1.9.0")
-    lots.boards.lot("p", SetLot(name="1.9.0", landed=True))
+    lots.boards.lot("p", SetLot(name="1.9.0", state="landed"))
     e = refusal(lambda: lots.boards.tell("p", "b", lot="1.9.0"))
-    assert (e.kind, e.code) == (Kind.REFUSED, "LANDED")
-    assert lots.boards.lot_talk("p", "1.9.0").landed is True and len(lots.boards.lot_talk("p", "1.9.0").conversations) == 1
-    lots.boards.lot("p", SetLot(name="1.9.0", landed=False))
+    assert (e.kind, e.code) == (Kind.REFUSED, "LOT_NOT_OPEN")
+    assert lots.boards.lot_talk("p", "1.9.0").conversations and len(lots.boards.lot_talk("p", "1.9.0").conversations) == 1
+    lots.boards.lot("p", SetLot(name="1.9.0", state="open"))
     assert lots.boards.tell("p", "c", lot="1.9.0").session == one.session
 
 
@@ -236,12 +236,31 @@ def test_a_landed_lot_refuses_a_message_and_a_reopened_one_takes_it_in_the_same_
 def test_a_landed_lot_neither_opens_a_conversation_nor_takes_a_named_one(lots):
     lots.boards.tell("p", "a", lot="1.9.0")
     (name,) = talks_of(lots)
-    lots.boards.lot("p", SetLot(name="1.9.0", landed=True))
+    lots.boards.lot("p", SetLot(name="1.9.0", state="landed"))
     for how in [dict[str, Any](), {"new": True}, {"conversation": name}]:
         e = refusal(lambda: lots.boards.tell("p", "b", lot="1.9.0", **how))  # noqa: B023
-        assert (e.kind, e.code) == (Kind.REFUSED, "LANDED")
-    lots.boards.lot("p", SetLot(name="1.9.0", landed=False))
+        assert (e.kind, e.code) == (Kind.REFUSED, "LOT_NOT_OPEN")
+    lots.boards.lot("p", SetLot(name="1.9.0", state="open"))
     lots.boards.tell("p", "c", lot="1.9.0", conversation=name)
+
+
+@pytest.mark.proves("647:C8")
+def test_an_abandoned_lot_takes_no_message_and_a_reopened_one_resumes_its_conversation(lots):
+    one = lots.boards.tell("p", "a", lot="1.9.0")
+    (name,) = talks_of(lots)
+    lots.boards.lot("p", SetLot(name="1.9.0", state="abandoned"))
+    for how in [dict[str, Any](), {"new": True}, {"conversation": name}]:
+        e = refusal(lambda: lots.boards.tell("p", "b", lot="1.9.0", **how))  # noqa: B023
+        assert (e.kind, e.code) == (Kind.REFUSED, "LOT_NOT_OPEN") and "abandonné" in e.why
+    lots.boards.lot("p", SetLot(name="1.9.0", state="open"))
+    assert lots.boards.tell("p", "c", lot="1.9.0").session == one.session
+
+
+@pytest.mark.proves("647:C8")
+def test_a_lots_steward_does_not_abandon_its_lot(board):
+    steward = steward_of(board)
+    e = refusal(lambda: board.boards.lot("p", SetLot(name="1.9.0", state="abandoned"), steward))
+    assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR")
 
 
 @pytest.mark.proves("635:C6")
@@ -253,7 +272,7 @@ def test_one_working_conversation_refuses_the_removal_and_none_is_archived(lots)
     e = refusal(lambda: lots.boards.unlot("p", "1.9.0"))
     assert (e.kind, e.code) == (Kind.REFUSED, "WORKING")
     assert len(mine(lots, "lot:1.9.0")) == 2
-    assert lots.boards.lot_talk("p", "1.9.0").landed is False
+    assert lots.boards.lots("p")[0].state == "open"
 
 
 def reborn(world):
@@ -304,7 +323,7 @@ def test_a_closed_conversation_of_the_lot_is_still_read_with_its_outcome(lots):
 
 def test_a_lot_talk_says_the_post_its_agent_and_whether_the_lot_landed(lots):
     talk = lots.boards.lot_talk("p", "1.9.0")
-    assert (talk.steward, talk.landed, talk.conversations) == ("gestionnaire", False, [])
+    assert (talk.steward, talk.conversations) == ("gestionnaire", [])
 
 
 def test_a_lot_talk_of_a_board_without_the_post_has_no_steward(board):

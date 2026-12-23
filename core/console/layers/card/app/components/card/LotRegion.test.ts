@@ -77,3 +77,12 @@ test("598:C1 a card with no lot has no link to a page", async () => {
   await settle();
   assert.equal(find("[data-test=card-lot-page]"), null);
 });
+
+test("647:C7 an abandoned lot the card holds says « abandonné », never « atterri »", async () => {
+  gateway.on("GET /api/cards/1", () => card(held("1.7.1", "abandoned"), ["1.9.0"]));
+  const { find } = await mount(LotRegion, { id: "1" });
+  await settle();
+  const field = find("[data-test=card-lot-field]") as HTMLSelectElement;
+  assert.equal(field.options[2]!.textContent, "1.7.1 · abandonné");
+  assert.equal(field.options[2]!.disabled, true);
+});

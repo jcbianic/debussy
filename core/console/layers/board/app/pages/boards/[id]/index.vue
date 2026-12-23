@@ -231,7 +231,7 @@ useCrumbName(id, () => shown.value?.name);
             <BoardLaneHead :lane="lane" :lot="data.board.lots.find((l) => l.name === lane.lot)" :talking="lotTalk.shown.value === lane.lot" @fold="foldLane(lane.lot)" @talk="lotTalk.toggle" />
           </template>
           <template #mark="{ card }">
-            <BoardLotMark v-if="card.lot" :lot="card.lot" :landed="data.board.lots.some((l) => l.name === card.lot && l.state === 'landed')" @filter="filterLot" />
+            <BoardLotMark v-if="card.lot" :lot="card.lot" :state="data.board.lots.find((l) => l.name === card.lot)?.state" @filter="filterLot" />
             <BoardLotPick :card="card.id" :title="card.title" :lot="card.lot" :lots="data.board.lots" :busy="lotting.busy.value" @pick="(to: string) => b.setLot(card.id, to)" />
             <BoardRoutineMark v-if="card.routine" :label="boardRoutineLabel(routines, card.routine)" :to="boardRoutinesPath(id, card.routine)" />
           </template>
@@ -261,7 +261,7 @@ useCrumbName(id, () => shown.value?.name);
         </BaseColumns>
       </template>
       </div>
-      <BoardLotTalkPanel v-if="!boardIsPost(data.board)" v-model:open="lotTalk.open.value" :board="id" :name="lotTalk.lot.value" :landed="talkingLot?.state === 'landed'" :docked="!narrow" :autofocus="lotTalk.autofocus.value" :opener="lotTalk.opener.value" />
+      <BoardLotTalkPanel v-if="!boardIsPost(data.board)" v-model:open="lotTalk.open.value" :board="id" :name="lotTalk.lot.value" :state="talkingLot?.state" :docked="!narrow" :autofocus="lotTalk.autofocus.value" :opener="lotTalk.opener.value" />
     </div>
     <template #rail>
       <BaseFold v-if="!data.board.problem" name="board-page-waiting" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count, tongue)">

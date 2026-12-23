@@ -470,7 +470,7 @@ a.cardtile__deposit[data-asked="required"]:hover { border-color: var(--sk-human)
 .lotpip + .cardtile__mark { margin-left: 0; }
 button.lotpip { cursor: pointer; font-family: var(--sk-font-mono); }
 button.lotpip:hover { border-color: var(--sk-ink3); }
-.lotpip[data-landed] { color: var(--sk-ink3); border-style: dashed; }
+.lotpip[data-state] { color: var(--sk-ink3); border-style: dashed; }
 .cardtile__mark:hover, .cardtile__mark:focus-visible { color: var(--sk-ink); }
 .cardtile__face[data-presence="working"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
 .cardtile__face[data-presence="quiet"] .persona__face { opacity: 0.55; }

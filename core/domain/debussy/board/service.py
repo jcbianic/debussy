@@ -33,7 +33,7 @@
                             its file, its rows; a post's board is refused
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
-  lot(key, req, caller)     one of its lots set (a new one, its goal changed, or landed, the Director's alone): kept by the ledger (card 568)
+  lot(key, req, caller)     one of its lots set (a new one, its goal changed, or its state, the Director's alone): kept by the ledger (card 568)
   unlot(key, name, caller)  one of its lots removed
                             a folder Debussy made for another repository is refused
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside;
@@ -530,8 +530,8 @@ class Boards:
 
         With a `lot`, to the steward of that lot (card 598, ADR 0123 D7) instead, in one of the conversations of the lot (`lot_talk`),
         chosen the same way (card 635). Refused, in this order, as not found for a lot the board has not (`LOT`), for a board whose file
-        gives no post (`NO_LOT_STEWARD`), for a lot that landed (`LANDED`: its conversations are read, they start again when it is
-        reopened) and for a conversation the lot has not (`CONVERSATION`). The line `told` carries the lot's name in `data.lot`."""
+        gives no post (`NO_LOT_STEWARD`), for a lot that is not open (`LOT_NOT_OPEN`: its conversations are read, they start again when it
+        is reopened) and for a conversation the lot has not (`CONVERSATION`). The line `told` carries the lot's name in `data.lot`."""
         if lot:
             told, name = self._tell_lot(key, text, caller, lot, conversation, new, files)
         else:
@@ -570,8 +570,9 @@ class Boards:
                 "NO_LOT_STEWARD",
                 f'le board {id} n\'a pas de steward de lot : son fichier le déclare, [lots] steward = "<agent>", dans le fichier du board',
             )
-        if there.state == "landed":
-            raise refused("LANDED", f"le lot {there.name!r} a atterri : ses conversations se lisent, elles reprennent quand on le rouvre")
+        if there.state != "open":
+            why = "a atterri" if there.state == "landed" else "est abandonné"
+            raise refused("LOT_NOT_OPEN", f"le lot {there.name!r} {why} : ses conversations se lisent, elles reprennent quand on le rouvre")
         if not new:  # the choice is made here, among the lot's own: Agent picks by the thread, which a former lot of the name shares
             mine = self._lot_conversations(id, there)
             if not conversation:
@@ -614,7 +615,7 @@ class Boards:
         mine = self._lot_conversations(id, there)
         known = {a.id: a for a in self._agents.agents().agents} if post else {}
         who = (a.name if post and (a := known.get(post.agent)) else "") or (post.agent if post else "")
-        return LotTalk(conversations=mine, steward=post.agent if post else "", steward_name=who, landed=there.state == "landed")
+        return LotTalk(conversations=mine, steward=post.agent if post else "", steward_name=who)
 
     def note(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardLineView:
         """A line of the board's journal in the words of the session that writes it: what its steward sees or decides. Never the
@@ -1442,14 +1443,14 @@ class Boards:
             return self._group_views(self._need(key))
 
     def lot(self, key: str, req: SetLot, caller: Caller = DIRECTOR) -> Lots:
-        """One of the board's lots set: a new one is born open (the Director's alone when `req.landed` is said), one set again, found by its
-        name folded, keeps its first spelling and takes the goal said. Landing it or reopening it is the Director's: refused
+        """One of the board's lots set: a new one is born open (the Director's alone when `req.state` is said), one set again, found by its
+        name folded, keeps its first spelling and takes the goal said. Landing it, abandoning it or reopening it is the Director's: refused
         to a session (DIRECTOR). A lot's steward (`confined`) writes one thing here, the goal of its own open lot (card 635): the rest is
         refused to it (DIRECTOR). Each change leaves a line `lot` in the board's journal, a goal's with the former and the new. Returns the board's lots."""
         name, goal = d.checked_lot(req.name, req.goal or "")
         steward = self._is_lot_steward(caller)
-        if req.landed is not None and not is_director(caller):
-            raise refused("DIRECTOR", "seul le Directeur fait atterrir un lot, ou le rouvre")
+        if req.state is not None and not is_director(caller):
+            raise refused("DIRECTOR", "seul le Directeur fait atterrir un lot, l'abandonne ou le rouvre")
         with self._lock:
             board = self._without_model(self._need(key))
         owned = self._agents.owned_by([f"board:{board}"])[f"board:{board}"]  # read before the lock (card 635)
@@ -1462,13 +1463,14 @@ class Boards:
             if steward:
                 mine = {a.key for a in self._of_lot(owned.assignments, before)} if before else set()
                 its = any(s.id == caller.ref and s.owner in mine for s in owned.sessions)
-                if not (its and before and before.state == "open" and req.goal is not None and req.landed is None):
+                if not (its and before and before.state == "open" and req.goal is not None and req.state is None):
                     raise refused("DIRECTOR", "un steward de lot n'écrit ici que l'objectif de son lot ouvert : le reste est au Directeur")
-            state = {None: before.state if before else "open", True: "landed", False: "open"}[req.landed]
+            was = before.state if before else "open"
+            state = req.state or was
             now = d.Lot(before.name if before else name, goal if req.goal is not None else before.goal if before else "", state, born)
             self._store.set_lot(id, folded, now)
             acts = (["created"] if not before else ["goal"] if now.goal != before.goal else []) + (
-                ["landed" if state == "landed" else "opened"] if state != (before.state if before else "open") else []
+                ["opened" if state == "open" else state] if state != was else []
             )
             for act in acts:
                 text = f"{now.name} : « {before.goal} » → « {now.goal} »" if before and act == "goal" else now.name
@@ -1477,7 +1479,7 @@ class Boards:
 
     def unlot(self, key: str, name: str, caller: Caller = DIRECTOR) -> Lots:
         """One of the board's lots removed, found by its name folded, if it carries no card (archived ones count: their history holds):
-        REFUSED `CARRIED` otherwise. A landed lot is removed by the Director alone (REFUSED `DIRECTOR`): a session could else remove it,
+        REFUSED `CARRIED` otherwise. A lot that is not open is removed by the Director alone (REFUSED `DIRECTOR`): a session could else remove it,
         then declare it open. The cards are counted by Card, this lock released; so that no card takes the lot meanwhile (Card checks the
         lot and writes under its own lock, and the count waits for it), an open lot is shown landed for the count (one transaction), then
         removed, or opened again in its place with the goal it holds by then, a gesture of another caller in the window being kept.
@@ -1491,8 +1493,8 @@ class Boards:
             there = self._store.lot(id, folded)
             if not there:
                 raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
-            if there.state == "landed" and not is_director(caller):
-                raise refused("DIRECTOR", "seul le Directeur retire un lot atterri")
+            if there.state != "open" and not is_director(caller):
+                raise refused("DIRECTOR", "seul le Directeur retire un lot atterri ou abandonné")
             if there.state == "open":
                 self._store.set_lot(id, folded, Lot(there.name, there.goal, "landed"))
 

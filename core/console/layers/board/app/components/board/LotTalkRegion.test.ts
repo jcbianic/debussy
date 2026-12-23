@@ -10,7 +10,7 @@ import LotRegion from "./LotRegion.vue";
 startEach(import.meta.url);
 
 const conv = (key: string, name: string, session: string, more = {}) => ({ key, name, archived: false, working: false, outcome: "", title: name, cost_usd: 0.2, current: { id: session, name: "satie", title: "", awaits: false, status: "done", pending: 0 }, ...more });
-const talk = (more = {}) => ({ conversations: [conv("assignment:1", "talk-flux-satie", "s1")], steward: "satie", steward_name: "Satie", landed: false, ...more });
+const talk = (more = {}) => ({ conversations: [conv("assignment:1", "talk-flux-satie", "s1")], steward: "satie", steward_name: "Satie", ...more });
 const serve = (read: () => unknown, lots = [{ name: "1.9.0", goal: "", state: "open", cards: 0 }]) => {
   gateway.on("GET /api/boards/flux/lots/1.9.0/conversations", read);
   gateway.on("POST /api/boards/flux/lots/1.9.0/conversations", { ok: true });
@@ -54,13 +54,13 @@ test("598:C5 with no post declared there is the notice of `[lots] steward`, a li
   assert.equal(find("[data-test=lot-talk-composer]"), null);
 });
 
-test("598:C11 a landed lot's conversation is read, with no field and a Reopen that sends {landed: false}", async () => {
+test("598:C11 a landed lot's conversation is read, with no field and a Reopen that sends {state: 'open'}", async () => {
   const { find } = await shown(() => talk(), [{ name: "1.9.0", goal: "", state: "landed", cards: 0 }]);
   assert.equal(find("[data-test=lot-talk-composer]"), null);
   assert.match(find("[data-test=lot-talk-landed]")!.textContent!, /Lot atterri/);
   (find("[data-test=lot-talk-reopen]") as HTMLButtonElement).click();
   await settle();
-  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", landed: false }]);
+  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", state: "open" }]);
 });
 
 test("598:C6 a post declared and no message yet: the empty start, with its field", async () => {
@@ -73,7 +73,7 @@ test("598:R2 the head's gestures land and reopen the lot, and the conversation b
   gateway.on("GET /api/boards/flux/lots/1.9.0/conversations", () => talk());  // the conversation's own read never says the lot landed
   gateway.on("POST /api/boards/flux/lots/1.9.0/conversations", { ok: true });
   gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots }, clones: [] }));
-  gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { landed: boolean } }) => { lots = [{ ...lots[0]!, state: body.landed ? "landed" : "open" }]; return { board: "flux", lots }; });
+  gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { state: "open" | "landed" } }) => { lots = [{ ...lots[0]!, state: body.state }]; return { board: "flux", lots }; });
   gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "satie", status: "done", owner: "" }, runs: [], messages: [] });
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   const both = defineComponent({ render: () => h("div", [h(LotRegion, { clock: () => 0, board: "flux", lot: "1.9.0" }), h(LotTalkRegion, { board: "flux", lot: "1.9.0" })]) });
@@ -209,4 +209,12 @@ test("635:C5 a landed lot: the list is read, with neither « Nouvelle » nor clo
   await click(rows(findAll)[1]!.querySelector("[data-test=board-talk-pick]"));
   assert.ok(find("[data-test=lot-talk-reopen]"));
   assert.equal(find("[data-test=lot-talk-composer]"), null);
+});
+
+test("647:C7 an abandoned lot's conversation is read, says « abandonné », never « atterri », and offers Reopen", async () => {
+  const { find } = await shown(() => talk(), [{ name: "1.9.0", goal: "", state: "abandoned", cards: 0 }]);
+  assert.equal(find("[data-test=lot-talk-composer]"), null);
+  assert.match(find("[data-test=lot-talk-landed]")!.textContent!, /Lot abandonné : conversation en lecture\./);
+  assert.doesNotMatch(find("[data-test=lot-talk]")!.textContent!, /atterri/);
+  assert.ok(find("[data-test=lot-talk-reopen]"));
 });

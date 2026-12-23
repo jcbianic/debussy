@@ -7,7 +7,7 @@ const form = defineModel<BoardLotForm>("form", { required: true });
 const lot = defineModel<string>("lot", { default: "" });
 const emit = defineEmits<{ set: []; talk: [lot: string] }>();
 const adding = ref(false);
-// the open lots, and the one shown when it has landed or the board does not know it: its chip is pressed, so its cross lifts the filter
+// the open lots, and the one shown when it is put away or the board does not know it: its chip is pressed, so its cross lifts the filter
 const opened = computed(() => {
   const open = props.lots.filter((l) => l.state === "open");
   if (!lot.value || open.some((l) => l.name === lot.value)) return open;
@@ -15,11 +15,6 @@ const opened = computed(() => {
 });
 const pick = (name: string) => { lot.value = lot.value === name ? "" : name; };
 const taken = computed(() => boardLotNamed(props.lots, form.value.name));
-const takenText = computed(() => {
-  const l = taken.value;
-  if (!l) return "";
-  return l.state === "open" ? t("board.lotStrip.taken", { name: l.name, cards: t("board.lotStrip.cards", { n: l.cards }, l.cards) }) : t("board.lotStrip.takenLanded", { name: l.name });
-});
 const submit = () => { if (form.value.name.trim() && !taken.value) emit("set"); };
 watch(() => props.busy, (now, was) => { if (was && !now && !form.value.name) adding.value = false; });
 </script>
@@ -42,10 +37,9 @@ watch(() => props.busy, (now, was) => { if (was && !now && !form.value.name) add
       <UInput :model-value="form.name" size="sm" :placeholder="t('board.lots.namePlaceholder')" :aria-label="t('board.lots.nameLabel')" maxlength="40" data-test="board-lot-name" @update:model-value="(v) => (form = { ...form, name: String(v) })" />
       <BaseComposer :model-value="form.goal" surface="capture" mode="form" optional :placeholder="t('board.lots.goalPlaceholder')" :aria-label="t('board.lots.goalLabel')" data-test="board-lot-goal-text" @update:model-value="(v) => (form = { ...form, goal: v })" @submit="submit" />
       <UButton type="submit" size="sm" :label="t('board.lots.set')" :loading="busy" :disabled="!form.name.trim() || !!taken" data-test="board-lot-set" />
-      <BaseNotice v-if="taken" tone="warn" icon="i-lucide-circle-alert" data-test="board-lotstrip-taken">
-        {{ takenText }}
+      <BoardLotTaken v-if="taken" :lot="taken" data-test="board-lotstrip-taken">
         <button v-if="taken.state === 'open'" type="button" class="board-lotstrip__see" data-test="board-lotstrip-see" @click="lot = taken.name; adding = false">{{ t('board.lotStrip.see', { name: taken.name }) }}</button>
-      </BaseNotice>
+      </BoardLotTaken>
     </form>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-lotstrip-error">{{ failure }}</BaseNotice>
   </section>

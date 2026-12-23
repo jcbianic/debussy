@@ -692,7 +692,7 @@ class Cards:
 
     def _lotted(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """The card's lot becomes one of its board's open lots (card 568), found by its name folded and kept as the board spells it; empty
-        detaches it. INVALID `LOT` for a lot its board does not have, naming the open ones; REFUSED `LANDED` for a landed one. A lot the
+        detaches it. INVALID `LOT` for a lot its board does not have, naming the open ones; REFUSED `LOT_NOT_OPEN` for a landed or abandoned one. A lot the
         Director gave is his alone to change. Its handler is told, unless it changed it itself: its card is aimed elsewhere."""
         self._unarchived(c)
         if not c.board:
@@ -707,8 +707,9 @@ class Cards:
             if lot is None:
                 open_ = ", ".join(x.name for x in found if x.state == "open") or "aucun"
                 raise invalid("LOT", f"le board {c.board} n'a pas de lot {change.to!r} ; ses lots ouverts : {open_}")
-            if lot.state == "landed" and lot.name != c.lot:
-                raise refused("LANDED", f"le lot {lot.name!r} a atterri : une carte n'y entre plus")
+            if lot.state != "open" and lot.name != c.lot:
+                why = "a atterri" if lot.state == "landed" else "est abandonné"
+                raise refused("LOT_NOT_OPEN", f"le lot {lot.name!r} {why} : une carte n'y entre plus")
             to, goal = lot.name, lot.goal
         if c.lot == to:
             return None

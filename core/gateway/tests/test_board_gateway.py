@@ -205,9 +205,12 @@ def test_a_boards_lots_are_set_landed_and_removed(client, world):
     world.add_board("p", "todo")
     r = client.put("/boards/p/lots", json={"name": "1.9.0", "goal": "Mise en avant"})
     assert r.status_code == 200 and [(x["name"], x["goal"], x["state"]) for x in r.json()["lots"]] == [("1.9.0", "Mise en avant", "open")]
-    landed = client.put("/boards/p/lots", json={"name": " 1.9.0 ", "landed": True}).json()["lots"]
+    landed = client.put("/boards/p/lots", json={"name": " 1.9.0 ", "state": "landed"}).json()["lots"]
     assert [(x["name"], x["goal"], x["state"]) for x in landed] == [("1.9.0", "Mise en avant", "landed")]
     assert [x["name"] for x in client.get("/boards/p").json()["board"]["lots"]] == ["1.9.0"]
+    abandoned = client.put("/boards/p/lots", json={"name": "1.9.0", "state": "abandoned"}).json()["lots"]
+    assert [x["state"] for x in abandoned] == ["abandoned"]
+    assert client.put("/boards/p/lots", json={"name": "1.9.0", "state": "fermé"}).status_code == 422
     assert client.put("/boards/p/lots", json={"name": "x" * 41}).status_code == 422
     assert client.put("/boards/zz/lots", json={"name": "a"}).status_code == 404
     assert client.delete("/boards/p/lots/inconnu").status_code == 404
@@ -571,15 +574,14 @@ def test_the_conversations_of_a_lot_are_opened_by_a_message_and_read_with_its_po
     world.define("livraison", FLOW + '\n[lots]\nsteward = "gestionnaire"\n')
     client.put("/boards/livraison/lots", json={"name": "Lot été 2"})
     where = "/boards/livraison/lots/Lot%20%C3%A9t%C3%A9%202/conversations"
-    assert client.get(where).json() == {"conversations": [], "steward": "gestionnaire", "steward_name": "gestionnaire", "landed": False}
+    assert client.get(where).json() == {"conversations": [], "steward": "gestionnaire", "steward_name": "gestionnaire"}
     r = client.post(where, json={"text": "Où en est-on ?"})
     assert r.status_code == 201 and r.json()["outcome"] == "started"
     assert [c["thread"] for c in client.get(where).json()["conversations"]] == ["lot:Lot été 2"]
     assert client.post(where, json={"text": "x", "new": True}).status_code == 201
     assert client.post(where, json={"text": "x", "conversation": "n"}).status_code == 404
-    client.put("/boards/livraison/lots", json={"name": "Lot été 2", "landed": True})
-    assert client.get(where).json()["landed"] is True
-    assert client.post(where, json={"text": "x"}).status_code == 409  # LANDED
+    client.put("/boards/livraison/lots", json={"name": "Lot été 2", "state": "abandoned"})
+    assert client.post(where, json={"text": "x"}).status_code == 409  # LOT_NOT_OPEN
     assert client.post("/boards/livraison/lots/absent/conversations", json={"text": "x"}).status_code == 404
     assert client.get("/boards/livraison/lots/absent/conversations").status_code == 404
 

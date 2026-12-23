@@ -32,3 +32,9 @@ test("568:lots the headers are said by the cells when stacked, and the actions s
   assert.match(inNarrow(".board-lots .table thead"), /clip-path/);
   assert.match(inNarrow(".board-lots__actions"), /justify-content:\s*flex-start/);
 });
+
+test("647:C5 the head's confirmation wraps under the threshold: its text takes the width, its buttons pass below", () => {
+  assert.match(rules(".board-lothead .notice"), /flex-wrap:\s*wrap/);
+  const phone = /@media\s*\(max-width:\s*520px\)\s*\{\s*\.board-lothead__asked\s*\{([^{}]*)\}/.exec(css);
+  assert.match(phone?.[1] ?? "", /flex-basis:\s*calc\(100% - 32px\)/);
+});

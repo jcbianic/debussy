@@ -152,7 +152,7 @@ class Holding(Protocol):
 
 
 class Lot(Protocol):
-    """What a card reads of a lot of its board (card 568): its name, its goal and its state, `open` or `landed` (Board's `LotView`)."""
+    """What a card reads of a lot of its board (card 568): its name, its goal and its state, `open`, `landed` or `abandoned` (Board's `LotView`)."""
 
     @property
     def name(self) -> str: ...

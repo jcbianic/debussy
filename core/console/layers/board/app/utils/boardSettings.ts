@@ -172,7 +172,7 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
       return { figure: counted(holders.length, U.agents), facts: boardPostTally(board), faces: holders.map((r) => ({ id: r.agent, name: r.agent_name, has_face: r.has_face })) };
     }
     case "groups": return { figure: counted(board.issues.length, U.groups), facts: [] };
-    case "lots": return { figure: counted(board.lots.length, U.lots), facts: [] };
+    case "lots": return { figure: counted(board.lots.filter((l) => l.state === "open").length, U.lots), facts: [] };
   }
 }
 

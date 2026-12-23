@@ -210,27 +210,27 @@ def checked_group(
 
 
 LOT_GOAL_MAX = 600
-LOT_STATES = ("open", "landed")
+LotState = Literal["open", "landed", "abandoned"]  # a lot is open, or it is not: the two others differ by their word alone (card 647)
 
 
 @dataclass(frozen=True)
 class Lot:
     """A lot of a board (card 568): a release target the board declares, by its `name` (one line, `card.LOT_MAX` at most, unique on its board
-    once folded), its `goal` and its `state`, `open` then `landed`; `born_after` the highest id of the board's assignments when it was
+    once folded), its `goal` and its `state`, `open` until it is `landed` or `abandoned`; `born_after` the highest id of the board's assignments when it was
     declared: a conversation of its thread is its own if born after. Kept by the ledger, never by the board's file."""
 
     name: str
     goal: str = ""
-    state: str = "open"
+    state: LotState = "open"
     born_after: int = 0
 
 
 def lot_rank(lot: Lot) -> tuple[bool, list[int | tuple[bool, str]]]:
-    """Where a lot stands among its board's: open before landed, then by version (`1.8.2` before `1.8.123`, a pre-release before its
+    """Where a lot stands among its board's: the open ones before the others, then by version (`1.8.2` before `1.8.123`, a pre-release before its
     release), then the free names; equal ranks keep the order they were first set in."""
     parts = re.split(r"([0-9]+)", re.sub(r"^v(?=[0-9])", "", card.fold(lot.name)))  # `[0-9]`, not `\d`: `int` must read it
     numbered = not parts[0]
-    return lot.state == "landed", [int(p) if i % 2 else (not (numbered and re.match("-[a-z]", p)), p) for i, p in enumerate(parts)]
+    return lot.state != "open", [int(p) if i % 2 else (not (numbered and re.match("-[a-z]", p)), p) for i, p in enumerate(parts)]
 
 
 def checked_lot(name: str, goal: str = "") -> tuple[str, str]:

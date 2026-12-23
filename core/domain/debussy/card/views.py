@@ -1267,7 +1267,7 @@ class CardMark(View):
 
 
 class CardLot(View):
-    """The lot of its board a card is carried by (card 568): its name, its goal and its state, `open` or `landed`."""
+    """The lot of its board a card is carried by (card 568): its name, its goal and its state, `open`, `landed` or `abandoned`."""
 
     name: str
     goal: str

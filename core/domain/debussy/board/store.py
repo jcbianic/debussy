@@ -182,6 +182,17 @@ SCHEMA_V22 = """
 # The highest assignment id of the board when a lot is declared (card 635): its conversations are those born after. 0 for a lot declared before: all of its thread are its own.
 SCHEMA_V23 = "ALTER TABLE board_lots ADD COLUMN born_after INTEGER NOT NULL DEFAULT 0;"
 
+# A lot may be abandoned (card 647): SQLite changes no CHECK, so the table is rebuilt, in the order its lots were set.
+SCHEMA_V24 = """
+    CREATE TABLE board_lots_v24 (
+      board TEXT NOT NULL, folded TEXT NOT NULL, name TEXT NOT NULL, goal TEXT NOT NULL DEFAULT '',
+      state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'landed', 'abandoned')),
+      born_after INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (board, folded));
+    INSERT INTO board_lots_v24 SELECT board, folded, name, goal, state, born_after FROM board_lots ORDER BY rowid;
+    DROP TABLE board_lots;
+    ALTER TABLE board_lots_v24 RENAME TO board_lots;
+"""
+
 _SEARCHED = ("id", "name")
 
 

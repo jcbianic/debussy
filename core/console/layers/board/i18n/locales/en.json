@@ -364,7 +364,6 @@
     "lanes": {
       "none": "No lot",
       "noneGoal": "The cards no lot carries",
-      "landed": "landed",
       "count": "{n} card | {n} cards",
       "owed": "{n} for you",
       "fold": "Fold the lane",
@@ -629,18 +628,18 @@
       "notMade": "not cloned yet",
       "state": "{where} — {made}"
     },
-    "lotPick": {"trigger": "Put card {card} “{title}” in a lot", "none": "No lot", "landed": "{name} · landed", "retarget": "Its agent will retarget"},
-    "lotStrip": {"open": "Open the page of lot {name}", "title": "Lots", "add": "New lot", "none": "No open lot: declare one to group cards into a delivery.", "taken": "{name} already exists (open, {cards})", "cards": "{n} card | {n} cards", "takenLanded": "{name} has landed, pick another name", "manage": "Manage lots", "all": "All cards", "see": "See {name}"},
-    "lotTalk": {"button": "Talk to the steward of lot {name}", "panel": "Steward of lot {name}", "close": "Close the conversation", "page": "Lot page", "unknown": "This board has no lot “{name}”.", "label": "Conversation with the lot's steward", "reading": "Reading the conversation…", "sample": "[lots]\nsteward = \"satie\"", "noPostTitle": "No lot steward on this board", "noPost": "Declare the post in the board's file to talk to a steward of this lot:", "configure": "Configure the board", "say": "Say to the lot's steward", "write": "Write to {name}…", "start": "No message yet: the lot's steward is born at the first.", "nothing": "No conversation has taken place on this lot.", "landed": "Lot landed: the conversation is read-only.", "fresh": "New conversation: the first message gives birth to it.", "closed": "Conversation closed, read-only."},
-    "lotPage": {"changedAt": "Changed at {at}", "before": "Before", "toTalks": "Go to the conversations","title": "Lot {name}", "cards": "Cards of the lot", "loading": "Reading the cards of the lot…", "none": "No card in this lot.", "awaits": "Waits for you", "delivered": "delivered", "more": "See all {n} cards", "onBoard": "See on the board", "goal": "Goal", "reopen": "Reopen", "save": "Save", "cancel": "Cancel", "goalNone": "This lot has no goal.", "landAsk": "Land the lot {name}? Its cards stay in it; you can reopen it.", "landConfirm": "Land", "unknown": "This board has no lot « {name} ».", "backToBoard": "Back to the board"},
+    "lotPick": {"trigger": "Put card {card} “{title}” in a lot", "none": "No lot", "landed": "{name} · {state}", "retarget": "Its agent will retarget"},
+    "lotStrip": {"open": "Open the page of lot {name}", "title": "Lots", "add": "New lot", "none": "No open lot: declare one to group cards into a delivery.", "taken": "{name} already exists (open, {cards})", "cards": "{n} card | {n} cards", "takenLanded": "{name} already exists ({state}): reopen it to use this name again, or pick another one", "manage": "Manage lots", "all": "All cards", "see": "See {name}"},
+    "lotTalk": {"button": "Talk to the steward of lot {name}", "panel": "Steward of lot {name}", "close": "Close the conversation", "page": "Lot page", "unknown": "This board has no lot “{name}”.", "label": "Conversation with the lot's steward", "reading": "Reading the conversation…", "sample": "[lots]\nsteward = \"satie\"", "noPostTitle": "No lot steward on this board", "noPost": "Declare the post in the board's file to talk to a steward of this lot:", "configure": "Configure the board", "say": "Say to the lot's steward", "write": "Write to {name}…", "start": "No message yet: the lot's steward is born at the first.", "nothing": "No conversation has taken place on this lot.", "landed": "Lot {state}: the conversation is read-only.", "fresh": "New conversation: the first message gives birth to it.", "closed": "Conversation closed, read-only."},
+    "lotPage": {"changedAt": "Changed at {at}", "before": "Before", "toTalks": "Go to the conversations","title": "Lot {name}", "cards": "Cards of the lot", "loading": "Reading the cards of the lot…", "none": "No card in this lot.", "awaits": "Waits for you", "delivered": "delivered", "more": "See all {n} cards", "onBoard": "See on the board", "goal": "Goal", "reopen": "Reopen", "save": "Save", "cancel": "Cancel", "goalNone": "This lot has no goal.", "abandon": "Abandon", "abandonAsk": "Abandon the lot {name}? Its cards stay in it and those in progress carry on; you can reopen it.", "landAsk": "Land the lot {name}? Its cards stay in it; you can reopen it.", "landConfirm": "Land", "unknown": "This board has no lot « {name} ».", "backToBoard": "Back to the board"},
     "lots": {
       "pip": "Lot {name}",
-      "pipLanded": "Lot {name} · landed",
+      "pipLanded": "Lot {name} · {state}",
       "title": "Lots",
       "hint": "What the board ships in one go, in the order of delivery · declared on this machine, not in the file.",
       "col": { "name": "Lot", "goal": "Goal", "cards": "Cards", "state": "State" },
-      "state": { "open": "open", "landed": "landed" },
-      "none": "No lot: the board does not group its cards into deliveries yet.",
+      "state": { "open": "open", "landed": "landed", "abandoned": "abandoned" },
+      "filed": "Put away", "files": "Landing puts a delivered lot under “Put away”. A lot that will not be delivered is abandoned from its page. Both can be reopened.", "reopenLot": "Reopen: {name}", "none": "No lot: the board does not group its cards into deliveries yet.",
       "add": "New lot",
       "nameLabel": "Lot name",
       "namePlaceholder": "name (1.9.0)",
@@ -650,7 +649,7 @@
       "goal": "Change the goal",
       "land": "Land",
       "remove": "Remove",
-      "note": "A landed lot takes no more cards. A lot is removed only when empty. Debussy creates no branch or tag: landing is the Director's gesture."
+      "note": "A lot that is put away takes no more cards. A lot is removed only when empty. Debussy creates no branch or tag: landing and abandoning are the Director's gestures."
     },
     "groups": {
       "title": "Issue and PR groups",
