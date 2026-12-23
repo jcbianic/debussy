@@ -35,6 +35,8 @@ def test_the_issues_of_every_group_of_every_board_are_offered_each_once(world_wi
         ("acme/produit#12", "p", "backlog", "Le tableau", None),
         ("acme/produit#7", "p", "backlog", "Une autre", None),
     ]  # the second group reads the same two: each issue is offered once, by the first group that has it
+    name = world_with_issues.boards.get("p").board.name
+    assert name and {i.board_name for i in got.issues} == {name}
 
 
 def test_github_is_asked_anew_only_when_the_caller_says_so(world_with_issues):
@@ -55,6 +57,7 @@ def test_an_issue_taken_into_the_plan_is_an_intake_and_is_offered_no_more_even_d
         "backlog",
         "raw",
     )
+    assert made.board_name == world_with_issues.boards.get("p").board.name
     assert plans.take(TakeIssue(board="p", group="backlog", number=12), DIRECTOR).key == made.key
     assert [i.title for i in plans.issues().issues] == ["Une autre"]
     plans.set(made.key, PlanChange.dropped("en double"), DIRECTOR)

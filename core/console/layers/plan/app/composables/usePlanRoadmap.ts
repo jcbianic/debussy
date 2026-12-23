@@ -7,8 +7,13 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
   const { said } = useNotify();
   const tongue = useTongue();
   const { busy, failure, run } = useAct();
-  const { ready, plan: data, error, refresh } = usePlanRead(cut);
+  const { ready: planReady, plan: data, error, refresh } = usePlanRead(cut);
+  const boards = usePlanBoards();
+  const ready = Promise.all([planReady, boards.ready]).then(() => undefined);
 
+  // What the grid is cut by is said by the answer it draws, never by the address: while another cut is read, the columns are still those of the last one.
+  const shown = computed(() => data.value?.cut ?? toValue(cut));
+  const stale = computed(() => !!data.value && planCutKey(shown.value) !== planCutKey(toValue(cut)));
   const columns = computed(() => data.value?.columns ?? []);
   const rows = computed(() => data.value?.rows ?? []);
   const problem = computed(() => data.value?.problem ?? "");
@@ -56,5 +61,5 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
     return done;
   }
 
-  return { ready, error, columns, rows, releases, problem, empty, busy, failure, place, file, refresh };
+  return { ready, error, shown, stale, columns, rows, releases, looks: boards.looks, problem, empty, busy, failure, place, file, refresh };
 }

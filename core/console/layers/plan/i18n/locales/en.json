@@ -52,6 +52,9 @@
       "brief": "Brief",
       "briefPlaceholder": "What it asks",
       "noBoard": "No board can take a card for now.",
+      "pickBoard": "Pick a board…",
+      "pickType": "Pick a type…",
+      "choose": "Pick its board and its type to rank it ready.",
       "hint": "Its board, its type and its brief are enough to arm it.",
       "rank": "Rank: ready",
       "clarify": "To be made precise",
@@ -92,27 +95,28 @@
       "capture": "note an idea"
     },
     "road": {
-      "hint": "Drag an intake from one horizon to another, or pick its horizon on the card.",
+      "hint": "Drag an intake from one horizon to another, or pick its horizon on its tile.",
+      "hintRelease": "Drag a feature into a release to file it there, or into “No release” to take it out.",
       "none": "No horizon",
       "move": "The intake's horizon",
       "horizons": {
         "now": "Now",
         "next": "Next",
         "later": "Later",
-        "live": "In progress"
+        "live": "Armed"
       },
       "empty": "Nothing is placed yet: rank intakes in the triage and they come here.",
       "problem": "The horizons file is not read: {why}. The last valid definition stays in use.",
       "moved": "Intake placed in “{horizon}”.",
       "gatewayDown": "The gateway does not answer: the road will be read again as soon as it is back.",
       "rows": {
-        "none": "Free",
+        "none": "Ungrouped",
         "feature": "By feature",
         "board": "By board"
       },
       "noFeature": "No feature",
       "noBoard": "No board",
-      "group": "Group",
+      "group": "Rows:",
       "columns": {
         "horizon": "Horizon",
         "release": "Release"
@@ -120,7 +124,7 @@
       "noRelease": "No release",
       "filed": "Feature filed in “{release}”.",
       "unfiled": "Feature taken out of its release.",
-      "columnsLabel": "Columns"
+      "columnsLabel": "Columns:"
     },
     "arm": {
       "action": "Arm",
@@ -148,7 +152,7 @@
       "archived": "archived"
     },
     "subs": "{done}/{total} sub-cards",
-    "live": "The armed cards, read on their boards: nothing is moved here.",
+    "live": "The cards born from an intake of this plan. Cards created on a board do not show here.",
     "nav": {
       "label": "Planning",
       "yours": "{n} to arm for you",
@@ -162,6 +166,8 @@
       "take": "Take in"
     },
     "feature": {
+      "horizon": "Horizon: {horizon}",
+      "release": "Release: {release}",
       "progress": "{done}/{total} finished",
       "blockRefused": "Blocking refused",
       "working": "{n} in progress",
@@ -185,19 +191,18 @@
       "add": "Blocked by…"
     },
     "frontier": {
-      "title": "Frontier",
-      "hint": "The ready intakes whose blockers are all finished. Only they can be armed.",
-      "none": "Nothing to arm for now."
+      "now": "can be armed now"
     },
     "release": {
-      "open": "In progress",
+      "open": "Open",
       "ready": "Ready",
       "delivered": "Delivered",
       "reopened": "Reopened",
       "deliver": "Mark delivered",
       "title": "Releases",
-      "hint": "Features filed in a release take its horizon. It is ready when every intake is finished; only the Director delivers it, and it is then frozen.",
+      "hint": "Features filed in a release take its horizon. It is ready when every intake is finished; only you deliver it, and it is then frozen.",
       "none": "No release to deliver.",
+      "bare": "No feature filed: drag one into its column",
       "name": "Name",
       "date": "Indicative date",
       "add": "Add",
@@ -215,7 +220,8 @@
       "quiet": "quiet",
       "collapsed": "Close the conversation to see the team again.",
       "source": "Declared in {file}",
-      "emptyTitle": "The plan has no team yet",
+      "emptyTitle": "No team of the plan",
+      "emptyHow": "how to declare one",
       "emptyBody": "A recruit reads the plan and sorts it with you; arming stays your act. The team is declared in the instance, like a board's:",
       "emptyPr": "It goes through the instance's PR. An agent must exist first: Agents page."
     },

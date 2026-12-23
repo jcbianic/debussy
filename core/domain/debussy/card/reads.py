@@ -393,7 +393,7 @@ class BoardReads:
                     type=c.type,
                     type_label=types.get(c.type, c.type),
                     state=c.state,
-                    state_label=self._state_label(cycles, c),
+                    state_label=rd.state_label(cycles, c),
                     delivered_at=c.state_at,
                     archived=c.archived_at is not None,
                     parent=c.parent,
@@ -402,7 +402,7 @@ class BoardReads:
                 for c in shown
             ],
             parents=[
-                DeliveredParent(id=m.id, title=m.title, state_label=self._state_label(cycles, m), outcome=outcome(m.state))
+                DeliveredParent(id=m.id, title=m.title, state_label=rd.state_label(cycles, m), outcome=outcome(m.state))
                 for m in dv.mothers(shown, {c.id for c in won}, known)
             ],
         )
@@ -845,11 +845,6 @@ class BoardReads:
                 continue
             stands.append(f"{st.st_mtime_ns}.{st.st_size}")
         return "/".join(stands)
-
-    @staticmethod
-    def _state_label(cycles: Cycles, c: CardEntry) -> str:
-        """The label of the state a card is in, on its board's cycles."""
-        return next((s.label for s in cycles.cards.states if s.id == c.state), c.state)
 
     @staticmethod
     def _by_type(cycles: Cycles, seen: Sequence[st.Seen]) -> builtins.list[TypeStats]:

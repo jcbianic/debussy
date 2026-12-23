@@ -1,13 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import TriageRegion from "./TriageRegion.vue";
 
 startEach(import.meta.url);
 
-const idea = (n: number, title: string, brief = "") =>
-  ({ key: `intake:${n}`, source: "idea", title, brief, board: "", group: "", type: "", triage: "raw", reason: "", done_by: null, merged_into: "", card: null, horizon: "", created_at: "2026-11-28T10:00:00Z", created_by: "director", created_by_name: "director" });
+const idea = (n: number, title: string, brief = "", more: Record<string, unknown> = {}) =>
+  ({ key: `intake:${n}`, source: "idea", title, brief, board: "", group: "", type: "", triage: "raw", reason: "", done_by: null, merged_into: "", card: null, horizon: "", created_at: "2026-11-28T10:00:00Z", created_by: "director", created_by_name: "director", ...more });
+const CHOSEN = { board: "b1", board_name: "Debussy", type: "feature" };   // an intake whose board and type were decided
 const BOARDS = { boards: [{ id: "b1", name: "Debussy", problem: "", post: false, types: [{ id: "feature", label: "feature" }] }] };
 
 function serve(raw: ReturnType<typeof idea>[]) {
@@ -45,7 +47,7 @@ test("choosing another row brings it in front", async () => {
 });
 
 test("ranking sends the form as a ready triage, the intake leaves the list, and no card is asked for", async () => {
-  serve([idea(1, "Premier", "Un brief"), idea(2, "Second")]);
+  serve([idea(1, "Premier", "Un brief", CHOSEN), idea(2, "Second")]);
   const { find, findAll } = await region();
   (find("[data-test=plan-rank]") as HTMLButtonElement).click();
   await settle();
@@ -78,7 +80,7 @@ test("once every intake is sorted, it says so and leads to the road", async () =
 });
 
 test("a refusal of the plan is told, and the intake stays", async () => {
-  serve([idea(1, "Premier")]);
+  serve([idea(1, "Premier", "", CHOSEN)]);
   gateway.on("POST /api/plan/changes", () => { throw gateway.failure(422, "une entrée prête a un board, un type et un brief"); });
   const { find, findAll } = await region();
   (find("[data-test=plan-rank]") as HTMLButtonElement).click();
@@ -87,7 +89,7 @@ test("a refusal of the plan is told, and the intake stays", async () => {
   assert.equal(findAll("[data-test=plan-intake]").length, 1);
 });
 
-const gh = (n: number, title: string) => ({ source: `acme/produit#${n}`, number: n, title, body: "Un corps", url: "", board: "b1", group: "backlog", card: null });
+const gh = (n: number, title: string) => ({ source: `acme/produit#${n}`, number: n, title, body: "Un corps", url: "", board: "b1", board_name: "Debussy", group: "backlog", card: null });
 
 test("the issues the groups offer are listed apart from the ideas, and taking one brings it in front as an intake", async () => {
   const live = serve([idea(1, "Une idée")]);
@@ -97,7 +99,7 @@ test("the issues the groups offer are listed apart from the ideas, and taking on
   const { find, findAll } = await region();
   const row = find("[data-test=plan-issue]")!;
   assert.match(row.textContent ?? "", /Le tableau/);
-  assert.match(row.textContent ?? "", /#12/);
+  assert.match(row.textContent ?? "", /#12 · Debussy/);
   (find("[data-test=plan-issue-take]") as HTMLButtonElement).click();
   await settle();
   assert.equal(findAll("[data-test=plan-issue]").length, 0);
@@ -121,8 +123,8 @@ test("when GitHub is down, a banner says why and the ideas are still sorted", as
 });
 
 test("the ranking form offers the features and a new one, which asks for its title, and ranking sends what it picked", async () => {
-  serve([idea(1, "Premier", "Un brief")]);
-  gateway.on("GET /api/plan", () => ({ cut: {}, columns: [{ key: "now", tiles: [{ kind: "feature", feature: { key: "feature:1", title: "Planifier", destination: "x", horizon: "now", intakes: [], progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } } }] }], triage: [idea(1, "Premier", "Un brief")] }));
+  serve([idea(1, "Premier", "Un brief", CHOSEN)]);
+  gateway.on("GET /api/plan", () => ({ cut: {}, columns: [{ key: "now", tiles: [{ kind: "feature", feature: { key: "feature:1", title: "Planifier", destination: "x", horizon: "now", intakes: [], progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } } }] }], triage: [idea(1, "Premier", "Un brief", CHOSEN)] }));
   gateway.on("POST /api/plan/features", { key: "feature:2", title: "Neuve", destination: "", horizon: "", intakes: [], progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } });
   const { find } = await region();
   const pick = find("[data-test=plan-feature-pick]") as HTMLSelectElement;
@@ -145,7 +147,7 @@ test("the ranking form offers the features and a new one, which asks for its tit
 const PEOPLE = [{ login: "alma", name: "Alma" }, { login: "boris", name: "Boris" }];
 
 test("424:C1 with several Directors the form offers « Pour », says who the card is born for, and ranking addresses the intake", async () => {
-  serve([idea(1, "Premier", "Un brief")]);
+  serve([idea(1, "Premier", "Un brief", CHOSEN)]);
   gateway.on("GET /api/plan/addressees", PEOPLE);
   const { find } = await region();
   const pick = find("[data-test=plan-addressee]") as HTMLSelectElement;
@@ -163,7 +165,7 @@ test("424:C1 with several Directors the form offers « Pour », says who the car
 });
 
 test("with no one to address, the field is hidden and ranking addresses nobody", async () => {
-  serve([idea(1, "Premier", "Un brief")]);
+  serve([idea(1, "Premier", "Un brief", CHOSEN)]);
   gateway.on("GET /api/plan/addressees", [PEOPLE[0]]);
   const { find } = await region();
   assert.equal(find("[data-test=plan-addressee]"), null);
@@ -201,4 +203,36 @@ test("491:C9 a scope the plan refuses is told as a failed read is today, and the
   const { find } = await region({ capturing: false, cut: { ...LIMITED, boards: ["zz"] } });
   assert.ok(find("[data-test=plan-triage]"));
   assert.match(find("[data-test=plan-triage]")!.textContent ?? "", /La passerelle ne répond pas/);
+});
+
+const choose = async (el: Element | null, value: string) => { (el as HTMLSelectElement).value = value; el!.dispatchEvent(new Event("change")); await settle(); };
+const TWO = { boards: [...BOARDS.boards, { id: "b2", name: "Site", problem: "", post: false, types: [{ id: "page", label: "Page" }, { id: "text", label: "Texte" }] }] };
+
+test("an idea without a board opens with none and no type, « Ranger : prête » disabled, and neither the form nor its button ranks it until both are chosen", async () => {
+  serve([idea(1, "Premier", "Un brief")]);
+  gateway.on("GET /api/boards", TWO);
+  const { find } = await region();
+  const [board, type, rank] = ["board", "type", "rank"].map((x) => find(`[data-test=plan-${x}]`)!) as [HTMLSelectElement, HTMLSelectElement, HTMLButtonElement];
+  assert.deepEqual([board.value, board.selectedOptions[0]!.textContent, type.value, type.selectedOptions[0]!.textContent], ["", "Choisir un board…", "", "Choisir un type…"]);
+  assert.equal(rank.disabled, true);
+  assert.equal(find("[data-test=plan-decide-hint]")!.textContent, "Choisissez son board et son type pour la ranger prête.");
+  find("[data-test=plan-decide]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await settle();
+  assert.equal(gateway.to("POST /api/plan/changes").length, 0);
+  await choose(board, "b2");
+  assert.equal(rank.disabled, true, "a board of two types leaves the type to choose");
+  await choose(type, "text");
+  assert.equal(rank.disabled, false);
+  assert.match(find("[data-test=plan-decide-hint]")!.textContent ?? "", /suffisent pour l'armer/);
+  rank.click();
+  await settle();
+  assert.deepEqual((gateway.to("POST /api/plan/changes")[0]!.body as { change: unknown }).change, { kind: "triaged", triage: "ready", board: "b2", type: "text", brief: "Un brief" });
+});
+
+test("what is still to choose is said in English too", async () => {
+  await inLanguage("en", async () => {
+    serve([idea(1, "Premier")]);
+    const { find } = await region();
+    assert.equal(find("[data-test=plan-decide-hint]")!.textContent, "Pick its board and its type to rank it ready.");
+  });
 });

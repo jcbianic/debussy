@@ -57,7 +57,7 @@ test("the road offers its three groupings as links that keep its view, the one i
   const fr = tongueOf("fr");
   const none = planRows(fr, { columns: "horizon", rows: "none", scope: "all", boards: [] });
   assert.deepEqual(none.map((r) => [r.label, r.to, r.active]), [
-    ["Libre", "/plan?vue=route", true],
+    ["Sans regroupement", "/plan?vue=route", true],
     ["Par feature", "/plan?vue=route&coupe=horizon%3Afeature%3Aall", false],
     ["Par board", "/plan?vue=route&coupe=horizon%3Aboard%3Aall", false],
   ]);

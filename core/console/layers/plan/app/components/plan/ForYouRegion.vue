@@ -17,7 +17,7 @@ const title = computed(() => rows.value.find((r) => r.intake.key === arming.valu
       <li v-for="r in rows" :key="r.intake.key" class="plan-foryou__row" data-test="plan-foryou-row">
         <div class="plan-foryou__what">
           <b>{{ r.intake.title }}</b>
-          <span><span v-if="r.feature">{{ r.feature }}</span><span v-if="r.intake.board">{{ r.intake.board }}</span></span>
+          <span><span v-if="r.feature">{{ r.feature }}</span><span v-if="r.intake.board_name">{{ r.intake.board_name }}</span></span>
         </div>
         <ul class="plan-foryou__from">
           <li v-for="b in r.blockers" :key="b.key" class="plan-foryou__blocker">

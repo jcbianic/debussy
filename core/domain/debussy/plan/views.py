@@ -25,11 +25,12 @@ class PlanRecruit(View):
 
 class IntakeProgress(View):
     """What an armed intake reads of its card, computed at each reading (`progress.py`): the card, its phase (`working`, `finished`,
-    `failed` or `archived`), its state, its column and activity word on its board, and its sub-cards counted when it is a parent."""
+    `failed` or `archived`), its state (`state_label`, what its board calls it), its column and activity word on its board, and its sub-cards counted when it is a parent."""
 
     card: int
     phase: Literal["working", "finished", "failed", "archived"]
     state: str
+    state_label: str = ""
     column: str = ""
     word: str = ""
     sub_done: int = 0
@@ -56,6 +57,7 @@ class IntakeView(View):
     title: str
     brief: str
     board: str
+    board_name: str = ""  # what a person reads of `board` (ADR 0076); empty: none, or a board the ledger no longer has
     group: str
     type: str
     triage: str
@@ -65,7 +67,8 @@ class IntakeView(View):
     card: int | None
     horizon: str  # the effective one: its own, else its feature's
     feature: str = ""
-    addressee: str = ""  # the login of the Director its card will be born in the name of, else empty (a login, never a name: the name is a file outside the ledger)
+    addressee: str = ""  # the login of the Director its card will be born in the name of, else empty
+    addressee_name: str = ""  # their display name, what a person reads (the login when the instance does not know it)
     created_at: str
     created_by: str
     created_by_name: str
@@ -75,12 +78,14 @@ class IntakeView(View):
     frontier: bool = False  # ready, no card yet, and nothing holds it: the intakes that arm
 
     @classmethod
-    def of(cls, i: Intake, progress: IntakeProgress | None = None, horizon: str | None = None) -> IntakeView:
+    def of(
+        cls, i: Intake, progress: IntakeProgress | None = None, horizon: str | None = None, board_name: str = "", addressee_name: str = ""
+    ) -> IntakeView:
         return cls(
-            key=intake_key(i.id), source=i.source, title=i.title, brief=i.brief, board=i.board, group=i.grp, type=i.type, triage=i.triage,
+            key=intake_key(i.id), source=i.source, title=i.title, brief=i.brief, board=i.board, board_name=board_name, group=i.grp, type=i.type, triage=i.triage,
             reason=i.reason, done_by=i.done_by, merged_into=intake_key(i.merged_into) if i.merged_into is not None else "", card=i.card,
             horizon=i.horizon if horizon is None else horizon, feature=feature_key(i.feature) if i.feature is not None else "",
-            addressee=i.addressee, created_at=i.created_at, created_by=i.created_by, created_by_name=name_of(i.created_by),
+            addressee=i.addressee, addressee_name=addressee_name or i.addressee, created_at=i.created_at, created_by=i.created_by, created_by_name=name_of(i.created_by),
             progress=progress,
         )  # fmt: skip
 
@@ -104,6 +109,7 @@ class FeatureView(View):
     destination: str
     horizon: str  # the effective one: its own, else its release's
     release: str = ""
+    release_name: str = ""
     progress: FeatureProgress = FeatureProgress()
     intakes: list[IntakeView] = []
     frontier: list[str] = []
@@ -116,10 +122,11 @@ class FeatureView(View):
         intakes: list[IntakeView] | None = None,
         frontier: list[str] | None = None,
         horizon: str | None = None,
+        release_name: str = "",
     ) -> FeatureView:
         return cls(
             key=feature_key(f.id), title=f.title, destination=f.destination, horizon=f.horizon if horizon is None else horizon,
-            release=release_key(f.release) if f.release is not None else "", progress=progress or FeatureProgress(),
+            release=release_key(f.release) if f.release is not None else "", release_name=release_name, progress=progress or FeatureProgress(),
             intakes=intakes or [], frontier=frontier or [],
         )  # fmt: skip
 
@@ -226,6 +233,7 @@ class PlanIssue(View):
     body: str
     url: str
     board: str
+    board_name: str
     group: str
     card: int | None
 

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import RoadmapRegion from "./RoadmapRegion.vue";
 
@@ -61,7 +62,7 @@ test("a refusal of the plan is told, and the tile stays where it was", async () 
   assert.equal(findAll("[data-test=plan-column]")[0]!.querySelectorAll("[data-test=plan-tile]").length, 1);
 });
 
-test("arming a ready tile asks for the board's load only then, arms it, and the tile moves to « En cours » read-only", async () => {
+test("arming a ready tile asks for the board's load only then, arms it, and the tile moves to the live column read-only", async () => {
   const ready = intake(1, "Prête", "now");
   const card = { card: 12, phase: "working", state: "framing", column: "", word: "travaille", sub_done: 0, sub_failed: 0, sub_total: 0 };
   let armed = false;
@@ -97,7 +98,7 @@ test("it offers the three groupings as links, reads the cut the address asks, an
   const { find, findAll } = await mount(RoadmapRegion, { cut: by });
   await settle();
   assert.deepEqual(gateway.to("GET /api/plan")[0]!.query, { columns: "horizon", rows: "feature", scope: "all" });
-  assert.deepEqual(findAll("[data-test=plan-cut]").map((a) => [a.textContent?.trim(), a.getAttribute("aria-current")]), [["Libre", null], ["Par feature", "true"], ["Par board", null]]);
+  assert.deepEqual(findAll("[data-test=plan-cut]").map((a) => [a.textContent?.trim(), a.getAttribute("aria-current")]), [["Sans regroupement", null], ["Par feature", "true"], ["Par board", null]]);
   assert.equal(findAll("[data-test=plan-row]").length, 2);
   assert.match(find("[data-test=plan-row-head]")!.textContent ?? "", /3\/5 finies, 1 en cours/);
 });
@@ -123,7 +124,7 @@ test("the road offers its axes of columns as links, and a feature dropped on a r
   gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => ({ key: "feature:1", before: { kind: "filed", release: "", horizon: "", after: "" }, after: (call.body as { change: unknown }).change }));
   const { findAll } = await mount(RoadmapRegion, { cut });
   await settle();
-  assert.deepEqual(findAll("[data-test=plan-column]").map((c) => c.querySelector("[data-test=plan-column-head]")!.firstChild?.textContent), ["En cours", "1.0", "Sans release"]);
+  assert.deepEqual(findAll("[data-test=plan-column]").map((c) => c.querySelector("[data-test=plan-column-head]")!.firstChild?.textContent), ["Armées depuis le plan", "1.0", "Sans release"]);
   assert.equal(findAll("[data-test=plan-axis]").length, 2);
   const e = new Event("drop", { bubbles: true, cancelable: true });
   Object.assign(e, { dataTransfer: { getData: () => "feature:1" } });
@@ -140,4 +141,59 @@ test("491:C4 limited to boards, the road asks them, the releases' region too, an
   const asked = gateway.to("GET /api/plan").map((c) => c.query?.board);
   assert.ok(asked.length >= 1 && asked.every((b) => b === "b1,b2"), JSON.stringify(asked));
   for (const a of [...findAll("[data-test=plan-cut]"), ...findAll("[data-test=plan-axis]")]) assert.match(a.getAttribute("href") ?? "", /board=b1%2Cb2/);
+});
+
+test("a tile's board carries the mark of the board's own file, and its id is copied, never read", async () => {
+  gateway.on("GET /api/boards", { boards: [{ id: "fnmcdm", name: "Boutique", icon: "store", color: "teal", problem: "", post: false, types: [] }] });
+  serve([{ ...intake(1, "Premier", "now"), board: "fnmcdm", board_name: "Boutique" } as ReturnType<typeof intake>]);
+  const { find } = await region();
+  assert.equal(find("[data-test=plan-tile-board] .mark")!.getAttribute("data-tint"), "teal");
+  assert.doesNotMatch(find("[data-test=plan-road]")!.textContent ?? "", /fnmcdm/);
+});
+
+const RELEASES = { columns: "release", rows: "none", scope: "all", boards: [] as string[] };
+const byRelease = { cut: RELEASES, problem: "", triage: [], releases: [{ key: "release:1", name: "2.4", date: "", horizon: "", state: "open", features: [], delivered_at: "", delivered_by: "", delivered_by_name: "", progress: { total: 0, done: 0, failed: 0, working: 0, to_arm: 0 } }], columns: [{ key: "live", live: true, tiles: [] }, { key: "release:1", tiles: [] }, { key: "", tiles: [{ kind: "intake", intake: intake(1, "Premier") }] }] };
+const said = (findAll: (s: string) => Element[], name: string) => findAll(`[data-test=${name}]`).map((e) => (name === "plan-column-head" ? e.firstChild : e)!.textContent?.trim());
+
+test("from one cut to the other, the grid keeps the axis and the columns of the answer it draws, dimmed, until the new one comes", async () => {
+  serve([intake(1, "Premier", "now")]);
+  const m = await region();
+  const grid = () => m.find("[data-test=plan-grid]")!;
+  assert.equal(grid().getAttribute("aria-busy"), "false");
+  let answer!: (view: unknown) => void;
+  gateway.on("GET /api/plan", () => new Promise((r) => { answer = r; }));
+  // the read's key changed: as in Nuxt, `data` is the old key's until the new one answers
+  await m.set({ cut: RELEASES });
+  await settle();
+  assert.deepEqual(said(m.findAll, "plan-column-head"), ["Maintenant", "Ensuite", "Plus tard", "Sans horizon"], "no horizon's id under the axis of releases");
+  assert.equal(grid().getAttribute("aria-busy"), "true");
+  assert.equal(m.find("[data-test=plan-releases]"), null);
+  answer(byRelease);
+  await settle();
+  assert.deepEqual(said(m.findAll, "plan-column-head"), ["Armées depuis le plan", "2.4", "Sans release"]);
+  assert.equal(grid().getAttribute("aria-busy"), "false");
+});
+
+test("the hint is the axis's: an intake goes from one horizon to the other, a feature into a release", async () => {
+  for (const [language, horizon, release] of [["fr", /d'un horizon à l'autre, ou choisissez son horizon sur sa tuile/, /^Glissez une feature dans une release pour l'y ranger/], ["en", /on its tile/, /^Drag a feature into a release/]] as const) {
+    await inLanguage(language, async () => {
+      serve([intake(1, "Premier", "now")]);
+      const hint = async (cut: typeof CUT) => { const m = await mount(RoadmapRegion, { cut }); await settle(); const text = m.find("[data-test=plan-road-hint]")!.textContent ?? ""; m.unmount(); return text; };
+      assert.match(await hint(CUT), horizon);
+      gateway.on("GET /api/plan", byRelease);
+      assert.match(await hint(RELEASES), release);
+      assert.doesNotMatch(await hint(RELEASES), /carte|card/);
+    });
+  }
+});
+
+test("each row of links says what it cuts, before it and as its accessible name", async () => {
+  for (const [language, labels] of [["fr", ["Lignes :", "Colonnes :"]], ["en", ["Rows:", "Columns:"]]] as const) {
+    await inLanguage(language, async () => {
+      serve([intake(1, "Premier", "now")]);
+      const { find } = await region();
+      const named = ["plan-cuts", "plan-axes"].map((x) => { const nav = find(`[data-test=${x}]`)!; return nav.querySelector(`#${nav.getAttribute("aria-labelledby")}`)?.textContent; });
+      assert.deepEqual(named, labels);
+    });
+  }
 });

@@ -52,6 +52,9 @@
       "brief": "Brief",
       "briefPlaceholder": "Ce qu'elle demande",
       "noBoard": "Aucun board ne peut recevoir une carte pour l'instant.",
+      "pickBoard": "Choisir un board…",
+      "pickType": "Choisir un type…",
+      "choose": "Choisissez son board et son type pour la ranger prête.",
       "hint": "Son board, son type et son brief suffisent pour l'armer.",
       "rank": "Ranger : prête",
       "clarify": "À préciser",
@@ -92,27 +95,28 @@
       "capture": "noter une idée"
     },
     "road": {
-      "hint": "Glissez une entrée d'un horizon à l'autre, ou choisissez son horizon sur la carte.",
+      "hint": "Glissez une entrée d'un horizon à l'autre, ou choisissez son horizon sur sa tuile.",
+      "hintRelease": "Glissez une feature dans une release pour l'y ranger, ou dans « Sans release » pour l'en sortir.",
       "none": "Sans horizon",
       "move": "Horizon de l'entrée",
       "horizons": {
         "now": "Maintenant",
         "next": "Ensuite",
         "later": "Plus tard",
-        "live": "En cours"
+        "live": "Armées depuis le plan"
       },
       "empty": "Rien n'est encore rangé : rangez des entrées au tri, elles viennent ici.",
       "problem": "Le fichier des horizons n'est pas lu : {why}. La dernière définition valide reste en service.",
       "moved": "Entrée placée dans « {horizon} ».",
       "gatewayDown": "La passerelle ne répond pas : la feuille de route se relira dès qu'elle reviendra.",
       "rows": {
-        "none": "Libre",
+        "none": "Sans regroupement",
         "feature": "Par feature",
         "board": "Par board"
       },
       "noFeature": "Sans feature",
       "noBoard": "Sans board",
-      "group": "Regrouper",
+      "group": "Lignes :",
       "columns": {
         "horizon": "Horizon",
         "release": "Release"
@@ -120,7 +124,7 @@
       "noRelease": "Sans release",
       "filed": "Feature rangée dans « {release} ».",
       "unfiled": "Feature sortie de sa release.",
-      "columnsLabel": "Colonnes"
+      "columnsLabel": "Colonnes :"
     },
     "arm": {
       "action": "Armer",
@@ -148,7 +152,7 @@
       "archived": "archivée"
     },
     "subs": "{done}/{total} sous-cartes",
-    "live": "Les cartes armées, lues sur leurs boards : on n'y déplace rien.",
+    "live": "Les cartes nées d'une entrée de ce plan. Les cartes créées sur un board n'y paraissent pas.",
     "nav": {
       "label": "Planification",
       "yours": "{n} à armer pour vous",
@@ -162,6 +166,8 @@
       "take": "Prendre"
     },
     "feature": {
+      "horizon": "Horizon : {horizon}",
+      "release": "Release : {release}",
       "progress": "{done}/{total} finies",
       "blockRefused": "Blocage refusé",
       "working": "{n} en cours",
@@ -185,19 +191,18 @@
       "add": "Bloquée par…"
     },
     "frontier": {
-      "title": "Frontière",
-      "hint": "Les entrées prêtes dont tous les bloqueurs sont finis. Elles seules s’arment.",
-      "none": "Rien à armer pour l’instant."
+      "now": "armable maintenant"
     },
     "release": {
-      "open": "En cours",
+      "open": "Ouverte",
       "ready": "Prête",
       "delivered": "Livrée",
       "reopened": "Rouverte",
       "deliver": "Marquer livrée",
       "title": "Releases",
-      "hint": "Les features rangées dans une release en prennent l'horizon. Elle est prête quand chaque entrée est finie ; seul le Directeur la livre, et elle se fige.",
+      "hint": "Les features rangées dans une release en prennent l'horizon. Elle est prête quand chaque entrée est finie ; vous seul la livrez, et elle se fige.",
       "none": "Aucune release à livrer.",
+      "bare": "Aucune feature rangée : glissez-en une dans sa colonne",
       "name": "Nom",
       "date": "Date indicative",
       "add": "Ajouter",
@@ -215,7 +220,8 @@
       "quiet": "silencieux",
       "collapsed": "Fermez la conversation pour revoir l'équipe.",
       "source": "Déclarée dans {file}",
-      "emptyTitle": "Le plan n'a pas encore d'équipe",
+      "emptyTitle": "Pas d'équipe du plan",
+      "emptyHow": "comment en déclarer une",
       "emptyBody": "Une recrue lit le plan et le trie avec vous ; armer reste votre geste. L'équipe se déclare dans l'instance, comme celle d'un board :",
       "emptyPr": "Elle passe par la PR de l'instance. Un agent doit d'abord exister : page Agents."
     },

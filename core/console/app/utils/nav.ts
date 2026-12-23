@@ -58,7 +58,7 @@ export function isCurrent(item: Pick<NavItem, "match">, path: string): boolean {
 }
 
 export function navPath(path: string, trail: { path: string; crumbs: readonly Crumb[] } | null): string {
-  return (trail?.path === path && trail.crumbs.find((c) => c.to)?.to) || path;
+  return (trail?.path === path && trail.crumbs.find((c) => c.to)?.to?.split("?")[0]) || path;   // a parent's address may carry its view (`/plan?vue=route`): the entry is matched on the path
 }
 
 export function parentPath(crumbs: readonly Crumb[]): string | null {

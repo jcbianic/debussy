@@ -23,12 +23,14 @@ const choose = (field: "board" | "type", e: Event) => set(field, (e.target as HT
       <label class="plan-decide__row">
         <span class="plan-decide__label">{{ t("plan.decide.board") }}</span>
         <select class="plan-select" :value="form.board" data-test="plan-board" @change="choose('board', $event)">
+          <option value="" disabled>{{ t("plan.decide.pickBoard") }}</option>
           <option v-for="b in boards" :key="b.id" :value="b.id">{{ b.name }}</option>
         </select>
       </label>
       <label class="plan-decide__row">
         <span class="plan-decide__label">{{ t("plan.decide.type") }}</span>
         <select class="plan-select" :value="form.type" data-test="plan-type" @change="choose('type', $event)">
+          <option value="" disabled>{{ t("plan.decide.pickType") }}</option>
           <option v-for="ty in types" :key="ty.id" :value="ty.id">{{ ty.label }}</option>
         </select>
       </label>
@@ -56,10 +58,10 @@ const choose = (field: "board" | "type", e: Event) => set(field, (e.target as HT
         <span class="plan-decide__label">{{ t("plan.decide.brief") }}</span>
         <BaseComposer :model-value="form.brief" surface="plan-brief" mode="form" optional :placeholder="t('plan.decide.briefPlaceholder')" data-test="plan-brief" @update:model-value="(v: string) => set('brief', v)" @submit="$emit('rank')" />
       </div>
-      <p class="plan-decide__hint">{{ t("plan.decide.hint") }}</p>
+      <p class="plan-decide__hint" data-test="plan-decide-hint">{{ form.board && form.type ? t("plan.decide.hint") : t("plan.decide.choose") }}</p>
     </template>
     <div class="plan-decide__foot">
-      <UButton type="submit" icon="i-lucide-check" :label="t('plan.decide.rank')" :loading="busy" :disabled="!boards.length || (feature.feature === PLAN_NEW_FEATURE && !feature.title.trim())" data-test="plan-rank" />
+      <UButton type="submit" icon="i-lucide-check" :label="t('plan.decide.rank')" :loading="busy" :disabled="!planRankable(form, feature)" data-test="plan-rank" />
       <UButton color="neutral" variant="outline" icon="i-lucide-help-circle" :label="t('plan.decide.clarify')" :disabled="busy" data-test="plan-clarify" @click="$emit('clarify')" />
       <span class="plan-decide__spacer" />
       <UButton color="neutral" variant="ghost" icon="i-lucide-git-merge" :label="t('plan.decide.merge')" :disabled="busy" data-test="plan-merge" @click="$emit('merge')" />

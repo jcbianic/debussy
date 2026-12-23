@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, dayLabel, dayOf, dayTime, duration, hour, lasting, localZone, shortId, shortPath, shortTime, tokens, usd, zoneOr, elapsed } from "./format.ts";
+import { ago, aimedDay, dayLabel, dayOf, dayTime, daysUntil, duration, hour, lasting, localZone, shortId, shortPath, shortTime, tokens, usd, zoneOr, elapsed } from "./format.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -17,6 +17,16 @@ test("shortTime says the hour alone the day it is read, and never 14/12 in Engli
   const day = (iso: string) => shortTime(at, "Europe/Paris", english, Date.parse(iso));
   assert.equal(day("2026-12-14T20:00:00Z"), "09:55");
   assert.equal(day("2026-12-14T23:30:00Z"), "Dec 14, 09:55");   // already the 15th for the reader
+});
+
+test("aimedDay places a day from the reader's own today, before or after it, and says no lateness", () => {
+  const now = Date.parse("2026-12-14T23:30:00Z");
+  const said = (day: string, zone = "UTC", tongue = FR_TONGUE) => aimedDay(day, now, zone, tongue);
+  assert.deepEqual([said("2026-12-18"), said("2027-01-13"), said("2026-12-14"), said("2026-12-12")], ["ven. 18 déc. · dans 4 j", "mer. 13 janv. · dans 30 j", "lun. 14 déc. · aujourd'hui", "sam. 12 déc. · dépassée de 2 j"]);
+  assert.equal(said("2026-12-18", "Europe/Paris"), "ven. 18 déc. · dans 3 j", "already the 15th for the reader");
+  assert.equal(said("2026-12-18", "UTC", english), "Fri, Dec 18 · in 4 d");
+  assert.equal(said("bientôt"), "bientôt");
+  assert.deepEqual([daysUntil("2026-12-18", now, "UTC"), daysUntil("2026-12-12", now, "UTC"), daysUntil("", now, "UTC")], [4, -2, null]);
 });
 
 test("elapsed says a span to the minute, as every duration", () => {

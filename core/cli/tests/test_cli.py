@@ -1433,6 +1433,7 @@ def test_equipping_opens_the_registry_and_never_migrates_it_nor_inscribes_an_eng
     def boom(*_a, **_k):
         raise AssertionError("init_ledger: only `debussy start` migrates the ledger")
 
+    monkeypatch.setattr("debussy_cli.start.init_ledger", boom)  # first: loaded once `build` is patched, `start` would keep `boom`
     monkeypatch.setattr("debussy.build.init_ledger", boom)
     monkeypatch.setattr(instance, "init_ledger", boom, raising=False)
     (tmp_path / "demo").mkdir()

@@ -30,7 +30,7 @@ const region = async () => { const m = await mount(ReleaseRegion); await settle(
 test("it draws each release to deliver with its state, read by release", async () => {
   serve([release(1, "1.0", "ready"), release(2, "2.0", "open")]);
   const { findAll } = await region();
-  assert.deepEqual(findAll("[data-test=plan-release-state]").map((s) => s.textContent?.trim()), ["Prête", "En cours"]);
+  assert.deepEqual(findAll("[data-test=plan-release-state]").map((s) => s.textContent?.trim()), ["Prête", "Ouverte"]);
   assert.deepEqual(gateway.to("GET /api/plan")[0]!.query, CUT);
   assert.equal(gateway.calls.some((c) => c.path.startsWith("/api/cards")), false);
 });
@@ -68,4 +68,11 @@ test("a refusal of the plan is told and the release stays", async () => {
   await settle();
   assert.match(find("[data-test=plan-failure]")!.textContent ?? "", /acte du Directeur/);
   assert.equal(findAll("[data-test=plan-release]").length, 1);
+});
+
+test("the note on delivering speaks to the Director, « vous », never of them", async () => {
+  serve([release(1, "1.0", "open")]);
+  const { body } = await region().then((m) => ({ body: m.find("[data-test=plan-releases]")!.textContent ?? "" }));
+  assert.match(body, /vous seul la livrez/);
+  assert.doesNotMatch(body, /Directeur/);
 });
