@@ -2,7 +2,6 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { TileWatch } from "../../../../app/utils/tile.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
-import { nameAndTitle } from "../../../../app/utils/persona.ts";
 import { postSaid } from "../../../../app/utils/post.ts";
 import type { BoardView } from "./boards.ts";
 
@@ -104,7 +103,7 @@ export const boardRecruitTip = (r: Pick<BoardRecruit, "cards" | "reliefs">, { t 
 
 export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "awaits" | "title">, presence: BoardPresence | undefined, tongue: Tongue): string => {
   const { t } = tongue;
-  const name = nameAndTitle({ name: r.agent_name, title: r.title }, "tip", tongue);
+  const name = [r.agent_name, r.title].filter(Boolean).join(" · ");
   return (presence ? t("board.recruit.talkPresence", { name, presence: boardPresenceText(presence, tongue) }) : t("board.recruit.talk", { name })) + (r.awaits ? t("board.recruit.awaitsSuffix") : "");
 };
 

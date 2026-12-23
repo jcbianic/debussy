@@ -19,7 +19,7 @@ test("a recruit's face is a button: a click opens the conversation with it, and 
 
 test("393:C3 a recruit with a title is talked to by name and title, and its state follows", async () => {
   const { find } = await mount(RecruitPill, { recruit: recruit({ title: "Product Owner" }), presence: "quiet" });
-  assert.equal(find("[data-test=board-recruit-pill]")!.getAttribute("aria-label"), "Parler à Ravel, Product Owner (au repos)");
+  assert.equal(find("[data-test=board-recruit-pill]")!.getAttribute("aria-label"), "Parler à Ravel · Product Owner (au repos)");
 });
 
 test("its name, its posts and its state are said on hover and focus, in the two words the board always uses", async () => {

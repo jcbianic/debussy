@@ -37,8 +37,8 @@
       "resume": "Reprendre le board",
       "pause": "Mettre le board en pause",
       "limited": "{active} / {capacity} actives",
-      "none": "Capacité : aucune",
-      "noneActive": "Capacité : aucune · {active} actives",
+      "none": "Sans limite",
+      "noneActive": "Sans limite · {n} active | Sans limite · {n} actives",
       "queued": "{n} en file",
       "paused": "En pause"
     },
@@ -100,7 +100,8 @@
       "edit": "Modifier",
       "configure": "Configurer",
       "copyId": "Copier l'id",
-      "remove": "Supprimer"
+      "remove": "Supprimer",
+      "team": "L'équipe"
     },
     "tuning": {
       "title": "Harnais, modèle, effort",
@@ -226,7 +227,8 @@
       "working": "{n} agent au travail sur {all} | {n} agents au travail sur {all}",
       "rest": "{n} autre agent | {n} autres agents",
       "openRest": "{rest} : l'équipe entière",
-      "openAll": "L'équipe entière"
+      "openAll": "L'équipe entière",
+      "count": "{n}/{all} au travail"
     },
     "remove": {
       "title": "Supprimer le board",
@@ -432,7 +434,8 @@
       "noAgentCard": "{name} n'a aucune carte en cours sur ce board.",
       "talkSpeech": "Dire à l'agent, à propos du board",
       "talkStart": "Pas encore de conversation sur ce board : le premier message la fait naître. L'agent lit le board et son dépôt ; on lui demande de n'y rien écrire.",
-      "askGuard": "Ajoute une garde [watch] à ce board."
+      "askGuard": "Ajoute une garde [watch] à ce board.",
+      "open": "{n} ouverte | {n} ouvertes"
     },
     "minutes": {
       "minutes": "{n} min",
@@ -714,7 +717,6 @@
     },
     "arm": {
       "title": "Armer une carte",
-      "trigger": "Armer une carte",
       "groupLabel": "Groupe d'issues",
       "reread": "Relire",
       "searchLabel": "Chercher une issue",
@@ -761,7 +763,9 @@
         "consequence": "La carte naîtra en {state} sur {head} ; ses commits iront sur cette PR, aucune autre ne sera ouverte.",
         "draftStays": "La PR reste en brouillon.",
         "submit": "Armer la PR #{n}"
-      }
+      },
+      "fromIssue": "Armer depuis une issue",
+      "fromPull": "Armer depuis une PR"
     },
     "flow": {
       "problem": "Le brouillon ne se lit pas, le dessin est celui d'avant : {problem}",
@@ -1004,7 +1008,6 @@
       "label": "{n} carte vous attend | {n} cartes vous attendent",
       "rest": "Voir les {n} autres",
       "since": "depuis {span}",
-      "late": "en retard",
       "loading": "Lecture en cours…",
       "failed": "Ce qui attend sur ce board n'a pas pu être lu : l'absence d'une carte ne dit rien.",
       "paused": "Board en pause : ce qui vous attend n'y est pas compté.",
@@ -1488,7 +1491,6 @@
         "clear": "Effacer"
       },
       "release": {
-        "label": "Release",
         "unreleased": "Pas encore publiée",
         "none": "Sans release",
         "reading": "Lecture des releases…",
@@ -1501,12 +1503,12 @@
         "delivered": "Mère livrée",
         "open": "Mère en cours",
         "closed": "Mère close"
-      }
-    }
       },
       "column": {
         "card": "Carte",
         "delivered": "Livrée",
         "cost": "Coût"
+      }
+    }
   }
 }

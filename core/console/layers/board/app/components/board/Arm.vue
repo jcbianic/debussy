@@ -24,7 +24,6 @@ function choose(issue: number) { form.value = { ...form.value, issue }; }
 
 <template>
   <UModal v-model:open="open" :title="t('board.arm.title')" :ui="{ content: 'board-arm-dialog' }">
-    <UButton icon="i-lucide-git-pull-request-arrow" :label="t('board.arm.trigger')" color="neutral" variant="outline" data-test="board-arm" />
     <template #body>
       <BaseSegmented v-if="pull && groups.length" :model-value="shownTab" :options="armTabs" :label="t('board.arm.tabsLabel')" data-test="board-arm-tab" @update:model-value="(v: string) => (chosenTab = v as 'issue' | 'pull')" />
       <slot v-if="shownTab === 'pull'" name="pull" />

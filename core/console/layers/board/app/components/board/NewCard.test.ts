@@ -18,6 +18,7 @@ test("a card's form updates the page's model, field by field, and is sent once i
   });
   const send = find("button[type=submit]") as HTMLButtonElement;
   assert.equal(send.disabled, true);
+  assert.equal(send.textContent!.trim(), "Créer la carte");
   await fill(find("[data-test=board-new-card-title]"), "Le tableau");
   assert.deepEqual(forms.at(-1), { title: "Le tableau", brief: "", type: "", files: [], ask: ASK });
   await set({ form: { title: "Le tableau", brief: "", type: "", files: [], ask: ASK } });

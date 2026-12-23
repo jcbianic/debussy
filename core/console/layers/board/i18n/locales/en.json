@@ -37,8 +37,8 @@
       "resume": "Resume the board",
       "pause": "Pause the board",
       "limited": "{active} / {capacity} active",
-      "none": "Capacity: none",
-      "noneActive": "Capacity: none · {active} active",
+      "none": "No limit",
+      "noneActive": "No limit · {n} active",
       "queued": "{n} in line",
       "paused": "Paused"
     },
@@ -100,7 +100,8 @@
       "edit": "Edit",
       "configure": "Configure",
       "copyId": "Copy id",
-      "remove": "Delete"
+      "remove": "Delete",
+      "team": "The team"
     },
     "tuning": {
       "title": "Harness, model, effort",
@@ -126,7 +127,7 @@
       "account": "Connect the account"
     },
     "newCard": {
-      "submit": "Create the card",
+      "submit": "Create card",
       "title": "Title",
       "titleHelp": "Leave empty: the agent will suggest a title. The card is born {where}.",
       "bornIn": "in the state “{state}”",
@@ -226,7 +227,8 @@
       "working": "{n} agent at work out of {all} | {n} agents at work out of {all}",
       "rest": "{n} other agent | {n} other agents",
       "openRest": "{rest}: the whole team",
-      "openAll": "The whole team"
+      "openAll": "The whole team",
+      "count": "{n}/{all} at work"
     },
     "remove": {
       "title": "Delete the board",
@@ -432,7 +434,8 @@
       "noAgentCard": "{name} has no card in progress on this board.",
       "talkSpeech": "Tell the agent, about the board",
       "talkStart": "No conversation on this board yet: the first message starts one. The agent reads the board and its repository; it is asked to write nothing in it.",
-      "askGuard": "Add a [watch] guard to this board."
+      "askGuard": "Add a [watch] guard to this board.",
+      "open": "{n} open"
     },
     "minutes": {
       "minutes": "{n} min",
@@ -714,7 +717,6 @@
     },
     "arm": {
       "title": "Arm a card",
-      "trigger": "Arm a card",
       "groupLabel": "Issue group",
       "reread": "Reread",
       "searchLabel": "Search an issue",
@@ -761,7 +763,9 @@
         "consequence": "The card will be born in {state} on {head}; its commits will go to this pull request, and no other will be opened.",
         "draftStays": "The pull request stays a draft.",
         "submit": "Arm pull request #{n}"
-      }
+      },
+      "fromIssue": "Arm from an issue",
+      "fromPull": "Arm from a pull request"
     },
     "flow": {
       "problem": "The draft cannot be read, the drawing is the previous one: {problem}",
@@ -1004,7 +1008,6 @@
       "label": "{n} card waits for you | {n} cards wait for you",
       "rest": "Show the {n} others",
       "since": "for {span}",
-      "late": "late",
       "loading": "Reading…",
       "failed": "What waits on this board could not be read: the absence of a card says nothing.",
       "paused": "Board paused: what waits for you is not counted here.",
@@ -1363,7 +1366,6 @@
         "demandable": "{n} demandable",
         "decisions": "{n} decision | {n} decisions",
         "journal": "{n} journal | {n} journals",
-        "first": "first: {first}",
         "pool": "pool {n}",
         "steward": "{name}",
         "cost": "cost {n}",
@@ -1489,7 +1491,6 @@
         "clear": "Clear"
       },
       "release": {
-        "label": "Release",
         "unreleased": "Not yet published",
         "none": "No release",
         "reading": "Reading the releases…",
@@ -1502,12 +1503,12 @@
         "delivered": "Mother delivered",
         "open": "Mother in progress",
         "closed": "Mother closed"
-      }
       },
       "column": {
         "card": "Card",
         "delivered": "Delivered",
         "cost": "Cost"
+      }
     }
   }
 }

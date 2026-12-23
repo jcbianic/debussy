@@ -96,7 +96,12 @@ export const boardsCounted = (own: number, ofPosts: number, { t }: Tongue): stri
 
 export const boardArmPullOffered = (b: Pick<BoardView, "repositories" | "types">): boolean => b.repositories.length > 0 && b.types.length > 0;
 
-export const boardArmOffered = (b: Pick<BoardView, "issues" | "types" | "repositories">): boolean => b.types.length > 0 && (b.issues.length > 0 || boardArmPullOffered(b));
+/** Where arming a card is offered: in the column of birth when the board declares its source (an issue group, or repositories of its own); under « More
+ * actions » when all it has is the Product's repository, inherited; nowhere without a card type or anything to arm from. */
+export const boardArmPlace = (b: Pick<BoardView, "issues" | "types" | "repositories">): "column" | "menu" | "" =>
+  !b.types.length ? "" : b.issues.length || b.repositories.some((r) => !r.product) ? "column" : boardArmPullOffered(b) ? "menu" : "";
+/** Arming named by its source: the issues when the board has groups of them, else a pull request. */
+export const boardArmText = (b: Pick<BoardView, "issues">, { t }: Tongue): string => (b.issues.length ? t("board.arm.fromIssue") : t("board.arm.fromPull"));
 
 export const boardCardWord = (b: Pick<BoardView, "post">, { t }: Tongue): { new: string } => ({ new: boardIsPost(b) ? t("board.card.newRequest") : t("board.card.new") });
 
@@ -119,17 +124,17 @@ export const toBoardLookRequest = (f: BoardLook): Schemas["Describe"] => ({ name
 export interface NewBoardCard { title: string; brief: string; type: string; files: File[]; ask: AskForm; tuning?: Schemas["Tuning-Input"] }
 export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "", files: [], ask: emptyAsk() });
 
-export const canCreateBoardCard = (f: Pick<NewBoardCard, "title" | "brief">): boolean => f.title.trim().length > 0 || f.brief.trim().length > 0;
-
-export function toBoardCardRequest(board: string, card: NewBoardCard): Schemas["NewCard"] {
-  const ask = askBody(card.ask);
-  return { title: card.title.trim(), brief: card.brief.trim(), board, type: card.type, ...(ask ? { ask } : {}), ...(card.tuning ? { tuning: card.tuning } : {}) };
 const FAB_REACH = 88;   // what the button and its margins take of the foot (`--sk-fab-clear` and 12 px): a bar that ends above it leaves it free
 /** How far the floating button rises from the window's foot to stand above the bars docked there: the top of the highest one that crosses its column, 0 when none
  * does. A bar that is not at the foot (scrolled away, or in the page's flow) lifts nothing. */
 export const boardFabLift = (fab: { left: number; right: number }, bars: readonly { left: number; right: number; top: number; bottom: number }[], height: number): number =>
   Math.round(Math.max(0, ...bars.filter((b) => b.top < height && b.bottom > height - FAB_REACH && b.right > fab.left && b.left < fab.right).map((b) => height - b.top)));
 
+export const canCreateBoardCard = (f: Pick<NewBoardCard, "title" | "brief">): boolean => f.title.trim().length > 0 || f.brief.trim().length > 0;
+
+export function toBoardCardRequest(board: string, card: NewBoardCard): Schemas["NewCard"] {
+  const ask = askBody(card.ask);
+  return { title: card.title.trim(), brief: card.brief.trim(), board, type: card.type, ...(ask ? { ask } : {}), ...(card.tuning ? { tuning: card.tuning } : {}) };
 }
 
 export interface NewBoardType { id: string; label: string; brief: string; files: File[] }
@@ -174,7 +179,7 @@ export function boardCapacityText(turns: BoardTurns, { t }: Tongue): string {
   const waiting = turns.queue.length ? ` · ${t("board.capacity.queued", { n: turns.queue.length })}` : "";
   const places = turns.capacity
     ? `${t("board.capacity.limited", { active: turns.active.length, capacity: turns.capacity })}${waiting}`
-    : turns.active.length ? t("board.capacity.noneActive", { active: turns.active.length }) : t("board.capacity.none");
+    : turns.active.length ? t("board.capacity.noneActive", { n: turns.active.length }) : t("board.capacity.none");
   return turns.paused ? `${t("board.capacity.paused")} · ${places}` : places;
 }
 
