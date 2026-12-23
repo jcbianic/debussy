@@ -13,7 +13,8 @@
 @container (max-width: 900px) {
   .card-column__label, .card-column__dot, .card-head__director { display: none; }
 }
-@container (max-width: 1040px) { .card-head__type { display: none; } .page-head .card-title { min-width: 10ch; } .page-head .page-title:has(> .card-title) { min-width: calc(10ch + 28px); } }
+@container (max-width: 1040px) { .card-head__type { display: none; } }
+@media (min-width: 641px) { @container (max-width: 1040px) { .page-head .card-title { min-width: 10ch; } .page-head .page-title:has(> .card-title) { min-width: calc(10ch + 28px); } } }   /* on a phone the title has no floor: it would push the number under the actions */
 @container (max-width: 700px) {
   .page[data-head="line"] .page-head__actions { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow-x: auto; scrollbar-width: none; }
   .card-column__place { display: none; }

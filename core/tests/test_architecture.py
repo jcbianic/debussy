@@ -652,7 +652,7 @@ INTERFACE = {
     ),
     "board": (
         85,  # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
-        77,
+        78,  # UX 50: + `Rules.codes`, whether a board's cards move code forward: a card of design has no Diff to show
     ),
     "card": (
         123,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of

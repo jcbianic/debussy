@@ -133,8 +133,8 @@ class Posts:
 class Rules:
     """What is a board's own, its active definition read once (`Boards.rules`): its `name` and `icon`, what the posts of the cycle of its
     cards give (`cards`), and its `routines`, the cards it opens by itself (ADR 0041); `steward`: whether
-    it has a Board Steward to tell (`steward = false`: none); `codes`: whether its cards move code forward, since its file names a repository or
-    a clone was designated for it (a board of design or of writing says neither, and reads the Product only by default)."""
+    it has a Board Steward to tell (`steward = false`: none); `_cloned`: asks whether a clone was designated for it, read when `codes`
+    needs it alone, since most who read the rules do not."""
 
     name: str
     icon: str
@@ -142,11 +142,23 @@ class Rules:
     routines: list[RoutineView] = field(default_factory=list)
     steward: bool = True
     recipes: dict[str, str] = field(default_factory=dict)
-    codes: bool = False
+    repositories: bool = False
+    _cloned: Callable[[], bool] = field(default=lambda: False, compare=False)
+
+    @property
+    def codes(self) -> bool:
+        """Whether its cards move code forward: its file names a repository, or a clone was designated for it (a board of design or of
+        writing says neither, and reads the Product only by default)."""
+        return self.repositories or self._cloned()
 
     @classmethod
     def of(
-        cls, board: str, x: definition.Definition, archive: Archive | None = None, own: Callable[[], str] = lambda: "", cloned: bool = False
+        cls,
+        board: str,
+        x: definition.Definition,
+        archive: Archive | None = None,
+        own: Callable[[], str] = lambda: "",
+        cloned: Callable[[], bool] = lambda: False,
     ) -> Rules:
         """`archive`: the instance's, for its cards' final states; `own`: the instance's own board, for its handlers' briefs."""
         return cls(
@@ -156,7 +168,8 @@ class Rules:
             routines=[routine_view(y) for y in x.routines],
             steward=x.steward is not None,
             recipes={r.id: r.label for r in x.recipes},
-            codes=bool(x.repositories) or cloned,
+            repositories=bool(x.repositories),
+            _cloned=cloned,
         )
 
 
