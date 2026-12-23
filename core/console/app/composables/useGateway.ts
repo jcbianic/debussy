@@ -15,13 +15,13 @@ export function useGateway(): typeof $fetch {
       onRequestError: first(() => said(null), opts.onRequestError),
     })) as typeof $fetch;
   }
-  const route = useRoute();
+  const { currentRoute } = useRouter();   // the page asked for, not the one still shown while it reads (useRoute)
   const report = useReachableReport();   // each read says whether it reached the server: the curtain follows (useReachable)
   const fetch = $fetch.create({
     onRequestError() { report(true); },   // no answer at all
     onResponse({ response }) { report(isUnreachable(response)); },   // 502, 503, 504: the proxy has no server behind it
     onResponseError({ response }) {
-      if (response.status === 401 && route.path !== "/login") navigateTo({ path: "/login", query: { then: route.fullPath } });
+      if (response.status === 401 && currentRoute.value.path !== "/login") navigateTo({ path: "/login", query: { then: currentRoute.value.fullPath } });
     },
   });
   // a write that succeeded is an act of the tab: the answers it kept from before are read again before a page draws them (useRead)

@@ -13,7 +13,7 @@ const OBSERVER = `(() => {
       if (e.hadRecentInput) continue;
       window.__shifts.push({
         value: e.value, time: e.startTime,
-        sources: (e.sources || []).map((s) => ({ shell: !!s.node?.parentElement?.closest?.('.rail') || (s.node?.nodeType === 1 && s.node.classList.contains('shell__col')), left: !!(s.node?.nodeType === 1 ? s.node : s.node?.parentElement)?.closest?.('[data-shift-left]'), node: name(s.node), dx: s.currentRect.x - s.previousRect.x, dy: s.currentRect.y - s.previousRect.y })),
+        sources: (e.sources || []).map((s) => ({ shell: !!s.node?.parentElement?.closest?.('.rail, .topbar') || (s.node?.nodeType === 1 && s.node.classList.contains('shell__col')), left: !!(s.node?.nodeType === 1 ? s.node : s.node?.parentElement)?.closest?.('[data-shift-left]'), node: name(s.node), dx: s.currentRect.x - s.previousRect.x, dy: s.currentRect.y - s.previousRect.y })),
       });
     }
   }).observe({ type: "layout-shift", buffered: true });
@@ -51,10 +51,12 @@ export function shiftTable(rows) {
   }).join("\n");
 }
 
-/** The sidebar folds for a wide page as it arrives: that follows the click, it is not a defect. Dropped, and only it: the first shift after `from` (the click) when the shell's column is
- *  among its sources and every source is the shell's (the column, the sidebar) or the page being left (`markLeaving`), none of the page that arrives. */
+/** The sidebar folds for a wide page as it arrives: that follows the click, it is not a defect. Dropped, and only it: the first shift after `from` (the click) that has the shell's column
+ *  among its sources, when every source is the shell's (the column, the sidebar, the bar) or the page being left (`markLeaving`), none of the page that arrives. The shell may have moved
+ *  before it, alone (its current entry and its crumbs go to the page asked for at the click, before the page comes): that is counted. */
 export function withoutArrivalFold(entries, from) {
-  const first = entries.filter((e) => e.time >= from).sort((a, b) => a.time - b.time)[0];
-  const fold = first && first.sources.some((s) => s.node === "div.shell__col") && first.sources.every((s) => s.shell || s.left);
-  return fold ? entries.filter((e) => e !== first) : entries;
+  const since = entries.filter((e) => e.time >= from).sort((a, b) => a.time - b.time);
+  const at = since.findIndex((e) => e.sources.some((s) => s.node === "div.shell__col"));
+  const fold = at >= 0 && since.slice(0, at).every((e) => e.sources.every((s) => s.shell)) && since[at].sources.every((s) => s.shell || s.left) ? since[at] : undefined;
+  return fold ? entries.filter((e) => e !== fold) : entries;
 }

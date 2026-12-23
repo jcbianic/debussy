@@ -775,6 +775,38 @@ for (const group of [...new Set(ENGLISH_PAGES.map((p) => p.group))]) {
   });
 }
 
+test("by a slow gateway a click answers at once: the sidebar and the crumbs go there, then the page's frame, then the page; a badge lost leads to the door", EACH, async () => {
+  const before = errors.length;
+  await page.goto(`${BASE}/agents`);
+  await hydrated();
+  const asked = [];
+  let answer; const held = new Promise((r) => { answer = r; });
+  const slow = async (r) => { const url = new URL(r.request().url()); asked.push(url.pathname); if (!url.pathname.endsWith("/changes")) await held; await r.continue().catch(() => {}); };
+  await page.route("**/api/**", slow);
+  try {
+    await page.evaluate(() => { void window.useNuxtApp().$router.push("/observability/queue"); });
+    const frame = page.locator("[data-test=arrival]");
+    await frame.waitFor();   // nothing has answered yet
+    assert.match(await page.locator("header").first().innerText(), /File/);
+    assert.match(await frame.innerText(), /File/);
+    assert.ok(!asked.includes("/api/director"), "the door is not asked again");
+    answer();
+    await frame.waitFor({ state: "detached" });
+    assert.equal(new URL(page.url()).pathname, "/observability/queue");
+  } finally { answer(); await page.unroute("**/api/**", slow); }
+  await page.evaluate(() => { void window.useNuxtApp().$router.push("/agents"); });
+  await page.waitForURL(/\/agents$/);
+  await forgetTheSession();
+  await page.evaluate(() => { void window.useNuxtApp().$router.push("/observability/queue"); });
+  await page.waitForURL(/\/login\?then=/);
+  await hydrated();
+  await page.fill("[data-test=director-login]", "jc");
+  await page.fill("[data-test=director-password]", "un mot de passe");
+  await page.click("[data-test=director-give]");
+  await page.waitForURL((u) => u.pathname !== "/login");
+  errors.splice(before);   // the reads refused, looked for here
+});
+
 test("the old address of the sessions redirects, its query with it, and so does the return of the login", EACH, async () => {
   const before = errors.length;
   await forgetTheSession();
@@ -1537,8 +1569,11 @@ test("the instance's page says which instance runs, on which Debussy, and what w
 
 test("the keyboard goes everywhere: g and a letter, u a level up, / to the search, ⌘K or ? the palette; the instance chooses its keys", EACH, async () => {
   const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); };
+  const chosen = page.waitForResponse((r) => r.url().endsWith("/api/instance/shortcuts"));
   await page.goto(`${BASE}/observability/sessions`);
   await page.locator("[data-test=search]").waitFor();
+  await (await chosen).finished();   // the keys are the default ones until the instance's are read
+  await hydrated();
   await keys("g", "o");
   await page.waitForURL(/\/observability\/\w+$/);
   await keys("g", "i");   // the instance gave its page « g d »: « g i » no longer goes there
@@ -1890,13 +1925,13 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.locator("[data-test=board-editor]").waitFor();
   await page.locator(`#rail nav a[data-test=nav-board-${SELF}]`, { hasText: "Auto-amélioration" }).click();
   await page.waitForURL(new RegExp(`/boards/${SELF}$`));
-  await page.locator(`[data-test=nav-board-${SELF}][aria-current=page]`).waitFor();
+  await page.locator(`[data-test=nav-board-${SELF}][aria-current=page]`).waitFor();   // at the click: the page left is still there
+  await page.locator("[data-test=board-columns]").waitFor();
   assert.equal(await page.locator(`[data-test=nav-board-${SELF}-mark]`).getAttribute("data-tint"), "teal");
   await page.locator("[data-test=board-mark][data-tint=teal][data-size=l]").waitFor();
   const tile = await page.locator("[data-test=board-mark]").evaluate((m) => [getComputedStyle(m).backgroundColor, m.querySelector(".mark__icon").getBoundingClientRect().width]);
   assert.notEqual(tile[0], "rgba(0, 0, 0, 0)");
   assert.ok(tile[1] > 0);
-  await page.locator("[data-test=board-columns]").waitFor();
   await page.locator("[data-test=page-rail] [data-test=board-definition-link]").waitFor();
   await page.locator(".page-head [data-test=board-steward-pill]").waitFor();
   assert.equal(await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").count(), 0);
@@ -3205,8 +3240,9 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   };
   const board = `${BASE}/boards/${suivi}`;
   await page.goto(board);
-  await line.waitFor();
   await hydrated();
+  await tile("La carte qui suit").scrollIntoViewIfNeeded();   // far down its column, a tile is its title alone until it comes near the screen
+  await line.waitFor();
   const address = page.url();
   await line.click();
   await stoodOut(address);
@@ -3231,6 +3267,7 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   await page.evaluate(() => scrollTo(0, 0));   // docked, the header hides its tools
   await page.click("[data-test=board-by-lot]");
   const narrow = tile("La carte qui suit");
+  await narrow.scrollIntoViewIfNeeded();
   await page.locator('[data-test=board-card][data-activity=running]', { hasText: "La carte qui suit" }).waitFor();
   await narrow.locator("button[aria-expanded=true]").dispatchEvent("click");   // not the pointer: unfolded, the band of so narrow a tile is already too full (not this card's)
   const unfoldIt = narrow.locator(".cardtile__row > .cardtile__fold");
@@ -3249,6 +3286,7 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   writeFileSync(gate, "");
   // A folded tile that follows nothing stays on one line, as before the card.
   const plain = tile("Avant 1");
+  await plain.scrollIntoViewIfNeeded();
   await plain.locator("button[aria-expanded=true]").dispatchEvent("click");
   const height = await plain.evaluate((el) => { el.scrollIntoView({ block: "center" }); return Math.round(el.getBoundingClientRect().height); });
   assert.ok(height <= 40, `a folded tile that follows nothing is ${height} px high`);

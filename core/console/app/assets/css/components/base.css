@@ -445,6 +445,8 @@
 button.cardtile__link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; }
 .cardtile__message[data-kind="kept"] .cardtile__link { color: var(--sk-accent); }
 .cardtile__message[data-kind="stale"], .cardtile__message[data-kind="quiet"] { border-left-style: dashed; color: var(--sk-ink2); }
+/* A tile far from the screen has about the height it will have once whole: what is seen does not move when those above it are drawn (NearTile.vue). */
+.cardtile[data-far]:not([data-folded]) { min-height: 190px; }
 .cardtile__skeleton { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin: 0; color: var(--sk-ink3); font-size: 11px; }
 .cardtile__skeleton span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cardtile__deposits { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }

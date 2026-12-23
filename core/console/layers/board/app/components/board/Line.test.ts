@@ -83,3 +83,16 @@ test("while it is read, it says so and nothing else", async () => {
   assert.ok(find("[data-test=board-awaiting-loading]"));
   assert.equal(find("[data-test=board-awaiting-none]"), null);
 });
+
+test("a long group shows those that waited longest and the rest on demand; its count says them all", async () => {
+  const { find, findAll, set } = await mount(Line, props(fold(Array.from({ length: 40 }, (_, i) => wait(i + 1, `Carte ${i + 1}`, i < 30 ? "awaits" : "capacity", i < 30 ? 0 : i - 29)))));
+  const drawn = () => [findAll("[data-test=board-awaiting] li").length, findAll("[data-test=board-line] li").length];
+  assert.deepEqual(drawn(), [8, 8]);
+  assert.match(find("[data-test=board-awaiting] h4")!.textContent!, /30/);
+  const rest = find("[data-test=board-awaiting-rest-awaits]") as HTMLButtonElement;
+  assert.equal(rest.textContent, "Voir les 22 autres");
+  rest.click();
+  await set({});
+  assert.deepEqual(drawn(), [30, 8]);
+  assert.equal(find("[data-test=board-awaiting-rest-awaits]"), null);
+});

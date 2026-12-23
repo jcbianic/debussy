@@ -8,6 +8,7 @@ import type { CardSplit, SplitGroup } from "../../utils/split.ts";
 import Columns from "./Columns.vue";
 import ColumnsFixture from "../../../test/fixtures/ColumnsFixture.vue";
 import { columnOrder } from "../../utils/columnOrder.ts";
+import { TILES_AT_ONCE } from "../../utils/near.ts";
 
 const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] };
 const placed = (id: number, at: string, awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
@@ -619,4 +620,16 @@ test("641:C9 among the pinned cards, when a verdict frees others, they stand in 
   const frees = { ...placed(2, "todo", [], { word: "awaits" }), unblocks: [{ id: 9, still: [] }] };
   const { findAll } = await mount(Columns, props({ columns: one([placed(1, "todo", [], { word: "awaits" }), frees]), owed: [2, 1] }));
   assert.deepEqual(titles(findAll("[data-test=board-pinned] [data-test=board-card]")), ["Carte 2", "Carte 1"]);
+});
+
+test("a long state draws its first cards whole and the others by their title, all of them there", async (t) => {
+  const before = globalThis.IntersectionObserver;
+  t.after(() => { globalThis.IntersectionObserver = before; });
+  Object.assign(globalThis, { IntersectionObserver: class { observe() { /* none comes near */ } unobserve() { /* none did */ } disconnect() { /* nothing held */ } } });
+  const cards = Array.from({ length: 30 }, (_, i) => placed(i + 1, "todo"));
+  const m = await mount(Columns, { columns: [{ id: "todo", label: "À faire", drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, cards, grouped: 0, end: "", total: 30, lots: {} }], count: 30, groups: [] }], strays: [], busy: false, cardTo: (c: { id: number }) => `/cards/${c.id}`, sessionTo: (id: string) => `/s/${id}` });
+  assert.equal(m.findAll("[data-test=board-card]").length, 30);
+  assert.equal(m.findAll("[data-test=board-card] .cardtile__skeleton").length, TILES_AT_ONCE.open);
+  assert.equal(m.findAll("[data-far] .cardtile__title").at(-1)!.getAttribute("href"), "/cards/30");
+  m.unmount();
 });

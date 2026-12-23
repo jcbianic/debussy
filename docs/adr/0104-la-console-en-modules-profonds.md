@@ -307,6 +307,14 @@ couche, interface, page, région, présentateur, relais, lecture, acte, commande
 « Orchestrateur » quitte la console : c'est l'ancien mot du handler (ADR 0073), et « une page ou une région » le dit sans lui. La
 garde `test_the_core_says_handler` perd du même coup l'exception qu'elle fait à la console (`PAGE_SENSE`).
 
+*Amendement du 2026-12-23 : un clic répond tout de suite.* La part épinglée ne change pas. Nuxt garde la page quittée, et sa route, jusqu'à ce que la suivante ait lu de quoi se dessiner. Ce choix tient, puisque rien n'arrive après la page ; mais sous charge, un clic ne donnait rien pendant des secondes. Trois règles le complètent, toutes dans la coque.
+
+1. Dès le clic, la barre latérale et le fil d'Ariane vont à la page demandée (`useArrival`, que le layout lit au lieu de `useRoute`).
+2. Passé 120 ms, le cadre de la page à venir (`AppArrival` : son nom, des lignes immobiles) couvre la page quittée. Une page qui vient plus tôt se dessine sans cadre, pour ne pas changer l'écran deux fois.
+3. Dans le navigateur, la porte (ADR 0027) n'est plus demandée avant chaque page : une réponse « oui » vaut jusqu'au premier 401, qui mène déjà à la porte (`useGateway`). La passerelle reste seule à garder les données.
+
+*Amendement du 2026-12-23 : une longue liste ne dessine que ce qui est près de l'écran.* Une tuile de board (`BaseNearTile`) est entière quand elle est parmi les premières de sa colonne ou près de l'écran (800 px). Un clic sur « Suit » les dessine toutes, pour que la page ne bouge pas pendant qu'elle défile vers la carte. Les autres ne montrent que leur titre, un lien : la recherche du navigateur et le clavier trouvent toujours chaque carte. Une tuile dessinée le reste. Le rail d'un board montre les huit premières cartes d'un groupe qui attend, et les autres à la demande ; le compte du groupe les dit toutes. Écarté : la liste virtuelle, qui retire de la page ce qu'elle ne montre pas, donc de la recherche du navigateur et du parcours au clavier. Tests : `NearTile.test.ts`, `Columns.test.ts`, `Line.test.ts`, `useArrival.test.ts`.
+
 ## Le chemin
 
 Des tickets verticaux, chacun livrable seul (800 lignes au plus, suite rapide verte) :

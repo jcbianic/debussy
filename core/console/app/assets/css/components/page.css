@@ -106,3 +106,12 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 
 .page__rail-title { margin-right: auto; font-size: 13px; font-weight: 600; }
 .page[data-head="card"] .page-head { position: static; }
+
+/* The frame of the page to come over the page left (AppArrival): opaque, under the shell's bar, still (nothing pulses while the machine is busy). */
+.shell__main { position: relative; }
+.arrival { position: absolute; inset: 0; z-index: 30; background: var(--sk-ground); cursor: progress; }
+.arrival__page { position: sticky; top: var(--sk-bar-h); display: flex; flex-direction: column; gap: 20px; padding: 24px 28px; }
+.arrival__name { margin: 0; padding: 12px 16px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-docked); color: var(--sk-ink); font-family: var(--sk-font-display); font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.arrival__said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.arrival__lines { display: grid; gap: 12px; }
+.arrival__lines i { height: 96px; border: 1px solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); opacity: .6; }

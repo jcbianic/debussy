@@ -29,8 +29,10 @@ const crumbNames = useCrumbNames();
 const trail = useCrumbTrail();
 const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "observability-sessions-key" ? String(route.params.key) : ""));
 const tongue = useTongue();
-const here = computed(() => navPath(route.path, trail.value));
-const crumbs = computed(() => shapeCrumbs(trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value, tongue.value), tongue.value));
+const { to: arriving, late: arrivingLate } = useArrival();
+const place = computed(() => arriving.value ?? route);   // where the Director is going, as soon as he clicked: the sidebar and the crumbs answer before the page
+const here = computed(() => navPath(place.value.path, trail.value));
+const crumbs = computed(() => shapeCrumbs(trail.value?.path === place.value.path ? trail.value.crumbs : (!arriving.value && homeCrumbs.value) || resolveCrumbs(place.value.meta.crumbs, place.value.params, crumbNames.value, tongue.value), tongue.value));
 
 const { palette: colours, palettes, style, styles, curtain, curtains, loadPulled } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
@@ -164,7 +166,7 @@ await settledReads();
       <template #foot>
         <AppRailLink :item="footLinks[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AppRailLink :item="footLinks[1]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
-        <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
+        <AccountLink :current="here.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
         <AppAppearance v-model:palette="colours" v-model:style="style" v-model:curtain="curtain" v-model:mode="mode" v-model:language="language" :curtains="curtains" :populated="hubOpen" :reduced="reducedMotion" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPulled" @toggle="hubOpen = !hubOpen" />
       </template>
     </AppSidebar>
@@ -188,7 +190,7 @@ await settledReads();
           </div>
         </ClientOnly></template>
       </AppHeader>
-      <main id="main" class="shell__main"><slot /></main>
+      <main id="main" class="shell__main" :aria-busy="arrivingLate || undefined"><slot /><AppArrival v-if="arrivingLate" :name="crumbs.at(-1)?.label ?? ''" /></main>
     </div>
     <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :busy="fab.adding.busy.value"
                      :error="fab.adding.failure.value" @submit="fab.add" />
