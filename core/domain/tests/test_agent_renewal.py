@@ -216,10 +216,10 @@ def test_an_assignment_whose_run_goes_on_is_not_relieved(world):
 def test_what_an_agent_hands_over_is_the_end_of_its_last_run_done_that_said_something(world):
     first = tell(world.assignments, "Commence.")
     assert world.assignments.handover("lead-7") == ""
-    ends(world, first, 1_000, result="La carte 15 est fusionnée.")
+    ends(world, first, 1_000, result="La pièce 15 est posée.")
     ends(world, tell(world.assignments, "Encore."), 1_000, result="  ")
     failed = tell(world.assignments, "Encore.")
     world.agent.finish(failed.run, result="Plantage.", rc=1, error=True)
     world.sessions.sweep()
 
-    assert world.assignments.handover("lead-7") == "La carte 15 est fusionnée."
+    assert world.assignments.handover("lead-7") == "La pièce 15 est posée."
