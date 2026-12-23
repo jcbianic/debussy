@@ -19,6 +19,19 @@ test("the instance's shortcuts are read, and read again on each navigation when 
   await unmount();
 });
 
+test("a page left while the first read goes does not drop it for another", async () => {
+  let answer: (v: unknown) => void = () => {};
+  gateway.on("GET /api/instance/shortcuts", () => new Promise((r) => { answer = r; }));
+  const { result, unmount } = await mountComposable(() => useInstanceShortcuts({ follow: true }));
+  nuxt.route.path = "/sessions";
+  await settle();
+  answer(chosen({ "go.instance": ["g d"] }));
+  await settle();
+  assert.deepEqual(result.shortcuts.value, chosen({ "go.instance": ["g d"] }));
+  assert.equal(gateway.to("GET /api/instance/shortcuts").length, 1);
+  await unmount();
+});
+
 test("the Director's choice is written, and what the file says then is shown; a refusal says why", async () => {
   gateway.on("GET /api/instance/shortcuts", chosen({}));
   gateway.on("PUT /api/instance/shortcuts", (c: { body?: unknown }) => chosen((c.body as { chosen: Record<string, string[]> }).chosen));

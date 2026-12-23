@@ -1,10 +1,10 @@
 export function useInstanceShortcuts(o: { follow?: boolean } = {}) {
   const api = useInstanceApi();
   const asyncData = useRead("instance-shortcuts", () => api.shortcuts());
-  const { data: shortcuts, refresh } = asyncData;
+  const { data: shortcuts, refresh, status } = asyncData;
   if (o.follow) {
     const route = useRoute();
-    watch(() => route.path, () => { void refresh(); });
+    watch(() => route.path, () => { if (status.value !== "pending") void refresh(); });   // the one under way says the file as it is: dropped for another, a first page left at once kept the default keys longer
   }
   const saving = useAct();
   const save = (chosen: Record<string, string[]>) => saving.run(async () => { shortcuts.value = await api.setShortcuts(chosen); });

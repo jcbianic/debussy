@@ -1569,8 +1569,11 @@ test("the instance's page says which instance runs, on which Debussy, and what w
 
 test("the keyboard goes everywhere: g and a letter, u a level up, / to the search, ⌘K or ? the palette; the instance chooses its keys", EACH, async () => {
   const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); };
+  const chosen = page.waitForResponse((r) => r.url().endsWith("/api/instance/shortcuts"));
   await page.goto(`${BASE}/observability/sessions`);
   await page.locator("[data-test=search]").waitFor();
+  await (await chosen).finished();   // the keys are the default ones until the instance's are read
+  await hydrated();
   await keys("g", "o");
   await page.waitForURL(/\/observability\/\w+$/);
   await keys("g", "i");   // the instance gave its page « g d »: « g i » no longer goes there
