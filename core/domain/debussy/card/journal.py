@@ -991,7 +991,7 @@ def awaits(
                 e.kind == "artifact"
                 and (a := held.get(e.id))
                 and a.deposit.interactive
-                and _asks(a, _chosen(_replies(seen, {n: x for n, x in held.items() if n <= e.id}, {}), e.id))
+                and _asks(a, _chosen(seen, {n: x for n, x in held.items() if n <= e.id}).get(e.id, {}))
             ):
                 at = max(at, e.id)
         asked = ""
@@ -1027,10 +1027,12 @@ def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits:
     and not answered yet. A questionnaire is answered when each question it asks has an answer; any other deposit, when a line that
     answers (an answer to a question, a `prototype-answer`) comes after it; a dag, when a box is not done (a dashed one included)."""
     placed = {e.id for e in lines if e.kind == "artifact"}
-    flagged = {n: a for n, a in held.items() if n in placed and a.deposit.interactive}
+    flagged = {n: a for n, a in held.items() if a.deposit.interactive and n in placed}
     replies = [e.id for e in lines if e.id is not None and e.kind in ("reply", PROTOTYPE_ANSWER)]
-    stand = _replies(lines, {n: a for n, a in held.items() if n in placed}, {})
-    chosen = {n: _chosen(stand, n) for n in flagged}
+    if not flagged:
+        return max(replies, default=0), ()
+    stand = _chosen(lines, {n: a for n, a in held.items() if n in placed})
+    chosen = {n: stand.get(n, {}) for n in flagged}
     open_: list[str] = []
     for type, n in deposits.items():
         if (a := flagged.get(n)) is None:
@@ -1170,12 +1172,24 @@ def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes)
 
 
 def _replies(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> dict[int, dict[str, AnswerView]]:
-    """The answer to each question, by the place of the deposit it stands on and its id. A dag's place has its own answers, the last to
-    each question. A questionnaire's has those that stand on it (`answers_kept`, card 546): the last answer to a question, given on it or
-    on an earlier deposit of its type, while the question keeps its print; none given on a later deposit."""
-    given = _answers(lines, held, names)
-    out: dict[int, dict[str, AnswerView]] = {}
-    for place, question, answer in given:
+    """The answer to each question (`_standing`), by the place of the deposit it stands on and its id, as a page shows it."""
+    return _standing([(place, question, a.option, a) for place, question, a in _answers(lines, held, names)], held)
+
+
+def _chosen(lines: Iterable[Entry], held: Mapping[int, Artifact]) -> dict[int, dict[str, str]]:
+    """The option each answer that stands chose (`_standing`), empty for a free one: `_replies` for a rule, which reads nothing else of it."""
+    return _standing([(r.artifact, r.question, r.option, r.option) for e in lines if e.kind == "reply" for r in (replied(e),)], held)
+
+
+def _standing[A](given: Sequence[tuple[int, str, str, A]], held: Mapping[int, Artifact]) -> dict[int, dict[str, A]]:
+    """Of the answers `given` (the place of the deposit each is to, its question, its option, what is kept of it), in the journal's order,
+    those that stand, by place and question. A dag's place has its own answers, the last to each question. A questionnaire's has those
+    that stand on it (`answers_kept`, card 546): the last answer to a question, given on it or on an earlier deposit of its type, while
+    the question keeps its print; none given on a later deposit."""
+    out: dict[int, dict[str, A]] = {}
+    if not given:
+        return out
+    for place, question, _, answer in given:
         if place in held and held[place].deposit.nodes:
             out.setdefault(place, {})[question] = answer
     asked: dict[str, list[int]] = {}
@@ -1185,8 +1199,9 @@ def _replies(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mappin
     for places in asked.values():
         for i, place in enumerate(places):
             seen = places[: i + 1]
-            last = {q: (p, v.option, v) for p, q, v in given if p in seen}
-            kept = answers_kept([(p, held[p].deposit.questions) for p in seen], last)
+            last = {q: (p, option, a) for p, q, option, a in given if p in seen}
+            on = {place, *(p for p, _, _ in last.values())}  # the prints of the other deposits decide of no answer: they are not worked out
+            kept = answers_kept([(p, held[p].deposit.questions) for p in seen if p in on], last)
             if kept:
                 out[place] = kept
     return out
@@ -1434,6 +1449,8 @@ def awaiting(
 ) -> list[AwaitedView]:
     """The decisions a card awaits (its board says which), each with the deposits it is taken on (the current version of each type of
     its `on`), since when (the last of them) and for how long now."""
+    if not (found := list(found)):
+        return []
     all_lines = list(lines)
     current = {s.type: s for g in groups(all_lines, held, words, names) for s in g.types}
     entered = max((e.at for e in all_lines if e.kind == "state"), default="")  # a verdict asked again is awaited since the card's entry
@@ -1451,6 +1468,8 @@ def waiting(
     """The lines of the card's journal that wait for an answer (its board says which), each with what it says, when and by whom, and
     the agent that plays its session and whether it has a face (`personas`, by session's id: a session of none has no entry); one the
     journal does not hold is left out (as `awaiting_since` leaves it out)."""
+    if not (found := list(found)):
+        return []
     said = {e.id: e for e in lines if e.id is not None}
     out: list[WaitingLine] = []
     for w in found:
@@ -1473,30 +1492,27 @@ def waiting(
 
 def options_chosen(lines: Iterable[Entry], held: Mapping[int, Artifact], artifact: int) -> dict[str, str]:
     """The answer to each question of a questionnaire (its line in the journal) that stands on it: the option chosen, empty for a free
-    answer (`_replies`: the last one, kept from an earlier deposit while the question did not change)."""
-    return _chosen(_replies(lines, held, {}), artifact)
-
-
-def _chosen(stand: Mapping[int, Mapping[str, AnswerView]], artifact: int) -> dict[str, str]:
-    return {q: a.option for q, a in stand.get(artifact, {}).items()}
+    answer (`_standing`: the last one, kept from an earlier deposit while the question did not change)."""
+    return _chosen(lines, held).get(artifact, {})
 
 
 def unanswered(lines: Iterable[Entry], held: Mapping[int, Artifact], deposits: Iterable[int]) -> list[int]:
     """The places of the questionnaires, among the current deposits of a card (`Facts.deposits` values; what each holds in `held`), that
     still have a question with no answer: what makes the Director awaited (ADR 0025, D3), until each question that is asked has one (D2
     bis: one whose condition is not met is not asked); a dag, while a box is ready or reopened. In the journal's order."""
+    asking = sorted(n for n in set(deposits) if n in held and (held[n].deposit.nodes or held[n].deposit.questions))
+    if not asking:
+        return []
     found = list(lines)
-    current = sorted(n for n in set(deposits) if n in held)
-    stand = _replies(found, held, {})
-    chosen = {n: _chosen(stand, n) for n in current}
+    chosen = _chosen(found, held)
     dags = _states(found, held, {})
     return [
         n
-        for n in current
+        for n in asking
         if (
             boxes.posed(dags.get(n, {}))
             if held[n].deposit.nodes
-            else any(q.id not in chosen[n] for q in applicable(held[n].deposit.questions, chosen[n]))
+            else any(q.id not in chosen.get(n, {}) for q in applicable(held[n].deposit.questions, chosen.get(n, {})))
         )
     ]
 
