@@ -8,8 +8,9 @@ import { RAW_TEXT, plugin } from "./lint/debussy.mjs";
 // Nuxt's configuration looks for TypeScript from the working folder, `extensions/` here, which has none: its parser is found from this one.
 const from = process.cwd();
 process.chdir(import.meta.dirname);
-const { default: withNuxt } = await import("./.nuxt/eslint.config.mjs");   // its configuration is made when it is imported
-const nuxt = await withNuxt(...vueI18n.configs["flat/base"]);
+// Not through `withNuxt`: it also writes the rules' types, .nuxt/eslint-typegen.d.ts, which is the console's ESLint's to write, and `pnpm lint` runs both at once.
+const { configs } = await import("./.nuxt/eslint.config.mjs");   // its configuration is made when it is imported
+const nuxt = await configs.clone().append(...vueI18n.configs["flat/base"]);
 process.chdir(from);
 const parsersOnly = nuxt.map((config) => Object.fromEntries(Object.entries(config).filter(([key]) => key !== "rules")));
 
