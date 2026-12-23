@@ -133,8 +133,21 @@ function load(href, context, next) {
   return { format: "module", shortCircuit: true, source: kept.keep(filename, [raw, ...Object.values(names).map((map) => [...map])], () => compile(raw, filename, names)) };
 }
 
+/* What the build finds for the files of Nuxt UI, which a test draws beside the console's own: what Nuxt gives them (test/nuxt-ui.ts), its themes (`#build/ui/…`), a file by its bare path, and the
+   console's icon (modules/icons), which has none it would fetch. */
+function built(specifier, from) {
+  if (specifier === "#imports" || specifier === "#build/app.config") return url("test/nuxt-ui.ts");
+  if (specifier === "./Icon.vue") return url("app/components/UIcon.ts");
+  if (specifier === "@nuxt/ui/components/Icon.vue") return "data:text/javascript,export default {}";
+  const path = specifier.startsWith("#build/") ? resolvePath(NUXT, specifier.slice(7)) : specifier.startsWith(".") && from?.includes("/@nuxt/ui/") ? fileURLToPath(new URL(specifier, from)) : null;
+  const file = path && ["", ".ts", ".js", "/index.js"].map((end) => path + end).find((f) => statSync(f, { throwIfNoEntry: false })?.isFile());
+  return file ? pathToFileURL(file).href : null;
+}
+
 /* A package the console depends on (vue…), imported by a layer that lives outside it (an extension's, ADR 0057): looked for from the console. */
 function resolve(specifier, context, next) {
+  const file = built(specifier, context.parentURL);
+  if (file) return next(file, context);
   try { return next(specifier, context); } catch (error) {
     if (error?.code !== "ERR_MODULE_NOT_FOUND" || /^[./]|^node:|^file:/.test(specifier)) throw error;
     return next(specifier, { ...context, parentURL: pathToFileURL(`${ROOT}/`).href });

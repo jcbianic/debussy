@@ -82,7 +82,7 @@ const asking = computed(() => ["step1", "failCode", "sending"].includes(p.phase.
           <template #step-1>
             <BaseNotice v-if="p.phase.value === 'failUrl'" tone="bad" icon="i-lucide-circle-alert">{{ t("account.failed.url", { why: p.urlFailure.value }) }}</BaseNotice>
             <div v-if="p.account.value?.login && p.phase.value === 'step1'" class="step__acts">
-              <UButton as="a" :href="p.account.value.login.url" target="_blank" rel="noopener" color="neutral" variant="outline" icon="i-lucide-external-link"
+              <UButton :href="p.account.value.login.url" target="_blank" rel="noopener" color="neutral" variant="outline" icon="i-lucide-external-link"
                        :label="tongue.label(words.link)" data-test="account-login-url" />
             </div>
           </template>

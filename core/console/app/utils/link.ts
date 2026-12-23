@@ -21,7 +21,7 @@ const goes = (router: Router, how: "push" | "replace"): Click => (e) => {
 };
 
 /** What the `<a>` of a link to a page of the console takes: its address and its click. None for an address that is no page's. A path is written as it stands; a location is told by the router, from the page shown. */
-function pageLink(router: Router, to: RouteLocationRaw | undefined, replace = false): { href: string; onClick: Click } | null {
+export function pageLink(router: Router, to: RouteLocationRaw | undefined, replace = false): { href: string; onClick: Click } | null {
   if (typeof to === "string" ? !ROOTED.test(to) : !to) return null;
   let click = clicks.get(router);
   if (!click) clicks.set(router, click = { push: goes(router, "push"), replace: goes(router, "replace") });

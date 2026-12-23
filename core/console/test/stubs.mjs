@@ -11,7 +11,9 @@ const element = (name, tag, props, attrs) => defineComponent({
 const field = (emit) => (e) => emit("update:modelValue", e.target.value);
 
 const address = (to) => (typeof to === "string" ? to : `${to.path ?? ""}${to.query && Object.keys(to.query).length ? `?${new URLSearchParams(to.query)}` : ""}${to.hash ?? ""}`);
-export const NuxtLink = element("NuxtLink", "a", ["to", "replace"], (p) => ({ href: address(p.to), "data-replace": p.replace === undefined || p.replace === false ? undefined : "" }));
+const Link = element("NuxtLink", "a", ["to", "replace"], (p) => ({ href: address(p.to), "data-replace": p.replace === undefined || p.replace === false ? undefined : "" }));
+/* `custom`, as Nuxt UI's own link asks: its slot draws the `<a>`, from the address it is given. */
+export const NuxtLink = Object.assign((p, { slots }) => ("custom" in p ? slots.default({ href: address(p.to) }) : h(Link, p, slots)), { inheritAttrs: false });
 export const UIcon = element("UIcon", "span", ["name"], (p) => ({ "data-icon": p.name }));
 export const TransitionGroup = element("TransitionGroup", "div", ["tag", "name"], () => ({}));
 // As Nuxt UI's: a `type="number"` field gives a number as soon as what is typed reads as one, else the text.
@@ -22,12 +24,10 @@ const typed = (emit) => (e) => {
 };
 export const UInput = element("UInput", "input", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: typed(emit) }));
 export const UTextarea = element("UTextarea", "textarea", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
-export const UButton = defineComponent({
-  name: "UButton", props: ["label", "icon", "loading", "disabled", "type", "to"],
-  setup: (p, { slots }) => () => p.to
-    ? h("a", { href: p.to }, [p.label, slots.default?.()])
-    : h("button", { type: p.type ?? "button", disabled: p.disabled || p.loading, "data-icon": p.icon }, [p.label, slots.default?.()]),
-});
+// A function, as the console's own (app/components/UButton.ts): a `ref` on it is its element.
+export const UButton = Object.assign((p, { slots }) => p.to
+  ? h("a", { href: p.to }, [p.label, slots.default?.()])
+  : h("button", { type: p.type ?? "button", disabled: p.disabled || p.loading, "data-icon": p.icon }, [p.label, slots.default?.()]), { props: ["label", "icon", "loading", "disabled", "type", "to"] });
 export const UTooltip = element("UTooltip", "span", ["text", "content", "disabled", "kbds", "ui"], (p) => ({ "data-tip": p.text, "data-ui-content": p.ui?.content, "data-kbds": p.kbds?.join(" "), "data-disabled": p.disabled ? "" : undefined }));
 export const ClientOnly = element("ClientOnly", "div", [], () => ({ "data-client-only": "" }));   // marked, so that a test says what the server does not draw
 export const USkeleton = element("USkeleton", "div", [], () => ({ "data-skeleton": "" }));

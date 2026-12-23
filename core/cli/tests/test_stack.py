@@ -1011,7 +1011,7 @@ def test_the_console_sources_are_the_wheels_force_include_and_exist_in_the_check
 
 def test_a_module_that_writes_what_the_console_s_sources_import_is_shipped_with_what_it_imports():
     """A source that imports `#build/x.mjs` reads what a module of the console writes at the build: not in the wheel, an installed Debussy
-    builds no console (its icons), and the checkout, which has every module, says nothing."""
+    builds no console (its icons), and the checkout says nothing. What a package writes comes with it: Nuxt's config, Nuxt UI's themes."""
     import re
 
     console = Path(stack.__file__).parents[2] / "console"
@@ -1019,7 +1019,7 @@ def test_a_module_that_writes_what_the_console_s_sources_import_is_shipped_with_
         f for name in stack.SOURCES for f in ((console / name).rglob("*") if (console / name).is_dir() else [console / name]) if f.is_file()
     ]
     code = {f: f.read_text() for f in shipped if f.suffix in (".ts", ".vue") and ".test." not in f.name}
-    for made in {name for text in code.values() for name in re.findall(r'from "#build/([\w./-]+)"', text)}:
+    for made in {name for text in code.values() for name in re.findall(r'from "#build/(?!app\.config"|ui/)([\w./-]+)"', text)}:
         makers = [f for f, text in code.items() if f'filename: "{made}"' in text]
         assert makers, made
         assert all((f.parent / i).resolve() in shipped for f in makers for i in re.findall(r'from "(\.[^"]+)"', code[f])), makers

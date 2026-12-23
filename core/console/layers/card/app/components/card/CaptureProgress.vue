@@ -23,7 +23,7 @@ const said = (r: CardStepRow) => `${counted.value.indexOf(r) + 1}. ${r.keyLabel}
 
 const listing = ref(false);
 const track = ref<HTMLElement | null>(null);
-const listButton = ref<{ $el?: HTMLElement } | null>(null);
+const listButton = ref<HTMLElement | null>(null);
 function fade() {
   const el = track.value;
   if (!el) return;
@@ -38,7 +38,7 @@ onMounted(current);
 watch(() => props.pos, () => nextTick(current), { flush: "post" });
 watch(() => props.rows.length, () => nextTick(fade));
 function choose(pos: number) { listing.value = false; emit("go", pos); }
-function close() { listing.value = false; nextTick(() => (listButton.value?.$el ?? (listButton.value as unknown as HTMLElement | null))?.focus?.()); }
+function close() { listing.value = false; nextTick(() => listButton.value?.focus()); }
 </script>
 
 <template>
