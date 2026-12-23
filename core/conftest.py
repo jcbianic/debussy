@@ -443,6 +443,29 @@ def _ledger_rules():
     assert not breaches, "\n".join(dict.fromkeys(breaches))
 
 
+@pytest.fixture
+def handed():
+    """`with handed(ledger) as rows`: every row the ledger hands over meanwhile, to whoever reads it. What a read costs beside its number
+    of statements (`Ledger.metered`): a card read whole for its number, a journal nobody asked for."""
+
+    @contextlib.contextmanager
+    def watched(ledger: Ledger) -> Iterator[list[sqlite3.Row]]:
+        connection, rows = ledger.db.commit.__self__, []  # type: ignore[attr-defined]  # the connection itself, under what the suite wraps it in
+        before = connection.row_factory
+
+        def kept(cursor: sqlite3.Cursor, values: tuple[Any, ...]) -> sqlite3.Row:
+            rows.append(sqlite3.Row(cursor, values))
+            return rows[-1]
+
+        connection.row_factory = kept
+        try:
+            yield rows
+        finally:
+            connection.row_factory = before
+
+    return watched
+
+
 class FakeMistral:
     """Mistral's billing API, played on `127.0.0.1` (a free port), one server for the worker: `billing/budget` and `billing/subscription`
     answer what a test set (`serve`), after `delay` seconds, and every body carries the `Authorization` header it was asked with (`echo`):

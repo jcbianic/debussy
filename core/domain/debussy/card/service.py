@@ -2442,7 +2442,7 @@ class Cards:
         in one place (`Reading.families`), the journals of these cards in one read."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
-            live = self._store.listed(board=board, outside=ends)
+            live = self._store.listed(board=board, outside=ends, ids=self._store.linked(board))
             family = self._reading.families(live, cycles)
             mothers = [c for c in live if c.id in family]
             owners = [d.owner(c.id) for c in mothers]
