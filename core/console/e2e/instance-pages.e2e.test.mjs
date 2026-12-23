@@ -53,7 +53,7 @@ test("UX 89: the way to the Instance Steward leaves its section's title in sight
   await page.waitForURL(`${hub.url}/instance#instance-sessions`);
   const title = page.locator("#instance-sessions h2");
   await title.waitFor();
-  await page.waitForFunction(() => window.scrollY > 0);
+  await page.locator("[data-test=setup]").waitFor();   // above the section, and read by its own region: it must not come after the scroll
   await page.waitForFunction(() => {   // once the scroll has settled: what is drawn at the title's middle is the title, not the header over it
     const box = document.querySelector("#instance-sessions h2").getBoundingClientRect();
     return box.top >= 0 && document.elementFromPoint(box.left + 4, box.top + box.height / 2)?.closest("#instance-sessions h2");

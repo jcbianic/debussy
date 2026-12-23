@@ -16,7 +16,7 @@ html.dark {
   --sk-state-4: color-mix(in oklab, var(--sk-accent) 88%, var(--sk-surface));
   --sk-state-closed: color-mix(in oklab, var(--sk-ink3) 70%, var(--sk-surface));
 }
-.journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; scroll-margin-top: calc(var(--sk-dock-compact) + 8px); }
+.journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; }
 .page__rail .journal { --sk-journal-top: var(--sk-head-h); }
 .journal__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .journal__day { scroll-margin-top: var(--sk-journal-top, var(--sk-head-bottom, var(--sk-dock-compact))); }

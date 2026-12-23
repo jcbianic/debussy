@@ -22,7 +22,7 @@ const journalLink = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardP
 const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: Number(owner.slice(5)) }) : boardPath(owner.split(":").slice(1).join(":")));
 // Back to a place of the page: its lines are awaited, or the page is too short to hold it.
 const back = import.meta.client && !useNuxtApp().isHydrating && (history.state as { scroll?: { top?: number } } | null)?.scroll?.top;
-await Promise.all([ready, upkept.ready, keys.ready, avatar.ready, back ? journal.ready : undefined]);
+await Promise.all([ready, upkept.ready, keys.ready, avatar.ready, useInstanceSetup().ready, back ? journal.ready : undefined]);   // the setup too, which its region reads: drawn after the page, it would push away the section an anchor has just reached
 const now = useNow();
 const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");
 const clock = () => now.value;   // the page's clock for what it draws, a getter that does not change: each presenter draws again only when a time it says does
