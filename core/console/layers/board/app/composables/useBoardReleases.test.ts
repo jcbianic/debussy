@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, settle, shallowRef, startEach, tick } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, shallowRef, startEach, tick } from "../../../../test/composable.ts";
 import { LEDGER } from "../../../../app/utils/polling.ts";
 import { useBoardReleases } from "./useBoardReleases.ts";
 
@@ -8,7 +8,7 @@ startEach(import.meta.url);
 
 const RELEASES = { board: "flux", tags: ["v1"], cards: { 1: "v1" }, answered: true, read_at: "2026-11-20T10:00:00Z" };
 
-test("nothing is read while the lens is closed, and the releases are read once it opens", async () => {
+test("nothing is read while the lens is closed, and the browser reads the releases once it opens", async () => {
   gateway.on("GET /api/cards/board/flux/releases", RELEASES);
   const wanted = shallowRef(false);
   const { result, unmount } = await mountComposable(() => useBoardReleases(shallowRef("flux"), () => wanted.value));
@@ -18,6 +18,7 @@ test("nothing is read while the lens is closed, and the releases are read once i
   wanted.value = true;
   await settle();
   assert.deepEqual(result.releases.value, RELEASES);
+  assert.equal(nuxt.options.get("board-releases:flux")?.server, false, "no page waits for GitHub at the server");
   await unmount();
 });
 

@@ -11,8 +11,7 @@ const now = useNow();
 const props = defineProps<{ board: string }>();
 const board = toRef(props, "board");
 const { repository, query, choose } = useCardCloneAddress();
-const { ready, error, refresh, state, tree, stale } = useCardClone(board, repository);
-await ready;
+const { error, refresh, state, tree, stale } = useCardClone(board, repository);
 const notice = computed(() => (state.value ? cloneNotice(state.value, tongue.value) : null));
 const drawn = computed(() => (tree.value?.state === "read" || stale.value ? tree.value : undefined));
 const fetched = computed(() => cloneFetch(drawn.value?.fetched_at ?? "", now.value, tongue.value));
@@ -48,10 +47,11 @@ useCommands(() => cloneActs({
   close: sheet.value ? () => { panelOpen.value = false; treeEl()?.focus({ preventScroll: true }); } : undefined,
 }));
 watch([board, repository], () => { selected.value = ""; panelOpen.value = false; showOthers.value = false; });
-onMounted(() => {
-  const watch = new ResizeObserver(([e]) => { width.value = Math.floor(e?.contentRect.width ?? width.value); });
-  if (box.value) watch.observe(box.value);
-  onBeforeUnmount(() => watch.disconnect());
+watch(box, (el, _, over) => {   // drawn once git has answered
+  if (!el) return;
+  const sizer = new ResizeObserver(([e]) => { width.value = Math.floor(e?.contentRect.width ?? width.value); });
+  sizer.observe(el);
+  over(() => sizer.disconnect());
 });
 </script>
 
@@ -93,10 +93,7 @@ onMounted(() => {
         <p v-if="query.trim() && !matching.length" class="clone-nomatch" data-test="clone-nomatch">{{ t("card.clone.filter.none", { q: query.trim() }) }}</p>
         <div class="clone-body" :data-open="sheet ? '' : undefined">
           <div ref="box" class="clone-tree-box" data-test="clone-tree-box">
-            <ClientOnly>
-              <CardCloneGraph :tree="drawn" :narrow="narrow" :width="width" :selected="selected" :dim="dim" :others-shown="showOthers" @select="selected = $event" @open="open" @others="showOthers = !showOthers" />
-              <template #fallback><USkeleton class="clone-skeleton" :aria-label="t('card.clone.loading')" /></template>
-            </ClientOnly>
+            <CardCloneGraph :tree="drawn" :narrow="narrow" :width="width" :selected="selected" :dim="dim" :others-shown="showOthers" @select="selected = $event" @open="open" @others="showOthers = !showOthers" />
           </div>
           <template v-if="sheet">
             <div class="clone-scrim" data-test="clone-scrim" @click="panelOpen = false" />

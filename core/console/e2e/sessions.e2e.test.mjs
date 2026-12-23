@@ -7657,7 +7657,7 @@ test("476:C1 C2 C6 C8 a board's clone is the fourth tab of its page: a click ope
   assert.ok(await page.locator("[data-test=board-capacity]").isVisible(), "the header stays");
   assert.doesNotMatch(await crumbs().innerText(), /Clone/);
   assert.match(await crumbs().innerText(), /Tab476/);
-  // A direct load of the tab: the server draws the clone, and the browser hydrates it without a warning.
+  // A direct load of the tab: the server draws the clone's place, which the browser hydrates without a warning, then reads.
   await page.goto(`${BASE}/boards/tab476?view=clone`);
   await hydrated();
   await page.locator("[data-test=clone]").waitFor();
