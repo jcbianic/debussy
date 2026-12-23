@@ -355,6 +355,8 @@ class Sessions:
                     continue
             del read[s.runner]
             r = self._word(party_key(s.owner), s.role)
+            if r is not None and r.refused and not r.paused and s.last_ask:  # past every barrier: its last run cannot start
+                self._give_up(s)
             if r is not None and (r.paused or r.refused):
                 continue  # its owner is put aside, or refused (a hook it names, ADR 0118): nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
@@ -372,6 +374,14 @@ class Sessions:
             if launching is not None and self._launch(launching):
                 delivered += 1
         return Swept(settled=settled, delivered=delivered)
+
+    def _give_up(self, s: SessionEntry) -> None:
+        """The pass's part: the request of a last run its owner refuses to launch is read by no run, so that the session leaves in
+        silence and its relief takes place."""
+        with self._acting():
+            at = self._clock()
+            if self._store.deliver([self._need(s.id).last_ask], "", at):
+                self._act("leave", engine("sweep"), s.id, outcome="refused", detail="REFUSED", at=at)
 
     def _stop_overdue(self, live: Sequence[Run]) -> None:
         """The pass's part: a last run going for too long is stopped, so that the relief takes place without it. `live`: the runs that were

@@ -1081,7 +1081,7 @@ class Boards:
     def relieve_steward(self, key: str, post: str, why: str, name: str = "", caller: Caller = DIRECTOR) -> Told:
         """A steward relieved by the Director (card 80, ADR 0042, D5): `post` (`watch`, `stage:<state>`), the task steward `name` (the first
         by default; a stage steward has one), passes the hand to a new one as the board's file gives it now, told the data of the cards it
-        kept (`relief_text`) and why in the board's journal. The Director's alone, a reason required (`why`, `LINE_MAX` at most). Refused
+        kept (`relief_text`) and why, which its former session is archived with. The Director's alone, a reason required (`why`, `LINE_MAX` at most). Refused
         while its post is switched off (`OFF`: switch it on first) or while it, or a session below it, works (`WORKING`); not found when
         the post is unknown or no steward of it is born."""
         if not is_director(caller):

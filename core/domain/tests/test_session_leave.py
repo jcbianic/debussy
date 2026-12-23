@@ -164,3 +164,26 @@ def test_an_archived_session_drops_the_request_it_had_not_read(world):
     world.sessions.archive(key)
     world.sessions.sweep()
     assert len(world.agent.launches) == 1
+
+
+@pytest.mark.proves("661:C4")
+def test_a_last_run_the_owner_refuses_to_launch_is_silent(world):
+    key = rest(world)
+    world.sessions.leave(key, ASK)
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.7, hold=True, refused="hook absent")
+    world.sessions.sweep()
+    world.sessions.sweep()
+    assert leaving(world, key) == "silent" and len(world.sessions.get(key).runs) == 1
+    assert [x.detail for x in world.sessions.trail(key) if x.verb == "leave" and x.outcome == "refused"] == ["REFUSED"]
+
+
+@pytest.mark.proves("661:C4")
+@pytest.mark.parametrize("barrier", ["paused", "held"])
+def test_a_refused_last_run_still_waits_under_the_pause_and_a_closed_quota(world, barrier):
+    key = rest(world)
+    world.sessions.leave(key, ASK)
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.7, refused="hook absent")
+    setattr(world, barrier, True if barrier == "paused" else "quota atteint")
+    for _ in range(3):
+        world.sessions.sweep()
+    assert leaving(world, key) == "asked"

@@ -213,7 +213,7 @@ affectation comprise, ne sont pas comptées.
 - Au seuil de contexte comme au compte de cartes, la passe demande au steward sa passation, et un dernier run a lieu **après** le seuil :
   exception à « la relève se fait avant le suivant ».
 - Ce run ne lit que la demande. Les messages arrivés avant ou pendant attendent la relève, qui les donne au successeur après la passation.
-  On ne le demande qu'une fois ; une demande ratée ou un run coupé n'est pas rejoué, et un run vivant depuis plus de 10 minutes est arrêté.
+  On ne le demande qu'une fois ; une demande que son propriétaire refuse de lancer (un hook absent, ADR 0118) est abandonnée, une demande ratée ou un run coupé n'est pas rejoué, et un run vivant depuis plus de 10 minutes est arrêté.
 - La relève attend la fin de ce run, et la reprise d'une pause ou d'un quota fermé.
 - À la main, ou pour un message à un steward plein, quelqu'un attend : la relève est immédiate. La passation est alors la fin du dernier
   run qui a dit quelque chose, annoncée comme telle, comme lorsque le dernier run échoue ou se tait.

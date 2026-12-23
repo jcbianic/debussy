@@ -799,7 +799,9 @@ def steward_off(id: Id = "", post: Post = "", as_json: Json = False) -> None:
 def steward_relieve(
     id: Id = "",
     post: Post = "",
-    reason: Annotated[str, typer.Option("--reason", help="Why: written in the board's journal, required.")] = "",
+    reason: Annotated[
+        str, typer.Option("--reason", help="Why: told to the successor, and what the former session is archived with; required.")
+    ] = "",
     name: Annotated[str, typer.Option("--name", help="The task steward to relieve (default: the first).")] = "",
     as_json: Json = False,
 ) -> None:
