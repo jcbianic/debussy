@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, settle, startEach, tick } from "../../../../test/composable.ts";
 import { useBoard } from "./useBoard.ts";
+import { useBoardStats } from "./useBoardStats.ts";
 
 startEach(import.meta.url);
 
@@ -19,30 +20,10 @@ const open = async (capacity = 1, due: ReturnType<typeof owes>[] = []) => {
   return mountComposable(() => useBoard(ref("b1")));
 };
 
-test("the figures are read apart from the cards: once, and not again when the cards are", async () => {
+test("the figures are no read of the page's own: their section asks for them, once it is seen (StatsRegion)", async () => {
   const { result, unmount } = await open();
-  assert.equal(result.stats.value?.board, "b1");
-  const reads = gateway.to("GET /api/cards/board/b1/stats").length;
   await result.refresh();
-  assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, reads);
-  await unmount();
-});
-
-test("the figures are asked once the reads the page awaits have answered: they hold none of them back", async () => {
-  let answer!: (v: unknown) => void;
-  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
-  gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
-  gateway.on("GET /api/cards/board/b1", cards(1));
-  gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
-  gateway.on("GET /api/cards/awaiting", { cards: [], boards: {} });
-  gateway.on("GET /api/cards/board/b1/waiting", () => new Promise((ok) => { answer = ok; }));
-  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
   assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, 0);
-  answer({ board: "b1", cards: [], paused: false });
-  await result.ready;
-  await settle();
-  assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, 1);
-  assert.equal(result.stats.value?.board, "b1");
   await unmount();
 });
 
@@ -54,7 +35,7 @@ test("638:C3 the page is whole once the figures, asked after its reads, have ans
   gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [], paused: false });
   gateway.on("GET /api/cards/awaiting", { cards: [], boards: {} });
   gateway.on("GET /api/cards/board/b1/stats", () => new Promise((ok) => { answer = ok; }));
-  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  const { result, unmount } = await mountComposable(() => { const b = useBoard(ref("b1")); b.asked(useBoardStats(() => "b1").ready); return b; });
   let whole = false;
   void result.whole.then(() => { whole = true; });
   await settle();

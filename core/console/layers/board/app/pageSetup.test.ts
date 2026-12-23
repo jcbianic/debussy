@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const script = readFileSync(new URL("./pages/boards/[id]/index.vue", import.meta.url), "utf8").split("</script>")[0]!;
+const [script, template] = readFileSync(new URL("./pages/boards/[id]/index.vue", import.meta.url), "utf8").split("</script>") as [string, string];
 const lines = script.split("\n");
 const taken = lines.findIndex((l) => /^const \{[^}]*\} = b;/.test(l));
 const names = lines[taken]!.match(/^const \{([^}]*)\}/)![1]!.split(",").map((n) => n.trim());
@@ -31,4 +31,9 @@ test("638:C3 656:C4 the board page asks for the drains and the clone's alert aft
   for (const asker of ["const drained = useBoardDrains(", "const cloneAlert = useCardCloneAlert("]) {
     assert.match(lines.find((l) => l.startsWith(asker)) ?? "", /, read\);/, `${asker} waits for \`read\``);
   }
+});
+
+test("the figures are read by their section alone: a folded rail asks for none, and an open one after the reads the page awaits, and before what it asks for last", () => {
+  assert.doesNotMatch(script, /useBoardStats/);
+  assert.match(template, /<BaseFold [^>]*name="board-page-stats"[^>]*>\s*<BoardStatsRegion [^>]*@asked="b\.asked" \/>\s*<\/BaseFold>/);
 });
