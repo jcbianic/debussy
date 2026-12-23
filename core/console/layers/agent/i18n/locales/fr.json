@@ -116,7 +116,6 @@
       "owner": "Pour",
       "number": "Version",
       "since": "Depuis",
-      "state": "État",
       "stateHint": "L'état de la session en cours de la mission ; la mission y mène. Quand le contexte de cette session atteint son seuil, la mission continue dans une session neuve et les précédentes sont archivées."
     },
     "costs": {

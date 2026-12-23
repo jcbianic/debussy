@@ -116,7 +116,6 @@
       "owner": "For",
       "number": "Version",
       "since": "Since",
-      "state": "State",
       "stateHint": "The state of the mission's current session; the mission leads to it. When that session's context reaches its threshold, the mission goes on in a new session and the previous ones are archived."
     },
     "costs": {
