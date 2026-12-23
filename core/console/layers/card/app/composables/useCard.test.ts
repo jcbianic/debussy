@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import { useCard } from "./useCard.ts";
 import { useCardDecide } from "./useCardDecide.ts";
 
@@ -202,3 +202,19 @@ for (const { name, route, send, act, body } of SENDS) {
     await unmount();
   });
 }
+
+test("667:C2 667:C7 the reason goes with the archiving; after a refusal the next send carries it again", async () => {
+  gateway.on("GET /api/cards/1", { card: { board: "" } });
+  let sent = 0;
+  gateway.on("POST /api/cards/1/archive", () => { if (++sent === 1) throw gateway.failure(409, "la carte est au travail"); return {}; });
+  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  await result.archive("en double");
+  assert.match(result.failure.value, /au travail/);
+  assert.deepEqual(gateway.to("POST /api/cards/1/archive").at(-1)!.body, { reason: "en double" });
+  await result.archive("en double");
+  assert.equal(result.failure.value, "");
+  assert.deepEqual(gateway.to("POST /api/cards/1/archive").map((c) => c.body), [{ reason: "en double" }, { reason: "en double" }]);
+  assert.deepEqual(nuxt.navigations, ["/observability/cards"]);
+  await settle();
+  await unmount();
+});
