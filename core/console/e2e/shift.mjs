@@ -53,10 +53,11 @@ export function shiftTable(rows) {
 
 /** The sidebar folds for a wide page as it arrives: that follows the click, it is not a defect. Dropped, and only it: the first shift after `from` (the click) that has the shell's column
  *  among its sources, when every source is the shell's (the column, the sidebar, the bar) or the page being left (`markLeaving`), none of the page that arrives. The shell may have moved
- *  before it, alone (its current entry and its crumbs go to the page asked for at the click, before the page comes): that is counted. A crumb it replaced is gone (`?`) when its shift is read. */
+ *  before it, alone (its current entry and its crumbs go to the page asked for at the click, before the page comes): that is counted. What the fold took away since (a board's bars,
+ *  beside its name) is gone (`?`) when its shift is read late: that shift is counted too, whatever moved, and only the fold is dropped. */
 export function withoutArrivalFold(entries, from) {
   const since = entries.filter((e) => e.time >= from).sort((a, b) => a.time - b.time);
   const at = since.findIndex((e) => e.sources.some((s) => s.node === "div.shell__col"));
-  const fold = at >= 0 && since.slice(0, at).every((e) => e.sources.some((s) => s.shell) && e.sources.every((s) => s.shell || s.node === "?")) && since[at].sources.every((s) => s.shell || s.left) ? since[at] : undefined;
+  const fold = at >= 0 && since.slice(0, at).every((e) => e.sources.length > 0 && e.sources.every((s) => s.shell || s.node === "?")) && since[at].sources.every((s) => s.shell || s.left) ? since[at] : undefined;
   return fold ? entries.filter((e) => e !== fold) : entries;
 }
