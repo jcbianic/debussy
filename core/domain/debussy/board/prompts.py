@@ -24,6 +24,7 @@ from debussy.board.model import (
     IssueGroup,
     criteria,
 )
+from debussy.board.reliefs import Cause
 from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType, Demanded, State
 from debussy.kernel.caller import is_director
 
@@ -223,18 +224,40 @@ def task_steward(id: str, d: Definition, pool: int) -> str:
     return "\n".join([*_described(id, d), "", f"Tu gardes au plus {pool} cartes."])
 
 
-def handover(name: str, said: str) -> str:
-    """What a relief is told first, after its brief: whom it relieves, and the handover the one that leaves wrote in the board's
-    journal (ADR 0042, D5)."""
+def handover(name: str, said: str, cause: Cause) -> str:
+    """What a relief is told first, after its brief: whom it relieves and why, and what the one that leaves said at the end of its last
+    run, named as that: it wrote no handover (ADR 0042, D5)."""
+    if cause.reason:
+        because = f"relevé par le Directeur. Son motif : « {cause.reason} »."
+    else:
+        full = "dont le contexte s'est rempli"
+        because = f"{f'relevé après {_cards(cause.cards)} dans `{cause.state}`' if cause.cards else full}. Il n'a pas écrit de passation."
     return "\n".join(
         [
-            f"Tu prends la relève de {name}, dont le contexte s'est rempli. Sa passation, au journal du board :",
+            f"Tu prends la relève de {name}, {because} Fin de son dernier run :",
             "",
             said,
             "",
             "Tout ce que le board a vécu est dans son journal : `debussy board show`.",
         ]
     )
+
+
+def handover_line(name: str, said: str) -> str:
+    """The line `handover` of the board's journal."""
+    return f"{name}, fin de son dernier run : {said}"
+
+
+def archived_why(name: str, cause: Cause) -> str:
+    """What the former session of a relieved steward is archived with: the Director's reason, else the cause the core saw."""
+    if cause.reason:
+        return cause.reason
+    at = f"après {cause.cards} carte{'s' if cause.cards > 1 else ''}" if cause.cards else "à son seuil de contexte"
+    return f"relevée {at} : {name} passe la main à sa relève"
+
+
+def _cards(n: int) -> str:
+    return "1 carte entrée" if n == 1 else f"{n} cartes entrées"
 
 
 def _agent(names: Mapping[str, str], agent: str, role: str = "") -> str:

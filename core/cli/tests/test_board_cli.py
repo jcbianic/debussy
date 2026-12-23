@@ -216,7 +216,7 @@ def test_sync_says_the_steward_it_relieved_and_show_prints_its_handover(world, c
     world.sessions.sweep()
     assert cli("board", "sync").output.strip() == "registered -; adopted -; relieved steward-b"
     out = cli("board", "show", "--id", "b").output
-    assert "handover steward-b : Deux cartes attendent." in out
+    assert "handover steward-b, fin de son dernier run : Deux cartes attendent." in out
 
 
 def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world, tmp_path, cli):

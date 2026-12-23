@@ -3,6 +3,7 @@ its state since its birth; at the N-th, at rest, the pass relieves it as it does
 
 import pytest
 
+from debussy.agent import AssignmentTell
 from debussy.board import grammar
 from debussy.card import Change, NewCard
 from debussy.kernel.errors import DomainError
@@ -102,7 +103,7 @@ def test_a_steward_is_relieved_at_the_nth_card_that_entered_its_state(two):
     assert lives(two) == [False, True]
     assert "La carte deux est posée." in two.agent.launches[-1][0].prompt
     lines = [x.text for x in two.journal.page("board:tempo").lines if x.kind == "handover"]
-    assert lines == ["stage-tempo-landing : La carte deux est posée."]
+    assert lines == ["stage-tempo-landing, fin de son dernier run : La carte deux est posée."]
 
 
 def test_the_relief_starts_again_from_zero(two):
@@ -155,3 +156,31 @@ def test_a_card_that_enters_under_the_pass_s_feet_does_not_get_a_steward_at_work
 
     finish(two)
     assert two.boards.sync().relieved == ["stage-tempo-landing"]
+
+
+@pytest.mark.proves("661:C6")
+@pytest.mark.parametrize(("n", "counted"), [(1, "1 carte entrée"), (2, "2 cartes entrées")])
+def test_a_relief_at_the_count_says_the_cards_that_entered_and_never_a_full_context(world, n, counted):
+    world.day = 1
+    w = landing(world, n)
+    for _ in range(n - 1):
+        serve(w)
+    tick(w)
+    land(w)
+    (a,) = [x for x in w.assignments.list(owner="board:tempo").assignments if x.role == "promoter"]
+    run = w.sessions.get(a.current.id).runs[-1].id
+    w.agent.usage(run, used=160_000, window=200_000)  # its threshold is reached too
+    w.agent.finish(run, result="La 12 reste en conflit.")
+    w.sessions.sweep()
+    w.assignments.tell(AssignmentTell(name="stage-tempo-landing", text="Et la 12 ?"))  # held for the relief of its full session
+    w.debussy.sweep()
+
+    assert lives(w) == [False, True]
+    prompt = w.agent.launches[-1][0].prompt
+    assert (
+        f"Tu prends la relève de stage-tempo-landing, relevé après {counted} dans `landing`. "
+        "Il n'a pas écrit de passation. Fin de son dernier run :\n\nLa 12 reste en conflit."
+    ) in prompt
+    assert "contexte" not in prompt and "seuil" not in prompt
+    why = w.sessions.get(a.current.id).session.archived_reason
+    assert why == f"relevée après {n} carte{'s' if n > 1 else ''} : stage-tempo-landing passe la main à sa relève"

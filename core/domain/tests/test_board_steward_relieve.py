@@ -85,7 +85,20 @@ def test_the_director_relieves_a_task_steward_and_its_relief_is_told_the_data_of
     assert [a.archived for a in both] == [False, True]
     prompt = world.agent.launches[-1][0].prompt
     assert f"La carte {c} « Une carte »" in prompt and "essai 1/3" in prompt and f"debussy card show --id {c}" in prompt
-    assert "elle tourne en rond" not in prompt  # the reason is the Director's, for the journal
+
+
+@pytest.mark.proves("661:C7")
+def test_the_director_s_reason_is_in_the_first_message_of_the_relief_born_at_once(world):
+    kept(world)
+    former = world.assignments.get("task-veille-1").assignment.current.id
+    born = len(world.agent.launches)
+    world.boards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
+    assert len(world.agent.launches) == born + 1
+    prompt = world.agent.launches[-1][0].prompt
+    assert (
+        "Tu prends la relève de task-veille-1, relevé par le Directeur. Son motif : « elle tourne en rond ». Fin de son dernier run :"
+    ) in prompt
+    assert world.sessions.get(former).session.archived_reason == "elle tourne en rond"
 
 
 def test_a_relief_says_when_the_card_stands_still_and_in_which_state(world):

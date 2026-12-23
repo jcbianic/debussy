@@ -165,7 +165,7 @@ def test_a_stage_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next
     prompt = tempo.agent.launches[-1][0].prompt
     assert "La PR de promotion est ouverte." in prompt and f"carte {b}" in prompt
     lines = [x.text for x in tempo.journal.page("board:tempo").lines if x.kind == "handover"]
-    assert lines == ["stage-tempo-staging : La PR de promotion est ouverte."]
+    assert lines == ["stage-tempo-staging, fin de son dernier run : La PR de promotion est ouverte."]
 
 
 def test_a_stage_steward_keeps_its_thread_and_its_relief_is_found_by_it_whatever_its_assignment_is_called(tempo):

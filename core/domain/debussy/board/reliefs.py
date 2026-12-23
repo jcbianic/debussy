@@ -13,6 +13,16 @@ from debussy.journal import Entry
 from debussy.kernel.caller import is_director
 
 
+@dataclass(frozen=True)
+class Cause:
+    """Why a steward is relieved (ADR 0042, D5): `cards` that entered `state` since its birth, or the Director's `reason`; with neither,
+    its context is full."""
+
+    cards: int = 0
+    state: str = ""
+    reason: str = ""
+
+
 class Played(Protocol):
     """A session as `steward_status` reads it."""
 

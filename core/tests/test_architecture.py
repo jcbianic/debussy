@@ -706,7 +706,7 @@ INTERFACE = {
     ),
     "agent": (
         66,
-        56,  # card 663: `Assignments.rethread`, a lot's conversations follow its name
+        57,  # card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads
     ),
     "board": (
         85,  # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned

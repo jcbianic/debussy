@@ -103,7 +103,7 @@ from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
 from debussy.board.model import Lot, confined, post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
-from debussy.board.reliefs import LINE_MAX, relief_text
+from debussy.board.reliefs import LINE_MAX, Cause, relief_text
 from debussy.board.rules import Rules, ranked
 from debussy.board.stewards import StagePass, StewardsRead, TaskPass, relief_count
 from debussy.board.store import BoardStore
@@ -806,20 +806,19 @@ class Boards:
         birth: Birth,
         text: str,
         caller: Caller,
+        cause: Cause,
         files: list[Attachment] | None = None,
-        why: str = "",
     ) -> Told:
-        """`a`, a relief of one of the board's posts, relieved (ADR 0042, D5): the end of its last run is its handover, written in the
-        board's journal signed by its session; a new relief of its name, `birth`'s, is told it, then `text`, then what waited."""
+        """`a`, a relief of one of the board's posts, relieved for `cause` (ADR 0042, D5): a new relief of its name, `birth`'s, is told the
+        cause and the end of its last run, then `text`, then what waited; once relieved, that end is written in the board's journal signed
+        by its session."""
         assert a.current is not None
-        said = d.handed_over(self._agents.last_said(a.key))
-        told = "\n\n".join(x for x in (prompts.handover(a.name, said), text.strip()) if x)
+        said = d.handed_over(self._agents.handover(a.key))
+        told = "\n\n".join(x for x in (prompts.handover(a.name, said, cause), text.strip()) if x)
         tell = AssignmentTell(name=a.name, text=told, birth=birth, files=files or [])
-        relief = self._agents.tell(
-            Relief(key=a.key, tell=tell, why=why or f"relevée à son seuil : {a.name} passe la main à sa relève"), caller
-        )
+        relief = self._agents.tell(Relief(key=a.key, tell=tell, why=prompts.archived_why(a.name, cause)), caller)
         with self._lock, self._store.transaction():  # once relieved: a relief refused (the pause, a run that goes on) writes nothing
-            self._write(board, Caller("session", a.current.id), "handover", f"{a.name} : {said}")
+            self._write(board, Caller("session", a.current.id), "handover", prompts.handover_line(a.name, said))
         return relief
 
     def _relieve_named(self, key: str, name: str, why: str, text: str, caller: Caller) -> Told:
@@ -840,7 +839,7 @@ class Boards:
             raise not_found("STEWARD", f"le board {b.id} n'a pas de steward vivant {name!r}")
         if a.working:
             raise refused("WORKING", f"{name} travaille : arrêtez d'abord son run")
-        return self._relieve(b.id, a, birth, text, caller, why=why)
+        return self._relieve(b.id, a, birth, text, caller, cause=Cause(reason=why))
 
     def _relieved(self) -> builtins.list[str]:
         """The pass's part (ADR 0042, D5): each relief of a board's posts whose session reached its threshold, at rest with messages
@@ -856,33 +855,34 @@ class Boards:
         relieved, each with its relief; a post the board no longer gives, or one that cannot be relieved now (paused), is left to the next
         pass. A relief writes only its own board's assignments: the caller may read every board's at once, before."""
         done = []
-        for a in (a for a in held if a.current and self._worn(b, a)):
+        for a in (a for a in held if a.current):
+            cause = self._worn(b, a)
+            if cause is None:
+                continue
             birth = self._birth_of(b, a)
             if birth is None:
                 continue
             try:
-                done.append((a, self._relieve(b.id, a, birth, "", caller)))
+                done.append((a, self._relieve(b.id, a, birth, "", caller, cause=cause)))
             except DomainError:
                 self._synced.refused()
                 continue
         return done
 
-    def _worn(self, b: BoardEntry, a: AssignmentView) -> bool:
-        """Whether `a`, a post's session, is to be relieved now: at its context threshold with a message waiting, or, a stage steward whose
-        state says `steward_relieve_after`, at rest once that many cards entered the state since its birth (ADR 0042, D5 amended)."""
+    def _worn(self, b: BoardEntry, a: AssignmentView) -> Cause | None:
+        """Why `a`, a post's session, is to be relieved now, None when it is not: a stage steward whose state says `steward_relieve_after`,
+        at rest once that many cards entered the state since its birth, else at its context threshold with a message waiting (ADR 0042,
+        D5 amended). The count is read first: it is the cause said when both are reached."""
         if a.archived:
-            return False  # an archived one waits for no relief: what is told to it is Session's to deliver
-        if a.due and a.current and a.current.pending:
-            return True
+            return None  # an archived one waits for no relief: what is told to it is Session's to deliver
         post = post_of(a.thread)
-        if a.working or post is None or not post.startswith("stage:") or _problem(b.definition):
-            return False
-        state = next((s for s in _parsed(b.definition).cards.states if f"stage:{s.id}" == post), None)
-        return bool(
-            state
-            and state.steward_relieve_after
-            and self._read_cards(lambda c: relief_count(c, b.id, state.id, a), 0) >= state.steward_relieve_after
-        )
+        if not a.working and post is not None and post.startswith("stage:") and not _problem(b.definition):
+            state = next((s for s in _parsed(b.definition).cards.states if f"stage:{s.id}" == post), None)
+            if state and state.steward_relieve_after:
+                cards = self._read_cards(lambda c: relief_count(c, b.id, state.id, a), 0)
+                if cards >= state.steward_relieve_after:
+                    return Cause(cards=cards, state=state.id)
+        return Cause() if a.due and a.current and a.current.pending else None
 
     def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:
         """The birth of the relief of `a`, by the post its thread says: a conversation of the steward, a state's stage steward or a task steward; None

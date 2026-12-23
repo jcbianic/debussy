@@ -1753,6 +1753,15 @@ class Assignments:
         runs = self._sessions.get(a.current.id).runs
         return runs[-1].result if runs else ""
 
+    def handover(self, key: str) -> str:
+        """The end of the last run of `key`'s current session that is done and said something ("" with none, or with no current
+        session): what a relief hands over when the one that leaves wrote none (ADR 0042, D5)."""
+        a = self.get(key).assignment
+        if a.current is None:
+            return ""
+        runs = self._sessions.get(a.current.id).runs
+        return next((r.result for r in reversed(runs) if r.status == "done" and r.result.strip()), "")
+
     def owned_by(self, owners: Sequence[str], *, archived: bool | None = None, working: bool = False) -> dict[str, Owned]:
         """What each of `owners` has through its assignments (archived ones too, newest first) and all their sessions, newest first: what a
         brick above shows of the assignments it owns, and through `Owned.current`, the session of the one in a role. Two
