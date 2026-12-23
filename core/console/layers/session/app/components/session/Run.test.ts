@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { ChatRun } from "../../utils/chat.ts";
 import { stubClipboard } from "../../../../../test/clipboard.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import Run from "./Run.vue";
 
 const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [], preamble: "", text: "Vas-y." };
@@ -20,16 +21,16 @@ test("a run says its number, how long, its turns and its cost, and marks what it
   assert.match(find(".chat__seen")?.textContent ?? "", /Directeur · 08\/11 15:29 · lu par ce run/);
 });
 
-test("a run says what each model cost of it, a model it did not name marked as estimated", async () => {
+test("a run says its cost once: what each model cost of it, and one it did not name, are the title of that cost (UX 48)", async () => {
   const models = [
     { model: "claude-opus-5-5", family: "opus", cost_usd: 0.5, input_tokens: 9, output_tokens: 4, estimated: false },
     { model: "sonnet", family: "sonnet", cost_usd: 0.14, input_tokens: 0, output_tokens: 0, estimated: true },
   ];
-  const { findAll } = await mount(Run, { session: "s", run: run({ models }), now });
-  const shown = findAll("[data-test=run-model]");
-  assert.deepEqual(shown.map((m) => m.textContent), ["opus 0,50\u00a0$US", "~sonnet 0,14\u00a0$US"]);
-  assert.equal(shown[1]?.getAttribute("title"), "modèle demandé : le run n'a pas dit lequel l'a servi");
-  assert.equal(shown[0]?.getAttribute("title"), "claude-opus-5-5");
+  const { find } = await mount(Run, { session: "s", run: run({ models }), now });
+  const said = find(".chat__label")?.textContent ?? "";
+  assert.equal(said.match(/\$US/g)?.length, 1);
+  assert.doesNotMatch(said, /opus|sonnet/);
+  assert.equal(find("[data-test=run-cost]")?.getAttribute("title"), "claude-opus-5-5 · 0,50\u00a0$US\nsonnet · 0,14\u00a0$US (modèle demandé : le run n'a pas dit lequel l'a servi)");
 });
 
 test("the agent's answer is drawn as markdown in its bubble, what it did folded beside its name", async () => {
@@ -142,11 +143,36 @@ test("the copy button of a message with a preamble copies what was written, not 
   assert.deepEqual(await stubClipboard(() => (find(".chat__said [data-test=bubble-copy]") as HTMLElement).click()), ["Vas-y."]);
 });
 
-test("a run says which Debussy launched it, « inconnu » for a run of before it was kept", async () => {
+test("the Debussy that launched a run is the title of its number, never written in clear, « inconnu » for a run of before it was kept (UX 48)", async () => {
   const known = await mount(Run, { session: "s", run: run(), now });
-  assert.equal(known.find("[data-test=run-debussy]")?.textContent, "0.2.0-nightly.3@acf5069");
+  assert.equal(known.find("[data-test=run-n]")?.getAttribute("title"), "Lancé par Debussy 0.2.0-nightly.3@acf5069");
+  assert.doesNotMatch(known.find(".chat__label")?.textContent ?? "", /nightly/);
   const old = await mount(Run, { session: "s", run: run({ debussy: "" }), now });
-  assert.equal(old.find("[data-test=run-debussy]")?.textContent, "inconnu");
+  assert.equal(old.find("[data-test=run-n]")?.getAttribute("title"), "Lancé par Debussy inconnu");
+});
+
+const body = "La délégation menu-accessible (sh4b0a) a fini son run 1 : done.\n\nLe menu se lit au **clavier**.\n\nTout ce qu'elle a fait : `debussy session show --name menu-accessible`.";
+const report = { id: "s9", name: "menu-accessible", label: "Menu accessible : focus et évitement", archived: false, n: 1, status: "done" as const, result: "Le menu se lit au **clavier**." };
+const told = { ...asked, sender: "s9", sender_name: "Vivaldi · pour Bach", body, text: body, report };
+const vivaldi = { director: null, agents: { s9: { id: "sh4b0a", name: "Vivaldi", has_face: false } } };
+
+test("the report of a delegation says who ended and how, leads to its session and folds the rest: no emitted id, no command (UX 48)", async () => {
+  const { find } = await mount(Run, { session: "s", run: run({ asked: [told] }), now, who: vivaldi });
+  assert.equal(find("[data-test=report] > b")?.textContent, "Vivaldi a fini · terminée");
+  const link = find("[data-test=report] a");
+  assert.deepEqual([link?.textContent, link?.getAttribute("href")], ["Menu accessible : focus et évitement", "/observability/sessions/s9"]);
+  const rest = find("[data-test=report-rest]");
+  assert.equal(rest?.hasAttribute("open"), false);
+  assert.equal(rest?.querySelector("strong")?.textContent, "clavier");
+  assert.doesNotMatch(find(".chat__said")?.textContent ?? "", /sh4b0a|debussy session|: done/);
+});
+
+test("the report says it in the reader's language, how it failed too, and with no result folds nothing (UX 48)", async () => {
+  await inLanguage("en", async () => {
+    const { find } = await mount(Run, { session: "s", run: run({ asked: [{ ...told, report: { ...report, status: "failed", result: "" } }] }), now, who: vivaldi });
+    assert.equal(find("[data-test=report] > b")?.textContent, "Vivaldi ended · failed");
+    assert.equal(find("[data-test=report-rest]"), null);
+  });
 });
 
 test("the mark « donné, pas appliqué » is on a run whose text was not applied, and only there: not on true, not on null", async () => {

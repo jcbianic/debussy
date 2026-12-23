@@ -221,13 +221,13 @@ def test_the_messages_and_the_lines_a_director_signs_name_them(three):
     assert "Alice Martin" in {x.actor_name for x in detail.journal}
 
 
-QUESTIONS = '''
+QUESTIONS = """
 [[questions]]
 id = "theme"
 text = "Quel thème par défaut ?"
 context = "La boutique en a deux."
 options = [{ id = "system", label = "Celui du système" }, { id = "light", label = "Le clair" }]
-'''
+"""
 
 
 def test_an_answer_is_signed_by_the_name_of_the_director_who_gave_it(world, tmp_path):

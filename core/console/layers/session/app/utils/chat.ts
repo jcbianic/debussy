@@ -16,6 +16,7 @@ export interface Chat {
   inForce?: InForceView; started?: string;
 }
 
+export type Report = NonNullable<MessageView["report"]>;
 export interface Speaker { voice: Voice; side: "left" | "right"; bubble: "out" | "other" | "peer"; by: string }
 
 export const isSessionSender = (sender: string) => !isDirectorKey(sender) && sender !== "external" && !sender.includes(":");
@@ -33,6 +34,13 @@ export function senderSpeaker(m: Pick<MessageView, "sender" | "sender_name">, wh
   const persona = who?.agents[m.sender] ?? null;
   return as(persona ? agentVoice(persona) : { name: m.sender_name, face: null }, { side: "left", bubble: "other" }, m.sender_name);
 }
+
+/** Who a report says ended: the agent by its own name, else the name its message is signed by. */
+export const reporter = (m: Pick<MessageView, "sender" | "sender_name">, who?: Who) => who?.agents[m.sender]?.name ?? m.sender_name;
+
+/** What the cost of a run is made of, a line a model; one it did not name is marked as asked for. */
+export const costTitle = (models: ChatRun["models"], usd: (n: number) => string, { t }: Pick<Tongue, "t">) =>
+  models.map((m) => `${m.model} · ${usd(m.cost_usd)}${m.estimated ? ` (${t("session.runs.modelAsked")})` : ""}`).join("\n");
 
 export const toolName = (name: string) => (/^mcp__[^_]/.test(name) ? name.slice(5).split("__").join(" · ") : name);
 

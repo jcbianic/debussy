@@ -289,6 +289,7 @@ def test_the_end_of_a_sub_sessions_run_wakes_its_owner(world):
     told = world.sessions.get("mere").messages[-1]
     assert told.sender == child.session and told.state == "delivered"
     assert told.body.startswith("La sous-session fille a fini son run 1 : done.")
+    assert told.report is not None and (told.report.name, told.report.n, told.report.status) == ("fille", 1, "done")
     assert "C'est fait : 3 fichiers." in told.body and "`debussy session show --name fille`" in told.body
 
 

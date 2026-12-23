@@ -171,10 +171,10 @@
     "runs": {
       "turns": "{n} tour | {n} tours",
       "modelAsked": "modèle demandé : le run n'a pas dit lequel l'a servi",
-      "debussyTitle": "le Debussy qui a lancé ce run",
       "debussyUnknown": "inconnu",
       "brief": "Brief · {n} lignes",
-      "read": "lu par ce run"
+      "read": "lu par ce run",
+      "debussy": "Lancé par Debussy {version}"
     },
     "runNav": {
       "previous": "Run précédent",
@@ -369,6 +369,10 @@
       "gone": "Le flux de ce run n'est pas disponible au Hub : seul l'extrait reste.",
       "readAll": "Lire tout",
       "fold": "Replier"
+    },
+    "report": {
+      "ended": "{who} a fini · {status}",
+      "rest": "Le compte rendu"
     }
   }
 }

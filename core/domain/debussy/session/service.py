@@ -378,6 +378,7 @@ class Sessions:
             runs = self._store.runs(x.entry.id)
             served = self._store.served(r.id for r in runs)
             messages = self._store.messages(x.entry.id)
+            ends = self._store.ends(messages)
             named = self._store.names(m.by.ref for m in messages if m.by.kind == "session")
             shown = d.in_force(runs, self._traits(x.entry.harness).holds_birth)
             given = shown[-1] if shown else d.NOT_KEPT
@@ -399,7 +400,7 @@ class Sessions:
                 )
                 for r, f in zip(runs, shown, strict=True)
             ],
-            messages=[MessageView.of(m, names) for m in messages],
+            messages=[MessageView.of(m, names, ends) for m in messages],
             steps=seen,
             instructions=InForceView(
                 kept=given.digest is not None,
@@ -509,9 +510,10 @@ class Sessions:
             if not kept:
                 raise not_found("NOT_FOUND", f"pas de run {run} dans la session {key!r}")
             messages = self._store.messages(s.id) if step is None else []
+            ends = self._store.ends(messages)
             named = self._store.names(m.by.ref for m in messages if m.by.kind == "session")
         names = self._read(named, (party_key(m.by) for m in messages))
-        told = {r.id: [MessageView.of(m, names) for m in messages if m.run == r.id] for r in kept}
+        told = {r.id: [MessageView.of(m, names, ends) for m in messages if m.run == r.id] for r in kept}
         return tr.verbatim(s.id, [(r, self._runner.verbatim(self._ref(r, s)), told[r.id]) for r in kept], step)
 
     def skill_calls(self, role: str = "") -> builtins.list[SkillCalls]:
@@ -938,7 +940,11 @@ class Sessions:
             s = self._succeed(s, terms, caller, at)
             created = True
         kept = [self._media.write(s.id, f.name, f.data) for f in req.files] + [self._media.keep(s.id, p) for p in carried]
-        self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept), lead=len(instructions)))
+        self._store.add_message(
+            Message(
+                s.id, at, body, by=caller, files="\n".join(kept), ended=req.ended if caller.kind == "session" else 0, lead=len(instructions)
+            )
+        )
         if live is not None:
             self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
@@ -1031,7 +1037,7 @@ class Sessions:
             gone = [f for f in m.names if f not in here]
             kept = [self._media.keep(n.id, self._media.path(s.id, f)) for f in here]
             body = d.SEPARATOR.join([m.body, f"Fichier perdu, non transmis : {', '.join(gone)}"]) if gone else m.body
-            self._store.add_message(Message(n.id, m.at, body, by=m.by, files="\n".join(kept)))
+            self._store.add_message(Message(n.id, m.at, body, by=m.by, files="\n".join(kept), ended=m.ended))
         self._store.deliver([m.id for m in pending if m.id is not None], "", at)
         return n
 
@@ -1250,7 +1256,7 @@ class Sessions:
         if s is None or s.owner.kind != "session":
             return
         at = self._clock()
-        self._store.add_message(Message(s.owner.ref, at, d.ended_note(s.name, ended), by=Caller("session", s.id)))
+        self._store.add_message(Message(s.owner.ref, at, d.ended_note(s.name, ended), by=Caller("session", s.id), ended=ended.n))
         self._act("tell", engine("sweep"), s.owner.ref, detail=f"fin du run {ended.n} de {s.name}", at=at)
 
     def _need(self, key: str) -> SessionEntry:

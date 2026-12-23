@@ -316,6 +316,12 @@ SCHEMA_V27 = """
     ALTER TABLE runs ADD COLUMN sleep_cut INTEGER NOT NULL DEFAULT 0;
 """
 
+# `messages.ended`: the run of its sender whose end a message tells, by its number, so that a report is read by its fields and never by its
+# sentence; 0 for any other message, and for the reports told before it.
+SCHEMA_V28 = """
+    ALTER TABLE messages ADD COLUMN ended INTEGER NOT NULL DEFAULT 0;
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -489,6 +495,16 @@ class SessionStore:
         """The name and the owner's key (`kernel.caller.key`) of each of these session ids that exists (the others are left out)."""
         rows = self._db.execute("SELECT * FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))
         return {e.id: (e.name, party_key(e.owner)) for e in (_load(SessionEntry, r) for r in rows)}
+
+    def ends(self, messages: Iterable[Message]) -> dict[tuple[str, int], tuple[Run, SessionEntry]]:
+        """The runs whose end these messages tell (`Message.ended`), each with its session, by the session's id and the run's number."""
+        found = {}
+        for ref, n in sorted({(m.by.ref, m.ended) for m in messages if m.ended}):
+            s = self.session(ref)
+            row = self._db.execute("SELECT * FROM runs WHERE session_id=? AND n=?", (ref, n)).fetchone()
+            if s is not None and row:
+                found[ref, n] = (_load(Run, row), s)
+        return found
 
     def sent(self, ids: Iterable[str]) -> list[tuple[Message, str]]:
         """The messages these sessions sent, in the ledger's order, each with the name of the session it was told to. By `messages_sender`."""

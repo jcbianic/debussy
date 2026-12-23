@@ -54,7 +54,7 @@
 .chat__run[data-state="bad"] { border-left-color: color-mix(in oklab, var(--sk-bad) 70%, var(--sk-line)); }
 .chat__run[data-state="next"] { border-left-style: dashed; }
 .chat__anchor { display: block; height: 0; margin-bottom: -12px; }
-.chat__label { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-left: -20px; padding: 4px 0 4px 20px; background: linear-gradient(var(--sk-ground) 75%, transparent); color: var(--sk-ink3); font: 11.5px var(--sk-font-mono); }
+.chat__label { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-left: -20px; padding: 4px 0 4px 20px; background: linear-gradient(var(--sk-ground) 75%, transparent); color: var(--sk-ink3); font: 11.5px var(--sk-font-mono); }
 .chat__label::before { content: ""; position: absolute; top: 50%; left: -7px; width: 12px; height: 12px; transform: translateY(-50%); border: 2px solid var(--sk-ground); border-radius: 50%; background: var(--sk-ink3); }
 .chat__run[data-state="live"] .chat__label::before { background: var(--sk-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 28%, transparent); }
 .chat__run[data-state="bad"] .chat__label::before { background: var(--sk-bad); }
@@ -67,6 +67,10 @@
 .chat__said[data-side="left"] .chat__preamble { align-self: flex-start; }
 .chat__preamble summary { cursor: pointer; }
 .chat__preamble-text { margin: 6px 0 2px; max-height: 220px; overflow: auto; white-space: pre-wrap; font: 11.5px/1.4 var(--sk-font-mono); text-align: left; }
+.chat__report { display: grid; gap: 4px; min-width: 0; }
+.chat__report summary { color: var(--sk-ink3); font-size: 12px; cursor: pointer; }
+.chat__report details[open] summary { margin-bottom: 6px; }
+.chat__label > span:not(.pill) + span:not(.pill)::before, .chat__label > b + span:not(.pill)::before { content: "· "; }
 .chat__seen { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ink3); font-size: 11px; }
 .chat__tick { color: var(--sk-ok); }
 .chat__said[data-state="waiting"] .chat__seen { color: var(--sk-accent); font-weight: 500; }

@@ -39,6 +39,18 @@ def test_the_end_of_a_run_of_a_delegation_is_told_to_its_owners_current_session_
     assert (last.sender, last.sender_name) == (told.session, "satie · pour ravel")
     assert "La délégation relecture (satie) a fini son run 1 : done." in last.body and "Tout est bon." in last.body
     assert s.runs[-1].n == 2
+    # in fields, for who shows it: the sentence above is for the agent
+    assert last.report is not None
+    report = last.report
+    assert (report.id, report.name, report.label, report.n, report.status, report.result) == (
+        told.session,
+        "relecture",
+        "relecture",
+        1,
+        "done",
+        "Tout est bon.",
+    )
+    assert [m.report for m in s.messages[:-1]] == [None] * (len(s.messages) - 1)
     assert line.assignments.report() == 0
 
 

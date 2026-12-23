@@ -643,7 +643,7 @@ def test_the_interface_guard_bites():
 # a view (pydantic) and a Protocol (a port) are walked through, not counted, and a function the package exports is a name, not a verb.
 INTERFACE = {
     "session": (
-        65,
+        66,  # UX 48: + `SCHEMA_V28`, the ledger's entry that says which run's end a message tells
         36,
     ),
     "agent": (

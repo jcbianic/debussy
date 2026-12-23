@@ -207,7 +207,7 @@ test("the field keeps the focus when the read answers and the thread replaces th
 
 test("the slot tail gets the last run read, in the thread", async () => {
   serve();
-  gateway.on("GET /api/sessions/s1", { ...detail("s1"), runs: [{ id: 1, started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1, input_tokens: 10, output_tokens: 5 }] });
+  gateway.on("GET /api/sessions/s1", { ...detail("s1"), runs: [{ id: 1, started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1, models: [], input_tokens: 10, output_tokens: 5 }] });
   const seen: unknown[] = [];
   const { find } = await region({ session: "s1" }, { tail: (p: { last: { start?: string } | null }) => { seen.push(p.last); return h("p", { "data-test": "owner-tail" }, "queue"); } });
   assert.ok(find("[data-test=chat] [data-test=owner-tail]"));
@@ -268,7 +268,7 @@ test("without an owner, a conversation not yet born shares its draft with no oth
 
 test("a run that ended before the conversation was first read still has its trace read, as the recruits' and the steward's panels need", async () => {
   serve();
-  gateway.on("GET /api/sessions/s1", { ...detail("s1"), runs: [{ id: 1, started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1, input_tokens: 1, output_tokens: 1 }] });
+  gateway.on("GET /api/sessions/s1", { ...detail("s1"), runs: [{ id: 1, started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1, models: [], input_tokens: 1, output_tokens: 1 }] });
   await region({ session: "s1" });
   await settle();
   assert.ok(gateway.to("GET /api/sessions/s1/trace").length >= 2, "the trace was read before the run's end only, and never again");
@@ -288,7 +288,7 @@ const OUTPUT = "o".repeat(7412);
 const SAY = Array.from({ length: 40 }, (_, i) => `Sentence number ${i} of a long say.`).join("\n\n");
 const light = { say: "", say_size: 0, say_cut: false };
 const serveRun = () => {
-  gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "talk-s1", status: "done", owner: "director" }, runs: [{ id: "r1", n: 1, status: "done", started_at: "2026-01-01T00:00:00Z", ended_at: "2026-01-01T00:01:00Z", cost_usd: 0, turns: 1 }], messages: [] });
+  gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "talk-s1", status: "done", owner: "director" }, runs: [{ id: "r1", n: 1, status: "done", started_at: "2026-01-01T00:00:00Z", ended_at: "2026-01-01T00:01:00Z", cost_usd: 0, models: [], turns: 1 }], messages: [] });
   gateway.on("GET /api/sessions/s1/trace", { runs: [{ n: 1, id: "r1", steps: [
     { ...light, say: SAY.slice(0, 2000), say_size: SAY.length, say_cut: true, tool: null },
     { ...light, tool: { name: "Write", arg: "/w/a.py", output: OUTPUT.slice(0, 2000), ok: true, input_size: CONTENT.length + 40, input_cut: true, output_size: OUTPUT.length, output_cut: true } },
@@ -346,7 +346,7 @@ test("the slots lead, during and beneath put what the owner knows at the head of
   serve();
   gateway.on("GET /api/sessions/s1", {
     ...detail("s1"),
-    runs: [{ id: "r1", n: 1, status: "done", started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1 }],
+    runs: [{ id: "r1", n: 1, status: "done", started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1, models: [] }],
     messages: [{ id: 7, at: "2026-11-09T09:59:00Z", sender: "director", sender_name: "Directeur", body: "Vas-y.", text: "Vas-y.", state: "delivered", run: "r1", files: [] }],
   });
   const slot = (name: string) => (p: { run?: number; message?: number }) => h("i", { "data-test": `owner-${name}` }, `${name}:${p.run ?? ""}:${p.message ?? ""}`);

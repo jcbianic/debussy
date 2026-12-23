@@ -221,6 +221,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V23,
     card.SCHEMA_V33,
     board.SCHEMA_V24,
+    session.SCHEMA_V28,
 )
 
 
