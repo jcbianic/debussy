@@ -39,9 +39,11 @@ function sameInRequest(key: string, app: NuxtApp, ctx: { cause: Cause }, server:
  *  loses (`left`). On the server a key asked again joins the read under way (`defer`): the shell asks one key from several composables
  *  (the boards from four), and Nuxt's own `cancel` would drop the read under way and send it again for each, so that a page's render read
  *  each such key two to four times and waited for the last. In the browser the newest ask wins (`cancel`): a watch, or the refresh after
- *  an act, supersedes a read under way, whose answer may say the state before the act. */
+ *  an act, supersedes a read under way, whose answer may say the state before the act. But a reader's first ask joins it (`first`), for
+ *  the same reason as at the server, unless that read began before the tab's last act. */
 export function readRule(server: boolean = import.meta.server, kept: number = KEPT, done: () => number = () => acts) {
   const gone = new Map<string, number>();   // the keys no reader holds, whose answers the tab keeps, with the acts made when each was left: the oldest left first
+  const begun = new Map<string, number>();   // the keys whose read is under way, with the acts made when it began
   const stale = (key: string) => (gone.get(key) ?? done()) < done();
   const getCachedData = (key: string, app: NuxtApp, ctx: { cause: Cause }) => sameInRequest(key, app, ctx, server, true, stale);
   const getCachedDataFresh = (key: string, app: NuxtApp, ctx: { cause: Cause }) => sameInRequest(key, app, ctx, server, false, stale);
@@ -51,6 +53,15 @@ export function readRule(server: boolean = import.meta.server, kept: number = KE
     /** A reader's own: `getCachedDataFresh` for one that does not read at once or draws only what it read (useRead's `fresh`). */
     cached: (o: { immediate?: boolean; fresh?: boolean }) => (o.immediate === false || o.fresh ? getCachedDataFresh : getCachedData),
     dedupe: server ? ("defer" as const) : ("cancel" as const),
+    /** What a reader's first ask of `key` does while a read of it is under way. */
+    first: (key: string) => (server || (begun.get(key) ?? done()) === done() ? ("defer" as const) : ("cancel" as const)),
+    /** `fetch`, its read noted as under way until it ends. */
+    noted<T>(key: string, fetch: () => Promise<T>): Promise<T> {
+      if (server) return fetch();
+      const at = done();
+      begun.set(key, at);
+      return fetch().finally(() => { if (begun.get(key) === at) begun.delete(key); });
+    },
     /** Nuxt's own purge, which it skips once `getCachedData` is the console's: a key no reader holds any longer (Nuxt's count,
      *  `_deps`) loses its read (Nuxt's entry), which holds its readers' closures, and through them the page they drew: without it a
      *  tab kept every page it ever showed. Its answer is kept among the last `kept` keys left, for the page seen again; beyond, the
@@ -87,7 +98,9 @@ export function browserReads<R>(make: () => R, server = false): R {
  *  kept answer would fix on the past. Every reader of a key says the same (Nuxt asks the first). */
 export function useRead<T, D = undefined>(key: MaybeRefOrGetter<string>, fetch: () => Promise<T>, o: Omit<AsyncDataOptions<T, T, [], D>, "getCachedData" | "transform" | "pick" | "dedupe"> & { fresh?: boolean } = {}) {
   const { fresh, ...given } = o;
-  const read = useAsyncData(key, fetch, { ...given, ...(inBrowser ? { server: false } : {}), dedupe: RULE.dedupe, getCachedData: RULE.cached(o) as (k: string, app: NuxtApp, ctx: { cause: Cause }) => T | undefined });
+  const options = { ...given, ...(inBrowser ? { server: false } : {}), dedupe: RULE.first(toValue(key)) as "cancel" | "defer", getCachedData: RULE.cached(o) as (k: string, app: NuxtApp, ctx: { cause: Cause }) => T | undefined };
+  const read = useAsyncData(key, () => RULE.noted(toValue(key), fetch), options);
+  options.dedupe = RULE.dedupe;   // Nuxt took the first ask's when it made the read, and reads it here for each one after: a watch, a refresh
   if (import.meta.client && getCurrentScope()) forget(key);
   return read;
 }

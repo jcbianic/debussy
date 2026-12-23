@@ -7,6 +7,11 @@ const props = withDefaults(defineProps<{
   placed: PlacedCard; state: string; clock: () => number; busy: boolean; folded: boolean; to: string; cardHandlerTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null; faces?: TileFaces; depositTo?: (type: string) => string; quotaTurn?: number;
 }>(), { stray: false, labelled: false, meta: undefined, watch: null, quotaTurn: 0, faces: () => ({ handler: null, others: [], more: [] }), depositTo: undefined });
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string]; agent: [id: string]; reply: [card: number, reply: AskReply]; retell: [card: number, line: number] }>();
+// Hydrated after its page (utils/later.ts), it draws first at the time the server drew it at, then at the clock's.
+const drawnAt = inject(TILE_DRAWN_AT, 0);
+const live = ref(!drawnAt || !getCurrentInstance()?.vnode.el);
+onMounted(() => { live.value = true; });
+const clock = () => (live.value ? props.clock() : drawnAt);
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const { t } = useI18n();
@@ -16,23 +21,23 @@ const { zone } = useFormat();
 const quotaReset = inject(QUOTA_RESET, ref(""));
 const label = computed(() => tileBand(a.value, props.state, tongue.value, props.quotaTurn));
 // What it says of time, read from the page's clock (`clock`) in computeds: a tick that leaves its words as they were draws nothing again.
-const message = computed<TileMessage | null>((before) => keepSame(before, tileMessage(props.placed, props.clock, tongue.value, { reset: quotaReset.value, zone: zone.value, turn: props.quotaTurn })));
+const message = computed<TileMessage | null>((before) => keepSame(before, tileMessage(props.placed, clock, tongue.value, { reset: quotaReset.value, zone: zone.value, turn: props.quotaTurn })));
 // Its time words, from the instant since which they read as they do (`spanAt`): a tick moves that instant only when they change.
-const sinceAt = computed(() => spanAt(a.value.since, props.clock()));
+const sinceAt = computed(() => spanAt(a.value.since, clock()));
 const since = computed(() => tileSince(a.value, sinceAt.value, tongue.value));
-const timeAt = computed(() => (a.value.word === "done" ? 0 : spanAt(props.placed.card.created_at, props.clock())));   // done, its time ends at its end state
+const timeAt = computed(() => (a.value.word === "done" ? 0 : spanAt(props.placed.card.created_at, clock())));   // done, its time ends at its end state
 const time = computed(() => tileTime(props.placed, timeAt.value, tongue.value));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));
 const miss = computed(() => tileMiss(a.value, tongue.value));
 const deposits = computed(() => a.value.deposited.map((x) => ({ x, ...tileDeposit(x, tongue.value) })));
 const out = computed(() => tileOut(props.placed, tongue.value));
 const job = computed(() => a.value.jobs[0] ?? null);
-const jobText = computed(() => (job.value ? jobTimes(job.value, props.clock(), tongue.value) : ""));
-const jobPip = computed(() => (job.value ? jobSpan(job.value, props.clock(), tongue.value) : ""));
-const jobIsLong = computed(() => !!job.value && jobLong(job.value, props.clock()));
+const jobText = computed(() => (job.value ? jobTimes(job.value, clock(), tongue.value) : ""));
+const jobPip = computed(() => (job.value ? jobSpan(job.value, clock(), tongue.value) : ""));
+const jobIsLong = computed(() => !!job.value && jobLong(job.value, clock()));
 const jobLabel = computed(() => (job.value ? t("shell.job.pip", { id: job.value.id, times: jobText.value }) : ""));
 const question = computed(() => (a.value.word === "asks" ? props.placed.waiting[0] ?? null : null));   // who asks and what: the first line the Director can answer
-const receiptNow = computed(() => receiptAt(props.placed.answered, props.clock()));   // moves only when a receipt's lost_at or until comes
+const receiptNow = computed(() => receiptAt(props.placed.answered, clock()));   // moves only when a receipt's lost_at or until comes
 const receipts = computed<PlacedCard["answered"]>((before) => keepSame(before, question.value ? [] : props.placed.answered.filter((r) => !receiptView(r, receiptNow.value).hidden)));
 // A page that says `steady` (TILE_STEADY: the board) does not let a drawn tile grow while it is open: a block the tile came without (its message,
 // question, deposits, job, figures out of range, cards followed) is not added, and comes with the next arrival; a text that changes in place stays live, its message

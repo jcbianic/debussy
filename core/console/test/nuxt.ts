@@ -46,6 +46,7 @@ fetcher.create = (o: Hooks) =>
 (globalThis as Record<string, unknown>).$fetch = fetcher;
 
 export const nuxt = {
+  hydrating: false,
   route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]>, hash: "" }),
   navigations: [] as unknown[],
   toasts: [] as { id?: string; open?: boolean; icon?: string; color?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string; onClick?: () => void }[] }[],
@@ -63,7 +64,7 @@ export const nuxt = {
 
 export function reset() {
   gateway.routes.clear(); gateway.calls.length = 0;
-  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.kept = false; nuxt.reloads = 0; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.kept = false; nuxt.reloads = 0; nuxt.hydrating = false; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
 }
 
 export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
@@ -73,6 +74,8 @@ export const useToast = () => ({
   remove: (id: string) => { for (const t of nuxt.toasts) if (t.id === id) t.open = false; },
 });
 export const useRoute = () => nuxt.route;
+/** Of Nuxt's app, whether the page hydrates: a test sets `nuxt.hydrating`. */
+export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating });
 /* Its host is what a server's address swaps (ADR 0097 D5). A test sets `nuxt.url`. */
 export const useRequestURL = () => new URL(nuxt.url);
 export const useRouter = () => ({ replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });

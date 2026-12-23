@@ -5,6 +5,10 @@ const props = defineProps<{ card: number; title: string; lot: string; lots: read
 const emit = defineEmits<{ pick: [to: string] }>();
 const { t } = useI18n();
 const label = useLabel();
+/* The menu is made at the first click, open: a board has one a tile, each a dozen components, and few are ever opened. */
+const made = ref(false);
+const shown = ref(false);
+const ask = () => { made.value = true; shown.value = true; };
 const open = computed(() => props.lots.filter((l) => l.state === "open"));
 const offered = computed(() => !!props.lot || open.value.length > 0);
 const choose = (to: string) => { if (to !== props.lot) emit("pick", to); };
@@ -22,9 +26,12 @@ const items = computed(() => {
 </script>
 
 <template>
-  <UDropdownMenu v-if="offered" :items="items" :content="{ align: 'end' }">
+  <UDropdownMenu v-if="offered && made" v-model:open="shown" :items="items" :content="{ align: 'end' }">
     <button type="button" class="board-lotpick" :disabled="busy" :aria-label="t('board.lotPick.trigger', { card: props.card, title: props.title })" data-test="board-lotpick" @click.stop>
       <UIcon name="i-lucide-package-plus" class="icon-s" />
     </button>
   </UDropdownMenu>
+  <button v-else-if="offered" type="button" class="board-lotpick" :disabled="busy" aria-haspopup="menu" aria-expanded="false" :aria-label="t('board.lotPick.trigger', { card: props.card, title: props.title })" data-test="board-lotpick" @click.stop="ask">
+    <UIcon name="i-lucide-package-plus" class="icon-s" />
+  </button>
 </template>

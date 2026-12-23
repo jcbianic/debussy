@@ -176,10 +176,16 @@ export const useCrumbTrail = () => useState<{ path: string; crumbs: Crumb[] } | 
 export function useCrumbs(trail: MaybeRefOrGetter<Crumb[] | undefined>) {
   if (import.meta.server) return;
   const state = useCrumbTrail(), route = useRoute();
-  watchEffect(() => {
+  onceHydrated(() => {
     const crumbs = toValue(trail);
     state.value = crumbs ? { path: route.path, crumbs } : null;
   });
+}
+
+/** `effect`, watched at once, or once the page is mounted when it hydrates: the header hydrates after the page is set up, onto what the server drew. */
+function onceHydrated(effect: () => void) {
+  if (useNuxtApp().isHydrating) onMounted(() => { watchEffect(effect); });
+  else watchEffect(effect);
 }
 
 /** A page names a value of its route for its crumbs: a session's page is reached by its id, and its crumb says its name. In the browser
@@ -187,7 +193,7 @@ export function useCrumbs(trail: MaybeRefOrGetter<Crumb[] | undefined>) {
 export function useCrumbName(value: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string | undefined>) {
   if (import.meta.server) return;
   const names = useCrumbNames();
-  watchEffect(() => {
+  onceHydrated(() => {
     const v = toValue(value), n = toValue(name);
     if (v && n && names.value[v] !== n) names.value = { ...names.value, [v]: n };
   });

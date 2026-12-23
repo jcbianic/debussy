@@ -95,6 +95,25 @@ test("in the browser, a key left before the tab's last act is read before it is 
   assert.equal(rule.getCachedData("b", tab, { cause: "initial" }), 2, "left after it: drawn at once, read behind");
 });
 
+test("in the browser, a reader's first ask joins the read under way, unless that read began before the tab's last act", async () => {
+  let acts = 0;
+  const rule = readRule(false, 8, () => acts);
+  assert.equal(rule.first("a"), "defer", "nothing is under way: it reads");
+  let answer!: (n: number) => void;
+  const under = rule.noted("a", () => new Promise<number>((r) => { answer = r; }));
+  assert.equal(rule.first("a"), "defer", "the shell and the page ask the boards at once: one read");
+  acts += 1;
+  assert.equal(rule.first("a"), "cancel", "a read begun before the act may say the state before it");
+  assert.equal(rule.first("b"), "defer");
+  const newer = rule.noted("a", async () => 2);
+  assert.equal(rule.first("a"), "defer", "the newest read began after the act");
+  answer(1);
+  assert.deepEqual([await under, await newer], [1, 2]);
+  await assert.rejects(rule.noted("a", async () => { throw new Error("502"); }), /502/);
+  acts += 1;
+  assert.equal(rule.first("a"), "defer", "a read that ended, a failure included, is under way no longer");
+});
+
 const read = (key: string) => useRead(key, async () => 1);
 
 test("596:R1 a read begun inside browserReads is not the server's", async () => {

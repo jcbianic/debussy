@@ -2,10 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "../../utils/tile.ts";
-import { h, nextTick, ref } from "vue";
-import { QUOTA_RESET, TILE_FOLLOW, TILE_STEADY, tileMiss } from "../../utils/tile.ts";
+import { createSSRApp, h, nextTick, ref } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { QUOTA_RESET, TILE_DRAWN_AT, TILE_FOLLOW, TILE_STEADY, tileMiss } from "../../utils/tile.ts";
 import CardTile from "./CardTile.vue";
-import { inLanguage, tongueOf } from "../../../test/i18n.ts";
+import { i18n, inLanguage, tongueOf } from "../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
@@ -766,4 +767,23 @@ test("641:C9 a card that awaits its verdict says what it frees, dashed with a lo
   assert.equal(line.getAttribute("title"), "débloque 10 ; 21 attend aussi 10");
   assert.deepEqual(pills(line), [["10", null, "/boards/self/cards/10"], ["21", null, "/boards/self/cards/21"]]);
   assert.deepEqual([...line.querySelectorAll(".dep")].map((d) => [d.hasAttribute("data-partial"), d.childElementCount > 1]), [[false, false], [true, true]]);
+});
+
+test("hydrated after its page, a tile draws first at the time the server drew it at, then at the clock's: its HTML is never at odds", async () => {
+  const p = props(placed({ word: "asks", handler: "id-12", handler_name: "card-12" }));
+  const page = (now: number) => {
+    const app = createSSRApp({ render: () => h(CardTile, { ...p, clock: () => now }) });
+    app.use(i18n);
+    app.provide(TILE_DRAWN_AT, NOW);
+    return app;
+  };
+  const el = document.createElement("div");
+  el.innerHTML = await renderToString(page(NOW));
+  const said: unknown[] = [], warn = console.warn, error = console.error;
+  console.warn = console.error = (...a: unknown[]) => { said.push(a[0]); };
+  const app = page(NOW + 5 * 60_000);
+  try { app.mount(el); assert.match(text(el)!, /depuis 12 min/); await nextTick(); } finally { console.warn = warn; console.error = error; }
+  assert.deepEqual(said.filter((x) => String(x).includes("ydration")), []);
+  assert.match(text(el)!, /depuis 17 min/, "then it goes on with the clock");
+  app.unmount();
 });
