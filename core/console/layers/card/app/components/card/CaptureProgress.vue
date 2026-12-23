@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Docked at the foot of the viewer (`--sk-docked`, opaque). `pos` equal to `rows.length` is « Tout vu » (« Choix vu » when the choice sets `aside` some); a row set aside has no place and no segment., where the send button goes. On the contact sheet (`sheet`) it keeps the count and the send, no navigation nor segments. Presenter: asks to go to a step (`go`) and to send (`send`).
+// Docked at the foot of the viewer (`--sk-docked`, opaque). `pos` equal to `rows.length` is « Tout vu » (« Choix vu » when the choice sets `aside` some); a row set aside has no place and no segment. The `finish` slot is where the send button goes. On the contact sheet (`sheet`) it keeps the count and the send, no navigation nor segments. Presenter: asks to go to a step (`go`) and to send (`send`).
 import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const tongue = useTongue();
@@ -76,6 +76,6 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
     <span v-if="!closed && !single" class="card-progress__tally num" data-test="card-tally">
       <span data-mark="conform" :data-n="tally.conform"><span class="card-progress__word">{{ t("card.captures.tallyOk", { n: tally.conform }, tally.conform) }}</span></span> · <span data-mark="adjust" :data-n="tally.adjust"><span class="card-progress__word">{{ t("card.captures.tallyAdjust", { n: tally.adjust }) }}</span></span> · <span data-mark="none" :data-n="tally.none"><span class="card-progress__word">{{ t("card.captures.tallyNone", { n: tally.none }) }}</span></span><template v-if="tally.pending"> · <span class="card-progress__wait" data-mark="wait" :data-n="tally.pending"><span class="card-progress__word">{{ t("card.captures.tallyWait", { n: tally.pending }) }}</span></span></template>
     </span>
-    <span v-if="!seen" class="card-progress__finish"><slot name="finish" /></span>
+    <span v-if="sheet || !seen" class="card-progress__finish"><slot name="finish" /></span>
   </nav>
 </template>

@@ -194,5 +194,5 @@ test("649: not zoomable, the frame has neither buttons nor keys of zoom, and dra
   assert.equal(m.find("[data-test=viewer-zoom-level]"), null);
   key(m.find("[data-test=viewer]"), "+");
   assert.equal(m.find("[data-test=viewer]")!.getAttribute("data-zoom"), "100");
-  assert.ok(m.find("[data-test=home] ~ [data-test=viewer-prev]") || m.find("[data-test=home]"));
+  assert.ok(m.find("[data-test=home] ~ [data-test=viewer-prev]"), "before the arrows");
 });

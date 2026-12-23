@@ -1174,3 +1174,39 @@ test("649:C11 a choice with no capture shows the empty sheet, and « Tout montre
   await flush();
   assert.ok(emitted["update:choice"]);
 });
+
+test("649:C5 with captures set aside the head ends on « Choix vu », not « Tout vu »", async () => {
+  const { find } = await usual(props);
+  click(find("[data-test=card-seg-end]"));
+  await flush();
+  assert.equal(find("[data-test=viewer-count]")!.textContent, "Choix vu");
+});
+
+test("649:C5 « Tout montrer » at the end of the walk leaves it, on the first capture it brings back", async () => {
+  for (const from of ["[data-test=card-seen] [data-test=card-seen-all]", "[data-test=capture-choice-all]"]) {
+    const { find } = await usual(props);
+    click(find("[data-test=card-seg-end]"));
+    await flush();
+    click(find(from));
+    await flush();
+    assert.ok(!find("[data-test=card-seen]"), from);
+    assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-1", "the one that was set aside");
+  }
+});
+
+test("649:C10 a mark that waits with a text shows its 💬 on the tile, a zone on the before side too", async () => {
+  const shelf = structuredClone(CAPTURES);
+  for (const p of shelf.versions[0]!.proofs) for (const x of [p.before, p.after]) if (x) x.comments = [];
+  const marked = { artifact: 22, type: "screens", version: 1, text: "Trop sombre.", mark: "adjust" as const };
+  const zoned = { artifact: 21, type: "screens", version: 1, side: "before" as const, text: "Ici.", zone: { x: 0.4, y: 0.4, w: 0.2, h: 0.2 } };
+  for (const pending of [[marked], [zoned]]) {
+    const { find } = await mount(Captures, { ...props, shelf, pending });
+    assert.ok(find("[data-test=capture-tile] [data-icon=i-lucide-message-square-text]"), pending[0]!.text);
+  }
+});
+
+test("a sheet the choice empties keeps the send", async () => {
+  const board = { ...CAPTURES.versions[0]!, proofs: CAPTURES.versions[0]!.proofs.filter((p) => p.key === "board") };
+  const { find } = await mount(Captures, { ...props, shelf: { ...CAPTURES, versions: [board] }, choice: { device: ["mobile"], theme: ["light"] } });
+  assert.ok(find("[data-test=review-finish]"));
+});

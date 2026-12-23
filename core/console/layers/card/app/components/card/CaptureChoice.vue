@@ -44,8 +44,8 @@ function close(e: KeyboardEvent) {
           </div>
           <div class="card-choice__foot">
             <span class="num">{{ t("card.captures.choiceKept", { kept, n: kept + aside }) }}</span>
-            <UButton size="xs" color="neutral" variant="outline" :label="t('card.captures.choiceReference')" :disabled="reference" data-test="capture-choice-reference" @click="emit('choose', {})" />
-            <UButton size="xs" color="neutral" variant="outline" :label="t('card.captures.choiceAll')" :disabled="!aside" data-test="capture-choice-all" @click="emit('choose', cardConfigAll(axes))" />
+            <UButton size="xs" color="neutral" variant="outline" :label="t('card.captures.choiceReference')" :aria-disabled="reference || undefined" data-test="capture-choice-reference" @click="reference || emit('choose', {})" />
+            <UButton size="xs" color="neutral" variant="outline" :label="t('card.captures.choiceAll')" :aria-disabled="!aside || undefined" data-test="capture-choice-all" @click="aside && emit('choose', cardConfigAll(axes))" />
           </div>
         </div>
       </template>

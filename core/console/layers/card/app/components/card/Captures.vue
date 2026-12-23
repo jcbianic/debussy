@@ -157,7 +157,9 @@ const step = (by: 1 | -1) => go(pos.value + by);
 /** The capture open stays open, set aside or not: the choice changes the walk around it. */
 function choose(next: CardConfigChoice) {
   if (proof.value) { key.value = proof.value.key; config.value = proof.value.config; }
+  const back = seen.value && cardConfigSplit(steps.value, next).kept.find((s) => !keptProofs.value.has(s.proof));
   choice.value = next;
+  if (back) open({ key: back.key.key, config: back.proof.config });   // what comes back was not seen: the walk is not over
 }
 /** Space plays or pauses the clips anywhere but in a field or on a button, which keep their own meaning. */
 function space(e: KeyboardEvent) {
@@ -230,12 +232,13 @@ const rows = computed<CardStepRow[]>(() => walk.value.map((x, i) => ({ pos: i, n
 // Conform, to adjust and unrated count the choice; what waits to be sent counts everything, as all of it leaves with the review.
 const tally = computed(() => ({ ...cardStepsTally(rows.value.filter((r) => !r.aside).map((r) => r.state)), pending: cardStepsTally(steps.value.map((s) => stateOf(s.proof))).pending }));
 const onShot = (s: CardCaptureStep, artifact: number) => s.proof.before?.id === artifact || s.proof.after?.id === artifact;
-/** A feedback waiting on a capture, a zone on either side included. */
-const waits = (s: CardCaptureStep) => props.pending.some((i) => i.type === props.shelf.type && i.version === current.value?.n && onShot(s, i.artifact));
+/** The feedback waiting on a capture, a zone on either side included. */
+const waitingOn = (s: CardCaptureStep) => props.pending.filter((i) => i.type === props.shelf.type && i.version === current.value?.n && onShot(s, i.artifact));
+const waits = (s: CardCaptureStep) => waitingOn(s).length > 0;
 const tiles = computed(() => walk.value.map((s) => ({
   key: s.key.key, config: s.proof.config, n: keys.value.indexOf(s.key) + 1, label: s.key.label, where: cardConfigText(s.proof.config, tongue.value),
   before: kept(s.proof.before), after: kept(s.proof.after), mark: stateOf(s.proof).mark, waiting: waits(s),
-  said: stateOf(s.proof).note || [s.proof.before, s.proof.after].some((x) => x?.comments.some((c) => c.text)),
+  said: waitingOn(s).some((i) => i.text) || [s.proof.before, s.proof.after].some((x) => x?.comments.some((c) => c.text)),
   last: s.key.key === last.value?.key && s.proof.config === last.value.config,
 })));
 const absent = computed(() => split.value.absent.map((s) => ({ key: s.key.key, config: s.proof.config, n: keys.value.indexOf(s.key) + 1, label: s.key.label })));
@@ -302,7 +305,7 @@ watch([zoneOn, shown, version, against, side], settleZone);
     <template v-if="sheetable && !sheet" #start>
       <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-layout-grid" :title="t('card.captures.sheetBack')" data-test="capture-back" @click="back">{{ t("card.captures.sheet") }}</UButton>
     </template>
-    <template #count>{{ seen ? t("card.captures.seen") : t("card.captures.at", { at: keyN, of: keys.length }) }}</template>
+    <template #count>{{ seen ? (split.aside.length ? t("card.captures.chosenSeen") : t("card.captures.seen")) : t("card.captures.at", { at: keyN, of: keys.length }) }}</template>
     <template #bar>
       <template v-if="current && keys.length">
         <template v-if="sheet">

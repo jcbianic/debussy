@@ -37,10 +37,13 @@ test("649:C2 each value is checked or not with its count, the last of an axis sa
 
 test("649:C3 « Tout montrer » takes every value, « Référence » goes back to the start", async () => {
   const { find, emitted, set } = await mount(CaptureChoice, props);
-  assert.equal((find("[data-test=capture-choice-reference]") as HTMLButtonElement).disabled, true);
+  const off = (name: string) => { const b = find(`[data-test=capture-choice-${name}]`) as HTMLButtonElement; assert.equal(b.disabled, false, `${name} keeps the focus it has: Escape still reaches the choice`); return b.getAttribute("aria-disabled"); };
+  assert.equal(off("reference"), "true");
+  click(find("[data-test=capture-choice-reference]"));
   click(find("[data-test=capture-choice-all]"));
   await set({ reference: false, aside: 0 });
-  assert.equal((find("[data-test=capture-choice-all]") as HTMLButtonElement).disabled, true);
+  assert.equal(off("all"), "true");
+  click(find("[data-test=capture-choice-all]"));
   click(find("[data-test=capture-choice-reference]"));
   assert.deepEqual(emitted.choose, [[{ device: ["desktop", "mobile"], theme: ["light", "dark"] }], [{}]]);
 });
