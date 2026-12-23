@@ -22,13 +22,13 @@
       "archive": "Archiver"
     },
     "status": {
-      "running": "running",
-      "starting": "starting",
-      "held": "held",
-      "failed": "failed",
-      "lost": "lost",
-      "stopped": "stopped",
-      "done": "done",
+      "running": "en cours",
+      "starting": "démarre",
+      "held": "retenue",
+      "failed": "en échec",
+      "lost": "perdue",
+      "stopped": "arrêtée",
+      "done": "terminée",
       "pending": "{n} message en attente | {n} messages en attente"
     },
     "capacity": {

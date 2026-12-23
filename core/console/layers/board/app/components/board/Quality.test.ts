@@ -17,7 +17,7 @@ test("each series says its last value and its gap and draws a line with a point 
   assert.equal(series[0]!.querySelectorAll("[data-test=bar]").length, 0);
   assert.match(find("[data-test=quality-hot]")!.textContent!, /card\/service\.py.*16 × 1 704/);
   assert.match(find("[data-test=quality-hot-share]")!.textContent!, /55 %/);
-  assert.match(find("[data-test=quality-time]")!.textContent!, /7 min/);
+  assert.match(find("[data-test=quality-time]")!.textContent!, /6 min/);
 });
 
 test("a point asks for its card: the chart's pick is the presenter's", async () => {

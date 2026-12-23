@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // the duration of a session that runs goes on until `now`
 import type { SessionRow, SortKey } from "../../utils/sessions";
-const { shortTime } = useFormat();
+const { shortTime, usd } = useFormat();
 
 const props = defineProps<{ rows: SessionRow[]; now: number; sort: TableSort; tree: boolean; selected?: string }>();
 const emit = defineEmits<{ sort: [key: SortKey]; toggle: [id: string]; select: [id: string] }>();

@@ -24,3 +24,8 @@ test("given how long it has been so, the pill carries that apart from its text, 
   assert.equal(pill.textContent, "on-hold");
   assert.equal((await mount(State, { state: "on-hold" })).find("[data-test=card-state]")!.getAttribute("data-since"), null);
 });
+
+test("a state is shown by its board's label, its id in the title", async () => {
+  const pill = (await mount(State, { state: "validation", label: "À valider" })).find("[data-test=card-state]")!;
+  assert.deepEqual([pill.textContent, pill.getAttribute("title")], ["À valider", "validation"]);
+});

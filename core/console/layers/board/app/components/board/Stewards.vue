@@ -5,7 +5,7 @@ import type { BoardView } from "../../utils/boards";
 
 const { t } = useI18n();
 const tongue = useTongue();
-const { shortTime } = useFormat();
+const { shortTime, usd } = useFormat();
 const props = defineProps<{
   board: BoardView; stewards: BoardStewardState[]; states: { id: string; label: string }[];
   watch: BoardWatch | null; recruits: readonly BoardRecruit[]; atWork: readonly string[] | null;

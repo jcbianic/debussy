@@ -23,7 +23,7 @@ test("523:C2 a stage says its name and duration on its first line, its sub-state
   const course = COURSE.map((g) => (g.stage === "build" ? { ...g, seconds: 25_500, steps: [step("plan", "visited"), step("implement", "visited", "impl.", again), step("review", "visited")] } : g.result ? { ...g, seconds: 600 } : g)) as unknown as CardDetail["course"];
   const { find } = await mount(Course, PROPS({ course }));
   const build = find("[data-test=card-stage-build]")!;
-  assert.equal(text(build.querySelector(".card-stage__first")), "Construction 7 h 05");
+  assert.equal(text(build.querySelector(".card-stage__first")), "Construction 7 h 05 min");
   assert.match(text(build.querySelector(".card-stage__second")), /^passée · impl\. ×2/);
   assert.equal(text(build.querySelector(".card-stage__again")), "impl. ×2");
   assert.equal(text(build.querySelector(".sr-only")), "impl. visitée 2 fois", "said in words for a reader");
@@ -202,7 +202,7 @@ test("523:C4 a stage's accessible name says its status, its time and its states 
   const again = { visits: [{ entered: "a", left: "b" }, { entered: "c", left: "d" }] };
   const course = COURSE.map((g) => (g.stage === "build" ? { ...g, seconds: 25_500, steps: [step("plan", "visited"), step("implement", "visited", "impl.", again)] } : g)) as unknown as CardDetail["course"];
   const { find } = await mount(Course, { ...PROPS({ course }), stage: "build" });
-  assert.equal(stageButton(find, "build").getAttribute("aria-label"), "Construction, passée, 7 h 05, impl. visitée 2 fois");
+  assert.equal(stageButton(find, "build").getAttribute("aria-label"), "Construction, passée, 7 h 05 min, impl. visitée 2 fois");
   assert.equal(stageButton(find, "framing").getAttribute("aria-label"), "Cadrage, passée");
 });
 

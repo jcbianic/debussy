@@ -10,8 +10,8 @@ const version = (o: Partial<AgentVersion>): AgentVersion =>
 test("each version shows its number, when it was first born, its assignments always with their cost, and the one declared now", async () => {
   const { findAll } = await mount(Versions, { at: { page: 1, size: 50 }, versions: [version({ number: 2, declared: true, assignments: 1, cost_usd: 0, fingerprint: "a599e7d3c121" }), version({})] });
   const [now, then] = findAll("[data-test=agent-version]");
-  assert.match(now!.textContent!, /v2[\s\S]*déclarée[\s\S]*a599e7d3c121[\s\S]*1[\s\S]*\$0\.00/);
-  assert.match(then!.textContent!, /v1[\s\S]*639cbd5514c0[\s\S]*2[\s\S]*\$0\.25/);
+  assert.match(now!.textContent!, /v2[\s\S]*déclarée[\s\S]*a599e7d3c121[\s\S]*1[\s\S]*0,00\u00a0\$US/);
+  assert.match(then!.textContent!, /v1[\s\S]*639cbd5514c0[\s\S]*2[\s\S]*0,25\u00a0\$US/);
   assert.doesNotMatch(then!.textContent!, /déclarée/);
 });
 
@@ -31,7 +31,7 @@ test("a version of the list opens on a click on its row", async () => {
 test("the open version shows its figures and its missions, each leading to its session, and no list", async () => {
   const { find, findAll } = await mount(Versions, { ...detail, missions: { assignments: [mission(8), mission(7)], total: 3 } });
   assert.equal(findAll("[data-test=agent-version]").length, 0);
-  assert.match(find("[data-test=version-detail]")!.textContent!, /v2[\s\S]*déclarée[\s\S]*a599e7d3c121[\s\S]*3[\s\S]*\$0\.50/);
+  assert.match(find("[data-test=version-detail]")!.textContent!, /v2[\s\S]*déclarée[\s\S]*a599e7d3c121[\s\S]*3[\s\S]*0,50\u00a0\$US/);
   assert.equal(findAll("[data-test=assignment-row]").length, 2);
   assert.equal(find("a[href^='/observability/']")!.getAttribute("href"), "/observability/sessions/id-0008");
 });

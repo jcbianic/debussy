@@ -18,9 +18,9 @@ const cost = (o: Partial<CardCost> = {}): CardCost => ({
 
 test("three splits, each a bar a line as tall as its cost, adding up to the total", async () => {
   const { find, findAll } = await mount(CostSplit, { cost: cost() });
-  assert.equal(find("[data-test=card-cost-total]")!.textContent, "$8.00");
+  assert.equal(find("[data-test=card-cost-total]")!.textContent, "8,00\u00a0$US");
   for (const key of ["parts", "models", "phases"]) {
-    const sum = findAll(`[data-test=card-cost-${key}] [data-test=card-cost-row] b`).reduce((n, b) => n + Number(b.textContent!.slice(1)), 0);
+    const sum = findAll(`[data-test=card-cost-${key}] [data-test=card-cost-row] b`).reduce((n, b) => n + parseFloat(b.textContent!.replace(",", ".")), 0);
     assert.equal(sum, 8, key);
   }
   const bars = findAll("[data-test=card-cost-parts] [data-test=bar]").map((b) => (b as HTMLElement).style.getPropertyValue("--sk-bar"));
@@ -30,9 +30,9 @@ test("three splits, each a bar a line as tall as its cost, adding up to the tota
 test("a delegation to each agent delegated to has its own line, the families are named, an estimate is marked", async () => {
   const { findAll } = await mount(CostSplit, { cost: cost() });
   const rows = (key: string) => findAll(`[data-test=card-cost-${key}] [data-test=card-cost-row]`).map((r) => r.textContent);
-  assert.deepEqual(rows("parts"), ["Handler · card-handler$4.00", "Délégation · reviewer · ×2$3.00", "Délégation · tester$1.00"]);
-  assert.deepEqual(rows("models"), ["Opus$6.00", "Sonnet (estimé)$2.00"]);
-  assert.deepEqual(rows("phases"), ["Cadrage$5.00", "Avant le premier état$3.00"]);
+  assert.deepEqual(rows("parts"), ["Handler · card-handler4,00\u00a0$US", "Délégation · reviewer · ×23,00\u00a0$US", "Délégation · tester1,00\u00a0$US"]);
+  assert.deepEqual(rows("models"), ["Opus6,00\u00a0$US", "Sonnet (estimé)2,00\u00a0$US"]);
+  assert.deepEqual(rows("phases"), ["Cadrage5,00\u00a0$US", "Avant le premier état3,00\u00a0$US"]);
 });
 
 test("a card that cost nothing says so", async () => {

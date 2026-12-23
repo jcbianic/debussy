@@ -293,7 +293,7 @@ test("the panel is beside the diagram only when the tree is wide enough; the dia
 test("a session's column says its own cost, and the cost of what is below it only when that is more", () => {
   const t: Tree = { ...tree, sessions: [node({ id: "p", name: "p", cost_usd: 0.25, tree_cost_usd: 0.75 }), node({ id: "q", name: "q", cost_usd: 0.5, tree_cost_usd: 0.5 })], messages: [], links: [] };
   const l = sequence(t, buildPairs(t), "UTC", undefined, undefined, FR_TONGUE);
-  assert.deepEqual(l.columns.map((c) => c.cost), ["", "$0.25 · sous-arbre $0.75", "$0.50"]);
+  assert.deepEqual(l.columns.map((c) => c.cost), ["", "0,25\u00a0$US · sous-arbre 0,75\u00a0$US", "0,50\u00a0$US"]);
 });
 
 test("a session of the tree is drawn by its label, its name staying its address", () => {

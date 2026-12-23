@@ -19,7 +19,7 @@ const COLUMNS = computed<TableColumn[]>(() => [
   { id: "cost", label: t("agent.col.cost"), class: "num", align: "end" }, { id: "open", label: "", class: "agent-version__open", align: "end" },
 ]);
 const rowAttrs = () => ({ "data-test": "agent-version" });
-const { shortTime } = useFormat();
+const { shortTime, usd } = useFormat();
 const opened = computed(() => props.versions.find((v) => v.number === props.open));
 const before = computed(() => props.versions.find((v) => v.number === (props.open ?? 0) - 1));
 const folded = ref(false);

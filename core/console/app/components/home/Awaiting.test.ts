@@ -75,7 +75,7 @@ test("the closed quota's line counts the cards in line, says when they resume an
   const line = find("[data-test=home-attention-quota]")!;
   assert.equal(line.tagName, "DIV", "a button cannot live inside a link");
   assert.match(line.textContent!, /Quota atteint \(7 jours\) : 3 cartes en file/);
-  assert.match(line.textContent!, /Rien ne démarre ; tout repart seul à \d{2}:\d{2} \(dans 1 h 3\d\)\./);
+  assert.match(line.textContent!, /Rien ne démarre ; tout repart seul à \d{2}:\d{2} \(dans 1 h 3\d min\)\./);
   assert.equal(find("[data-test=home-quota-see]")!.getAttribute("href"), "/observability/quota");
   (find("[data-test=home-quota-relaunch]") as HTMLButtonElement).click();
   assert.equal(emitted.relaunch?.length, 1);

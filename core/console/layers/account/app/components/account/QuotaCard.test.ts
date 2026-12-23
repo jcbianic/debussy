@@ -128,7 +128,7 @@ test("a closed quota shows its reopening time in the pastille and, in the popove
   assert.match(find("[data-test=quota-card-until]")!.textContent!, /^\d{2}:\d{2}$/);
   const hold = quiet(find)!;
   assert.match(hold.textContent!, /Quota atteint \(7 jours\) : rien ne démarre\./);
-  assert.match(hold.textContent!, /3 cartes attendent en file\. Tout repart seul à \d{2}:\d{2} \(dans 1 h 3\d\)\./);
+  assert.match(hold.textContent!, /3 cartes attendent en file\. Tout repart seul à \d{2}:\d{2} \(dans 1 h 3\d min\)\./);
   assert.equal(find("[data-test=quota-refused]"), null);
   const button = find("[data-test=quota-relaunch]") as HTMLButtonElement;
   assert.match(button.textContent!, /Relancer maintenant/);
@@ -157,7 +157,7 @@ test("a relaunch that found the quota open says everything restarted and how man
 
 test("a relaunch that found the quota still closed says when it tried and gives the reopening time again", async () => {
   const { find } = await mounted({ account: ACCOUNT, quota: CLOSED(), tried: { at: "2026-11-09T09:26:00Z", ok: false, n: 3 } });
-  assert.match(find("[data-test=quota-refused]")!.textContent!, /Toujours fermé à \d{2}:\d{2} : rien n'est reparti\. Reprise à \d{2}:\d{2} \(dans 1 h 3\d\)\./);
+  assert.match(find("[data-test=quota-refused]")!.textContent!, /Toujours fermé à \d{2}:\d{2} : rien n'est reparti\. Reprise à \d{2}:\d{2} \(dans 1 h 3\d min\)\./);
   assert.ok(find("[data-test=quota-relaunch]"), "it can be tried again");
 });
 

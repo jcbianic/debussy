@@ -4,7 +4,7 @@ import type { Owners } from "../../../../../app/utils/owner";
 
 const props = defineProps<{ assignments: (AssignmentView & Partial<Pick<AgentAssignment, "version">>)[]; version?: boolean; oneVersion?: boolean; owners?: Owners; now: number }>();
 const { t } = useI18n();
-const { ago } = useFormat();
+const { ago, usd } = useFormat();
 const tongue = useTongue();
 const columns = computed<TableColumn[]>(() => [
   { id: "name", label: t("agent.col.name") },

@@ -998,7 +998,9 @@
       "none": "Rien ne vous attend.",
       "held": "Retenues par la machine · {n}",
       "asks": "Répondre",
-      "awaits": "Trancher"
+      "awaits": "Trancher",
+      "yours": "Pour vous ({n})",
+      "others": "Pour {name} ({n})"
     },
     "library": {
       "kind": "Boards",

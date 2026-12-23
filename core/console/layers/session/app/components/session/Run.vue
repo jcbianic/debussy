@@ -3,9 +3,10 @@
 import type { StepRead } from "../../composables/useSessionVerbatim";
 import type { ChatRun, Who } from "../../utils/chat";
 import type { Persona } from "~/utils/persona";
-const { shortTime } = useFormat();
+const { shortTime, usd } = useFormat();
 
 const { t } = useI18n();
+const tongue = useTongue();
 const { duration } = useFormat();
 defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | null; harness?: string; who?: Who; reads?: Record<string, Pick<StepRead, "state" | "step">> }>();
 defineEmits<{ "in-force": []; unfold: [n: number, i: number]; retry: [n: number, i: number] }>();
@@ -26,15 +27,15 @@ defineEmits<{ "in-force": []; unfold: [n: number, i: number]; retry: [n: number,
       <BasePill v-else-if="run.failed" tone="bad">{{ t('session.failed') }}</BasePill>
     </div>
     <template v-for="m in run.asked" :key="m.id ?? m.at">
-    <div class="chat__said" :data-side="senderSpeaker(m, who).side" :data-sender="m.sender">
-      <BasePersona :voice="senderSpeaker(m, who).voice" :side="senderSpeaker(m, who).side">
+    <div class="chat__said" :data-side="senderSpeaker(m, who, tongue).side" :data-sender="m.sender">
+      <BasePersona :voice="senderSpeaker(m, who, tongue).voice" :side="senderSpeaker(m, who, tongue).side">
         <details v-if="m.preamble" class="chat__preamble" data-test="preamble">
           <summary>{{ t('session.runs.brief', { n: m.preamble.split("\n").length }) }}</summary>
           <div class="chat__preamble-text">{{ m.preamble }}</div>
         </details>
-        <BaseBubble v-if="m.text || m.files.length" :side="senderSpeaker(m, who).bubble" :copy="m.text" data-test="bubble">{{ m.text }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
+        <BaseBubble v-if="m.text || m.files.length" :side="senderSpeaker(m, who, tongue).bubble" :copy="m.text" data-test="bubble">{{ m.text }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
       </BasePersona>
-      <small class="chat__seen"><UIcon name="i-lucide-check-check" class="icon-s chat__tick" />{{ m.sender_name }} · {{ shortTime(m.at) }} · {{ t('session.runs.read') }}</small>
+      <small class="chat__seen"><UIcon name="i-lucide-check-check" class="icon-s chat__tick" />{{ senderSpeaker(m, who, tongue).by }} · {{ shortTime(m.at) }} · {{ t('session.runs.read') }}</small>
     </div>
     <slot v-if="m.id != null" name="beneath" :run="run.n" :message="m.id" />
     </template>
@@ -46,7 +47,7 @@ defineEmits<{ "in-force": []; unfold: [n: number, i: number]; retry: [n: number,
       </template>
       <BaseBubble side="in" :typing="run.live && !run.result" :tone="run.failed ? 'bad' : undefined" :copy="run.result || undefined" data-test="bubble">
         <BaseMarkdown v-if="run.result" :text="run.result" />
-        <span v-else-if="!run.live" class="chat__none">{{ run.status }}</span>
+        <span v-else-if="!run.live" class="chat__none">{{ sessionStatusLabel(run.status, tongue) }}</span>
       </BaseBubble>
     </BasePersona>
     <slot name="beneath" :run="run.n" />

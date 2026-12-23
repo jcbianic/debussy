@@ -15,7 +15,7 @@ const cost = (t: Type) => boardTypeCells([t], FR_TONGUE)[0]!.cells[0]!;
 test("a type has a cost cell then a lead cell, the median worded, the types in the brick's order", () => {
   const rows = boardTypeCells([type({ cards: 2, cost: figure({ median: 1.8, points: [{ card: 4, value: 1.5, side: "", out: false, latest: false }, { card: 7, value: 2.1, side: "", out: false, latest: false }] }), lead: figure({ median: 7200, points: [{ card: 4, value: 7000, side: "", out: false, latest: false }] }) }), type({ type: "s", label: "Petite" })], FR_TONGUE);
   assert.deepEqual(rows.map((r) => [r.type, r.label, r.cells.map((c) => [c.measure, c.median])]), [
-    ["m", "Moyenne", [["cost", "$1.80"], ["lead", "2 h 00"]]],
+    ["m", "Moyenne", [["cost", "1,80\u00a0$US"], ["lead", "2 h"]]],
     ["s", "Petite", [["cost", null], ["lead", null]]],
   ]);
 });
@@ -26,13 +26,13 @@ test("the range is worded four ways, in French and in English", () => {
   const short = figure({ kind: "usual", short: true, n: 5, median: 2, points: [{ card: 1, value: 2, side: "", out: false, latest: false }] });
   const none = figure({ median: 2, points: [{ card: 1, value: 2, side: "", out: false, latest: false }] });
   const words = (tongue: typeof FR_TONGUE) => [usual, target, short, none].map((f) => boardTypeCells([type({ cost: f })], tongue)[0]!.cells[0]!.range);
-  assert.deepEqual(words(FR_TONGUE), ["plage habituelle $1.00 – $3.00", "cible ≤ $2.00", "histoire insuffisante (5/8)", "non suivie"]);
+  assert.deepEqual(words(FR_TONGUE), ["plage habituelle 1,00\u00a0$US – 3,00\u00a0$US", "cible ≤ 2,00\u00a0$US", "histoire insuffisante (5/8)", "non suivie"]);
   assert.deepEqual(words(EN_TONGUE), ["usual range $1.00 – $3.00", "target ≤ $2.00", "not enough history (5/8)", "not followed"]);
 });
 
 test("a lead is worded as a duration", () => {
   const [, lead] = boardTypeCells([type({ lead: figure({ kind: "target", high: 3600, median: 1800, points: [{ card: 1, value: 1800, side: "below", out: false, latest: false }] }) })], FR_TONGUE)[0]!.cells;
-  assert.deepEqual([lead!.median, lead!.range], ["30 min", "cible ≤ 1 h 00"]);
+  assert.deepEqual([lead!.median, lead!.range], ["30 min", "cible ≤ 1 h"]);
 });
 
 test("contradiction: a point beyond `high` that the brick gives no side stays a round point", () => {
@@ -47,7 +47,7 @@ test("contradiction: a point inside the band that the brick says is above become
 
 test("contradiction: the median shown is the brick's, though it is not the points' own", () => {
   const c = cost(type({ cost: figure({ kind: "target", high: 5, median: 4, points: [{ card: 1, value: 1, side: "below", out: false, latest: false }, { card: 2, value: 1, side: "below", out: false, latest: false }] }) }));
-  assert.equal(c.median, "$4.00");
+  assert.equal(c.median, "4,00\u00a0$US");
 });
 
 test("a figure the board does not follow has its median and its points, no band, no flag", () => {
@@ -94,12 +94,12 @@ test("a point under the usual range that the brick says is out is a diamond, rea
 
 test("each point names its card and its value, and its side in words only when the brick gives one", () => {
   const c = cost(type({ cost: figure({ kind: "target", high: 2, median: 1.5, points: [{ card: 3, value: 1, side: "below", out: false, latest: false }, { card: 9, value: 2.5, side: "above", out: true, latest: false }] }) }));
-  assert.deepEqual(c.points.map((p) => [p.title, p.reading]), [["Carte 3 · $1.00", "carte 3, $1.00"], ["Carte 9 · $2.50", "carte 9, $2.50, au-dessus"]]);
+  assert.deepEqual(c.points.map((p) => [p.title, p.reading]), [["Carte 3 · 1,00\u00a0$US", "carte 3, 1,00\u00a0$US"], ["Carte 9 · 2,50\u00a0$US", "carte 9, 2,50\u00a0$US, au-dessus"]]);
 });
 
 test("a cell says itself in one sentence, and says nothing to draw when no card ended", () => {
   const c = cost(type({ cost: figure({ kind: "target", high: 2, median: 1.5, points: [{ card: 3, value: 1, side: "below", out: false, latest: false }] }) }));
-  assert.equal(c.sentence, "Coût, Moyenne : médiane $1.50, cible ≤ $2.00, 1 carte");
+  assert.equal(c.sentence, "Coût, Moyenne : médiane 1,50\u00a0$US, cible ≤ 2,00\u00a0$US, 1 carte");
   const empty = cost(type());
   assert.deepEqual([empty.empty, empty.median, empty.points, empty.band], [true, null, [], null]);
 });

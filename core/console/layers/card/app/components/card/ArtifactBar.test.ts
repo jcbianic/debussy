@@ -184,3 +184,11 @@ test("526 a click on « Échange » says the talk tab", async () => {
   (find("[data-test=card-bar-talk]") as HTMLElement).click();
   assert.deepEqual(emitted.tab, [["echange"]]);
 });
+
+test("a tab that waits for another Director names them, and its dot does not call the reader", async () => {
+  const theirs = { ...(detail as object), for_reader: false, card: { director: "theo", director_name: "Théo Marchand" } } as never;
+  const { find } = await mount(ArtifactBar, { detail: theirs, tab: "framing" });
+  assert.equal(find("[data-test=card-tab-demo] [data-test=card-bar-awaits]")!.textContent, "Attend la réponse de Théo Marchand");
+  assert.ok(find("[data-test=card-tab-demo] .card-artifact-bar__dot")!.hasAttribute("data-theirs"));
+  assert.equal((await mount(ArtifactBar, props("framing"))).find("[data-test=card-tab-demo] [data-test=card-bar-awaits]")!.textContent, "Attend votre réponse");
+});

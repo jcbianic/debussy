@@ -4,7 +4,7 @@ import type { CardSplit } from "../../utils/split";
 import type { AskReply } from "../../utils/receipt";
 
 const props = withDefaults(defineProps<{
-  placed: PlacedCard; state: string; clock: () => number; busy: boolean; folded: boolean; to: string; cardHandlerTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null; faces?: TileFaces; depositTo?: (type: string) => string; quotaTurn?: number;
+  placed: PlacedCard; state: string; clock: () => number; busy: boolean; folded: boolean; to: string; sessionTo: (id: string) => string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null; faces?: TileFaces; depositTo?: (type: string) => string; quotaTurn?: number;
 }>(), { stray: false, labelled: false, meta: undefined, watch: null, quotaTurn: 0, faces: () => ({ handler: null, others: [], more: [] }), depositTo: undefined });
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string]; agent: [id: string]; reply: [card: number, reply: AskReply]; retell: [card: number, line: number] }>();
 // Hydrated after its page (utils/later.ts), it draws first at the time the server drew it at, then at the clock's.
@@ -16,15 +16,21 @@ const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const { t } = useI18n();
 const tongue = useTongue();
-const look = computed(() => tileActivity(a.value.word, tongue.value, props.placed.outcome));
+// Another Director's: neutral, said by name, with the card to open and nothing to decide.
+const theirs = computed(() => tileTheirs(props.placed));
+const look = computed(() => {
+  const own = tileActivity(a.value.word, tongue.value, props.placed.outcome);
+  return theirs.value ? { ...own, icon: "i-lucide-user", label: t("shell.tile.awaitsOther", { name: card.value.director_name }), act: "open" as const } : own;
+});
 const { zone } = useFormat();
 const quotaReset = inject(QUOTA_RESET, ref(""));
-const label = computed(() => tileBand(a.value, props.state, tongue.value, props.quotaTurn));
+const label = computed(() => (theirs.value ? look.value.label : tileBand(a.value, props.state, tongue.value, props.quotaTurn)));
+const late = computed(() => a.value.late && !theirs.value);
 // What it says of time, read from the page's clock (`clock`) in computeds: a tick that leaves its words as they were draws nothing again.
 const message = computed<TileMessage | null>((before) => keepSame(before, tileMessage(props.placed, clock, tongue.value, { reset: quotaReset.value, zone: zone.value, turn: props.quotaTurn })));
 // Its time words, from the instant since which they read as they do (`spanAt`): a tick moves that instant only when they change.
 const sinceAt = computed(() => spanAt(a.value.since, clock()));
-const since = computed(() => tileSince(a.value, sinceAt.value, tongue.value));
+const since = computed(() => tileSince(props.placed, sinceAt.value, tongue.value));
 const timeAt = computed(() => (a.value.word === "done" ? 0 : spanAt(props.placed.card.created_at, clock())));   // done, its time ends at its end state
 const time = computed(() => tileTime(props.placed, timeAt.value, tongue.value));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));
@@ -36,7 +42,7 @@ const jobText = computed(() => (job.value ? jobTimes(job.value, clock(), tongue.
 const jobPip = computed(() => (job.value ? jobSpan(job.value, clock(), tongue.value) : ""));
 const jobIsLong = computed(() => !!job.value && jobLong(job.value, clock()));
 const jobLabel = computed(() => (job.value ? t("shell.job.pip", { id: job.value.id, times: jobText.value }) : ""));
-const question = computed(() => (a.value.word === "asks" ? props.placed.waiting[0] ?? null : null));   // who asks and what: the first line the Director can answer
+const question = computed(() => (a.value.word === "asks" && !theirs.value ? props.placed.waiting[0] ?? null : null));   // who asks and what: the first line the Director can answer
 const receiptNow = computed(() => receiptAt(props.placed.answered, clock()));   // moves only when a receipt's lost_at or until comes
 const receipts = computed<PlacedCard["answered"]>((before) => keepSame(before, question.value ? [] : props.placed.answered.filter((r) => !receiptView(r, receiptNow.value).hidden)));
 // A page that says `steady` (TILE_STEADY: the board) does not let a drawn tile grow while it is open: a block the tile came without (its message,
@@ -107,14 +113,14 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
       <span v-if="meta.waiting > 0" class="cardtile__meta-waiting" data-test="split-waiting">{{ t('shell.split.waiting', { n: meta.waiting }) }}</span>
     </p>
   </article>
-  <article v-else ref="root" class="cardtile" :data-activity="a.word" :data-provisional="placed.title_provisional || undefined" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" :data-steady="steady || undefined" data-test="board-card">
+  <article v-else ref="root" class="cardtile" :data-activity="theirs ? 'theirs' : a.word" :data-provisional="placed.title_provisional || undefined" :data-late="late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" :data-steady="steady || undefined" data-test="board-card">
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
         <BaseCardFollow v-if="hasFollows" :follows="placed.follows" folded />
         <slot name="mark" :card="card" />
         <span v-if="waits[0]" class="cardtile__waiting num" role="img" :title="waitsText" :aria-label="waitsText" data-test="board-card-waits"><UIcon name="i-lucide-lock" class="icon-s" /><b>{{ waits[0].id }}{{ waits.length > 1 ? ` +${waits.length - 1}` : "" }}</b></span>
-        <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
+        <span v-if="!theirs && (a.word === 'asks' || a.word === 'awaits')" class="cardtile__pip" role="img" :aria-label="look.label" />
         <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active || "" }}</span>
         <button v-else-if="a.word === 'handed' && a.kept_by" type="button" class="cardtile__fold" :title="label" :aria-label="t('shell.tile.handedLabel', { id: card.id })" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)"><UIcon :name="look.icon" class="icon-s" /></button>
         <UIcon v-else-if="a.word !== 'blocked'" :name="look.icon" class="icon-s" :aria-label="label" />
@@ -123,7 +129,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <span v-if="job" class="cardtile__jobpip num" role="img" :title="jobLabel" :aria-label="jobLabel" :data-long="jobIsLong || undefined"><UIcon name="i-lucide-cog" class="icon-s" />{{ jobPip }}</span>
         <span v-if="out" class="num" role="img" :title="out" :aria-label="out" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ placed.out }}</span>
         <UIcon v-if="miss.lead" name="i-lucide-target" class="icon-s" role="img" :title="miss.lead" :aria-label="miss.lead" data-miss />
-        <span class="num" :data-miss="miss.cost ? '' : undefined" :title="miss.cost || undefined" :aria-label="miss.cost || undefined">{{ tileCost(a) }}</span>
+        <span class="num" :data-miss="miss.cost ? '' : undefined" :title="miss.cost || undefined" :aria-label="miss.cost || undefined">{{ tileCost(a, tongue) }}</span>
       </span>
       <button type="button" class="cardtile__fold" aria-expanded="false" :aria-label="t('shell.tile.unfold', { id: card.id })" @click="emit('fold', card.id)">
         <UIcon name="i-lucide-chevron-down" class="icon-m" />
@@ -134,7 +140,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <span v-if="a.word === 'running'" class="cardtile__led" />
         <UIcon v-else :name="look.icon" class="icon-s" />
         <b>{{ label }}</b>
-        <span v-if="a.late" class="cardtile__late">{{ t('shell.tile.late') }}</span>
+        <span v-if="late" class="cardtile__late">{{ t('shell.tile.late') }}</span>
         <slot v-if="!crowded" name="mark" :card="card" />
         <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__keeper cardtile__stalled" :title="t('shell.tile.keeperTitle', { by: a.kept_by })" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.keptBy', { by: a.kept_by }) }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">{{ t('shell.tile.stalled') }}</span>
@@ -153,8 +159,11 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <span v-if="placed.arrived" class="num" :title="t('shell.tile.waits.arrived', { n: placed.arrived, total: placed.arrived + waits.length })" data-test="board-card-arrived">{{ placed.arrived }}/{{ placed.arrived + waits.length }}</span>
       </p>
       <p v-if="message && hasMessage && !hasQuestion" class="cardtile__message" :data-kind="message.kind" :title="steady ? `${message.text} ${message.when}`.trim() : undefined" data-test="board-card-message">
-        {{ message.text }}
-        <NuxtLink v-if="a.word === 'failed' && a.handler" :to="cardHandlerTo" class="cardtile__link">{{ t('shell.tile.see', { name: a.handler_name }) }}</NuxtLink>
+        <i18n-t v-if="message.reports" keypath="shell.tile.wait.delegation" tag="span" :plural="message.reports.length" scope="global">
+          <template #who><template v-for="(r, i) in message.reports" :key="r.session">{{ i ? ", " : "" }}<NuxtLink :to="sessionTo(r.session)" class="cardtile__link" :title="r.mission || undefined" data-test="board-card-report">{{ r.name }}</NuxtLink></template></template>
+        </i18n-t>
+        <template v-else>{{ `${message.text} ` }}</template>
+        <NuxtLink v-if="a.word === 'failed' && a.handler" :to="sessionTo(a.handler)" class="cardtile__link">{{ t('shell.tile.see', { name: a.handler_name }) }}</NuxtLink>
         <NuxtLink v-if="a.word === 'queued' && a.quota_cut_at" to="/observability/quota" class="cardtile__link" data-test="board-card-quota">{{ t('shell.tile.seeQuota') }}</NuxtLink>
         <button v-if="a.word === 'handed' && a.kept_by" type="button" class="cardtile__link" :title="t('shell.tile.handedTitle')" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.handedOpen') }}</button>
         <small v-if="message.when">{{ message.when }}</small>
@@ -175,7 +184,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <span class="num">{{ t('shell.tile.number', { n: card.id }) }}</span>
         <span v-if="stray || labelled" class="num" data-test="board-card-state">{{ state }}</span>
         <span class="num" :title="miss.lead || t('shell.tile.timeTitle')" :aria-label="miss.lead || undefined" :data-miss="miss.lead ? '' : undefined"><UIcon :name="miss.lead ? 'i-lucide-target' : 'i-lucide-hourglass'" class="icon-s" />{{ time }}</span>
-        <span class="num" :title="miss.cost || t('shell.tile.costTitle')" :aria-label="miss.cost || undefined" :data-miss="miss.cost ? '' : undefined"><UIcon :name="miss.cost ? 'i-lucide-target' : 'i-lucide-coins'" class="icon-s" />{{ tileCost(a) }}</span>
+        <span class="num" :title="miss.cost || t('shell.tile.costTitle')" :aria-label="miss.cost || undefined" :data-miss="miss.cost ? '' : undefined"><UIcon :name="miss.cost ? 'i-lucide-target' : 'i-lucide-coins'" class="icon-s" />{{ tileCost(a, tongue) }}</span>
         <span v-if="!crowded" class="num" :title="t('shell.tile.sessionsTitle')"><UIcon name="i-lucide-users" class="icon-s" />{{ a.active || "—" }}</span>
       </p>
       <p v-if="a.deposited.length && hasDeposits" class="cardtile__deposits" data-test="board-card-deposits">

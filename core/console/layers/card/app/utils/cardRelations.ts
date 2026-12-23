@@ -237,8 +237,8 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
 
 
 /** A steward's cost is its card runs that served only the card, so when others are counted apart (shared with the board's other work, or unpriced) it reads « $0.41 + sur le board », and « sur le board » alone when all of them are. */
-export const cardPartyCost = (p: CardRelationParty, { t }: Tongue): string =>
-  p.kind !== "steward" || !p.board_runs ? usd(p.cost_usd) : p.board_runs >= p.runs.length ? t("card.relations.onBoard") : `${usd(p.cost_usd)} + ${t("card.relations.onBoard")}`;
+export const cardPartyCost = (p: CardRelationParty, tongue: Tongue, { t } = tongue): string =>
+  p.kind !== "steward" || !p.board_runs ? usd(p.cost_usd, tongue) : p.board_runs >= p.runs.length ? t("card.relations.onBoard") : `${usd(p.cost_usd, tongue)} + ${t("card.relations.onBoard")}`;
 export const cardStewardPost = (p: CardRelationParty, { t }: Tongue): string => (p.post === "watch" ? t("card.relations.postWatch") : p.post_name || p.post.replace(/^stage:/, ""));
 
 export const cardPartyPost = (p: CardRelationParty, tongue: Tongue): string => (p.kind === "steward" ? tongue.t("card.relations.stewardContact", { post: cardStewardPost(p, tongue) }) : "");

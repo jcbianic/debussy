@@ -46,7 +46,7 @@
       "seconds": "{n} s",
       "minutes": "{n} min",
       "minutesSeconds": "{m} min {s} s",
-      "hoursMinutes": "{h} h {m}",
+      "hoursMinutes": "{h} h {m} min",
       "days": "{n} d",
       "daysHours": "{d} d {h} h",
       "hours": "{n} h"
@@ -353,8 +353,14 @@
       },
       "wait": {
         "handler": "Its handler must {on}",
-        "delegation": "Waiting for the {on}",
-        "stage": "Its stage steward has it"
+        "delegation": "Waiting for {who}'s report | Waiting for the reports of {who}",
+        "stage": "Its stage steward has it",
+        "deposit": "deposit “{label}”",
+        "redeposit": { "answers": "deposit “{label}” again, it predates the answers", "feedback": "deposit “{label}” again, it predates the feedback", "verdict": "deposit “{label}” again, it predates the verdict “{verdict}”" },
+        "move": "act on the verdict “{label}”: {verdict}",
+        "place": "Message to {name}, waiting for a place",
+        "below": "Message to a sub-session of {name}, waiting for a place",
+        "run": "Session {name}"
       },
       "keeperTitle": "Stalled, told to {by}: open its panel.",
       "keptBy": "kept by {by}",
@@ -377,11 +383,14 @@
       "askTitle": "{label}: {mark}",
       "depositAsk": "Open {label}, {n} file: {mark} | Open {label}, {n} files: {mark}",
       "outsideTeam": "Open {name}'s session (outside the team)",
-      "seeQuota": "see the quota"
+      "seeQuota": "see the quota",
+      "sinceYou": "awaiting you for {span}",
+      "age": "age {span}",
+      "took": "took {span}",
+      "awaitsOther": "Awaiting {name}"
     },
     "home": {
       "title": "Home",
-      "total": "{n} to deal with",
       "answers": {
         "title": "Your replies",
         "sent": "Reply sent",
@@ -588,7 +597,10 @@
           "delegated": "A delegation is working",
           "review": "Read again"
         }
-      }
+      },
+      "total": "{n} to deal with",
+      "yours": "{n} for you",
+      "notices": "{n} notice from the instance | {n} notices from the instance"
     },
     "keys": {
       "page": "{page} page"
@@ -906,6 +918,8 @@
     "notify": {
       "copied": "Copied",
       "copyFailed": "Copy failed"
-    }
+    },
+    "director": { "name": "Director" },
+    "engine": { "name": "Engine" }
   }
 }

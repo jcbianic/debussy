@@ -30,7 +30,7 @@ test("a pull request address deposited twice is one pull, read by its last depos
 
 test("the rail offers the gesture that is waited for: answer, decide, else open the pull request; none for an archived card", () => {
   const open = { 7: { id: 7, kind: "pull", state: "open", title: "", merge: null } };
-  const card = (word: string, archived_at: string | null = null) => ({ card: { archived_at }, activity: { word }, awaited: [], groups: railGroups }) as Record<string, unknown> as never;
+  const card = (word: string, archived_at: string | null = null) => ({ for_reader: true, card: { archived_at }, activity: { word }, awaited: [], groups: railGroups }) as Record<string, unknown> as never;
   assert.equal(cardRailAction(card("running"), {}, FR_TONGUE), null);
   assert.deepEqual(cardRailAction(card("running"), open, FR_TONGUE), { label: "Ouvrir la PR", href: "https://x/pull/7" });
   assert.equal(cardRailAction(card("running", "2026-11-14T10:00:00Z"), open, FR_TONGUE), null);
@@ -39,6 +39,13 @@ test("the rail offers the gesture that is waited for: answer, decide, else open 
   assert.equal(cardRailAction(card("asks"), open, FR_TONGUE), null);
   const verdict = { ...(card("awaits") as Record<string, unknown>), awaited: [{ deposits: [{ type: "framing" }] }] };
   assert.deepEqual(cardRailAction(verdict as never, open, FR_TONGUE), { label: "Décider", tab: "framing", decide: true });
+});
+
+test("what waits for another Director is opened, never decided: the rail calls nobody but its own", () => {
+  const theirs = (word: string, more: object) => ({ for_reader: false, card: { archived_at: null }, activity: { word }, awaited: [], groups: railGroups, ...more }) as Record<string, unknown> as never;
+  assert.deepEqual(cardRailAction(theirs("awaits", { awaited: [{ deposits: [{ type: "framing" }] }] }), {}, FR_TONGUE), { label: "Ouvrir", tab: "framing", theirs: true });
+  assert.deepEqual(cardRailAction(theirs("asks", { groups: [{ label: "", types: [{ ...fileType, open: 2 }] }] }), {}, tongueOf("en")), { label: "Open", tab: "framing", theirs: true });
+  assert.equal(cardRailAction(theirs("running", {}), {}, FR_TONGUE), null);
 });
 
 test("the course says where the card is among its states", () => {

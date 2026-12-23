@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // The decisions a card awaits, as a thin band at the foot of its page. The field is always there: a note goes up with the option clicked, and an option that asks for a note, clicked on an empty field, goes nowhere (« Note requise »).
-// A press on an option does not take the focus from the field: the line would move under the pointer as the field's foot goes. Comments waiting in the review's buffer go with the verdict (`carried`). The card computes what it awaits; this draws it.
+// A press on an option does not take the focus from the field: the line would move under the pointer as the field's foot goes. Comments waiting in the review's buffer go with the verdict (`carried`). The card computes what it awaits; this draws it. `other`: it awaits a Director who is not its reader, so no option calls: each is a secondary button.
 import type { CardAwaited, CardChoice, CardGroup, CardRefusal } from "../../utils/cards";
 
 const uid = useId();
 
 const props = withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; stale?: CardRefusal | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>>; carried?: { pieces: number; diff: number; going: number } }>(),
-  { stale: null, carried: () => ({ pieces: 0, diff: 0, going: 0 }), groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
+  defineProps<{ decisions: readonly CardAwaited[]; other?: boolean; busy: boolean; failure: string; stale?: CardRefusal | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>>; carried?: { pieces: number; diff: number; going: number } }>(),
+  { stale: null, other: false, carried: () => ({ pieces: 0, diff: 0, going: 0 }), groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
 );
 const { t } = useI18n();
 const tongue = useTongue();
@@ -93,7 +93,7 @@ function fold(e: KeyboardEvent) {
         <div class="card-options" @mousedown.prevent>
           <template v-for="o in x.options" :key="o.id">
             <UButton
-              v-if="!quiet.includes(o.id)" size="lg" class="card-options__btn" :color="main === o.id ? 'primary' : 'neutral'" :variant="main === o.id ? 'solid' : 'outline'"
+              v-if="!quiet.includes(o.id)" size="lg" class="card-options__btn" :color="main === o.id && !other ? 'primary' : 'neutral'" :variant="main === o.id && !other ? 'solid' : 'outline'"
               :label="o.label" :loading="busy" :data-note="o.note || undefined" :aria-description="o.note ? t('card.decisions.noteRequired') : undefined" :data-test="`card-option-${x.id}-${o.id}`"
               @click="choose(x, o.id)"
             />

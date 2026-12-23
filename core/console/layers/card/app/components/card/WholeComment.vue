@@ -5,6 +5,7 @@ import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 const { shortTime } = useFormat();
 const { t } = useI18n();
+const tongue = useTongue();
 const props = defineProps<{ name: string; who?: Voice; sent?: readonly CardArtifact["comments"][number][]; queued?: readonly (Pick<CardFeedbackItem, "text" | "attached"> & { index: number })[]; seed?: string; opened?: boolean }>();
 const emit = defineEmits<{ add: [text: string, files: File[]]; amend: [index: number, text: string, files?: File[]]; discard: [index: number] }>();
 const open = ref(!!props.opened);
@@ -18,7 +19,7 @@ function add(text: string, files: File[]) {
   <div class="card-whole" data-test="whole-comment">
     <CardReviewNote v-for="(c, j) in sent ?? []" :key="`s${j}`" :who="{ name: c.actor_name, face: null }" :text="c.text" :at="shortTime(c.at)" :span="t('card.feedback.whole')" data-test="whole-sent" />
     <CardReviewNote
-      v-for="c in queued ?? []" :key="`q${c.index}`" :who="who ?? directorVoice(null)" :text="c.text" pending :span="t('card.feedback.whole')" :files="c.attached" data-test="whole-queued"
+      v-for="c in queued ?? []" :key="`q${c.index}`" :who="who ?? directorVoice(null, tongue)" :text="c.text" pending :span="t('card.feedback.whole')" :files="c.attached" data-test="whole-queued"
       @amend="(text, files) => emit('amend', c.index, text, files)" @discard="emit('discard', c.index)"
     />
     <UButton v-if="!open" type="button" size="sm" color="neutral" variant="outline" icon="i-lucide-message-square-plus" :label="t('card.whole.open')" data-test="whole-open" @click="open = true" />

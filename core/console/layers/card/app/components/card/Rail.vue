@@ -34,7 +34,7 @@ const feedbackCount = computed(() => props.pending);
 const feedbackOpen = ref(true);
 watch(feedbackCount, (n, was) => { if (n > was) feedbackOpen.value = true; });
 const agentsFlag = computed(() => (props.detail.handler?.awaits ? { kind: "awaits" as const, label: t("card.rail.awaitsOne") } : props.unread ? { kind: "new" as const, label: t("card.rail.newMessage") } : undefined));
-const summaryFlag = computed(() => (cardRailAction(props.detail, props.links, tongue.value)?.decide ? { kind: "awaits" as const, label: t("card.rail.awaitsYou") } : undefined));
+const summaryFlag = computed(() => (tileTheirs(props.detail) ? { kind: "other" as const, label: t("card.rail.awaitsOther", { name: card.value.director_name }) } : cardRailAction(props.detail, props.links, tongue.value)?.decide ? { kind: "awaits" as const, label: t("card.rail.awaitsYou") } : undefined));
 const signal = computed(() => cardFigureSignal(props.detail.signal, tongue.value));
 watch(() => props.detail.signal.outside, (out) => { if (out) metricsOpen.value = true; }, { immediate: true });   // a figure out of range opens the fold; folded again by hand, it stays so until another comes
 const facts = computed(() => [

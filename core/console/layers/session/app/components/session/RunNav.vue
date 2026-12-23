@@ -4,7 +4,7 @@ import type { ChatRun } from "../../utils/chat";
 const props = defineProps<{ runs: ChatRun[]; current: number; now: number }>();
 const emit = defineEmits<{ jump: [n: number] }>();
 const { t } = useI18n();
-const { duration } = useFormat();
+const { duration, usd } = useFormat();
 const ticks = computed(() => ticksShown(props.runs.length));
 const open = ref(false);
 const root = ref<HTMLElement>();

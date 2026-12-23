@@ -1,7 +1,7 @@
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk } from "../../../../app/utils/i18n.ts";
 import { isDirectorKey } from "../../../../app/utils/role.ts";
-import { agentVoice, directorVoice, ENGINE_VOICE, type DirectorSpeaker, type Persona, type Voice } from "../../../../app/utils/persona.ts";
+import { agentVoice, directorVoice, engineVoice, type DirectorSpeaker, type Persona, type Voice } from "../../../../app/utils/persona.ts";
 import { isRunning, statusTone, type Detail, type InForceView, type MessageView, type RunStatus, type RunView, type ToolView, type Trace, type TraceStep } from "./sessions.ts";
 
 export interface ChatRun {
@@ -16,15 +16,22 @@ export interface Chat {
   inForce?: InForceView; started?: string;
 }
 
-export interface Speaker { voice: Voice; side: "left" | "right"; bubble: "out" | "other" }
+export interface Speaker { voice: Voice; side: "left" | "right"; bubble: "out" | "other" | "peer"; by: string }
 
 export const isSessionSender = (sender: string) => !isDirectorKey(sender) && sender !== "external" && !sender.includes(":");
 
-export function senderSpeaker(m: Pick<MessageView, "sender" | "sender_name">, who?: Who): Speaker {
-  if (isDirectorKey(m.sender)) return { voice: directorVoice(who?.director), side: "right", bubble: "out" };
-  if (m.sender.startsWith("engine:")) return { voice: ENGINE_VOICE, side: "left", bubble: "other" };
+/** Who says a message, on which side and in which tint, and the name its foot signs (`by`). The reader alone speaks from the right; another Director speaks from
+ *  the left under their own name, an anonymous one under the console's word. While the reader is not known (their persona unread), a Director is taken for them. */
+export function senderSpeaker(m: Pick<MessageView, "sender" | "sender_name">, who: Who | undefined, tongue: Pick<Tongue, "t">): Speaker {
+  const as = (voice: Voice, rest: Omit<Speaker, "voice" | "by">, by = voice.name): Speaker => ({ voice, ...rest, by });
+  if (isDirectorKey(m.sender)) {
+    const reader = who?.director;
+    if (!reader || reader.key === m.sender) return as(directorVoice(reader, tongue), { side: "right", bubble: "out" });
+    return as({ name: m.sender.includes(":") ? m.sender_name : directorVoice(null, tongue).name, face: null }, { side: "left", bubble: "peer" });
+  }
+  if (m.sender.startsWith("engine:")) return as(engineVoice(tongue), { side: "left", bubble: "other" });
   const persona = who?.agents[m.sender] ?? null;
-  return { voice: persona ? agentVoice(persona) : { name: m.sender_name, face: null }, side: "left", bubble: "other" };
+  return as(persona ? agentVoice(persona) : { name: m.sender_name, face: null }, { side: "left", bubble: "other" }, m.sender_name);
 }
 
 export const toolName = (name: string) => (/^mcp__[^_]/.test(name) ? name.slice(5).split("__").join(" · ") : name);

@@ -14,12 +14,12 @@ const by_type = [
 test("a block per type in the brick's order, a cost cell then a lead cell, each with its median and its range", async () => {
   const { findAll } = await mount(StatsTypes, { types: by_type });
   const rows = findAll("[data-test=board-stats-types] > li").map((li) => [li.querySelector("b")!.textContent, ...[...li.querySelectorAll("[data-test=type-spread]")].map((c) => c.querySelector("[data-test=type-median]")!.textContent + " " + c.querySelector("[data-test=type-range]")!.textContent)]);
-  assert.deepEqual(rows, [["Moyenne", "$1.80 cible ≤ $2.00", "2 h 00 non suivie"], ["Petite", "— non suivie", "— non suivie"]]);
+  assert.deepEqual(rows, [["Moyenne", "1,80\u00a0$US cible ≤ 2,00\u00a0$US", "2 h non suivie"], ["Petite", "— non suivie", "— non suivie"]]);
 });
 
 test("the point the brick marks is the diamond, and nothing is marked `data-miss`", async () => {
   const { findAll, find } = await mount(StatsTypes, { types: by_type });
-  assert.deepEqual(findAll("[data-test=board-stats-types] a[data-flag]").map((a) => a.getAttribute("title")), ["Carte 4 · $2.10"]);
+  assert.deepEqual(findAll("[data-test=board-stats-types] a[data-flag]").map((a) => a.getAttribute("title")), ["Carte 4 · 2,10\u00a0$US"]);
   assert.equal(find("[data-miss]"), null);
 });
 

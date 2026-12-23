@@ -46,7 +46,7 @@
       "seconds": "{n} s",
       "minutes": "{n} min",
       "minutesSeconds": "{m} min {s} s",
-      "hoursMinutes": "{h} h {m}",
+      "hoursMinutes": "{h} h {m} min",
       "days": "{n} j",
       "daysHours": "{d} j {h} h",
       "hours": "{n} h"
@@ -353,8 +353,14 @@
       },
       "wait": {
         "handler": "Son handler doit {on}",
-        "delegation": "Attend le {on}",
-        "stage": "Son stage steward l'a en charge"
+        "delegation": "Attend le rapport de {who} | Attend les rapports de {who}",
+        "stage": "Son stage steward l'a en charge",
+        "deposit": "déposer « {label} »",
+        "redeposit": { "answers": "redéposer « {label} », antérieur aux réponses", "feedback": "redéposer « {label} », antérieur aux retours", "verdict": "redéposer « {label} », antérieur au verdict « {verdict} »" },
+        "move": "donner suite au verdict « {label} » : {verdict}",
+        "place": "Message à {name}, attend une place",
+        "below": "Message à une sous-session de {name}, attend une place",
+        "run": "Session {name}"
       },
       "keeperTitle": "Arrêtée, dite à {by} : ouvrir son panneau.",
       "keptBy": "gardée par {by}",
@@ -377,11 +383,14 @@
       "askTitle": "{label} : {mark}",
       "depositAsk": "Ouvrir {label}, {n} fichier : {mark} | Ouvrir {label}, {n} fichiers : {mark}",
       "outsideTeam": "Ouvrir la session de {name} (hors équipe)",
-      "seeQuota": "voir le quota"
+      "seeQuota": "voir le quota",
+      "sinceYou": "vous attend depuis {span}",
+      "age": "âge {span}",
+      "took": "a duré {span}",
+      "awaitsOther": "Attend {name}"
     },
     "home": {
       "title": "Accueil",
-      "total": "{n} à traiter",
       "answers": {
         "title": "Vos réponses",
         "sent": "Réponse envoyée",
@@ -588,7 +597,10 @@
           "delegated": "Délégation au travail",
           "review": "Relire"
         }
-      }
+      },
+      "total": "{n} à traiter",
+      "yours": "{n} à vous",
+      "notices": "{n} avis de l'instance"
     },
     "keys": {
       "page": "Page {page}"
@@ -906,6 +918,8 @@
     "notify": {
       "copied": "Copié",
       "copyFailed": "Copie impossible"
-    }
+    },
+    "director": { "name": "Directeur" },
+    "engine": { "name": "Moteur" }
   }
 }

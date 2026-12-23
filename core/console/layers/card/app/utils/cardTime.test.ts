@@ -10,15 +10,15 @@ const lead = { work_s: 3600, job_run_s: 300, job_queued_s: 120, jobs_s: 420, wai
 test("the delay in four parts: work, jobs (execution and queue), the Director's wait, the system; the parts at zero are left out", () => {
   const s = cardTimeSplit(lead, FR_TONGUE)!;
   assert.deepEqual(s.parts.map((p) => [p.part, p.label, p.seconds, p.value]), [
-    ["work", "Travail", 3600, "1 h 00"], ["jobs", "Jobs", 420, "7 min"], ["wait", "Attente du Directeur", 600, "10 min"],
+    ["work", "Travail", 3600, "1 h"], ["jobs", "Jobs", 420, "7 min"], ["wait", "Attente du Directeur", 600, "10 min"],
   ]);
-  assert.equal(s.total, "1 h 17");
+  assert.equal(s.total, "1 h 17 min");
 });
 
 test("the seconds of the parts add up to the delay of the brick, which the console does not recompute", () => {
   const s = cardTimeSplit(lead, FR_TONGUE)!;
   assert.equal(s.parts.reduce((n, p) => n + p.seconds, 0), lead.total_s);
-  assert.equal(cardTimeSplit({ ...lead, total_s: 7200 }, FR_TONGUE)!.total, "2 h 00");
+  assert.equal(cardTimeSplit({ ...lead, total_s: 7200 }, FR_TONGUE)!.total, "2 h");
 });
 
 test("no delay (a card that failed): no split, and the brick's reason is worded, never a hole or a 0", () => {
@@ -33,8 +33,8 @@ test("a delay of zero seconds is still a delay the brick gave: a split with no p
 });
 
 test("the bar's label names its parts, in French and in English", () => {
-  assert.equal(cardTimeSplit(lead, FR_TONGUE)!.aria, "Travail 1 h 00, Jobs 7 min, Attente du Directeur 10 min");
-  assert.equal(cardTimeSplit(lead, EN_TONGUE)!.aria, "Work 1 h 00, Jobs 7 min, Director's wait 10 min");
+  assert.equal(cardTimeSplit(lead, FR_TONGUE)!.aria, "Travail 1 h, Jobs 7 min, Attente du Directeur 10 min");
+  assert.equal(cardTimeSplit(lead, EN_TONGUE)!.aria, "Work 1 h, Jobs 7 min, Director's wait 10 min");
 });
 
 test("the timeline's runs, sessions and interventions stay beside the delay, as the brick tells them", () => {

@@ -37,7 +37,7 @@ test("a block for each delegation: its face's name, what it is asked on one line
   assert.match(blocks[0]!.querySelector("[data-test=card-delegation-ask]")!.textContent!, /^Cadre la carte\.$/);
   assert.match(blocks[1]!.textContent!, /a rendu/);
   assert.match(blocks[1]!.textContent!, /2 min 00 s/);
-  assert.match(blocks[1]!.textContent!, /\$0\.50/);
+  assert.match(blocks[1]!.textContent!, /0,50\u00a0\$US/);
   assert.match(find("[data-test=card-delegations-head]")!.textContent!, /Délégations.*1 travaille.*1 a rendu/);
   unmount();
 });

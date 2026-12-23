@@ -7,7 +7,7 @@ import { tongueOf } from "../../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const NOW = Date.parse("2026-11-10T12:05:00Z");
-const wait = (card: number, title: string, reason: string, rank = 0, late = false) => ({ card, title, reason, rank, since: "2026-11-10T09:00:00Z", late });
+const wait = (card: number, title: string, reason: string, rank = 0, late = false) => ({ card, title, reason, rank, since: "2026-11-10T09:00:00Z", late, director: "", director_name: "", for_reader: true });
 const fold = (cards: ReturnType<typeof wait>[], o: { paused?: boolean; failed?: boolean } = {}) => boardWaitingFold({ board: "flux", cards, paused: !!o.paused } as never, !!o.failed, FR_TONGUE);
 const props = (f: ReturnType<typeof fold>) => ({ board: "flux", fold: f, clock: () => NOW });
 
@@ -29,12 +29,12 @@ test("a card that waits for him is a whole link to its card, with how long, and 
   assert.equal(late.getAttribute("href"), "/cards/2");
   assert.ok(late.hasAttribute("data-late"));
   assert.match(late.textContent!, /Une question/);
-  assert.match(late.textContent!, /#2 · depuis 3 h 05/);
+  assert.match(late.textContent!, /#2 · depuis 3 h 05 min/);
   assert.match(late.textContent!, /en retard/);
-  assert.equal(late.getAttribute("aria-label"), "Une question, #2, depuis 3 h 05, en retard");
+  assert.equal(late.getAttribute("aria-label"), "Une question, #2, depuis 3 h 05 min, en retard");
   const calm = find("[data-test=board-awaiting-card-3]")!;
   assert.ok(!calm.hasAttribute("data-late") && !/en retard/.test(calm.textContent!));
-  assert.equal(calm.getAttribute("aria-label"), "Un verdict, #3, depuis 3 h 05");
+  assert.equal(calm.getAttribute("aria-label"), "Un verdict, #3, depuis 3 h 05 min");
 });
 
 test("what the machine holds is grouped by reason, each card a link with its place when it has one and since when, as a duration", async () => {
@@ -45,7 +45,7 @@ test("what the machine holds is grouped by reason, each card a link with its pla
   assert.deepEqual([...items].map((li) => li.querySelector(".num")?.textContent ?? ""), ["n° 1", "n° 2"]);
   assert.equal(items[0]!.querySelector("a")!.getAttribute("href"), "/cards/4");
   assert.equal(groups[1]!.querySelector(".num"), null);
-  assert.equal(items[0]!.querySelector("small")!.textContent, "depuis 3 h 05");
+  assert.equal(items[0]!.querySelector("small")!.textContent, "depuis 3 h 05 min");
   assert.equal(find("[data-test=board-awaiting]"), null);
 });
 

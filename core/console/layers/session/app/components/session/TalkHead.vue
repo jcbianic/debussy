@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Persona } from "~/utils/persona";
 import type { TalkHeadView } from "../../utils/talkHead";
+const { usd } = useFormat();
 
 const props = defineProps<{ head: TalkHeadView; persona: Persona | null; agentTo: string; busy: boolean; retitleFailure: string; sessionTo?: string }>();
 defineEmits<{ retitle: [title: string]; dismiss: [] }>();

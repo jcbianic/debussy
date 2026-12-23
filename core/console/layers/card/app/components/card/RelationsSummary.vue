@@ -8,7 +8,7 @@ const emit = defineEmits<{ select: [key: string]; contact: [from: string, key: s
 const hues = computed(() => cardHues(props.relations));
 const { t } = useI18n();
 const tongue = useTongue();
-const { hour } = useFormat();
+const { hour, usd } = useFormat();
 const me = computed(() => props.relations.parties.find((p) => p.key === props.centre));
 const talks = computed(() => cardRelationsPartners(props.relations, props.centre).flatMap((key) => {
   const p = props.relations.parties.find((x) => x.key === key);

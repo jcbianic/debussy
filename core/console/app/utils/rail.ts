@@ -1,6 +1,6 @@
 import { computed, inject, onBeforeUnmount, provide, shallowReactive, shallowRef, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from "vue";
 
-export interface RailFlag { kind: "awaits" | "new"; label: string }
+export interface RailFlag { kind: "awaits" | "new" | "other"; label: string }
 export interface RailSection { readonly name: string; readonly icon: string; readonly title: string; readonly flag?: RailFlag; readonly alert?: { count: string | number; label: string }; open: Ref<boolean>; el: Readonly<Ref<HTMLElement | null>> }
 interface Rail { sections: RailSection[]; peek: ShallowRef<RailSection | null>; into: ShallowRef<HTMLElement | null> }
 const RAIL_SECTIONS: InjectionKey<Rail> = Symbol("rail-sections");

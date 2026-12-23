@@ -26,9 +26,10 @@ export const agentVoice = (p: Persona | null | undefined, harness?: string | nul
   ? { name: p.name, face: p.has_face ? agentFaceUrl(p.id) : null }
   : harnessVoice(harness);
 
-export const directorVoice = (d: DirectorSpeaker | null | undefined): Voice => ({ name: d?.name ?? "Directeur", face: d?.has_avatar ? "/api/director/avatar" : null });
+/** The voice of the reader, or of a Director nobody names: the console's word for them, in its language. */
+export const directorVoice = (d: DirectorSpeaker | null | undefined, { t }: Pick<Tongue, "t">): Voice => ({ name: d?.name || t("shell.director.name"), face: d?.has_avatar ? "/api/director/avatar" : null });
 
-export const ENGINE_VOICE: Voice = { name: "Moteur", face: null };
+export const engineVoice = ({ t }: Pick<Tongue, "t">): Voice => ({ name: t("shell.engine.name"), face: null });
 
 export const nameAndTitle = (a: { name: string; title?: string }, form: "tip" | "option", { t }: Pick<Tongue, "t">): string =>
   !a.title ? a.name : form === "tip" ? t("shell.persona.tip", { name: a.name, title: a.title }) : t("shell.persona.option", { name: a.name, title: a.title });

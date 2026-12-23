@@ -17,7 +17,7 @@ test("the head is, in order: the agent, its state, the title, the cost, the sess
   assert.ok(find("[data-test=talk-head]")!.textContent!.includes("SESSION"));
   assert.ok(find("[data-test=talk-head-agent]")!.textContent!.includes("♛"));
   assert.equal(find("h2 [data-test=title-text]")!.textContent, "Les tâches bloquées");
-  assert.equal(find("[data-test=talk-head-cost]")!.textContent, "$1.25");
+  assert.equal(find("[data-test=talk-head-cost]")!.textContent, "1,25\u00a0$US");
 });
 
 test("the name leads to the agent's page", async () => {
@@ -88,7 +88,7 @@ test("the working dot beats a bounded number of times, and only when motion is w
 test("the menu ⋯ holds the session, the agent's page and the cost, each with its link", async () => {
   const { find, findAll } = await mount(TalkHead, props({ sessionTo: "/observability/sessions/s1" }));
   const items = findAll("[data-menu-item]");
-  assert.deepEqual(items.map((i) => i.textContent), ["Session", "Ravel", "$1.25"]);
+  assert.deepEqual(items.map((i) => i.textContent), ["Session", "Ravel", "1,25\u00a0$US"]);
   assert.deepEqual(items.map((i) => i.getAttribute("href")), ["/observability/sessions/s1", "/agents/r1", null]);
   assert.ok(find("[data-test=talk-head-more]"));
 });

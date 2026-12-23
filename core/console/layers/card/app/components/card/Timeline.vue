@@ -2,7 +2,7 @@
 // A phase is unfolded at first when it is the card's last or it met friction. A job shows its wait in line and its execution as two cells, never added. Presenter: the brick computed every number.
 import type { CardPhase, CardSplit, CardTimelineView } from "../../utils/cardTimeline";
 import type { MessageKey } from "../../../../../app/utils/i18n";
-const { zone, hour, lasting } = useFormat();
+const { zone, hour, lasting, usd } = useFormat();
 const { t } = useI18n();
 const tongue = useTongue();
 const say = (key: MessageKey) => tongue.value.label(key);

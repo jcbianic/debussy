@@ -42,7 +42,7 @@ export function cardTimelineSummary(tl: CardTimelineView, outcome = "", tongue: 
   const { t } = tongue;
   const head = outcome === "success" ? t("card.timeline.delivered") : outcome === "failure" ? t("card.timeline.closed") : tl.live ? t("card.timeline.going") : t("card.timeline.archived");
   const out: CardSaid = [{ text: head }, { text: lasting(tl.total_s, tongue), bold: true }];
-  if (tl.cost_usd > 0) out.push({ text: ", " }, { text: usd(tl.cost_usd), bold: true });
+  if (tl.cost_usd > 0) out.push({ text: ", " }, { text: usd(tl.cost_usd, tongue), bold: true });
   out.push({ text: "." });
   if (tl.after_s > 0) out.push({ text: t("card.timeline.then") }, { text: lasting(tl.after_s, tongue), bold: true }, { text: outcome === "failure" ? t("card.timeline.afterClosed") : t("card.timeline.afterDelivered") });
   if (tl.waiting_s > 0) out.push({ text: t("card.timeline.awaitsYou") }, { text: lasting(tl.waiting_s, tongue), bold: true }, { text: "." });
@@ -76,10 +76,11 @@ export const cardFrictionChips = (t: CardTimelineView, { label }: Tongue): CardF
 
 export const cardPhaseLabel = (p: CardPhase, { t }: Tongue): string => (p.state ? p.label : t("card.timeline.beforeFirst"));
 
-export function cardPhaseWindow(p: CardPhase, zone: string, { t }: Tongue): string {
-  const start = shortTime(p.start, zone);
+export function cardPhaseWindow(p: CardPhase, zone: string, tongue: Tongue): string {
+  const { t } = tongue;
+  const start = shortTime(p.start, zone, tongue);
   if (p.open) return `${start} → ${t("card.timeline.nowWord")}`;
-  return `${start} → ${dayOf(p.end, zone) === dayOf(p.start, zone) ? hour(p.end, zone) : shortTime(p.end, zone)}`;
+  return `${start} → ${dayOf(p.end, zone) === dayOf(p.start, zone) ? hour(p.end, zone) : shortTime(p.end, zone, tongue)}`;
 }
 
 export const cardPhaseUnfolded = (p: CardPhase, last: boolean): boolean => last || p.rows.some((r) => r.friction || r.long_queue);

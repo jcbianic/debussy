@@ -65,9 +65,9 @@ test("the session is its status and a link to it; none yet says so, and a missio
   const [live, none, due] = findAll("[data-test=assignment-row]");
   assert.equal(live!.querySelector("a[href='/observability/sessions/id-0001']")!.textContent, "lead-7");
   assert.equal(live!.querySelector(".pill")!.getAttribute("data-tone"), "active");
-  assert.match(live!.textContent!, /\$0\.50/);
+  assert.match(live!.textContent!, /0,50\u00a0\$US/);
   assert.doesNotMatch(live!.textContent!, /nouvelle session/);
-  assert.match(none!.textContent!, /aucune encore[\s\S]*\$0\.00/);
+  assert.match(none!.textContent!, /aucune encore[\s\S]*0,00\u00a0\$US/);
   assert.match(due!.textContent!, /nouvelle session au prochain tour/);
 });
 

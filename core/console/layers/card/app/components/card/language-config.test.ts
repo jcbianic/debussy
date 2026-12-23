@@ -79,7 +79,7 @@ test("what waits for the Director is said in English: the line at the foot, the 
     assert.match(text(find, "[data-test=card-waiting]"), /^A question is waiting for you\s*Answer$/);
     const [pending, session] = cardTalkAsks({ waiting: [WAITING, other], journal: [], groups: [] }, null);
     const ask = await mount(TalkAsk, { ask: pending, target: false, clock: () => Date.parse("2026-11-09T10:35:00Z") });
-    assert.match(text(ask.find, "[data-test=card-ask-state]"), /Waiting for your answer · for 30 min/);
+    assert.match(text(ask.find, "[data-test=card-ask-state]"), /Awaiting your answer for 30 min/);
     assert.equal(text(ask.find, "[data-test=card-ask-pick]"), "Answer this one");
     const aside = await mount(TalkAsk, { ask: session, target: false, clock: () => 0 });
     assert.equal(text(aside.find, "[data-test=card-ask-other]"), "A session answers; the Director has nothing to write.");

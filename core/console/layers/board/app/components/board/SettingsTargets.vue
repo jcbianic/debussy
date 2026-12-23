@@ -6,7 +6,7 @@ defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
 const label = useLabel();
 const MEASURE = { cost: tk("board.settings.targets.cost"), lead: tk("board.settings.targets.lead"), stay: tk("board.settings.targets.stay") } as const;
-const { lasting } = useFormat();
+const { lasting, usd } = useFormat();
 const named = (xs: readonly { id: string; label: string }[], id: string) => xs.find((x) => x.id === id)?.label || id;
 const on = (x: BoardView["targets"][number]) => (x.measure === "stay" ? named(props.board.states, x.on) : named(props.board.types, x.on));
 const value = (x: BoardView["targets"][number]) => (x.measure === "cost" ? usd(x.value) : lasting(x.value));

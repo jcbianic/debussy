@@ -10,21 +10,21 @@ const cells = (cost = figure) => boardTypeCells([{ type: "m", label: "Moyenne", 
 
 test("a cell says its median and its range, and itself in a sentence for a screen reader", async () => {
   const { find } = await mount(TypeSpread, { cell: cells()[0] });
-  assert.equal(find("[data-test=type-median]")!.textContent, "$1.80");
-  assert.equal(find("[data-test=type-range]")!.textContent, "cible ≤ $2.00");
-  assert.equal(find("[role=img]")!.getAttribute("aria-label"), "Coût, Moyenne : médiane $1.80, cible ≤ $2.00, 2 cartes");
+  assert.equal(find("[data-test=type-median]")!.textContent, "1,80\u00a0$US");
+  assert.equal(find("[data-test=type-range]")!.textContent, "cible ≤ 2,00\u00a0$US");
+  assert.equal(find("[role=img]")!.getAttribute("aria-label"), "Coût, Moyenne : médiane 1,80\u00a0$US, cible ≤ 2,00\u00a0$US, 2 cartes");
 });
 
 test("the points are a list a screen reader reads, oldest first, the marked one with its side in words", async () => {
   const { find, findAll } = await mount(TypeSpread, { cell: cells()[0] });
   assert.equal(find("[data-test=type-points]")!.getAttribute("aria-label"), "Cartes terminées, de la plus ancienne à la plus récente");
-  assert.deepEqual(findAll("[data-test=type-points] li").map((li) => li.textContent), ["carte 3, $1.20", "carte 9, $2.60, au-dessus"]);
+  assert.deepEqual(findAll("[data-test=type-points] li").map((li) => li.textContent), ["carte 3, 1,20\u00a0$US", "carte 9, 2,60\u00a0$US, au-dessus"]);
 });
 
 test("a point names its card and its value in its bubble, opens its card, and the latest is ringed; the brick's mark is the diamond", async () => {
   const { findAll } = await mount(TypeSpread, { cell: cells()[0] });
   const links = findAll("[data-test=type-points] a");
-  assert.deepEqual(links.map((a) => a.getAttribute("title")), ["Carte 3 · $1.20", "Carte 9 · $2.60"]);
+  assert.deepEqual(links.map((a) => a.getAttribute("title")), ["Carte 3 · 1,20\u00a0$US", "Carte 9 · 2,60\u00a0$US"]);
   assert.deepEqual(links.map((a) => a.getAttribute("href") ?? a.getAttribute("to")), ["/cards/3", "/cards/9"]);
   assert.deepEqual(links.map((a) => a.hasAttribute("data-recent")), [false, true]);
   assert.deepEqual(links.map((a) => a.hasAttribute("data-flag")), [false, true]);
@@ -47,9 +47,9 @@ const usual = { median: 1.5, low: 1, high: 2, n: 9, kind: "usual" as const, shor
 
 test("a learned range is told as the usual range, with its band, and the point beyond it keeps its side", async () => {
   const { find, findAll } = await mount(TypeSpread, { cell: cells(usual)[0] });
-  assert.equal(find("[data-test=type-range]")!.textContent, "plage habituelle $1.00 – $2.00");
+  assert.equal(find("[data-test=type-range]")!.textContent, "plage habituelle 1,00\u00a0$US – 2,00\u00a0$US");
   assert.ok(find("[data-test=type-band]"));
-  assert.deepEqual(findAll("[data-test=type-points] li").map((li) => li.textContent), ["carte 3, $1.20", "carte 9, $9.00, au-dessus"]);
+  assert.deepEqual(findAll("[data-test=type-points] li").map((li) => li.textContent), ["carte 3, 1,20\u00a0$US", "carte 9, 9,00\u00a0$US, au-dessus"]);
 });
 
 test("a range not learned yet says how much history it has, and draws no band", async () => {

@@ -32,7 +32,7 @@ const timeline = (o: Partial<CardTimelineView> = {}): CardTimelineView => ({
 
 test("where the time went: a sentence, a bar in five parts, each part's length and share, the friction", async () => {
   const { find, findAll } = await mount(Timeline, { timeline: timeline() });
-  assert.equal(find("[data-test=card-timeline-summary]")!.textContent, "En cours depuis 1 h 00, $1.70.");
+  assert.equal(find("[data-test=card-timeline-summary]")!.textContent, "En cours depuis 1 h, 1,70\u00a0$US.");
   assert.deepEqual(findAll(".timeline__bar--tall i").map((i) => i.getAttribute("data-part")), ["wait_s", "work_s", "system_s"]);
   assert.match(find("[data-test=card-timeline-wait_s]")!.textContent!, /Attente du Directeur\s*30 min\s*50 %/);
   assert.match(find("[data-test=card-friction]")!.textContent!, /Attente du Directeur > 20 min/);
@@ -57,14 +57,14 @@ test("a job row asked in the foreground says so, a detached one does not", async
 
 test("a card that is over says how it ended, and each phase says the length of its parts under its bar", async () => {
   const { find, findAll } = await mount(Timeline, { timeline: timeline({ live: false }), outcome: "success" });
-  assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /^Livrée en 1 h 00, \$1\.70\. Elle a travaillé 25 min \(42 %\), attendu votre réponse 30 min \(50 %\)/);
+  assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /^Livrée en 1 h, 1,70\u00a0\$US\. Elle a travaillé 25 min \(42 %\), attendu votre réponse 30 min \(50 %\)/);
   assert.equal(findAll("[data-test=card-phase-split]")[0]!.textContent, "Attente du Directeur 30 minTravail 10 minSystème 1 min");
 });
 
 test("the frieze: a phase per state, as long as its time, unfolded when it is the card's last or it met friction", async () => {
   const { findAll } = await mount(Timeline, { timeline: timeline() });
   const phases = findAll("[data-test=card-phase]");
-  assert.match(phases[0]!.querySelector(".timeline__head")!.textContent!, /Cadrage\s*41 min\s*09\/11 11:00 → 11:41\s*\$1\.20\s*par director/);
+  assert.match(phases[0]!.querySelector(".timeline__head")!.textContent!, /Cadrage\s*41 min\s*09\/11 11:00 → 11:41\s*1,20\u00a0\$US\s*par director/);
   assert.equal((phases[0]!.querySelector(".timeline__bar") as HTMLElement).style.width, "100%");
   assert.equal((phases[1]!.querySelector(".timeline__bar") as HTMLElement).style.width, "46%");
   assert.match(phases[1]!.querySelector(".timeline__head")!.textContent!, /→ maintenant/);
@@ -72,7 +72,7 @@ test("the frieze: a phase per state, as long as its time, unfolded when it is th
   assert.deepEqual([...rows].map((r) => r.querySelector(".timeline__text")!.textContent), [
     "director a créé la carte « Un tableau »", "card-1 · run 1 terminé", "Attente du Directeur : Verdict de cadrage",
   ]);
-  assert.match(rows[1]!.textContent!, /12 min\s*\$1\.20/);
+  assert.match(rows[1]!.textContent!, /12 min\s*1,20\u00a0\$US/);
   assert.notEqual(rows[2]!.getAttribute("data-friction"), null);
   assert.match(phases[1]!.textContent!, /card-1 Question : Quel tri \?/);
 });

@@ -49,6 +49,20 @@ test("the hand of the band counts the cards that await, and the filters it press
   await unmount();
 });
 
+test("the title says the hand, the number of the sidebar and of the tile, and the instance's notices apart", async () => {
+  const cards = ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z")]);
+  const both = await open(reads({ cards, upkeep: ref({ attention: [attention("behind")] }) }));
+  assert.equal(both.result.title.value, "2 à vous · 1 avis de l'instance");
+  assert.equal(both.result.hand.value, both.result.band.value.counts[0]!.n);
+  await both.unmount();
+  const alone = await open(reads({ cards }));
+  assert.equal(alone.result.title.value, "2 à vous");
+  await alone.unmount();
+  const none = await open(reads({}));
+  assert.equal(none.result.title.value, "");
+  await none.unmount();
+});
+
 test("until the cards and the attention are read the band is loading, and a failed read is not loading", async () => {
   const loading = await open(reads({ cards: ref(undefined) }));
   assert.equal(loading.result.loading.value, true);

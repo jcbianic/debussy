@@ -4,10 +4,10 @@ import { mount } from "../../../../../test/mount.ts";
 import type { CardAgent } from "../../utils/cardRail.ts";
 import RailAgents from "./RailAgents.vue";
 
-const sess = (id: string, name: string, archived = false) => ({ id, name, status: "done", started_at: "2026-11-19T10:00:00Z", archived });
+const sess = (id: string, name: string, archived = false) => ({ id, name, status: "terminée", started_at: "2026-11-19T10:00:00Z", archived });
 const agents = [
   { id: "card-handler", name: "Ravel", has_face: false, session: "s1", status: "running", interventions: 2, sessions: [sess("s1", "card-1"), sess("s0", "card-1-avant")] },
-  { id: "steward", name: "Bach", has_face: false, session: "s2", status: "done", interventions: 1, sessions: [sess("s2", "steward-1")] },
+  { id: "steward", name: "Bach", has_face: false, session: "s2", status: "terminée", interventions: 1, sessions: [sess("s2", "steward-1")] },
 ] as unknown as CardAgent[];
 const props = (more: Record<string, unknown> = {}) => ({ agents, busy: false, failure: "", told: "", ...more });
 
@@ -19,7 +19,7 @@ test("each agent that intervened is a face with its name, its role and its inter
   assert.match(first.textContent!, /2 interventions/);
   assert.doesNotMatch(first.textContent!, /card-handler/);
   assert.match(find("[data-test=rail-agent-steward]")!.textContent!, /1 intervention(?!s)/);
-  assert.equal(find("[data-test=rail-agent-steward] .pill")!.textContent, "done");
+  assert.equal(find("[data-test=rail-agent-steward] .pill")!.textContent, "terminée");
   assert.equal(find("[data-test=rail-talk]"), null);
 });
 
@@ -98,7 +98,7 @@ test("a file dropped in the box goes with the message, and files alone begin the
   assert.deepEqual(emitted.talk, [[{ agent: "steward", text: "", files: [photo] }]]);
 });
 
-const many = (n: number) => ({ id: "dev", name: "Fauré", has_face: false, session: "s0", status: "done", interventions: n, sessions: Array.from({ length: n }, (_, i) => sess(`s${i}`, `dev-${i + 1}`)) }) as unknown as CardAgent;
+const many = (n: number) => ({ id: "dev", name: "Fauré", has_face: false, session: "s0", status: "terminée", interventions: n, sessions: Array.from({ length: n }, (_, i) => sess(`s${i}`, `dev-${i + 1}`)) }) as unknown as CardAgent;
 
 test("each agent unfolds on its sessions, the newest first, every one a link", async () => {
   const { find, findAll, set } = await mount(RailAgents, props());

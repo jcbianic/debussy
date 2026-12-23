@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // a delegated tree's cost includes what it delegated in turn, never added twice
 import type { AgentCosts } from "../../utils/assignments";
+const { usd } = useFormat();
 
 const props = defineProps<{ costs: AgentCosts }>();
 const { t } = useI18n();

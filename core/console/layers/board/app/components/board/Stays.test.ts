@@ -36,18 +36,18 @@ test("without a target one merged cell says « sans cible » over both columns",
 test("with a target: the target, « 4 / 12 » marked as a warning and the p90 marked over", async () => {
   const { findAll } = await mount(Stays, { stays });
   const tr = findAll("[data-test=stays-table] tbody tr")[2]!;
-  assert.equal(first(tr.querySelector("td.stays__target")), "1 h 23");
+  assert.equal(first(tr.querySelector("td.stays__target")), "1 h 23 min");
   assert.equal(first(tr.querySelector("[data-warn]")), "4 / 12");
-  assert.equal(first(tr.querySelector("[data-over]")), "2 h 30");
+  assert.equal(first(tr.querySelector("[data-over]")), "2 h 30 min");
 });
 
 test("the gap is signed with its word and no tone", async () => {
   const { find } = await mount(Stays, { stays });
   const delta = find("[data-test=stays-table] tbody tr .stays__delta")!;
-  assert.equal(first(delta), "−1 h 45 (était 3 h 05)");
+  assert.equal(first(delta), "−1 h 45 min (était 3 h 05 min)");
   assert.equal(delta.hasAttribute("data-tone"), false);
   assert.equal(find("[data-tone=down]"), null);
-  assert.match(delta.getAttribute("aria-label")!, /en baisse de 1 h 45/);
+  assert.match(delta.getAttribute("aria-label")!, /en baisse de 1 h 45 min/);
 });
 
 test("the list for a narrow screen carries the same rows, the overshoot visible", async () => {

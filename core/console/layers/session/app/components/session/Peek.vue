@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // its id is copied (`copy`), never read
 import type { SessionView } from "../../utils/sessions";
-const { shortTime } = useFormat();
+const { shortTime, usd } = useFormat();
 
 const props = defineProps<{ session: SessionView; subSessions?: SessionView[]; now: number }>();
 const emit = defineEmits<{ close: []; select: [id: string]; toggle: [id: string]; copy: [id: string] }>();

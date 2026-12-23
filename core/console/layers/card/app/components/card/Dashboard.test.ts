@@ -207,7 +207,7 @@ test("the timeline's tab draws the journal told as time once it is read, and say
   assert.match(find("[data-test=card-panel]")!.textContent!, /Chronologie[\s\S]*La chronologie se lit/);
   assert.equal(find("[data-test=card-timeline]"), null);
   await set({ timeline });
-  assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /En cours depuis 1 h 00\./);
+  assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /En cours depuis 1 h\./);
   assert.equal(find("[data-test=journal]"), null);
 });
 

@@ -10,13 +10,14 @@ type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "
 type Range = { line: number; end_line: number };
 type Words = ReturnType<Document["createRange"]>;   // not a DOM range: `Range` is a span of lines here
 const { t } = useI18n();
+const tongue = useTongue();
 
 const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments" | "proposals">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; review?: CardReview; who?: Voice; diff?: boolean; formatted?: boolean; revision?: CardRevision | null; version?: number }>();
 const emit = defineEmits<{ comment: [c: SourceComment]; discard: [index: number]; formatted: [] }>();
 const margin = computed(() => cardLineCommentable(props.form));
 const marks = computed(() => margin.value && !props.diff && cardArtifactIsMarkdown(props.deposit));
 const units = computed(() => cardTextUnits(props.lines, !!props.formatted));
-const director = computed<Voice>(() => props.who ?? directorVoice(null));
+const director = computed<Voice>(() => props.who ?? directorVoice(null, tongue.value));
 const start = ref<CardUnit | null>(null);
 const range = ref<Range | null>(null);
 const composing = ref(false);

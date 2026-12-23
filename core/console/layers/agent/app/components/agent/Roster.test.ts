@@ -31,11 +31,11 @@ test("a table: the agent, a column per place, the cost last; a row per agent und
   const { find, findAll } = await mount(Roster, { roster: WORLD });
   assert.deepEqual([...find("[data-test=agents] thead")!.querySelectorAll("th")].map((h) => text(h).trim()), ["Agent", "Medicis", "Un", "Coût cumulé"]);
   const [dev, none] = findAll("[data-test=agents-department]");
-  assert.match(text(dev!), /Dev[\s\S]*2 agents[\s\S]*\$3\.00/);
+  assert.match(text(dev!), /Dev[\s\S]*2 agents[\s\S]*3,00 \$US/);
   assert.match(text(none!), /Sans département/);
   const [ravel, satie, cage] = findAll("[data-test=agent-row]");
-  assert.match(text(ravel!), /Ravel[\s\S]*Développeur[\s\S]*Steward[\s\S]*Build[\s\S]*\$2\.00/);
-  assert.match(text(satie!), /Satie[\s\S]*opus · high[\s\S]*\$1\.00/);
+  assert.match(text(ravel!), /Ravel[\s\S]*Développeur[\s\S]*Steward[\s\S]*Build[\s\S]*2,00 \$US/);
+  assert.match(text(satie!), /Satie[\s\S]*opus · high[\s\S]*1,00 \$US/);
   assert.match(text(cage!), /Équipe/);
   assert.equal(findAll("[data-test=agent-row]").length, 3);
 });
@@ -69,7 +69,7 @@ test("an agent file that does not read is warned of at the top, with its file an
 test("the entries of the registry with no file nor post are folded: their number and cost, then each with its link", async () => {
   const { find } = await mount(Roster, { roster: WORLD });
   const fold = find("[data-test=agents-registry]")!;
-  assert.match(text(fold), /1 entrée du registre[\s\S]*\$4\.00/);
+  assert.match(text(fold), /1 entrée du registre[\s\S]*4,00 \$US/);
   assert.equal(fold.querySelector("a"), null);
   (fold.querySelector("button") as HTMLButtonElement).click();
   await new Promise((r) => setTimeout(r, 5));

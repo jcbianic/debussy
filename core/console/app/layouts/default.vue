@@ -175,7 +175,7 @@ await settledReads();
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
-                 :palette-keys="paletteKeys" :director="directorVoice(who)" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
+                 :palette-keys="paletteKeys" :director="directorVoice(who, tongue)" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools><ClientOnly>
           <template #fallback><div class="topbar__late" /></template>
           <div class="topbar__late">

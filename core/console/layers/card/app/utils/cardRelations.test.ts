@@ -85,7 +85,7 @@ test("a label tells the name, the role and persona, then the span of its runs, i
   const r = card(1);
   const d = r.parties[2]!;
   Object.assign(d, { persona: "Farrenc", runs: [{ session: "s", n: 1, status: "done", started_at: T(3), ended_at: T(9) }] });
-  assert.deepEqual(cardRelationsLabel(r, "assignment:1", d.key, "UTC", FR_TONGUE), ["d1", "Farrenc", "10:03–10:09 · ↓1 ↑0 · $1.00"]);
+  assert.deepEqual(cardRelationsLabel(r, "assignment:1", d.key, "UTC", FR_TONGUE), ["d1", "Farrenc", "10:03–10:09 · ↓1 ↑0 · 1,00\u00a0$US"]);
   assert.deepEqual([{ state: "running" }, { state: "idle" }, { state: "done" }].map((s) => cardPartyMark({ ...d, states: [s] } as never, FR_TONGUE)), ["● actif", "en pause", ""]);
 });
 
@@ -733,12 +733,12 @@ test("a steward whose exchange is not off the handler is drawn on the right, one
 
 test("a steward is labelled by its name, its role, and its card work, the cost saying what is counted apart on the board", () => {
   const r = stewarded();
-  assert.deepEqual(cardRelationsLabel(r, "assignment:1", "assignment:9", "UTC", FR_TONGUE), ["lander", "Schubert", "10:02–10:25 · ↓1 ↑1 · $0.41 + sur le board"]);
+  assert.deepEqual(cardRelationsLabel(r, "assignment:1", "assignment:9", "UTC", FR_TONGUE), ["lander", "Schubert", "10:02–10:25 · ↓1 ↑1 · 0,41\u00a0$US + sur le board"]);
   const shared = stewarded({ board_runs: 2, cost_usd: 0 });
   assert.equal(cardRelationsLabel(shared, "assignment:1", "assignment:9", "UTC", FR_TONGUE)[2]?.endsWith("· sur le board"), true);
   const alone = stewarded({ board_runs: 0 });
-  assert.equal(cardRelationsLabel(alone, "assignment:1", "assignment:9", "UTC", FR_TONGUE)[2]?.endsWith("· $0.41"), true);
-  assert.equal(cardPartyCost(party("assignment:2", { board_runs: 3 }) as never, FR_TONGUE), "$1.00", "a mission never says it");
+  assert.equal(cardRelationsLabel(alone, "assignment:1", "assignment:9", "UTC", FR_TONGUE)[2]?.endsWith("· 0,41\u00a0$US"), true);
+  assert.equal(cardPartyCost(party("assignment:2", { board_runs: 3 }) as never, FR_TONGUE), "1,00\u00a0$US", "a mission never says it");
 });
 
 test("the exchange with a steward is a message either way, with the steward's post in the panel, never an order nor a report", () => {

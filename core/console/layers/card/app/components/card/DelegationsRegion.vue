@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { usd } = useFormat();
 // One block per delegation the brick shows (`Cards.delegations`). Read-only: nothing is written to a delegate from here. The one live status announces the transitions by name, never the time.
 const props = defineProps<{ card: string }>();
 const { t } = useI18n();

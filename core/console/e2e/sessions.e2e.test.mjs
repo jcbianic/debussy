@@ -929,7 +929,7 @@ test("creating a session lands on its page and the answer comes", EACH, async ()
   await said("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
   assert.match(await page.locator("nav.crumbs").innerText(), /Observabilité[\s\S]*Sessions[\s\S]*Demo/);
   assert.equal(await page.title(), "demo · Démo");
-  assert.match(await page.locator("[data-test=status]").innerText(), /done/);
+  assert.match(await page.locator("[data-test=status]").innerText(), /terminée/);
   assert.match(await page.locator("[data-test=meta] [data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);
   const head = await page.locator("[data-test=meta]").innerText();
   assert.match(head, /owner director/);
@@ -1031,12 +1031,12 @@ test("the index shows the session's characteristics: thread, folder, model, cost
   const r = row("demo");
   await r.waitFor();
   const text = await r.innerText();
-  assert.match(text, /done/);
+  assert.match(text, /terminée/);
   assert.match(text, /fil-1/);
   assert.match(text, /sonnet/);
-  assert.match(text, /\$0\.03/);
+  assert.match(text, /0,03\s\$US/);
   assert.match(await r.locator("[data-test=duration]").innerText(), /\d+ s/);
-  assert.match(await page.locator("[data-test=state]").innerText(), /done\s+1/);
+  assert.match(await page.locator("[data-test=state]").innerText(), /terminée\s+1/);
   await choose(r);
   const peek = page.locator("[data-test=peek]");
   assert.match(await peek.locator("[data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);
@@ -1090,10 +1090,10 @@ test("a sub-session is under its owner, which unfolds; flat, it says whose it is
 });
 
 test("the rail filters the table by a status, and the headers sort it", EACH, async () => {
-  await page.locator("[data-test=state] button", { hasText: "done" }).click();
+  await page.locator("[data-test=state] button", { hasText: "terminée" }).click();
   await page.waitForURL(/status=done/);
   await page.waitForFunction(() => document.querySelectorAll("[data-test=session-row]").length === 2);
-  await page.locator("[data-test=state] button", { hasText: "done" }).click();
+  await page.locator("[data-test=state] button", { hasText: "terminée" }).click();
   await page.waitForFunction(() => !location.search.includes("status="));
   await page.getByRole("button", { name: "Nom", exact: true }).click();
   await page.waitForURL(/sort=name&asc=1/);
@@ -1704,11 +1704,11 @@ test("a card is created in its board and seen there: what is asked, its state as
   assert.equal(await brief.locator("li strong").count(), 10);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-2-unfolded.png") });
   await brief.locator("[data-test=clamp-toggle]").click();
-  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");
+  assert.equal(await page.locator("[data-test=card-state]").first().evaluate((e) => e.title || e.textContent.trim()), "draft");
   const metaBox = page.locator(".page-head [data-test=card-meta]");
   assert.match(await metaBox.innerText(), /^n° 1$/);   // at 1200 px the header's container is under 900 px: the meta gives up its type and its Director, which the rail repeats
   const meta = await metaBox.evaluate((el) => el.textContent.trim());   // all three are in the page all the same
-  assert.match(meta, /^n° 1\s*Carte\s*Directeur jc$/);
+  assert.match(meta, /^n° 1\s*Carte\s*Directeur : jc$/);
   assert.doesNotMatch(meta, /board|créée par/);
   await goTab("journal");
   await page.locator("[data-test=journal] li").first().waitFor();
@@ -1781,7 +1781,7 @@ test("the rail offers no move: the state is changed by the CLI, as a handler doe
   assert.equal(await page.locator("[data-test=card-move]").count(), 0);
   assert.equal(debussy("card", "state", "--id", "1", "--to", "on-hold").status, 0);
   await page.reload();
-  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "on-hold");
+  await page.waitForFunction(() => ((e) => e?.title || e?.textContent.trim())(document.querySelector("[data-test=card-state]")) === "on-hold");
   await goTab("journal");
   await page.waitForFunction(() => document.querySelectorAll("[data-test=journal] li").length === 3);
   await page.locator("[data-test=journal] li", { hasText: /jc a passé la carte à En attente/ }).waitFor();
@@ -3085,7 +3085,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.equal(kept.note, "Bien reçu.");
   assert.equal(debussy("card", "state", "--id", String(id), "--to", "delivered").status, 0);
   await page.reload();
-  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
+  await page.waitForFunction(() => ((e) => e?.title || e?.textContent.trim())(document.querySelector("[data-test=card-state]")) === "delivered");
   await goTab("timeline");
   await page.locator("[data-test=card-timeline-summary]").waitFor();
   assert.deepEqual(await page.locator("[data-test=card-phase] .timeline__head b").allInnerTexts(), ["En revue", "Livrée"]);
@@ -4798,7 +4798,7 @@ test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, 
   assert.equal(held.outcome, "held");
   assert.match(held.why, /budget atteint/);
   await page.locator("[data-test=capacity-budget-held]").waitFor({ timeout: 20000 });
-  assert.match(await page.locator("[data-test=capacity-budget]").innerText(), /budget \$\d+\.\d\d \/ \$0\.01 \(7 j\)/);
+  assert.match(await page.locator("[data-test=capacity-budget]").innerText(), /budget \d+,\d\d\s\$US \/ 0,01\s\$US \(7 j\)/);
   await page.goto(`${BASE}/instance`);
   await page.locator("[data-test=attention-budget]", { hasText: "Budget atteint : rien de nouveau ne démarre" }).waitFor({ timeout: 20000 });
   await page.goto(`${BASE}/observability/sessions`);
@@ -5907,7 +5907,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   assert.match(await page.locator("[data-test=card-line-shots] .card-tab__ask").getAttribute("title"), /^demandé · obligatoire · manquant$/);
   assert.equal(debussy("card", "state", "--id", id, "--to", "build").status, 0);   // as its handler would
   await page.reload();
-  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "build");
+  await page.waitForFunction(() => ((e) => e?.title || e?.textContent.trim())(document.querySelector("[data-test=card-state]")) === "build");
   const held = debussy("card", "state", "--id", id, "--to", "validation");
   assert.equal(held.status, 3);
   assert.match(held.stdout + held.stderr, /les artefacts demandés : « Les captures »/);
@@ -5918,7 +5918,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   assert.equal(debussy("card", "artifact", "--id", id, "--type", "shots", "--file", captures).status, 0);
   assert.equal(debussy("card", "state", "--id", id, "--to", "validation").status, 0);
   await page.reload();
-  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "validation");
+  await page.waitForFunction(() => ((e) => e?.title || e?.textContent.trim())(document.querySelector("[data-test=card-state]")) === "validation");
   assert.equal(await page.locator("[data-test=card-line-shots] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · déposé");
   await shot("5-opened");
 });
@@ -6543,7 +6543,7 @@ test("453:C9 the handler of a card delegates: its conversation shows the delegat
     await view.locator("[data-test=card-delegation][data-state=done]").waitFor({ timeout: 30_000 });
     const done = await block.first().innerText();
     assert.match(done, /a rendu/);
-    assert.match(done, /\$0\.03/, "its cost");
+    assert.match(done, /0,03\s\$US/, "its cost");
     assert.equal(await block.first().locator("[data-test=card-delegation-doing]").count(), 0, "no step line once it gave back");
     await headClear();
     await shot("3-a-rendu");

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BoardConversation } from "../../utils/boardTeam";
+const { usd } = useFormat();
 
 // `selected` and `pick` are keys: an archived name is used again, so a name does not tell two rows apart.
 // `compact`: the lot's page (card 635), a row on one line with its state as an icon and no technical name; `locked`: read only, neither a new one nor closing.

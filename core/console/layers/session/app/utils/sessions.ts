@@ -40,10 +40,12 @@ export type Told = Schemas["Told"];
 export interface NewSession { name: string; text: string; cwd: string; model: string; effort: Schemas["Effort"]; role: string; thread: string; files: File[] }
 export type NewSessionRequest = Schemas["Tell"];
 
-export const STATUS_LABELS: Record<SessionStatus, MessageKey> = {
+const STATUS_LABELS: Record<SessionStatus, MessageKey> = {
   running: tk("session.status.running"), starting: tk("session.status.starting"), held: tk("session.status.held"), failed: tk("session.status.failed"),
   lost: tk("session.status.lost"), stopped: tk("session.status.stopped"), done: tk("session.status.done"),
 };
+/** A session's or a run's status in the reader's language: the ledger's word is never shown. */
+export const sessionStatusLabel = (status: SessionStatus, { label }: Pick<Tongue, "label">): string => (STATUS_LABELS[status] ? label(STATUS_LABELS[status]) : status);
 
 export const ONGOING: readonly SessionStatus[] = ["held", "starting", "running"];
 export const ENDED: readonly SessionStatus[] = ["done", "failed", "stopped", "lost"];

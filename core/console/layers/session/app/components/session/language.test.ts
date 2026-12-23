@@ -47,7 +47,7 @@ test("the capacity, its budget and the filters are drawn in English", async () =
   });
 });
 
-test("a status keeps the ledger's word, drawn through its key", async () => {
-  assert.equal((await mount(Status, { status: "running" })).find("[data-test=status]")!.textContent, "running");
+test("a status is said in the reader's language, never in the ledger's word", async () => {
+  assert.equal((await mount(Status, { status: "running" })).find("[data-test=status]")!.textContent, "en cours");
   await inLanguage("en", async () => assert.equal((await mount(Status, { status: "held", pending: 2 })).find(".sess-pending")!.getAttribute("title"), "2 messages waiting"));
 });

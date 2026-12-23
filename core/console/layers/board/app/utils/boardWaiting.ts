@@ -34,13 +34,21 @@ const BOARD_WAIT_REASONS = {
 } satisfies Record<BoardWaiting["reason"], { label: MessageKey; icon?: string; yours?: true }>;
 
 export type BoardWaitingGroup = { reason: BoardWaiting["reason"]; label: string; icon?: string; cards: BoardWaiting[] };
-export type BoardWaitingFold = { read: "loading" | "failed" | "ok"; paused: boolean; yours: BoardWaitingGroup[]; held: BoardWaitingGroup[]; count: number; heldCount: number };
+/** The cards that wait for another Director, by Director. */
+export type BoardWaitingOthers = { director: string; label: string; cards: BoardWaiting[] };
+export type BoardWaitingFold = { read: "loading" | "failed" | "ok"; paused: boolean; yours: BoardWaitingGroup[]; others: BoardWaitingOthers[]; held: BoardWaitingGroup[]; count: number; heldCount: number };
 
-/** What waits on a board as its fold draws it: the cards that wait for the Director by gesture (`yours`), then those the machine holds by reason (`held`), the
- * brick's order kept in each group and a group with none left out; `count` is what waits for him and nothing else. `read`: still read, failed to be (the last list
+/** What waits on a board as its fold draws it: the cards that wait for its reader by gesture (`yours`), those that wait for another Director by their name (`others`), then those the machine holds by reason (`held`), the
+ * brick's order kept in each group and a group with none left out; `count` is what waits for the reader and nothing else, the number of the board's « À vous ». `read`: still read, failed to be (the last list
  * stays, it never says nothing waits), or read; `paused` is the brick's word that the board is paused. */
-export function boardWaitingFold(read: Schemas["WaitingCards"] | null | undefined, failed: boolean, { label }: Tongue): BoardWaitingFold {
-  const cards = read?.cards ?? [];
+export function boardWaitingFold(read: Schemas["WaitingCards"] | null | undefined, failed: boolean, { t, label }: Tongue): BoardWaitingFold {
+  const waits = (c: BoardWaiting) => "yours" in BOARD_WAIT_REASONS[c.reason];
+  const theirs = (read?.cards ?? []).filter((c) => waits(c) && !c.for_reader);
+  const cards = (read?.cards ?? []).filter((c) => !theirs.includes(c));
+  const others = [...new Set(theirs.map((c) => c.director))].map((director) => {
+    const own = theirs.filter((c) => c.director === director);
+    return { director, label: t("board.awaiting.others", { name: own[0]!.director_name, n: own.length }), cards: own };
+  });
   const groups = (yours: boolean) =>
     (Object.entries(BOARD_WAIT_REASONS) as [BoardWaiting["reason"], (typeof BOARD_WAIT_REASONS)[BoardWaiting["reason"]]][])
       .filter(([, r]) => ("yours" in r) === yours)
@@ -48,5 +56,5 @@ export function boardWaitingFold(read: Schemas["WaitingCards"] | null | undefine
       .filter((g) => g.cards.length);
   const [yours, held] = [groups(true), groups(false)];
   const total = (gs: BoardWaitingGroup[]) => gs.reduce((n, g) => n + g.cards.length, 0);
-  return { read: failed ? "failed" : read ? "ok" : "loading", paused: !!read?.paused, yours, held, count: total(yours), heldCount: total(held) };
+  return { read: failed ? "failed" : read ? "ok" : "loading", paused: !!read?.paused, yours, others, held, count: total(yours), heldCount: total(held) };
 }

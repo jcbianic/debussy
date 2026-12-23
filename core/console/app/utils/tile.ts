@@ -1,6 +1,6 @@
 import type { InjectionKey, Ref } from "vue";
 import type { Schemas } from "~/utils/gateway.gen";
-import { ago, hour, localZone, spanUnit, usd, type Tongue } from "./format.ts";
+import { ago, elapsed, hour, localZone, usd, type Tongue } from "./format.ts";
 import { tk, type MessageKey } from "./i18n.ts";
 
 export const QUOTA_RESET: InjectionKey<Readonly<Ref<string>>> = Symbol("quota-reset");
@@ -87,35 +87,37 @@ export const tileBand = (a: PlacedActivity, fallback = "", tongue: Tongue, quota
   return turn ? t("shell.tile.band", { label, turn }) : label;
 };
 
-export function tileSpan(start: string, end: string | null, now: number, { t }: Tongue): string {
-  const from = Date.parse(start);
-  const to = end === null ? now : Date.parse(end);
-  if (Number.isNaN(from) || Number.isNaN(to)) return "—";
-  const s = Math.max(0, Math.round((to - from) / 1000));
-  const unit = spanUnit(s);
-  const n = Math.floor(s / unit);
-  if (unit === 1) return t("shell.time.seconds", { n });
-  if (unit === 60) return t("shell.time.minutes", { n });
-  return unit === 3600 ? t("shell.time.hours", { n }) : t("shell.time.days", { n });
-}
-
+/** The last instant before `now` at which what `elapsed` says of `start` changed: a tick that changes no word asks for no new text. */
 export function spanAt(start: string, now: number): number {
   const from = Date.parse(start);
   if (Number.isNaN(from)) return 0;
-  const s = Math.max(0, Math.round((now - from) / 1000));
-  const unit = spanUnit(s);
-  return unit === 1 ? now : from + (Math.floor(s / unit) * unit - 0.5) * 1000;
+  const s = Math.floor((now - from) / 1000);
+  const unit = s < 86_400 ? 60 : 3600;
+  return s < 0 ? now : from + Math.floor(s / unit) * unit * 1000;
 }
 
-export const tileSince = (a: PlacedActivity, now: number, tongue: Tongue) => {
+/** Whether it waits for a Director who is not its reader (ADR 0102 D4): shown without a hand raised, nor late, and with nothing to decide. */
+export const tileTheirs = (p: { activity: Pick<PlacedActivity, "word">; for_reader: boolean }): boolean => !p.for_reader && (p.activity.word === "asks" || p.activity.word === "awaits");
+
+/** Since when a card is where it is, and what that counts: how long it has waited for its reader, or how long it has been what its band says. */
+export const tileSince = (p: Pick<PlacedCard, "activity" | "for_reader">, now: number, tongue: Tongue) => {
   const { t } = tongue;
-  return a.word === "done" ? ago(a.since, now, tongue) : t("shell.tile.since", { span: tileSpan(a.since, null, now, tongue) });
+  const a = p.activity;
+  if (a.word === "done") return ago(a.since, now, tongue);
+  const span = elapsed(a.since, null, now, tongue);
+  return p.for_reader && (a.word === "asks" || a.word === "awaits") ? t("shell.tile.sinceYou", { span }) : t("shell.tile.since", { span });
 };
 
-export const tileTime = (p: PlacedCard, now: number, tongue: Tongue) => tileSpan(p.card.created_at, p.activity.word === "done" ? p.activity.since : null, now, tongue);
+/** How old a card is, or how long it took once it is done. */
+export const tileTime = (p: PlacedCard, now: number, tongue: Tongue) => {
+  const { t } = tongue;
+  return p.activity.word === "done"
+    ? t("shell.tile.took", { span: elapsed(p.card.created_at, p.activity.since, now, tongue) })
+    : t("shell.tile.age", { span: elapsed(p.card.created_at, null, now, tongue) });
+};
 
 /** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
-export const tileCost = (a: PlacedActivity) => (a.handler || a.cost_usd ? usd(a.cost_usd) : "—");
+export const tileCost = (a: PlacedActivity, tongue: Tongue) => (a.handler || a.cost_usd ? usd(a.cost_usd, tongue) : "—");
 
 export const tileMiss = (a: Pick<PlacedActivity, "missed">, { t }: Tongue): Record<"cost" | "lead" | "stay", string> => ({
   cost: a.missed.includes("cost") ? t("shell.tile.miss.cost") : "",
@@ -125,14 +127,37 @@ export const tileMiss = (a: Pick<PlacedActivity, "missed">, { t }: Tongue): Reco
 
 export const tileOut = (p: Pick<PlacedCard, "out">, { t }: Tongue): string => (p.out > 0 ? t("shell.tile.out", { n: p.out }) : "");
 
-export function tileWait(a: PlacedActivity, { t }: Tongue): string {
-  const on = a.waits_on;
-  if (a.waits_for === "stage") return t("shell.tile.wait.stage");   // not `waits_on`: it is the state's id
+type WaitedOn = PlacedActivity["waits_on"][number];
+/** A delegation's report, as a link reads it: who writes it, in which session, and the mission it was given. */
+export type TileReport = { name: string; session: string; mission: string };
+
+/** The delegations whose reports a card waits for; none when it waits for something else. */
+export const tileReports = (a: Pick<PlacedActivity, "waits_for" | "waits_on">): TileReport[] =>
+  (a.waits_for === "delegation" ? a.waits_on.map((w) => ({ name: w.agent_name || w.agent, session: w.session, mission: w.label })) : []);
+
+const HANDLER_DOES = { answers: tk("shell.tile.wait.redeposit.answers"), feedback: tk("shell.tile.wait.redeposit.feedback"), verdict: tk("shell.tile.wait.redeposit.verdict") } as const;
+
+/** One thing waited for, in the reader's words: the domain says what (`verb`) and of what (`label`, in the board's own language), never a sentence. */
+function waitedOn(w: WaitedOn, { t, label }: Tongue): string {
+  if (w.verb === "deposit") return t("shell.tile.wait.deposit", { label: w.label });
+  if (w.verb === "redeposit") return label(HANDLER_DOES[w.why || "verdict"], { label: w.label, verdict: w.verdict });
+  if (w.verb === "move") return t("shell.tile.wait.move", { label: w.label, verdict: w.verdict });
+  if (w.verb === "place") return t("shell.tile.wait.place", { name: w.label });
+  if (w.verb === "below") return t("shell.tile.wait.below", { name: w.label });
+  if (w.verb === "run") return t("shell.tile.wait.run", { name: w.label });
+  return w.label.charAt(0).toUpperCase() + w.label.slice(1);
+}
+
+/** What a card waits for outside its Director: its handler's next act, a delegation's report, a place in line, its stage steward. */
+export function tileWait(a: Pick<PlacedActivity, "waits_for" | "waits_on">, tongue: Tongue): string {
+  const { t } = tongue;
+  if (a.waits_for === "stage") return t("shell.tile.wait.stage");   // not `waits_on`: it is the state's label
+  const reports = tileReports(a);
+  if (reports.length) return t("shell.tile.wait.delegation", { who: reports.map((r) => r.name).join(", "), n: reports.length });
+  const on = a.waits_on.map((w) => waitedOn(w, tongue)).join(", ");
   if (!on) return "";
   if (a.waits_for === "handler") return t("shell.tile.wait.handler", { on });
-  if (a.waits_for === "delegation") return t("shell.tile.wait.delegation", { on });
-  if (a.waits_for === "queue") return on.charAt(0).toUpperCase() + on.slice(1);
-  return "";
+  return a.waits_for === "queue" ? on : "";
 }
 
 /** What a tile says of the cards its card follows (`follows`, not empty, in the brick's order): the first, how many more, and their texts. */
@@ -154,7 +179,7 @@ export function tileFollow(follows: readonly FollowedCard[], { t }: Tongue) {
   };
 }
 
-export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string };
+export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string; reports?: TileReport[] };
 export function tileMessage(p: PlacedCard, clock: () => number, tongue: Tongue, quota: { reset: string; zone: string; turn: number } = { reset: "", zone: localZone(), turn: 0 }): TileMessage | null {
   const { t } = tongue;
   const a = p.activity;
@@ -173,7 +198,7 @@ export function tileMessage(p: PlacedCard, clock: () => number, tongue: Tongue, 
   if (a.word === "unstarted") return say("quiet", t("shell.tile.say.unstarted"));
   if (a.word === "handed") return say("kept", t("shell.tile.say.handed"));
   const wait = tileWait(a, tongue);
-  if (wait) return say("quiet", wait);
+  if (wait) return { ...say("quiet", wait), ...(tileReports(a).length && { reports: tileReports(a) }) };
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, t("shell.tile.progress", { ago: ago(a.progress_at, clock(), tongue) }));
   const awaited = tileAwaitedText(p, tongue);
   return awaited ? say("quiet", awaited) : null;

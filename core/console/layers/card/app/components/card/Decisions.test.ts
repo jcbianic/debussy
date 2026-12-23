@@ -425,3 +425,11 @@ test("560:C3 an option that asks for a note goes with an empty note once comment
   (find("[data-test=card-option-validation-fix]") as HTMLElement).click();
   assert.deepEqual(emitted.decide, [[{ decision: "validation", option: "fix", note: "" }]]);
 });
+
+test("a decision that waits for another Director stays possible, every option a secondary button", async () => {
+  const looks = async (more: object) => [...(await mount(Decisions, { ...BASE, ...more })).find("[data-test=card-decision-bar]")!.querySelectorAll("[data-test^=card-option-validation-]")].map((b) => b.getAttribute("variant") ?? b.className);
+  const [own, theirs] = [await looks({}), await looks({ other: true })];
+  assert.equal(theirs.length, own.length);
+  assert.notDeepEqual(theirs, own);
+  assert.ok(!theirs.some((x) => /solid/.test(x)), theirs.join());
+});

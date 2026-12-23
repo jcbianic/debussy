@@ -998,7 +998,9 @@
       "none": "Nothing waits for you.",
       "held": "Held by the machine · {n}",
       "asks": "Answer",
-      "awaits": "Decide"
+      "awaits": "Decide",
+      "yours": "For you ({n})",
+      "others": "For {name} ({n})"
     },
     "library": {
       "kind": "Boards",

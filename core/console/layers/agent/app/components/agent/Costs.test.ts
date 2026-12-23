@@ -17,7 +17,7 @@ const costs = (count: number) => ({
 
 test("it shows three figures and one chart of the sessions, in place of the tiles, the histogram and the day bars", async () => {
   const { find, findAll } = await mount(Costs, { costs: costs(4) });
-  assert.deepEqual(findAll("[data-test=agent-cost-figures] > *").map((f) => [f.querySelector("b")!.textContent, f.querySelector("small")!.textContent]), [["$10.00", "4 sessions"], ["$1.50", "médiane par session"], ["40 %", "en délégations"]]);
+  assert.deepEqual(findAll("[data-test=agent-cost-figures] > *").map((f) => [f.querySelector("b")!.textContent, f.querySelector("small")!.textContent]), [["10,00\u00a0$US", "4 sessions"], ["1,50\u00a0$US", "médiane par session"], ["40 %", "en délégations"]]);
   assert.ok(find("[data-test=agent-cost-chart] .line-chart"));
   assert.equal(findAll(".line-chart__point").length, 4);
   assert.ok(!find("[data-test=agent-cost-histogram]"));
@@ -29,7 +29,7 @@ test("the chart is doubled by a table a screen reader reads, a row per session",
   const { find, findAll } = await mount(Costs, { costs: costs(3) });
   assert.ok(find("[data-test=agent-cost-table].sr-only"));
   assert.equal(findAll("[data-test=agent-cost-table] tbody tr").length, 3);
-  assert.match(find("[data-test=agent-cost-table] tbody tr:nth-child(2)")!.textContent!, /2 nov\., \d\d:\d\d\s*\$2\.00/);
+  assert.match(find("[data-test=agent-cost-table] tbody tr:nth-child(2)")!.textContent!, /2 nov\., \d\d:\d\d\s*2,00\u00a0\$US/);
 });
 
 test("the delegations and the runs to solve are in a fold, closed", async () => {
@@ -56,7 +56,7 @@ test("a window with no session says so and draws no chart", async () => {
 test("with enough sessions the band is drawn behind the points and the note gives the bounds under the figures", async () => {
   const { find, findAll } = await mount(Costs, { costs: costs(9) });
   assert.ok(find(".line-chart__band"));
-  assert.match(find("[data-test=agent-cost-usual]")!.textContent!, /plage habituelle \$0\.20 – \$2\.60 · 9 sessions, 12 derniers jours/);
+  assert.match(find("[data-test=agent-cost-usual]")!.textContent!, /plage habituelle 0,20\u00a0\$US – 2,60\u00a0\$US · 9 sessions, 12 derniers jours/);
   assert.equal(findAll(".line-chart__point").length, 9);
 });
 

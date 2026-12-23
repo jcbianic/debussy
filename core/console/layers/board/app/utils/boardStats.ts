@@ -8,10 +8,10 @@ export type BoardStats = Schemas["BoardStats"];
 export function boardStatsFacts(s: BoardStats, tongue: Tongue) {
   const { t } = tongue;
   return [
-    { label: t("board.stats.cost24h"), value: usd(s.cost_24h_usd) },
-    { label: t("board.stats.cost7d"), value: usd(s.cost_7d_usd) },
-    { label: t("board.stats.costTotal"), value: usd(s.cost_usd) },
-    { label: t("board.stats.perCard"), value: s.budget_per_card_usd === null ? "—" : usd(s.budget_per_card_usd) },
+    { label: t("board.stats.cost24h"), value: usd(s.cost_24h_usd, tongue) },
+    { label: t("board.stats.cost7d"), value: usd(s.cost_7d_usd, tongue) },
+    { label: t("board.stats.costTotal"), value: usd(s.cost_usd, tongue) },
+    { label: t("board.stats.perCard"), value: s.budget_per_card_usd === null ? "—" : usd(s.budget_per_card_usd, tongue) },
     { label: t("board.stats.median"), value: lasting(s.delivery_median_s ?? 0, tongue) },
     { label: t("board.stats.failureRate"), value: s.failure_rate === null ? "—" : t("board.percent", { n: Math.round(s.failure_rate * 100) }) },
     { label: t("board.stats.delivered"), value: s.delivered },
@@ -27,7 +27,7 @@ export function boardTypeCells(types: readonly BoardStats["by_type"][number][], 
   const { t } = tongue;
   const cell = (r: BoardStats["by_type"][number], measure: "cost" | "lead") => {
     const f = r[measure];
-    const say = (n: number) => (measure === "cost" ? usd(n) : lasting(n, tongue));
+    const say = (n: number) => (measure === "cost" ? usd(n, tongue) : lasting(n, tongue));
     const named = measure === "cost" ? t("board.stats.typeCost") : t("board.stats.typeLead");
     // the brick says the kind of the range and whether the history is `short`; a bound it does not give is never worded as an amount
     const { low, high } = f;

@@ -127,12 +127,13 @@ export function quotaSeen(q: AccountQuota, now: number, tongue: Tongue): string 
   return t("account.seen.read", { ago: ago(r.seen_at, now, tongue), by, stale: q.fresh ? "" : t("account.seen.stale") });
 }
 
-export function quotaResets(w: Pick<AccountQuotaWindow, "resets_at">, now: number, zone: string, { t }: Tongue): string {
+export function quotaResets(w: Pick<AccountQuotaWindow, "resets_at">, now: number, zone: string, tongue: Tongue): string {
+  const { t } = tongue;
   const at = Date.parse(w.resets_at);
   if (Number.isNaN(at)) return "—";
   if (at <= now) return t("account.resets.done");
   const h = (at - now) / 3_600_000;
-  if (h >= 24) return t("account.resets.on", { when: shortTime(w.resets_at, zone) });
+  if (h >= 24) return t("account.resets.on", { when: shortTime(w.resets_at, zone, tongue, now) });
   return h < 1 ? t("account.resets.inMin", { n: Math.max(1, Math.round(h * 60)) }) : t("account.resets.inHour", { n: Math.round(h) });
 }
 

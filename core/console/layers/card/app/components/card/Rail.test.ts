@@ -10,12 +10,12 @@ const DASHBOARD_NAMES = [["answerDrafts", "answerFailure", "answering", "asking"
 
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
-  card: { tuning: null, pull: "", pull_url: "", id: 1, title: "T", brief: "", brief_files: [], learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", state: "todo", state_at: "", board, board_name: board, requester: "director", director: "", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
+  card: { tuning: null, pull: "", pull_url: "", id: 1, title: "T", brief: "", brief_files: [], learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", state: "todo", state_at: "", board, board_name: board, requester: "director", director_name: "", state_label: "", type_label: "", director: "", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   follows: [], followed_by: [], blocked_by: [], blocks: [], parent_by_director: false,
   board_name: "",
   board_icon: "",
-  activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
-  title_provisional: false, lot: null, lots: [], artifacts_first: [], tuned: null, seen: 0, gate: 0, walked: [], marks: [], journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], held: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, contract: null, targets: [], signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 },
+  activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: [], waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
+  title_provisional: false, for_reader: true, lot: null, lots: [], artifacts_first: [], tuned: null, seen: 0, gate: 0, walked: [], marks: [], journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], held: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: null, contract: null, targets: [], signal: { out: 0, of: 0, others: 0, outside: false, within: false, unranged: 0, n: 0, need: 8 },
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -217,8 +217,8 @@ test("a card in its range: the fold is folded, its head says none is out, and it
   assert.equal(head.textContent, "0");
   assert.equal(head.getAttribute("data-tone"), null);
   assert.match(head.getAttribute("title")!, /Aucun hors plage, sur 10 chiffres de la carte/);
-  assert.equal(fold.querySelector("[data-test=rail-cost-total]")!.textContent, "$10.00");
-  assert.equal(fold.querySelector("[data-test=time-total]")!.textContent, "1 h 00");
+  assert.equal(fold.querySelector("[data-test=rail-cost-total]")!.textContent, "10,00\u00a0$US");
+  assert.equal(fold.querySelector("[data-test=time-total]")!.textContent, "1 h");
   assert.match(fold.textContent!, /Toutes dans la plage/);
   assert.equal(findAll("[data-state=out]").length, 0);
 });
@@ -233,7 +233,7 @@ test("a card with 3 figures out: the fold opens by itself, its head carries the 
   assert.equal(shown.length, 3);
   assert.ok([...shown].every((m) => m.getAttribute("data-state") === "out"));
   assert.equal(findAll("[data-test=time-total]").length, 0, "the time has a figure out: no summary in its place");
-  assert.equal(fold.querySelector("[data-test=rail-cost-total]")!.textContent, "$10.00", "the cost has none out: its summary stays");
+  assert.equal(fold.querySelector("[data-test=rail-cost-total]")!.textContent, "10,00\u00a0$US", "the cost has none out: its summary stays");
 });
 
 test("the fold the Director closed by hand stays closed while the card stays out of range; a card that goes out opens it", async () => {
@@ -410,4 +410,12 @@ test("353:C11 the rail shows the card's tuning, read only, after its agents, onl
   assert.ok(find("[data-test=card-rail-tuning]"));
   await set({ detail: detail(null, "flux") });
   assert.equal(find("[data-test=card-rail-tuning]"), null);
+});
+
+test("a card that waits for another Director carries their name on « En cours », without the reader's call", async () => {
+  const base = detail(null, "flux");
+  const theirs = { ...base, for_reader: false, card: { ...base.card, director: "theo", director_name: "Théo Marchand" }, activity: { ...base.activity, word: "awaits" as const } };
+  const { find } = await mount(Rail, { detail: theirs, busy: false, failure: "" });
+  const flag = find("[data-test=card-rail-summary] [data-test=fold-flag]")!;
+  assert.deepEqual([flag.textContent, flag.getAttribute("data-kind")], ["attend Théo Marchand", "other"]);
 });
