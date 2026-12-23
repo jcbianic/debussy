@@ -104,7 +104,7 @@ try {
     home: { path: "/", ready: "[data-test=home-total]", link: `a[href="/"]`, via: "board" },
     board: { path: `/boards/${ids[0]}`, ready: "[data-test=board-new-card], [data-test=board-card]", link: `a[href="/boards/${ids[0]}"]` },
     card: { path: `/cards/${work.id}`, ready: "[data-test=card-panel]", link: `a.cardtile__title >> nth=0`, via: "board" },
-    sessions: { path: "/observability/sessions", ready: "[data-test=sessions], [data-test=show-archived]", link: `a[href="/observability/sessions"]` },
+    sessions: { path: "/observability/sessions", ready: "[data-test=sessions], [data-test=show-archived]" },   // no `link`: the menu has none, the router opens it
     plan: { path: "/plan", ready: "[data-test=plan-capture-open]", link: `a[href="/plan"]` },
   };
   const START = "home";   // the page navigations leave from, unless the page names its own (`via`: the Home itself leaves from a board; the card, from a board)
@@ -154,7 +154,8 @@ try {
       await settle(1500);
       api.length = 0;
       const t0 = Date.now();
-      await page.locator(p.link).first().evaluate((el) => el.click());   // untrusted: the console's own click, as `layout-shift` does
+      if (p.link) await page.locator(p.link).first().evaluate((el) => el.click());   // untrusted: the console's own click, as `layout-shift` does
+      else await page.evaluate((to) => window.useNuxtApp().$router.push(to), p.path);
       await page.locator(p.ready).first().waitFor({ timeout: 60_000 });
       const content = Date.now() - t0;
       await settle(1500);
