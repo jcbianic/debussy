@@ -31,7 +31,9 @@ class Took(Protocol):
     elapsed: float
     waited: float
     held: float
-    statements: int
+
+    @property
+    def statements(self) -> int: ...
 
 
 def case(ms: float) -> int:
