@@ -146,6 +146,8 @@ class Pass:
     def resumptions(self, cards: Iterable[CardEntry]) -> dict[int, str]:
         """When each of `cards` was last resumed, if ever: read from its journal, under the lock."""
         owners = {d.owner(c.id): c.id for c in cards}
+        if not owners:
+            return {}
         with self._lock:
             last = self._journals.last(list(owners), ("resumed",))
         return {owners[o]: e.at for o, e in last.items()}

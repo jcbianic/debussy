@@ -63,6 +63,24 @@ def test_a_queued_card_says_the_same_rank_on_its_page_and_on_its_board_searched(
     assert said(placed(agree.cards.reads.on_board("agree", query="Gamma"))[gamma].activity) == on_page
 
 
+def test_a_capacity_set_while_a_card_in_line_is_read_is_the_next_read_s(agree, monkeypatch):
+    """What limits a board is asked once a read: its line would else be counted on cards whose work was not read."""
+    agree.boards.set_capacity("agree", SetCapacity(value=1))
+    gamma = [new(agree, title) for title in ("Alpha", "Beta", "Gamma")][-1]
+    agree.boards.set_capacity("agree", SetCapacity(value=0))
+    reading = agree.cards._reading
+    clock = reading._clock
+
+    def meanwhile():
+        agree.boards.set_capacity("agree", SetCapacity(value=1))
+        return clock()
+
+    with monkeypatch.context() as at:
+        at.setattr(reading, "_clock", meanwhile)
+        assert agree.cards.get(str(gamma)).activity.word == "unstarted"
+    assert said(agree.cards.get(str(gamma)).activity) == ("queued", 2)
+
+
 def test_a_card_in_line_at_its_state_says_the_same_rank_on_its_page_and_on_its_board_by_agent(agree):
     agree.boards.set_capacity("agree", SetCapacity(value=1, state="landing"))
     a = new(agree, "A", "work")
@@ -282,6 +300,30 @@ def test_the_open_cards_are_listed_on_as_many_statements_for_ten_cards_as_for_on
 
     # each board's cycles read once, not each card's (before: 4756 statements at five times the bench)
     assert statements(1) == statements(10)
+
+
+def test_a_listing_of_many_boards_says_what_each_board_says_on_as_many_statements_as_of_two(world):
+    def statements(n: int) -> int:
+        w = type(world)()
+        boards = [f"b{i}" for i in range(n)]
+        for b in boards:
+            w.define(b, BOARD.replace("Accord", f"Accord {b}"))
+            w.boards.set_capacity(b, SetCapacity(value=1))  # a card waits its place: the rest of its board's line counts, and is read
+            w.boards.set_capacity(b, SetCapacity(value=1, state="landing"))
+        cards = [w.cards.create(NewCard(title=t, board=b, type="work")).id for t in ("Une", "Deux", "Trois") for b in boards]
+        for c in cards[n:]:
+            w.cards.set(str(c), Change.to_state("landing"))
+        with w.ledger.metered() as took:
+            page = w.cards.list(limit=n, activity=True)  # the last card of each board, the rest of its line on the next page
+        assert [c.id for c in page.cards] == cards[: -n - 1 : -1]
+        for c in page.cards:
+            assert said(page.activity[c.id]) == ("queued", 2)
+            assert page.activity[c.id] == placed(w.cards.reads.on_board(c.board))[c.id].activity
+        w.close()
+        return int(took.statements)
+
+    # one reading of activity for every board of the page (before: each board's own, 434 statements for the 13 boards of a page of 200)
+    assert statements(2) == statements(6)
 
 
 def test_a_listing_gives_a_drawn_split_s_mother_and_sub_cards_the_activity_of_their_page(world):

@@ -148,7 +148,6 @@ from debussy.card.views import (
     Born,
     Branch,
     Branched,
-    CardActivity,
     CardAgent,
     CardChange,
     CardCost,
@@ -2351,7 +2350,7 @@ class Cards:
             shown.outs = {c.id: outs[c.id] for c in found if outs.get(c.id)}
             shown.out = sum(1 for n in outs.values() if n)
             shown.has_out = shown.out > 0
-            shown.activity = self._activities(found)
+            shown.activity = self._reading.doing(found)
         return shown
 
     def search(self, text: str, limit: int = 8) -> FoundCards:
@@ -2378,23 +2377,6 @@ class Cards:
                 for c in found
             ]
         )
-
-    def _activities(self, found: Sequence[CardEntry]) -> dict[int, CardActivity]:
-        """What each of `found` is doing, by number: the one reading of activity (`Reading.activity`), board by board, of these cards
-        alone; their rank is counted on their board's line all the same, so each says what its board says (`on_board`). A board that
-        does not read, or goes while it is read, gives its cards no activity: the others' are listed all the same."""
-        by_board: dict[str, list[CardEntry]] = {}
-        for c in found:
-            if c.board and not c.archived_at:
-                by_board.setdefault(c.board, []).append(c)
-        doing: dict[int, CardActivity] = {}
-        with self._agents.naming():  # the agents' names on one `stat` of their files, whatever the number of boards
-            for board, cards in by_board.items():
-                try:
-                    doing |= self._reading.activity(board, self._cycle_for(board), cards).activity
-                except DomainError:
-                    continue
-        return doing
 
     def armable(self, board: str, group: str = "", fresh: bool = False) -> ArmableIssues:
         """The issues of one of the board's groups ("" its first), read on GitHub now with the lock released (`_issues`: a read
