@@ -70,3 +70,27 @@ test("415:C10 an entry counts the items waiting in its section, and says so to a
   assert.equal(findAll("a")[0]!.getAttribute("aria-label"), "Problème, 3 en attente");
   assert.equal(findAll("a")[2]!.getAttribute("aria-label"), null);
 });
+
+test("a heading a link brought to the top of the frame the text scrolls in, under its border, is the section read", async () => {
+  (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver;
+  document_();
+  const frame = document.querySelector<HTMLElement>(".card-artifact")!;
+  frame.style.overflowY = "auto";
+  frame.getBoundingClientRect = () => ({ top: 120, bottom: 700 }) as DOMRect;
+  Object.defineProperty(frame, "clientTop", { value: 1 });
+  const { find, findAll } = await mount(Outline, { entries: ENTRIES });
+  observers[0]!.notify([seen("md-a", false, -200), seen("md-a1", false, -100), seen("md-b", false, 121)]);
+  await nextTick();
+  assert.deepEqual(marked(find, findAll), ["Solution"]);
+});
+
+test("when the document scrolls, the line is the page's own", async () => {
+  (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver;
+  document.documentElement.style.scrollPaddingTop = "80px";
+  document_();
+  const { find, findAll } = await mount(Outline, { entries: ENTRIES });
+  observers[0]!.notify([seen("md-a", false, -200), seen("md-a1", false, 80), seen("md-b", false, 82)]);
+  await nextTick();
+  assert.deepEqual(marked(find, findAll), ["Détail"]);
+  document.documentElement.style.scrollPaddingTop = "";
+});

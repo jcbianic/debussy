@@ -128,7 +128,8 @@ before(async () => {
   page.on("console", (m) => m.type() === "error" && errors.push((m.location().url ? `${m.text()} (${m.location().url})` : m.text()) + (/Hydration/.test(m.text()) ? ` [during: ${running}]` : "")));
 }, { timeout: 600_000 });   // the first `debussy start` builds the console
 
-beforeEach((t) => { running = t.name; });   // a hydration mismatch says which test was running (the page's own timing is not touched)
+// A hydration mismatch says which test was running (the page's own timing is not touched). The motion is put back before each test: one that fails leaves what it asked of the page.
+beforeEach(async (t) => { running = t.name; await page.emulateMedia({ reducedMotion: null }); });
 
 // What the run leaves is put away when it ends and when it is killed (`onKilled`: `after` does not run then); once, whichever comes first.
 let tidying;
@@ -5412,7 +5413,6 @@ test("the page of a Markdown artifact has a Sommaire: an address with a section 
   assert.equal(directors, 0, "a click in the Sommaire asked the gateway for the session again");
   await page.goBack();
   await page.waitForURL(`**/cards/${id}?vue=notes`);
-  await page.emulateMedia({ reducedMotion: null });
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
