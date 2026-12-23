@@ -16,7 +16,7 @@ const chosen = computed(() => shortcuts.value?.chosen ?? {});
 const draft = ref(instanceShortcutDraft(chosen.value));
 watch(chosen, (now, was) => { draft.value = instanceShortcutKept(draft.value, was, now); });
 const changed = computed(() => instanceShortcutsChanged(draft.value, chosen.value));
-const sections = computed(() => catalogueSections(catalogue.value, tongue.value));
+const sections = computed<ReturnType<typeof catalogueSections>>((before) => keepSame(before, catalogueSections(catalogue.value, tongue.value)));   // read again as the page opens: the same commands draw nothing again
 const reset = () => { draft.value = instanceShortcutDraft(chosen.value); };
 const save = async () => { if (await s.save(instanceShortcutChoice(draft.value))) reset(); };
 useCommands(() => ({ "shortcuts.save": changed.value ? save : undefined }));
