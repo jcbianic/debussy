@@ -5,7 +5,7 @@ gateway serves them as JSON, the console reads them through the types generated 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -154,10 +154,12 @@ class Pulled(BaseModel, Born["CardView"]):
     brief: str = ""
 
 
-class CardView(View):
+class CardHead(View):
+    """A card as a list of many shows it: all it says of itself but its brief, whose size nothing bounds and which its own page alone
+    draws. The console reads a board's cards again at each move of the ledger: their briefs would weigh more than all the rest."""
+
     id: int
     title: str
-    brief: str = ""
     board: str = ""
     board_name: str = ""  # its board's name, what a person reads (empty on no board; its id when the board does not read)
     state: str = ""
@@ -174,7 +176,6 @@ class CardView(View):
     pull_url: str = ""
     routine: str = ""
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
-    brief_files: list[FileRef] = []
     learns: str = ""
     learns_name: str = ""
     asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key; empty: not a request
@@ -192,12 +193,11 @@ class CardView(View):
         boards: Mapping[str, str] | None = None,
         agents: Mapping[str, str] | None = None,
         asked: Mapping[str, str] | None = None,
-    ) -> CardView:
+    ) -> Self:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `boards`: the boards' names, by id; `agents`: the agents' names, by id; `asked`: the names of the places requests were asked from, by key."""
         return cls(
             id=c.id,
             title=c.title,
-            brief=c.brief,
             board=c.board,
             board_name=(boards or {}).get(c.board) or c.board,
             state=c.state,
@@ -214,7 +214,6 @@ class CardView(View):
             pull_url=pull_url(c.pull),
             routine=c.routine,
             parent=c.parent,
-            brief_files=brief_files(c),
             learns=c.learns,
             learns_name=(agents or {}).get(c.learns) or c.learns,
             asked_from=c.asked_from,
@@ -224,6 +223,25 @@ class CardView(View):
             lot=c.lot,
             tuning=Tuning.model_validate_json(c.tuning) if c.tuning else None,
         )
+
+
+class CardView(CardHead):
+    """A card, its brief with it."""
+
+    brief: str = ""
+    brief_files: list[FileRef] = []
+
+    @classmethod
+    def of(
+        cls,
+        c: CardEntry,
+        names: Mapping[str, str],
+        boards: Mapping[str, str] | None = None,
+        agents: Mapping[str, str] | None = None,
+        asked: Mapping[str, str] | None = None,
+    ) -> Self:
+        said = CardHead.of(c, names, boards, agents, asked)
+        return cls(**dict(said), brief=c.brief, brief_files=brief_files(c))
 
 
 class Requested(View):
@@ -1637,7 +1655,7 @@ class PlacedCard(View):
     opening the card). `follows`: the cards it follows that have not ended with success, the one its tile names first; empty once it has
     finished itself."""
 
-    card: CardView
+    card: CardHead
     title_provisional: bool = False
     activity: CardActivity
     awaited: list[DecisionView] = []
@@ -1656,7 +1674,7 @@ class AwaitingCard(View):
     """A card that waits for the Director: `word`, `asks` (an answer), `awaits` (a verdict) or `failed` (its handler's run was
     stopped for a tool it lacks: `why` says which; no other failure is listed), since when (its activity's), and whether it is late."""
 
-    card: CardView
+    card: CardHead
     word: str
     since: str
     late: bool = False
@@ -1668,7 +1686,7 @@ class AwaitingCard(View):
 class AnsweredCard(View):
     """An answer of the Director's that is being taken up, with its card (`AwaitingCards.answered`)."""
 
-    card: CardView
+    card: CardHead
     receipt: AnswerReceipt
 
 

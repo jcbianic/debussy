@@ -35,6 +35,7 @@ from debussy.card.views import (
     AnswerReceipt,
     CardActivity,
     CardColumn,
+    CardHead,
     CardsAtState,
     CardsOnBoard,
     CardSplit,
@@ -859,7 +860,7 @@ class Reading:
         boards, learned, where = self.board_names(p.board for p in parts), self.learned(found), self.asked(found)
         return {
             c.id: PlacedCard(
-                card=self.card(c, names, boards, learned, where),
+                card=CardHead.of(c, names, boards, learned, where),
                 title_provisional=j.provisional(titles.get(d.owner(c.id))),
                 activity=p.read.activity[c.id],
                 awaited=p.read.awaited[c.id],

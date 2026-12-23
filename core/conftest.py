@@ -645,7 +645,7 @@ class World:
             if self.at:
                 return self.at
             t = next(ticks)
-            return f"2026-11-08T10:{t // 60:02d}:{t % 60:02d}Z"
+            return f"2026-11-08T{10 + t // 3600:02d}:{t // 60 % 60:02d}:{t % 60:02d}Z"
 
         if folder is None:
             atexit.register(shutil.rmtree, made := tempfile.mkdtemp(prefix="debussy-world-"), True)

@@ -173,11 +173,11 @@ from debussy.card import (
     CardActivity,
     CardCost,
     CardDetail,
+    CardHead,
     CardInstruments,
     CardListing,
     CardRelations,
     CardSplit,
-    CardView,
     Change,
     CloneBranch,
     CloneTree,
@@ -253,7 +253,7 @@ def asked(ask: list[str] | None, to: str, anytime: bool = False, note: str = "")
     return Ask(to=to, required=required, optional=optional, anytime=anytime, note=note)
 
 
-def line(c: CardView) -> str:
+def line(c: CardHead) -> str:
     return f"{c.id:>4}  {c.state or '-':<14} {named(c.board, c.board_name) if c.board else '-':<12} {c.title}" + (
         "  archived" if c.archived_at else ""
     )

@@ -285,6 +285,35 @@ def test_waiting_the_boards_lines_and_awaiting_share_one_reading_of_a_board_in_p
     assert sorted(placed) == [live, live, live, other, other]
 
 
+def test_a_board_read_whole_gives_what_waits_and_what_awaits_their_reading_and_says_what_they_would_have_read(world, monkeypatch):
+    """A board's page reads its cards, then what waits and what awaits on it: the cards in progress are placed once for the three."""
+    from debussy.card import journal
+
+    world.define("wait", WAIT)
+    world.paused = True
+    lives = [new(world), new(world, "Une autre")]
+    ended = new(world)
+    world.cards.set(str(ended), Change.to_state("done"))
+    apart = world.cards.reads.waiting("wait"), world.cards.reads.awaiting("wait")
+    world.cards.set(str(new(world)), Change.to_state("done"))  # the ledger moved: nothing is kept
+    placed: list[int] = []
+    activity = journal.activity
+
+    def counted(c, *args, **kwargs):
+        placed.append(c.id)
+        return activity(c, *args, **kwargs)
+
+    monkeypatch.setattr(journal, "activity", counted)
+    world.cards.reads.on_board("wait")
+    assert len(placed) == 4
+    assert (world.cards.reads.waiting("wait"), world.cards.reads.awaiting("wait")) == apart
+    assert len(placed) == 4, "read with the board, not again"
+    new(world)
+    placed.clear()
+    world.cards.reads.on_board("wait", query="autre")  # a search reads some of the cards: it gives nothing to who reads them all
+    assert len(world.cards.reads.waiting("wait").cards) == len(lives) + 1
+
+
 def test_readers_of_a_board_at_a_mark_wait_for_its_one_reading_under_way_rather_than_read_it_again(world, monkeypatch):
     """A page's server rendering sends its reads at once, each on a thread of the gateway: those that meet a board being read wait for
     that reading, and say what it says."""
@@ -352,6 +381,36 @@ def test_a_reading_of_a_board_that_fails_is_read_again_by_the_next_reader(world,
         world.cards.reads.waiting("wait")
     monkeypatch.setattr(world.boards, "holding", holding)
     assert [x.card for x in world.cards.reads.waiting("wait").cards] == [live]  # at the same mark: not the failure kept
+
+
+def test_a_card_in_a_list_says_no_brief_and_its_own_page_does(world):
+    """The console reads a board's cards again at each move: a brief, whose size nothing bounds, is read on the card's page."""
+    world.define("wait", WAIT)
+    world.paused = True
+    card = world.cards.create(NewCard(title="Une carte", brief="Tout le contexte.", board="wait")).id
+    placed = [p for col in world.cards.reads.on_board("wait").columns for s in col.states for p in s.cards]
+    assert [(p.card.id, "brief" in p.card.model_dump()) for p in placed] == [(card, False)]
+    assert world.cards.get(str(card)).card.brief == "Tout le contexte."
+
+
+def test_a_board_whose_whole_reading_fails_leaves_no_reading_behind(world, monkeypatch):
+    import pytest
+
+    from debussy.kernel.errors import DomainError, not_found
+
+    world.define("wait", WAIT)
+    world.paused = True
+    live = new(world)
+    holding = world.boards.holding
+
+    def gone(board):
+        raise not_found("UNKNOWN", f"pas de board {board!r}")
+
+    monkeypatch.setattr(world.boards, "holding", gone)
+    with pytest.raises(DomainError):
+        world.cards.reads.on_board("wait")
+    monkeypatch.setattr(world.boards, "holding", holding)
+    assert [x.card for x in world.cards.reads.waiting("wait").cards] == [live]
 
 
 def test_what_waits_is_every_card_in_progress_even_when_many_newer_ones_have_ended(world):

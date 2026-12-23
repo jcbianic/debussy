@@ -4,6 +4,8 @@ import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
 
 export type CardView = Schemas["CardView"];
+/** A card as the lists show it: all but its brief. */
+export type CardHead = Schemas["CardHead"];
 export type CardServerState = Schemas["ServerView"];
 export type CardLiveServer = Schemas["LiveServer"];
 export type OwnedSession = Schemas["SessionView"];

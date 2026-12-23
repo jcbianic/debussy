@@ -655,7 +655,7 @@ INTERFACE = {
         77,
     ),
     "card": (
-        122,  # card 641: SCHEMA_V33, the links' table
+        123,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of
         77,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link
     ),
     "host": (

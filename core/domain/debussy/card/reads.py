@@ -120,7 +120,8 @@ _STAYS_KEPT_S = 3600  # how long `stays` says its answer again
 @dataclass(frozen=True, slots=True)
 class _InProgress:
     """A board's reading in progress as `BoardReads._in_progress` keeps it between reads: only what of it `waiting`, `lines` and
-    `awaiting` read (the board's queue, whether it is paused, its cards in `_every_placed`'s order), so that little is kept at rest."""
+    `awaiting` read (the board's queue, whether it is paused, its cards in `_every_placed`'s order, but those at an end), so that little
+    is kept at rest."""
 
     queue: frozenset[int]
     paused: bool
@@ -128,7 +129,7 @@ class _InProgress:
 
     @staticmethod
     def of(on: CardsOnBoard) -> _InProgress:
-        return _InProgress(frozenset(on.turns.queue), on.turns.paused, tuple(_Doing.of(p) for p in _every_placed(on)))
+        return _InProgress(frozenset(on.turns.queue), on.turns.paused, tuple(_Doing.of(p) for p in _every_placed(on) if not p.outcome))
 
 
 def _yours(on: _InProgress) -> builtins.list[_Doing]:
@@ -221,9 +222,22 @@ class BoardReads:
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
         are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
-        the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them);
+        the ledger alone: the console polls it, and asks `waiting` and `awaiting` with it: the board read whole holds the cards in
+        progress they read, so it is given to them (`_offered`) rather than read again. `query` keeps only the cards whose title, brief or number it matches (`total` counts them);
         `agent`, only the cards that agent serves (`only` narrowed to what `served` says, before the query and the count); `lot`, only the cards that carry it (its name as the board spells it), met with the agent's."""
-        return self._reading.board(board, query, only, agent, receipts=True, lot=lot)
+        if query or only is not None or agent or lot:
+            return self._reading.board(board, query, only, agent, receipts=True, lot=lot)
+        mine = self._offered(board)
+        try:
+            on = self._reading.board(board, receipts=True)
+        except BaseException as e:
+            if mine is not None:
+                self._let_go(mine[0], board, mine[1])
+                mine[1].set_exception(e)
+            raise
+        if mine is not None:
+            mine[1].set_result(_InProgress.of(on))
+        return on
 
     def stays(self, board: str) -> BoardStays:
         """What `_stays` computes, said again for an hour, per board (card 638): `until` is when it was computed."""
@@ -734,10 +748,7 @@ class BoardReads:
         the second, with why. Read with the lock released, as any reading."""
         mark, at = self._where_the_file_stands(), self._clock()
         with self._keeping:
-            kept_mark, kept_at, kept = self._in_progress_at
-            if kept_mark != mark or not 0 <= seconds(kept_at, at) < self._awaiting_age_s:
-                kept = {}
-                self._in_progress_at = (mark, at, kept)
+            kept = self._kept_at(mark, at)
             mine: dict[str, Future[_InProgress]] = {}
             for b in dict.fromkeys(boards):
                 if b not in kept:
@@ -767,6 +778,25 @@ class BoardReads:
             except DomainError as e:
                 refused[b] = e
         return got, refused
+
+    def _kept_at(self, mark: str, at: str) -> dict[str, Future[_InProgress]]:
+        """The readings of `mark`, those of another or too old let go. `_keeping` held."""
+        kept_mark, kept_at, kept = self._in_progress_at
+        if kept_mark != mark or not 0 <= seconds(kept_at, at) < self._awaiting_age_s:
+            kept = {}
+            self._in_progress_at = (mark, at, kept)
+        return kept
+
+    def _offered(self, board: str) -> tuple[dict[str, Future[_InProgress]], Future[_InProgress]] | None:
+        """The place of the reading in progress of `board` at the ledger's mark, taken by who is about to read the board whole; none when
+        a reader has it. Whoever takes it answers it."""
+        mark, at = self._where_the_file_stands(), self._clock()
+        with self._keeping:
+            kept = self._kept_at(mark, at)
+            if board in kept:
+                return None
+            kept[board] = Future()
+            return kept, kept[board]
 
     def _let_go(self, kept: dict[str, Future[_InProgress]], board: str, reading: Future[_InProgress]) -> None:
         """A reading that failed is not kept: the next reader reads again."""
