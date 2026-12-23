@@ -228,9 +228,13 @@ export function homeDirectThreads(sessions: readonly Direct[], now: number): Hom
 /** Where a thread is held, unless its title already says it: a board is named once per row. */
 export const homePlaceSaid = (th: Pick<HomeThread, "place" | "title">): string => (th.title.toLowerCase().includes(th.place.toLowerCase()) ? "" : th.place);
 
-type CardListing = Schemas["CardListing"];
 export interface HomeCardBoard { id: string; name: string; is_self: boolean; states: readonly { id: string; label: string; end: "" | "success" | "failure" }[] }
-export interface HomeCardRead { board: string; listing?: CardListing | null; failed: boolean }
+/** A board's cards and what each is doing, as the Home draws them. */
+interface HomeCards {
+  cards: readonly Pick<Schemas["CardView"], "id" | "title" | "state" | "state_at" | "created_at" | "learns" | "learns_name">[];
+  activity: Readonly<Record<string, Pick<Schemas["CardActivity"], "word" | "since" | "handler_name">>>;
+}
+export interface HomeCardRead { board: string; listing?: HomeCards | null; failed: boolean }
 
 const WORD_STATE: Record<string, ThreadState> = {
   asks: "director", awaits: "director", running: "agent", handed: "agent", queued: "queued", failed: "failed", done: "closed",

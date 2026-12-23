@@ -16,6 +16,16 @@ test("the boards are asked in one call, and each has its listing", async () => {
   await unmount();
 });
 
+test("a listing is kept as what the Home draws of its cards, and no more: it is a part of the page the server sends", async () => {
+  const card = { id: 7, title: "Une carte", state: "todo", state_at: "2026-11-08T12:00:00Z", created_at: "2026-11-07T12:00:00Z", learns: "ag1", learns_name: "Ravel" };
+  const activity = { word: "running", since: "2026-11-08T13:00:00Z", handler_name: "Boole" };
+  gateway.on("GET /api/cards/of-boards", [{ ...listing(7), cards: [{ ...card, brief: "Long.", board: "a" }], activity: { 7: { ...activity, cost_usd: 3, at_work: [] } } }]);
+  const { result, unmount } = await mountComposable(() => useCardsOfBoards(() => ["a"]));
+  await settle();
+  assert.deepEqual(result.data.value, [{ board: "a", failed: false, listing: { cards: [card], activity: { 7: activity } } }]);
+  await unmount();
+});
+
 test("a call that fails says every board failed: no card listed is then no proof it has none", async () => {
   gateway.on("GET /api/cards/of-boards", () => { throw gateway.failure(502, "injoignable"); });
   const { result, unmount } = await mountComposable(() => useCardsOfBoards(() => ["a", "b"]));
