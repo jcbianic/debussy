@@ -141,7 +141,7 @@ onBeforeUnmount(() => clearTimeout(forgetting));
             </template>
             <slot v-if="cardIsWalkthrough(shelf)" name="walkthrough" :type="shelf.type" :n="shelf.versions.at(-1)!.n" />
             <slot v-else-if="shelf.form === 'link' && $slots.links" name="links" :shelf="shelf" />
-            <CardVersions v-else v-model:view="view" :shelf="shelf" :card="detail.card.id" :board="detail.card.board" :texts="reading.texts" :sources="reading.sources" :links="links" :shown="shown" :fresh="fresh" :review="review" :who="feedbackWho" @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)" @show="(n) => emit('version', n)" @frame="(el, mounted) => emit('frame', el, mounted)">
+            <CardVersions v-else v-model:view="view" :shelf="shelf" :card="detail.card.id" :texts="reading.texts" :sources="reading.sources" :links="links" :shown="shown" :fresh="fresh" :review="review" :who="feedbackWho" @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)" @show="(n) => emit('version', n)" @frame="(el, mounted) => emit('frame', el, mounted)">
               <template v-if="$slots.server" #server="slot"><slot name="server" :type="shelf.type" :label="shelf.label" :quote="slot.quote" /></template>
             </CardVersions>
           </template>

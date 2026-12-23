@@ -54,3 +54,11 @@ test("files are offered unless the owner's route takes none", async () => {
   const none = await mount({ ...base, files: false });
   assert.equal(none.find("[data-test=attach]"), null);
 });
+
+test("a panel that has something to say of the one spoken to (its rights) says it in one line above the conversations, and none otherwise", async () => {
+  const said = await mount({ ...base, context: "Voit le dépôt · lecture seule déclarée" });
+  assert.equal(said.find("[data-test=talk-context]")!.textContent, "Voit le dépôt · lecture seule déclarée");
+  said.unmount();
+  const none = await mount({ ...base });
+  assert.equal(none.find("[data-test=talk-context]"), null);
+});

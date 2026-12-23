@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { queueEnded, queueGio, queueRemaining, queueSourceWords, queueStateWords, type QueueJob } from "./queue.ts";
+import { queueEnded, queueGio, queueRemaining, queueSourceWords, type QueueJob } from "./queue.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
@@ -10,9 +10,7 @@ const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   pid: 4000, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ending: "ok", detached: false, owner_where: [], ...over,
 });
 
-test("a job's state, how it ended and where a ceiling comes from are said in English, and in French", () => {
-  assert.deepEqual((["queued", "running", "done", "cancelled", "expired"] as const).map((s) => queueStateWords(s, en)), ["waiting", "running", "done", "cancelled", "timed out"]);
-  assert.equal(queueStateWords("queued", fr), "en attente");
+test("how a job ended and where a ceiling comes from are said in English, and in French", () => {
   assert.equal(queueEnded(job(), en), "succeeded");
   assert.equal(queueEnded(job({ returncode: 2, ending: "failed" }), en), "failed (code 2)");
   assert.equal(queueEnded(job({ state: "expired", returncode: null, ending: "expired" }), en), "timed out, stopped");

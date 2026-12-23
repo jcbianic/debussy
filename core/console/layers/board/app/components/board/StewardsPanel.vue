@@ -77,7 +77,7 @@ const views = computed(() => [
         </section>
         <section v-if="m.kind === 'task' && m.keepers.length" class="steward-sec">
           <p class="steward-section"><span class="steward-label">{{ t('board.panel.keepersLabel') }}</span><small>{{ t('board.panel.keepersHint') }}</small></p>
-          <BoardStewardKeepers :entry="m" :chosen="keeper" :target="target?.name ?? ''" :now="clock()" @choose="$emit('choose', $event)" />
+          <BoardStewardKeepers :entry="m" :chosen="keeper" :target="target?.name ?? ''" @choose="$emit('choose', $event)" />
         </section>
         <BoardStewardLine :board="board.id" :queue="queue" :keeper="keeper" :held="m.status === 'off'" :kind="m.kind" @unfilter="$emit('choose', keeper)" />
         <BoardStewardRule :entry="m" :state-label="stateLabel" :now="clock()" @ask="$emit('ask')" />

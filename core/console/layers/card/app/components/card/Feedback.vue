@@ -1,11 +1,10 @@
 <script setup lang="ts">
 // The card's feedback buffer: one numbered note per item, in the order of the text (the latest version first, then by line). Nothing is sent by itself; the `finish` slot is drawn only once something waits, and whoever knows the card puts « Terminer la revue (n) » there (CardFeedbackRegion).
 import type { CardFeedbackGroup, CardFeedbackItem } from "../../utils/cardFeedback";
-import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
 const tongue = useTongue();
-const props = defineProps<{ groups: readonly CardFeedbackGroup[]; numbers?: readonly number[]; focus?: number | null; who?: Voice }>();
+const props = defineProps<{ groups: readonly CardFeedbackGroup[]; numbers?: readonly number[]; focus?: number | null }>();
 const emit = defineEmits<{ discard: [index: number]; amend: [index: number, text: string, files?: File[]]; open: [group: CardFeedbackGroup, item: CardFeedbackItem, index: number]; focus: [index: number | null] }>();
 const total = computed(() => props.groups.reduce((n, g) => n + g.rows.length, 0));
 const numberOf = (index: number) => props.numbers?.[index] ?? index + 1;

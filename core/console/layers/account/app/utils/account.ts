@@ -94,7 +94,6 @@ export function quotaPace(w: AccountQuotaWindow, { t }: Tongue): string {
   return w.pace === "on" ? t("account.pace.on", { target }) : w.pace === "above" ? t("account.pace.above", { target }) : t("account.pace.below", { target });
 }
 
-export type AccountPacing = Schemas["Pacing"];
 export type AccountPaceMode = "burn" | "target";
 export type AccountPaceKind = "five_hour" | "seven_day";
 export const PACE_KINDS: readonly { id: AccountPaceKind; label: MessageKey }[] = [

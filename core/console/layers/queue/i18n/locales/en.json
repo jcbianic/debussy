@@ -4,10 +4,6 @@
     "waitingCount": "{n} job waiting | {n} jobs waiting",
     "pausedMark": "line paused",
     "state": {
-      "queued": "waiting",
-      "running": "running",
-      "done": "done",
-      "cancelled": "cancelled",
       "expired": "timed out"
     },
     "left": "{time} left",

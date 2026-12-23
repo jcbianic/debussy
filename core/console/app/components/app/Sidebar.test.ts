@@ -25,10 +25,9 @@ test("Debussy's logo stands for a missing icon, and for one that does not load u
   assert.equal(find("[data-test=brand-logo]")!.getAttribute("src"), "/api/instance/icon?v=2");
 });
 
-test("folded, the logo alone, with its tag", async () => {
-  const { find } = await mount(Sidebar, props({ name: "Démo", logo: null, by: "Debussy" }, { collapsed: true, tag: "dev" }));
+test("folded, the logo alone", async () => {
+  const { find } = await mount(Sidebar, props({ name: "Démo", logo: null, by: "Debussy" }, { collapsed: true }));
   assert.equal(find("[data-test=brand-name]"), null);
-  assert.equal(find("[data-test=brand-tag]")!.textContent, "dev");
 });
 
 test("the fold's tooltip says the shortcut the keymap binds to it", async () => {

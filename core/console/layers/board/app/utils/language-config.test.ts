@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { boardCloneText, boardFileText, boardSources, type BoardView } from "./boards.ts";
+import { boardCloneText, boardFileText, type BoardView } from "./boards.ts";
 import { boardNavItems } from "./boardNav.ts";
 import { boardIssueFacts, boardIssueStateText } from "./boardArming.ts";
 import { flowFacts } from "./boardWorkflow.ts";
@@ -20,8 +20,6 @@ test("an issue, its states and a board's file are said in English", () => {
   assert.equal(boardIssueFacts(issue, en), "closed · ui · @jc · milestone v5");
   assert.deepEqual(["open", "closed", "all", "odd"].map((s) => boardIssueStateText(s, en)), ["open", "closed", "open or closed", "odd"]);
   assert.deepEqual(["open", "all"].map((s) => boardIssueStateText(s, fr)), ["ouvertes", "ouvertes ou fermées"]);
-  const from = (sources: string[] | null) => ({ sources }) as Parameters<typeof boardSources>[0];
-  assert.deepEqual([null, ["a", "b"], []].map((s) => boardSources(from(s), en)), ["from any state", "from a, b", "from no state"]);
   assert.equal(boardFileText({ path: "", status: "changed", problem: "", text: "" }, en), "edited by hand: the engine's next pass adopts it");
   assert.equal(boardFileText({ path: "", status: "same", problem: "x", text: "" }, en), "the active definition, which no longer reads: to repair");
 });

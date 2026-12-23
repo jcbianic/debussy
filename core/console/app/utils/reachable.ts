@@ -30,8 +30,6 @@ export const reachWait = (r: Reach, now: number): Reach => (r.state === "down" &
 
 export const reachRetry = (r: Reach, now: number): Reach => (r.state === "failed" ? { state: "down", misses: r.misses, since: now } : r);
 
-export const reachCanLeave = (r: Reach, now: number): boolean => r.state === "up" || now - r.since >= CURTAIN_SHOWN_MS;
-
 /** What to do once the server answers again: reload the page when the build it serves is not the one loaded (new code), else only read
  *  again, which keeps what is typed. */
 export const reachReturn = (served: string | undefined, loaded: string): "reload" | "refresh" => (served && served !== loaded ? "reload" : "refresh");

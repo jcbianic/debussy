@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardView } from "./boards.ts";
-import { boardLineSpan, boardsOpenToCards, cardFabBoard, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardStewardText, boardIcon, boardCloneText, boardConfigPath, boardPath, boardLotPath, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardFabLift, boardArmPlace, boardArmText, boardArmPullOffered, BOARD_POST_MODEL_TEXT } from "./boards.ts";
+import { boardLineSpan, boardsOpenToCards, cardFabBoard, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardStewardText, boardIcon, boardCloneText, boardConfigPath, boardPath, boardLotPath, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardFileText, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardFabLift, boardArmPlace, boardArmText, boardArmPullOffered, BOARD_POST_MODEL_TEXT } from "./boards.ts";
 import { boardNavItems } from "./boardNav.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD, state } from "../../test/fixtures.ts";
@@ -22,10 +22,7 @@ test("the request is the form, trimmed", () => {
     { name: "B", brief: "trois états", repository: "acme/b", clone: "/srv/b" });
 });
 
-test("whence a state is entered, and the file beside the definition, in words", () => {
-  assert.equal(boardSources(state("a"), FR_TONGUE), "depuis tout état");
-  assert.equal(boardSources(state("a", ["b", "c"]), FR_TONGUE), "depuis b, c");
-  assert.equal(boardSources(state("a", []), FR_TONGUE), "depuis aucun état");
+test("the file beside the definition, in words", () => {
   for (const status of ["same", "changed", "invalid", "missing"] as const) assert.ok(boardFileText({ path: "", status, problem: "", text: "" }, FR_TONGUE).length > 10);
   assert.match(boardFileText({ path: "", status: "same", problem: "decisions : …", text: "" }, FR_TONGUE), /ne se lit plus/);
 });

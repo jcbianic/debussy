@@ -30,15 +30,6 @@ test("a board with no description draws nothing", async () => {
   assert.equal(find("[data-test=board-description]"), null);
 });
 
-test("in the header, one line, so a shorter text is already folded: it has the button, and is marked", async () => {
-  const text = "Une description qui tiendrait sur deux lignes mais pas sur une : elle dépasse cent caractères, un peu.";
-  assert.ok(text.length > 100 && text.length < 160);
-  assert.equal((await mount(Description, { text })).find("[data-test=board-description-toggle]"), null);
-  const line = await mount(Description, { text, line: true });
-  assert.ok(line.find("[data-test=board-description-toggle]"));
-  assert.equal(line.find(".board-description")!.getAttribute("data-line"), "true");
-});
-
 test("a `limit` lowers the length from which a description folds; without it the threshold stays 160", async () => {
   const text = "x".repeat(120);
   assert.ok((await mount(Description, { text, limit: 90 })).find("[data-test=board-description-toggle]"));

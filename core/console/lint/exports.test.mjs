@@ -59,8 +59,16 @@ test("the console has no export without a user but those UNUSED pins, and useAct
   assert.ok(!found.has("app/composables/useActiveField.ts#useActiveField"));
 });
 
-test("UNUSED does not grow: 95 names are pinned, and the count falls with each one that goes", () => {
-  assert.equal(pinned(UNUSED).length, 95);
+test("654:C4 the i18n configuration is read: an export it alone names passes, and without it is reported", () => {
+  const sources = consoleSources();
+  assert.ok("i18n/i18n.config.ts" in sources, "i18n/i18n.config.ts is read");
+  const held = { "app/utils/a.ts": "export const rules = 1;\n" };
+  assert.deepEqual(deadExports({ ...held, "i18n/i18n.config.ts": "export default { pluralRules: rules };\n" }), []);
+  assert.deepEqual(deadExports(held), [{ file: "app/utils/a.ts", name: "rules" }]);
+});
+
+test("UNUSED does not grow: 86 names are pinned, and the count falls with each one that goes", () => {
+  assert.equal(pinned(UNUSED).length, 86);
 });
 
 test("a name said only in a comment has no user, and each pin says why", () => {

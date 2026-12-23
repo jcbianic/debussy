@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CURTAIN_DELAY_MS, DOWN_AFTER, FAILED_AFTER_MS, MIN_SHOWN_MS, REACHABLE, reachAfterRead, reachCanLeave, isUnreachable, reachRetry, reachReturn, reachWait } from "./reachable.ts";
+import { CURTAIN_DELAY_MS, CURTAIN_SHOWN_MS, DOWN_AFTER, FAILED_AFTER_MS, MIN_SHOWN_MS, REACHABLE, reachAfterRead, isUnreachable, reachRetry, reachReturn, reachWait } from "./reachable.ts";
 
 const down = () => reachAfterRead(reachAfterRead(REACHABLE, true, 1000), true, 1000);
 
@@ -46,12 +46,9 @@ test("reachRetry starts the delay again", () => {
   assert.equal(reachRetry(REACHABLE, 5), REACHABLE);
 });
 
-test("a curtain that was shown stays at least 600 ms; one never shown leaves at once", () => {
-  const d = down();
+test("a curtain that was shown stays at least 600 ms", () => {
   assert.equal(MIN_SHOWN_MS, 600);
-  assert.equal(reachCanLeave(d, 1000 + CURTAIN_DELAY_MS + MIN_SHOWN_MS - 1), false);
-  assert.equal(reachCanLeave(d, 1000 + CURTAIN_DELAY_MS + MIN_SHOWN_MS), true);
-  assert.equal(reachCanLeave(REACHABLE, 0), true);
+  assert.equal(CURTAIN_SHOWN_MS - CURTAIN_DELAY_MS, MIN_SHOWN_MS);
 });
 
 test("back: the same build refreshes the data, another reloads the page", () => {
