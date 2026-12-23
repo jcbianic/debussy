@@ -1343,12 +1343,16 @@ def ask():
     return build
 
 
+def world_in(home: Path) -> World:
+    """A World in the folder `home`, on `:memory:`; on a ledger in a file when `DEBUSSY_TEST_LEDGER=file`, where a GET reads apart (the
+    suite runs both ways, ADR 0095). `DEBUSSY_TEST_CENSUS=<file>` also lists there what a read apart did that a read does not (`CENSUS`)."""
+    at = home / "runtime" / "debussy.sqlite" if os.environ.get("DEBUSSY_TEST_LEDGER") == "file" else None
+    return World(folder=home / "boards", ledger_at=at)
+
+
 @pytest.fixture
 def world(tmp_path):
-    """The World on `:memory:`; on a ledger in a file when `DEBUSSY_TEST_LEDGER=file`, where a GET reads apart (the suite runs both ways,
-    ADR 0095). `DEBUSSY_TEST_CENSUS=<file>` also lists there what a read apart did that a read does not (`CENSUS`)."""
-    at = tmp_path / "runtime" / "debussy.sqlite" if os.environ.get("DEBUSSY_TEST_LEDGER") == "file" else None
-    w = World(folder=tmp_path / "boards", ledger_at=at)
+    w = world_in(tmp_path)
     yield w
     w.close()
 

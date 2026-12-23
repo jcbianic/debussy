@@ -1,11 +1,12 @@
 """A card's own (ADR 0047): a session whose home is a card writes on that card alone; the Director, the engine and a session of no card
-write on any. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
+write on any. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`. What is refused writes nothing: the tests
+of a refusal share a world (`once`), and each leaves it as it was, to the byte."""
 
 from typing import get_args, get_origin, get_type_hints
 
 import pytest
 
-from conftest import seen_of
+from conftest import FAULTS, seen_of, world_in
 from debussy import git as debussy_git
 from debussy.agent import AssignmentTell, Birth, Conversation
 from debussy.board import SetCapacity, SetLot
@@ -123,18 +124,68 @@ def refusal(fn):
 
 
 def session_of(w, card):
-    return Caller("session", w.cards.get(str(card)).handler.id)
+    """The card's handler."""
+    return Caller("session", w.sessions.get(f"card-{card}").session.id)
 
 
-@pytest.fixture
-def two(world, tmp_path):
+def held(world):
+    """All a world holds: its ledger, byte for byte, its files, and what its agent was asked."""
+    found = [p for p in world.folder.parent.rglob("*") if not p.name.startswith("debussy.sqlite")]  # the ledger's own, when in a file
+    files = {p: p.is_dir() or (p.stat().st_mtime_ns, p.stat().st_size) for p in found}
+    return world.ledger.db.serialize(), files, len(world.agent.launches), len(world.agent.stopped)
+
+
+def once(build):
+    """The fixture of a world `build` makes once, for the tests that are refused there: each leaves it as it was (`_nothing_written`)."""
+
+    @pytest.fixture(scope="module")
+    def made(tmp_path_factory):
+        world = build(world_in(tmp_path_factory.mktemp("once")))
+        assert not FAULTS, FAULTS  # it is made before `_ledger_rules` watches the test
+        world.stood = held(world)
+        yield world
+        world.close()
+
+    return made
+
+
+@pytest.fixture(autouse=True)
+def _nothing_written(request):
+    yield
+    for name, world in request.node.funcargs.items():
+        if stood := getattr(world, "stood", None):
+            world.stood = held(world)  # the next test answers for what it writes itself
+            assert world.stood == stood, f"a refusal wrote in {name}, which the tests after this one share"
+
+
+def two_cards(world):
     """Two cards on the board `auto`, and the file a deposit takes."""
     world.define("auto", AUTO)
     world.cards.create(NewCard(title="Une", board="auto"))
     world.cards.create(NewCard(title="Deux", board="auto"))
-    (tmp_path / "f.txt").write_text("x")
-    world.file = tmp_path / "f.txt"
+    world.file = world.folder.parent / "f.txt"
+    world.file.write_text("x")
     return world
+
+
+@pytest.fixture
+def two(world):
+    return two_cards(world)
+
+
+same_two = once(two_cards)
+
+
+def test_a_row_a_file_and_a_launch_each_change_what_a_shared_world_is_compared_on(two):
+    for write in (
+        lambda: two.ledger.db.execute("UPDATE cards SET title = 'Autre' WHERE id = 1"),
+        lambda: (two.file.parent / "g.txt").write_text(""),
+        lambda: two.agent.launches.append(two.agent.launches[0]),
+    ):
+        stood = held(two)
+        assert held(two) == stood
+        write()
+        assert held(two) != stood
 
 
 # A change of each field `Cards.set` takes, both ways for a flag: `test_every_field_a_change_names_is_among_the_writes` wants them all.
@@ -230,12 +281,12 @@ def test_every_kind_of_line_is_among_the_writes():
 
 
 @pytest.mark.parametrize("verb", WRITES)
-def test_every_write_is_refused_to_the_handler_of_another_card_and_leaves_the_journal_as_it_was(two, verb):
-    mine = session_of(two, 1)
-    before = two.journal.page("card:2").model_dump()
-    e = refusal(lambda: WRITES[verb](two, "2", mine))
+def test_every_write_is_refused_to_the_handler_of_another_card_and_leaves_the_journal_as_it_was(same_two, verb):
+    mine = session_of(same_two, 1)
+    before = same_two.journal.page("card:2").model_dump()
+    e = refusal(lambda: WRITES[verb](same_two, "2", mine))
     assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR_ONLY" if verb in DIRECTORS else "NOT_YOURS")
-    assert two.journal.page("card:2").model_dump() == before  # no trace of the attempt (the refusal is the caller's alone)
+    assert same_two.journal.page("card:2").model_dump() == before  # no trace of the attempt (the refusal is the caller's alone)
 
 
 @pytest.mark.parametrize("verb", WRITES)
@@ -351,17 +402,26 @@ def refused_as_read_only(w, card, caller, verb):
     return False
 
 
+def talked(world):
+    """The two cards, and a conversation of their board."""
+    world.talk = Caller("session", two_cards(world).boards.talk("auto", "card-handler", "Où en est-on ?", DIRECTOR).session)
+    return world
+
+
+same_talk = once(talked)
+
+
 @pytest.mark.parametrize("verb", WRITES)
-def test_a_conversation_of_a_board_writes_on_no_card_not_even_one_of_its_board(two, verb):
-    talk = Caller("session", two.boards.talk("auto", "card-handler", "Où en est-on ?", DIRECTOR).session)
-    before = two.journal.page("card:1").model_dump()
-    assert two.cards.home(talk.ref).board == "auto" and two.cards.home(talk.ref).card == 0
+def test_a_conversation_of_a_board_writes_on_no_card_not_even_one_of_its_board(same_talk, verb):
+    talk = same_talk.talk
+    before = same_talk.journal.page("card:1").model_dump()
+    assert same_talk.cards.home(talk.ref).board == "auto" and same_talk.cards.home(talk.ref).card == 0
     for card in ("1", "2"):
         if verb in DIRECTORS:  # refused all the same, a session before it is a conversation
-            assert refusal(lambda card=card: WRITES[verb](two, card, talk)).code == "DIRECTOR_ONLY"
+            assert refusal(lambda card=card: WRITES[verb](same_talk, card, talk)).code == "DIRECTOR_ONLY"
         else:
-            assert refused_as_read_only(two, card, talk, verb)
-    assert two.journal.page("card:1").model_dump() == before
+            assert refused_as_read_only(same_talk, card, talk, verb)
+    assert same_talk.journal.page("card:1").model_dump() == before
 
 
 @pytest.mark.parametrize("verb", WRITES)
@@ -500,11 +560,18 @@ def test_nobody_but_a_director_changes_the_title_a_named_director_gave(two):
 # A split: the parent card and its sub-cards write to each other by `tell`, and by nothing else (ADR 0109).
 
 
-@pytest.fixture
-def cut(two):
+def cut_card(world):
     """Card 1 cut into the sub-cards 3 and 4; card 2 stands apart."""
-    two.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
-    return two
+    two_cards(world).cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    return world
+
+
+@pytest.fixture
+def cut(world):
+    return cut_card(world)
+
+
+same_cut = once(cut_card)
 
 
 def test_own_card_lets_a_message_pass_within_a_split_and_no_further():
@@ -523,8 +590,8 @@ def test_a_parent_card_tells_each_of_its_sub_cards_and_each_tells_it(cut):
         assert cut.cards.tell("1", "Fait.", session_of(cut, n)).outcome
 
 
-def test_a_sub_card_tells_no_sister_and_the_refusal_names_the_parent_card(cut):
-    e = refusal(lambda: cut.cards.tell("4", "Salut.", session_of(cut, 3)))
+def test_a_sub_card_tells_no_sister_and_the_refusal_names_the_parent_card(same_cut):
+    e = refusal(lambda: same_cut.cards.tell("4", "Salut.", session_of(same_cut, 3)))
     assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
     assert "carte mère 1" in e.why
 
@@ -536,17 +603,17 @@ FROM_ABOVE = {"tell", "set attach", "set detach"}
 @pytest.mark.parametrize(
     ("way", "verb"), [(way, v) for way in ("down", "up") for v in WRITES if v not in (FROM_ABOVE if way == "down" else {"tell"})]
 )
-def test_every_write_but_tell_stays_refused_between_a_parent_card_and_its_sub_cards(cut, verb, way):
+def test_every_write_but_tell_stays_refused_between_a_parent_card_and_its_sub_cards(same_cut, verb, way):
     home, card = (1, 3) if way == "down" else (3, 1)
-    before = cut.journal.page(f"card:{card}").model_dump()
-    e = refusal(lambda: WRITES[verb](cut, str(card), session_of(cut, home)))
+    before = same_cut.journal.page(f"card:{card}").model_dump()
+    e = refusal(lambda: WRITES[verb](same_cut, str(card), session_of(same_cut, home)))
     assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR_ONLY" if verb in DIRECTORS else "NOT_YOURS")  # the order of refusals of `next`
-    assert cut.journal.page(f"card:{card}").model_dump() == before
+    assert same_cut.journal.page(f"card:{card}").model_dump() == before
 
 
-def test_a_retold_answer_stays_refused_between_a_parent_card_and_its_sub_cards(cut):
-    assert refusal(lambda: cut.cards.tell("3", "Encore.", session_of(cut, 1), line=1)).code == "NOT_YOURS"
-    assert refusal(lambda: cut.cards.tell("1", "Encore.", session_of(cut, 3), line=1)).code == "NOT_YOURS"
+def test_a_retold_answer_stays_refused_between_a_parent_card_and_its_sub_cards(same_cut):
+    assert refusal(lambda: same_cut.cards.tell("3", "Encore.", session_of(same_cut, 1), line=1)).code == "NOT_YOURS"
+    assert refusal(lambda: same_cut.cards.tell("1", "Encore.", session_of(same_cut, 3), line=1)).code == "NOT_YOURS"
 
 
 def test_a_message_within_a_split_is_no_lateral_signal_in_the_card_s_relations(cut):
@@ -559,14 +626,22 @@ def test_a_message_within_a_split_is_no_lateral_signal_in_the_card_s_relations(c
 # Two cards linked by `card block` write to each other by `tell`, and by nothing else (card 641).
 
 
-@pytest.fixture
-def linked(two):
+def linked_cards(world):
     """Card 2 is blocked by card 1, card 3 by card 2; card 4 has no link."""
+    two_cards(world)
     for title in ("Trois", "Quatre"):
-        two.cards.create(NewCard(title=title, board="auto"))
-    two.cards.set("2", Change.blocked("1"), DIRECTOR)
-    two.cards.set("3", Change.blocked("2"), DIRECTOR)
-    return two
+        world.cards.create(NewCard(title=title, board="auto"))
+    world.cards.set("2", Change.blocked("1"), DIRECTOR)
+    world.cards.set("3", Change.blocked("2"), DIRECTOR)
+    return world
+
+
+@pytest.fixture
+def linked(world):
+    return linked_cards(world)
+
+
+same_linked = once(linked_cards)
 
 
 @pytest.mark.proves("641:C8")
@@ -585,8 +660,8 @@ def test_two_linked_cards_tell_each_other_both_ways_even_once_the_blocker_has_ar
 
 @pytest.mark.proves("641:C8")
 @pytest.mark.parametrize(("home", "card"), [(1, 4), (4, 1), (1, 3), (3, 1)])
-def test_a_card_tells_no_card_it_has_no_direct_link_with(linked, home, card):
-    e = refusal(lambda: linked.cards.tell(str(card), "Salut.", session_of(linked, home)))
+def test_a_card_tells_no_card_it_has_no_direct_link_with(same_linked, home, card):
+    e = refusal(lambda: same_linked.cards.tell(str(card), "Salut.", session_of(same_linked, home)))
     assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
 
 
@@ -606,16 +681,16 @@ def test_two_sisters_that_are_linked_tell_each_other(cut):
 @pytest.mark.proves("641:C8")
 @pytest.mark.parametrize("verb", [v for v in WRITES if v != "tell"])
 @pytest.mark.parametrize(("home", "card"), [(1, 2), (2, 1)])
-def test_every_write_but_tell_stays_refused_between_two_linked_cards(linked, verb, home, card):
-    before = linked.journal.page(f"card:{card}").model_dump()
-    e = refusal(lambda: WRITES[verb](linked, str(card), session_of(linked, home)))
+def test_every_write_but_tell_stays_refused_between_two_linked_cards(same_linked, verb, home, card):
+    before = same_linked.journal.page(f"card:{card}").model_dump()
+    e = refusal(lambda: WRITES[verb](same_linked, str(card), session_of(same_linked, home)))
     assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR_ONLY" if verb in DIRECTORS else "NOT_YOURS")
-    assert linked.journal.page(f"card:{card}").model_dump() == before
+    assert same_linked.journal.page(f"card:{card}").model_dump() == before
 
 
 @pytest.mark.proves("641:C8")
-def test_a_retold_answer_stays_refused_between_two_linked_cards(linked):
-    assert refusal(lambda: linked.cards.tell("2", "Encore.", session_of(linked, 1), line=1)).code == "NOT_YOURS"
+def test_a_retold_answer_stays_refused_between_two_linked_cards(same_linked):
+    assert refusal(lambda: same_linked.cards.tell("2", "Encore.", session_of(same_linked, 1), line=1)).code == "NOT_YOURS"
 
 
 def test_a_message_between_linked_cards_is_no_lateral_signal_in_the_card_s_relations(linked):
@@ -634,14 +709,23 @@ def boxed(w, thread="boxed"):
     return Caller("session", told.session)
 
 
+def confined(world):
+    """The two cards, and a conversation confined to their lots and messages."""
+    world.boxed = boxed(two_cards(world))
+    return world
+
+
+same_confined = once(confined)
+
+
 @pytest.mark.proves("598:C8")
 @pytest.mark.parametrize("verb", ["set state", "set title", "set archived", "progress", "write", "relaunch", "deposit"])
-def test_a_confined_conversation_moves_nothing_and_writes_nothing_on_a_card_and_leaves_the_journal_as_it_was(two, verb):
-    caller = boxed(two)
-    before = two.journal.page("card:2").model_dump()
-    e = refusal(lambda: WRITES[verb if verb in WRITES else f"set {verb}"](two, "2", caller))
+def test_a_confined_conversation_moves_nothing_and_writes_nothing_on_a_card_and_leaves_the_journal_as_it_was(same_confined, verb):
+    caller = same_confined.boxed
+    before = same_confined.journal.page("card:2").model_dump()
+    e = refusal(lambda: WRITES[verb if verb in WRITES else f"set {verb}"](same_confined, "2", caller))
     assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
-    assert two.journal.page("card:2").model_dump() == before
+    assert same_confined.journal.page("card:2").model_dump() == before
 
 
 @pytest.mark.proves("598:C7")
