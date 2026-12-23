@@ -18,8 +18,8 @@ export function agentCostFigures(c: AgentCosts, tongue: Tongue): { key: string; 
   ];
 }
 
-/** The props of the chart, a point per session of the window, the oldest first (the brick's order): its `id` is the session, its label the date and the exact cost; the scale of the data, from 0 at the lowest (a cost is never negative: that cut is drawing); the rows of the table that says the same to a screen reader. Null with no session. */
-export function agentCostChart(c: AgentCosts, tongue: Tongue, zone: string) {
+/** The props of the chart, a point per session of the window, the oldest first (the brick's order), each a piece of its own since no cost leads to the next, hollow while it runs (its cost is not whole), up to `now` and never beyond: its `id` is the session, its label the date and the exact cost; the scale of the data, from 0 at the lowest (a cost is never negative: that cut is drawing); the rows of the table that says the same to a screen reader. Null with no session. */
+export function agentCostChart(c: AgentCosts, tongue: Tongue, zone: string, now: number) {
   if (!c.points.length) return null;
   const { t } = tongue;
   const u = c.sessions.usual;
@@ -38,15 +38,16 @@ export function agentCostChart(c: AgentCosts, tongue: Tongue, zone: string) {
   return {
     label,
     start: c.since ? `${c.since}T00:00:00Z` : c.points[0]!.at,
-    end: `${c.until}T23:59:59Z`,
+    end: new Date(Math.min(Date.parse(`${c.until}T23:59:59Z`), Math.max(now, Date.parse(c.points.at(-1)!.at)))).toISOString(),
     min: low,
     max,
     grid: [0, 1, 2, 3, 4].map((i) => low + ((max - low) * i) / 4),
+    tick: (v: number) => usd(v, tongue),
     unit: t("agent.costs.legend"),
     series: [{
       key: "cost",
       label: t("agent.costs.sessionCost"),
-      pieces: [c.points.map((p) => ({ t: Date.parse(p.at), v: p.cost_usd, id: p.session, label: `${dayTime(p.at, zone, tongue)} · ${usd(p.cost_usd, tongue)}` }))],
+      pieces: c.points.map((p) => [{ t: Date.parse(p.at), v: p.cost_usd, id: p.session, hollow: p.live, label: `${dayTime(p.at, zone, tongue)} · ${usd(p.cost_usd, tongue)}${p.live ? ` · ${t("agent.costs.live")}` : ""}` }]),
     }],
     band,
     note,

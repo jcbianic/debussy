@@ -708,11 +708,12 @@ class CostDay(View):
 
 class CostPoint(View):
     """A session of the window, as a point of the cost chart: its id (the key a page of the session opens by), when it started and what it
-    cost (USD)."""
+    cost (USD), and whether it runs still (`live`: its cost is not whole)."""
 
     session: str
     at: str
     cost_usd: float
+    live: bool = False
 
 
 class DelegatedCosts(View):

@@ -213,6 +213,10 @@
       "blocked": "{n} card blocked: it waits for you | {n} cards blocked: they wait for you",
       "label": "Observability"
     },
+    "chart": {
+      "all": "All the series",
+      "alone": "{label} alone"
+    },
     "pager": {
       "navigation": "Pagination",
       "range": "{from}–{to} of {total}",

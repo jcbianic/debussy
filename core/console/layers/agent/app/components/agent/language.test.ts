@@ -113,8 +113,8 @@ test("the costs tab speaks English: its figures, its table and its fold", async 
     runs: { resolved: 0, mean: 0, median: 0, histogram: [], unresolved: 0, under_way: 0 },
   } as never;
   await inLanguage("en", async () => {
-    const { find, findAll } = await mount(Costs, { costs });
-    assert.deepEqual(findAll("[data-test=agent-cost-figures] small").map((f) => f.textContent), ["of which $1.00 delegated · 12 d", "median per session · 2 sessions", "in delegations"]);
+    const { find, findAll } = await mount(Costs, { clock: () => Date.parse("2026-11-12T18:30:00Z"), costs });
+    assert.deepEqual(findAll("[data-test=agent-cost-figures] small").map((f) => f.textContent), ["of which $1.00 delegated · 12 d", "median per session · 2 sessions", "handed to other agents"]);
     assert.equal(find("[data-test=agent-cost-figures] span:nth-child(3) b")!.textContent, "25%");
     assert.match(find("[data-test=agent-cost-table] caption")!.textContent!, /Cost of each session in the window/);
     assert.deepEqual(findAll("[data-test=agent-cost-table] th").map((h) => h.textContent), ["Started", "Cost"]);

@@ -23,6 +23,7 @@ export function useFormat() {
     lasting: (seconds: number) => lasting(seconds, tongue.value),
     elapsed: (start: string, end: string | null, now: number) => elapsed(start, end, now, tongue.value),
     usd: (n: number) => usd(n, tongue.value),
+    decimal: (n: number) => decimal(n, tongue.value),
     whole: (n: number) => whole(n, tongue.value),
     ago: (iso: string | null | undefined, now: number) => ago(iso, now, tongue.value),
   };

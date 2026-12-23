@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, aimedDay, dayLabel, dayOf, dayTime, daysUntil, duration, hour, lasting, localZone, shortId, shortPath, shortTime, tokens, usd, whole, zoneOr, elapsed } from "./format.ts";
+import { ago, aimedDay, dayLabel, dayOf, dayTime, daysUntil, duration, hour, lasting, localZone, shortId, shortPath, shortTime, tokens, decimal, usd, whole, zoneOr, elapsed } from "./format.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -164,3 +164,8 @@ test("a zone is a valid IANA name or the fallback", () => {
 });
 
 test("the runtime's zone is the one `pnpm test` fixes", () => assert.equal(localZone(), PARIS));
+
+test("a measure of an axis is whole from ten up, else has two decimals at most, in the reader's language", () => {
+  assert.deepEqual([0, 50, 2.5, 0.123, 1234.5].map((n) => decimal(n, { language: "fr" })), ["0", "50", "2,5", "0,12", "1\u202F235"]);
+  assert.equal(decimal(2.5, { language: "en" }), "2.5");
+});

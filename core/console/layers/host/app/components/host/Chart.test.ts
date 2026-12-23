@@ -45,3 +45,18 @@ test("a Mac's chart is its pressure from 0 to 4, and no temperature means no sec
   const none = await mount(Chart, { history: day, modelValue: "24h" });
   assert.equal(none.findAll(".line-chart").length, 1);
 });
+
+test("a click on an entry of the legend leaves its series alone, its silences kept; a second click brings the others back", async () => {
+  const { find, findAll } = await mount(Chart, { history: day, modelValue: "24h" });
+  const drawn = () => findAll("svg [data-series]").map((g) => g.getAttribute("data-series"));
+  const cpu = find(".line-chart__legend [data-series=cpu] button") as HTMLButtonElement;
+  assert.deepEqual(drawn(), ["cpu", "mem", "swap", "disk"]);
+  cpu.click();
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(drawn(), ["cpu"]);
+  assert.equal(cpu.getAttribute("aria-pressed"), "true");
+  assert.deepEqual([findAll("svg polyline").length, findAll("svg circle").length], [1, 1]);
+  cpu.click();
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(drawn(), ["cpu", "mem", "swap", "disk"]);
+});

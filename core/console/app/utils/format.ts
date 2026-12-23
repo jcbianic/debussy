@@ -111,6 +111,9 @@ export function aimedDay(day: string, now: number, zone: string, { language, t }
 
 export const minutes = (a: string, b: string | number) => Math.round(((typeof b === "number" ? b : Date.parse(b)) - Date.parse(a)) / 60000);
 
+/** A measure of a chart's axis: whole from ten up, else two decimals at most, « 2,5 », « 2.5 ». */
+export const decimal = (n: number, tongue: Pick<Tongue, "language">): string => (Math.abs(n) >= 10 || Number.isInteger(n) ? whole(n, tongue) : String(Number(n.toFixed(2))).replace(".", tongue.language === "en" ? "." : ","));
+
 /** An amount in dollars, two decimals: « 1 234,50 $US », « $1,234.50 ». Written here as `Intl` writes it, so that Node and every browser agree. */
 export function usd(n: number, { language }: Pick<Tongue, "language">): string {
   const [dollars, cents] = Math.abs(n).toFixed(2).split(".") as [string, string];

@@ -1498,12 +1498,16 @@ class Assignments:
             given = [g for g in given if g[1] != id and d.within(g[2], first, last)]
             trees = self._store.measured([g[0] for g in given])
             runs = {_own(a): 0 for a in held if d.within(a.entry.born_at, first, last)}
-            for owner, _, _, n, _ in sessions:
+            for owner, _, _, n, _, _ in sessions:
                 if owner in runs:
                     runs[owner] += n
         ended = {key(d.parse_owner(o.owner)): o.outcome for w in self._works(id) for o in w.owners}
-        chosen = [(at, cost) for _, at, cost, _, _ in sessions if d.within(at, first, last)]
-        points = [CostPoint(session=sid, at=at, cost_usd=cost) for _, at, cost, _, sid in reversed(sessions) if d.within(at, first, last)]
+        chosen = [(at, cost) for _, at, cost, _, _, _ in sessions if d.within(at, first, last)]
+        points = [
+            CostPoint(session=sid, at=at, cost_usd=cost, live=live)
+            for _, at, cost, _, sid, live in reversed(sessions)
+            if d.within(at, first, last)
+        ]
         own = round(sum(c for _, c in chosen), 4)
         given_trees = d.delegated([(role, trees.get(i, (0.0, []))[0]) for i, role, _ in given], own)
         return AgentCosts(

@@ -213,6 +213,10 @@
       "blocked": "{n} carte bloquée : elle vous attend | {n} cartes bloquées : elles vous attendent",
       "label": "Observabilité"
     },
+    "chart": {
+      "all": "Toutes les séries",
+      "alone": "{label} seule"
+    },
     "pager": {
       "navigation": "Pagination",
       "range": "{from}–{to} sur {total}",
