@@ -775,6 +775,38 @@ for (const group of [...new Set(ENGLISH_PAGES.map((p) => p.group))]) {
   });
 }
 
+test("by a slow gateway a click answers at once: the sidebar and the crumbs go there, then the page's frame, then the page; a badge lost leads to the door", EACH, async () => {
+  const before = errors.length;
+  await page.goto(`${BASE}/agents`);
+  await hydrated();
+  const asked = [];
+  let answer; const held = new Promise((r) => { answer = r; });
+  const slow = async (r) => { const url = new URL(r.request().url()); asked.push(url.pathname); if (!url.pathname.endsWith("/changes")) await held; await r.continue().catch(() => {}); };
+  await page.route("**/api/**", slow);
+  try {
+    await page.evaluate(() => { void window.useNuxtApp().$router.push("/observability/queue"); });
+    const frame = page.locator("[data-test=arrival]");
+    await frame.waitFor();   // nothing has answered yet
+    assert.match(await page.locator("header").first().innerText(), /File/);
+    assert.match(await frame.innerText(), /File/);
+    assert.ok(!asked.includes("/api/director"), "the door is not asked again");
+    answer();
+    await frame.waitFor({ state: "detached" });
+    assert.equal(new URL(page.url()).pathname, "/observability/queue");
+  } finally { answer(); await page.unroute("**/api/**", slow); }
+  await page.evaluate(() => { void window.useNuxtApp().$router.push("/agents"); });
+  await page.waitForURL(/\/agents$/);
+  await forgetTheSession();
+  await page.evaluate(() => { void window.useNuxtApp().$router.push("/observability/queue"); });
+  await page.waitForURL(/\/login\?then=/);
+  await hydrated();
+  await page.fill("[data-test=director-login]", "jc");
+  await page.fill("[data-test=director-password]", "un mot de passe");
+  await page.click("[data-test=director-give]");
+  await page.waitForURL((u) => u.pathname !== "/login");
+  errors.splice(before);   // the reads refused, looked for here
+});
+
 test("the old address of the sessions redirects, its query with it, and so does the return of the login", EACH, async () => {
   const before = errors.length;
   await forgetTheSession();
