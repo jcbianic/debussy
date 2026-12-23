@@ -1,14 +1,21 @@
-// Nuxt's auto-imports are read from the maps `nuxt prepare` writes in .nuxt/. A component from outside the console is taken from stubs.mjs. Vue
-// itself first imports window.mjs, which reads `document` as it loads.
+// The hooks that load the console's components and composables for the tests, in the tests' own thread: a second one would load Vue, happy-dom and
+// every util again. Nuxt's auto-imports are read from the maps `nuxt prepare` writes in .nuxt/. A component from outside the console is taken from
+// stubs.mjs.
+import "./window.mjs";   // before Vue, which reads `document` as it loads
 import { readFileSync, readdirSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
+import { registerHooks, stripTypeScriptTypes } from "node:module";
 import { dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { componentLines, importLines } from "../lint/nuxt-maps.mjs";
+import * as vue from "vue";
+import * as sfc from "vue/compiler-sfc";
+import { componentLines, exported, importLines } from "../lint/nuxt-maps.mjs";
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
 const NUXT = resolvePath(ROOT, ".nuxt");
 const url = (path) => pathToFileURL(resolvePath(ROOT, path)).href;
+/* No source map: nothing reads it. */
+const parse = (source, filename) => sfc.parse(source, { filename, sourceMap: false }).descriptor;
+const compileScript = (descriptor, options) => sfc.compileScript(descriptor, { id: descriptor.filename, sourceMap: false, ...options });
 
 /* The composables a presenter may call, which have no effect: they read the locale, the keymap the layout provides (none: empty), the shell's state (`useNav`, `useDraftLink`; `useSidebarClaim` and `useAsideClaim` only write it, and a test reads it in test/nuxt.ts's `states`), the browser's selection, an IntersectionObserver or the videos they are given. */
 export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "useKeyboard", "emitConsoleEvent", "useDraftLink", "useSidebarClaim", "useAsideClaim", "asideFolded", "useAside", "useNav", "trackCardTextSelection", "trackCardSpotDrag", "trackCardWalkStory", "useReading", "cardZoneDraft", "cardClips"]);
@@ -30,37 +37,36 @@ function regionComposables(filename, { composables }) {
 }
 
 let maps;
-/* Read on the first .vue only: the other tests do not pay for it. */
-async function autoImports() {
+/* Read on the first .vue only: the other tests do not pay for it. What a file exports is read in its text: loaded here, it would ask for these very maps. */
+function autoImports() {
   if (maps) return maps;
   const values = new Map();
   const composables = new Map();
   for (const [names, src] of importLines()) {
+    const file = resolvePath(NUXT, `${src}.ts`), from = pathToFileURL(file).href;
     if (/^\.\.\/(app|layers\/\w+\/app)\/composables\//.test(src)) {
-      // A composable is not imported here (loading it would ask for these very maps): its names are taken as they stand.
       for (const name of names) {
-        composables.set(name, pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href);
-        if (PURE_COMPOSABLES.has(name)) values.set(name, composables.get(name));   // a presenter may bind them: they read the locale, nothing else
+        composables.set(name, from);
+        if (PURE_COMPOSABLES.has(name)) values.set(name, from);   // a presenter may bind them: they read the locale, nothing else
       }
-      continue;
+    } else if (src === "vue") { for (const name of names) if (name in vue) values.set(name, src); }
+    else if (/^\.\.\/(app|layers\/\w+\/app)\/utils\//.test(src)) {
+      const given = exported(file);
+      for (const name of names) if (given.has(name)) values.set(name, from);
     }
-    const from = src === "vue" ? "vue" : /^\.\.\/(app|layers\/\w+\/app)\/utils\//.test(src) ? pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href : null;
-    if (!from) continue;
-    const runtime = await import(from);
-    for (const name of names) if (name in runtime) values.set(name, from);
   }
   values.set("useI18n", "vue-i18n");   // @nuxtjs/i18n's auto-import: the package itself (a composable gets it from test/nuxt.ts)
   const components = new Map();
   for (const [name, path] of componentLines())
     components.set(name, pathToFileURL(resolvePath(NUXT, path)).href);
-  const stubs = new Set(Object.keys(await import("./stubs.mjs")));
-  const nuxt = new Set(Object.keys(await import("./nuxt.ts")).filter((n) => /^(use|navigate|refresh|reload)[A-Z]/.test(n)));
-  return (maps = { values, composables, nuxt, components, stubs, ...(await import("vue/compiler-sfc")) });
+  const stubs = exported(resolvePath(ROOT, "test/stubs.mjs"));
+  const nuxt = new Set([...exported(resolvePath(ROOT, "test/nuxt.ts"))].filter((n) => /^(use|navigate|refresh|reload)[A-Z]/.test(n)));
+  return (maps = { values, composables, nuxt, components, stubs });
 }
 
-function imports(source, filename, { values, composables, components, stubs, nuxt, compileScript, parse }, acting = new Map()) {
-  const { descriptor } = parse(source, { filename });
-  const declared = compileScript(descriptor, { id: filename }).bindings ?? {};
+function imports(source, filename, { values, composables, components, stubs, nuxt }, acting = new Map()) {
+  const descriptor = parse(source, filename);
+  const declared = compileScript(descriptor).bindings ?? {};
   const template = descriptor.template?.content ?? "";
   const named = new Map();
   const lines = [];
@@ -82,12 +88,10 @@ function imports(source, filename, { values, composables, components, stubs, nux
 }
 
 function compile(raw, filename, maps) {
-  const { compileScript, parse } = maps;
-  const source = parse(raw, { filename }).descriptor.scriptSetup ? raw : `<script setup lang="ts"></script>\n${raw}`;
-  const at = parse(source, { filename }).descriptor.scriptSetup.loc.start.offset;
+  const source = parse(raw, filename).scriptSetup ? raw : `<script setup lang="ts"></script>\n${raw}`;
+  const at = parse(source, filename).scriptSetup.loc.start.offset;
   const withImports = `${source.slice(0, at)}\n${imports(source, filename, maps, isRegion(filename) ? regionComposables(filename, maps) : undefined)}\n${source.slice(at)}`;
-  const { content } = compileScript(parse(withImports, { filename }).descriptor, { id: filename, inlineTemplate: true });
-  return stripTypeScriptTypes(content);
+  return stripTypeScriptTypes(compileScript(parse(withImports, filename), { inlineTemplate: true }).content);
 }
 
 function composable(raw, { values, composables, nuxt }) {
@@ -105,24 +109,22 @@ function composable(raw, { values, composables, nuxt }) {
   return `${lines.join("\n")}\n${code}`;
 }
 
-export async function load(href, context, next) {
+function load(href, context, next) {
   // A file imported `?raw` (the drawing of the curtain): its text, as Vite gives it.
   if (href.endsWith("?raw")) return { format: "module", shortCircuit: true, source: `export default ${JSON.stringify(readFileSync(fileURLToPath(href.slice(0, -4)), "utf8"))};` };
-  if (href.endsWith("/node_modules/vue/index.mjs")) {
-    const vue = await next(href, context);
-    return { ...vue, source: `import "${url("test/window.mjs")}";\n${vue.source}` };
-  }
   if (/\/composables\/[^/]+(?<!\.test)\.ts$/.test(href))
-    return { format: "module", shortCircuit: true, source: composable(readFileSync(fileURLToPath(href), "utf8"), await autoImports()) };
+    return { format: "module", shortCircuit: true, source: composable(readFileSync(fileURLToPath(href), "utf8"), autoImports()) };
   if (!href.endsWith(".vue")) return next(href, context);
   const filename = fileURLToPath(href);
-  return { format: "module", shortCircuit: true, source: compile(readFileSync(filename, "utf8"), filename, await autoImports()) };
+  return { format: "module", shortCircuit: true, source: compile(readFileSync(filename, "utf8"), filename, autoImports()) };
 }
 
 /* A package the console depends on (vue…), imported by a layer that lives outside it (an extension's, ADR 0057): looked for from the console. */
-export async function resolve(specifier, context, next) {
-  try { return await next(specifier, context); } catch (error) {
+function resolve(specifier, context, next) {
+  try { return next(specifier, context); } catch (error) {
     if (error?.code !== "ERR_MODULE_NOT_FOUND" || /^[./]|^node:|^file:/.test(specifier)) throw error;
     return next(specifier, { ...context, parentURL: pathToFileURL(`${ROOT}/`).href });
   }
 }
+
+registerHooks({ load, resolve });

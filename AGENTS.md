@@ -285,6 +285,7 @@ e2e. From a checkout it runs on a temporary runtime of its own and measures noth
 - On a fresh clone or after a `nuxt prepare`, run `pnpm typecheck` before `pnpm lint`: `.nuxt/` is stale until then.
 - `pnpm e2e` needs `uv sync`, `pnpm install` and Playwright's Chromium and WebKit (`pnpm exec playwright install chromium webkit`), and runs `debussy start` of the checkout `DEBUSSY_HOME` names: in a session of an
   instance, set it to the worktree under test. It runs several files at once, an instance each (`scripts/e2e.mjs`, `E2E_PROCESSES`), and `sessions.e2e.test.mjs` in parts: a test there builds on its own part alone.
+- `pnpm test` needs Node 22.15 or later: `core/console/test/vue-hooks.mjs` loads the components through `module.registerHooks`.
 - To run Debussy by hand, start a dev instance outside the checkout: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project
   ../debussy/core debussy instance init --dev`, then `uv sync && uv run debussy start`, and `uv run debussy stop` from the same folder.
 - A check that fails now and then is a bug to root-cause, never a reason to re-run until it passes.
