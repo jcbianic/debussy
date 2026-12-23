@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "nuxt dev --port 3150",
     "build": "nuxt build",
-    "typecheck": "node scripts/gateway-types.mjs && nuxt typecheck",
+    "typecheck": "node scripts/gateway-types.mjs && node scripts/typecheck.mjs",
     "lint": "node --max-semi-space-size=64 scripts/lint.mjs",
     "lint:fix": "eslint --fix . && stylelint --fix \"app/assets/css/**/*.css\"",
     "test": "node scripts/test.mjs",
