@@ -141,8 +141,8 @@ Une passerelle plus lente que la période d'une lecture n'était jamais lue : ch
 lançait une autre, si bien que la charge montait et que l'écran ne changeait pas.
 
 **D8. Une lecture qui part attend la réponse de la précédente, et souffle.** Un minuteur ne relance pas une clé dont la lecture est en
-cours. Sa réponse reçue, il attend quatre fois ce qu'elle a duré, sans dépasser 30 s, et jamais moins que sa période : une passerelle
-lente est moins demandée, au lieu de l'être deux fois. Une lecture sans réponse au bout de 30 s est tenue pour perdue, et la suivante
+cours. Sa réponse reçue, il attend quatre fois ce qu'elle a duré, sans dépasser 30 s : une passerelle lente est moins demandée,
+au lieu de l'être deux fois. Si ce repos tient dans la période, elle suffit, et aucun tour du minuteur n'est sauté. Une lecture sans réponse au bout de 30 s est tenue pour perdue, et la suivante
 part. Les lectures `outside` suivent la même règle.
 
 **D9. La coque lit à son pas, un acte lit tout de suite.** Ce que la coque compte sur toutes les pages (les cartes des boards, les

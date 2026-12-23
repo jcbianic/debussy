@@ -343,6 +343,20 @@ test("a quick read rests no longer than its period", async () => {
   assert.equal(r.reads(), 2);
 });
 
+test("a quick read lets no turn of its timer go: a move heard just after it shows at that turn, not a period later", async () => {
+  const feed = ledgerFeed();
+  const m = manual();
+  let at = 0;
+  const r = slow();
+  changing(m.clock, feed, () => at).start(r.tick, 2000);
+  at = 3900; feed.said("a:1");
+  at = 3950; await r.end();
+  at = 3960; feed.said("a:2");
+  assert.equal(r.reads(), 1);
+  at = 4000; m.fire();
+  assert.equal(r.reads(), 2);
+});
+
 test("a read that never answers is given up after 30 s", () => {
   const m = manual();
   let at = 0;

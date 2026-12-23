@@ -53,8 +53,9 @@ const RESTS = 4;
 
 /** The pace of one timer's reads: `run` starts one, `rests` says that another would come on top of it, or too soon after it. A read asked
  *  again on its period while the last one goes cancels it, so that a gateway slower than the period never has its answer drawn, and works
- *  for nothing. A read that goes for `LEDGER_QUIET_MS` is given up: the next one is asked. */
-function breath(now: () => number) {
+ *  for nothing. A read that goes for `LEDGER_QUIET_MS` is given up: the next one is asked. One whose rest ends within `ms`, the timer's
+ *  period, takes none: the period is its rest, and a turn let go would show what moved a whole period late. */
+function breath(now: () => number, ms: number) {
   let last = now(), rest = 0, turn = 0;
   return {
     since: () => now() - last,
@@ -65,7 +66,11 @@ function breath(now: () => number) {
       const going = tick();
       if (!(going instanceof Promise)) { rest = 0; return; }
       rest = LEDGER_QUIET_MS;
-      const ended = () => { if (mine === turn) rest = Math.min(LEDGER_QUIET_MS, (now() - last) * (1 + RESTS)); };
+      const ended = () => {
+        if (mine !== turn) return;
+        const whole = (now() - last) * (1 + RESTS);
+        rest = whole > ms ? Math.min(LEDGER_QUIET_MS, whole) : 0;
+      };
       going.then(ended, ended);
     },
   };
@@ -75,7 +80,7 @@ function breath(now: () => number) {
 export function breathing(clock: Clock, now: () => number = () => Date.now()): Clock {
   return {
     start(tick, ms) {
-      const pace = breath(now);
+      const pace = breath(now, ms);
       return clock.start(() => { if (!pace.rests()) pace.run(tick); }, ms);
     },
     stop: (handle) => clock.stop(handle),
@@ -139,7 +144,7 @@ export const LEDGER = ledgerFeed();
 export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () => Date.now()): Clock {
   return {
     start(tick, ms) {
-      const pace = breath(now);
+      const pace = breath(now, ms);
       let moved = false;
       let acts = feed.acts;   // the tab's acts this read has followed
       const read = () => { moved = false; pace.run(tick); };
