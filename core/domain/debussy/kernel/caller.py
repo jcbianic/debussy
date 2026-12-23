@@ -107,3 +107,17 @@ def shown(p: Party, names: Mapping[str, str]) -> str:
     the login when the name is not known), else its key."""
     k = key(p)
     return names.get(k, p.ref or k) if p.kind in ("session", "director") else k
+
+
+@dataclass(frozen=True)
+class Called:
+    """How a person reads the sessions an owner holds, as the brick that keeps the owner says it, data the edges compose: `label`, which
+    shows a session instead of its name; `agent_name`, who plays; `for_name`, the agent it was asked by (empty: no delegation); `place`, the
+    opaque key of what it works for in the end, whatever the number of delegations, and `place_name`, its name (both empty when no brick
+    names it)."""
+
+    label: str
+    agent_name: str = ""
+    for_name: str = ""
+    place: str = ""
+    place_name: str = ""

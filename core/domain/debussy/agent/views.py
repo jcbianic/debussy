@@ -166,6 +166,10 @@ class AssignmentView(View):
     role_name: str = ""
     owner: str
     owner_name: str
+    place: str = (
+        ""  # a delegation's: what it works for in the end, an opaque `<kind>:<ref>`, and its name; empty: no delegation, or nobody names it
+    )
+    place_name: str = ""
     requester: str
     requester_name: str
     title: str = ""
@@ -178,6 +182,7 @@ class AssignmentView(View):
     cost_usd: float = 0.0
     archived: bool = False
     thread: str = ""
+    thread_name: str = ""  # what its thread holds, as its owner calls it (`stage:landing`: « Atterrissage »); empty: nothing, or it is gone
     due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
     read_only: bool = False  # it was born read-only (`Birth.read_only`): what a brick above reads to hold its sessions off what writes
 

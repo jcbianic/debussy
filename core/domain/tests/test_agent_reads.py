@@ -54,16 +54,17 @@ def test_the_polled_reads_of_agent_keep_their_count(world):
         world.sessions.tell(Tell(name=f"by-hand-{n}", text="x", owner=TICKET, role="lead", start=Start(cwd="/w")), DIRECTOR)
     owners = ["ticket:1", "ticket:2", "ticket:3"]
     sessions = [s.id for s in world.sessions.find(owners=[TICKET], archived=None)][:10]
+    named = [key(world, n) for n in ("n0", "n1", "top0")]
     counted = {
         "owned_by": len(queries(world, lambda: world.assignments.owned_by(owners))),
         "reach": len(queries(world, lambda: world.assignments.reach([TICKET], 8))),
         "session_ids": len(queries(world, lambda: world.assignments.session_ids([TICKET], 8))),
         "roots": len(queries(world, lambda: world.assignments.roots(sessions))),
-        "labels": len(queries(world, lambda: world.assignments.labels([key(world, "n0"), key(world, "n1"), key(world, "top0")]))),
+        "labels": len(queries(world, lambda: world.assignments.labels(named))),
         "list": len(queries(world, lambda: world.assignments.list(owner=TICKET))),
         "get": len(queries(world, lambda: world.assignments.get("n0"))),
     }
-    assert counted == {"owned_by": 5, "reach": 5, "session_ids": 1, "roots": 2, "labels": 35, "list": 7, "get": 11}
+    assert counted == {"owned_by": 5, "reach": 5, "session_ids": 1, "roots": 2, "labels": 3, "list": 7, "get": 11}
 
 
 @pytest.mark.proves("385:C6")

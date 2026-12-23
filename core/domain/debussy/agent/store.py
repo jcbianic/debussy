@@ -159,6 +159,16 @@ _TREE = """
         UNION SELECT t.root, s.id, t.depth + 1 FROM t CROSS JOIN sessions s ON s.owner_kind = 'session' AND s.owner_ref = t.id WHERE t.depth < 64)"""
 
 
+# From each assignment given, the ones above it, each owner that is an assignment followed up.
+_ABOVE = """
+    WITH RECURSIVE up(root, kind, ref, depth) AS (
+        SELECT id, owner_kind, owner_ref, 0 FROM assignments WHERE id IN (SELECT value FROM json_each(?))
+        UNION SELECT up.root, a.owner_kind, a.owner_ref, up.depth + 1 FROM up CROSS JOIN assignments a ON a.id = CAST(up.ref AS INTEGER)
+        WHERE up.kind = 'assignment' AND up.depth < 64)
+    SELECT up.root, a.role, a.owner_kind, a.owner_ref FROM up CROSS JOIN assignments a ON a.id = CAST(up.ref AS INTEGER)
+    WHERE up.kind = 'assignment' ORDER BY up.root, up.depth"""
+
+
 # The same shape as `_TREE`, from owners given as a JSON list of [root, kind, ref].
 _REACH = """
     WITH RECURSIVE
@@ -271,6 +281,16 @@ class AssignmentStore:
             return {}
         rows = self._db.execute("SELECT * FROM assignments WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(list(ids)),))
         return {int(e.id): e for e in map(_entry, rows) if e.id is not None}
+
+    def above(self, ids: Sequence[int]) -> dict[int, tuple[str, Owner]]:
+        """For each of these assignments that another owns: the role of the one just above it, and the owner the climb ends at, the first
+        that is no assignment (the last one read when the chain breaks). One read, whatever their number and their depth."""
+        rows = self._db.execute(_ABOVE, (json.dumps(list(ids)),)) if ids else ()
+        found: dict[int, tuple[str, Owner]] = {}
+        for r in rows:  # by depth: the first row says the role above, the last where the climb ends
+            role = found[r["root"]][0] if r["root"] in found else r["role"]
+            found[r["root"]] = (role, Owner(r["owner_kind"], r["owner_ref"]))
+        return found
 
     def bearing(self, refs: Sequence[str]) -> tuple[set[str], set[int]]:
         """Of `refs`, those an assignment bears as its name, and the ids of the assignments the others are (one short read each)."""

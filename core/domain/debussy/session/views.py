@@ -475,6 +475,10 @@ class SessionView(View):
     id: str
     name: str
     label: str = ""  # what a person reads of it: the label its owner gives (« Verdi · steward d'étape landing · Debussy »), else its name
+    agent_name: str = ""  # who plays it, by name (`role` is its id), when its owner says it
+    for_name: str = ""  # the agent it was asked by, when it is a delegation's
+    place: str = ""  # what it works for in the end, an opaque `<kind>:<ref>`, whatever the delegations between (`kernel.caller.Called`); empty: none, or nobody names it
+    place_name: str = ""
     status: SessionStatus
     started_at: str
     ended_at: str | None = None

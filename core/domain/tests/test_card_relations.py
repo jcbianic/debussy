@@ -59,9 +59,9 @@ def test_the_director_the_handler_and_the_delegations_are_parties_with_their_dep
     assert [(p.name, p.kind, p.depth) for p in got.parties] == [
         ("Directeur", "director", 0),
         ("card-handler · Une carte", "assignment", 0),
-        ("architect · pour card-handler", "assignment", 1),
-        ("developer · pour card-handler", "assignment", 1),
-        ("architect · pour architect", "assignment", 2),
+        ("architect · #1 Une carte", "assignment", 1),
+        ("developer · #1 Une carte", "assignment", 1),
+        ("architect · #1 Une carte", "assignment", 2),
     ]
     assert got.card == card and got.root == got.parties[1].key and got.root_name == "card-handler · Une carte"
     assert got.parties[2].owner == got.root and got.parties[4].owner == below
@@ -93,13 +93,13 @@ def test_the_delegations_enter_in_the_order_of_their_first_exchange_and_the_othe
     assert [(p.name, p.entered, p.first_at) for p in got.parties] == [
         ("Directeur", 0, "2026-11-08T10:00:00Z"),
         ("card-handler · Une carte", 0, "2026-11-08T10:00:00Z"),
-        ("developer · pour card-handler", 1, "2026-11-08T10:01:00Z"),
-        ("architect · pour card-handler", 2, "2026-11-08T10:02:00Z"),
+        ("developer · #1 Une carte", 1, "2026-11-08T10:01:00Z"),
+        ("architect · #1 Une carte", 2, "2026-11-08T10:02:00Z"),
     ]
     assert [(e.a_name, e.b_name) for e in got.exchanges] == [
         ("Directeur", "card-handler · Une carte"),
-        ("card-handler · Une carte", "developer · pour card-handler"),
-        ("card-handler · Une carte", "architect · pour card-handler"),
+        ("card-handler · Une carte", "developer · #1 Une carte"),
+        ("card-handler · Une carte", "architect · #1 Une carte"),
     ]
 
 
@@ -113,12 +113,12 @@ def test_what_is_told_goes_down_with_its_brief_apart_and_the_report_comes_back_u
     assert (down.kind, down.sender_name, down.to_name, down.preamble, down.text) == (
         "message",
         "card-handler · Une carte",
-        "architect · pour card-handler",
+        "architect · #1 Une carte",
         "Tu es l'architecte.\n\nSi tu hésites sur la commande à lancer : `debussy help`.",
         "Conçois-le.",
     )
     assert (up.sender_name, up.to_name, up.preamble, up.text) == (
-        "architect · pour card-handler",
+        "architect · #1 Une carte",
         "card-handler · Une carte",
         "",
         "Voici le plan.",
@@ -126,7 +126,7 @@ def test_what_is_told_goes_down_with_its_brief_apart_and_the_report_comes_back_u
     [_, exchange] = got.exchanges
     assert (exchange.a_name, exchange.b_name, exchange.down, exchange.up) == (
         "card-handler · Une carte",
-        "architect · pour card-handler",
+        "architect · #1 Une carte",
         1,
         1,
     )
@@ -183,10 +183,10 @@ def test_two_sessions_of_one_assignment_are_one_party_with_their_cost_together_a
     world.agent.finish(second.run, cost=0.5)
     world.sessions.sweep()
     got = world.cards.relations(str(card))
-    [archi] = [p for p in got.parties if p.name == "architect · pour card-handler"]
+    [archi] = [p for p in got.parties if p.name == "architect · #1 Une carte"]
     assert (archi.sessions, archi.cost_usd) == (2, 2.0)
     assert [(e.a_name, e.b_name, e.down, e.up) for e in got.exchanges if e.a_name == "card-handler · Une carte"] == [
-        ("card-handler · Une carte", "architect · pour card-handler", 1, 0)
+        ("card-handler · Une carte", "architect · #1 Une carte", 1, 0)
     ]  # the relief is the Director's word, not an exchange of the handler's
 
 
@@ -201,14 +201,14 @@ def test_what_sets_a_run_off_is_the_sender_of_the_first_message_it_read(world, c
     say(world, "archi-1", "Encore.", me)
     world.sessions.sweep()
     got = world.cards.relations(str(card))
-    [archi] = [p for p in got.parties if p.name == "architect · pour card-handler"]
+    [archi] = [p for p in got.parties if p.name == "architect · #1 Une carte"]
     assert [(r.n, r.by_name) for r in archi.runs] == [
         (1, "card-handler · Une carte"),
         (2, "card-handler · Une carte"),
     ]
     [root] = [p for p in got.parties if p.name == "card-handler · Une carte"]
     assert root.runs[0].by == "" or root.runs[0].by in {p.key for p in got.parties}
-    assert [m.run for m in got.messages if m.to_name == "architect · pour card-handler"] == [1, 2]
+    assert [m.run for m in got.messages if m.to_name == "architect · #1 Une carte"] == [1, 2]
     assert got.messages[0].delivered_at is not None
 
 
@@ -272,7 +272,7 @@ def test_an_handler_is_idle_while_a_delegation_works_even_when_its_own_session_i
     end(world, told.run, "10:05:00")
     got = world.cards.relations(str(card))
     assert states(got, "card-handler · Une carte") == [("10:00:00", "running"), ("10:02:00", "idle"), ("10:05:00", "done")]
-    assert states(got, "architect · pour card-handler") == [("10:01:00", "running"), ("10:05:00", "done")]
+    assert states(got, "architect · #1 Une carte") == [("10:01:00", "running"), ("10:05:00", "done")]
     assert states(got, "Directeur") == []
 
 
@@ -283,7 +283,7 @@ def test_a_party_is_idle_between_two_runs_and_failed_when_its_last_run_failed_or
     at(world, "10:03:00")
     again = say(world, "archi-1", "Encore.", world.sessions.get(f"card-{card}").session.id)
     end(world, again.run, "10:04:00", rc=1, error=True)
-    assert states(world.cards.relations(str(card)), "architect · pour card-handler") == [
+    assert states(world.cards.relations(str(card)), "architect · #1 Une carte") == [
         ("10:01:00", "running"),
         ("10:02:00", "idle"),
         ("10:03:00", "running"),
@@ -295,15 +295,15 @@ def test_a_party_whose_sessions_are_all_archived_is_archived(world, card):
     told = delegate(world, card, "archi-1", "architect")
     end(world, told.run, "10:02:00")
     world.sessions.archive(told.session, reason="fini")
-    assert states(world.cards.relations(str(card)), "architect · pour card-handler")[-1][1] == "archived"
+    assert states(world.cards.relations(str(card)), "architect · #1 Une carte")[-1][1] == "archived"
 
 
 def test_a_run_still_open_is_running_now(world, card):
     at(world, "10:01:00")
     delegate(world, card, "archi-1", "architect")
     got = world.cards.relations(str(card))
-    assert states(got, "architect · pour card-handler") == [("10:01:00", "running")]
-    assert [(r.n, r.ended_at) for p in got.parties for r in p.runs if p.name == "architect · pour card-handler"] == [(1, None)]
+    assert states(got, "architect · #1 Une carte") == [("10:01:00", "running")]
+    assert [(r.n, r.ended_at) for p in got.parties for r in p.runs if p.name == "architect · #1 Une carte"] == [(1, None)]
 
 
 def member(key, name, depth=1, owner="assignment:1", sessions=None, runs=(), received=(), **kw):
@@ -787,7 +787,7 @@ def test_what_a_session_of_the_card_told_outside_it_is_shown_as_off_the_handler(
     world.sessions.tell(Tell(name="steward-x", text="Peux-tu m'aider ?"), Caller("session", told.session))
     got = world.cards.relations(str(card))
     [out] = [m for m in got.messages if m.text == "Peux-tu m'aider ?"]
-    assert (out.sender_name, out.to_name, out.lateral) == ("architect · pour card-handler", "steward-x", True)
+    assert (out.sender_name, out.to_name, out.lateral) == ("architect · #1 Une carte", "steward-x", True)
     assert [p.kind for p in got.parties][-1] == "other"
     [e] = [x for x in got.exchanges if x.messages == [out.id]]
     assert e.lateral == 1

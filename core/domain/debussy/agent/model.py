@@ -68,6 +68,14 @@ def label(agent: str, held: str = "", where: str = "") -> str:
     return " · ".join(p for p in (agent, held, where) if p)
 
 
+def placed(place: Owner, name: str, title: str) -> str:
+    """Where a delegation works, on its session's label: what it works for in the end, with its number when its brick numbers it
+    (« #34 CI : passer de 14 à 8 minutes »), else what it was asked, which tells it from the agent's other delegations."""
+    if name and place.ref.isdigit():
+        return f"#{place.ref} {name}"
+    return title or name
+
+
 def talk_name(id: str, n: int = 1) -> str:
     """The name of the `n`th conversation with the agent `id` (ADR 0050): `talk-<id>`, `talk-<id>.2`…"""
     return conversation.name("talk", id, n)

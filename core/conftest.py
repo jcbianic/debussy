@@ -26,7 +26,7 @@ from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, confined, post_of
-from debussy.build import Debussy, card_history, card_jobs, marking, waking
+from debussy.build import Debussy, card_history, card_jobs, marking, named_stages, waking
 from debussy.card import Cards, NewCard
 from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
@@ -696,6 +696,7 @@ class World:
             reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
             places=lambda owners: {
                 **self.boards.named(owners),
+                **named_stages(self.boards, owners),
                 **self.plans.named(owners),
                 **{o: k.title for o, k in self.cards.known(owners).items()},
             },
