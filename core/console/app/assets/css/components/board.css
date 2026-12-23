@@ -1207,8 +1207,9 @@ span.board-reveal { color: var(--sk-ink3); }
 /* The button keeps its words for a screen reader: they are pushed out of its box. */
 .board-lothead__meaning .clamp__toggle { align-self: end; gap: 28px; width: 28px; height: 28px; margin: -4px 0; padding: 0 7px; overflow: hidden; white-space: nowrap; border-radius: 8px; }
 .board-lothead__meaning .clamp[data-open] .clamp__toggle { align-self: start; }
+.board-lothead__meaning .clamp__toggle > * { flex: none; }   /* or the words squeeze the icon away */
 .board-lothead__meaning .clamp__toggle:hover { background: var(--sk-sunk); }
-@container stage (max-width: 760px) { .board-lothead__meaning .clamp__toggle { width: 40px; height: 40px; margin: -10px -6px; padding: 0 13px; } }
+@media (max-width: 760px) { .board-lothead__meaning .clamp__toggle { width: 40px; height: 40px; margin: -10px -6px; padding: 0 13px; } }
 .board-lothead [data-new], .board-lotcards [data-new] { animation: lot-new 2.4s cubic-bezier(.2, .8, .2, 1) 1; }
 @keyframes lot-new { 0%, 35% { background: var(--sk-band); box-shadow: 0 0 0 6px var(--sk-band); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 .board-lothead__edit { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
