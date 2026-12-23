@@ -43,7 +43,7 @@ def test_an_attach_on_a_strict_agent_changes_the_line_of_mcp_alone(world):
     assert 'mcp = ["github", "linear"]' in after
     diff = [x for x in after.splitlines() if x not in before.splitlines()]
     assert diff == ['mcp = ["github", "linear"]']
-    assert d.changed(_kept(before), _kept(after)) == ["mcp"]
+    assert d.fingerprint(_kept(before)) != d.fingerprint(_kept(after))
 
 
 def _kept(text):

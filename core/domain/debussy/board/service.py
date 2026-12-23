@@ -1824,15 +1824,11 @@ class Boards:
         as `cycle_for` (ADR 0065, D10), so that it judges a card without naming Board."""
         return cycles(self._active(board)[1])
 
-    def artifacts_first(self, board: str) -> builtins.list[str]:
-        """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556): its own list, then the instance's for
-        the types it declares and has not named (`ranked`). Its active definition read from the ledger alone, the instance's list from its file
-        as at each ask; empty when neither says one. A reading order only: no gate reads it."""
-        return self._ranked(board, self._read_first())
-
     def artifacts_seen(self, board: str) -> builtins.list[str]:
-        """`artifacts_first` with the instance's list as `list`, `apply_preset` or `artifacts_first` last read it: no file read, what the
-        console polls (the page of a card) asks. The list moves on the next of those reads, which the console makes at each poll of the boards."""
+        """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556): its own list, then the instance's for
+        the types it declares and has not named (`ranked`); empty when neither says one. A reading order only: no gate reads it. No file
+        read, what the console polls (the page of a card) asks: the instance's list is as `list` or `apply_preset` last read it (the console
+        makes such a read at each poll of the boards)."""
         return self._ranked(board, self._seen_first())
 
     def _ranked(self, board: str, first: Sequence[str]) -> builtins.list[str]:

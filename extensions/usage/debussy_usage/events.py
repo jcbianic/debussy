@@ -58,12 +58,6 @@ class Command(_Event):
     via: Literal["key", "palette"]
 
 
-class Capped(_Event):
-    """Written by the extension alone, never accepted from the client."""
-
-    type: Literal["capped"]
-
-
 Event = Annotated[Click | Visit | Draft | Command, Field(discriminator="type")]
 
 

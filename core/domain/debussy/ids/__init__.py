@@ -14,12 +14,5 @@ Behind it: model.py (the format and `draw`, pure), store.py (its table), service
 from debussy.ids.model import is_issued
 from debussy.ids.service import Ids
 from debussy.ids.store import SCHEMA_V1, SCHEMA_V2
-from debussy.kernel.sqlite import Ledger
 
-
-def wire(ledger: Ledger) -> Ids:
-    """The module on the ledger."""
-    return Ids(ledger)
-
-
-__all__ = ["SCHEMA_V1", "SCHEMA_V2", "Ids", "is_issued", "wire"]
+__all__ = ["SCHEMA_V1", "SCHEMA_V2", "Ids", "is_issued"]

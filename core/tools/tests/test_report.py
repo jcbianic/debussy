@@ -292,7 +292,7 @@ def test_an_edge_is_a_pair_of_modules_one_imports_the_other_and_none_within_a_mo
     root = tree(tmp_path, imports=(("card", "queue"),))
     (root / "core/domain/debussy/card/inner.py").write_text("from debussy.card import x\n")
     (root / "core/cli/debussy_cli/app.py").write_text("import debussy.queue\n")
-    assert rp.edge_count(rp.run, root) == 2
+    assert len(rp.tree_shape(rp.run, root)["edges"]) == 2
 
 
 def test_structure_is_the_move_against_the_merge_base_zeros_included(tmp_path):

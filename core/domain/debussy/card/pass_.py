@@ -18,7 +18,7 @@ from debussy.card.board import Posting, Rules
 from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, followed, orphaned, owing, reunited, woken
 from debussy.card.store import CardStore
 from debussy.card.views import Released
-from debussy.cycle import Cycles, Facts, Gap
+from debussy.cycle import Cycles, Facts
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
@@ -42,7 +42,6 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        gaps: Callable[[Sequence[CardEntry], Cycles], builtins.list[tuple[CardEntry, tuple[Gap, ...]]]],
         mothers: Callable[[str, Cycles], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]], tuple[int, ...]]]],
         owing: Callable[[str, Cycles, Sequence[CardEntry]], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, int]]]]],
         clock: Callable[[], str],
@@ -51,10 +50,10 @@ class Pass:
         mark: Callable[[], str],
     ):
         """`mark`: where the ledger stands (`Ledger.mark`), what `run` reads to run again only once it moved; `wake`: whom a card
-        entering a state of a board is told to, if anyone (the composition root's); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them);
+        entering a state of a board is told to, if anyone (the composition root's);
         `mothers`: the live parent or blocked cards of a board, each with the gates open now that read its linked cards and the blockers it lost."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
-        self._journals, self._cycle_for, self._wake, self._gaps = journals, cycle_for, wake, gaps
+        self._journals, self._cycle_for, self._wake = journals, cycle_for, wake
         self._mothers, self._owing = mothers, owing
         self._clock = clock
         self._media = Media(media)

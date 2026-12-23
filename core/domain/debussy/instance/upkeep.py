@@ -25,11 +25,8 @@ Three acts, one read:
                                 definition again: asked of the runtime (ADR 0064), whose cycle `debussy start` watches. Refused to a
                                 session other than the instance's; invalid while the definition does not read (the restart would
                                 come back with the former one)
-    upkeep.update(caller, version)
-                                ask the `debussy start` that runs to update Debussy, then restart on the new code, through the
-                                runtime: a checkout by its commits, an installed Debussy to `version` (default: the newest its channel
-                                offers; refused with no pin, or up to date). The Director's act alone (ADR 0015 D7): refused to every
-                                session, the instance's too
+    upkeep.may_update(caller)   what an update asks first (`Keeper.update` does the rest): the Director's alone, refused to every
+                                session, the instance's too (ADR 0015 D7), and a definition that reads
 
     upkeep.reload()             what Debussy can take up without a restart, done now and said: the boards' folder read into the ledger
                                 (`Boards.sync`, which the engine's pass does every few seconds), the agents' files read again (each
@@ -462,10 +459,6 @@ class Upkeep:
             raise refused("NOT_YOURS", "seuls le Directeur et la session de l'instance redémarrent Debussy")
         self._defined(i.folder)  # INVALID while the file does not read: fix it first
         return self._runtime.restart()
-
-    def update(self, caller: Caller = DIRECTOR, version: str | None = None) -> Restart:
-        self.may_update(caller)
-        return self._runtime.update(version)
 
     def may_update(self, caller: Caller) -> None:
         """What an update asks first: the Director's alone, and a definition that reads (the restart after it would keep the former one)."""

@@ -563,6 +563,59 @@ def production_outside(module: str) -> list[str]:
     return [p.read_text(encoding="utf-8") for p in files if (DOMAIN / module) not in p.parents and "__pycache__" not in p.parts]
 
 
+# A name a module binds is read by production, or it is dead code, whether a package exports it or not.
+NAMED_BY_TESTS = {
+    "cli/debussy_cli/stack.py:listeners": "the listeners of the ports, which a test reads to see the stack came down",
+    "cli/debussy_cli/stack.py:LINT_TOOLS": "the tools of the lint step, pinned by a test against the console's package.json",
+    "domain/debussy/board/grammar.py:CORE_KEYS": "the keys the grammar knows of itself, pinned by a test against the templates",
+    "domain/debussy/queue/model.py:STATES": "the states of a job, which a test pins against the ledger's",
+}
+
+
+def nameless(sources: dict[str, str], offered: set[str]) -> set[str]:
+    """`path:name` of each name a module of `sources` binds at its head (function, class, constant, type alias) that no source reads: not
+    as a name, an attribute or an import (a package's plain re-export is none). Aside: the names `offered` to the extensions, those of an
+    `__all__`, the `__x__`, the decorated functions. It compares words: a homonym read elsewhere hides a dead name."""
+    read, bound, kept = set(), [], set(offered)
+    for path, source in sources.items():
+        nodes = walked(source)
+        for n in nodes:
+            if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Store):
+                read.add(n.id)
+            elif isinstance(n, ast.Attribute):
+                read.add(n.attr)
+            elif isinstance(n, ast.alias) and (not path.endswith("__init__.py") or n.asname not in (None, n.name)):
+                read.add(n.name.rpartition(".")[2])
+        for n in typing.cast(ast.Module, nodes[0]).body:
+            if isinstance(n, ast.ClassDef) or (isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and not n.decorator_list):
+                bound.append((path, n.name))
+            elif isinstance(n, ast.TypeAlias):
+                bound.append((path, n.name.id))
+            elif isinstance(n, ast.Assign | ast.AnnAssign):
+                targets = [t.id for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)]
+                bound += [(path, t) for t in targets]
+                if "__all__" in targets and n.value:
+                    kept |= {e.value for e in ast.walk(n.value) if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+    return {f"{path}:{name}" for path, name in bound if name not in read | kept and not name.startswith("__")}
+
+
+def test_every_name_of_a_module_has_a_user():
+    files = [*DOMAIN.rglob("*.py"), *CLI.rglob("*.py"), *GATEWAY.rglob("*.py")]
+    sources = {p.relative_to(CORE).as_posix(): p.read_text(encoding="utf-8") for p in files if "__pycache__" not in p.parts}
+    found = nameless(sources, {x.rpartition(".")[2] for x in offered_part()})
+    dead, stale = sorted(found - NAMED_BY_TESTS.keys()), sorted(NAMED_BY_TESTS.keys() - found)
+    assert not dead, "named by nothing in production (delete it, or list it in NAMED_BY_TESTS with why):\n" + "\n".join(dead)
+    assert not stale, "in NAMED_BY_TESTS, but read by production or gone:\n" + "\n".join(stale)
+
+
+@pytest.mark.proves("654:C4")
+def test_the_module_name_guard_bites():
+    lone = {"a/__init__.py": "from a.m import gone", "a/m.py": "def gone(): ...\nGONE = 1\ntype Gone = int\nclass Lost: ..."}
+    assert nameless(lone, set()) == {"a/m.py:gone", "a/m.py:GONE", "a/m.py:Gone", "a/m.py:Lost"}
+    assert nameless(lone | {"b.py": "from a.m import Lost\ngone(a.GONE, Gone)"}, set()) == set()
+    assert nameless({"a.py": "__all__ = ['x']\ndef x(): ...\ndef y(): ...\n@route\ndef z(): ..."}, {"y"}) == set()
+
+
 def interface_unused(
     exports: list[str],
     used: set[str],
@@ -574,7 +627,7 @@ def interface_unused(
 ) -> list[str]:
     """What an interface offers that nothing outside uses (`exports` against `used`, `verbs` against what `called` does with them: a
     method is called, `.verb(`, a property is read, `.verb`), but what is `kept` for the tests; and what is kept but used, or no longer offered."""
-    names = [x for x in exports if not x.startswith("SCHEMA_") and x != "wire"]
+    names = [x for x in exports if not x.startswith("SCHEMA_")]
     found = [f"{x}: exported, used by nothing outside" for x in names if x not in used and x not in kept]
     found += [f"{x}: kept for the tests, but used outside or not exported" for x in sorted(kept) if x in used or x not in names]
     calls, reads = set(re.findall(r"\.(\w+)\(", called)), set(re.findall(r"\.(\w+)", called))  # `\.v\(` and `\.v\b`, each once
@@ -622,7 +675,8 @@ def test_the_interface_guard_bites():
     assert names_used("host", "from debussy.host import Host, wire\nfrom debussy import account\naccount.wire(x)") == {"Host", "wire"}
     assert names_used("account", "from debussy import account as a\na.wire(x)\nb.quota") == {"wire"}
     assert interface_unused(["Host", "Probe", "SCHEMA_V1", "wire"], {"Host"}, ["now"], "h.now()", set(), set()) == [
-        "Probe: exported, used by nothing outside"
+        "Probe: exported, used by nothing outside",
+        "wire: exported, used by nothing outside",
     ]
     assert interface_unused(["Host", "Reading"], {"Host"}, ["now", "sample"], "h.now()", {"Reading"}, set()) == [
         "sample(): a verb nothing outside calls"
@@ -652,7 +706,7 @@ INTERFACE = {
     ),
     "board": (
         85,  # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
-        78,  # UX 50: + `Rules.codes`, whether a board's cards move code forward: a card of design has no Diff to show
+        77,  # UX 50: + `Rules.codes`, whether a board's cards move code forward: a card of design has no Diff to show
     ),
     "card": (
         123,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of
@@ -687,7 +741,7 @@ INTERFACE = {
         14,
     ),
     "ids": (
-        5,
+        4,
         4,
     ),
     "journal": (

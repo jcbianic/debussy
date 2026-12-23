@@ -376,14 +376,6 @@ def tree_shape(runner: Runner, root: Path) -> dict[str, Any]:
         return {"edges": None, "names": None, "errors": {"edges": repr(e), "names": repr(e)}}
 
 
-def edge_count(runner: Runner, root: Path) -> int:
-    """The ordered pairs of bricks where one imports the other, in the tree at `root`."""
-    edges = tree_shape(runner, root)["edges"]
-    if edges is None:
-        raise RuntimeError("the edges of the tree cannot be read")
-    return len(edges)
-
-
 Shapes = tuple[dict[str, Any], dict[str, Any]]
 
 

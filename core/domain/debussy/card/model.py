@@ -186,7 +186,6 @@ def director_only(caller: Caller, act: str) -> None:
         raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
 
 
-ORIGINS = ("board", "agent", "card")
 _ORIGIN = re.compile(r"(?P<kind>board|agent|card):(?P<ref>[^\s:]{1,64})")
 
 
@@ -445,14 +444,6 @@ class Turns:
     @property
     def queue(self) -> tuple[int, ...]:
         return self.waiting[self.free :]
-
-    @property
-    def spare(self) -> int | None:
-        """The places left once the cards that wait have theirs, what a routine asks (`when.places`); None: the board has no limit.
-        A paused board has none."""
-        if self.paused:
-            return 0
-        return max(0, self.capacity - len(self.active) - len(self.waiting)) if self.capacity else None
 
     def rank(self, card: int) -> int:
         """The card's place in the queue, from 1 (the next to start); 0: not in it."""
@@ -1105,11 +1096,6 @@ def announced(
                 text = f"À toi : la place de ta carte {id} « {c.title} » à l'état {state} est libre. L'état a avancé pendant que tu attendais : mets ta branche à jour avant de continuer."
                 out.append(Summons(c, text, Proof("line", None)))
     return out
-
-
-def stage_told(key: Sequence[str] | None, c: CardEntry) -> bool:
-    """Whether the stage steward of the state `c` is in was told this entry (`key`: what Board kept for it in `board_told`, the state and its `state_at`)."""
-    return key == (c.state, c.state_at)
 
 
 @dataclass(frozen=True)

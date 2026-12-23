@@ -2020,7 +2020,6 @@ class Assignments:
             {id: a.title for id, a in agents.items() if a.title},
             {id: a.description for id, a in agents.items() if a.description},
             {id: p for id, p in day.items() if p is not None},
-            {id: p.name for id, p in day.items() if p is not None and p.name},
             {id: p.word for id, p in day.items() if p is not None and p.word},
             self._upstream.personas.miscast(agents),
             {id: a.department for id, a in agents.items() if a.department},
@@ -2429,7 +2428,6 @@ class _Personas:
     titles: dict[str, str] = field(default_factory=dict)
     descriptions: dict[str, str] = field(default_factory=dict)
     persona: dict[str, Persona] = field(default_factory=dict)
-    persona_names: dict[str, str] = field(default_factory=dict)
     cast: dict[str, str] = field(default_factory=dict)
     miscast: Miscast = field(default_factory=Miscast)
     departments: dict[str, str] = field(default_factory=dict)
