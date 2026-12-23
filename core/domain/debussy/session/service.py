@@ -60,7 +60,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from debussy.kernel.caller import DIRECTOR, Bearer, Called, Caller, Owner, engine, is_director, pair, shown
 from debussy.kernel.caller import key as party_key
@@ -210,6 +210,8 @@ class Sessions:
         )
         self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
         self._history = threading.Lock()  # the streams of ended runs read for their skills, by one ask at a time (`skill_calls`)
+        # the last answers of `servers_seen`, by what was asked, and the mark they were read at
+        self._seen: tuple[tuple[int, str], dict[tuple[tuple[str, ...], int], _Seen]] = ((-1, ""), {})
 
     def tell(self, req: Tell, caller: Caller = DIRECTOR) -> Told:
         paused, pace, terms = self._paused(), self._pace(self._runner_of(req)), self._terms_of(req)
@@ -594,27 +596,26 @@ class Sessions:
 
     def servers_seen(self, roles: Iterable[str], days: int = 30) -> dict[str, builtins.list[ServerSeen]]:
         """What the runs of each of `roles` that ended in the last `days` days said of each MCP server, by role, then by server and by
-        whether the run was given it (see `ServerSeen`); a role that said nothing has none. Kept at the end of each run: one read of
-        the ledger alone whatever the number of roles, and a live run says nothing."""
-        found: dict[str, builtins.list[ServerSeen]] = {r: [] for r in roles}
+        whether the run was given it (see `ServerSeen`); a role that said nothing has none. A read of the ledger alone, one whatever the
+        number of roles, and a live run says nothing. Every page asks it of every agent (the instance's attention), so an answer is kept
+        until what it is made of moves (`SessionStore.servers_mark`, read at each ask) or a run it counts leaves the window."""
+        asked = tuple(dict.fromkeys(roles))
+        if not asked:
+            return {}
         with self._lock:
-            rows = self._store.servers_seen(list(found), _before(self._clock(), days)) if found else []
-        for r in rows:
-            found[r["role"]].append(
-                ServerSeen(
-                    server=r["server"],
-                    given=None if r["given"] is None else bool(r["given"]),
-                    ok=r["ok"],
-                    ko=r["ko"],
-                    session=r["session"],
-                    n=r["n"],
-                    at=r["at"],
-                    verdict=r["verdict"],
-                    status=r["status"],
-                    latest=bool(r["latest"]),
-                    last_given=bool(r["last_given"]),
-                )
-            )
+            mark, since = self._store.servers_mark(), _before(self._clock(), days)  # before the rows: what moves meanwhile moves it on
+            at, kept = self._seen
+            if at != mark:
+                kept = {}
+                self._seen = mark, kept
+            held = kept.get((asked, days))
+            if held is None or not held.since <= since < held.until:
+                rows = self._store.servers_seen(asked, since)
+                said = [(r["role"], ServerSeen.model_validate(dict(r))) for r in rows]
+                held = kept[asked, days] = _Seen(since, rows[0]["oldest"] if rows else "9", said)
+        found: dict[str, builtins.list[ServerSeen]] = {r: [] for r in asked}
+        for role, seen in held.said:
+            found[role].append(seen)
         return found
 
     def server_usage(self, server: str, days: int = 30) -> ServerUsage:
@@ -1475,6 +1476,15 @@ class Sessions:
         s = self._need(session)
         status, ended, cost = d.rollup(self._store.runs(session))
         self._store.save_session(replace(s, status=status, ended_at=ended, cost_usd=cost))
+
+
+class _Seen(NamedTuple):
+    """An answer of `servers_seen`, and the windows it holds for: those that open from `since` on and before `until`, when the first of
+    its runs to have ended leaves (never, "9", when none of them said anything)."""
+
+    since: str
+    until: str
+    said: builtins.list[tuple[str, ServerSeen]]
 
 
 def _before(stamp: str, days: int) -> str:

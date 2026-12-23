@@ -930,38 +930,40 @@ class SessionStore:
     def servers_seen(self, roles: Sequence[str], since: str) -> list[sqlite3.Row]:
         """What the runs of each of `roles` that ended after `since` said of each server, by `role`, server and `given`: the calls added
         up, the last run that said anything (`session`, `n`, `at`), the last that gave a verdict (`verdict`, `status`: `connected` when a
-        call worked or `init` said so, `failed` when `init` said `failed` or `needs-auth` and no call worked, else none) and whether the
-        server was seen in the role's last strict run (`latest`) and whether the role's last ended run was given it (`last_given`).
-        One read for all the roles: the ended runs of their sessions are read once (`ended`), found from the sessions, never by a scan
-        of the runs for each role."""
-        asked = "(SELECT value FROM json_each(?))"
-        newest = "ROW_NUMBER() OVER (PARTITION BY role ORDER BY started_at DESC, id DESC) AS k"
-        given = json.dumps(sorted(set(roles)))
+        call worked or `init` said so, `failed` when `init` said `failed` or `needs-auth` and no call worked, else none), whether the
+        server was seen in the role's last strict run (`latest`), whether the role's last run was given it (`last_given`), and when the
+        first of all those runs to end did (`oldest`). One read for all the roles, which goes through their runs once (`ended`) and
+        through what they said once (`said`, a row for those with a verdict and one for the others). Of two runs started in the same
+        second, the last is the one with the greater id."""
         return self._db.execute(
-            "WITH w AS MATERIALIZED (SELECT s.role, x.server, x.given, x.ok, x.ko, x.status, r.started_at, r.n, r.session_id,"
-            " CASE WHEN x.ok > 0 OR x.status = 'connected' THEN 'connected'"
-            " WHEN x.status IN ('failed', 'needs-auth') THEN 'failed' ELSE '' END AS verdict"
-            " FROM run_servers x JOIN runs r ON r.id = x.run_id JOIN sessions s ON s.id = r.session_id"
-            f" WHERE r.status NOT IN {_LIVE} AND r.ended_at > ? AND s.role IN {asked}),"
-            " ended AS MATERIALIZED (SELECT s.role, r.id, r.servers, r.ended_at, r.started_at"
-            f" FROM sessions s CROSS JOIN runs r ON r.session_id = s.id WHERE s.role IN {asked} AND r.status NOT IN {_LIVE}),"
-            f" strict AS MATERIALIZED (SELECT role, id FROM (SELECT role, id, {newest} FROM ended WHERE servers <> '' AND ended_at > ?)"
-            " WHERE k = 1),"
-            f" latest AS MATERIALIZED (SELECT role, servers FROM (SELECT role, servers, {newest} FROM ended) WHERE k = 1),"
-            " last AS (SELECT role, server, given, status, session_id, n, started_at, MAX(started_at) FROM w GROUP BY role, server, given),"
-            " judged AS (SELECT role, server, given, verdict, status, MAX(started_at) FROM w WHERE verdict <> ''"
-            " GROUP BY role, server, given)"
-            " SELECT g.role, g.server, g.given, g.ok, g.ko, l.session_id AS session, l.n, l.started_at AS at,"
-            " COALESCE(j.verdict, '') AS verdict, COALESCE(j.status, l.status) AS status,"
-            " EXISTS (SELECT 1 FROM strict t JOIN run_servers y ON y.run_id = t.id"
-            " WHERE t.role = g.role AND y.server = g.server AND y.given = 0) AS latest,"
-            " EXISTS (SELECT 1 FROM latest n, json_each(CASE WHEN n.servers = '' THEN '[]' ELSE n.servers END) e"
-            " WHERE n.role = g.role AND e.value = g.server) AS last_given"
-            " FROM (SELECT role, server, given, SUM(ok) AS ok, SUM(ko) AS ko FROM w GROUP BY role, server, given) g"
-            " JOIN last l ON l.role = g.role AND l.server = g.server AND l.given IS g.given"
-            " LEFT JOIN judged j ON j.role = g.role AND j.server = g.server AND j.given IS g.given ORDER BY g.role, g.server, g.given",
-            (since, given, given, since),
+            "WITH ended AS MATERIALIZED (SELECT s.role, r.id, r.session_id, r.n, r.started_at, r.ended_at, r.servers,"
+            " r.started_at || r.id AS place FROM runs r CROSS JOIN sessions s ON s.id = r.session_id"
+            f" WHERE r.status NOT IN {_LIVE} AND r.ended_at > ? AND s.role IN (SELECT value FROM json_each(?))),"
+            " said AS MATERIALIZED (SELECT e.role, x.server, x.given, CASE WHEN x.ok > 0 OR x.status = 'connected' THEN 'connected'"
+            " WHEN x.status IN ('failed', 'needs-auth') THEN 'failed' ELSE '' END AS verdict, x.status, SUM(x.ok) AS ok, SUM(x.ko) AS ko,"
+            " MAX(e.place) AS place, e.session_id AS session, e.n, e.started_at AS at"
+            " FROM ended e CROSS JOIN run_servers x ON x.run_id = e.id GROUP BY e.role, x.server, x.given, verdict <> ''),"
+            " last AS MATERIALIZED (SELECT role, servers, MAX(place) FROM ended GROUP BY role),"
+            " strict AS MATERIALIZED (SELECT role, id, MAX(place) FROM ended WHERE servers <> '' GROUP BY role)"
+            " SELECT g.role, g.server, g.given, SUM(g.ok) AS ok, SUM(g.ko) AS ko, MAX(g.place), g.session, g.n, g.at,"
+            " COALESCE(j.verdict, '') AS verdict, COALESCE(j.status, g.status) AS status,"
+            " EXISTS (SELECT 1 FROM strict t JOIN run_servers y ON y.run_id = t.id AND y.server = g.server"
+            " WHERE t.role = g.role AND y.given = 0) AS latest,"
+            " EXISTS (SELECT 1 FROM last l, json_each(CASE WHEN l.servers = '' THEN '[]' ELSE l.servers END) e"
+            " WHERE l.role = g.role AND e.value = g.server) AS last_given,"
+            " (SELECT MIN(ended_at) FROM ended) AS oldest"
+            " FROM said g LEFT JOIN said j ON j.role = g.role AND j.server = g.server AND j.given IS g.given AND j.verdict <> ''"
+            " GROUP BY g.role, g.server, g.given ORDER BY g.role, g.server, g.given",
+            (since, json.dumps(sorted(set(roles)))),
         ).fetchall()
+
+    def servers_mark(self) -> tuple[int, str]:
+        """What `servers_seen` is made of beside its window, for next to nothing: how many runs have ended (what a run said of the servers
+        is written as it ends, an ended run is never written again and none is ever deleted) and each session's role (`recast` moves it)."""
+        ended, roles = self._db.execute(
+            f"SELECT (SELECT COUNT(*) FROM runs) - (SELECT COUNT(*) FROM runs WHERE status IN {_LIVE}), json_group_array(role) FROM sessions"
+        ).fetchone()
+        return int(ended), roles
 
     def save_run_models(self, run: str, served: Iterable[ModelUsage]) -> None:
         """What each model served of this run, written once it has ended (a second write replaces the first)."""
