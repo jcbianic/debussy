@@ -120,6 +120,7 @@ watch(palette, (shown) => { if (!shown) typed.value = ""; });
 const overlays = useOverlays();
 const evolution = useEvolutionDialog(() => "instance");
 const hubOpen = useHubOpen();
+// The path, never the full path: a page that rewrites its query on arrival would close the lake the door has just opened.
 watch(() => route.path, () => (hubOpen.value = false));
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = browserReads(() => useInstanceShortcuts({ follow: true }));   // the keys are drawn in tooltips and `aria-keyshortcuts` alone: the defaults until they are read

@@ -203,8 +203,6 @@
       "allSourcesN": "Toutes les sources ({n})"
     },
     "observability": {
-      "title": "Observabilité",
-      "empty": "Rien à observer pour l'instant.",
       "label": "Observabilité"
     },
     "pager": {

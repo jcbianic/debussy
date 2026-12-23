@@ -253,7 +253,7 @@ test("up, down, up: the music comes back unready", async () => {
 });
 
 // The animations of a drawing, stood in (happy-dom runs none): one per `.curtain` node, so that a rewritten drawing has new ones, not started.
-async function animated(scene: number | null, run: (of: (root: Element | null) => number | null) => Promise<void>) {
+async function animated(scene: number | null | "played", run: (of: (root: Element | null) => number | null) => Promise<void>) {
   const all = new WeakMap<Element, { startTime: number | null }[]>();
   const proto = HTMLElement.prototype as unknown as { getAnimations?: () => unknown };
   const was = proto.getAnimations;
@@ -267,7 +267,7 @@ async function animated(scene: number | null, run: (of: (root: Element | null) =
   app.id = "__nuxt";
   app.innerHTML = '<div class="curtain" data-test="curtain"></div>';
   document.body.append(app);
-  all.set(app.firstElementChild!, [{ startTime: scene }]);
+  all.set(app.firstElementChild!, scene === "played" ? [] : [{ startTime: scene }]);   // played: finished, the browser lists it no more
   try { await run((root) => (root as HTMLElement).getAnimations()[0]!.startTime as number | null); } finally { proto.getAnimations = was; app.remove(); }
 }
 
@@ -287,6 +287,14 @@ test("hub: a rewritten drawing (the instance's name read after the mount) keeps 
     await nextTick();
     assert.notEqual(find(".curtain"), before, "the drawing was written again");
     assert.equal(start(find(".curtain")), 400);
+    unmount();
+  });
+});
+
+test("hub: a scene without a loop, all played, is not played again", async () => {
+  await animated("played", async (start) => {
+    const { find, unmount } = await mount(Curtain, { state: "hub" });
+    assert.equal(start(find(".curtain")), 0);
     unmount();
   });
 });

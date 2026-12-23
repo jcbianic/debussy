@@ -52,7 +52,7 @@ test("413:C3 the link opens « Créer le premier login » and the key leaves the
   await second.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 });
 
-test("413:C4 the first login opens the console under its name, and the printed link is dead", EACH, async () => {
+test("413:C4, 651:C3 the first login opens the console under its name, and the printed link is dead", EACH, async () => {
   await fill({ login: "jc", name: "Jean", password: PASSWORD, again: PASSWORD });
   await page.click("[data-test=found-give]");
   await page.waitForURL(`${hub.url}/`);

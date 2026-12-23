@@ -14,7 +14,12 @@ const status = computed(() => (props.starting ? t('shell.curtain.starting', { na
 const html = computed(() => curtainHtml(scene.value, { status: status.value, slow: t('shell.curtain.slow'), name: name.value, by: by.value, listen: { label: t('shell.curtain.listen'), where: t('shell.curtain.listenWhere') } }));
 // The scene already on screen: its animations are read here, at the setup (Nuxt may take the cold-start template out before the mount), and
 // handed on at the mount. The lake takes over any, the door's among them; a wait takes only the template's, or « longer than usual » would show at once.
-const starts = (root: Element | null | undefined) => root?.getAnimations?.({ subtree: true }).map((a) => ({ startTime: a.startTime as number | null })) ?? [];
+// A drawing with nothing left to run has played (a scene without a loop): the next one takes the page's own start, so it is born played.
+const starts = (root: Element | null | undefined) => {
+  const running = root?.getAnimations?.({ subtree: true });
+  if (!running) return [];
+  return running.length ? running.map((a) => ({ startTime: a.startTime as number | null })) : [{ startTime: 0 }];
+};
 const onScreen = () => [...document.querySelectorAll("[data-test=curtain]")].find((e) => props.state === "hub" || !e.closest("#__nuxt"));
 const inherited = typeof document === "undefined" ? [] : starts(onScreen());
 const drawing = useTemplateRef<HTMLElement>("drawing");

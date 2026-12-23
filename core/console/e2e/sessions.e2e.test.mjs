@@ -232,7 +232,7 @@ test("the door is served on the curtain's scene: the first bytes carry both, and
   assert.doesNotMatch(html, /id="rail"/);
 });
 
-test("413:C7 the door asks the Director's login, and the key founds nothing once one exists", EACH, async () => {
+test("413:C7, 651:C9 the door asks the Director's login, and the key founds nothing once one exists", EACH, async () => {
   const keyRefused = await fetch(`${BASE}/api/director/found`, { method: "POST", headers: json, body: JSON.stringify({ key, login: "bob", password: "un mot de passe" }) });
   assert.deepEqual([keyRefused.status, (await keyRefused.json()).code], [409, "EXISTS"]);
   const before = errors.length;
@@ -264,7 +264,7 @@ test("413:C7 the door asks the Director's login, and the key founds nothing once
   errors.splice(before).forEach((e) => assert.match(e, /401/));
 });
 
-test("an invitation: the Director chooses their password at /welcome, and the console opens under their login, name and image", EACH, async () => {
+test("651:C3 an invitation: the Director chooses their password at /welcome, and the console opens under their login, name and image", EACH, async () => {
   // `debussy director invite` needs the hub's terminal (3 without one): the same verb, through the domain
   const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('bob', 'Bob'))"], { cwd: core, env, encoding: "utf8" });
   assert.equal(invited.status, 0, invited.stderr);
@@ -619,7 +619,7 @@ test("the door in a browser that never signed in shows the lake", EACH, async ()
   });
 });
 
-test("the door gives way to the lake over the page asked for: the scene fades over it, no frame is bare, the moon does not rise again, and the scene ends detached", EACH, async () => {
+test("651:C6 the door gives way to the lake over the page asked for: the scene fades over it, no frame is bare, the moon does not rise again, and the scene ends detached", EACH, async () => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const door = await context.newPage();
   try {
@@ -648,6 +648,33 @@ test("the door gives way to the lake over the page asked for: the scene fades ov
   } finally {
     await context.close();
   }
+});
+
+test("651:C6 an instance's scene without a loop: its moon, once up, does not rise again from the door to the lake", EACH, async () => {
+  await withScene(sceneOf("moon").replace('class="curtain__layer"', 'class="curtain__layer curtain__layer--rise"'), async () => {
+    const { context, page: door } = await visitor();
+    try {
+      await watchFrames(door);
+      await door.goto(`${BASE}/observability/sessions`);
+      await door.waitForFunction(() => (localStorage.getItem("debussy-curtain-kept") ?? "").includes("curtain__layer--rise"));
+      await context.clearCookies();
+      await door.goto(`${BASE}/login`);
+      await door.locator("[data-test=director-door]").waitFor();
+      await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      await door.locator("[data-test=curtain] .curtain__layer--rise").waitFor({ state: "attached" });
+      await door.waitForTimeout(3_500);   // the moon's 2.5 s and its lag: nothing of the scene runs any more
+      await door.fill("[data-test=director-login]", "jc");
+      await door.fill("[data-test=director-password]", "un mot de passe");
+      await door.evaluate(() => { window.__frames = []; window.__watch(); });
+      await door.click("[data-test=director-give]");
+      await door.locator("[data-test=hub-resume]").waitFor();
+      await door.waitForTimeout(500);
+      assert.equal(await door.locator("[data-test=curtain-hub] .curtain__haze").count(), 0, "the instance's scene, not the lake");
+      assert.equal(await door.evaluate(() => window.__frames.filter((f) => f.rising).length), 0, "the moon rose again");
+    } finally {
+      await context.close();
+    }
+  });
 });
 
 test("a session that ends on a page leads to the door on the scene, and the door leads back to that page", EACH, async () => {
@@ -4326,7 +4353,7 @@ test("the curtain fills any window at a whole scale, the moon and its reflection
   }
 });
 
-test("cold start: `/` without a session leads to the door, and the login brings back to the Accueil", EACH, async () => {
+test("651:C1 cold start: `/` without a session leads to the door, and the login brings back to the Accueil", EACH, async () => {
   const { context, page: door } = await visitor({ login: false });
   try {
     await door.goto(BASE);
@@ -4352,7 +4379,7 @@ test("cold start: `/` without a session leads to the door, and the login brings 
   }
 });
 
-test("651 the door opens the lake over the page asked for, and nothing else does: a reload, a new tab", EACH, async () => {
+test("651:C2, 651:C4, 651:C5, 651:C7, 651:C8, 651:C10, 651:C11 the door opens the lake over the page asked for, and nothing else does: a reload, a new tab", EACH, async () => {
   const { id } = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Sous le lac", board: SELF }) })).json();
   for (const phone of [false, true]) {
     const { context, page: door } = await visitor({ login: false, ...(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true } : {}) });
@@ -4411,6 +4438,27 @@ test("651 the door opens the lake over the page asked for, and nothing else does
     } finally {
       await context.close();
     }
+  }
+});
+
+test("651:C2, 651:C4 the door on /observability opens the lake too, and its sign, which leads back where one is, puts it away", EACH, async () => {
+  const { context, page: door } = await visitor({ login: false });
+  try {
+    await door.goto(`${BASE}/observability`);
+    await door.waitForURL((u) => u.pathname === "/login");
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await door.fill("[data-test=director-login]", "jc");
+    await door.fill("[data-test=director-password]", "un mot de passe");
+    await door.click("[data-test=director-give]");
+    await door.waitForURL((u) => u.pathname === "/observability/sessions");
+    await door.locator("[data-test=hub-resume]").waitFor();
+    await door.waitForFunction(() => document.activeElement?.getAttribute("data-test") === "hub-resume");
+    await door.click("[data-test=hub-link-observability]");
+    await door.locator("[data-test=curtain-hub]").waitFor({ state: "detached", timeout: 5_000 });
+    assert.equal(new URL(door.url()).pathname, "/observability/sessions");
+  } finally {
+    await context.close();
   }
 });
 

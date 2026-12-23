@@ -36,8 +36,11 @@ const walk = (e: KeyboardEvent) => {
   const all = links(), at = all.indexOf(document.activeElement as HTMLElement);
   all[(at + step + all.length) % all.length]?.focus({ preventScroll: true });
 };
-// A link to the page already there moves no route: the lake puts itself away.
-const away = (e: MouseEvent) => { const el = e.target as Element; if (el.closest("[aria-current=page]") || !el.closest(".hub__tag, .hub__legend")) close(); };
+// A link to the page already there, or to the section it is in (which may redirect back to it), moves no route: the lake puts itself away.
+const away = (e: MouseEvent) => {
+  const el = e.target as Element, to = el.closest("a")?.getAttribute("href");
+  if ((to && `${window.location.pathname}/`.startsWith(`${to}/`)) || !el.closest(".hub__tag, .hub__legend")) close();
+};
 </script>
 
 <template>

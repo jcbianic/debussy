@@ -1,14 +1,8 @@
 <script setup lang="ts">
-definePageMeta({ crumbs: [{ label: tk("shell.observability.label") }] });
-const { t } = useI18n();
-useHead({ title: () => t("shell.observability.label") });
-const [first] = useObservabilityTabs().value;
-if (first) await navigateTo(first.to, { replace: true });
+// The router's redirect, never a navigation from the page's setup: that second move would close the lake the door opens over it (card 651).
+definePageMeta({ redirect: "/observability/sessions" });
 </script>
 
 <template>
-  <AppPage>
-    <template #title>{{ $t('shell.observability.title') }}</template>
-    <BaseEmpty>{{ $t('shell.observability.empty') }}</BaseEmpty>
-  </AppPage>
+  <div />
 </template>
