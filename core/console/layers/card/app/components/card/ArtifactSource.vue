@@ -348,7 +348,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <small v-if="changing && revision" class="source__hint" data-test="source-head-changes"><b>{{ t("card.source.changesHead", { from: revision.against, to: version }) }}</b> · {{ t("card.source.changesHelp") }}</small>
       <template v-else-if="margin"><small class="source__hint" data-test="source-hint">{{ t("card.source.hint") }}</small><small class="source__hint source__touch" data-test="source-hint-touch">{{ t("card.source.hintTouch") }}</small></template>
     </header>
-    <p v-if="formatted && margin" class="source__hint source__touch" data-test="source-hint-touch">{{ t("card.source.hintTouch") }}</p>
+    <div v-if="formatted && margin" class="source__hint source__touch" data-test="source-hint-touch">{{ t("card.source.hintTouch") }}</div>
     <CardMarginBar v-if="formatted && (fils.length || mine.length || tally.total)" :current="current" :count="fils.length" :waiting="mine.length" :tally="tally" @step="stepThread" />
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined page class="source__table source__table--md" role="table">
       <template #unit="x">

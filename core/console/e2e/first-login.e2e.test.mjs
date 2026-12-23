@@ -141,6 +141,8 @@ test("UX 5: a Director who enters by /welcome finds on the Home, once, a note th
   const note = visit.locator("[data-test=home-welcome]");
   await note.waitFor();
   assert.match(await note.innerText(), /Les agents demandent, vous décidez : ✋ marque ce qui vous attend\./);
+  await visit.keyboard.press("Escape");   // the lake the door opens (card 651) lies over the Home: the note is closed once out of it
+  await visit.locator("[data-test=curtain-hub]").waitFor({ state: "detached" });
   await visit.locator("[data-test=home-welcome-close]").click();
   await note.waitFor({ state: "detached" });
   await visit.reload();

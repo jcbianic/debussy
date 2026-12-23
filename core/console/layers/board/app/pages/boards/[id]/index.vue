@@ -168,7 +168,7 @@ useCrumbName(id, () => shown.value?.name);
 
 <template>
   <AppPage v-if="data" :rail-label="$t('board.one')" :needs="lotTalk.docked.value ? Infinity : columnsNeed(columns.length)">
-    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BoardAbout :text="data.board.description" /><BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="$t('board.page.openCards', { n: openCards })">{{ $t('board.page.open', { n: openCards }) }}</BasePill></template>
+    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" /><span class="board-title" :title="data.board.name">{{ data.board.name }}</span><BoardAbout :text="data.board.description" /><BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="$t('board.page.openCards', { n: openCards })">{{ $t('board.page.open', { n: openCards }) }}</BasePill></template>
     <template #meta>
       <BaseMeta v-if="data.board.problem" data-test="board-meta"><span>{{ $t('board.unreadableShort') }}</span></BaseMeta>
     </template>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, nuxt, startEach } from "../../test/composable.ts";
-import { useGateway } from "./useGateway.ts";
+import { useAskedPage, useGateway } from "./useGateway.ts";
 import { readRule } from "./useRead.ts";
 
 startEach(import.meta.url);
@@ -12,6 +12,15 @@ test("a read refused because the Director's session is over leads back to the do
   const { result, unmount } = await mountComposable(() => useGateway());
   await assert.rejects(result("/api/boards"));
   assert.deepEqual(nuxt.navigations, [{ path: "/login", query: { then: "/boards/self?view=x" } }]);
+  await unmount();
+});
+
+test("a read of the page still shown, refused while another page is on its way, keeps the page asked for", async () => {
+  Object.assign(nuxt.route, { path: "/observability/sessions", fullPath: "/observability/sessions" });
+  gateway.on("GET /api/sessions", () => { throw gateway.failure(401, "la passerelle ne répond qu'au Directeur"); });
+  const { result, unmount } = await mountComposable(() => { useAskedPage().value = "/observability/assignments"; return useGateway(); });
+  await assert.rejects(result("/api/sessions"));
+  assert.deepEqual(nuxt.navigations, [{ path: "/login", query: { then: "/observability/assignments" } }]);
   await unmount();
 });
 

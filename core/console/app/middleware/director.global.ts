@@ -11,6 +11,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     if (import.meta.client) asked.value = null;
     return;
   }
+  if (import.meta.client) useAskedPage().value = to.fullPath;
   if (from.name && to.hash !== from.hash && to.path === from.path && JSON.stringify(to.query) === JSON.stringify(from.query)) return;
   const nuxtApp = useNuxtApp();
   if (import.meta.client && nuxtApp.isHydrating && nuxtApp.payload.serverRendered) return;   // the server asked already: hydrate at once

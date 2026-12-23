@@ -373,7 +373,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 @container (max-width: 780px) {
   .source__table--md { margin-right: 0; }
   .source__table--md .source__judge { position: static; height: 0; margin: 0 0 0 1.55em; overflow: hidden; }
-  .source__table--md .source__row:is(:hover, :focus-within, [data-mark], [data-proposal]) .source__judge { height: auto; margin-block: 2px 8px; overflow: visible; }
+  .source__table--md .source__row:is(:hover, :focus-within, [data-mark], [data-proposal], [data-range]) .source__judge { height: auto; margin-block: 2px 8px; overflow: visible; }
 }
 @container (max-width: 480px) { .source__table--md .md--page h3 { font-size: 26px; } }
 @media (max-width: 640px) { .source__table--md .source__tag { margin: 2px 3px 0 -21px; } }
