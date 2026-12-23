@@ -36,8 +36,8 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
     <template #meta>
       <BaseMeta class="num" data-test="card-meta">
         <span class="card-head__n" :data-arrived="marked ? '' : undefined">{{ t("card.page.number", { id: data.card.id }) }}</span>
+        <NuxtLink v-if="mother" class="card-head__mother" :to="cardPath(mother)" :title="mother.title" data-test="card-mother">{{ t("card.page.subCard", { id: mother.id }) }}</NuxtLink>
         <span v-if="data.type" class="card-head__type" data-test="card-type">{{ data.type.label }}</span>
-        <NuxtLink v-if="mother" :to="cardPath(mother)" :title="mother.title" data-test="card-mother">{{ t("card.page.subCard", { id: mother.id }) }}</NuxtLink>
         <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">{{ t("card.page.issue", { issue: data.card.issue }) }}</a>
         <a v-if="data.card.pull" :href="data.card.pull_url" target="_blank" rel="noopener" data-test="card-pull">{{ t("card.page.pull", { pull: data.card.pull }) }}</a>
         <span class="card-head__director" :title="data.card.director || undefined" data-test="card-director">{{ data.card.director ? t("card.page.director", { name: data.card.director_name }) : t("card.page.shared") }}</span>

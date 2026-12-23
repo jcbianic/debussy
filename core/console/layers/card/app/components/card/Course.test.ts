@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { detail, DEMO, FRAMING, PR, QUESTIONS } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import Course from "./Course.vue";
@@ -117,7 +118,7 @@ test("536 a click on a line opens its piece; the line says its tag and marks the
   assert.deepEqual(emitted.tab, [["framing"]]);
   assert.equal(find("[data-test=card-line-plan]")!.getAttribute("aria-current"), "true");
   assert.equal(find("[data-test=card-line-framing]")!.hasAttribute("aria-current"), false);
-  assert.deepEqual(["framing", "plan"].map((tab) => text(find(`[data-test=card-line-${tab}] .card-line__tag`))), ["déposée", "facultative"]);
+  assert.deepEqual(["framing", "plan"].map((tab) => text(find(`[data-test=card-line-${tab}] .card-line__tag`))), ["", "facultative"], "a verdict taken is an icon");
   assert.equal(find("[data-test=card-line-plan]")!.getAttribute("aria-label"), "Le plan, facultative");
 });
 
@@ -239,4 +240,17 @@ test("630 the rail's « Échange » is pinned, opaque and over the course's line
   const css = readFileSync(fileURLToPath(new URL("../../../../../app/assets/css/components/card.css", import.meta.url)), "utf8");
   const rule = /\.card-course__talk \{([^}]*)\}/.exec(css)![1]!;
   for (const held of [/position: sticky/, /top: 0/, /z-index: [2-9]/, /background: var\(--sk-docked\)/]) assert.match(rule, held);
+});
+
+test("a piece judged says it by an icon, its day whole beside it and the moment in full in its title (UX 55)", async () => {
+  const d = PROPS().detail;
+  const framing = d.groups.flatMap((g) => g.types).find((s) => s.type === "framing")!;
+  const groups = [{ label: "", types: [{ ...framing, versions: framing.versions.map((v) => ({ ...v, decision: v.decision && { ...v.decision, at: "2026-11-28T10:32:00Z" } })) }, ...d.groups.flatMap((g) => g.types).filter((s) => s.type !== "framing")] }];
+  const said = async () => {
+    const { find } = await mount(Course, { detail: { ...d, groups }, stage: "framing", tab: "echange" } as never);
+    const tag = find("[data-test=card-line-framing] .card-line__tag")!;
+    return [tag.textContent!.trim(), tag.getAttribute("title"), !!tag.querySelector("[data-icon='i-lucide-gavel'], [name='i-lucide-gavel']")];
+  };
+  assert.deepEqual(await said(), ["28/11", "tranchée le 28/11 11:32", true]);
+  await inLanguage("en", async () => { assert.match((await said())[1] as string, /^decided on Nov 28/); });
 });

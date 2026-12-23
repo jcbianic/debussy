@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { FRAMING } from "../../../test/fixtures.ts";
 import ArtifactSource from "./ArtifactSource.vue";
 import { select, textIn, unselect } from "../../../../../test/selection.ts";
@@ -194,7 +195,7 @@ test("a file with no margin has no « + » in either view: its numbers are read,
   }
 });
 
-test("the Formatted view has no gutter and no hint; the Source view keeps its numbers, its « + » and its hint", async () => {
+test("the Formatted view has no gutter and no hint to hover; the Source view keeps its numbers, its « + » and its hint", async () => {
   const lines = await mount(ArtifactSource, of({ lines: MD }));
   const doc = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
   assert.deepEqual(lines.findAll("[data-test=source-n]").map((n) => n.textContent!.trim()), ["1", "2", "3", "4", "5", "6", "7"]);
@@ -1123,4 +1124,20 @@ test("627 in the Formatted view, proposals with no thread still have their bar, 
   const { find } = await mount(ArtifactSource, proposed({ formatted: true }));
   assert.equal(find("[data-test=margin-bar] [data-test=source-tally] .source__margin-word")!.textContent, "3 à trancher");
   assert.equal(find("[data-test=margin-bar-next]"), null);
+});
+
+test("without a hover the hint is the finger's, in both views and both languages; the style shows one or the other (UX 59)", async () => {
+  const said = async (formatted: boolean) => (await mount(ArtifactSource, of({ lines: MD, formatted }))).find("[data-test=source-hint-touch]")!.textContent;
+  assert.deepEqual([await said(true), await said(false)], ["Touchez une ligne pour la commenter", "Touchez une ligne pour la commenter"]);
+  await inLanguage("en", async () => { assert.equal(await said(true), "Tap a line to comment on it"); });
+});
+
+test("a tap on a line opens its field, as the hint says; a mouse's click does not (UX 59)", async () => {
+  const click = (el: Element, pointerType: string) => { const e = new Event("click", { bubbles: true }); Object.defineProperty(e, "pointerType", { value: pointerType }); el.dispatchEvent(e); return new Promise((r) => setTimeout(r)); };
+  const { find, findAll } = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
+  const p = findAll("[data-test=source-row]")[1]!.querySelector(".source__cell")!;
+  await click(p, "mouse");
+  assert.equal(find("[data-test=source-composer]"), null);
+  await click(p, "touch");
+  assert.ok(find("[data-test=source-composer]"));
 });

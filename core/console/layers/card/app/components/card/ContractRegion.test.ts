@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import { gateway, mountComposable, settle, startEach, tick } from "../../../../../test/composable.ts";
 import ContractRegion from "./ContractRegion.vue";
 import { useCard } from "../../composables/useCard.ts";
@@ -22,12 +23,18 @@ test("with a contract the matrix is drawn, a row per criterion", async () => {
   unmount();
 });
 
-test("without a contract nothing is drawn", async () => {
+test("without a contract the view says that the framing declares no criteria, in both languages, and nothing before the read (UX 52)", async () => {
   gateway.on("GET /api/cards/7", { card: { id: 7 }, contract: null });
-  const { find, unmount } = await mount(ContractRegion, { card: "7" });
-  await settle();
-  assert.equal(find("[data-test=card-contract]"), null);
-  unmount();
+  const said = async () => {
+    const { find, unmount } = await mount(ContractRegion, { card: "7" });
+    await settle();
+    assert.equal(find("[data-test=card-contract]"), null);
+    const text = find("[data-test=card-no-contract]")?.textContent!.trim();
+    unmount();
+    return text;
+  };
+  assert.equal(await said(), "Le cadrage de cette carte ne déclare pas de critères.");
+  await inLanguage("en", async () => { assert.equal(await said(), "This card's framing declares no criteria."); });
 });
 
 test("the page and the region read the same key and share its timer: a period brings one read of card-<n>, not two", async () => {

@@ -301,7 +301,16 @@ function stepThread(by: 1 | -1) { if (current.value < 0 && by < 0) return; reach
 const stepper: CardSteps = (by) => stepThread(by);
 watch(() => !!fils.value.length, (has) => { if (has) props.review?.steps?.(stepper); else props.review?.steps?.(null, stepper); }, { immediate: true });
 onBeforeUnmount(() => props.review?.steps?.(null, stepper));
+/** Under a finger nothing hovers: a tap on a line opens its field. A tap on a control, on a thread or at the end of a selection is not one. */
+function tapped(e: MouseEvent): boolean {
+  const el = e.target as Element;
+  const row = margin.value && !composing.value && (e as PointerEvent).pointerType === "touch" && !el.closest("button, a, input, textarea, .source__inset") && !window.getSelection()?.toString() ? el.closest<HTMLElement>(".source__row[data-from]") : null;
+  const u = row ? units.value[cardUnitAt(units.value, Number(row.dataset.from))] : undefined;
+  if (u) open(u, false);
+  return !!u;
+}
 function dockClick(e: MouseEvent) {
+  if (tapped(e)) return;
   const rank = Number((e.target as Element | null)?.closest<HTMLElement>(".source__inset[data-docked]")?.getAttribute("data-rank"));
   if (rank > 0) reach(rank - 1);
 }
@@ -337,8 +346,9 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <small v-if="tally.total" class="source__tally" data-test="source-tally">{{ t("card.source.tally", { total: tally.total, open: tally.open }, tally.total) }}</small>
       <button v-if="folds && changing" type="button" class="source__all" data-test="source-fold-all" @click="foldAll">{{ everything ? t("card.source.foldAll") : t("card.source.unfoldAll") }}</button>
       <small v-if="changing && revision" class="source__hint" data-test="source-head-changes"><b>{{ t("card.source.changesHead", { from: revision.against, to: version }) }}</b> · {{ t("card.source.changesHelp") }}</small>
-      <small v-else-if="margin" class="source__hint" data-test="source-hint">{{ t("card.source.hint") }}</small>
+      <template v-else-if="margin"><small class="source__hint" data-test="source-hint">{{ t("card.source.hint") }}</small><small class="source__hint source__touch" data-test="source-hint-touch">{{ t("card.source.hintTouch") }}</small></template>
     </header>
+    <p v-if="formatted && margin" class="source__hint source__touch" data-test="source-hint-touch">{{ t("card.source.hintTouch") }}</p>
     <CardMarginBar v-if="formatted && (fils.length || mine.length || tally.total)" :current="current" :count="fils.length" :waiting="mine.length" :tally="tally" @step="stepThread" />
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined page class="source__table source__table--md" role="table">
       <template #unit="x">

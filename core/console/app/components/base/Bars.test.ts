@@ -16,7 +16,14 @@ test("each bar is as tall as its share of the greatest, set as a CSS variable, a
 
 test("the values are written above the bars when asked, and no bar is drawn tall when all are zero", async () => {
   const { findAll, set } = await mount(Bars, { bars, from: "", to: "", label: "x", values: true });
-  assert.deepEqual(findAll(".bars__value").map((s) => s.textContent), ["2 sessions", "4 sessions", "aucune"]);
+  assert.deepEqual(findAll(".bars__value").map((s) => s.textContent), ["2 sessions", "4 sessions"]);
   await set({ bars: [{ key: 1, label: "a", value: 0, text: "0" }] });
   assert.equal((findAll("[data-test=bar]")[0] as HTMLElement).style.getPropertyValue("--sk-bar"), "0");
+});
+
+test("a bar under 5 % of the whole keeps its value for its title; with no bounds there is no axis (UX 55)", async () => {
+  const { findAll, find } = await mount(Bars, { bars: [{ key: 1, label: "a", value: 96, text: "9,60 $US" }, { key: 2, label: "b", value: 4, text: "0,40 $US" }], label: "x", values: true });
+  assert.deepEqual(findAll(".bars__value").map((s) => s.textContent), ["9,60 $US"]);
+  assert.equal(findAll("[data-test=bar]")[1]!.getAttribute("title"), "b : 0,40 $US");
+  assert.equal(find(".bars__axis"), null);
 });

@@ -8,7 +8,7 @@ const props = defineProps<{ detail: Pick<CardDetail, "course" | "outcome" | "gro
 const emit = defineEmits<{ stage: [stage: string]; tab: [tab: string]; ask: [type: string]; require: [type: string, step: string]; dismiss: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const { lasting } = useFormat();
+const { lasting, shortDay, shortTime } = useFormat();
 const root = useTemplateRef<HTMLElement>("root");
 const rows = computed(() => cardCourseRail(props.detail));
 const pieces = computed(() => new Map(rows.value.flatMap((r) => (r.kind === "stage" ? [[r.stage, cardRailPieces(props.detail, r.pieces)] as const] : []))));
@@ -16,7 +16,9 @@ const name = (r: Extract<(typeof rows.value)[number], { kind: "stage" }>) => [r.
 const STATUS = { current: tk("card.course.current"), visited: tk("card.course.visited"), never: tk("card.course.never") };
 const TAG = { expected: tk("card.course.tag.expected"), optional: tk("card.course.tag.optional"), deposited: tk("card.course.tag.deposited"), asked: tk("card.course.tag.asked"), required: tk("card.course.tag.required"), missing: tk("card.course.tag.missing"), answers: tk("card.course.tag.answers"), feedback: tk("card.course.tag.feedback") };
 type Line = ReturnType<typeof cardRailPieces>["lines"][number];
-const tag = (l: Line) => tongue.value.label(TAG[l.held ? l.held : l.asked === "required" ? "required" : l.asked ? "asked" : l.state === "expected" || l.state === "optional" ? l.state : "deposited"]);
+/** A verdict taken is an icon and its day, in full in its title: the rail has no room for the word (UX 55). */
+const gavel = (l: Line) => l.state === "decided" && !l.held && !l.asked;
+const tag = (l: Line) => gavel(l) ? (l.decided ? t("card.course.tag.decidedAt", { at: shortTime(l.decided) }) : t("card.course.tag.decided")) : tongue.value.label(TAG[l.held ? l.held : l.asked === "required" ? "required" : l.asked ? "asked" : l.state === "expected" || l.state === "optional" ? l.state : "deposited"]);
 const busy = (type: string) => !!props.asking?.busy && props.asking.type === type;
 const refused = (types: readonly string[]) => (!props.asking?.busy && props.asking?.failure && types.includes(props.asking.type) ? props.asking.failure : "");
 /** The stages' arrows: only from a stage (a line's arrows are its own, the tray's are its toolbar's). */
@@ -62,7 +64,7 @@ watch(() => props.asking?.busy, (now, was) => {
               <button type="button" class="card-line" :aria-current="tab === l.tab || undefined" :aria-label="`${l.label}, ${tag(l)}`" :data-test="`card-line-${l.tab}`" @click="emit('tab', l.tab)">
                 <i class="card-line__mark" :data-state="l.state" aria-hidden="true" />
                 <span class="card-line__name">{{ l.label }}<span v-if="cardDemandMark(detail.demands, l.tab, tongue)" class="card-tab__ask" role="img" :aria-label="cardDemandMark(detail.demands, l.tab, tongue)" :title="cardDemandMark(detail.demands, l.tab, tongue)" :data-missing="detail.demands.some((d) => d.type === l.tab && d.missing) || undefined"><UIcon name="i-lucide-hand-helping" /></span></span>
-                <span class="card-line__tag" :title="tag(l)" :data-ask="l.asked || undefined" :data-held="l.held || undefined"><UIcon v-if="l.asked === 'required'" name="i-lucide-lock" aria-hidden="true" />{{ tag(l) }}</span>
+                <span class="card-line__tag" :title="tag(l)" :data-ask="l.asked || undefined" :data-held="l.held || undefined" :data-decided="gavel(l) || undefined"><UIcon v-if="l.asked === 'required'" name="i-lucide-lock" aria-hidden="true" /><template v-if="gavel(l)"><span v-if="l.decided" class="num">{{ shortDay(l.decided) }}</span><UIcon name="i-lucide-gavel" class="card-line__gavel" aria-hidden="true" /></template><template v-else>{{ tag(l) }}</template></span>
               </button>
               <span v-if="l.ask || l.require" class="card-piece__tools">
                 <button v-if="l.ask" type="button" class="card-ibtn" :aria-label="t('card.course.ask', { label: l.label })" :data-tip="t('card.course.ask', { label: l.label })" :data-busy="busy(l.tab) || undefined" :aria-disabled="busy(l.tab) || undefined" :data-test="`card-ask-${l.tab}`" @click="!busy(l.tab) && emit('ask', l.tab)"><UIcon name="i-lucide-hand-helping" /></button>

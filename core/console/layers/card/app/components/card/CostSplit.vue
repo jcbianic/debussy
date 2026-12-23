@@ -22,7 +22,7 @@ const splits = computed(() => {
     <div v-else class="card-cost__splits">
       <div v-for="s in splits" :key="s.key" :data-test="`card-cost-${s.key}`">
         <h3 class="card-cost__head">{{ s.title }}</h3>
-        <BaseBars :bars="cardCostBars(s.rows, cost.total_usd, tongue)" :from="s.rows[0]?.label ?? ''" :to="s.rows.at(-1)?.label ?? ''" :label="s.title" values />
+        <BaseBars :bars="cardCostBars(s.rows, cost.total_usd, tongue)" :from="s.rows.length > 1 ? s.rows[0]!.label : undefined" :to="s.rows.length > 1 ? s.rows.at(-1)!.label : undefined" :label="s.title" values />
         <ul class="card-cost__rows">
           <li v-for="(r, i) in s.rows" :key="i" data-test="card-cost-row"><span>{{ r.label }}</span><b class="num">{{ usd(r.cost_usd) }}</b></li>
         </ul>

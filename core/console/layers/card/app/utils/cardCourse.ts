@@ -131,13 +131,15 @@ export function cardArtifactTarget(d: Pick<CardDetail, "card" | "groups">, tab: 
   return shelf && last && cardArtifactHasPage(shelf) ? cardArtifactPath(d.card, tab, last.n) : cardTabPath(d.card, tab);
 }
 
-export type CardRailLine = { tab: string; label: string; state: CardPieceState; asked: "" | "optional" | "required"; ask: boolean; require: { state: string; label: string } | null; held: "" | "missing" | "answers" | "feedback" };
+/** `decided`: when the last version of a piece judged was, empty on any other. */
+export type CardRailLine = { tab: string; label: string; state: CardPieceState; asked: "" | "optional" | "required"; ask: boolean; require: { state: string; label: string } | null; held: "" | "missing" | "answers" | "feedback"; decided: string };
 export type CardRailTray = { tab: string; label: string; form: string };
 
 /** The state, the label and the version are the course's (`cardCourseRows`): the rule is not written again. A card archived is read and no longer asked. */
 export function cardRailPieces(d: Pick<CardDetail, "course" | "groups" | "demands" | "ask_steps" | "type" | "card"> & Partial<Pick<CardDetail, "held">>, pieces: readonly string[]): { lines: CardRailLine[]; tray: CardRailTray[] } {
   const rows = cardCourseRows(d).flatMap((r) => (r.kind === "piece" ? [r] : []));
   const open = !d.card.archived_at;
+  const shelfDecided = (type: string) => d.groups.flatMap((g) => g.types).find((s) => s.type === type)?.versions.at(-1)?.decision?.at ?? "";
   const lines = pieces.flatMap((type) => {
     const r = rows.find((x) => x.tab === type);
     if (!r) return [];
@@ -147,7 +149,7 @@ export function cardRailPieces(d: Pick<CardDetail, "course" | "groups" | "demand
     // Why the Gate is shut on this piece, when it is: absent, deposited before the answers (`count` 0) or before the Director's feedback.
     const why = (d.held ?? []).flatMap((x) => x.reasons).find((x) => x.type === type && (x.kind === "missing" || x.kind === "stale"));
     const held = !why ? "" : why.kind === "missing" ? "missing" : why.count > 0 ? "feedback" : "answers";
-    return [{ tab: type, label: r.label, state: r.state, asked, ask: open && r.version === 0 && !asked, require: step ? { state: step.state, label: step.label } : null, held } satisfies CardRailLine];
+    return [{ tab: type, label: r.label, state: r.state, asked, ask: open && r.version === 0 && !asked, require: step ? { state: step.state, label: step.label } : null, held, decided: r.state === "decided" ? shelfDecided(type) : "" } satisfies CardRailLine];
   });
   const shelved = new Set(d.groups.flatMap((g) => g.types.map((s) => s.type)));
   const tray = open ? pieces.flatMap((type) => { const a = shelved.has(type) ? undefined : d.type?.artifacts.find((x) => x.id === type); return a ? [{ tab: type, label: a.label, form: a.form }] : []; }) : [];

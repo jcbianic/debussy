@@ -49,7 +49,7 @@ label = "Cadrage"
 [[states]]
 id = "build"
 label = "Construction"
-when = [{ decision = "framing" }]
+when = [{ decision = "framing" }, { children = "ended" }]
 [[states]]
 id = "validation"
 label = "À valider"

@@ -99,3 +99,46 @@ for (const height of [900, 620]) {
     await close();
   });
 }
+
+test("at 1440 px a table of four columns shows its last one, past the measure of the prose; on a phone it fades at its edge until it is scrolled (UX 54)", EACH, async () => {
+  const path = `/cards/${ids.card}/artifacts/handover/1`;
+  const wide = await open(path, 1440, 900);
+  const measured = await wide.page.locator(".md__table").evaluate((t) => ({ over: t.scrollWidth - t.clientWidth, table: t.getBoundingClientRect().width, prose: document.querySelector(".md--page p").getBoundingClientRect().width }));
+  assert.ok(measured.over <= 1 && measured.table > measured.prose, JSON.stringify(measured));
+  assert.ok(await wide.page.getByRole("columnheader", { name: "Action principale" }).isVisible());
+  await wide.close();
+  const narrow = await open(path, 390, 844);
+  const table = narrow.page.locator(".md__table");
+  const fade = () => table.evaluate((t) => getComputedStyle(t).getPropertyValue("--sk-fade"));
+  assert.ok(await table.evaluate((t) => t.scrollWidth > t.clientWidth + 1), "it overflows here");
+  assert.equal(await fade(), "40px");
+  await table.evaluate((t) => { t.scrollLeft = t.scrollWidth; });
+  await narrow.page.waitForFunction(() => getComputedStyle(document.querySelector(".md__table")).getPropertyValue("--sk-fade") === "0px");
+  await narrow.close();
+});
+
+test("on a phone an artifact takes the screen: 12 px of margin, a header that leaves with the scroll, and the hint of a finger (UX 59)", EACH, async () => {
+  const { page, close } = await open(`/cards/${ids.card}/artifacts/framing/2`, 390, 844, { hasTouch: true, isMobile: true });
+  const text = await page.locator(".md--page p").first().boundingBox();
+  assert.deepEqual([Math.round(text.x), Math.round(390 - text.x - text.width)], [12, 12]);
+  assert.equal(await page.locator("[data-test=source-hint-touch]").innerText(), "Touchez une ligne pour la commenter");
+  await page.evaluate(() => scrollTo(0, 600));
+  await page.waitForFunction(() => scrollY > 500);
+  const head = await page.evaluate(() => Math.max(...[...document.querySelectorAll("header, .page-head")].map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.top < 1 + 52 && r.bottom > 0 && r.bottom < innerHeight).map((r) => r.bottom), 0));
+  assert.ok(head <= 844 / 4, `the header holds ${head} px of 844`);
+  await page.locator(".md--page p").nth(3).tap();
+  assert.ok(await page.locator("[data-test=source-composer]").isVisible(), "a tap opens the field, as the hint says");
+  await close();
+});
+
+test("a sub-card names the card it was cut from, in its header and in its trail (UX 47)", EACH, async () => {
+  const cut = instance.debussy("card", "split", "--id", ids.asking, "--title", "Blocage du compte", "--title", "Message au client", "--json");
+  assert.equal(cut.status, 0, cut.stderr);
+  const [sub] = JSON.parse(cut.stdout);
+  const { page, close } = await open(`/cards/${sub.id}`, 1440, 900);
+  const mother = page.locator("[data-test=card-mother]");
+  assert.equal(await mother.innerText(), `Sous-carte de n° ${ids.asking}`);
+  assert.equal(await mother.getAttribute("href"), `/cards/${ids.asking}`);
+  assert.match(await page.locator("nav.crumbs").innerText(), /Limite de tentatives/);
+  await close();
+});

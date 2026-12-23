@@ -25,3 +25,6 @@
   .page[data-head="line"] .page-head__actions { max-width: 34%; }
 }
 .card-column--waiting { min-inline-size: 236px; }
+/* A sub-card keeps the link to its mother (UX 47): the column's label, which the state says too, gives its place. */
+.card-head__mother { white-space: nowrap; }
+@container (min-width: 701px) and (max-width: 1040px) { .page-head:has(.card-head__mother) .card-column__label, .page-head:has(.card-head__mother) .card-column__dot { display: none; } .page-head .page-head__main > .meta:has(.card-head__mother) { flex-shrink: 0; } }
