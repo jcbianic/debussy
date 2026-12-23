@@ -214,6 +214,10 @@ def test_sync_says_the_steward_it_relieved_and_show_prints_its_handover(world, c
     world.agent.usage(first.run, used=160_000, window=200_000)
     world.agent.finish(first.run, result="Deux cartes attendent.")
     world.sessions.sweep()
+    cli("board", "sync")  # asked to leave
+    world.sessions.sweep()
+    world.agent.finish(world.agent.launches[-1][0].run, result="")
+    world.sessions.sweep()
     assert cli("board", "sync").output.strip() == "registered -; adopted -; relieved steward-b"
     out = cli("board", "show", "--id", "b").output
     assert "handover steward-b, fin de son dernier run : Deux cartes attendent." in out

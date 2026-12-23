@@ -224,17 +224,46 @@ def task_steward(id: str, d: Definition, pool: int) -> str:
     return "\n".join([*_described(id, d), "", f"Tu gardes au plus {pool} cartes."])
 
 
-def handover(name: str, said: str, cause: Cause) -> str:
-    """What a relief is told first, after its brief: whom it relieves and why, and what the one that leaves said at the end of its last
-    run, named as that: it wrote no handover (ADR 0042, D5)."""
-    if cause.reason:
-        because = f"relevé par le Directeur. Son motif : « {cause.reason} »."
-    else:
-        full = "dont le contexte s'est rempli"
-        because = f"{f'relevé après {_cards(cause.cards)} dans `{cause.state}`' if cause.cards else full}. Il n'a pas écrit de passation."
+def leave(cause: Cause) -> str:
+    """What the one that leaves is asked for its last run: its handover to its successor, and nothing else (ADR 0042, D5 ter)."""
+    n = cause.cards
+    why = f"{n} carte est entrée" if n == 1 else f"{n} cartes sont entrées"
+    because = f"{why} dans ton état depuis ta naissance" if n else "ton contexte est plein"
     return "\n".join(
         [
-            f"Tu prends la relève de {name}, {because} Fin de son dernier run :",
+            f"Tu vas être relevé : {because}. Ceci est ton dernier run.",
+            "",
+            "Écris ta passation à ton successeur, 3 000 caractères au plus :",
+            "- ce qui est en cours ;",
+            "- où en est chaque carte que tu gardes ;",
+            "- ce qu'il doit savoir pour continuer.",
+            "",
+            "N'agis pas : aucune commande, aucune carte déplacée, aucune délégation. Ta réponse entière est la passation, transmise telle "
+            "quelle et écrite au journal du board. Les messages qui arrivent maintenant sont gardés pour lui.",
+        ]
+    )
+
+
+def handover(name: str, said: str, cause: Cause | None, written: bool) -> str:
+    """What a relief is told first, after its brief: whom it relieves and why (None: the cause is gone since the one that leaves was
+    asked), and the handover it wrote, else what it said at the end of its last run, named as that (ADR 0042, D5)."""
+    if cause is None:
+        because = "."
+    elif cause.reason:
+        because = f", relevé par le Directeur. Son motif : « {cause.reason} »."
+    elif cause.cards:
+        because = f", relevé après {_cards(cause.cards)} dans `{cause.state}`."
+    else:
+        because = ", dont le contexte s'est rempli."
+    if written:
+        what = "Voici la passation qu'il t'a écrite :"
+    elif cause and cause.reason:
+        what = "Fin de son dernier run :"
+    else:
+        what = "Il n'a pas écrit de passation. Fin de son dernier run :"
+    return "\n".join(
+        [
+            f"Tu prends la relève de {name}{because} {what}",
             "",
             said,
             "",
@@ -243,17 +272,20 @@ def handover(name: str, said: str, cause: Cause) -> str:
     )
 
 
-def handover_line(name: str, said: str) -> str:
+def handover_line(name: str, said: str, written: bool) -> str:
     """The line `handover` of the board's journal."""
-    return f"{name}, fin de son dernier run : {said}"
+    return f"{name} : {said}" if written else f"{name}, fin de son dernier run : {said}"
 
 
-def archived_why(name: str, cause: Cause) -> str:
+def archived_why(name: str, cause: Cause | None) -> str:
     """What the former session of a relieved steward is archived with: the Director's reason, else the cause the core saw."""
-    if cause.reason:
+    if cause is None:
+        at = ""
+    elif cause.reason:
         return cause.reason
-    at = f"après {cause.cards} carte{'s' if cause.cards > 1 else ''}" if cause.cards else "à son seuil de contexte"
-    return f"relevée {at} : {name} passe la main à sa relève"
+    else:
+        at = f" après {cause.cards} carte{'s' if cause.cards > 1 else ''}" if cause.cards else " à son seuil de contexte"
+    return f"relevée{at} : {name} passe la main à sa relève"
 
 
 def _cards(n: int) -> str:

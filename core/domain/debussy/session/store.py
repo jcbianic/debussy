@@ -1033,7 +1033,9 @@ class SessionStore:
 
     def undeliver(self, run: str) -> int:
         """The messages a run was to read, pending again (its launch failed); but the request of a session that leaves, asked once."""
-        sql = "UPDATE messages SET state='pending', run_id='', delivered_at=NULL WHERE run_id=? AND id NOT IN (SELECT last_ask FROM sessions)"
+        sql = (
+            "UPDATE messages SET state='pending', run_id='', delivered_at=NULL WHERE run_id=? AND id NOT IN (SELECT last_ask FROM sessions)"
+        )
         return self._db.execute(sql, (run,)).rowcount
 
     def count_pending(self, runner: str = "") -> int:

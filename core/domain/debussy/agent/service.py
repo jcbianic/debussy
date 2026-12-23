@@ -94,6 +94,7 @@ from debussy.agent.views import (
     Instructions,
     KeptPath,
     Learning,
+    Leave,
     NewAgent,
     Owned,
     Place,
@@ -255,14 +256,20 @@ class Assignments:
         """`birth` with its role, a reference, resolved to the agent it names."""
         return birth.model_copy(update={"role": self._templates.referents.resolve(birth.role)}) if birth is not None else None
 
-    def tell(self, req: AssignmentTell | Delegation | Relief | Conversation, caller: Caller = DIRECTOR) -> Told:
+    def tell(self, req: AssignmentTell | Delegation | Relief | Leave | Conversation, caller: Caller = DIRECTOR) -> Told:
         """The one door to act on an agent, whoever asks: what `req` is says how. An `AssignmentTell`: a message to the assignment
-        `req.name`, born of `req.birth` when none is. A `Relief`: the assignment relieved (`_relieve`). A `Delegation`: a session asks an
+        `req.name`, born of `req.birth` when none is. A `Relief`: the assignment relieved (`_relieve`). A `Leave`: its current session asked for
+        its last run (`Sessions.leave`, with its refusals). A `Delegation`: a session asks an
         agent for a piece of work (`_delegate`). A `Conversation`: a message in one of an agent's conversations (`_converse`). Each
         keeps its own refusals, in its own order. A message to a closed conversation erases its outcome once it is told (ADR 0092, D4):
         it stays archived, and a message refused before `Told` leaves the outcome as it was."""
         if isinstance(req, Relief):
             return self._relieve(req, caller)
+        if isinstance(req, Leave):
+            current = self.get(req.key).assignment.current
+            if current is None:
+                raise not_found("NOT_FOUND", f"l'affectation {req.key} n'a pas de session à relever")
+            return self._sessions.leave(current.id, req.text, caller)
         if isinstance(req, Delegation):
             return self._delegate(req, caller)
         if isinstance(req, Conversation):
@@ -306,6 +313,8 @@ class Assignments:
         assert role is not None
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la relève attend sa reprise")
+        if relief.waits and (cur := self.get(key).assignment.current) and (held := self._sessions.capacity(cur.runner).pace_held):
+            raise refused("PACE", held)  # the relief would be held by the same quota
         launch, kept = self._launch(role, birth), self._keeping(role)
         with self._lock, self._store.transaction():
             old = self._need(key)

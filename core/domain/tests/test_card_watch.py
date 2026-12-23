@@ -711,6 +711,7 @@ def test_a_task_steward_costs_what_its_assignments_cost_its_relief_included_and_
     stall(watched)
     watched.sweep()
     watched.debussy.sweep()
+    watched.leave()
     watch = keepers(watched)
     (k,) = watch.keepers
     owned = [a for a in watched.assignments.list(owner="board:veille", archived=None).assignments if a.role == "gardien"]
@@ -815,6 +816,7 @@ def test_a_task_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next_
     (second,) = stall(watched)
     watched.sweep()
     watched.debussy.sweep()
+    watched.leave()
 
     found = [a for a in watched.assignments.list(owner="board:veille", archived=None).assignments if a.role == "gardien"]
     assert [(a.name, a.archived) for a in found] == [("task-veille-1", False), ("task-veille-1", True)]

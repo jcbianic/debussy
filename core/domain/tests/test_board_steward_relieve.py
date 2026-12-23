@@ -173,3 +173,19 @@ def test_only_the_director_relieves_a_steward(world):
 def test_a_steward_not_born_or_a_post_unknown_is_not_found(world):
     assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.NOT_FOUND, "STEWARD")
     assert refused_with(lambda: world.boards.relieve_steward("veille", "stage:nowhere", "x", "", DIRECTOR)) == (Kind.NOT_FOUND, "STEWARD")
+
+
+@pytest.mark.proves("661:C7")
+def test_under_a_closed_quota_the_director_s_relief_is_born_at_once_from_a_steward_that_leaves(world):
+    stall(world)
+    world.sweep()
+    a = world.assignments.get("task-veille-1").assignment.current.id
+    run = world.sessions.get(a).runs[-1].id
+    world.agent.finish(run, result="La carte est gardée.")
+    world.sessions.sweep()
+    world.held = "quota atteint"
+    world.sessions.leave(a, "Écris ta passation.")
+    world.boards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
+    both = named(world, "task-veille-1")
+    assert [x.archived for x in both] == [False, True]
+    assert world.sessions.get(a).session.archived and world.sessions.get(both[0].current.id).session.pending == 1

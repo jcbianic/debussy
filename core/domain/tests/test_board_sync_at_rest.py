@@ -73,5 +73,14 @@ def test_a_relief_under_a_pause_writes_nothing_and_is_done_once_by_the_pass_that
         assert world.boards.sync().relieved == []
     assert handovers() == [] and len(world.boards.steward_conversations("b")) == 1
     world.paused = False
+    assert world.boards.sync().relieved == []  # asked to leave
+    world.sessions.sweep()
+    world.agent.finish(world.sessions.get(first.session).runs[-1].id, result="Ma passation.")
+    world.sessions.sweep()
+    world.paused = True
+    for _ in range(3):
+        assert world.boards.sync().relieved == []
+    assert handovers() == [] and len(world.boards.steward_conversations("b")) == 1
+    world.paused = False
     assert world.boards.sync().relieved == ["steward-b"]
     assert len(handovers()) == 1 and len(world.boards.steward_conversations("b")) == 2

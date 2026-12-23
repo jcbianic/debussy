@@ -123,6 +123,14 @@ class Relief(BaseModel):
     key: str
     tell: AssignmentTell
     why: str
+    waits: bool = False  # refused while the quota holds what would start: nobody waits for this relief
+
+
+class Leave(BaseModel):
+    """The assignment `key` asked for its last run before its relief (ADR 0042, D5 ter): its current session reads `text` alone."""
+
+    key: str
+    text: str
 
 
 class Conversation(BaseModel):

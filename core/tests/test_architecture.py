@@ -701,11 +701,11 @@ def test_the_interface_guard_bites():
 # a view (pydantic) and a Protocol (a port) are walked through, not counted, and a function the package exports is a name, not a verb.
 INTERFACE = {
     "session": (
-        66,  # UX 48: + `SCHEMA_V28`, the ledger's entry that says which run's end a message tells
-        36,
+        67,  # UX 48: + `SCHEMA_V28` (a report's run); card 661: + `SCHEMA_V29`, the request of a session that leaves
+        37,  # card 661: + `leave`, the last run a session is asked for before its relief
     ),
     "agent": (
-        66,
+        67,  # card 661: + `Leave`, that request through the one door `tell`
         57,  # card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads
     ),
     "board": (
@@ -792,7 +792,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_account_vibe_quota_cli.py": 52,
     "cli/tests/test_agent_cli.py": 757,
     "cli/tests/test_agent_merge_cli.py": 57,
-    "cli/tests/test_board_cli.py": 1003,  # card 663 (T1): `rename-lot` done, and refused to a session; card 664: the case of `board show` saying what a lot means, on one line and on several; card 647 (T1): the three exclusive options and `--abandoned` in the lot's cases
+    "cli/tests/test_board_cli.py": 1007,  # card 661: a relief by the pass takes two syncs, the last run between them; card 663 (T1): `rename-lot` done, and refused to a session; card 664: the case of `board show` saying what a lot means, on one line and on several; card 647 (T1): the three exclusive options and `--abandoned` in the lot's cases
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 105,

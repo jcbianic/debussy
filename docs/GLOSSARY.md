@@ -451,8 +451,8 @@ told when a run of it ends (ADR 0071). An agent's **partners** are those it dele
 _Avoid_: Sub-agent, sub-session, child, helper
 
 **Relief**:
-An assignment of a steward's post, which holds it until its context reaches the threshold; then it writes its **handover** in its
-owner's journal, and a new relief takes the post. French: *relève*, *passation*.
+An assignment of a steward's post, which holds it until its context reaches the threshold; then, on a last run, it writes its **handover** to
+its successor, kept in its owner's journal (else the end of what it last said, named as such), and a new relief takes the post. French: *relève*, *passation*.
 _Avoid_: Shift, rotation, term, transfer
 
 **Threshold**:

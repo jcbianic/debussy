@@ -6,10 +6,10 @@ its owner is an opaque `<kind>:<ref>` it keeps and never reads, as Session does 
 
 Its interface is this package, and nothing else may be imported from outside the brick:
 
-    from debussy.agent import Assignments, AssignmentTell, Birth, Conversation, Delegation, Relief
+    from debussy.agent import Assignments, AssignmentTell, Birth, Conversation, Delegation, Leave, Relief
     assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7", brief="…")), caller)   # born, then told
     assignments.tell(AssignmentTell(name="lead-7", text="et ensuite ?"), caller)          # told through its current session
-                              # `tell` is the one door to act: an `AssignmentTell`, a `Delegation`, a `Relief` or a `Conversation`, each with its own refusals
+                              # `tell` is the one door to act: an `AssignmentTell`, a `Delegation`, a `Relief`, a `Leave` or a `Conversation`, each with its own refusals
     assignments.archive("lead-7", caller, reason="…")   # its sessions and its delegations' archived; with `outcome="done"|"dropped"`, the conversation closed (ADR 0092)
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
     assignments.tell(Delegation(to="satie", brief="Relis la PR 12.", text="go"), session)   # a session of an assignment asks an agent
@@ -174,6 +174,7 @@ from debussy.agent.views import (
     FromTemplate,
     Instructions,
     Learning,
+    Leave,
     NewAgent,
     OwnerWork,
     PostWork,
@@ -293,6 +294,7 @@ __all__ = [
     "FromTemplate",
     "Instructions",
     "Learning",
+    "Leave",
     "NewAgent",
     "OwnerWork",
     "PostWork",

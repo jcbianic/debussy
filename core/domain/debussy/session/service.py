@@ -326,7 +326,7 @@ class Sessions:
         with self._lock:
             live = self._store.live_runs()
         settled = sum(self._settle(r) for r in live)
-        self._stop_overdue()  # once settled: a last run that ended while the engine was off keeps what it wrote
+        self._stop_overdue(live)  # once settled: a last run that ended while the engine was off keeps what it wrote
         delivered, paused = 0, self._paused()
         with self._lock:
             cut = {s.id: s for s in self._store.cut()}  # those the quota cut, recorded before the status existed too
@@ -373,12 +373,17 @@ class Sessions:
                 delivered += 1
         return Swept(settled=settled, delivered=delivered)
 
-    def _stop_overdue(self) -> None:
-        """The pass's part: a last run going for too long is stopped, so that the relief takes place without it."""
-        with self._lock:
-            late = [r for r in self._store.live_runs() if self._need(r.session).last_ask and d.overdue(r, self._clock())]
-        for r in late:
-            self.stop(r.session, engine("sweep"), "dernier run trop long : la relève n'attend plus")
+    def _stop_overdue(self, live: Sequence[Run]) -> None:
+        """The pass's part: a last run going for too long is stopped, so that the relief takes place without it. `live`: the runs that were
+        going when the pass began, so that a pass at rest reads nothing for it."""
+        for r in live:
+            if not d.overdue(r, self._clock()):
+                continue
+            with self._lock:
+                run = self._store.run(r.id)  # as it settled
+                leaves = run is not None and run.live and self._need(run.session).last_ask
+            if leaves:
+                self.stop(r.session, engine("sweep"), "dernier run trop long : la relève n'attend plus")
 
     def _keep_hold(self, s: SessionEntry, admission: barriers.Admission) -> SessionEntry:
         """Inside the lock: what holds `s` says its row, written when it changes (a barrier that lets it go, or none of the soft ones: nothing

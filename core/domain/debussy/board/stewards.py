@@ -179,7 +179,7 @@ class StagePass:
         """The line of a notice delivered, on the card's journal: which relief received it, how, which entry it announces; `relief` when it is held
         for the relief of an assignment at its threshold (only that makes a held notice go to the next one)."""
         a, rank = held or (None, 0)
-        relief = bool(a and told.outcome == "held" and a.due)
+        relief = bool(a and told.outcome == "held" and (a.due or (a.current and a.current.leaving)))
         data = {"assignment": a.key if a else "", "outcome": told.outcome, "entered": n.card.state_at}
         if relief:
             data["relief"] = "1"

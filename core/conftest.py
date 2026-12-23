@@ -855,6 +855,7 @@ class World:
         self.paused = False
         self.at = ""
         self.quota = "ok"
+        self.held = ""  # what the quota's pace holds back at the Hub, when a test says it without an account
         ids, ticks = itertools.count(1), itertools.count(0)
 
         def clock():
@@ -882,7 +883,7 @@ class World:
             roots={"runtime": state},
             cap=cap,
             paused=lambda: self.paused,
-            pace=lambda runner: self._made[-1].holds() if self._made and runner == "" else "",
+            pace=lambda runner: (self.held or (self._made[-1].holds() if self._made else "")) if runner == "" else "",
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
@@ -1297,6 +1298,16 @@ class World:
         if not Path(r.path).is_dir():
             cloned(self.remotes / r.repository, Path(r.path), _whole)
         return next(c for c in self.boards.get(board).clones if c.repository == r.id)
+
+    def leave(self, said="", rc=0):
+        """What follows a pass that asked stewards to leave: each last run is launched, ends saying `said` (nothing: the relief takes the
+        end of the run before), and the pass runs again."""
+        self.sessions.sweep()
+        for s in self.sessions.find(archived=False):
+            if s.leaving == "asked":
+                self.agent.finish(self.sessions.get(s.id).runs[-1].id, result=said, rc=rc)
+        self.sessions.sweep()
+        self.debussy.sweep()
 
     def define(self, id, text):
         """The board `id` defined by `text`, as its Board Steward would: its file written in the instance's folder, then the pass."""

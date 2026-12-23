@@ -100,6 +100,7 @@ def test_a_steward_is_relieved_at_the_nth_card_that_entered_its_state(two):
     assert lives(two) == [False]
     serve(two, "La carte deux est posée.")
     two.debussy.sweep()
+    two.leave()
     assert lives(two) == [False, True]
     assert "La carte deux est posée." in two.agent.launches[-1][0].prompt
     lines = [x.text for x in two.journal.page("board:tempo").lines if x.kind == "handover"]
@@ -111,6 +112,7 @@ def test_the_relief_starts_again_from_zero(two):
     serve(two)
     tick(two)  # the pass comes after the cards entered
     two.debussy.sweep()
+    two.leave()
     assert lives(two) == [False, True]
     finish(two)
     tick(two)
@@ -120,6 +122,7 @@ def test_the_relief_starts_again_from_zero(two):
     assert lives(two) == [False, True]
     serve(two)
     two.debussy.sweep()
+    two.leave()
     assert lives(two) == [False, True, True]
 
 
@@ -155,6 +158,10 @@ def test_a_card_that_enters_under_the_pass_s_feet_does_not_get_a_steward_at_work
     assert not [x for x in two.journal.page("board:tempo").lines if x.kind == "handover"]
 
     finish(two)
+    assert two.boards.sync().relieved == []  # asked first
+    two.sessions.sweep()
+    two.agent.finish(two.agent.launches[-1][0].run, result="")
+    two.sessions.sweep()
     assert two.boards.sync().relieved == ["stage-tempo-landing"]
 
 
@@ -174,6 +181,7 @@ def test_a_relief_at_the_count_says_the_cards_that_entered_and_never_a_full_cont
     w.sessions.sweep()
     w.assignments.tell(AssignmentTell(name="stage-tempo-landing", text="Et la 12 ?"))  # held for the relief of its full session
     w.debussy.sweep()
+    w.leave()
 
     assert lives(w) == [False, True]
     prompt = w.agent.launches[-1][0].prompt
@@ -184,3 +192,60 @@ def test_a_relief_at_the_count_says_the_cards_that_entered_and_never_a_full_cont
     assert "contexte" not in prompt and "seuil" not in prompt
     why = w.sessions.get(a.current.id).session.archived_reason
     assert why == f"relevée après {n} carte{'s' if n > 1 else ''} : stage-tempo-landing passe la main à sa relève"
+
+
+LONG = "- 12 : en conflit. " + "x" * 2970 + " fin."
+
+
+@pytest.mark.proves("661:C1", "661:C2")
+def test_at_the_count_the_one_that_leaves_writes_its_handover_which_its_relief_gets_whole(two):
+    serve(two)
+    serve(two)
+    tick(two)
+    (a,) = [x for x in two.assignments.list(owner="board:tempo").assignments if x.role == "promoter"]
+    two.debussy.sweep()
+    two.sessions.sweep()
+    asked = two.agent.launches[-1][0].prompt
+    assert asked.startswith("Tu vas être relevé : 2 cartes sont entrées dans ton état depuis ta naissance. Ceci est ton dernier run.")
+    assert "3 000 caractères au plus" in asked and "N'agis pas" in asked
+    two.assignments.tell(AssignmentTell(name="stage-tempo-landing", text="Et la 12 ?"))
+    two.assignments.tell(AssignmentTell(name="stage-tempo-landing", text="Et la 15 ?"))
+    two.debussy.sweep()
+    assert lives(two) == [False]
+
+    two.leave(LONG)
+    assert lives(two) == [False, True]
+    prompt = two.agent.launches[-1][0].prompt
+    assert (
+        "Tu prends la relève de stage-tempo-landing, relevé après 2 cartes entrées dans `landing`. "
+        f"Voici la passation qu'il t'a écrite :\n\n{LONG}\n\n"
+    ) in prompt
+    assert prompt.index("Et la 12 ?") < prompt.index("Et la 15 ?") and "Tu vas être relevé" not in prompt
+    two.debussy.sweep()
+    lines = [x.text for x in two.journal.page("board:tempo").lines if x.kind == "handover"]
+    assert lines == [f"stage-tempo-landing : {LONG}"]
+    assert two.sessions.get(a.current.id).session.archived
+
+
+def test_a_relief_whose_cause_is_gone_still_takes_place(two):
+    serve(two)
+    serve(two)
+    tick(two)
+    two.debussy.sweep()
+    two.define("tempo", board())  # the count is taken off the board's file while the steward writes
+    two.leave("Ma passation.")
+    assert lives(two) == [False, True]
+    assert "Tu prends la relève de stage-tempo-landing. Voici la passation" in two.agent.launches[-1][0].prompt
+
+
+def test_a_card_entering_while_the_steward_leaves_is_kept_for_its_relief(two):
+    serve(two)
+    serve(two)
+    tick(two)
+    two.debussy.sweep()
+    tick(two)
+    c = land(two)
+    staged = [x.text for x in two.journal.page(f"card:{c}").lines if x.kind == "staged"]
+    assert len(staged) == 1 and "relève" in staged[0]
+    two.leave("Ma passation.")
+    assert f"carte {c}" in two.agent.launches[-1][0].prompt
