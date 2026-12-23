@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
+import { createApp, defineComponent, h, ref } from "vue";
 import { gateway, mountComposable, startEach, tick, settle } from "../../test/composable.ts";
+import { fromTop } from "../utils/fromTop.ts";
 import type { JournalLine } from "../utils/journal.ts";
 import { useJournal } from "./useJournal.ts";
 
@@ -228,6 +229,22 @@ test("a day asked for that is not held is read by `day`, with the days between i
   await result.goTo("2026-11-09");
   await result.goTo("2026-11-06");
   assert.equal(asked().length, 3);
+  await unmount();
+});
+
+test("a day asked for is drawn before the page is scrolled to it, however far below the lines drawn yet", async (t) => {
+  gateway.on("GET /api/journal", page([1, 2]));
+  const { result, unmount } = await mountComposable(() => useJournal(() => "*"));
+  const days = ["2026-11-09", "2026-11-08", "2026-11-07"];
+  const list = createApp(defineComponent({ setup: () => { const drawn = fromTop(() => days.length, { first: 1, step: 1 }); return () => days.slice(0, drawn.value).map((day) => h("section", { "data-test": "journal-day", "data-day": day })); } }));
+  const el = document.body.appendChild(document.createElement("div"));
+  list.mount(el);
+  t.after(() => { list.unmount(); el.remove(); });
+  const scrolled: (string | undefined)[] = [];
+  t.mock.method(Element.prototype, "scrollIntoView", function (this: HTMLElement) { scrolled.push(this.dataset.day); });
+  assert.equal(el.children.length, 1);
+  await result.goTo("2026-11-09");
+  assert.deepEqual([el.children.length, scrolled], [3, ["2026-11-09"]]);
   await unmount();
 });
 

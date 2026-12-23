@@ -75,7 +75,8 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
       } finally { asking.value = false; }
     }
     await nextTick();
-    if (typeof document !== "undefined") document.querySelector(`[data-test=journal-day][data-day="${day}"]`)?.scrollIntoView?.({ block: "start" });
+    await listsDrawnTo();   // the day may be far below the lines drawn yet
+    document.querySelector(`[data-test=journal-day][data-day="${day}"]`)?.scrollIntoView?.({ block: "start" });
   }
 
   let refreshing = false;
