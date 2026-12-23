@@ -3405,8 +3405,9 @@ class Cards:
     def _runners_of(self, ids: Sequence[int], director: Callable[[int], str]) -> dict[int, str]:
         """The runner each card of `ids` works at (empty: the Hub): the one its handler's session works at, else its Director's live one
         (`Runners.of`; a shared card has none), `director` asked only for a card whose handler says none. One read of the handlers for all,
-        one of the register per Director. The only thing Card reads of the register (ADR 0106, D8)."""
-        if self._runners is None:
+        one of the register per Director; none of either while the register, which forgets no runner, has the Hub's alone. The only thing
+        Card reads of the register (ADR 0106, D8)."""
+        if self._runners is None or not any(r.id for r in self._runners.list()):
             return dict.fromkeys(ids, "")
         owned = self._agents.owned_by([d.owner(i) for i in ids])
         of_director: dict[str, str] = {}
