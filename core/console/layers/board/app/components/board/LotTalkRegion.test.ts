@@ -54,6 +54,14 @@ test("598:C5 with no post declared there is the notice of `[lots] steward`, a li
   assert.equal(find("[data-test=lot-talk-composer]"), null);
 });
 
+test("664:C1 with a meaning and no steward, the sample is the line alone: a second `[lots]` would break the file", async () => {
+  serve(() => talk({ conversations: [], steward: "", steward_name: "" }));
+  gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots: [], lots_meaning: "Une version." }, clones: [] }));
+  const { find } = await mount(LotTalkRegion, { board: "flux", lot: "1.9.0" });
+  await settle();
+  assert.equal(find("[data-test=lot-talk-nopost] pre")!.textContent, 'steward = "satie"');
+});
+
 test("598:C11 a landed lot's conversation is read, with no field and a Reopen that sends {state: 'open'}", async () => {
   const { find } = await shown(() => talk(), [{ name: "1.9.0", goal: "", state: "landed", cards: 0 }]);
   assert.equal(find("[data-test=lot-talk-composer]"), null);

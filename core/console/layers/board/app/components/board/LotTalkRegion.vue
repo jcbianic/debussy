@@ -5,6 +5,8 @@ const props = defineProps<{ board: string; lot: string; autofocus?: boolean }>()
 const { t } = useI18n();
 const label = useLabel();
 const talk = useBoardLotTalk(() => props.board, () => props.lot);
+// A board that says what a lot means has its `[lots]` already: the sample is then the line to add under it.
+const { meaning } = useBoardLots(() => props.board);
 const unfolded = ref(true);
 const panel = useTemplateRef<HTMLElement>("panel");
 const begin = async () => {
@@ -21,7 +23,7 @@ const begin = async () => {
     <div v-else-if="!talk.steward.value" class="lot-talk__nopost" data-test="lot-talk-nopost">
       <h3>{{ t('board.lotTalk.noPostTitle') }}</h3>
       <p>{{ t('board.lotTalk.noPost') }}</p>
-      <pre>{{ t('board.lotTalk.sample') }}</pre>
+      <pre>{{ meaning ? t('board.lotTalk.sampleLine') : t('board.lotTalk.sample') }}</pre>
       <NuxtLink :to="boardConfigPath(board)">{{ t('board.lotTalk.configure') }}</NuxtLink>
     </div>
     <template v-else>

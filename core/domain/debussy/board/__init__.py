@@ -10,7 +10,7 @@ each line signed. Boards live in an instance only. An instance that has an own b
 posts are the own board's cards (ADR 0101), `sync` writes no file of post and `delete` lets the remaining ones go.
 
 A board carries its own context (ADR 0121): a **guide**, a Markdown file of the instance (`[board] guide`), and for each agent of its team the
-instructions it gives it (`[team.<agent>] instructions`). `Boards.guidance(board, agent)` gives the first then the second, which the launch of
+instructions it gives it (`[team.<agent>] instructions`). `Boards.guidance(board, agent)` gives the first, what a lot means on the board (`[lots] meaning`, ADR 0123 D8), then the second, which the launch of
 a session born under the board appends to the agent's own instructions.
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
