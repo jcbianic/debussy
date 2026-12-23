@@ -2,6 +2,7 @@
 // `debussy start` puts the gateway and the console in process groups of their own: killing the caller's group does not reach them, `debussy stop` does.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -87,4 +88,45 @@ export async function throwaway({ core = OWN_CORE, consolePort, founded = true }
     await stop();
     throw e;
   }
+}
+
+/** A proxy in front of a gateway: `asked`, each GET it is asked, in order (the gateway writes no access log); each answer to a path of `late` is held until what `held` gives then resolves; and `forced[path]` makes of the gateway's own answer to a read the one it gives, `(body) => body`: whoever reads, the console's server as the browser. */
+export async function gatewayBehind(gatewayUrl, { late = [], held } = {}) {
+  const asked = [], forced = {};
+  const target = new URL(gatewayUrl);
+  const server = createServer((req, res) => {
+    const change = req.method === "GET" && forced[req.url.split("?")[0]];
+    if (req.method === "GET") asked.push(req.url);
+    const forward = () => {
+      const out = request({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, async (r) => {
+        if (!change || r.statusCode !== 200) { res.writeHead(r.statusCode, r.headers); return r.pipe(res); }
+        const body = change(JSON.parse(Buffer.concat(await r.toArray()).toString()));
+        for (const length of ["content-length", "transfer-encoding"]) delete r.headers[length];   // the gateway's answer's, not this one's
+        res.writeHead(200, r.headers).end(JSON.stringify(body));
+      });
+      out.on("error", () => res.destroy());
+      req.pipe(out);
+    };
+    if (late.some((p) => req.url.startsWith(p))) held().then(forward); else forward();
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  return { url: `http://127.0.0.1:${server.address().port}`, asked, forced, stop: () => { server.close(); server.closeAllConnections(); } };
+}
+
+/** A console of its own in front of `gatewayUrl`, the build `debussy start` made: `{ url, stop }`. It has just started and answered no page: its first `/` is the cold start's (server/utils/warm.ts). Nothing checks its `Host` (no DEBUSSY_CONSOLE_HOSTS): it answers where it listens. */
+export async function consoleOf(gatewayUrl, core = OWN_CORE) {
+  const port = await freePort();
+  const child = spawn(process.execPath, [".output/server/index.mjs"], { cwd: join(core, "console"), env: { ...cleanEnv(process.env), PORT: String(port), HOST: "127.0.0.1", NUXT_CORE_URL: gatewayUrl, NITRO_SHUTDOWN_TIMEOUT: "1000" }, stdio: "inherit" });
+  const url = `http://127.0.0.1:${port}`;
+  await up(child, `${url}/debussy.svg`);
+  return { url, stop: () => { child.kill("SIGKILL"); } };
+}
+
+/** Resolves once the console at `url` draws the Home itself: until it is warm it leaves it to the browser. */
+export async function drawsHome(url, cookie) {
+  for (let i = 0; i < 300; i++) {
+    if ((await (await fetch(url, { headers: { cookie, connection: "close" } })).text()).includes('data-test="home-band"')) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`the console at ${url} never drew the Home`);
 }

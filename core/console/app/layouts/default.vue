@@ -62,8 +62,8 @@ provideObservabilityCounts({
   [tk("card.title")]: () => (awaitingOff.value ? { count: awaitingOff.value, title: t("shell.observability.blocked", { n: awaitingOff.value }) } : undefined),
 });
 provideOwners({ card: cardOwner, board: boardOwner });
-// The header's tools are read in the browser, once the page is drawn, and drawn there under one `<ClientOnly>`: a key a page reads at the server (the upkeep on the Instance page) would else reach the browser in the payload, which would hydrate the header onto other data (card 596, ADR 0104 D1). Nothing here is read by the server: the Home (`/`) is `ssr: false`, so `onHome()` only says where the browser reads them at once.
-const { host, hostError, capacity, capacityError, ceilings, steward, providers, vibeQuota, quotaQueued, quota, reloadQuota, pace, relaunch, relaunching, tried, refusedAt, dismiss, restartInstance, restartFailure } = browserReads(() => {
+// The header's tools are read in the browser, once the page is drawn, and drawn there under one `<ClientOnly>`: a key a page reads at the server (the upkeep on the Instance page) would else reach the browser in the payload, which would hydrate the header onto other data (card 596, ADR 0104 D1). The Home reads them too, for its health and its notices: it is drawn without them, their place kept.
+const { host, hostError, capacity, capacityError, ceilings, steward, providers, vibeQuota, quotaQueued, quota, quotaRead, reloadQuota, pace, relaunch, relaunching, tried, refusedAt, dismiss, restartInstance, restartFailure } = browserReads(() => {
   const { host, error: hostError } = useHost();
   const { capacity, error: capacityError } = useSessionCapacity();
   const ceilings = useSessionCeilings();
@@ -71,10 +71,10 @@ const { host, hostError, capacity, capacityError, ceilings, steward, providers, 
   const quotaQueued = computed(() => steward.upkeep.value?.attention.find((a) => a.kind === "quota")?.count ?? 0);
   const { providers } = useAccountProviders();
   const vibeQuota = useAccountQuota({ harness: "vibe" }).quota;
-  const { quota, reload: reloadQuota, pace, relaunch, measuring: relaunching, tried, refusedAt, dismiss } = useAccountQuota({ look: true, queued: quotaQueued });
+  const { quota, read: quotaRead, reload: reloadQuota, pace, relaunch, measuring: relaunching, tried, refusedAt, dismiss } = useAccountQuota({ look: true, queued: quotaQueued });
   const { restart: restartInstance, restartFailure } = useInstanceUpkeep();
-  return { host, hostError, capacity, capacityError, ceilings, steward, providers, vibeQuota, quotaQueued, quota, reloadQuota, pace, relaunch, relaunching, tried, refusedAt, dismiss, restartInstance, restartFailure };
-}, onHome());
+  return { host, hostError, capacity, capacityError, ceilings, steward, providers, vibeQuota, quotaQueued, quota, quotaRead, reloadQuota, pace, relaunch, relaunching, tried, refusedAt, dismiss, restartInstance, restartFailure };
+});
 provide(QUOTA_RESET, computed(() => quota.value?.closed?.until ?? ""));
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });
 const leave = () => logout().then(() => reloadQuota());
@@ -89,10 +89,12 @@ const { awaiting, stats, conversations } = browserReads(() => ({
   stats: useCardStats(onHome),
   conversations: useInstanceConversations(onHome),   // the Home's threads: the instance's conversations, one call; read on every page since the rail and the tab's title count those at the Director's hand (a read of the ledger alone, on `/changes`); the server reads it on the Home alone
 }), onHome());
+if (import.meta.server && onHome()) useInstanceSetup();   // the page's own read, begun with the shell's: the server draws a page once its layout has read
 const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value : homeHandOff(awaitingOff.value, conversations.conversations.value, now.value)));
-const { boards } = useBoardList();
+const { boards, ready: boardsRead } = useBoardList();
 provideEvolution(boards);
 const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));
+if (onHome()) await boardsRead;   // the next read is of the boards this one names: a server follows no key that changes
 const cardThreads = browserReads(() => useCardsOfBoards(() => threadBoards.value, onHome), onHome());
 const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };
 const refreshThreads = () => Promise.all([conversations.refresh(), cardThreads.refresh(), awaiting.refresh()]);
@@ -103,14 +105,13 @@ const openDemand = async () => {
   if (!demandOptions.value.length) demandOptions.value = await agentApi().then((l) => demandAgents(l.agents, tongue.value)).catch(() => []);
   demand.show();
 };
-// `steward.ready` is awaited below (it resolves at once off the Home, where the upkeep is read in the browser): no upkeep after it is a read that failed
 const homeReads: HomeReads = {
   cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh,
   lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards,
   conversations: conversations.conversations, direct: conversations.direct, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
   refreshThreads, openDemand, fresh: demand.fresh,
   setup: resolveComponent("InstanceSetupRegion") as Component, conversation: resolveComponent("SessionConversationRegion") as Component,
-  upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,
+  upkeep: computed(() => steward.upkeep.value ?? (steward.error.value ? null : undefined)), capacity, capacityError, host, hostError, quota: computed(() => quota.value ?? (quotaRead.value ? null : undefined)), relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,
 };
 provideHome(homeReads);
 const home = useHome(homeReads);
@@ -165,7 +166,8 @@ const paletteKeys = computed<string[]>((before) => keepSame(before, commandKbds(
 const { scene: curtainScene } = useInstanceCurtain();
 const kept = useCurtain(() => ({ scene: curtainScene.value, name: about.value ? (about.value.instance?.name ?? null) : undefined, version: about.value?.debussy, language: language.value }));
 const reach = useReachable();
-await steward.ready;   // the Home's: a `useRead`, which `settledReads` does not count
+// What the first screen of the Home draws: the server waits for it, and so does the curtain of a cold start, which nothing half drawn follows. The rest (the health, the quota, the instance's notices) comes after, in its place.
+if (onHome()) await Promise.all([awaiting.ready, stats.ready, conversations.ready, cardThreads.ready]);
 await settledReads();
 </script>
 

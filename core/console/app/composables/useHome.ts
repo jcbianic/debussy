@@ -1,5 +1,5 @@
 import type { InjectionKey } from "vue";
-import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, homeBoardLines, homeCardThreads, homeDirectThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFailed, type HomeFilter, type HomeSource, type HomeThread, type HomeThreadGroup, type HomeThreadView, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
+import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, homeBoardLines, homeCardThreads, homeDirectThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFailed, type HomeFilter, type HomeHealth, type HomeSource, type HomeThread, type HomeThreadGroup, type HomeThreadView, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -95,17 +95,19 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   watch(made, (m) => { if (m) { scope.value = ""; types.value = [...THREAD_TYPES]; } });
   const openDemand = () => reads.openDemand?.();
   const setScope = (s: HomeScope) => { scope.value = s; };
-  const health = computed(() => homeHealth({
+  // The health is read in the browser, after the page (the layout): none until its four parts have answered, or failed to.
+  const measured = computed(() => (reads.capacity.value || reads.capacityError.value) && (reads.host.value || reads.hostError.value) && reads.quota.value !== undefined && attention.value !== "loading");
+  const health = computed<HomeHealth | null>(() => (!measured.value ? null : homeHealth({
     capacity: reads.capacityError.value ? null : reads.capacity.value, host: reads.hostError.value ? null : reads.host.value, quota: reads.quota.value,
     held: reads.upkeep.value ? heldWhy(items.value.find((a) => a.kind === "queue_held")) : null,
-  }, tongue.value));
-  // The band. What runs, waits and failed are the threads'. Loading until the cards, the attention and the threads are read; a read that failed is not loading, and is never calm.
-  const loading = computed(() => cards.value === "loading" || attention.value === "loading" || threadsRead.value === "loading");
+  }, tongue.value)));
+  // The band. What runs, waits and failed are the threads'. Loading until the cards and the threads are read; a read that failed is not loading, and is never calm.
+  const loading = computed(() => cards.value === "loading" || threadsRead.value === "loading");
   const band = computed(() => homeBand({ loading: loading.value, ...counts.value, cards: cardsWaiting.value, calm: calm.value, quota: reads.quota.value }, tongue.value));
   const filter = scope;
   const pick = (key: HomeFilter) => { scope.value = scope.value === key ? "" : key; };
-  // A new instance has no board of its own (the posts' boards are the core's) and nothing to attend to; a board list that was not read (or failed) may hide one, so it is never new then.
-  const fresh = computed(() => boardsRead.value === "ok" && lined.value.size === 0 && homeMadeBoards(reads.boards.value).length === 0 && cards.value === "ok" && attention.value === "ok" && threadsRead.value === "ok" && threads.value.length === 0 && total.value === 0);
+  // A new instance has no board of its own (the posts' boards are the core's) and nothing to attend to; a board list that was not read (or failed) may hide one, so it is never new then. The attention comes after the page: until it does it hides nothing of a new instance, and what it then says to attend to is shown.
+  const fresh = computed(() => boardsRead.value === "ok" && lined.value.size === 0 && homeMadeBoards(reads.boards.value).length === 0 && cards.value === "ok" && attention.value !== "failed" && threadsRead.value === "ok" && threads.value.length === 0 && total.value === 0);
   const relaunch = () => reads.relaunch?.();
   const relaunching = computed(() => reads.relaunching?.value ?? false);
   const refusedAt = computed(() => reads.refusedAt?.value ?? "");

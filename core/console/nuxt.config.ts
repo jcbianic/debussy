@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 import { headScript } from "./app/utils/appearance";
 import { coldCurtain } from "./app/utils/curtain";
 
-// Cold start: `/` is drawn in the browser (ssr: false), behind the curtain that the first byte carries. Nuxt takes this template out when the
-// app has drawn the page (`spaLoadingTemplateLocation: "body"`). It has no Vue and no useHead: a script sets <html data-palette data-style>
-// from the cookies, with the defaults of utils/appearance.ts, as color-mode does for the mode. `build:before` writes it into the build folder.
+// Cold start: a console that has just started, or whose gateway does not answer, leaves `/` to the browser (server/utils/warm.ts), behind the curtain that
+// the first byte carries. Nuxt takes this template out when the app has drawn the page (`spaLoadingTemplateLocation: "body"`). It has no Vue and no useHead: a script
+// sets <html data-palette data-style> from the cookies, with the defaults of utils/appearance.ts, as color-mode does for the mode. `build:before` writes it into the build folder.
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const curtainTemplate = here(".nuxt/curtain-template.html");
 function writeCurtainTemplate() {
@@ -57,7 +57,6 @@ export default defineNuxtConfig({
   colorMode: { preference: "dark", fallback: "dark", classSuffix: "" },
   // /api/** is relayed by server/api/[...path].ts (after the Host and Origin check), not by a route rule: those run before the middleware.
   runtimeConfig: { coreUrl: "http://127.0.0.1:3151" },   // NUXT_CORE_URL sets it when the console runs: a build serves any gateway
-  routeRules: { "/": { ssr: false } },
   spaLoadingTemplate: curtainTemplate,
   // Nothing is fetched on speculation: a link loads its page when the pointer or the focus comes to it (plugins/links.client.ts; the option is for the links Nuxt UI
   // draws), not as soon as it is seen (the sidebar links to every page, so each load would fetch and evaluate them all), and the first bytes carry no

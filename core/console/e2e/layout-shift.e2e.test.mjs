@@ -1,4 +1,4 @@
-// The guard against layout shifts: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an artifact; the Home is read, never guarded) at 1200 and 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
+// The guard against layout shifts: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an artifact; the Home, loaded directly) at 1200 and 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
 // The way back from a card to the board is guarded by a probe of state, not by the score: the sidebar unfolds in a microtask after the card unmounts, maybe before the first paint, so the score could stay blind. Every measure is reported (`t.diagnostic`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -124,17 +124,15 @@ async function measure(screen, width, mode) {
   }
 }
 
-const GUARDED = ["board", "card-echange", "card-artifact"];
 for (const width of [1200, 1440]) {
   for (const mode of ["direct", "nav"]) {
-    for (const screen of ["home", ...GUARDED]) {
+    for (const screen of Object.keys(SCREENS)) {
       if (screen === "home" && mode === "nav") continue;
       const key = `${screen}@${width}/${mode}`;
       test(`532:C1 ${key} no shift without a gesture in the first ${WINDOW / 1000} s`, { timeout: 120_000 }, async (t) => {
         const m = await measure(screen, width, mode);
         if (m.score > THRESHOLD) t.diagnostic(`${key} timeline\n${m.timeline.join("\n")}`);
         t.diagnostic(`${key} score ${m.score.toFixed(3)}${m.reached === null ? "" : `, reached in ${m.reached} ms`}; ${m.sources.map((x) => `${x.node} ${x.moved}px`).join(", ") || "-"}`);
-        if (screen === "home") return;
         assert.ok(m.score <= THRESHOLD, `${key}: ${m.score.toFixed(3)} > ${THRESHOLD}\n${shiftTable([{ screen: key, score: m.score, sources: m.sources }])}`);
       });
     }

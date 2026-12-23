@@ -2,13 +2,11 @@
 // runs: every read the gateway is asked during the fetch, counted by a proxy in front of it, comes from the server's render. Run alone: `node --test --test-force-exit e2e/ssr-reads.e2e.test.mjs` (through `debussy run`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createServer, request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { cleanEnv, freePort, launched, onKilled } from "./env.mjs";
-import { throwaway, LOGIN, PASSWORD, OWN_CORE } from "./instance.mjs";
+import { launched, onKilled } from "./env.mjs";
+import { consoleOf, drawsHome, gatewayBehind, throwaway, LOGIN, PASSWORD } from "./instance.mjs";
 
 const BOARD = "ssrread";   // an id of the emitted form, which a new ledger adopts (ADR 0076)
 const TOML = `[board]
@@ -26,7 +24,7 @@ handler = "card-handler"
 
 let instance, cookie, first, second, browser, counted;
 const consoles = [];
-const stopAll = async () => { await browser?.close(); for (const c of consoles) { c.child.kill("SIGKILL"); c.proxy.close(); } await instance?.stop(); };
+const stopAll = async () => { await browser?.close(); for (const c of consoles) c.stop(); await instance?.stop(); };
 onKilled(stopAll);
 
 async function until(what, ask) {
@@ -39,29 +37,13 @@ const after3s = () => new Promise((done) => setTimeout(done, 3000));
 /** What waits for `held` waits until `release` is called: an order the test decides, whatever the machine's pace. */
 const gate = () => { let release; const held = new Promise((done) => { release = done; }); return { held, release }; };
 
-/** A console of its own, the build `debussy start` made, behind a proxy to the gateway that records what it is asked (`asked`) and holds each answer of `late` until what `held` gives then resolves.
- *  Nothing checks its `Host` (no DEBUSSY_CONSOLE_HOSTS): it answers where it listens. The gateway writes no access log: the proxy is the count. */
+/** A console of its own behind a proxy to the gateway, which records what it is asked (`asked`) and holds each answer of `late` until what `held` gives then resolves. */
 async function consoleBehind(late = [], held) {
-  const asked = [];
-  const port = await freePort();
-  const target = new URL(instance.gatewayUrl);
-  const proxy = createServer((req, res) => {
-    if (req.method === "GET") asked.push(req.url);
-    const forward = () => {
-      const out = httpRequest({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
-      out.on("error", () => res.destroy());
-      req.pipe(out);
-    };
-    if (late.some((p) => req.url.startsWith(p))) held().then(forward); else forward();
-  });
-  await new Promise((done) => proxy.listen(port, "127.0.0.1", done));
-  const own = await freePort();
-  const core = process.env.E2E_CORE || OWN_CORE;
-  const child = spawn(process.execPath, [".output/server/index.mjs"], { cwd: join(core, "console"), env: { ...cleanEnv(process.env), PORT: String(own), HOST: "127.0.0.1", NUXT_CORE_URL: `http://127.0.0.1:${port}`, NITRO_SHUTDOWN_TIMEOUT: "1000" }, stdio: "inherit" });
-  consoles.push({ child, proxy });
-  const url = `http://127.0.0.1:${own}`;
-  for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).status) break; } catch { await new Promise((done) => setTimeout(done, 200)); } }
-  return { url, asked };
+  const front = await gatewayBehind(instance.gatewayUrl, { late, held });
+  consoles.push(front);
+  const own = await consoleOf(front.url, process.env.E2E_CORE || undefined);
+  consoles.push(own);
+  return { url: own.url, asked: front.asked };
 }
 
 /** The routes the gateway was asked while the console drew `path` (the HTML, by `fetch`). */
@@ -102,7 +84,6 @@ test("596:T2 the server's render of a card reads no route twice", { timeout: 120
 const HEADER = [/^\/host/, /^\/sessions(\?|\/ceilings)/, /^\/account\//, /^\/instance\/draft/, /^\/instance\/update/, /^\/instance\/upkeep/, /^\/instance\/repository/, /^\/assignments\/[^/]+\/persona/];
 const among = (reads, patterns) => reads.filter((r) => patterns.some((p) => p.test(r)));
 
-// The Home is `ssr: false` (routeRules of nuxt.config.ts): the server draws none of it, so what it reads for the Home cannot be counted in a fetch of its HTML. `browserReads(…, onHome())` says it all the same.
 test("596:T1a the server's render reads none of the header's routes", { timeout: 120_000 }, async () => {
   const reads = await readsOf(`/cards/${first}`);
   assert.deepEqual(among(reads, HEADER), [], `the header is read by the server: ${reads.join(" ")}`);
@@ -127,6 +108,16 @@ test("596:T3 the server's render of a card reads its frame and the card, at most
   assert.equal((await readsOf(`/cards/${first}?vue=journal`)).filter((r) => /^\/journal\b/.test(r)).length, 2, "its lines and their digest, on the tab that draws them");
 });
 
+// What the first screen of the Home draws: the band's counters, the threads and the boards. Its health, the quota and the instance's notices, which the header reads too, come after.
+test("the server's render of the Home reads what its first screen draws, once each, and nothing of the header", { timeout: 120_000 }, async () => {
+  await drawsHome(counted.url, cookie);
+  const reads = (await readsOf("/")).filter((r) => r !== "/health");   // asked first: does the gateway answer (server/utils/warm.ts)?
+  const frame = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/], screen = [/^\/cards\/awaiting/, /^\/cards\/stats/, /^\/instance\/conversations/, /^\/cards\/of-boards\?/, /^\/instance\/setup/];
+  assert.deepEqual(reads.filter((r) => ![...frame, ...screen].some((a) => a.test(r))), [], `reads beyond the first screen: ${reads.join(" ")}`);
+  assert.deepEqual(screen.map((s) => reads.filter((r) => s.test(r)).length), screen.map(() => 1), `its own reads, once each: ${reads.join(" ")}`);
+  assert.deepEqual(reads.filter((r, i) => reads.indexOf(r) !== i), [], `read more than once: ${reads.join(" ")}`);
+});
+
 /** A page of the console, loaded and hydrated: the messages the browser said that mention a hydration mismatch. */
 async function hydrationOf(url, path) {
   const context = await browser.newContext();
@@ -145,6 +136,7 @@ async function hydrationOf(url, path) {
 
 test("596:H1 a reload of each layer's page hydrates without a mismatch", { timeout: 120_000 }, async () => {
   const agents = JSON.parse((await until("the agents", () => instance.debussy("agent", "list", "--json"))).stdout).agents;
+  await drawsHome(instance.url, cookie);
   const paths = [`/cards/${first}`, `/boards/${BOARD}`, "/instance", "/extensions", agents[0] ? `/agents/${agents[0].id}` : "/agents", "/plan", "/"];
   for (const path of paths) assert.deepEqual(await hydrationOf(instance.url, path), [], `${path} hydrates onto other text than the server's`);
 });
@@ -158,7 +150,10 @@ test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
   await html.text();
   late = after3s;
   release();
-  for (const path of [`/cards/${first}`, "/", "/instance", `/boards/${BOARD}`]) assert.deepEqual(await hydrationOf(url, path), [], `${path}: a slow gateway makes the page hydrate onto other text`);
+  const slow = async (path) => assert.deepEqual(await hydrationOf(url, path), [], `${path}: a slow gateway makes the page hydrate onto other text`);
+  for (const path of [`/cards/${first}`, "/", "/instance", `/boards/${BOARD}`]) await slow(path);
+  await drawsHome(url, cookie);
+  await slow("/");   // drawn by the server too, once this console is warm
 });
 
 test("a board's page asks for its team without waiting for the limits, and is drawn with both", { timeout: 120_000 }, async () => {

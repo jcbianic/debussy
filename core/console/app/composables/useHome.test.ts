@@ -31,7 +31,7 @@ test("the cards that await are grouped by board and counted with what the instan
 test("nothing awaits and both reads said so: calm, and the band says so", async () => {
   const { result, unmount } = await open(reads());
   assert.equal(result.calm.value, true);
-  assert.equal(result.health.value.level, "ok");
+  assert.equal(result.health.value!.level, "ok");
   assert.equal(result.band.value.calm, true);
   assert.equal(result.fresh.value, false, "a board exists");
   await unmount();
@@ -65,7 +65,7 @@ test("the title says the hand, the number of the sidebar and of the tile, and th
   await none.unmount();
 });
 
-test("until the cards and the attention are read the band is loading, and a failed read is not loading", async () => {
+test("until the cards are read the band is loading, and a failed read is not loading", async () => {
   const loading = await open(reads({ cards: ref(undefined) }));
   assert.equal(loading.result.loading.value, true);
   assert.equal(loading.result.band.value.counts[0]!.n, null);
@@ -110,6 +110,32 @@ test("a failed read of the cards is never « nothing waits »: the Home is not c
   await unmount();
 });
 
+test("the health is said once its four parts have answered or failed, and holds neither the counters nor the threads", async () => {
+  const parts = { capacity: ref<unknown>(undefined), host: ref<unknown>(undefined), quota: ref<unknown>(undefined), upkeep: ref<unknown>(undefined) };
+  const { result, unmount } = await open(reads({ ...parts, cards: ref([wait(1, "site", "2026-11-17T10:00:00Z")]), conversations: ref([thread("a", "director")]) }));
+  assert.equal(result.health.value, null, "nothing said of it: neither fine nor unknown");
+  assert.deepEqual([result.loading.value, result.listRead.value, result.band.value.counts[0]!.n], [false, "ok", 2]);
+  assert.equal(result.band.value.quota.state, "loading");
+  parts.capacity.value = { running: 1, cap: 3, waiting: 0, paused: false, budget_held: false };
+  parts.host.value = { level: "ok" };
+  parts.quota.value = null;   // it failed
+  assert.equal(result.health.value, null, "the instance's upkeep, the slowest, is still read");
+  parts.upkeep.value = { attention: [] };
+  assert.equal(result.health.value!.level, "unknown", "the quota could not be read");
+  await unmount();
+});
+
+test("the instance's attention not read yet is never « nothing waits », and does not hide that the instance is new", async () => {
+  const upkeep = ref<unknown>(undefined);
+  const { result, unmount } = await open(reads({ boards: ref([]), lines: ref([]), upkeep }));
+  assert.deepEqual([result.attention.value, result.calm.value, result.fresh.value], ["loading", false, true]);
+  upkeep.value = { attention: [attention("behind")] };
+  assert.deepEqual([result.calm.value, result.fresh.value], [false, false], "what it says to attend to is shown");
+  upkeep.value = null;
+  assert.equal(result.fresh.value, false, "not read: it may hide something to attend to");
+  await unmount();
+});
+
 test("cards not read yet are loading, not nothing", async () => {
   const { result, unmount } = await open(reads({ cards: ref(undefined) }));
   assert.equal(result.cards.value, "loading");
@@ -121,14 +147,14 @@ test("a failed read of the instance's attention is not « nothing waits » eithe
   const { result, unmount } = await open(reads({ upkeep: ref(null) }));
   assert.equal(result.attention.value, "failed");
   assert.equal(result.calm.value, false);
-  assert.equal(result.health.value.level, "unknown");
+  assert.equal(result.health.value!.level, "unknown");
   await unmount();
 });
 
 test("the light is the worst of capacity, machine, quota and the line: a line held is a warning, a machine saturated is bad", async () => {
   assert.equal((await openLevel(reads({ upkeep: ref({ attention: [{ ...attention("queue_held"), why: "machine saturée" }] }) }))), "warn");
   const { result, unmount } = await open(reads({ upkeep: ref({ attention: [{ ...attention("queue_held"), why: "file en pause" }] }) }));
-  assert.equal(result.health.value.parts.find((p) => p.id === "queue")?.said, "file en pause");
+  assert.equal(result.health.value!.parts.find((p) => p.id === "queue")?.said, "file en pause");
   await unmount();
   assert.equal((await openLevel(reads({ host: ref({ level: "bad" }) }))), "bad");
 });
@@ -141,7 +167,7 @@ test("a machine, a capacity or a quota that cannot be read makes the light unkno
 
 async function openLevel(r: HomeReads) {
   const { result, unmount } = await open(r);
-  const level = result.health.value.level;
+  const level = result.health.value!.level;
   await unmount();
   return level;
 }
@@ -218,7 +244,7 @@ test("a failed read of the lines tells the boards apart and nothing else disappe
   assert.equal(result.boardsRead.value, "failed");
   assert.deepEqual(result.groups.value.map((g) => g.board.id), ["site"]);
   assert.equal(result.cards.value, "ok");
-  assert.equal(result.health.value.level, "ok");
+  assert.equal(result.health.value!.level, "ok");
   await unmount();
 });
 

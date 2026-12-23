@@ -27,8 +27,6 @@ const attentionGo = (a: Schemas["Attention"]) => (a.act === "open" ? t("shell.ho
     <BaseNotice v-if="attention === 'failed'" tone="bad" icon="i-lucide-circle-alert" data-test="home-attention-failed">
       {{ t('shell.home.attentionFailed') }}
     </BaseNotice>
-    <p v-if="cards === 'loading' || attention === 'loading'" class="home-quiet" data-test="home-loading">{{ t('shell.home.loading') }}</p>
-
     <article v-for="g in groups" :key="g.board.id" class="home-group" :data-tint="g.board.color || undefined" :data-test="`home-group-${g.board.id}`">
       <header class="home-group__head">
         <BaseMark :icon="g.board.icon ? `i-lucide-${g.board.icon}` : 'i-lucide-layout-dashboard'" :tint="g.board.color" />
@@ -65,6 +63,7 @@ const attentionGo = (a: Schemas["Attention"]) => (a.act === "open" ? t("shell.ho
       </ul>
     </article>
 
+    <p v-if="cards === 'loading' || attention === 'loading'" class="home-quiet" data-test="home-loading">{{ t('shell.home.loading') }}</p>
     <article v-if="items.length" class="home-group" data-test="home-instance">
       <header class="home-group__head">
         <BaseMark icon="i-lucide-box" />

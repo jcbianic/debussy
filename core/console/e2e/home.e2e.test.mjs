@@ -1,29 +1,34 @@
-// The Home holds from 375 to 2560 px: one page, resized; what is checked are relations between boxes, never pixels of text. The case is `home-case.mjs`, shared with the demo.
+// The Home holds from 375 to 2560 px: one page, resized; what is checked are relations between boxes, never pixels of text. The case is `home-case.mjs`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
 import { launched, onKilled } from "./env.mjs";
-import { throwaway } from "./instance.mjs";
+import { consoleOf, drawsHome, gatewayBehind, throwaway } from "./instance.mjs";
 import { homeCase, threadsCase } from "./home-case.mjs";
 
 const WIDTHS = [[2560, 1000], [1920, 1000], [1280, 900], [1024, 900], [390, 844], [375, 812]];
 const PANELS = ["[data-test=home-band]", "[data-test=home-threads]", "[data-test=home-boards]", ".home-group"];
 
-let instance, browser, context, page, made;
+let instance, front, own, browser, context, page, made;
 const stopAll = async () => {
   await context?.unrouteAll({ behavior: "ignoreErrors" });   // a read still in one of the case's routes would fail the file once its tests are over
   await browser?.close();
+  own?.stop();
+  front?.stop();
   await instance?.stop();
 };
 onKilled(stopAll);
 before(async () => {
   instance = await throwaway({ core: process.env.E2E_CORE || undefined });   // the first `debussy start` builds the console
+  front = await gatewayBehind(instance.gatewayUrl);
+  own = await consoleOf(front.url, process.env.E2E_CORE || undefined);
   browser = await launched(chromium);
   context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await instance.signIn(context);
-  made = await homeCase(instance, context);
+  made = await homeCase(instance, front.forced);
+  await drawsHome(own.url, (await context.cookies()).map((c) => `${c.name}=${c.value}`).join("; "));   // each visit below is of a warm console
   page = await context.newPage();
-  await page.goto(`${instance.url}/`);
+  await page.goto(`${own.url}/`);
 }, { timeout: 900_000 });
 after(stopAll);
 
@@ -123,9 +128,9 @@ async function threeToClose(run) {
   const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
     await instance.signIn(mine);
-    const made = await threadsCase(mine);
+    const made = await threadsCase(mine, front.forced);
     const tab = await mine.newPage();
-    await tab.goto(`${instance.url}/`);
+    await tab.goto(own.url);
     await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À vous/ }).click();
     const row = (title) => tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: title });
     await row(made.titles[0]).waitFor();
@@ -167,9 +172,9 @@ async function reading(run, hands) {
   const mine = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
     await instance.signIn(mine);
-    const made = await threadsCase(mine, hands);
+    const made = await threadsCase(mine, front.forced, hands);
     const tab = await mine.newPage();
-    await tab.goto(`${instance.url}/`);
+    await tab.goto(own.url);
     await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: hands ? /^Tout/ : /^À vous/ }).click();
     const row = (title) => tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: title });
     const read = tab.locator("[data-test=home-read]");
@@ -252,10 +257,10 @@ test("631:C8 a double-click on « Terminer » in the reading closes one conversa
 
 test("a double-click on a conversation opens it and closes none, though the page slides and puts « Terminer » under the pointer", { timeout: 180_000 }, async () => {
   await reading(async ({ tab, row, read, titles, title, atRest, open, closed }) => {
-    // Where the first conversation's ✓ comes, once it is read; then the page anew, nothing read.
+    // Where the first conversation's ✓ comes, once it is read; then the page anew, at its top: a reload would come back to where it was read, its header folded already.
     await open(0);
     const done = await row(titles[0]).locator("[data-act=close-done]").boundingBox();
-    await tab.reload();
+    await tab.goto(own.url);
     await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À vous/ }).click();
     const name = await row(titles[0]).locator("[data-test=thread-open]").boundingBox();
     const [x, y] = [done.x + done.width / 2, name.y + name.height / 2];
@@ -326,10 +331,9 @@ async function onToasts(engine, path, run) {
   const mine = await (other ?? browser).newContext({ viewport: { width: 1280, height: 900 } });
   try {
     await instance.signIn(mine);
-    const made = await threadsCase(mine);
+    const made = await threadsCase(mine, front.forced);
     const tab = await mine.newPage();
-    await tab.goto(`${instance.url}${path}`);
-    await tab.waitForFunction(() => document.querySelector("#__nuxt")?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false);   // a click before would be lost
+    await tab.goto(`${own.url}${path}`);
     const toasts = tab.locator(TOASTS);
     const away = () => tab.mouse.move(20, 600);
     const gone = () => toasts.first().waitFor({ state: "detached" });   // a toast lives 5 s, 10 s for a warning (a reply held)
@@ -406,13 +410,13 @@ test("631:C15 at 390 px the reading takes the list's place, « ← » gives it b
   const mine = await browser.newContext({ viewport: { width: 390, height: 600 }, hasTouch: true });
   try {
     await instance.signIn(mine);
-    const { titles } = await threadsCase(mine, { b: "failed" });
+    const { titles } = await threadsCase(mine, front.forced, { b: "failed" });
     // A card that asks a question, for the buttons only its row has.
     const asked = { id: 900, board: "brd631", board_name: "Paiement", title: "Carte à question" };
     const line = { id: 1, actor: "agent:ag1", at: new Date().toISOString(), kind: "question", label: "Question", text: "Lequel ?", answerable: [{ id: "answer", label: "Réponse", answers: "question", by: "director" }] };
-    await mine.route("**/api/cards/awaiting", (route) => route.fulfill({ json: { cards: [{ card: asked, since: line.at, word: "asks", waiting: [line] }] } }));
+    front.forced["/cards/awaiting"] = () => ({ cards: [{ card: asked, since: line.at, word: "asks", waiting: [line] }] });
     const tab = await mine.newPage();
-    await tab.goto(`${instance.url}/`);
+    await tab.goto(own.url);
     await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À vous/ }).click();
     const row = tab.locator("[data-test=home-threads] [data-test=thread]", { hasText: titles[2] });
     const read = tab.locator("[data-test=home-read]");
@@ -449,7 +453,7 @@ test("631:C15 at 390 px the reading takes the list's place, « ← » gives it b
     await failed.locator("[data-test=thread-menu]").click();
     await failed.locator("[data-act=relaunch]").click();
     assert.equal(await reached(failed.locator("[data-test=thread-reply-cancel]")), "");
-  } finally { await mine.close(); }
+  } finally { delete front.forced["/cards/awaiting"]; await mine.close(); }
 });
 
 test("631:C16 each closing button names its conversation; Échap closes the reading but from a field, gives the row its focus and « Boards » its place", { timeout: 180_000 }, async () => {
@@ -499,10 +503,10 @@ test("631:C4 631:C5 a long exchange opens on its end, comes back to it from anot
   const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
     await instance.signIn(mine);
-    const { titles, replied } = await threadsCase(mine);
+    const { titles, replied } = await threadsCase(mine, front.forced);
     await longExchange(mine, replied);
     const tab = await mine.newPage();
-    await tab.goto(`${instance.url}/`);
+    await tab.goto(own.url);
     const read = tab.locator("[data-test=home-read]");
     const last = (text) => read.locator("[data-test=chat]").getByText(text).last();
     const chat = read.locator("[data-test=chat]");

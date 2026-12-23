@@ -3,7 +3,7 @@ import { instanceRefusal, nextInstanceTransition } from "../utils/instance";
 export function useInstanceUpkeep() {
   const api = useInstanceApi();
   const asyncData = useRead("instance-upkeep", () => api.upkeep());
-  const { data: upkeep } = asyncData;
+  const { data: upkeep, error } = asyncData;
   const transition = useInstanceTransition();
   async function poll() {
     const u = await api.upkeep().catch(() => null);
@@ -44,7 +44,7 @@ export function useInstanceUpkeep() {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
   return {
-    ready, upkeep, transition, dismiss: () => { transition.value = null; },
+    ready, upkeep, error, transition, dismiss: () => { transition.value = null; },
     draft, files, start, starting: opening.busy, startFailure: opening.failure,
     restart, restarting: again.busy, restartFailure: again.failure,
     setIcon, settingIcon: drawing.busy, iconFailure: drawing.failure,

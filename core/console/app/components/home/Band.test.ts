@@ -11,7 +11,7 @@ const health = (o: Record<string, unknown> = {}) => homeHealth({ capacity, host:
 const quota = { level: "ok", reading: { windows: [{ used: 0.62, reset: false }] } };
 const props = (o: { band?: Record<string, unknown>; health?: unknown; filter?: string; loading?: boolean } = {}) => ({
   band: homeBand({ loading: o.loading ?? false, hand: 2, cards: 1, agent: 1, queued: 0, failed: 3, calm: false, quota: quota as never, ...o.band }, FR_TONGUE),
-  health: o.health ?? health(), filter: o.filter ?? "", loading: o.loading ?? false,
+  health: o.health === undefined ? health() : o.health, filter: o.filter ?? "", loading: o.loading ?? false,
 });
 
 test("the light says its reason and leads to the tab that watches the worst part", async () => {
@@ -64,6 +64,17 @@ test("while the reads are not done the figures are dashes and the band says it i
   const { find, findAll } = await mount(Band, props({ loading: true }));
   assert.deepEqual(findAll(".band__n").map((n) => n.textContent), ["–", "–", "–", "–"]);
   assert.equal(find("[data-test=home-band]")!.getAttribute("aria-busy"), "true");
+});
+
+test("a health not read yet judges nothing: no level, « Lecture… », a link that leads to the instance, and a band that says it is busy beside counters that are read", async () => {
+  const { find, findAll, set } = await mount(Band, props({ health: null, band: { quota: undefined } }));
+  const link = find("[data-test=home-health]")!;
+  assert.deepEqual([link.hasAttribute("data-level"), link.getAttribute("href"), find("[data-test=home-health-said]")!.textContent], [false, "/instance", "Lecture…"]);
+  assert.equal(find("[data-test=home-band]")!.getAttribute("aria-busy"), "true");
+  assert.deepEqual(findAll(".band__n").map((n) => n.textContent), ["2", "1", "0", "3"]);
+  assert.match(find("[data-test=home-quota]")!.textContent!, /–/);
+  await set({ health: health() });
+  assert.equal(find("[data-test=home-band]")!.hasAttribute("aria-busy"), false);
 });
 
 test("the quota is a gauge with its figure, its level and its meter value", async () => {

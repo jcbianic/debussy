@@ -20,7 +20,7 @@
 .band__count[data-tone="bad"] .band__n, .band__count[data-tone="bad"] > .icon-s { color: var(--sk-bad); }
 .band__count[data-tone="ok"] .band__n { color: var(--sk-ok); }
 .band__count[data-zero] .band__n, .band__count[data-zero] > .icon-s { color: var(--sk-ink3); font-weight: 400; }
-.band__quota { display: flex; align-items: center; gap: 10px; padding: 6px 14px; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
+.band__quota { display: flex; align-items: center; gap: 10px; min-width: 190px; padding: 6px 14px; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }   /* the width of a gauge at 100 %: the counts beside it stay where they are when the quota is read, after the page */
 .band__gauge { width: 72px; height: 6px; border-radius: 99px; background: var(--sk-sunk); overflow: hidden; }
 .band__gauge i { display: block; height: 100%; background: var(--sk-band-gauge, var(--sk-ok)); }
 .band__gauge[data-level="warn"] { --sk-band-gauge: var(--sk-warn); }

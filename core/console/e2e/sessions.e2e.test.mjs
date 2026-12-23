@@ -13,6 +13,7 @@ import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { answered, cleanEnv, e2ePorts, ended, freePort, launched, metaKey, onKilled, pressed, up } from "./env.mjs";
+import { consoleOf, drawsHome } from "./instance.mjs";
 import { warm } from "./warm.mjs";
 
 // Each test's own limit, given in place so that node keeps its line: `scripts/e2e.mjs` bounds a whole file, or a whole part of this one; `before` has its own.
@@ -139,6 +140,7 @@ beforeEach(async (t) => { running = t.name; if (begun++ % 4 === 0) await page.re
 let tidying;
 const teardown = () => (tidying ??= (async () => {
   await browser?.close();
+  for (const c of consoles) c.stop();
   for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // Ctrl-C: the start command stops what it started
   // `debussy stop`, in the e2e's environment, for what the Ctrl-C did not reach: bounded to 3 s, the supervisor's grace being 5 s
   if (env) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, timeout: 3000, stdio: "ignore" });
@@ -149,6 +151,16 @@ const teardown = () => (tidying ??= (async () => {
 })());
 onKilled(teardown);
 after(teardown);
+
+// The server draws `/` as it draws the other pages, unless the console has just started or its gateway does not answer: then the browser draws it, behind the curtain
+// (server/utils/warm.ts). A test of that cold start has a console of its own, on the same build, beside the instance's.
+const consoles = [];
+const ownConsole = async (gatewayUrl) => { const own = await consoleOf(gatewayUrl); consoles.push(own); return own.url; };
+/** A console that has just started: the first `/` asked of it is a cold start's, the next ones may not be. */
+const justStarted = () => ownConsole(`http://127.0.0.1:${GATEWAY}`);
+let silent;
+/** A console whose gateway does not answer: each `/` is a cold start's. */
+const unanswered = () => (silent ??= ownConsole("http://127.0.0.1:9"));
 
 const unfold = async () => { await page.locator("[data-test=preamble] summary").first().click(); };   // what a start told before the text is folded above it
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
@@ -492,9 +504,10 @@ test("the console's faces cover what French and English write, and no other scri
 test("the catalogue a browser reads is kept for a year: its address changes with its content", EACH, async () => {
   const context = await browser.newContext();
   const visit = await context.newPage();
+  const cold = await justStarted();
   const [catalogue] = await Promise.all([
     visit.waitForResponse((r) => /^\/_i18n\/\w+\/\w+\/messages\.json$/.test(new URL(r.url()).pathname)),
-    visit.goto(`${BASE}/`),   // drawn in the browser: it asks for its catalogue
+    visit.goto(cold),   // drawn in the browser: it asks for its catalogue
   ]);
   assert.match(catalogue.headers()["cache-control"], /\bmax-age=31536000\b/);
   await context.close();
@@ -532,7 +545,7 @@ test("the door with no gateway behind it: the scene says it does not answer, nev
   const visit = await context.newPage();
   const refuse = (route) => route.abort("connectionrefused");
   await visit.route("**/api/director", refuse);
-  await visit.goto(`${BASE}/`);   // drawn in the browser, which cannot ask whether it has a session: the page draws itself
+  await visit.goto(await justStarted());   // drawn in the browser, which cannot ask whether it has a session: the page draws itself
   await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   await visit.evaluate(() => window.useNuxtApp().$router.push("/login?then=%2Fobservability%2Fsessions"));   // the door was never read here: the browser asks, and no one answers
   await visit.locator("[data-test=curtain-failed]").waitFor();
@@ -866,7 +879,7 @@ for (const group of [...new Set(ENGLISH_PAGES.map((p) => p.group))]) {
         await walk.goto(`${BASE}${p.path}`);
         await walk.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
         await walk.locator("main, [role=main], body").first().waitFor();
-        await walk.waitForFunction(() => document.documentElement.lang === "en").catch(() => {});   // `/` is drawn in the browser (no server render): the tag follows the language a moment after hydration
+        await walk.waitForFunction(() => document.documentElement.lang === "en").catch(() => {});   // on a page drawn in the browser (`/`, cold start), the tag follows the language a moment after hydration
         assert.equal(await walk.locator("html").getAttribute("lang"), "en", p.path);
         const text = await walk.locator("body").innerText();
         assert.match(text, p.says, `${p.path} says what it shows in English`);
@@ -3823,6 +3836,8 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
 
     assert.deepEqual(await seen(clara, "/instance/boards"), { served: true, hydrated: true });
     assert.deepEqual(await seen(other, "/instance/boards"), { served: false, hydrated: false });
+    await drawsHome(BASE, cookie);
+    assert.deepEqual(await seen(clara, "/"), { served: true, hydrated: true });
     assert.deepEqual(await seen(other, "/"), { served: false, hydrated: false });
 
     // The list is read under one key (`boards:`) for every Director, and each is shown their own choice, never the other's: the table's « Dans ma barre » for X, in the HTML the server writes (the three Directors' browsers interleaved, so that a shared payload would show), then in the page once hydrated.
@@ -4515,7 +4530,7 @@ test("a restart asked from the terminal draws the curtain on a page left open, w
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
-// The cold start: `/` is drawn in the browser behind the curtain (routeRules `ssr: false`, the template of nuxt.config.ts), the other pages on the server.
+// The cold start: `/` is drawn in the browser, behind the curtain (the template of nuxt.config.ts).
 async function visitor({ login = true, cookies = [], ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, ...options });
   const own = login ? [{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }] : [];
@@ -4526,6 +4541,7 @@ async function visitor({ login = true, cookies = [], ...options } = {}) {
 test("cold start: the curtain stands from the first byte until the Accueil is drawn, with no bare page in between", EACH, async () => {
   const { context, page: cold } = await visitor();
   try {
+    const url = await justStarted();
     // The reads held until the curtain has been looked at: the layout waits for them (`steward.ready`, `settledReads`), so that the curtain has a wait to cover.
     let answer;
     const looked = new Promise((r) => { answer = r; });
@@ -4541,7 +4557,7 @@ test("cold start: the curtain stands from the first byte until the Accueil is dr
       };
       requestAnimationFrame(look);
     });
-    await cold.goto(BASE, { waitUntil: "commit" });
+    await cold.goto(url, { waitUntil: "commit" });
     await cold.locator("[data-test=curtain]").waitFor({ state: "attached" });   // it is there before any read answered
     await cold.waitForTimeout(900);
     assert.equal(await cold.locator("[data-test=curtain]").count(), 1, "still there while the layout waits");
@@ -4562,7 +4578,7 @@ test("cold start without the scripts: the curtain is drawn by the template alone
   const { context, page: bare } = await visitor();
   try {
     await bare.route("**/_nuxt/**/*.js", (route) => route.abort());   // the console never starts: only the template is there
-    await bare.goto(BASE, { waitUntil: "load" });
+    await bare.goto(await unanswered(), { waitUntil: "load" });
     await bare.waitForFunction(() => { const el = document.querySelector("[data-test=curtain]"), fade = el?.getAnimations()[0]; return el && (!fade || fade.currentTime >= 400); });   // on the fade's own clock: it starts with the first frame, which a slow machine draws late
     const curtain = bare.locator("[data-test=curtain]");
     assert.equal(await curtain.isVisible(), true);
@@ -4578,7 +4594,7 @@ test("cold start without the scripts: the curtain is drawn by the template alone
   const still = await visitor({ reducedMotion: "reduce" });
   try {
     await still.page.route("**/_nuxt/**/*.js", (route) => route.abort());
-    await still.page.goto(BASE, { waitUntil: "load" });
+    await still.page.goto(await unanswered(), { waitUntil: "load" });
     await still.page.locator("[data-test=curtain]").waitFor();
     await still.page.waitForTimeout(400);
     const names = await still.page.locator(".curtain__layer").evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName));
@@ -4595,7 +4611,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
     const { context, page: p } = await visitor(setup);
     try {
       await p.route("**/_nuxt/**/*.js", (route) => route.abort());
-      await p.goto(`${BASE}${target}`, { waitUntil: "load" });
+      await p.goto(`${await unanswered()}${target}`, { waitUntil: "load" });
       await p.locator("[data-test=curtain]").waitFor();
       const read = (selector, property) => p.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], property);
       return {
@@ -4620,7 +4636,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
   try {
     await light.addInitScript(() => localStorage.setItem("nuxt-color-mode", "system"));
     await light.route("**/_nuxt/**/*.js", (route) => route.abort());
-    await light.goto(BASE, { waitUntil: "load" });
+    await light.goto(await unanswered(), { waitUntil: "load" });
     await light.locator("[data-test=curtain]").waitFor();
     assert.equal(await light.evaluate(() => document.documentElement.classList.contains("dark")), false);
     assert.notEqual(await light.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), none.ground, "the light mode's ground");
@@ -4630,7 +4646,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
   // And the console itself, with the same cookies, has the template's ground: no jump when it takes over.
   const { context: real, page: full } = await visitor({ cookies: [{ name: "debussy-palette", value: "contraste" }, { name: "debussy-style", value: "orbite" }] });
   try {
-    await full.goto(BASE);
+    await full.goto(await justStarted());
     await full.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
     assert.equal(await full.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), chosen.ground);
   } finally {
@@ -4644,7 +4660,7 @@ test("the curtain fills any window at a whole scale, the moon and its reflection
     const { context, page: p } = await visitor({ viewport: { width: vw, height: vh }, reducedMotion: "reduce" });
     try {
       await p.route("**/_nuxt/**/*.js", (route) => route.abort());
-      await p.goto(BASE, { waitUntil: "load" });
+      await p.goto(await unanswered(), { waitUntil: "load" });
       await p.locator("[data-test=curtain]").waitFor();
       const box = (selector) => p.locator(selector).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width }; });
       const world = await box(".curtain__world"), at = `${vw}x${vh}`;
@@ -4667,7 +4683,7 @@ test("the curtain fills any window at a whole scale, the moon and its reflection
 test("651:C1 cold start: `/` without a session leads to the door, and the login brings back to the Accueil", EACH, async () => {
   const { context, page: door } = await visitor({ login: false });
   try {
-    await door.goto(BASE);
+    await door.goto(await justStarted());
     await door.waitForURL((u) => u.pathname === "/login");
     await door.locator("[data-test=director-door]").waitFor();
     await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
@@ -4773,6 +4789,7 @@ test("651:C2, 651:C4 the door on /observability opens the lake too, and its sign
 test("cold start without a session: the scene stands from the template to the door, and the moon never starts again", EACH, async () => {
   const { context, page: door } = await visitor({ login: false });
   try {
+    const url = await justStarted();
     await door.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue().catch(() => {}); });   // the page may have left in the meantime
     // Each frame: is a scene there (the template's or Vue's), how far has the moon got (the oldest of them), is the door there?
     await door.addInitScript(() => {
@@ -4785,7 +4802,7 @@ test("cold start without a session: the scene stands from the template to the do
       };
       requestAnimationFrame(look);
     });
-    await door.goto(BASE, { waitUntil: "commit" });
+    await door.goto(url, { waitUntil: "commit" });
     await door.waitForURL((u) => u.pathname === "/login");
     await door.locator("[data-test=director-door]").waitFor();
     await door.waitForFunction(() => window.__frames.filter((f) => f.form).length >= 30);   // half a second of frames with the door there: a page that stalls as it comes has drawn none yet
@@ -4805,7 +4822,7 @@ test("cold start without a session: the scene stands from the template to the do
 test("cold start without a session, under reduced motion: the door is readable on a scene that does not move", EACH, async () => {
   const { context, page: door } = await visitor({ login: false, reducedMotion: "reduce" });
   try {
-    await door.goto(BASE);
+    await door.goto(await justStarted());
     await door.waitForURL((u) => u.pathname === "/login");
     await door.locator("[data-test=director-door]").waitFor();
     assert.equal(await door.locator("[data-test=director-login]").isVisible(), true);
@@ -4815,13 +4832,20 @@ test("cold start without a session, under reduced motion: the door is readable o
   }
 });
 
-test("the other pages stay drawn by the server: `/instance` carries its title in the HTML, with no curtain", EACH, async () => {
+test("the pages are drawn by the server: `/instance` carries its title in the HTML, with no curtain, and `/` its band, its threads and its boards once the console is warm", EACH, async () => {
   const html = await (await fetch(`${BASE}/instance`, { headers: { cookie } })).text();
   assert.match(html, /<h1[^>]*page-title[^>]*>[\s\S]*Démo/, "its title is in the first bytes");
   assert.doesNotMatch(html, /data-test="curtain"/);
-  const home = await (await fetch(`${BASE}/`, { headers: { cookie } })).text();
-  assert.match(home, /data-test="curtain"/, "while `/` is the browser's, behind the curtain");
-  assert.doesNotMatch(home, /home-health/);
+  await drawsHome(BASE, cookie);
+  const home = await (await fetch(BASE, { headers: { cookie } })).text();
+  for (const part of ["home-band", "home-threads", "home-boards"]) assert.ok(home.includes(`data-test="${part}"`), part);
+  assert.doesNotMatch(home, /data-test="curtain"/);
+  assert.match((await fetch(BASE, { redirect: "manual" })).headers.get("location") ?? "", /^\/login/, "and it sends a visitor with no session to the door");
+  for (const url of [await justStarted(), await unanswered()]) {
+    const cold = await (await fetch(url, { headers: { cookie } })).text();
+    assert.match(cold, /data-test="curtain"/, "a console that has just started, or whose gateway does not answer, leaves it to the browser, behind the curtain");
+    assert.doesNotMatch(cold, /home-band/);
+  }
 });
 
 test("the Agents page, reached from the sidebar, draws the team as one table, the place chosen kept in the address, the former views leading to it", EACH, async () => {
