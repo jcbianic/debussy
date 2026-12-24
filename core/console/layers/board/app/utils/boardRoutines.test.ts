@@ -85,9 +85,9 @@ test("470:C4 a card of a routine reads its state as its board words it, and what
 });
 
 test("470:C4 the count says « 10 sur 47 » only when the page is cut", () => {
-  assert.equal(boardRoutineCardsCount(10, 47, FR_TONGUE), "10 sur 47");
-  assert.equal(boardRoutineCardsCount(5, 5, FR_TONGUE), "5");
-  assert.equal(boardRoutineCardsCount(0, 0, FR_TONGUE), "0");
+  assert.equal(boardRoutineCardsCount(10, 10, 47, FR_TONGUE), "10 sur 47");
+  assert.equal(boardRoutineCardsCount(5, 5, 5, FR_TONGUE), "5");
+  assert.equal(boardRoutineCardsCount(0, 0, 0, FR_TONGUE), "0");
 });
 
 test("470:C5 boardRoutineLabel: its label, its id when the file no longer declares it", () => {

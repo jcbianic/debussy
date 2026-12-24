@@ -75,7 +75,12 @@ export function boardRoutineCardState(card: Pick<BoardRoutineCard, "state" | "ar
   return doing ? `${label} · ${doing}` : label;
 }
 
-export const boardRoutineCardsCount = (shown: number, total: number, { t }: Tongue): string => (total > shown ? t("board.routines.cardsCount", { shown, total }) : String(total));
+/** The count of « Ses cartes »: `lines` drawn from the `read` cards of `total`. Cut short, lines that group two cards are not counted
+ * against cards: how many lines the unread ones would make is unknown, so it says the latest lines alone. */
+export function boardRoutineCardsCount(lines: number, read: number, total: number, { t }: Tongue): string {
+  if (total <= read) return String(lines);
+  return lines < read ? t("board.routines.cardsLatest", { n: lines }) : t("board.routines.cardsCount", { shown: read, total });
+}
 
 export const boardRoutineLabel = (routines: readonly BoardRoutine[], id: string): string => routines.find((r) => r.routine.id === id)?.routine.label ?? id;
 

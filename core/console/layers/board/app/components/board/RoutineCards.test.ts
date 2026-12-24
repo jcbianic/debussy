@@ -42,4 +42,7 @@ test("670: « Ses cartes » says the card a picking card armed and its state; on
   assert.equal(rows[1]!.getAttribute("href"), "/cards/689");
   assert.match(rows[1]!.textContent!, /Livrée/);
   assert.equal(find("[data-test=routine-cards-count]")!.textContent!.trim(), "· 2");
+  // Cut short, how many lines the cards not read would make is unknown: no « x sur y » counting cards over lines that group them.
+  const cut = await mount(RoutineCards, { ...base, cards, total: 25, activity: {} });
+  assert.equal(cut.find("[data-test=routine-cards-count]")!.textContent!.trim(), "· les 2 dernières");
 });

@@ -50,6 +50,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
       <CardColumnRegion :card="id" />
     </template>
     <p class="sr-only" aria-live="polite" data-test="card-live">{{ live }}</p>
+    <CardPicked v-if="data.picked" :picked="data.picked" />
     <CardDashboard
       v-model:lecture="lecture" v-model:centre="centre" v-model:pair="pair" v-model:joined="joined" v-model:who="who" v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:view="view" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :clock="clock" :reading="reading" :shown="shown" :fresh="fresh" :lines="lines" :more="more"
       :journal-digest="journal.digest.value" :journal-busy="journal.busy.value" :journal-failure="journal.failure.value"

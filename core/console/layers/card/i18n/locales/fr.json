@@ -1,5 +1,10 @@
 {
   "card": {
+    "picked": {
+      "armed": "Armée par « {label} » : {why}",
+      "armedBare": "Armée par « {label} »",
+      "chosen": "choisie par la carte n° {n}"
+    },
     "title": "Cartes",
     "one": "Carte",
     "artifactTitle": "{label} · version {n}",

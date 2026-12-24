@@ -11,7 +11,7 @@ const rows = computed(() => boardRoutineRows(props.cards));
 
 <template>
   <section class="routine-cards" data-test="routine-cards">
-    <p class="stewards-panel__label">{{ t('board.routines.cards') }} <small v-if="total" class="num" data-test="routine-cards-count">· {{ boardRoutineCardsCount(total > cards.length ? cards.length : rows.length, total > cards.length ? total : rows.length, tongue) }}</small></p>
+    <p class="stewards-panel__label">{{ t('board.routines.cards') }} <small v-if="total" class="num" data-test="routine-cards-count">· {{ boardRoutineCardsCount(rows.length, cards.length, total, tongue) }}</small></p>
     <ol v-if="cards.length" class="routine-cards__list" :aria-label="t('board.routines.cardsList')">
       <li v-for="{ n, card: c, armed } in rows" :key="c.id">
         <NuxtLink :to="cardPath(c)" class="routine-card" data-test="routine-card">

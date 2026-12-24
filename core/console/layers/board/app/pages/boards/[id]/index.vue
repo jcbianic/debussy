@@ -240,7 +240,7 @@ useCrumbName(id, () => shown.value?.name);
           <template #mark="{ card }">
             <BoardLotMark v-if="card.lot" :lot="card.lot" :state="data.board.lots.find((l) => l.name === card.lot)?.state" @filter="filterLot" />
             <BoardLotPick :card="card.id" :title="card.title" :lot="card.lot" :lots="data.board.lots" :busy="lotting.busy.value" @pick="(to: string) => b.setLot(card.id, to)" />
-            <BoardRoutineMark v-if="card.routine" :label="boardRoutineLabel(routines, card.routine)" :to="boardRoutinesPath(id, card.routine)" />
+            <BoardRoutineMark v-if="card.routine" :label="boardRoutineLabel(routines, card.routine)" :to="boardRoutinesPath(id, card.routine)" :issue="card.picked_by ? card.issue : 0" />
           </template>
           <template #drain="{ column }">
             <BoardColumnDrain :drain="drained.drains.value.find((d) => d.column === column.id)" />
