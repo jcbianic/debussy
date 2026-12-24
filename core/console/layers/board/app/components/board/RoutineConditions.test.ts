@@ -18,11 +18,14 @@ test("670: the four conditions together, each with its figure; none holds", asyn
   assert.match(text(find("[data-test=routine-reach]")!), /D'ici la borne.*6 cartes.*≈ 91.*15,20.*en moyenne/);
 });
 
-test("670: the one that holds is marked; no issue left marks the last", async () => {
+test("670: the one that holds is marked; no issue left holds nothing back, the engine opens all the same", async () => {
   const held = await mount(RoutineConditions, { ...base, held: "live", checks: [{ id: "live", held: true, have: 20, need: 20 }] });
   assert.deepEqual(rows(held.findAll("li")), [["live", true], ["left", false]]);
   const dry = await mount(RoutineConditions, { ...base, issues: { left: 0, label: "framed", failure: "" } });
-  assert.equal(dry.find("[data-test=routine-condition-left]")!.hasAttribute("data-hold"), true);
+  const row = dry.find("[data-test=routine-condition-left]")!;
+  assert.equal(row.hasAttribute("data-hold"), false);
+  assert.doesNotMatch(text(row), /la retient|bon/);
+  assert.equal(row.querySelector(".routine-condition__mark"), null);
 });
 
 test("670: how many of the live cards wait for the reader is a way to them; none, no mention", async () => {
@@ -39,6 +42,8 @@ test("670: GitHub unread, the line says so and the three others stay, without a 
   const { find, findAll } = await mount(RoutineConditions, { ...base, issues: { left: null, label: "", failure: "boom" } });
   assert.equal(findAll("li").length, 4);
   assert.match(text(find("[data-test=routine-condition-left]")!), /boom/);
+  assert.equal(find("[data-test=routine-condition-left] .routine-condition__mark"), null, "issues unread: no tick");
+  assert.ok(find("[data-test=routine-condition-places] .routine-condition__mark"));
   assert.equal(find("[data-test=routine-reach]"), null);
 });
 
