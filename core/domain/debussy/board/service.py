@@ -34,6 +34,7 @@
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
   lot(key, req, caller)     one of its lots set (a new one, its goal changed, or its state, the Director's alone): kept by the ledger (card 568)
+  rename_lot(key, name, to, caller)  one of its lots renamed, everywhere in one transaction (the Director's alone)
   unlot(key, name, caller)  one of its lots removed
                             a folder Debussy made for another repository is refused
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside;
@@ -539,7 +540,8 @@ class Boards:
         With a `lot`, to the steward of that lot (card 598, ADR 0123 D7) instead, in one of the conversations of the lot (`lot_talk`),
         chosen the same way (card 635). Refused, in this order, as not found for a lot the board has not (`LOT`), for a board whose file
         gives no post (`NO_LOT_STEWARD`), for a lot that is not open (`LOT_NOT_OPEN`: its conversations are read, they start again when it
-        is reopened) and for a conversation the lot has not (`CONVERSATION`). The line `told` carries the lot's name in `data.lot`."""
+        is reopened) and for a conversation the lot has not (`CONVERSATION`). The line `told` carries the lot's name in `data.lot` and the
+        session told in `data.session`: a session whose last line says another name, or a conversation due, is told the lot's name first."""
         if lot:
             told, name = self._tell_lot(key, text, caller, lot, conversation, new, files)
         else:
@@ -550,7 +552,7 @@ class Boards:
                 caller,
                 "told",
                 text.strip() or f"{len(files or [])} fichier(s) joint(s)",
-                {"lot": name} if name else None,
+                {"lot": name, "session": told.session} if name else None,
             )
         return told
 
@@ -581,25 +583,44 @@ class Boards:
         if there.state != "open":
             why = "a atterri" if there.state == "landed" else "est abandonné"
             raise refused("LOT_NOT_OPEN", f"le lot {there.name!r} {why} : ses conversations se lisent, elles reprennent quand on le rouvre")
+        preface = ""
         if not new:  # the choice is made here, among the lot's own: Agent picks by the thread, which a former lot of the name shares
             mine = self._lot_conversations(id, there)
             if not conversation:
-                new = not any(not a.archived for a in mine)
-            elif conversation not in [a.name for a in mine]:
-                raise not_found("CONVERSATION", f"pas de conversation {conversation!r} avec le steward du lot {there.name!r}")
+                aimed = next((a for a in mine if not a.archived), None)
+                new = aimed is None
+            else:
+                aimed = next((a for a in mine if a.name == conversation), None)
+                if aimed is None:
+                    raise not_found("CONVERSATION", f"pas de conversation {conversation!r} avec le steward du lot {there.name!r}")
+            if aimed is not None and self._briefed_otherwise(id, aimed, there.name):
+                preface = prompts.lot_name(there.name)
         birth = Birth(
             role=x.lots.agent,
             owner=f"board:{id}",
             title=opening_title(text) or clipped_title(f"Steward du lot {there.name}"),
             cwd=self._folder_of(id),  # the board's folder, not its clone: it reads cards, not code
-            brief="\n\n".join(p for p in (x.lots.brief, prompts.lot(id, x, there.name)) if p),
+            brief="\n\n".join(p for p in (x.lots.brief, prompts.lot(id, x.name, there.name)) if p),
             threshold=x.lots.threshold,
             thread=f"lot:{there.name}",
         )
         told = self._agents.tell(
-            Conversation(text=text, at=birth, director_only=True, conversation=conversation, new=new, files=list(files or [])), caller
+            Conversation(
+                text=text, at=birth, director_only=True, conversation=conversation, new=new, files=list(files or []), preface=preface
+            ),
+            caller,
         )
         return told, there.name
+
+    def _briefed_otherwise(self, board: str, talk: AssignmentView, lot: str) -> bool:
+        """Whether the session that will read the next message of `talk` may know the lot by another name than `lot`: one due starts a new
+        session, told the name again; else what it was last told under is what the board's journal says."""
+        if talk.due or talk.current is None:
+            return True
+        with self._lock:
+            lines = self._journals.of_each([f"board:{board}"], ["told"])
+        named = [e.data.get("lot") for found in lines.values() for e in found if e.data.get("session") == talk.current.id]
+        return not named or named[-1] != lot
 
     def _lot_conversations(self, board: str, lot: Lot) -> builtins.list[AssignmentView]:
         """The conversations of the lot's steward, archived ones too, newest first: the board's assignments of the thread `lot:<name>`
@@ -1491,6 +1512,42 @@ class Boards:
                 text = f"{now.name} : « {before.goal} » → « {now.goal} »" if before and act == "goal" else now.name
                 self._write(id, caller, "lot", text, {"act": act})
         return self._lot_views(b, self._carried(b.id))
+
+    def rename_lot(self, key: str, name: str, to: str, caller: Caller = DIRECTOR) -> Lots:
+        """The board's lot `name` (found folded), whatever its state, renamed `to`: the same lot, its goal, state, cards (archived ones
+        too) and conversations following, in one transaction. No card's handler is told and the journals keep the former name. The
+        Director's alone (REFUSED `DIRECTOR`); `to` follows the rule of a new lot's name; NOT_FOUND `LOT`; REFUSED `LOT_TAKEN` when
+        another lot holds `to` once folded, whatever its state: two lots are never merged. The same spelling writes nothing. One line
+        `lot` in the board's journal. Returns the board's lots."""
+        if not is_director(caller):
+            raise refused("DIRECTOR", "seul le Directeur renomme un lot")
+        to, _ = d.checked_lot(to)
+        with self._lock, self._store.transaction():
+            b = self._need(key)
+            id = self._without_model(b)
+            folded = fold(name.strip())
+            there = self._store.lot(id, folded)
+            if not there:
+                raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
+            if there.name != to:
+                taken = self._store.lot(id, fold(to))
+                if taken and fold(to) != folded:
+                    state = {"open": "ouvert", "landed": "atterri", "abandoned": "abandonné"}[taken.state]
+                    raise refused("LOT_TAKEN", f"le board {id} a déjà le lot « {taken.name} » ({state}) : deux lots ne se fusionnent pas")
+                self._store.rename_lot(id, folded, fold(to), to)
+                self._read_cards(lambda c: c.relot(id, there.name, to), 0)
+                # in this order: first the conversations a removed lot of the new name left are set aside (no lot's name has a `/`,
+                # so none takes them back), then this lot's own follow it
+                self._agents.rethread(f"board:{id}", f"lot:{to}", f"lot:{to}/retiré")
+                self._agents.rethread(
+                    f"board:{id}",
+                    f"lot:{there.name}",
+                    f"lot:{to}",
+                    after=there.born_after,
+                    rebrief=lambda brief: prompts.relotted(brief, id, b.name, to),  # a session born later starts from it
+                )
+                self._write(id, caller, "lot", f"{there.name} → {to}", {"act": "renamed"})
+        return self._lot_views(b, self._carried(id))
 
     def unlot(self, key: str, name: str, caller: Caller = DIRECTOR) -> Lots:
         """One of the board's lots removed, found by its name folded, if it carries no card (archived ones count: their history holds):

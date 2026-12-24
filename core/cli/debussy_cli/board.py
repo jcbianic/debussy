@@ -81,6 +81,10 @@
         one of the board's lots set (card 568): a release target the board declares, by its name (40 characters at most, unique once
         folded: case and accents ignored) and its goal (600 at most; left out, kept). A new lot is born open. --landed lands it, --abandoned
         gives it up, --open reopens it, its cards staying on it: the Director's alone (exit 3 for a session; exit 2 for two of them). Kept by the ledger, never in the board's file
+    debussy board rename-lot --id ID --name N --to M [--json]
+        one of the board's lots renamed, whatever its state, its goal, cards (archived ones too) and conversations following: the Director's
+        alone (exit 3 for a session); exit 1 when the board has no lot N, exit 3 when another lot holds M once folded (LOT_TAKEN), exit 2
+        for a name that is no lot's. No card's handler is told, and the journals keep the former name
     debussy board unlot --id ID --name N [--json]
         one of the board's lots removed (exit 1 when it has none, exit 3 when it carries a card, an archived one too)
     debussy board sync
@@ -900,6 +904,21 @@ def lot(
     req = SetLot.model_validate({"name": name, "goal": goal, "state": next(iter(states), None)})
     debussy = wiring.debussy()
     output(debussy.boards.lot(_needed(id), req, caller_of(debussy)), as_json, lots_text)
+
+
+@app.command()
+@guarded
+def rename_lot(
+    id: Id = "",
+    name: Annotated[str, typer.Option(help="The lot's name.")] = "",
+    to: Annotated[str, typer.Option(help="Its new name, 40 characters at most, held by no other lot of the board.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Rename one of a board's lots, its cards and conversations following: the Director's alone."""
+    if not name:
+        raise invalid("LOT", "give --name")
+    debussy = wiring.debussy()
+    output(debussy.boards.rename_lot(_needed(id), name, to, caller_of(debussy)), as_json, lots_text)
 
 
 @app.command()

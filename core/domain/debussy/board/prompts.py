@@ -162,12 +162,15 @@ def talk(id: str, d: Definition, clone: str) -> str:
     )
 
 
-def lot(id: str, d: Definition, lot: str) -> str:
+LOT_HEADING = "## Conversation sur le lot « "
+
+
+def lot(id: str, board: str, lot: str) -> str:
     """What the steward of a lot is told first (card 598, ADR 0123 D7), after its post's own brief: whom it speaks to, the lot and its
     board, and where to read the rest. Data and pointers: what it does and leaves alone is its agent's instructions (ADR 0017, A12)."""
     return "\n".join(
         [
-            f"## Conversation sur le lot « {lot} » du board « {d.name} » (`{id}`)",
+            f"{LOT_HEADING}{lot} » du board « {board} » (`{id}`)",
             "",
             "Tu parles au Directeur, depuis la page de ce lot : ce n'est pas le travail d'une carte.",
             "",
@@ -177,6 +180,23 @@ def lot(id: str, d: Definition, lot: str) -> str:
             f'Créer une carte : `debussy card create --board {id} --title "…" --brief "…"`, puis la rattacher : `debussy card lot --id <n> --to {shlex.quote(lot)}`.',
         ]
     )
+
+
+def relotted(brief: str, id: str, board: str, name: str) -> str:
+    """The brief of a lot's conversation once the lot takes `name` (card 663): the block `lot` wrote is written again, paragraph for paragraph
+    (a brief born earlier has as many, of fewer lines);
+    what precedes it (the post's own brief) and what follows it (what Agent adds at birth) are kept."""
+    head, found, rest = brief.rpartition(LOT_HEADING)
+    if not found:
+        return brief
+    block = lot(id, board, name)
+    after = (found + rest).split("\n\n")[block.count("\n\n") + 1 :]
+    return head + "\n\n".join([block, *after])
+
+
+def lot_name(lot: str) -> str:
+    """What opens a message to a lot's steward that may know its lot by a former name (card 663): a datum, true of a lot never renamed."""
+    return f"Le lot de cette conversation s'appelle « {lot} » : c'est le nom à donner à tes commandes."
 
 
 def workflow(id: str, d: Definition, names: Mapping[str, str]) -> str:

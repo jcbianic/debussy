@@ -51,10 +51,10 @@ for (const [width, height] of [[390, 844], [768, 1024]]) {
 test("at 1440 × 900, the rail open, a long title and the header's words are not laid over each other, and the title keeps its pencil (UX 34)", EACH, async () => {
   const { page, close } = await open(`/cards/${ids.card}?vue=journal`, 1440, 900);
   assert.equal(await page.locator(".page[data-rail]:not([data-folded])").count(), 1, "the rail is open");
-  const boxes = await page.evaluate(() => [...document.querySelectorAll(".card-title__text, .card-title__edit, .card-head__n, .card-head__type, .card-head__director, .page-head__actions > *")]
+  const boxes = await page.evaluate(() => [...document.querySelectorAll(".card-title__text, .card-title .base-rename__edit, .card-head__n, .card-head__type, .card-head__director, .page-head__actions > *")]
     .map((e) => ({ name: e.className, ...e.getBoundingClientRect().toJSON() })).filter((b) => b.width > 1 && b.height > 1));
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top || b.bottom <= a.top, `${a.name} is laid over ${b.name}`);
-  for (const name of ["card-title__edit", "card-head__n"]) assert.ok(boxes.some((b) => b.name === name), `${name} is drawn`);
+  for (const name of ["base-rename__edit", "card-head__n"]) assert.ok(boxes.some((b) => b.name === name), `${name} is drawn`);
   await close();
 });
 

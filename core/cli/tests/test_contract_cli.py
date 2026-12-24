@@ -117,6 +117,7 @@ BOARD = [
     ("board ungroup --id {board} --group x", 1, "GROUP"),
     ("board lot --id {board} --name x --landed --open", 2, "STATE"),
     ("board unlot --id {board} --name x", 1, "LOT"),
+    ("board rename-lot --id {board} --name x --to y", 1, "LOT"),
     ("board sync", 0, "registered"),
     ("board routine run --id {board} --routine ghost", 1, "ROUTINE"),
     ("board routine on --id {board} --routine ghost", 1, "ROUTINE"),

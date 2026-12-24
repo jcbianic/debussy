@@ -27,5 +27,19 @@ export const boardLotNamed = (lots: readonly BoardLot[], name: string): BoardLot
   return key ? lots.find((l) => foldLot(l.name) === key) : undefined;
 };
 
+/** A lot's name as the domain writes it: its blanks folded. */
+export const boardLotTidy = (name: string) => name.split(/\s+/).filter(Boolean).join(" ");
+/** The most a lot's name holds, in whole characters (`checked_lot`). */
+export const BOARD_LOT_MAX = 40;
+/** Why `lot` cannot take the name `text`, or "" when it can: the domain's rules (`checked_lot`, `LOT_TAKEN`), said as the name is typed; the domain keeps the last word. */
+export function boardLotRefusal(text: string, lots: readonly BoardLot[], lot: string, { t, label }: Pick<Tongue, "t" | "label">): string {
+  const name = boardLotTidy(text);
+  if (!name) return t("board.lotPage.rename.blank");
+  if (name.includes("/")) return t("board.lotPage.rename.slash");
+  if ([...name].length > BOARD_LOT_MAX) return t("board.lotPage.rename.long", { n: BOARD_LOT_MAX });
+  const taken = boardLotNamed(lots, name);
+  return taken && taken.name !== lot ? t("board.lotPage.rename.taken", { name: taken.name, state: boardLotWord(taken.state, { label }), cards: t("board.lotStrip.cards", { n: taken.cards }) }) : "";
+}
+
 /** The id of the button that opens a lot's conversation on the board (card 637): the focus comes back to it. */
 export const boardLotTalkId = (lot: string) => `board-lot-talk-${lot}`;

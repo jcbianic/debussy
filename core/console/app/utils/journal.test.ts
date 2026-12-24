@@ -88,6 +88,7 @@ test("568:C5 a board's lot line says the gesture on the lot, by its act, never �
   assert.equal(says("landed"), "a fait atterrir le lot 1.9.0");
   assert.equal(says("opened"), "a rouvert le lot 1.9.0");
   assert.equal(says("removed"), "a retiré le lot 1.9.0");
+  assert.equal(journalLineText({ owner: "board:flux", kind: "lot", text: "1.9.0 → 1.10.0", note: "renamed" }, FR_TONGUE), "a renommé le lot 1.9.0 → 1.10.0");
   assert.equal(says(""), "a agi sur le lot 1.9.0");
 });
 

@@ -537,6 +537,10 @@ class BoardStore:
             (board, folded, lot.name, lot.goal, lot.state, lot.born_after),
         )
 
+    def rename_lot(self, board: str, folded: str, to_folded: str, name: str) -> None:
+        """The board's lot of this folded name takes the name `name`, folded `to_folded`; the rest of its row stays, and its place."""
+        self._db.execute("UPDATE board_lots SET folded=?, name=? WHERE board=? AND folded=?", (to_folded, name, board, folded))
+
     def drop_lot(self, board: str, folded: str) -> bool:
         """The board's lot of this folded name removed; False when there was none."""
         return self._db.execute("DELETE FROM board_lots WHERE board=? AND folded=?", (board, folded)).rowcount > 0

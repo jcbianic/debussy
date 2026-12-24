@@ -3,7 +3,8 @@
 // it plans nothing (D3) and is no second kanban. The route hands the lot's name back decoded: it is never encoded twice (`boardLotPath` encodes it once, going in).
 const { t } = useI18n();
 const route = useRoute();
-definePageMeta({ crumbs: [{ param: "id", to: "/boards/[id]" }, { param: "lot", verbatim: true }] });
+// Keyed by the board alone: a lot renamed changes the address, and the page stays, so the pencil keeps the focus.
+definePageMeta({ key: (route) => `lot-${String(route.params.id)}`, crumbs: [{ param: "id", to: "/boards/[id]" }, { param: "lot", verbatim: true }] });
 const id = computed(() => String(route.params.id));
 const lot = computed(() => [route.params.lot ?? ""].flat().join("/"));
 // The cards are filtered by the lot's name as the board spells it, not as the route was typed (`/lots/lot%20ete%202` is "Lot été 2"): an unknown lot keeps what the route says.

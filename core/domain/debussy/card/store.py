@@ -354,6 +354,9 @@ class CardStore:
         self._db = ledger.db
         ledger.function("card_fold", 1, fold)
 
+    def in_transaction(self) -> bool:
+        return self._db.in_transaction
+
     def transaction(self) -> AbstractContextManager[None]:
         """One write transaction on the ledger (BEGIN IMMEDIATE): what is read inside is not changed by another process before the
         commit, and everything written is kept whole, or not at all."""
@@ -502,6 +505,10 @@ class CardStore:
 
     def set_lot(self, id: int, lot: str, at: str) -> None:
         self._db.execute("UPDATE cards SET lot=?, updated_at=? WHERE id=?", (lot, at, id))
+
+    def relot(self, board: str, was: str, to: str) -> int:
+        """Every card of the board that carries the lot `was`, archived ones too, carries `to`: how many. `updated_at` does not move."""
+        return self._db.execute("UPDATE cards SET lot=? WHERE board=? AND lot=?", (to, board, was)).rowcount
 
     def in_lot(self, board: str, lot: str) -> list[int]:
         """The numbers of the cards not archived of the board that carry the lot, spelled as `cards.lot` keeps it."""

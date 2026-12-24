@@ -55,6 +55,8 @@ PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?,
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 PUT    /boards/{id}/lots             {name, goal?, state?}   one of its lots set (born open; a name over 40 characters or a goal over 600 is 422), its goal changed, or its
                                      `state` (`open`, `landed`, `abandoned`); answers its lots
+POST   /boards/{id}/lots/{lot}/rename  {to}  the lot renamed, its cards and conversations following (card 663); answers its lots; 404 LOT,
+                                     409 LOT_TAKEN (another lot holds the name, once folded), 422 the name's rule
 DELETE /boards/{id}/lots/{lot}      one of its lots removed; 404 LOT
 POST   /boards/{id}/lots/{lot}/conversations   {text, conversation?, new?}  the Director's message to the steward of the lot (card 598, ADR 0123
                                      D7), in one of the lot's conversations (`new`, `conversation`), born at the first message; 404 LOT or CONVERSATION, 409 NO_LOT_STEWARD (no `[lots] steward`
@@ -142,6 +144,10 @@ class Say(Text):
 
 class Named(BaseModel):
     name: str = Field(min_length=1)
+
+
+class Relot(BaseModel):
+    to: str
 
 
 class Switch(BaseModel):
@@ -326,6 +332,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/lots/{lot}/conversations", response_model=LotTalk)
     def lot_conversations(id: str, lot: str) -> LotTalk:
         return bricks().boards.lot_talk(id, lot)
+
+    @r.post("/{id}/lots/{lot}/rename", response_model=Lots)
+    def rename_lot(id: str, lot: str, body: Relot, who: Who) -> Lots:
+        return bricks().boards.rename_lot(id, lot, body.to, who)
 
     @r.delete("/{id}/lots/{lot}", response_model=Lots)
     def remove_lot(id: str, lot: str, who: Who) -> Lots:

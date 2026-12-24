@@ -83,6 +83,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   group: (id: string, f: BoardGroupForm) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups`, { method: "PUT", body: toBoardGroupRequest(f) }),
   ungroup: (id: string, group: string) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups/${encodeURIComponent(group)}`, { method: "DELETE" }),
   lot: (id: string, body: Schemas["SetLot"]) => gateway<Schemas["Lots"]>(`${at(id)}/lots`, { method: "PUT", body }),
+  /** One of its lots under another name (card 663): the same lot. */
+  renameLot: (id: string, lot: string, to: string) => gateway<Schemas["Lots"]>(`${at(id)}/lots/${encodeURIComponent(lot)}/rename`, { method: "POST", body: { to } }),
   /** The conversations of a lot's steward, archived ones too, newest first, and whether there is a post (card 598): read, nothing deduced. */
   lotTalk: (id: string, lot: string) => gateway<Schemas["LotTalk"]>(`${at(id)}/lots/${encodeURIComponent(lot)}/conversations`),
   /** A message from the Director to the steward of a lot: in the conversation `talk` names, a new one, or (nothing said) the newest, born at the first. */

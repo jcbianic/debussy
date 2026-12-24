@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // The head of a lot's page (card 598): its name, its state, how many cards it carries, its goal, what the board says a lot means (unfolded while « Atterrir » is asked), and the Director's gestures: Atterrir and Abandonner (after a confirmation on the spot), Rouvrir, Objectif
 // (the field opens in place). A goal that changes while the page is read is marked, with when it was seen and the former one to unfold (card 635): this screen's alone,
-// gone with the page; the journal keeps it. A lot the board does not know is a notice, not an error. Presenter: the region acts; what is being confirmed or edited is only this screen's.
+// gone with the page; the journal keeps it. Renommer (card 663) changes the name in place, in the three states. A lot the board does not know is a notice, not an error. Presenter: the region acts; what is being confirmed or edited is only this screen's.
 import type { BoardLot } from "../../utils/boardLots";
 
-const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; meaning: string; busy: boolean; failure: string; clock: () => number; talks?: { open: number; yours: number } }>();
-const emit = defineEmits<{ land: [name: string]; abandon: [name: string]; reopen: [name: string]; goal: [name: string, goal: string] }>();
+const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; lots: readonly BoardLot[]; meaning: string; busy: boolean; failure: string; clock: () => number; talks?: { open: number; yours: number } }>();
+const emit = defineEmits<{ land: [name: string]; abandon: [name: string]; reopen: [name: string]; goal: [name: string, goal: string]; rename: [name: string, to: string] }>();
 const { t } = useI18n();
 const label = useLabel();
+const refuse = (text: string) => boardLotRefusal(text, props.lots, props.lot?.name ?? "", { t, label });
 const { hour } = useFormat();
 const changed = ref<{ name: string; at: string; former: string } | null>(null);
 const unfolded = ref(false);
@@ -23,28 +24,36 @@ const was = computed(() => (changed.value?.name === props.lot?.name ? changed.va
 type Gesture = "land" | "abandon";
 const asking = ref<Gesture | "">("");
 const sent = ref<Gesture | "reopen" | "">("");
+const editing = ref(false);
+const draft = ref("");
+const saving = ref(false);
 const root = useTemplateRef<HTMLElement>("root");
 const focusOn = async (test: string) => { await nextTick(); root.value?.querySelector<HTMLElement>(`[data-test=${test}]`)?.focus(); };
 const ask = (gesture: Gesture) => { asking.value = gesture; void focusOn(`lot-${gesture}-cancel`); };
 const cancel = () => { const back = asking.value; if (!back) return; asking.value = ""; void focusOn(`lot-${back}`); };
-watch(() => props.name, () => { asking.value = ""; sent.value = ""; });
+const renaming = ref(false);
+// The rename's failure is said under its field, not a second time below the head; another gesture sent takes the notice back.
+const renamed = ref(false);
+// The name just given is lit once, as a goal that moved is.
+const given = ref("");
+const rename = (to: string) => { if (props.lot) { renamed.value = true; given.value = to; emit("rename", props.lot.name, to); } };
+// Another lot under the same head (the page is kept): nothing asked or typed for the former one stands. A rename that goes changes the name too: its field closes itself.
+watch(() => props.name, () => { asking.value = ""; sent.value = ""; editing.value = false; saving.value = false; if (!props.busy) renaming.value = false; });
 // Put away elsewhere while the question is shown: there is nothing left to confirm.
 watch(() => props.lot?.state, (state) => { if (state !== "open") asking.value = ""; });
-const editing = ref(false);
-const draft = ref("");
 const edit = () => { draft.value = props.lot?.goal ?? ""; editing.value = true; };
-const saving = ref(false);
-const save = () => { if (props.lot) { saving.value = true; emit("goal", props.lot.name, draft.value); } };
+const save = () => { if (props.lot) { renamed.value = false; saving.value = true; emit("goal", props.lot.name, draft.value); } };
 // The field closes once the save has succeeded; a refusal keeps it, and the text typed, open.
 watch(() => props.busy, (busy) => { if (!busy && saving.value) { saving.value = false; if (!props.failure) editing.value = false; } });
 const confirm = () => {
   const gesture = asking.value;
   if (!props.lot || !gesture) return;
   sent.value = gesture;
+  renamed.value = false;
   asking.value = "";
   if (gesture === "land") emit("land", props.lot.name); else emit("abandon", props.lot.name);
 };
-const reopen = () => { if (props.lot) { sent.value = "reopen"; emit("reopen", props.lot.name); } };
+const reopen = () => { if (props.lot) { renamed.value = false; sent.value = "reopen"; emit("reopen", props.lot.name); } };
 watch(() => props.busy, (busy) => {
   if (busy || !sent.value) return;
   const done = sent.value;
@@ -59,14 +68,19 @@ const open = computed(() => props.lot?.state === "open");
 <template>
   <header v-if="lot" ref="root" class="board-lothead" data-test="board-lothead" @keydown.esc="cancel">
     <div class="board-lothead__row">
-      <h2 class="board-lothead__title" data-test="lot-name">{{ lot.name }}</h2>
+      <BaseRename
+        v-model:editing="renaming" class="board-lothead__name" :value="lot.name" :busy="busy" :failure="failure" :disabled="busy || editing || !!asking" :max="BOARD_LOT_MAX" :refuse="refuse" :tidy="boardLotTidy" data-test="lot-rename"
+        :words="{ rename: t('board.lotPage.rename.rename'), field: t('board.lotPage.rename.field'), save: t('board.lotPage.rename.save'), cancel: t('board.lotPage.cancel') }" @rename="rename"
+      >
+        <h2 class="board-lothead__title" :data-new="given === lot.name ? '' : undefined" data-test="lot-name">{{ lot.name }}</h2>
+      </BaseRename>
       <BasePill :tone="open ? 'ok' : 'neutral'" outline data-test="lot-state">{{ boardLotWord(lot.state, { label }) }}</BasePill>
       <span class="num board-lothead__cards" data-test="lot-count">{{ t('board.lotStrip.cards', { n: lot.cards }, lot.cards) }}</span>
       <a v-if="talks?.open" class="board-lothead__talks" href="#lot-talk" :aria-label="t('board.lotPage.toTalks')" data-test="lot-talks">
         <BoardTalkCount kind="open" :n="talks.open" />
         <BoardTalkCount v-if="talks.yours" kind="yours" :n="talks.yours" />
       </a>
-      <span class="board-lothead__acts">
+      <span v-if="!renaming" class="board-lothead__acts">
         <UButton v-if="open" size="sm" color="neutral" variant="outline" :label="t('board.lotPage.goal')" icon="i-lucide-target" :disabled="busy || editing" data-test="lot-goal-edit" @click="edit" />
         <UButton v-if="open" size="sm" color="neutral" variant="outline" :label="t('board.lotPage.abandon')" icon="i-lucide-flag-off" :disabled="busy || !!asking" data-test="lot-abandon" @click="ask('abandon')" />
         <UButton v-if="open" size="sm" :label="t('board.lots.land')" icon="i-lucide-flag" :disabled="busy || !!asking" data-test="lot-land" @click="ask('land')" />
@@ -95,7 +109,7 @@ const open = computed(() => props.lot?.state === "open");
         <UButton size="sm" color="neutral" variant="ghost" :label="t('board.lotPage.cancel')" :data-test="`lot-${asking}-cancel`" @click="cancel" />
       </span>
     </BaseNotice>
-    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="lot-error">{{ failure }}</BaseNotice>
+    <BaseNotice v-if="failure && !renamed" tone="bad" icon="i-lucide-circle-alert" data-test="lot-error">{{ failure }}</BaseNotice>
   </header>
   <BaseNotice v-else tone="info" icon="i-lucide-package" data-test="lot-unknown">
     {{ t('board.lotPage.unknown', { name }) }}

@@ -1182,7 +1182,14 @@ span.board-reveal { color: var(--sk-ink3); }
 /* The page of a lot (card 598): its head, then its cards by column and state: lists, no second kanban */
 .board-lothead { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: var(--sk-elevation); }
 .board-lothead__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-.board-lothead__title { flex: 1 1 auto; min-width: 0; margin: 0; font: 500 24px/1.15 var(--sk-font-display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.board-lothead__title { min-width: 0; border-radius: 4px; margin: 0; font: 500 24px/1.15 var(--sk-font-display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.board-lothead__name { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; font: 500 24px/1.15 var(--sk-font-display); letter-spacing: -0.02em; }
+.board-lothead__name .base-rename__editor { flex-basis: 320px; }
+@media (max-width: 520px) {
+  .board-lothead__name { flex-basis: 100%; }
+  .board-lothead__name .base-rename__edit { width: 40px; height: 40px; margin: -6px 0; }
+  .board-lothead__name .base-rename__box { height: 44px; font-size: 17px; }
+}
 .board-lothead__cards { color: var(--sk-ink3); font-size: 12.5px; }
 .board-lothead__acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .board-lothead .notice { flex-wrap: wrap; }
