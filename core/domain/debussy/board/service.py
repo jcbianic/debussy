@@ -184,10 +184,10 @@ from debussy.library import SHORT, Declared, Offer, Upstream
 from debussy.library import Line as Pulled
 
 
-def _off_why(off: RoutineSwitch | None, name: str) -> str:
+def _off_why(off: RoutineSwitch | None, name: str, arms: bool) -> str:
     """Why a routine that is off is: who switched it off here and their reason, or that nothing ever switched it on."""
     if off is None:
-        return "jamais allumée : son fichier la déclare coupée"
+        return "jamais allumée : " + ("une routine qui arme naît coupée" if arms else "son fichier la déclare coupée")
     if not off.by:  # switched off before switches were signed
         return "coupée sur cette machine"
     return f"coupée par {name}" + (f" : {off.why}" if off.why else "")
@@ -1265,12 +1265,13 @@ class Boards:
         full = bool(r.places) and spare is not None and spare < r.places
         held: RoutineHeld = ""
         why = ""
-        on = switch.on if switch else r.on
-        off = None if on else switch
+        # one that arms is on by the Director's gesture alone: a line a session posed, before the file said `arms`, does not count
+        on = switch.on and (not r.arms or is_director(switch.by)) if switch else r.on
+        off = None if on or (switch and switch.on) else switch
         by = off.by if off else ""
         name = self._agents.names([by]).get(by, by.removeprefix("director:")) if by else ""
         if not on:
-            held, why = "off", _off_why(off, name)
+            held, why = "off", _off_why(off, name, bool(r.arms))
         elif self._paused():
             held, why = "paused", "Debussy est en pause"
         elif halted:
@@ -1524,7 +1525,7 @@ class Boards:
     def group(self, key: str, req: GroupIssues, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
         and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
-        del caller  # the machine's setting, not the instance's history: nothing keeps who set it
+        self._keep_label(key, req.id, caller)  # who set it is kept nowhere: the machine's setting, not the instance's history
         g = d.checked_group(
             req.id, req.label, req.state, self._assignee_of(req), req.milestone, req.status, req.repository, req.kind, req.labels
         )
@@ -1537,6 +1538,18 @@ class Boards:
             self._store.set_group(id, replace(g, repository=which))
             return self._group_views(b)
 
+    def _keep_label(self, key: str, group: str, caller: Caller) -> None:
+        """An issue group a routine arms from is the Director's to change or remove (REFUSED `DIRECTOR` to anyone else): its label is
+        the Director's go for the issues that carry it."""
+        if is_director(caller):
+            return
+        group = group.strip()
+        arming = next((r for r in self.rules(self._need_read(key).id).routines if r.arms and r.arms.group == group), None)
+        if arming:
+            raise refused(
+                "DIRECTOR", f"la routine « {arming.id} » arme les issues du groupe « {group} » : son filtre est au Directeur seul"
+            )
+
     @staticmethod
     def _assignee_of(req: GroupIssues) -> str:
         """Whom a group is assigned to: what the caller said, else `@me` for an issue group and anyone for a pull request group."""
@@ -1544,7 +1557,7 @@ class Boards:
 
     def ungroup(self, key: str, group: str, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups removed; the cards armed from its issues stay as they are. Returns the board's groups."""
-        del caller
+        self._keep_label(key, group, caller)
         with self._lock, self._store.transaction():
             id = self._without_model(self._need(key))
             if not self._store.drop_group(id, group.strip()):

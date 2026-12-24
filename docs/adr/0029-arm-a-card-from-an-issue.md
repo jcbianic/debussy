@@ -154,3 +154,4 @@ issues qui peuvent partir. Plusieurs labels : l'issue les porte tous (`gh issue 
 avant. La modale d'armement et `card arm` ne voient que ces issues : une autre est refusée (`NOT_IN_GROUP`). L'assigné reste `@me` par
 défaut ; `--assignee ""` lit toutes les issues du label. Le nom du label est celui que l'instance choisit, le moteur n'en impose aucun.
 « Un groupe d'issues refuse toujours les labels » (amendement de la carte 473) tombe. La colonne `labels` existait : aucune migration.
+**Le label vaut le Go du Directeur** : un groupe d'issues que cite `arms` d'une routine est au Directeur seul (ADR 0041).

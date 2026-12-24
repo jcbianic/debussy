@@ -3,10 +3,10 @@ grammar, then through the interface."""
 
 import pytest
 
-from debussy.board import grammar
+from debussy.board import GroupIssues, grammar
 from debussy.board import model as m
 from debussy.board.store import SCHEMA_V25
-from debussy.kernel.caller import director
+from debussy.kernel.caller import Caller, director
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
@@ -222,3 +222,42 @@ def test_a_switch_recorded_before_it_was_signed_is_still_off(tmp_path):
     assert [tuple(r) for r in ledger.db.execute('SELECT board, routine, since, ison, "by", why FROM board_routine_switch')] == [
         ("hyg", "relance", "t", 0, "", "")
     ]
+
+
+ARMING = BOARD + '[[routines]]\nid = "relance"\nevery = "1h"\ntitle = "Relance"\narms = { group = "framed", type = "idea" }\n'
+
+
+@pytest.mark.parametrize("said", ["", "on = true\n", "on = false\n"])
+def test_a_routine_that_arms_is_born_off_whatever_its_file_says_until_the_director_switches_it_on(world, said):
+    world.define("hyg", ARMING + said)
+    s = one_state(world)
+    assert (s.routine.on, s.on, s.held, s.why) == (False, False, "off", "jamais allumée : une routine qui arme naît coupée")
+    assert world.boards.sweep().opened == []
+    s = world.boards.switch_routine("hyg", "relance", True, director("alice"))
+    assert s.on is True
+
+
+def test_a_switch_a_session_posed_before_a_routine_armed_does_not_switch_it_on(world):
+    world.define("hyg", OFF)
+    world.boards.switch_routine("hyg", "relance", True, Caller("session", "s-1"))
+    world.define("hyg", ARMING)
+    s = one_state(world)
+    assert (s.on, s.held, s.why) == (False, "off", "jamais allumée : une routine qui arme naît coupée")
+
+
+def test_a_group_a_routine_arms_from_is_the_director_s_alone_to_change_or_remove(world):
+    world.define("hyg", ARMING)
+    session = Caller("session", "s-1")
+    world.boards.group("hyg", GroupIssues(id="framed", labels=["framed"], assignee=""))
+    for gesture in (
+        lambda: world.boards.group("hyg", GroupIssues(id="framed", assignee=""), session),
+        lambda: world.boards.group("hyg", GroupIssues(id=" framed ", assignee=""), session),
+        lambda: world.boards.ungroup("hyg", "framed", session),
+    ):
+        with pytest.raises(DomainError) as e:
+            gesture()
+        assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR")
+    assert world.boards.get("hyg").board.issues[0].labels == ["framed"]
+    world.boards.group("hyg", GroupIssues(id="other", assignee=""), session)  # a group no routine arms from stays anyone's
+    world.boards.ungroup("hyg", "other", session)
+    world.boards.ungroup("hyg", "framed", director("alice"))
