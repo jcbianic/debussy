@@ -31,3 +31,15 @@ test("a failed read says so", async () => {
   const { find } = await mount(RoutineCards, { ...base, failure: "boom" });
   assert.match(find("[data-test=routine-cards-error]")!.textContent!, /boom/);
 });
+
+test("670: « Ses cartes » says the card a picking card armed and its state; one that armed nothing keeps its own title", async () => {
+  const cards = [card(690, "todo", { picked_by: 0 }), card(689, "done", { picked_by: 688 }), card(688, "done", { picked_by: 0 })];
+  const { find, findAll } = await mount(RoutineCards, { ...base, cards, total: 3, activity: {} });
+  const rows = findAll("[data-test=routine-card]");
+  assert.deepEqual(rows.map((r) => r.querySelector(".routine-card__n")!.textContent!.trim()), ["n° 690", "n° 688"]);
+  assert.equal(rows[0]!.querySelector(".routine-card__title")!.textContent!.trim(), "Carte 690");
+  assert.equal(rows[1]!.querySelector(".routine-card__title")!.textContent!.trim(), "a armé n° 689 · Carte 689");
+  assert.equal(rows[1]!.getAttribute("href"), "/cards/689");
+  assert.match(rows[1]!.textContent!, /Livrée/);
+  assert.equal(find("[data-test=routine-cards-count]")!.textContent!.trim(), "· 2");
+});

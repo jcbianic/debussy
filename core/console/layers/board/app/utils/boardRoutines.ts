@@ -78,3 +78,16 @@ export function boardRoutineCardState(card: Pick<BoardRoutineCard, "state" | "ar
 export const boardRoutineCardsCount = (shown: number, total: number, { t }: Tongue): string => (total > shown ? t("board.routines.cardsCount", { shown, total }) : String(total));
 
 export const boardRoutineLabel = (routines: readonly BoardRoutine[], id: string): string => routines.find((r) => r.routine.id === id)?.routine.label ?? id;
+
+/** What the routine may still arm before the bound (card 670): the fewer of the room under it and the issues left, at the mean cost of a card of the board. Null when one of the three is not read. */
+export function boardRoutineReach(live: { have: number | null; need: number | null } | undefined, left: number | null, mean: number | null): { cards: number; usd: number } | null {
+  if (live?.have == null || live.need == null || left === null || mean === null) return null;
+  const cards = Math.max(0, Math.min(live.need - live.have, left));
+  return { cards, usd: cards * mean };
+}
+
+/** « Ses cartes » (card 670): a card that picked an issue and the card it armed make one row, numbered by the one that picked (`n`) and drawn from the armed one. */
+export function boardRoutineRows<C extends { id: number; picked_by: number }>(cards: readonly C[]): { n: number; card: C; armed: boolean }[] {
+  const armed = new Set(cards.map((c) => c.picked_by).filter(Boolean));
+  return cards.filter((c) => c.picked_by || !armed.has(c.id)).map((c) => ({ n: c.picked_by || c.id, card: c, armed: !!c.picked_by }));
+}

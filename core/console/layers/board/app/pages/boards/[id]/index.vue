@@ -59,6 +59,8 @@ watch([routinesWanted, () => !!data.value, () => !!data.value?.board.routines.le
 const routineShown = ref("");
 const routineOne = computed(() => routines.value.find((r) => r.routine.id === routineShown.value));
 const routineOpen = computed({ get: () => !!routineOne.value, set: (v: boolean) => { if (!v) routineShown.value = ""; } });
+/** From a routine's panel to the cards that wait for the reader: the panel closes, the rail's « En attente » shows. */
+const showWaiting = async () => { routineShown.value = ""; await nextTick(); asideShow(aside, "board-page-waiting"); };
 const listed = useBoardList();
 const shown = computed(() => data.value?.board ?? listed.boards.value.find((x) => x.id === id.value));
 useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name, never its id
@@ -292,7 +294,7 @@ useCrumbName(id, () => shown.value?.name);
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :live="veille.live.value" :clock="clock"
                        :busy="veille.switching.busy.value || veille.relieving.busy.value" :failure="veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value"
                        @choose="veille.choose" @ask="askChange" @switch="veille.switchSteward" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
-    <BoardRoutinePanel v-model:open="routineOpen" :board="data.board" :routine="routineOne" :states="data.board.states" :clock="clock" :busy="routining.busy.value" :failure="routining.failure.value" @run="run" @switch="switchRoutine" />
+    <BoardRoutinePanel v-model:open="routineOpen" :board="data.board" :routine="routineOne" :states="data.board.states" :clock="clock" :busy="routining.busy.value" :failure="routining.failure.value" :waiting="waiting.count" :mean="stats?.budget_per_card_usd ?? null" @run="run" @switch="switchRoutine" @waiting="showWaiting" />
     <BoardAgentPanel v-model:open="recruited.open.value" v-model:tab="recruited.tab.value" :recruit="recruitedOne" :presence="boardPresence(atWork, recruited.agent.value)" :work="agentWork.work.value ?? null" :board="id" :card-to="cardTo" :session-to="sessionTo"
                      :title="recruited.title.value" :context="recruited.context.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
                      :persona="recruitedFace" :agent-to="recruited.agent.value ? agentPath(recruited.agent.value) : ''" :send="tellRecruit"

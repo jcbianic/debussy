@@ -280,7 +280,27 @@
       "cardsCount": "{shown} of {total}",
       "cardsNone": "No card yet: the routine has not run.",
       "cardsList": "Cards the routine opened",
-      "cardsFailure": "Its cards could not be read."
+      "cardsFailure": "Its cards could not be read.",
+      "armed": "armed #{n} · {title}",
+      "conditions": {
+        "title": "Its conditions",
+        "live": "Live cards",
+        "places": "Free places",
+        "needed": "it needs {n}",
+        "quota": "Quota",
+        "ok": "ok",
+        "over": "exceeded",
+        "issues": "Issues",
+        "issuesOf": "“{group}” issues",
+        "left": "{n} issue to take | {n} issues to take",
+        "holds": "holds it back",
+        "fine": "fine",
+        "waiting": "{n} of them waits for you | {n} of them wait for you",
+        "failure": "The issues could not be read.",
+        "reach": "Up to the bound:",
+        "cards": "{n} card | {n} cards",
+        "mean": "at {cost} on average"
+      }
     },
     "stays": {
       "crumb": "Stays by state",

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardRoutine } from "./boardRoutines.ts";
-import { boardEveryText, boardUntilText, boardRoutineLine, boardRoutinesBlocked, boardRoutineAsks, boardRoutineHeld, boardRoutineTone, boardRoutineCardState, boardRoutineCardsCount, boardRoutineLabel } from "./boardRoutines.ts";
+import { boardEveryText, boardUntilText, boardRoutineLine, boardRoutineReach, boardRoutineRows, boardRoutinesBlocked, boardRoutineAsks, boardRoutineHeld, boardRoutineTone, boardRoutineCardState, boardRoutineCardsCount, boardRoutineLabel } from "./boardRoutines.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -95,4 +95,20 @@ test("470:C5 boardRoutineLabel: its label, its id when the file no longer declar
   assert.equal(boardRoutineLabel(routines, "hygiene"), "Hygiène d'architecture");
   assert.equal(boardRoutineLabel(routines, "retiree"), "retiree");
   assert.equal(boardRoutineLabel([], "retiree"), "retiree");
+});
+
+test("670: the cost up to the bound is the fewer of the room and the issues left, at the board's mean cost", () => {
+  assert.deepEqual(boardRoutineReach({ have: 14, need: 20 }, 9, 15.2), { cards: 6, usd: 91.19999999999999 });
+  assert.deepEqual(boardRoutineReach({ have: 14, need: 20 }, 2, 15.2), { cards: 2, usd: 30.4 });
+  assert.deepEqual(boardRoutineReach({ have: 22, need: 20 }, 9, 15.2), { cards: 0, usd: 0 });
+  assert.equal(boardRoutineReach({ have: 14, need: null }, 9, 15.2), null);   // no bound reads
+  assert.equal(boardRoutineReach({ have: 14, need: 20 }, null, 15.2), null);   // the issues are not read
+  assert.equal(boardRoutineReach({ have: 14, need: 20 }, 9, null), null);   // no card ended yet
+  assert.equal(boardRoutineReach(undefined, 9, 15.2), null);
+});
+
+test("670: a card that picked and the card it armed make one row, under the number of the one that picked", () => {
+  const c = (id: number, picked_by = 0) => ({ id, picked_by });
+  const rows = boardRoutineRows([c(690), c(689, 688), c(688), c(687, 686)]);
+  assert.deepEqual(rows.map((r) => [r.n, r.card.id, r.armed]), [[690, 690, false], [688, 689, true], [686, 687, true]]);
 });

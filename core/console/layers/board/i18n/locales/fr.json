@@ -280,7 +280,27 @@
       "cardsCount": "{shown} sur {total}",
       "cardsNone": "Aucune carte pour l'instant : la routine n'a pas encore passé.",
       "cardsList": "Cartes ouvertes par la routine",
-      "cardsFailure": "Ses cartes n'ont pas pu être lues."
+      "cardsFailure": "Ses cartes n'ont pas pu être lues.",
+      "armed": "a armé n° {n} · {title}",
+      "conditions": {
+        "title": "Ses conditions",
+        "live": "Cartes vivantes",
+        "places": "Places libres",
+        "needed": "il en faut {n}",
+        "quota": "Quota",
+        "ok": "ok",
+        "over": "dépassé",
+        "issues": "Issues",
+        "issuesOf": "Issues « {group} »",
+        "left": "{n} issue à prendre | {n} issues à prendre",
+        "holds": "la retient",
+        "fine": "bon",
+        "waiting": "dont {n} vous attend | dont {n} vous attendent",
+        "failure": "Les issues n'ont pas pu être lues.",
+        "reach": "D'ici la borne :",
+        "cards": "{n} carte | {n} cartes",
+        "mean": "à {cost} en moyenne"
+      }
     },
     "stays": {
       "crumb": "Séjours par état",

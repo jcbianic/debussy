@@ -8,10 +8,10 @@ startEach(import.meta.url);
 
 const routine = (more = {}) => ({
   routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "Relis l'architecture.", quota: "", places: 0, empty: false },
-  on: true, card: 51, last_at: "2026-11-19T04:12:00Z", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "", ...more,
+  on: true, card: 51, last_at: "2026-11-19T04:12:00Z", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "", checks: [], ...more,
 });
 const states = [{ id: "todo", label: "À faire", end: "" }];
-const base = { open: true, board: { id: "flux", name: "Flux" }, routine: routine(), clock: () => Date.parse("2026-11-19T10:00:00Z"), busy: false, failure: "", states };
+const base = { open: true, board: { id: "flux", name: "Flux" }, routine: routine(), clock: () => Date.parse("2026-11-19T10:00:00Z"), busy: false, failure: "", states, waiting: 0, mean: null };
 
 test("its title is the routine's label, its context the board's; no head, its acts are emitted", async () => {
   const { find, emitted } = await mount(RoutinePanel, base);
@@ -42,4 +42,24 @@ test("470:C4 the brief is folded by default and unfolds; « Ses cartes » follow
   assert.ok(brief.compareDocumentPosition(cards) & 4);
   assert.equal(findAll("[data-test=routine-card]").length, 1);
   assert.deepEqual(gateway.to("GET /api/cards").map((c) => c.query), [{ board: "flux", routine: "hygiene", all: true, limit: 10 }]);
+});
+
+const arming = () => routine({
+  routine: { ...routine().routine, arms: { group: "framed", type: "auto" } },
+  checks: [{ id: "live", held: false, have: 14, need: 20 }],
+});
+const armable = { board: "flux", group: { id: "framed", label: "framed" }, repository: "o/r", statuses: [], issues: [], left: 7 };
+const ISSUES = "GET /api/cards/board/flux/issues";
+
+test("670: the issues left are read when the panel is open, never while it is closed", async () => {
+  gateway.on(ISSUES, armable);
+  await mount(RoutinePanel, { ...base, routine: arming(), open: false });
+  await settle();
+  assert.equal(gateway.to(ISSUES).length, 0);
+  const { find, emitted } = await mount(RoutinePanel, { ...base, routine: arming(), waiting: 3, mean: 15.2 });
+  await settle();
+  assert.deepEqual(gateway.to(ISSUES).map((c) => c.query!.group), ["framed"]);
+  assert.match(find("[data-test=routine-condition-left]")!.textContent!, /7/);
+  (find("[data-test=routine-waiting]") as HTMLElement).click();
+  assert.equal(emitted.waiting!.length, 1);
 });
