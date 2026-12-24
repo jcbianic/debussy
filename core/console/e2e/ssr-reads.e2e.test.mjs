@@ -373,6 +373,15 @@ test("the Home reached from another page is drawn once, whole", { timeout: 120_0
   assert.equal(halves, 0, "drawn while its lists were still read");
 });
 
+test("each weight of the console's fonts is there before the page that needs it, which would be drawn first in the system's face", { timeout: 120_000 }, async () => {
+  const { page, close } = await tabAt("/plan");
+  await page.waitForFunction(() => {
+    const style = getComputedStyle(document.documentElement);
+    return ["ui", "display", "mono", "read"].every((face) => [400, 600, 700].every((weight) => document.fonts.check(`${weight} 1em ${style.getPropertyValue(`--sk-font-${face}`)}`)));
+  });
+  await close();
+});
+
 test("the server asks the page's reads while it waits for who asks, and for the layout's", { timeout: 120_000 }, async () => {
   for (const late of ["/director", "/boards?"]) {
     let held = Promise.resolve();

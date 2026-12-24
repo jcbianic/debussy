@@ -101,7 +101,10 @@ test("a page names in its first byte the fonts it is drawn with: the browser loo
   const { page, answer } = await visit(`/boards/${BOARD}`);
   const named = [...(await answer.text()).matchAll(/<link rel="preload" as="font"[^>]* href="([^"]+)">/g)].map(([, href]) => href);
   assert.equal(named.length, 3, "the text's, the titles' and the code's");
-  const asked = await page.evaluate(() => performance.getEntriesByType("resource").filter((r) => r.name.includes("/_fonts/")).map((r) => [new URL(r.name).pathname, r.initiatorType]));
+  const asked = await page.evaluate(() => {
+    const [{ startTime: drawn }] = performance.getEntriesByName("first-contentful-paint");   // the other weights and the documents' font are asked once it rests
+    return performance.getEntriesByType("resource").filter((r) => r.name.includes("/_fonts/") && r.startTime < drawn).map((r) => [new URL(r.name).pathname, r.initiatorType]);
+  });
   assert.deepEqual(asked.map(([path, by]) => (by === "link" ? path : `${path} (${by})`)).sort(), named.sort());
   await page.close();
 });
