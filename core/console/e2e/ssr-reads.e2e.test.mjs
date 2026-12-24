@@ -263,17 +263,20 @@ test("what a page declares it reads, its composables read, key for key: nothing 
   await close();
 });
 
-test("the server asks the page's reads while it waits for the layout's", { timeout: 120_000 }, async () => {
-  let held = Promise.resolve();
-  const { url, asked } = await consoleBehind(["/boards?"], () => held);
-  await drawsHome(url, cookie);
-  for (const [path, read] of [["/", "/cards/awaiting"], [`/cards/${first}`, `/cards/${first}`], [`/boards/${BOARD}`, `/cards/board/${BOARD}`]]) {
-    const from = asked.length, waited = gate();
-    held = waited.held;
-    const html = fetch(`${url}${path}`, { headers: { cookie, connection: "close" } });
-    assert.ok(await asksFor(asked, read, from), `${read} waits for the layout's boards: ${asked.slice(from).join(" ")}`);
-    waited.release();
-    await (await html).text();
+test("the server asks the page's reads while it waits for who asks, and for the layout's", { timeout: 120_000 }, async () => {
+  for (const late of ["/director", "/boards?"]) {
+    let held = Promise.resolve();
+    const { url, asked } = await consoleBehind([late], () => held);
+    await drawsHome(url, cookie);
+    for (const [path, read] of [["/", "/cards/awaiting"], [`/cards/${first}`, `/cards/${first}`], [`/boards/${BOARD}`, `/cards/board/${BOARD}`]]) {
+      const from = asked.length, waited = gate();
+      held = waited.held;
+      const html = fetch(`${url}${path}`, { headers: { cookie, connection: "close" } });
+      assert.ok(await asksFor(asked, read, from), `${read} waits for ${late}: ${asked.slice(from).join(" ")}`);
+      waited.release();
+      await (await html).text();
+      assert.deepEqual(asked.slice(from).filter((r, i, all) => all.indexOf(r) !== i), [], "and no read twice");
+    }
   }
 });
 

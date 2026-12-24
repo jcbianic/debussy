@@ -96,8 +96,12 @@ test("a brick binds no key of its own: it declares its commands, the layout bind
   assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>{{ a }}</p></AppPage>")), []);
 });
 
-test("the shell names no brick, except the layout", async () => {
+test("the shell names no brick, except the layout, and the reads of one where the server asks them first", async () => {
   assert.ok((await eslintRules("app/composables/useBad.ts", "export const useBad = () => useSessionCapacity();\n")).includes("no-restricted-syntax"));
+  assert.ok((await eslintRules("app/composables/useBad.ts", "export const useBad = () => cardReads().awaiting();\n")).includes("no-restricted-syntax"));
+  const first = (call) => eslintRules("app/plugins/first.server.ts", `export default defineNuxtPlugin(() => { ${call}; });\n`);
+  assert.deepEqual(await first("readAhead([boardReads().list()])"), []);
+  assert.ok((await first("useSessionCapacity()")).includes("no-restricted-syntax"));
   assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav()];", "<div><p>{{ bricks }}</p><slot /></div>")), []);
 });
 

@@ -165,7 +165,6 @@ const paletteKeys = computed<string[]>((before) => keepSame(before, commandKbds(
 const { scene: curtainScene } = useInstanceCurtain();
 const kept = useCurtain(() => ({ scene: curtainScene.value, name: about.value ? (about.value.instance?.name ?? null) : undefined, version: about.value?.debussy, language: language.value }));
 const reach = useReachable();
-if (import.meta.server) readAhead(route.meta.reads?.(route) ?? []);   // the page's, behind the layout's own: the gateway answers them while the layout waits, then draws
 // What the first screen of the Home draws: the server waits for it, and so does the curtain of a cold start, which nothing half drawn follows. The rest (the health, the quota, the instance's notices) comes after, in its place.
 if (onHome()) await Promise.all([awaiting.ready, stats.ready, conversations.ready, cardThreads.ready]);
 await settledReads();

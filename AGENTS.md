@@ -186,11 +186,11 @@ says why for each entry, and only shrinks.
   `useAsyncData` or `useFetch`: on the server, a key read once in a request is not read again in it, so the layout's header and a page
   that read the same key draw one answer, and the payload says it. `debussy/one-read`, `useRead.test.ts`.
 - **A page declares what it reads first.** The reads its first screen is drawn from are in its meta (`reads`), each written once, key and
-  fetch, in its layer's `<name>Reads.ts`, where the composable that holds it takes it too: the server asks them behind the layout's, the
-  browser as soon as the reader rests on a link to the page, and one that still holds when he arrives is not asked again by a reader that
-  polls. So a key says all that its fetch asks, a key declared is held by a composable of the page, and its route costs what a polled one
-  may, or the read says `outside: true` and is asked only of a reader who goes there. `useRead.test.ts`, the e2e « what a page declares it reads »
-  (`console/e2e/ssr-reads.e2e.test.mjs`), `core/tests/test_polled.py`.
+  fetch, in its layer's `<name>Reads.ts`, where the composable that holds it takes it too: the server asks them, behind the layout's, as
+  soon as it knows the page (`plugins/first.server.ts`), the browser as soon as the reader rests on a link to it, and one that still holds
+  when he arrives is not asked again by a reader that polls. So a key says all that its fetch asks, a key declared is held by a composable
+  of the page, and its route costs what a polled one may, or the read says `outside: true` and is asked only of a reader who goes there.
+  `useRead.test.ts`, the e2e « what a page declares it reads » (`console/e2e/ssr-reads.e2e.test.mjs`), `core/tests/test_polled.py`.
 - **One voice for a toast.** A toast goes through `useNotify` (`said`, `held`, `failed`, `copy`), which alone calls `useToast` and
   decides how long it stays and how it looks. `debussy/one-toast`, `useNotify.test.ts`.
 - **The console rests when nothing changes.** A state that lasts is drawn still and an animation plays a bounded number of times (the

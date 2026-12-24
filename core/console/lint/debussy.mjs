@@ -18,11 +18,15 @@ const Cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 export const EFFECTS = ["$fetch", "useRequestFetch", "useServerFetch", "useGateway", "useFetch", "useLazyFetch", "useAsyncData", "useLazyAsyncData", "useRead", "useNuxtData", "refreshNuxtData", "clearNuxtData",
   "navigateTo", "useRouter", "usePolling", "useAct"];
-const BRICK_CALL = `CallExpression[callee.name=/^use(${BRICKS.map(Cap).join("|")})/]`;
+const brickCall = (names) => `CallExpression[callee.name=/^(${names})/]`;
+const USES = `use(${BRICKS.map(Cap).join("|")})`, READS = `(${BRICKS.join("|")})Reads$`;
+const BRICK_CALL = brickCall(`${USES}|${READS}`);
 const EFFECT_CALL = `CallExpression[callee.name=/^(${EFFECTS.map((e) => e.replace("$", "\\$")).join("|")})$/]`;
 
 const PRESENT = "a component presents: props in, events out; the page orchestrates (reads, acts, navigation)";
-const SHELL = "the shell names no brick: only app/layouts/default.vue composes their entries";
+const SHELL = "the shell names no brick: only app/layouts/default.vue composes their entries, and what a page needs first is asked in app/plugins/first.server.ts and in the Home's meta";
+/* What the server asks before it draws (ADR 0126 D5) is named there: a brick's `<brick>Reads`, nothing else of it. */
+export const READS_FIRST = ["app/plugins/first.server.ts", "app/pages/index.vue"];
 
 export const keymapSyntax = [{ selector: "CallExpression[callee.name='defineShortcuts']",
   message: "the keyboard is one keymap, bound by the layout (ADR 0031): declare a command (definePageMeta({ commands }) and useCommands, or NavItem.keys), bind no key" }];
@@ -46,6 +50,7 @@ export const regionSyntax = [
   ...keymapSyntax,
 ];
 export const shellSyntax = [{ selector: BRICK_CALL, message: SHELL }, ...foldSyntax];
+export const readsFirstSyntax = [{ selector: brickCall(USES), message: SHELL }, ...foldSyntax];
 
 const FRAME = "a page draws itself in <AppPage>: title, meta, actions, content and rail as slots; the shell holds its width, its header and its rail";
 export const pageSyntax = [

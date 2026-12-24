@@ -8,6 +8,8 @@ const words = (activity: [string | number, { word: string }][]) => Object.fromEn
 export interface CardsShownRead { shown: CardsShown; cards: CardListed[]; activity: Record<number, { word: PlacedActivityWord }>; outs?: CardListing["outs"]; total: number }
 
 export const cardReads = (api = useCardsApi()) => ({
+  awaiting: () => ({ key: "cards-awaiting", fetch: () => api.awaiting() }),
+  stats: () => ({ key: "cards-stats", fetch: () => api.lines() }),
   detail: (id: string) => ({ key: `card-${id}`, fetch: () => api.detail(id) }),
   /** The cards of a filter of the page « Cartes », of which its rows draw the fields kept: what awaits the Director, whole, or a listing's latest `rows`. */
   shown: (shown: CardsShown, rows = CARDS_SHOWN_PAGE) => ({

@@ -1,4 +1,4 @@
-// The language of the page, before anything draws (ADR 0082): GET /director gives the id (the cookie `debussy-lang-<id>` is one per instance) and a default for a browser with no cookie.
+// The language of the page, before anything draws (ADR 0082): GET /director (asked at the server by plugins/first.server.ts) gives the id (the cookie `debussy-lang-<id>` is one per instance) and a default for a browser with no cookie.
 // Decided once on the server and kept in `useState("language")`: the browser never reads the cookie while it hydrates,
 // or a cookie written meanwhile (another tab) would make it pick another language than the server drew.
 // At the door (`atTheDoor`) a browser with no cookie is answered in its own language, and in the instance's once past it: decided again when a navigation crosses the door.
@@ -11,7 +11,7 @@ type Translate = Parameters<typeof quickly>[0];
 
 export default defineNuxtPlugin({
   name: "debussy:language",
-  dependsOn: ["i18n:plugin"],
+  dependsOn: ["i18n:plugin", "debussy:first"],
   async setup(nuxtApp) {
     const known = useState<Schemas["Director"] | null>("director", () => null);
     const language = useState<string>("language", () => "");
@@ -29,7 +29,6 @@ export default defineNuxtPlugin({
       language.value = decide(door);
       await speak(language.value);
     }, { global: true });
-    if (import.meta.server) known.value = await useServerFetch()<Schemas["Director"]>("/api/director").catch(() => null);
     // A page drawn in the browser alone (`/`, cold start: server/utils/warm.ts) has no server to decide: nothing to mismatch, the browser decides, with the same rule.
     if (import.meta.client && !language.value) known.value ??= await $fetch<Schemas["Director"]>("/api/director").catch(() => null);
     if (import.meta.server || !language.value) language.value = decide(door);

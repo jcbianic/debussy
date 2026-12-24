@@ -2,7 +2,7 @@
 /** On every board, shared under « cards-awaiting ». `during`: when this caller polls it. */
 export function useCardsAwaiting(during?: () => boolean) {
   const api = useCardsApi();
-  const { ready, data, error, refresh } = usePolledRead("cards-awaiting", () => api.awaiting(), { during });
+  const { ready, data, error, refresh } = usePolledRead(...readOf(cardReads(api).awaiting()), { during });
   const cards = computed(() => data.value?.cards ?? []);
   return { ready, data, cards, error, refresh };
 }

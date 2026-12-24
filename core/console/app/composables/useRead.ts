@@ -160,8 +160,8 @@ export function browserReads<R>(make: () => R, server = false): R {
   try { return make(); } finally { inBrowser = outer; }
 }
 
-/** Asks `reads` before the page that draws them is there: at the server behind the layout's own (layouts/default.vue), in the browser once the reader
- *  points at a link to it, and at the latest when he goes there (plugins/ahead.client.ts). */
+/** Asks `reads` before the page that draws them is there: at the server as soon as it knows which page it draws (plugins/first.server.ts), in the browser
+ *  once the reader points at a link to it, and at the latest when he goes there (plugins/ahead.client.ts). */
 export function readAhead(reads: readonly ConsoleRead[]) {
   const app = useNuxtApp();
   for (const read of reads) RULE.ahead(app, read);

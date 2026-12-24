@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { HomeThread, ThreadAct } from "~/utils/home";
 
-definePageMeta({ crumbs: [{ label: tk("shell.home.title") }], reads: () => [instanceReads().setup()] });   // the shell holds the rest of what it draws (useHome)
+definePageMeta({ crumbs: [{ label: tk("shell.home.title") }], reads: () => { const cards = cardReads(), instance = instanceReads(); return [cards.awaiting(), cards.stats(), instance.conversations(), instance.setup()]; } });   // the layout holds all of them but the last (useHome)
 const { t } = useI18n();
 useHead({ title: () => t("shell.home.title") });
 const home = useHome();
