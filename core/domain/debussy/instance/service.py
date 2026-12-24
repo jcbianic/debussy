@@ -100,7 +100,7 @@ from debussy.instance.scaffold import DEFAULT_LIBRARY
 from debussy.instance.setup import SETUP_THREAD, SETUP_TOPIC, Setup
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
-from debussy.instance.upkeep import STEWARD, Conversations, Reloaded, Upkeep, UpkeepState
+from debussy.instance.upkeep import STEWARD, ConversationCounts, Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
 from debussy.kernel.clock import now
 from debussy.kernel.director import FILE as LOGINS
@@ -482,6 +482,9 @@ class Keeper:
 
     def conversations(self, caller: Caller = DIRECTOR) -> Conversations:
         return self._upkeep.conversations(caller)
+
+    def conversation_counts(self) -> ConversationCounts:
+        return self._upkeep.conversation_counts()
 
     def posts(self) -> list[AgentPost]:
         return self._upkeep.posts()

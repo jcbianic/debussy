@@ -282,8 +282,6 @@ export function homeThreadCounts(threads: readonly HomeThread[], cards: number):
 export const homeIsFresh = (th: Pick<HomeThread, "session" | "card">, fresh: { session: string; card: number } | null): boolean =>
   !!fresh && ((!!fresh.session && th.session === fresh.session) || (!!fresh.card && th.card === fresh.card));
 
-export const homeHandOff = (cards: number, conversations: readonly Conversation[] | undefined, now: number): number => homeThreadCounts(homeThreads(conversations ?? [], now), cards).hand;
-
 export interface HomeThreadView { rows: HomeThread[]; counts: Record<HomeFilter, number>; hiddenClosed: number; typesOff: boolean }
 
 const byTurn = (a: HomeThread, b: HomeThread): number => STATE_RANK[a.state] - STATE_RANK[b.state] || served(a) - served(b) || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes);

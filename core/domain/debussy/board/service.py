@@ -1902,13 +1902,13 @@ class Boards:
             halted = self._store.boards_paused()  # every board's pause in one read: as many statements for ten boards as for one
         return [WorkingBoard(id=b.id, name=b.name, paused=b.id in halted, problem=_problem(b.definition)) for b in found]
 
-    def conversations(self) -> builtins.list[BoardConversation]:
-        """The conversations of every working board (`working`) with its steward and with its recruits, archived ones too, newest first
-        within a board: no relief of a stage or a task steward, none for a post's board. Told by the thread each was born with, from
+    def conversations(self, archived: bool | None = None) -> builtins.list[BoardConversation]:
+        """The conversations of every working board (`working`) with its steward and with its recruits, archived ones too unless `archived=False`,
+        newest first within a board: no relief of a stage or a task steward, none for a post's board. Told by the thread each was born with, from
         the ledger alone, the agents' files not read (`named=False`): what the Home polls (card 205, T4a)."""
         found: builtins.list[BoardConversation] = []
         working = self.working()
-        owned = self._agents.owned_by([f"board:{b.id}" for b in working])  # every board's in one read, not one a board
+        owned = self._agents.owned_by([f"board:{b.id}" for b in working], archived=archived)  # every board's in one read, not one a board
         for b in working:
             found += [
                 BoardConversation(kind="steward" if a.thread == "steward" else "recruit", board=b.id, board_name=b.name, assignment=a)

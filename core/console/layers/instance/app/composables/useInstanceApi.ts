@@ -18,6 +18,7 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   align: () => gateway<InstanceAligned>("/api/instance/align", { method: "POST" }),
   publishDraft: () => gateway<Waiting>("/api/instance/draft/publish", { method: "POST" }),
   conversations: () => gateway<Schemas["Conversations"]>("/api/instance/conversations"),
+  conversationCounts: () => gateway<Schemas["ConversationCounts"]>("/api/instance/conversations/counts"),
   /** The assignment of the instance's steward, by its name; 404 until a first session of the instance has made it born. */
   steward: () => gateway<InstanceSteward>("/api/assignments/instance-steward"),
   assignmentPersona: (key: string) => gateway<Persona | null>(`/api/assignments/${encodeURIComponent(key)}/persona`),

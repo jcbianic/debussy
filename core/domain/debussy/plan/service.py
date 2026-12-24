@@ -41,6 +41,7 @@ from debussy.plan.views import (
     NewRelease,
     PlanAddressee,
     PlanArming,
+    PlanCounts,
     PlanIssue,
     PlanIssues,
     PlanRecruit,
@@ -461,6 +462,11 @@ class Plan:
             cut=cut, yours=[v for v in views.values() if v.frontier and mine and v.addressee == mine and (not want or v.key in {m.intake_key(i.id) for i in alive})], columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
             feature=shown(scope) if scope else None, releases=shown_releases, triage=[views[i.id] for i in (sorted(sorting, key=lambda i: not i.board) if want else sorting) if i.triage == "raw" and i.id not in armed], problem=problem,
         )  # fmt: skip
+
+    def counts(self, caller: Caller = DIRECTOR) -> PlanCounts:
+        """What the plan, read whole, has waiting for the Director, counted: what the console says of it on every page."""
+        plan = self.read(c.Cut(), caller)
+        return PlanCounts(yours=len(plan.yours), triage=len(plan.triage))
 
     def _progress(self, alive: list[m.Intake]) -> dict[int, IntakeProgress]:
         """What each armed intake reads of its card, by the intake's number: a card the plan wrote down, or the card an issue was armed

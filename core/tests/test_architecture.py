@@ -784,8 +784,8 @@ INTERFACE = {
         3,
     ),
     "plan": (
-        22,
-        13,
+        23,  # ADR 0126: + `PlanCounts`
+        14,  # ADR 0126: + `Plan.counts`, what waits in the plan, which the console says on every page: it read the whole plan for it, 64 KB
     ),
     "queue": (
         26,
@@ -796,8 +796,8 @@ INTERFACE = {
         21,
     ),
     "instance": (
-        26,
-        41,
+        27,  # ADR 0126: + `ConversationCounts`
+        42,  # ADR 0126: + `Keeper.conversation_counts`, how many conversations wait for the Director, which the console says on every page: it read them all for it, 41 KB
     ),
     "runtime": (
         13,
@@ -906,7 +906,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_changes_gateway.py": 114,  # ADR 0126: a write says the mark it leaves, none when refused; a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop, but the first, which opens the ledger, in a thread
     "gateway/tests/test_cli_gateway.py": 222,  # the folder of the files a run sent is thrown away once its command is over
     "gateway/tests/test_cli_launcher.py": 372,
-    "gateway/tests/test_contract_gateway.py": 404,  # + the case of GET /cards?paused=true, the filter « Gelées » of the cards' page, which the console no longer computes; card 663: + the case of POST /boards/{id}/lots/{lot}/rename; card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
+    "gateway/tests/test_contract_gateway.py": 406,  # ADR 0126: + the two cases of what the sidebar counts, GET /plan/counts and GET /instance/conversations/counts; + the case of GET /cards?paused=true, the filter « Gelées » of the cards' page, which the console no longer computes; card 663: + the case of POST /boards/{id}/lots/{lot}/rename; card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
     "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 733,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log

@@ -6,6 +6,7 @@ import { planNumber } from "../utils/plan";
 
 export const usePlanApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   read: (cut?: PlanCut) => gateway<PlanView>("/api/plan", { query: cut ? { columns: cut.columns, rows: cut.rows, scope: cut.scope, ...(cut.boards.length && { board: cut.boards.join(",") }) } : {} }),
+  counts: () => gateway<Schemas["PlanCounts"]>("/api/plan/counts"),
   /** The issues of the boards' groups still to take in, read on GitHub: only on opening or on demand (`fresh` asks it anew), never polled. */
   issues: (fresh = false, boards: readonly string[] = []) => gateway<PlanIssues>("/api/plan/issues", { query: { fresh, ...(boards.length && { board: boards.join(",") }) } }),
   take: (issue: Pick<PlanIssue, "board" | "group" | "number">) => gateway<PlanIntake>("/api/plan/issues", { method: "POST", body: { board: issue.board, group: issue.group, number: issue.number } }),

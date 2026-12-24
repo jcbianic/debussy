@@ -191,6 +191,13 @@ class PlanView(View):
     problem: str = ""  # why the plan's file is not read, the last valid definition standing; empty: it reads
 
 
+class PlanCounts(View):
+    """How many intakes of the whole plan wait for the Director: `yours`, the caller's to arm, and `triage`, still raw."""
+
+    yours: int
+    triage: int
+
+
 class NewIdea(View):
     title: str
     brief: str = ""

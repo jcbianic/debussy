@@ -122,6 +122,8 @@ def test_an_addressed_intake_is_yours_once_its_blockers_are_finished_and_only_fo
     assert [v.key for v in w.plans.read(Cut(), BORIS).yours] == [key]
     assert w.plans.read(Cut(), ALMA).yours == []
     assert w.plans.read(Cut(), DIRECTOR).yours == []
+    w.plans.create(NewIdea(title="Une idée"), DIRECTOR)
+    assert [(n.yours, n.triage) for n in (w.plans.counts(who) for who in (BORIS, ALMA, DIRECTOR))] == [(1, 1), (0, 1), (0, 1)]
 
 
 @pytest.mark.proves("424:C4")

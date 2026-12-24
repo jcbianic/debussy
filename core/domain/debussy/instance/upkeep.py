@@ -46,6 +46,7 @@ the instance's repository (the instance "may edit itself", docs/GLOSSARY.md), ne
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
@@ -131,6 +132,12 @@ class Conversations(View):
 
     conversations: list[Conversation] = Field(default_factory=list)
     direct: list[SessionView] = Field(default_factory=list)
+
+
+class ConversationCounts(View):
+    """How many of the conversations wait for the Director: those whose turn is theirs."""
+
+    director: int
 
 
 class ReloadedAgent(View):
@@ -275,20 +282,29 @@ class Upkeep:
         out (they are the steward's, never the Director's to answer). Open ones, and those closed for less than `WINDOW_DAYS`: a
         conversation closed is dated by its `hand.since`. Newest first within each kind, no other order is told. With them, the sessions
         a Director started themselves (`_direct`)."""
-        talks = [
-            Conversation(kind="talk", assignment=a)
-            for a in self._agents.list(owner="director", archived=None, named=False).assignments
-            if a.thread == "talk"
-        ]
-        boards = [_at_board(c) for c in self._boards.conversations()] if self._boards is not None else []
-        found = [*talks, *boards, *self._own_conversations()]
         today = self._clock()
-        recent = [c for c in found if not c.assignment.archived or seconds(c.assignment.hand.since, today) < WINDOW_DAYS * 86400]
+        recent = [c for c in self._held() if not c.assignment.archived or seconds(c.assignment.hand.since, today) < WINDOW_DAYS * 86400]
         names = self._agents.agent_names({c.about for c in recent if c.about})
         return Conversations(
             conversations=[c.model_copy(update={"about_name": names[c.about]}) if c.about else c for c in recent],
             direct=self._direct(caller, today),
         )
+
+    def conversation_counts(self) -> ConversationCounts:
+        """Those of `conversations` that wait for the Director, counted: what the console says of them on every page. The open ones alone are
+        read: one closed waits for no one, and an instance closes hundreds."""
+        turns = Counter({c.assignment.key: c.assignment.hand.who for c in self._held(archived=False)}.values())
+        return ConversationCounts(director=turns["director"])
+
+    def _held(self, archived: bool | None = None) -> list[Conversation]:
+        """The conversations a Director may have taken up, however long ago they were closed (`archived=False`: the open ones alone)."""
+        talks = [
+            Conversation(kind="talk", assignment=a)
+            for a in self._agents.list(owner="director", archived=archived, named=False).assignments
+            if a.thread == "talk"
+        ]
+        boards = [_at_board(c) for c in self._boards.conversations(archived)] if self._boards is not None else []
+        return [*talks, *boards, *self._own_conversations(archived)]
 
     def _direct(self, caller: Caller, today: str) -> list[SessionView]:
         """The sessions a Director started that nothing above owns (no agent, board, card nor session), newest first among the last
@@ -605,7 +621,7 @@ class Upkeep:
         steward = self._agents.owned_by([f"instance:{self._instance.id}"])[f"instance:{self._instance.id}"].assignment(name=STEWARD)
         return [a.key for a in self._agents.list(owner=steward.key, archived=None, named=False).assignments] if steward is not None else []
 
-    def _own_conversations(self) -> list[Conversation]:
+    def _own_conversations(self, archived: bool | None = None) -> list[Conversation]:
         """The conversations of the Instance Steward: `about:<agent>` its discussions, any other its subjects (those born before the
         threads too)."""
         if self._instance is None:
@@ -613,7 +629,7 @@ class Upkeep:
         steward = self._agents.owned_by([f"instance:{self._instance.id}"])[f"instance:{self._instance.id}"].assignment(name=STEWARD)
         if steward is None:
             return []
-        owned = self._agents.list(owner=steward.key, archived=None, named=False).assignments
+        owned = self._agents.list(owner=steward.key, archived=archived, named=False).assignments
         return [
             Conversation(kind="about", about=a.thread.removeprefix("about:"), assignment=a)
             if a.thread.startswith("about:")

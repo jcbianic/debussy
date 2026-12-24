@@ -87,9 +87,10 @@ const instanceDraft = browserReads(() => useInstanceDraft(() => about.value?.ins
 const { awaiting, stats, conversations } = browserReads(() => ({
   awaiting: useCardsAwaiting(onHome),
   stats: useCardStats(onHome),
-  conversations: useInstanceConversations(onHome),   // the Home's threads: the instance's conversations, one call; read on every page since the rail and the tab's title count those at the Director's hand (a read of the ledger alone, on `/changes`); the server reads it on the Home alone
+  conversations: useInstanceConversations(onHome),   // its threads: the instance's conversations, one call
 }), onHome());
-const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value : homeHandOff(awaitingOff.value, conversations.conversations.value, now.value)));
+const threadsOff = useInstanceConversationsAwaiting();
+const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value : awaitingOff.value + threadsOff.value));   // what the Home would count, without what it reads
 const { boards, ready: boardsRead } = useBoardList();
 provideEvolution(boards);
 const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));

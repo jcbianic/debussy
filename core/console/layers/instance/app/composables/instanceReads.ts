@@ -8,6 +8,7 @@ export const instanceReads = (api = useInstanceApi()) => ({
   shortcuts: () => ({ key: "instance-shortcuts", fetch: () => api.shortcuts(), outside: true }),
   persona: () => ({ key: "director-persona", fetch: () => api.persona(), outside: true }),
   conversations: () => ({ key: "instance-conversations", fetch: () => api.conversations() }),
+  conversationCounts: () => ({ key: "instance-conversation-counts", fetch: () => api.conversationCounts() }),
   draft: () => ({ key: "instance-draft", fetch: () => api.draft() }),
   logins: () => ({ key: "instance-logins", fetch: () => api.logins(), outside: true }),
   artifacts: () => ({ key: "instance-artifacts", fetch: () => api.artifactsFirst(), outside: true }),

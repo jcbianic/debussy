@@ -18,6 +18,7 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.conversations(caller)              # the conversations the Director may take up in one read (`Conversations`): theirs with an agent, the working
                                               # boards', the steward's subjects and discussions (not its commits); the open ones and those closed for under 7 days;
                                               # and the sessions a Director started that nothing above owns (`direct`)
+    keeper.conversation_counts()              # how many of them wait for the Director: what the console says on every page
     keeper.palettes(); keeper.preview_palette(word, source); keeper.pull_palette(word, source, version)
                                               # the kind `palette` of the library (ADR 0093, D3): the palettes pulled and offered, a screen written
                                               # nowhere, and the file copied under `palettes/<word>.toml`; the Director's alone
@@ -86,7 +87,7 @@ from debussy.instance.service import About, Keeper, Waiting, chosen_shortcuts
 from debussy.instance.setup import Setup
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
-from debussy.instance.upkeep import FUNCTIONS, Conversations, Reloaded, Upkeep, UpkeepState
+from debussy.instance.upkeep import FUNCTIONS, ConversationCounts, Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.clock import now
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import debussy_version
@@ -196,6 +197,7 @@ __all__ = [
     "About",
     "Aligned",
     "ConsoleCommand",
+    "ConversationCounts",
     "Conversations",
     "Created",
     "CurtainView",

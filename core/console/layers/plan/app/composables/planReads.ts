@@ -3,6 +3,7 @@ import type { PlanCut } from "../utils/planAddress";
 
 export const planReads = (api = usePlanApi()) => ({
   at: (cut: PlanCut) => ({ key: planReadKey(cut), fetch: () => api.read(cut) }),
+  counts: () => ({ key: "plan-counts", fetch: () => api.counts() }),
   feature: (key: string) => ({ key: `plan:${key}`, fetch: () => api.read({ ...PLAN_PLAIN_CUT, scope: key }) }),
   team: () => ({ key: "plan-team", fetch: () => api.recruits() }),
 });
