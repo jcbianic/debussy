@@ -442,19 +442,42 @@ test("the cards of Observabilité are read as the reader goes down them, and Bac
   await context.close();
 });
 
+test("of what a page loaded at rest is drawn on, the browser asks again only what the machine said a moment ago", { timeout: 120_000 }, async () => {
+  const machine = ["/host", "/instance/repository", "/instance/update", "/instance/upkeep"];
+  for (const path of [`/boards/${BOARD}`, "/instance"]) {
+    let again;
+    for (let i = 0; i < 5 && again?.length !== 0; i++) {   // a page waits for a moment only, which a busy machine may pass, and the ledger may move meanwhile
+      await still();
+      const drawn = await readsOf(path), from = counted.asked.length;
+      const { page, close } = await tabAt(path);
+      await page.waitForTimeout(1500);
+      again = counted.asked.slice(from);
+      await close();
+      for (const read of drawn) again.splice(again.indexOf(read), 1);   // the server's own
+      again = again.filter((r) => drawn.includes(r) && !machine.includes(r));
+    }
+    assert.deepEqual(again, [], `${path}: read again though nothing moved`);
+  }
+});
+
 test("a page loaded while the ledger moves is drawn on what was answered a moment ago, and reads that again as soon as it lives; who acted is not shown the past", { timeout: 120_000 }, async () => {
   const board = `/boards/${BOARD}`;
   const html = async () => (await fetch(`${counted.url}${board}`, { headers: { cookie, connection: "close" } })).text();
-  await html();
-  await create("Une carte du dehors");   // written by another process, as an agent's work is
-  assert.ok(!(await html()).includes("Une carte du dehors"), "the page waited for the board to be read again");
-  const from = counted.asked.length;
-  const { page, close } = await tabAt(board);
-  await page.getByText("Une carte du dehors").first().waitFor();
-  await page.waitForTimeout(1500);   // a late second read counts too
-  const times = (path) => counted.asked.slice(from).filter((r) => r === path).length;
-  assert.deepEqual([times(`${board}/recruits`), times("/instance")], [2, 1], "what nothing polls is read again too, but not what was read for the page");
-  await close();
+  /** How many times a load asks what nothing polls, and what was read for the page, once `title` was written; nothing where the gateway had read the board again by itself, as it does every 20 s (`Kept.refresh`). */
+  const loaded = async (title) => {
+    await html();
+    await create(title);   // written by another process, as an agent's work is
+    if ((await html()).includes(title)) return undefined;
+    const from = counted.asked.length;
+    const { page, close } = await tabAt(board);
+    await page.getByText(title).first().waitFor();
+    await page.waitForTimeout(1500);   // a late second read counts too
+    await close();
+    const times = (path) => counted.asked.slice(from).filter((r) => r === path).length;
+    return times(`${board}/recruits`) > 1 ? [times(`${board}/recruits`), times("/instance")] : undefined;
+  };
+  const asked = await loaded("Une carte du dehors") ?? await loaded("Une autre carte du dehors");
+  assert.deepEqual(asked, [2, 1], "the page waited for the board to be read again, or does not read again what nothing polls, or reads again what was read for it");
   await createMany(1, "Une carte du Directeur");
   assert.ok((await html()).includes("Une carte du Directeur"), "drawn on what was answered before the Director's act");
 });

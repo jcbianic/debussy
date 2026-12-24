@@ -7,7 +7,7 @@ read the same.
                   never enters it, and a read the console polls enters it or says why not
     LIVE          the parameter that has a route of `KEPT` also read what the mark says nothing of: asked with it, it answers anew
     RENDER        the header by which the console's server says that it draws a page: it waits for no reading of what was answered a moment
-                  ago. It is given the last answer, though the ledger moved since, and no mark with it: the page, drawn at once, reads again
+                  ago. It is given the last answer, though the ledger moved since, and told so (`PAST`): the page, drawn at once, reads again
                   what it was given so as soon as it lives (`plugins/changes.client.ts`). Never one from before a Director's act (`acted`)
     refresh(…)    what the last pages were drawn on, read again by the gateway itself before it is too old, where the ledger moved since: a
                   console opened after an hour waits no more than one read a moment ago, and is told no older. At rest it reads nothing
@@ -87,6 +87,7 @@ FRESH = frozenset({"/agents/{id}/assignments", "/assignments", "/cards/{id}"})
 AGO = frozenset({"/host", "/instance/repository", "/instance/update", "/instance/upkeep"})
 ALSO = frozenset({"/instance/upkeep"})
 RENDER = "X-Debussy-Render"
+PAST = "X-Debussy-Past"  # the header that says so of an answer of a moment ago (`request.state.past`), its mark being where the ledger stands now
 
 # What a server says of a request (ASGI), nothing of what the app adds to it on its way to the route.
 CAME = ("type", "asgi", "http_version", "server", "client", "scheme", "method", "root_path", "path", "raw_path", "query_string", "headers")
@@ -112,8 +113,7 @@ class Kept:
     async def answer(self, request: Request, who: str, read: Read, *, drawn: bool = False) -> Response:
         """What `read` answered `request` at this mark, else what it answers now. The mark is taken before the reading: a write meanwhile
         leaves an answer newer than its mark, which the next request lets go, never an older one. `drawn`: for a page the console's server
-        draws (`RENDER`), what it last answered will do, of this mark or of less than `AGE`: `request.state.past` then says that it is of no
-        mark."""
+        draws (`RENDER`), what it last answered will do, of this mark or of less than `AGE`: `request.state.past` then says so."""
         at, now = self._stands(), time.monotonic()
         if not at:
             return await read(request)

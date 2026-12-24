@@ -75,17 +75,17 @@ test("on the server, a key whose answer the render did not wait for is not asked
   assert.equal(await rule.noted(app(), late.key, async () => "at hand"), "at hand");
 });
 
-test("on the server, the keys drawn on an answer not known to have been read for this render are said, for the page to read them again", async () => {
-  const said = (mark: string, answer: unknown) => sayingMark((async (_: string, o: { onResponse: ((ctx: unknown) => void)[] }) => {
-    for (const hear of o.onResponse) hear({ response: { headers: new Headers(mark ? { "x-debussy-mark": mark } : {}), _data: answer } });
+test("on the server, the keys drawn on an answer of a moment ago are said, for the page to read them again, and no other", async () => {
+  const said = (when: "now" | "before", answer: unknown) => sayingMark((async (_: string, o: { onResponse: ((ctx: unknown) => void)[] }) => {
+    for (const hear of o.onResponse) hear({ response: { headers: new Headers(when === "before" ? { "x-debussy-past": "1" } : {}) } });
     return answer;
   }) as unknown as typeof $fetch, () => {})("/api/x");
   const rule = readRule(true), request = app(), past = rule.past(request);
-  await rule.noted(request, "board", () => said("7", { cards: [] }));
-  await rule.noted(request, "cards", () => said("", { cards: [] }));
-  await rule.noted(request, "both", async () => ({ board: await said("7", {}), cards: await said("", {}) }));
+  await rule.noted(request, "board", () => said("now", { cards: [] }).then((b) => ({ ...b as object })));
+  await rule.noted(request, "cards", () => said("before", { cards: [] }));
+  await rule.noted(request, "both", () => Promise.all([said("now", {}), said("before", {})]));
   await assert.rejects(rule.noted(request, "failed", () => Promise.reject(new Error("502"))));
-  rule.ahead(request, { key: "team", fetch: () => said("", []) });
+  rule.ahead(request, { key: "team", fetch: () => said("before", []) });
   await behind();
   assert.deepEqual(past, ["cards", "both"], "one asked ahead that no reader draws is not said");
   await rule.noted(request, "team", async () => []);

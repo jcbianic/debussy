@@ -10,7 +10,7 @@ const hooks = (...all: (Hook | Hook[] | undefined)[]) => all.flat().filter(Boole
 const unreachable: Hook = (ctx) => { ctx.response = new Response(null, { status: 502, statusText: "Bad Gateway" }); };
 
 /** `fetch`, whose `/api/…` is the gateway at `core`, asked for who asked for the page: `asker`, what their request says of them that the gateway reads. It says that
- *  a page is drawn with the answer (`x-debussy-render`): one the gateway gave a moment ago will do, of no mark, which the page reads again as soon as it lives (`sayingMark`, ADR 0126). */
+ *  a page is drawn with the answer (`x-debussy-render`): one the gateway gave a moment ago will do, which the page reads again as soon as it lives (`sayingMark`, ADR 0126). */
 export function readsGateway(fetch: typeof $fetch, core: string, asker: Readonly<Record<string, string>>): typeof $fetch {
   return ((url: string, opts: Options = {}) => fetch(core + url.slice("/api".length), {
     ...opts,
@@ -19,20 +19,33 @@ export function readsGateway(fetch: typeof $fetch, core: string, asker: Readonly
   } as never)) as typeof $fetch;
 }
 
-const current = new WeakSet<object>();   // the answers read for the render that asked them
+/** A read a page is drawn with; `past`, once one of its answers was of a moment ago. */
+export interface Drawing { past?: boolean }
 
-/** `fetch`, each of whose answers tells `said` the mark it was read at: "" for one of a moment ago, which says none, and for one that never came. */
-export function sayingMark(fetch: typeof $fetch, said: (at: string) => void): typeof $fetch {
-  return ((url: string, opts: Options = {}) => fetch(url, {
-    ...opts,
-    onResponse: hooks(({ response }) => {
-      const at = response!.headers.get("x-debussy-mark") ?? "", answer = response!._data;
-      if (at && answer instanceof Object) current.add(answer);
-      said(at);
-    }, opts.onResponse),
-    onRequestError: hooks(() => said(""), opts.onRequestError),
-  } as never)) as typeof $fetch;
+let asking: Drawing | undefined;   // the read whose requests are leaving
+
+/** What `fetch` gives, its requests known as `read`'s: those it sends at once, not after a wait. */
+export function askedBy<T>(read: Drawing, fetch: () => T): T {
+  const outer = asking;
+  asking = read;
+  try { return fetch(); } finally { asking = outer; }
 }
 
-/** Whether `answer` was read for the render that asked it, and is what the gateway gave: not one of a moment ago, nor what a read made of several, which does not say. */
-export const readNow = (answer: unknown): boolean => current.has(answer as object);
+/** `fetch`, each of whose answers tells `said` the mark it was read at, "" for one that never came (ofetch asks a second time where a connection was cut: that one tells). One of a moment ago
+ *  (`x-debussy-past`) says where the ledger stands now, and is told to the read that asked it (`askedBy`), for the page to read it again; asked by none that is known, it tells no mark: the page
+ *  then reads all that follows the ledger. */
+export function sayingMark(fetch: typeof $fetch, said: (at: string) => void): typeof $fetch {
+  return ((url: string, opts: Options = {}) => {
+    const read = asking;
+    let at = "";
+    return (fetch(url, {
+      ...opts,
+      onResponse: hooks(({ response }) => {
+        const { headers } = response!, past = headers.has("x-debussy-past");
+        if (past && read) read.past = true;
+        at = past && !read ? "" : headers.get("x-debussy-mark") ?? "";
+      }, opts.onResponse),
+      onRequestError: hooks(() => { at = ""; }, opts.onRequestError),
+    } as never) as Promise<unknown>).finally(() => said(at));
+  }) as typeof $fetch;
+}

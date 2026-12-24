@@ -120,14 +120,15 @@ def test_a_page_is_drawn_on_the_last_answer_though_the_ledger_moved_but_by_a_dir
     with gateway(watch_every=60) as client:
         marked(client)
 
-        def drawn():  # what the console's server is answered, and whether the answer says at which mark it was read
+        def drawn():  # what the console's server is answered, and whether it was read for it
             r = client.get("/cards/counts", headers={"x-debussy-render": "1"})  # as the console writes it (`utils/serverRead.ts`)
-            return r.json()["boards"].get("b", {}).get("todo", 0), "x-debussy-mark" in r.headers
+            assert r.headers["x-debussy-mark"] == client.get("/health").headers["x-debussy-mark"], "where the ledger stands now"
+            return r.json()["boards"].get("b", {}).get("todo", 0), "x-debussy-past" not in r.headers
 
         assert drawn() == (0, True), "never answered yet: read"
         world.cards.create(NewCard(title="Une carte", board="b"))  # the watch, asleep, sees none
         assert client.post("/director", json={"login": "jc", "password": "x"}).status_code == 204, "no act: another moved the ledger"
-        assert drawn() == (0, False), "of no mark: the page reads again once it lives"
+        assert drawn() == (0, False), "and told so: the page reads it again once it lives"
         assert client.get("/cards/counts").json()["boards"] == {"b": {"todo": 1}}, "whoever draws none reads"
         assert drawn() == (1, True) and len(reads) == 2
         assert client.post("/cards", json={"title": "Deux", "board": "b"}).status_code == 201
@@ -146,10 +147,10 @@ def test_a_page_is_drawn_on_what_the_machine_said_a_moment_ago_which_no_one_else
         def drawn() -> bool:  # whether the console's server is given an answer of before
             r = client.get("/host", headers={kept.RENDER: "1"})
             assert r.status_code == 200 and r.json()["cores"]
-            return "x-debussy-mark" not in r.headers
+            return kept.PAST in r.headers
 
         assert client.get("/host").status_code == 200 and reads == ["now"]
-        assert drawn() and len(reads) == 1, "whoever asked for it, and of no mark: the page reads it again once it lives"
+        assert drawn() and len(reads) == 1, "whoever asked for it, and told so: the page reads it again once it lives"
         assert client.get("/host").status_code == 200 and len(reads) == 2, "nothing says that it stands"
         now[0] = kept.AGE
         assert not drawn() and len(reads) == 3, "too old"
@@ -245,7 +246,7 @@ def test_a_page_is_given_no_last_answer_of_what_it_reads_fresh(world, gateway, r
         for path in (f"/cards/{card}", "/assignments"):
             for _ in range(2):
                 answer = client.get(path, headers={kept.RENDER: "1"})
-                assert answer.status_code == 200 and "x-debussy-mark" in answer.headers, path
+                assert answer.status_code == 200 and kept.PAST not in answer.headers, path
                 world.cards.create(NewCard(title="Une autre", board="b"))
 
 
@@ -296,7 +297,7 @@ def test_a_route_that_takes_its_caller_answers_each_director_apart_and_the_other
         door.cookies.clear()
         assert door.post("/director", json={"login": "bob", "password": password}).status_code == 204
         drawn = door.get("/cards/counts", headers={kept.RENDER: "1"})
-        assert "x-debussy-mark" not in drawn.headers, "a write of one the door does not know is no Director's act"
+        assert kept.PAST in drawn.headers, "a write of one the door does not know is no Director's act"
         monkeypatch.setattr(kept, "LOOK", kept.AGE)
         door.portal.call(door.app.state.kept.refresh, door.app)
         assert [who.ref for who in reads[3:]] == ["bob"], "read again as its reader"
