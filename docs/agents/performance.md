@@ -92,3 +92,8 @@ the frame that shows what it did.
   (`core/console/e2e/ssr-reads.e2e.test.mjs`), the components it makes, the elements a gesture styles again (`UpdateLayoutTree` in a trace), the
   bytes of its HTML.
 - **Measure an act twice**: on a ledger at rest, and while another process writes every second. What its write wakes is then in its way.
+- **Measure at a reader's pace too**: a page every ten seconds, not one after the other. A server at rest lets go of what it compiled and of its
+  memory, and pages that follow each other never show what that costs the next one (ADR 0126, D6).
+- **Look at the page before its scripts come, then alive**, and list what came, went, moved or says another thing: a DOM's text does not say a
+  list's choice, a scroll nor a field's height. The e2e « a page alive is what the server drew » does it for each address that declares its reads;
+  a page of a real instance, longer and with more in it, is worth the same look.

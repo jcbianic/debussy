@@ -185,7 +185,8 @@ says why for each entry, and only shrinks.
 - **An answer is given again only while all it says stands** (ADR 0126). The gateway keeps the answer of every polled read (`KEPT`,
   `gateway/…/kept.py`) at the ledger's mark, but of those that read outside it (`TOUCHING`) or say what no mark does (`ANEW`). So a kept
   route looks at nothing the mark does not (`LOOKED_AT` excepted), and takes its path, its query and its caller, never the request.
-  A page the server draws is given the last answer though the mark moved, and reads it again once it lives: never one of before a
+  A page the server draws is given the last answer though the mark moved, and of what no mark tells (`AGO`: the machine, the update) that of
+  a moment ago, and reads it again once it lives: never one of before a
   Director's act, nor of a route its page reads `fresh` (`FRESH`). So what a page fixes for the visit (what it pins, what it marks read)
   is read `fresh`, or waits for what the visit asked (`readAnswered`): the review.
   `test_the_answers_given_again_are_the_polled_reads_whose_all_the_mark_says`, `test_what_a_kept_answer_looks_at_the_mark_looks_at_too`,
@@ -194,12 +195,19 @@ says why for each entry, and only shrinks.
 - **The browser hydrates onto what the server drew.** The console reads through `useRead` (`usePolledRead` builds on it), never
   `useAsyncData` or `useFetch`: on the server, a key read once in a request is not read again in it, so the layout's header and a page
   that read the same key draw one answer, and the payload says it. `debussy/one-read`, `useRead.test.ts`.
+- **What the server drew is the page alive** (ADR 0126). Nothing comes, goes, moves or says another thing once a page lives: what the
+  window's size or its pointer decides is the sheet's, never a measure the script takes; a `<select>` says its choice by `v-model`, since
+  Vue draws no `:value` of one on the server; what the browser alone can read has its place kept, but the issues of the plan's triage, which
+  come when GitHub says them. `debussy/select-model`, the e2e « a page alive is what the server drew » (`console/e2e/ssr-reads.e2e.test.mjs`).
 - **A page declares what it reads first.** The reads its first screen is drawn from are in its meta (`reads`), each written once, key and
   fetch, in its layer's `<name>Reads.ts`, where the composable that holds it takes it too: the server asks them, behind the layout's, as
   soon as it knows the page (`plugins/first.server.ts`), the browser as soon as the reader rests on a link to it, and one that still holds
   when he arrives is not asked again by a reader that polls. So a key says all that its fetch asks, a key declared is held by a composable
   of the page, and its route costs what a polled one may, or the read says `outside: true` and is asked only of a reader who goes there.
-  `useRead.test.ts`, the e2e « what a page declares it reads » (`console/e2e/ssr-reads.e2e.test.mjs`), `core/tests/test_polled.py`.
+  What stands around every page (the header, the sidebar) holds it for a moment only: the page whose matter it is declares it. And what came
+  too late is said to be read (« … »), never to be absent nor refused.
+  `useRead.test.ts`, the e2e « what a page declares it reads » and « what comes too late for a page » (`console/e2e/ssr-reads.e2e.test.mjs`),
+  `core/tests/test_polled.py`.
 - **One voice for a toast.** A toast goes through `useNotify` (`said`, `held`, `failed`, `copy`), which alone calls `useToast` and
   decides how long it stays and how it looks. `debussy/one-toast`, `useNotify.test.ts`.
 - **The console rests when nothing changes.** A state that lasts is drawn still and an animation plays a bounded number of times (the

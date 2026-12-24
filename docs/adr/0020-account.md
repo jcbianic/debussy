@@ -1,6 +1,6 @@
 # ADR 0020 — Le compte : Claude Code le tient, Debussy le montre et demande à Claude Code de s'y connecter
 
-**Statut** : accepté (2026-11-09) : le Directeur en a demandé la fusion. Amendé : D10 (2026-11-10), D11 (2026-11-14), D12 (2026-11-22, carte 101 : le compte d'un harnais ; 2026-12-01, carte 286 : le quota Mistral), D13 (2026-12-12, carte 463 : les providers ajoutés ; la connexion trouvée sur la machine, [P4] et D11).
+**Statut** : accepté (2026-11-09) : le Directeur en a demandé la fusion. Amendé : D10 (2026-11-10), D11 (2026-11-14), D12 (2026-11-22, carte 101 : le compte d'un harnais ; 2026-12-01, carte 286 : le quota Mistral), D13 (2026-12-12, carte 463 : les providers ajoutés ; la connexion trouvée sur la machine, [P4] et D11), D1 et D9 (ADR 0126 : la page se dessine sur ce que Claude Code a dit la dernière fois).
 
 Les sessions tournent sous un compte Claude Code, et `v5` ne disait rien de lui : pour savoir qui est connecté, sur quelle offre, ou
 pour se connecter, il fallait sortir de Debussy et lancer `claude` à la main. Cet ADR dit où le compte se range dans `v5` et ce que
@@ -81,7 +81,8 @@ compte, celui de Claude Code ; mais une instance peut dire sous lequel ses sessi
 Directeur (la page Compte, `debussy account expect --email E | --none`, `PUT /account/expected`), gardé dans le ledger de l'instance
 (la table `account`, une ligne), local à la machine et jamais dans `debussy.toml`, qui se partage. La même ligne garde le dernier
 compte vu, l'email que Claude Code donnait et quand, noté à chaque lecture du compte. D1 s'en trouve amendé, sans cache pour autant :
-la page Compte demande toujours à Claude Code qui est connecté, le dernier compte vu ne sert qu'à comparer entre deux lectures. Quand
+la page Compte demande toujours à Claude Code qui est connecté, le dernier compte vu ne sert qu'à comparer entre deux lectures, et à dessiner
+la page en attendant sa réponse (ADR 0126). Quand
 ils diffèrent (l'email lu sans sa casse ; déconnecté n'est pas un autre compte), la page Compte et la carte du quota dans l'en-tête
 l'avertissent : les sessions consomment le quota d'un autre compte. Rien n'est refusé, les sessions tournent. Pour que l'en-tête le
 voie sans lire le compte à chaque tic (D5), la passe du moteur redemande (D10) à Claude Code qui est connecté au plus une fois par 30 min,
