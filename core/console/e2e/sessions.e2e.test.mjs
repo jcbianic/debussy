@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { answered, cleanEnv, e2ePorts, freePort, launched, metaKey, onKilled, pressed, up } from "./env.mjs";
+import { answered, cleanEnv, e2ePorts, ended, freePort, launched, metaKey, onKilled, pressed, up } from "./env.mjs";
 
 // Each test's own limit, given in place so that node keeps its line: `scripts/e2e.mjs` bounds a whole file, or a whole part of this one; `before` has its own.
 const EACH = { timeout: 300_000 };   // for a test that hangs, not for a slow machine: the longest takes half a minute on the CI, a minute on a slow runner
@@ -139,7 +139,7 @@ const teardown = () => (tidying ??= (async () => {
   for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // Ctrl-C: the start command stops what it started
   // `debussy stop`, in the e2e's environment, for what the Ctrl-C did not reach: bounded to 3 s, the supervisor's grace being 5 s
   if (env) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, timeout: 3000, stdio: "ignore" });
-  await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
+  await ended(procs);
   // E2E_KEEP=1 keeps the instance's folders, to read the gateway's log and the runs' after a failure
   if (process.env.E2E_KEEP) console.log(`kept: ${tmp} ${aside}`);
   else for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
@@ -571,6 +571,7 @@ async function loadThenCut(visit) {
   await visit.goto(`${BASE}/observability/sessions`);
   await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   await visit.waitForFunction(() => localStorage.getItem("debussy-curtain-kept"));
+  await answered(visit);
   await visit.route("**/api/**", (route) => route.abort("connectionrefused"));
   await visit.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions?cut=1"));
   await visit.locator("[data-test=curtain] .curtain__world").waitFor();
@@ -651,7 +652,7 @@ test("Bare, with the server cut, shows the cartouche and « Réessayer » withou
     await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
     await chooseCurtain(visit, "Sans décor");
     await visit.reload();
-    await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await answered(visit);
     await visit.route("**/api/**", (route) => route.abort("connectionrefused"));
     await visit.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions?cut=1"));
     await visit.locator("[data-test=curtain] [role=status]").first().waitFor();
@@ -2996,6 +2997,7 @@ async function confirmDeletion(name, counts) {
   for (const wrong of [name.toLowerCase(), `${name} `, name.slice(0, -1)]) { await field.fill(wrong); assert.equal(await confirm.isDisabled(), true, wrong); }
   await field.fill(name);
   assert.equal(await confirm.isDisabled(), false);
+  await answered(page);
   await confirm.click();
   await page.waitForURL(`${BASE}/instance/boards`);
 }
@@ -8709,7 +8711,7 @@ test("627 the row of versions never runs out, at any width, with an older versio
       const over = [];
       for (let width = 340; width <= 960; width += 1) {
         line.style.width = `${width}px`;
-        await new Promise((r) => requestAnimationFrame(r));
+        if (width % 20 === 0) await new Promise((r) => requestAnimationFrame(r));   // the row follows its width in CSS, which the measure forces; the arrows of its strip come a frame later, and take no room
         const right = line.getBoundingClientRect().right;
         const by = Math.max(...[...line.querySelectorAll("button, a, .pill, .card-version-old")].filter((e) => !e.closest(".card-version-row") && e.getBoundingClientRect().width > 1).map((e) => e.getBoundingClientRect().right - right));
         if (by > 1) over.push([width, Math.round(by)]);
@@ -8774,7 +8776,7 @@ test("627 one surface under the text of a markdown, its threads with one border,
       assert.match(await said(), /10 sur 12/);
       for (const width of [1676, 1500, 1440, 1360, 1324, 1300, 1280, 1244, 1240, 1200, 1100, 1000, 900, 390]) {
         await page.setViewportSize({ width, height: 900 });
-        await page.waitForTimeout(150);
+        await atRest();   // the header's margin and padding are transitioned
         const m = await measure();
         const at = `${url.includes("?") ? "tab" : "page"} at ${width}: ${JSON.stringify(m)}`;
         if (process.env.E2E_MEASURE) console.log(`MEASURE ${at}`);
@@ -9231,7 +9233,7 @@ test("the page Library, reached from the sidebar: a skill written in skills/, op
   await scribe.check();
   for (let i = 0; i < 600 && !readFileSync(scribeFile, "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
   assert.match(readFileSync(scribeFile, "utf8"), /^skills = \["relecture"\]/m);
-  const drop = async () => { await page.click("[data-test=skill-drop-open]"); await page.press("button[type=submit]:enabled:has-text('Supprimer son dossier')", "Enter"); };   // from the keyboard: the toast of the tick stands over the button for 10 s
+  const drop = async () => { for (const button of ["[data-test=skill-drop-open]", "button[type=submit]:has-text('Supprimer son dossier')"]) await page.press(`${button}:enabled`, "Enter"); };   // from the keyboard: a toast stands over them for 10 s
   await drop();
   await page.getByText(/relecture est installé sur /).waitFor();
   await expected(409, "/api/skills/drop");
@@ -10320,27 +10322,26 @@ test("the trend of a board is read: the band of a tracked figure, a far value at
     + '[[types]]\nid = "autre"\nlabel = "Autre"\n[targets.usual]\nlines = { side = "high" }\n');
   for (let i = 0; i < 100 && (await gateway(`/boards/tendance`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const ids = [];
-  for (const [i, [suite, lines]] of TREND_LINES.entries()) {
+  for (const i of TREND_LINES.keys()) {
     const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: `Mesurée ${i + 1}`, board: "tendance" }) });
     assert.equal(made.status, 201, await made.clone().text());
-    const { id } = await made.json();
-    ids.push(id);
-    const at = `2026-11-${String(10 + i).padStart(2, "0")}T10:00:00Z`;
-    const written = spawnSync("uv", ["run", "python", "-c", [
-      "import json, sys",
-      "from debussy.journal import Entry, Journal",
-      "from debussy.kernel.caller import DIRECTOR",
-      "from debussy.kernel.settings import Settings",
-      "from debussy.schema import open_ledger",
-      "ledger = open_ledger(Settings.from_env().ledger)",
-      "card, at, suite, added, lines = sys.argv[1:]",
-      "data = {'commit': 'c' + card, 'suite': suite, 'source_added': added, 'source_removed': '0', 'source_lines': lines, 'reference': ''}",
-      "with ledger.lock, ledger.transaction():",
-      "    Journal(ledger).write(Entry('card:' + card, at, DIRECTOR, 'measured', 'mesure', data=data, state='build'))",
-    ].join("\n"), String(id), at, suite, String(lines), String(49_000 + i * 40)], { cwd: core, env, encoding: "utf8" });
-    assert.equal(written.status, 0, written.stderr);
-    assert.equal(debussy("card", "state", "--id", String(id), "--to", "done").status, 0);
+    ids.push((await made.json()).id);
   }
+  const measures = TREND_LINES.map(([suite, lines], i) => [String(ids[i]), `2026-11-${String(10 + i).padStart(2, "0")}T10:00:00Z`, suite, String(lines), String(49_000 + i * 40)]);
+  const written = spawnSync("uv", ["run", "python", "-c", [
+    "import json, sys",
+    "from debussy.journal import Entry, Journal",
+    "from debussy.kernel.caller import DIRECTOR",
+    "from debussy.kernel.settings import Settings",
+    "from debussy.schema import open_ledger",
+    "ledger = open_ledger(Settings.from_env().ledger)",
+    "with ledger.lock, ledger.transaction():",
+    "    for card, at, suite, added, lines in json.loads(sys.argv[1]):",
+    "        data = {'commit': 'c' + card, 'suite': suite, 'source_added': added, 'source_removed': '0', 'source_lines': lines, 'reference': ''}",
+    "        Journal(ledger).write(Entry('card:' + card, at, DIRECTOR, 'measured', 'mesure', data=data, state='build'))",
+  ].join("\n"), JSON.stringify(measures)], { cwd: core, env, encoding: "utf8" });
+  assert.equal(written.status, 0, written.stderr);
+  for (const id of ids) assert.equal(debussy("card", "state", "--id", String(id), "--to", "done").status, 0);
   const before = errors.length;
   const read = async (language) => {
     await page.context().addCookies([{ name: "debussy-lang-demo", value: language, url: BASE }]);
@@ -10565,6 +10566,7 @@ test("663:C1 a lot is renamed from its page: the address, the title, the crumbs 
   await page.locator("[data-test=lot-name]", { hasText: "1.9.0" }).waitFor();
   await page.locator("[data-test=lot-rename-edit]").click();
   await page.locator("[data-test=lot-rename-field]").fill("1.10.0");
+  await answered(page);
   await page.locator("[data-test=lot-rename-field]").press("Enter");
   await page.waitForURL(lotAt("1.10.0"));
   await page.locator("[data-test=lot-name]", { hasText: "1.10.0" }).waitFor();

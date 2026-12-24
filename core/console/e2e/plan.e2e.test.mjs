@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, launched, onKilled, up } from "./env.mjs";
+import { cleanEnv, e2ePorts, ended, launched, onKilled, up } from "./env.mjs";
 
 const EACH = { timeout: 120_000 };
 const here = dirname(fileURLToPath(import.meta.url));
@@ -61,7 +61,7 @@ const teardown = () => (tidying ??= (async () => {
   await browser?.close();
   for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");
   if (env) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, timeout: 3000, stdio: "ignore" });
-  await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
+  await ended(procs);
   if (process.env.E2E_KEEP) console.log(`kept: ${tmp}`);
   else if (tmp) rmSync(tmp, { recursive: true, force: true });
 })());

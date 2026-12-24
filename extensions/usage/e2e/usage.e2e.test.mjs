@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv, e2ePorts, launched, metaKey, onKilled, pressed, up } from "../../../core/console/e2e/env.mjs";
+import { cleanEnv, e2ePorts, ended, launched, metaKey, onKilled, pressed, up } from "../../../core/console/e2e/env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const core = join(here, "..", "..", "..", "core");
@@ -68,7 +68,7 @@ const teardown = () => (tidying ??= (async () => {
   await browser?.close();
   for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");
   if (env) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, timeout: 3000, stdio: "ignore" });
-  await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
+  await ended(procs);
   if (process.env.E2E_KEEP) console.log(`kept: ${tmp} ${aside}`);
   else for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
 })());

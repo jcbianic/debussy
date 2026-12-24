@@ -89,6 +89,12 @@ export async function up(start, ...urls) {
  *  came after the first failed read would say that it is there, and no other read fails for 10 s), and before a page is left when what moves next is counted. */
 export const answered = (page) => page.waitForFunction(() => Object.values(window.useNuxtApp()._asyncData).every((read) => read?.status.value !== "pending"));
 
+/** Resolves once every one of `procs` has ended, after `most` ms at the latest. Their end is heard when the loop turns: read right after a synchronous command, `exitCode` still says that they run. */
+export function ended(procs, most = 3000) {
+  const ends = procs.map((p) => p.exitCode !== null || p.signalCode !== null || new Promise((done) => p.once("exit", done)));
+  return Promise.race([Promise.all(ends), new Promise((done) => setTimeout(done, most).unref())]);
+}
+
 /** Keys pressed one after the other, with no round trip between them: a chord (`g`, then a letter) is let go after 800 ms. */
 export const pressed = (page, ...keys) => Promise.all(keys.map((k) => page.keyboard.press(k)));
 

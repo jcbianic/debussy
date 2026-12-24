@@ -9,7 +9,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import { runInNewContext } from "node:vm";
-import { answered, cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, freePort, isFree, launched, metaKey, pressed, up } from "./env.mjs";
+import { answered, cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, ended, freePort, isFree, launched, metaKey, pressed, up } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -157,6 +157,16 @@ test("a start is waited for until what it brings up answers, and no longer once 
   const lost = up(start, url);
   start.kill();
   await assert.rejects(lost, { message: `\`debussy start\` ended (SIGTERM) before ${url} answered` });
+});
+
+test("the end of what a run started is heard as it comes, and is waited for so long at most", async () => {
+  const child = spawn(process.execPath, ["-e", "process.stdin.resume()"], { stdio: ["pipe", "ignore", "inherit"] });
+  await ended([child], 10);
+  assert.deepEqual([child.exitCode, child.signalCode], [null, null], "it goes on");
+  child.kill();
+  await ended([child], 600_000);
+  assert.equal(child.signalCode, "SIGTERM");
+  await ended([child], 600_000);   // ended before it is asked for
 });
 
 async function killed(signal) {

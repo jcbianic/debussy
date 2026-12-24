@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv, freePort, up } from "./env.mjs";
+import { cleanEnv, ended, freePort, up } from "./env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const OWN_CORE = resolve(here, "..", "..");
@@ -43,9 +43,8 @@ export async function throwaway({ core = OWN_CORE, consolePort, founded = true }
   let start, stopping;
   const stop = () => (stopping ??= (async () => {
     if (start && start.exitCode === null) {
-      const exited = new Promise((done) => start.once("exit", done));
       start.kill("SIGINT");   // Ctrl-C: `start` stops what it started, within the supervisor's grace of 5 s (ADR 0097, D3)
-      await Promise.race([exited, new Promise((done) => setTimeout(done, 6000))]);
+      await ended([start], 6000);
     }
     run(["stop"], { timeout: 4000, stdio: "ignore" });
     rmSync(root, { recursive: true, force: true });
