@@ -6,8 +6,8 @@ import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const routine = (more: Partial<BoardRoutine> = {}, declared: Partial<BoardRoutine["routine"]> = {}): BoardRoutine => ({
-  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, empty: false, on: true, ...declared },
-  on: true, off_by: "", off_by_name: "", off_why: "", off_at: "", card: 0, last_at: "", next_at: "", held: "", why: "", ...more,
+  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, empty: false, on: true, arms: null, ...declared },
+  on: true, off_by: "", off_by_name: "", off_why: "", off_at: "", card: 0, last_at: "", next_at: "", held: "", why: "", checks: [], ...more,
 });
 
 const AT = Date.parse("2026-11-10T10:00:00Z");
@@ -31,6 +31,13 @@ test("470:C2 boardRoutinesBlocked counts off, quota and places, never paused, wa
   assert.equal(boardRoutinesBlocked((["paused", "waiting", "running", "nonempty", ""] as const).map(held)), 0);
   assert.equal(boardRoutinesBlocked([held("off"), held("paused"), held("waiting"), held("quota")]), 2);
   assert.equal(boardRoutinesBlocked([]), 0);
+});
+
+test("a routine held by its group or by the instance's bound has its pill, warns and counts as held", () => {
+  const held = (h: BoardRoutine["held"]) => routine({ held: h, why: "20 / 20 cartes vivantes" });
+  assert.deepEqual(boardRoutineLine(held("live"), AT, FR_TONGUE), { kind: "held", pill: "Retenue : borne atteinte", tone: "warn", text: "20 / 20 cartes vivantes" });
+  assert.equal(boardRoutineHeld("group", FR_TONGUE), "Retenue : groupe absent");
+  assert.equal(boardRoutinesBlocked([held("live"), held("group")]), 2);
 });
 
 test("470:C3 a routine's line says its next pass, its card still at work, what an empty board waits for, or its pill and why", () => {

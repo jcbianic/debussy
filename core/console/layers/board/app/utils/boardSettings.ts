@@ -109,7 +109,7 @@ export const BOARD_FAMILIES = [
   { id: "watch", tables: ["[watch]"], list: false, icon: "i-lucide-eye", label: tk("board.settings.family.watch"), none: tk("board.settings.none.watch") },
   { id: "split", tables: ["[split]"], list: false, icon: "i-lucide-split", label: tk("board.settings.family.split"), none: tk("board.settings.none.split") },
   { id: "targets", tables: ["[targets]"], list: false, icon: "i-lucide-target", label: tk("board.settings.family.targets"), none: tk("board.settings.none.targets") },
-  { id: "routines", tables: ["[[routines]]", "[routines.when]"], list: true, icon: "i-lucide-repeat", label: tk("board.settings.family.routines"), none: tk("board.settings.none.routines") },
+  { id: "routines", tables: ["[[routines]]", "[routines.when]", "[routines.arms]"], list: true, icon: "i-lucide-repeat", label: tk("board.settings.family.routines"), none: tk("board.settings.none.routines") },
   { id: "presets", tables: ["[[presets]]", "[presets.states]", "[presets.paused]"], list: true, icon: "i-lucide-gauge", label: tk("board.settings.family.presets"), none: tk("board.settings.none.presets") },
   { id: "test", tables: ["[[test]]"], list: true, icon: "i-lucide-flask-conical", label: tk("board.settings.family.test"), none: tk("board.settings.none.test") },
   { id: "posts", tables: [], list: false, icon: "i-lucide-users", label: tk("board.settings.family.posts"), none: tk("board.settings.none.posts") },

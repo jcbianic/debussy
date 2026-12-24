@@ -22,6 +22,8 @@ export function boardUntilText(at: string, now: number, { t }: Tongue): string {
 
 export const BOARD_ROUTINE_HELD: Record<string, MessageKey> = {
   off: tk("board.routines.held.off"),
+  group: tk("board.routines.held.group"),
+  live: tk("board.routines.held.live"),
   paused: tk("board.routines.held.paused"),
   running: tk("board.routines.held.running"),
   waiting: tk("board.routines.held.waiting"),
@@ -33,7 +35,7 @@ export const boardRoutineHeld = (held: string, { label }: Tongue): string => (BO
 
 export const boardRoutineTone = (held: string): "warn" | undefined => (["waiting", "running", "nonempty"].includes(held) ? undefined : "warn");
 
-export const BOARD_ROUTINE_BLOCKING = ["off", "quota", "places"];
+export const BOARD_ROUTINE_BLOCKING = ["off", "group", "live", "quota", "places"];
 
 export const boardRoutinesBlocked = (routines: readonly BoardRoutine[]): number => routines.filter((r) => BOARD_ROUTINE_BLOCKING.includes(r.held)).length;
 

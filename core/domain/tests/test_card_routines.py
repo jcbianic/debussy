@@ -549,7 +549,7 @@ def test_every_condition_is_said_at_a_read_even_when_another_holds_the_routine(r
 
 
 def test_the_pass_does_not_ask_the_quota_of_a_routine_the_bound_holds(relance, monkeypatch):
-    asked = []
-    monkeypatch.setattr(relance.boards, "_quota", lambda level: asked.append(level) or True)
+    asked: list[str] = []
+    monkeypatch.setattr(relance.boards, "_quota", asked.append)
     fill(relance, 20)
     assert opened(relance) == [] and asked == []
