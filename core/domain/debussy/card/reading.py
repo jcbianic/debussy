@@ -1340,7 +1340,7 @@ class Reading:
             return {}
         with self._lock:
             found = self._sessions.find(owners=owners, archived=None)
-        reached = self._agents.reach(owners, MAX_DELEGATION_DEPTH)
+        reached = self._agents.reach(owners, MAX_DELEGATION_DEPTH, labelled=False)  # who is below whom: `owned_by` says the labels
         parents = {p: None for o in owners for p in (o, *dict.fromkeys(r.key for r in reached[o].assignments))}
         owned = self._agents.owned_by(builtins.list(parents))
         out = {}

@@ -713,7 +713,7 @@ class Sessions:
             raise invalid("PAGE", f"page invalide : limit compte des sessions, pas {limit}")
         with self._lock:
             narrowed = self._owner(owner) if owner else None
-            several = tuple(self._owner(o) for o in owners if o)
+            several = self._owners(owners)
             found = [
                 self._view(x)
                 for x in self._store.listed(
@@ -733,7 +733,7 @@ class Sessions:
         """What the sessions these owners hold (`<kind>:<ref>`) cost, with every session below them, split by model and by family:
         what a run says each model served, else its cost to the model its session asked for, estimated. The ledger alone: cheap."""
         with self._lock:
-            held = tuple(self._owner(o) for o in owners if o)
+            held = self._owners(owners)
             found = self._store.runs_below(held) if held else []
             served = self._store.served(r.id for r, _ in found)
         shares = [c for r, asked in found for c in d.run_costs(r, served.get(r.id, ()), asked)]
@@ -1349,6 +1349,12 @@ class Sessions:
         if owner is None:
             raise not_found("OWNER", f"pas de session {o.ref!r} pour owner")
         return Owner("session", owner.id)
+
+    def _owners(self, texts: Collection[str]) -> tuple[Owner, ...]:
+        """`_owner` of each of these keys, the sessions they name by their id found in one read."""
+        ids = {t: t.removeprefix("session:") for t in texts if t.startswith("session:")}
+        known = self._store.names(ids.values()) if ids else {}
+        return tuple(Owner("session", ids[t]) if ids.get(t) in known else self._owner(t) for t in texts if t)
 
     def _free_name(self) -> str:
         """A name for a session started without one: `session-` and the first characters of a fresh id, longer while it is taken."""
