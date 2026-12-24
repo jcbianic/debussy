@@ -30,7 +30,8 @@ import anyio
 import anyio.to_thread
 from anyio.lowlevel import RunVar
 from fastapi.routing import APIRoute
-from starlette.routing import compile_path
+from starlette.routing import Match, compile_path
+from starlette.types import Scope
 
 LEASE = 0.1  # s: a read that held the lane this long moves beside it; no read of a page's 27 takes it, a digest of 250 ms does
 # The default limiter's threads: the reads OUTSIDE, the writes, the extensions' routes and FastAPI's own hops. Each thread keeps its
@@ -135,7 +136,13 @@ class Route(APIRoute):
             endpoint = _hop(endpoint, path if verbs == {"GET"} and path not in OUTSIDE else "")
         self.path, self.endpoint, self.methods = path, endpoint, verbs  # and the next line's: all that a request is matched on
         self.path_regex, self.path_format, self.param_convertors = compile_path(path)
+        self._opening = path.partition("{")[0]
         self._undrawn: dict[str, Any] | None = kwargs
+
+    def matches(self, scope: Scope) -> tuple[Match, Scope]:
+        """A request asks each route of the gateway in turn: one whose path opens otherwise says no before it tries its pattern. (So a
+        router of these is included under no prefix.)"""
+        return super().matches(scope) if scope["path"].startswith(self._opening) else (Match.NONE, {})
 
     def __getattr__(self, name: str) -> Any:
         """Asked for what `__init__` left out: the route is drawn, once, whichever threads read it."""

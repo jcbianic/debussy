@@ -914,7 +914,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_hub_http.py": 151,
     "gateway/tests/test_instance_draft_gateway.py": 82,
     "gateway/tests/test_journal_gateway.py": 70,
-    "gateway/tests/test_lanes_gateway.py": 230,  # the readers' lane (ADR 0095 D4, amended): its turns, its lease, what goes beside, its guard; a route drawn once, when it is first read, whichever threads read it; one FastAPI refuses to draw says why to each; the ledger's reads answer while the history of the skills is read
+    "gateway/tests/test_lanes_gateway.py": 252,  # the readers' lane (ADR 0095 D4, amended): its turns, its lease, what goes beside, its guard; a route drawn once, when it is first read, whichever threads read it; one FastAPI refuses to draw says why to each; the ledger's reads answer while the history of the skills is read; a request tries the patterns of the routes that open as its path alone, once each
     "gateway/tests/test_logins_gateway.py": 148,
     "gateway/tests/test_palette_gateway.py": 53,
     "gateway/tests/test_plan_gateway.py": 129,

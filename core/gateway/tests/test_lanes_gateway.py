@@ -19,6 +19,8 @@ from fastapi.dependencies.utils import get_dependant
 from fastapi.exceptions import FastAPIError
 from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
+from starlette.routing import Match
+from starlette.types import Scope
 
 from debussy.session import Start, Tell
 from debussy_gateway import lanes
@@ -176,6 +178,26 @@ def test_every_route_of_the_gateway_runs_in_one_hop_and_every_read_outside_is_on
         r.path for r in routes if r.endpoint and "GET" in (r.methods or ()) and not inspect.iscoroutinefunction(inspect.unwrap(r.endpoint))
     }
     assert lanes.OUTSIDE.keys() <= gets
+
+
+def test_a_request_tries_once_each_the_patterns_of_the_routes_that_open_as_its_path(world, monkeypatch):
+    """The gateway has some 275 routes, and a request asks each until its own: their patterns cost more than most of its reads."""
+    tried, matches = list[APIRoute](), APIRoute.matches
+
+    def trying(route: APIRoute, scope: Scope) -> tuple[Match, Scope]:
+        tried.append(route)
+        return matches(route, scope)
+
+    monkeypatch.setattr(APIRoute, "matches", trying)
+    gateway = TestClient(create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0, found=dict))
+    for path, status in {"/plan/recruits": 200, "/account": 200, "/boards/nope/workflow": 404, "/queue/jobs": 200}.items():
+        tried.clear()
+        assert gateway.get(path).status_code == status
+        assert {r.path.split("/")[1] for r in tried} == {"health", path.split("/")[1]}  # /health: the app's own, of FastAPI's class
+        assert len(tried) == len(set(map(id, tried)))
+    # what turns a path away leaves the rest to FastAPI: a method no route of the path has, a path nobody serves, a slash too many
+    assert [gateway.delete("/limits").status_code, gateway.get("/plans").status_code] == [405, 404]
+    assert gateway.get("/boards/", follow_redirects=False).headers["location"].endswith("/boards")
 
 
 def test_the_default_limiter_is_bounded_while_the_gateway_serves(world):
