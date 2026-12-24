@@ -35,7 +35,7 @@ from debussy.kernel.caller import key
 AGE = 25.0  # s: under the 30 s after which a page at rest reads again (ADR 0087, D3), or that read would be given the answer it comes to replace
 LOOK = 10.0  # s: between two `refresh`: what would be past its age at the next one is read again
 READY = 16  # what it keeps ready, the last asked by a page's render: the Home's and two boards', 0.2 s of reading every 20 s
-MOST = 64  # answers at once, some 10 MB of the largest ones: a page asks a dozen; past it, the one read first goes
+MOST = 64  # answers at once, some 10 MB of the largest ones, 25 of a journal's pages: a page asks a dozen; past it, the one read first goes
 KEPT = frozenset(
     {
         "/account/providers",
@@ -64,6 +64,9 @@ KEPT = frozenset(
         "/host/history",
         "/instance/conversations",
         "/instance/draft",
+        "/instance/setup",
+        "/journal",
+        "/journal/digest",
         "/limits",
         "/plan",
         "/plan/recruits",

@@ -75,8 +75,15 @@ MARKED = {
     "/boards": "the boards' folder (`unloaded`, its entries stamped), its teams' agents and their names: `agents/` (its entries), `cast.toml` and the personas (`Personas.stamp`), stamped; `library.toml`, `debussy.toml` (root files, stamped)",
     "/instance/upkeep": "the root's files (`debussy.toml`, `library.toml`, `cast.toml`, `mcp.toml`), `agents/`, the personas, the restart's and the update's files, the pause, the draft's worktree (its refs and its base's), all stamped; not stamped, read again within 30 s (2 s before): what the gateway's loops keep in memory (the last update check, the repository's watch), the library's copies under <runtime> the personas and avatars are compared to (moved by their update), the draft's files written and not yet committed (a gesture under way)",
     "/agents/{}": "the agent's file, the boards' that give it a post, its name and its persona (`agents/`, its entries), stamped; not stamped, read again each time its page is entered (nothing polls it): the skills the instance keeps, and whether each harness can launch",
+    "/instance/setup": "the boards' folder, `agents/`, the cast and the personas, `library.toml` and `debussy.toml`, all stamped: which of them the instance has",
     "/instance/draft": "the draft's two files under <runtime> and its gestures, a git log of its worktree only once the mark moved (its HEAD, its branch's ref and the remote's default branch, `pending`'s base, stamped by the module Git)",
 }
+
+# The shell's own reads, of no layer's api. A journal's first page and its digest are read once a page, but a page reloaded asks them again.
+SHELL = {"/limits", "/journal", "/journal/digest"}
+
+# What a route is asked with, or it answers nothing, or refuses.
+QUERY = {"/cards/of-boards": "?board={board}", "/journal": "?scope=board:{board}", "/journal/digest": "?scope=board:{board}"}
 
 # Those of them whose read touches something only when the instance keeps a draft, or a delegation of a card works: the world of the test below has none.
 ARMED = {"/instance/draft", "/cards/{}/delegations"}
@@ -218,7 +225,7 @@ def console_reads() -> tuple[tuple[str, str, frozenset[str]], ...]:
 def polled_routes() -> set[str]:
     """Every route the console reads again and again, or ahead of a reader who has only pointed at a link."""
     ahead = {read for once in console_written().values() if not once.outside for read in once.asks}
-    return set().union(routes_of(ahead), *(routes for *_, routes in console_reads())) | {"/limits"}  # the shell's own, of no layer's api
+    return set().union(routes_of(ahead), *(routes for *_, routes in console_reads())) | SHELL
 
 
 def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, demo_folder, tmp_path):
@@ -264,7 +271,7 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
     assert len(polled) >= 15 and {*TOUCHING, *MARKED} <= polled, sorted({*TOUCHING, *MARKED} - polled)
     touched = {}
     for route in sorted(polled):
-        url = re.sub(r"/(\w+)/\{\}", lambda m: f"/{m.group(1)}/{ids[m.group(1)]}", route)
+        url = re.sub(r"/(\w+)/\{\}", lambda m: f"/{m.group(1)}/{ids[m.group(1)]}", route) + QUERY.get(route, "").format(**ids)
         assert demo.get(url).status_code == 200, url  # warm: what a route reads once (its modules, its views) is not counted
         with touching() as t:
             demo.get(url)
@@ -345,8 +352,10 @@ def test_what_a_kept_answer_looks_at_the_mark_looks_at_too(tmp_path, monkeypatch
         "cards": str(card.id),
         "sessions": d.sessions.list().sessions[0].id,
     }
-    urls = {path: re.sub(r"/(\w+)/\{\w+\}", lambda m: f"/{m.group(1)}/{ids[m.group(1)]}", path) for path in KEPT}
-    urls["/cards/of-boards"] += "?board=bd00zz"  # of none, it answers nothing
+    urls = {
+        path: re.sub(r"/(\w+)/\{\w+\}", lambda m: f"/{m.group(1)}/{ids[m.group(1)]}", path) + QUERY.get(path, "").format(**ids)
+        for path in KEPT
+    }
     unsaid: dict[str, list[str]] = {}
     with TestClient(create_app(d, sweep_every=0, update_every=0, watch_every=0)) as client:
         assert {path: client.get(url).status_code for path, url in urls.items()} == dict.fromkeys(KEPT, 200)  # warm
