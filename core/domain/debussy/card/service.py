@@ -130,7 +130,7 @@ from debussy.card.journal import Words
 from debussy.card.merges import Merges
 from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, GitHub, Job, Known, Lent, Reply
 from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
-from debussy.card.reading import UNLINKED, _busy, _every_placed, _Reach
+from debussy.card.reading import _busy, _every_placed, _Reach
 from debussy.card.reads import BoardReads
 from debussy.card.servers import Servers
 from debussy.card.store import CardStore
@@ -204,6 +204,7 @@ from debussy.card.views import (
 from debussy.cycle import (
     DIRECTOR_ONLY,
     ArtifactTypeView,
+    Blocker,
     CardTypeView,
     Cycles,
     Facts,
@@ -2440,30 +2441,24 @@ class Cards:
     def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]], tuple[int, ...]]]:
         """The live cards of the board (not at an end) with a sub-card not archived or a card that blocks them, each with the gates open now
         that read those (`CycleRules.reunion`); a gate that reads no sub-card only when the blockers opened it (`_opened`), and the blockers
-        it has lost (`CycleRules.lost`). The links read
-        in one place (`Reading.families`), the journals of these cards in one read."""
+        it has lost (`CycleRules.lost`). What each says is `Reading.due`'s: a card that did not move is not read again."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends, ids=self._store.linked(board))
-            family = self._reading.families(live, cycles)
-            mothers = [c for c in live if c.id in family]
-            owners = [d.owner(c.id) for c in mothers]
-            weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed)) if owners else {}
-            held = self._artifacts.of_each(owners) if owners else {}
+        due = self._reading.due(cycles, live) if live else {}
         out = []
-        for c in mothers:
-            facts = self._reading.facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)
+        for c in live:
+            read = due[c.id]
             gates = [
                 (s + link, label, what)
-                for s, label, what, named in cycles.cards.reunion(facts)
-                if (link := self._opened(c, facts, named, cycles)) is not None
+                for s, label, what, named in read.gates
+                if (link := self._opened(c, read.linked.blockers, named, cycles)) is not None
             ]
-            lost = cycles.cards.lost(facts)
-            if gates or lost:
-                out.append((c, gates, lost))
+            if gates or read.lost:
+                out.append((c, gates, read.lost))
         return out
 
-    def _opened(self, c: CardEntry, facts: Facts, named: Sequence[str], cycles: Cycles) -> str | None:
+    def _opened(self, c: CardEntry, blockers: Sequence[Blocker], named: Sequence[str], cycles: Cycles) -> str | None:
         """Whether an open gate of `c` is to be told (None: not): always for one that reads its sub-cards (`named` empty), else only when
         the cards that block it arrived after its last own line (`arrived_since`). What it answers marks the gate told: the line of the last
         link posed on the card, at its birth or later (`""` without one), so a gate a later link closed again is told again."""
@@ -2472,7 +2467,7 @@ class Cards:
         owner = d.owner(c.id)
         with self._lock:
             own = self._journals.of_each([owner], ("state", "decision", "reply", "artifact", "block"))[owner]
-            theirs = self._journals.of_each([d.owner(b.number) for b in facts.blockers], ("state",))
+            theirs = self._journals.of_each([d.owner(b.number) for b in blockers], ("state",))
 
         def lifts(x: str) -> Callable[[str], bool]:
             return lambda state: x in cycles.cards.blockers([(0, state, False)])[0].reached
@@ -2487,19 +2482,10 @@ class Cards:
     ) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, int]]]]:
         """The cards among `cards` that owe a piece (`CycleRules.owed`), are not put aside nor told it already at its key (`owed_key`), and
         are at rest (`idle`, by the one reading of activity), each with what it owes: what a handler at rest is told once (card 461). What
-        is owed reads the journal and the deposits alone, so it is read first for every card; the activity, for the cards left (at rest:
-        none). A piece never deposited (line 0) is not told: nothing of the journal made it stale, and a card that never started would be
-        woken beyond its board's capacity."""
-        owners = {c.id: d.owner(c.id) for c in cards}
-        with self._lock:
-            weighed = self._journals.of_each([*owners.values()], (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed))
-            held = self._artifacts.of_each([*owners.values()])
-            family = self._reading.families(cards, cycles, weighed)
-        owes: dict[int, builtins.list[tuple[str, str, int]]] = {}
-        for c in cards:
-            facts = self._reading.facts(c, weighed[owners[c.id]], held[owners[c.id]], family.get(c.id, UNLINKED), cycles)
-            if owed := [o for o in cycles.cards.owed(facts) if o[2]]:
-                owes[c.id] = owed
+        is owed reads the journal and the deposits alone (`Reading.due`: of the cards that moved), so it is read first for every card; the
+        activity, for the cards left (at rest: none). A piece never deposited (line 0) is not told: nothing of the journal made it stale, and a
+        card that never started would be woken beyond its board's capacity."""
+        owes = {n: [*x.owed] for n, x in self._reading.due(cycles, cards).items() if x.owed}
         if not owes:
             return []
         with self._lock:

@@ -8,11 +8,13 @@
   card, names, board_names, words, learned, asked   a card seen as the console shows it, and the names and labels it shows
   walk, served, served_of   what each agent of a board serves, from one walk of the registry
   waits(cards, known, words, at)   the Director's waits on these cards, which the journal's digest counts
+  due(cycles, cards)               what the engine's pass may have to tell of each of these cards of one board: gates open, blockers lost, pieces owed
 
 It holds no `Cards` and no lambda that reads one: it is given the objects it reads (the store, the lock, the journals, the artifacts, the
 sessions, the assignments, the boards, the pass) and the callables `Cards` is given itself. The lock is `Cards`'s: a read here is made under it,
-or opens it, as it was in `service.py`; the bodies are the ones that were there. It keeps two things from a read to the next: what was judged
-of a card (`_Kept`) and the Director's waits on it (`_Waited`), until something they were read on moves."""
+or opens it, as it was in `service.py`; the bodies are the ones that were there. It keeps three things from a read to the next: what was judged
+of a card (`_Kept`), the Director's waits on it (`_Waited`) and what the engine's pass may have to tell of it (`Due`), until something they
+were read on moves."""
 
 from __future__ import annotations
 
@@ -118,6 +120,24 @@ class _Waited:
     cycles: Cycles | None
     card: CardEntry
     waits: tuple[Wait, ...]
+
+
+@dataclass(frozen=True)
+class Due:
+    """What the engine's pass may have to tell of a card (`Reading.due`), kept from a pass to the next with what it was read on, as a judgement is
+    (`_Kept.holds`): the place of its journal's last line, its board's cycles, its state, its type, its links.
+
+    gates, lost, owed     the gates open now that read the cards linked to it (`CycleRules.reunion`), the blockers it lost (`CycleRules.lost`),
+                          and the pieces it owes (`CycleRules.owed`), those never deposited aside"""
+
+    place: int
+    cycles: Cycles
+    state: str
+    type: str
+    linked: Linked
+    gates: tuple[tuple[str, str, str, tuple[str, ...]], ...]
+    lost: tuple[int, ...]
+    owed: tuple[tuple[str, str, int], ...]
 
 
 type Served = dict[
@@ -331,6 +351,7 @@ class Reading:
         self._ended_shown, self._history = ended_shown, history
         self._kept: dict[int, _Kept] = {}  # by card, the first judged first
         self._waited: dict[int, _Waited] = {}  # by card, the first read first
+        self._due: dict[int, Due] = {}  # by card, the first read first
         self._keeping = threading.Lock()
 
     def activity(
@@ -1251,6 +1272,34 @@ class Reading:
             if settled:
                 self._keep(self._waited, read)
         return [w.model_copy(update={"end": at}) if w.open else w for c in cards for w in found[c.id]]
+
+    def due(self, cycles: Cycles, cards: Sequence[CardEntry]) -> dict[int, Due]:
+        """What the engine's pass may have to tell of each of `cards`, of one board and not archived, by number: read on their journals and their
+        deposits alone, no conversation (`Facts.talking`). The pass asks it of every live card after every write of the instance: a card nothing
+        of which moved since is not read again."""
+        places, settled = self._places(cards)
+        with self._lock:
+            family = self.families(cards, cycles)
+        found: dict[int, Due] = {}
+        for c in cards:
+            kept, asked = self._due.get(c.id), (places[c.id], c.state, c.type, family.get(c.id, UNLINKED))
+            if kept is not None and kept.cycles is cycles and (kept.place, kept.state, kept.type, kept.linked) == asked:
+                found[c.id] = kept
+        if moved := [c for c in cards if c.id not in found]:
+            with self._lock:
+                owners = [d.owner(c.id) for c in moved]
+                weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed))
+                held = self._artifacts.of_each(owners)
+            read: dict[int, Due] = {}
+            for c, o in zip(moved, owners, strict=True):
+                linked = family.get(c.id, UNLINKED)
+                facts = self.facts(c, weighed[o], held[o], linked)
+                gates, owed = cycles.cards.reunion(facts), tuple(x for x in cycles.cards.owed(facts) if x[2])
+                read[c.id] = Due(places[c.id], cycles, c.state, c.type, linked, tuple(gates), cycles.cards.lost(facts), owed)
+            found |= read
+            if settled:
+                self._keep(self._due, read)
+        return found
 
     def card(
         self,

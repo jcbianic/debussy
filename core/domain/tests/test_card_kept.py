@@ -1,5 +1,6 @@
-"""What was judged of a card is kept from a read to the next (`Reading._judged`), and so are the Director's waits on it (`Reading.waits`): a board
-or a digest read again when one card moved reads that one, and what is kept never answers the past. After each write, what is read of the
+"""What was judged of a card is kept from a read to the next (`Reading._judged`), and so are the Director's waits on it (`Reading.waits`) and what the
+engine's pass may have to tell of it (`Reading.due`): a board, a digest or a pass that reads again when one card moved reads that one, and what is
+kept never answers the past. After each write, what is read of the
 cards is what a reading that keeps nothing says. Through the interface, on an in-memory ledger."""
 
 import pytest
@@ -113,21 +114,28 @@ FREE = Caller("session", "id-0099")  # a session no card owns: the card's own ru
 
 
 def said(w):
-    """All that is said of the cards from what is kept: the tiles of their boards, the list, the Board Steward's signals, the journal's digest."""
-    reads = w.cards.reads
+    """All that is said of the cards from what is kept: the tiles of their boards, the list, the Board Steward's signals, the journal's digest, and
+    what the pass may have to tell of them."""
+    reads, due = w.cards.reads, w.cards._reading.due
     on = {b: (reads.on_board(b).model_dump(), reads.signals(b, gaps=True).model_dump()) for b in ("kept", "other")}
-    return {**on, "list": w.cards.list(limit=50, activity=True).model_dump(), "digest": w.journal.digest("*", days=31).model_dump()}
+    told = {b: due(w.boards.cycles(b), w.cards._store.listed(board=b)) for b in ("kept", "other")}
+    return {
+        **on,
+        "list": w.cards.list(limit=50, activity=True).model_dump(),
+        "digest": w.journal.digest("*", days=31).model_dump(),
+        "due": told,
+    }
 
 
 def anew(w):
     """The same, said by a reading that keeps nothing."""
     reading = w.cards._reading
-    kept, waited = reading._kept, reading._waited
-    reading._kept, reading._waited = {}, {}
+    kept, waited, due = reading._kept, reading._waited, reading._due
+    reading._kept, reading._waited, reading._due = {}, {}, {}
     try:
         return said(w)
     finally:
-        reading._kept, reading._waited = kept, waited
+        reading._kept, reading._waited, reading._due = kept, waited, due
 
 
 def new(w, title, board="kept"):
@@ -286,25 +294,28 @@ def test_a_card_that_moved_while_it_was_read_is_judged_again_where_it_is(two, ch
     [row] = two.cards._store.listed(board="kept", archived=None)
     two.cards.set(c, change)
     two.cards._reading.activity("kept", two.boards.cycles("kept"), [row])  # its row read before the write, its journal after
+    two.cards._reading.due(two.boards.cycles("kept"), [row])
     assert said(two) == anew(two)
 
 
 def test_what_a_transaction_rolled_back_wrote_is_not_kept(two):
     """The place of a line rolled back is given to the next one written."""
-
-    def progress():
-        return next(iter(two.cards.list(activity=True).activity.values())).progress
-
     c = new(two, "Une")
+    put(two, c, "a.md")
+    rest(two)
+    before, sent_back = said(two), {"decision": "framing", "option": "revise"}
     with pytest.raises(ZeroDivisionError), two.ledger.transaction():
-        two.journal.write(Entry(owner=f"card:{c}", at=two.at, actor=DIRECTOR, kind="progress", text="Annulé"))
-        assert progress() == "Annulé"
+        two.journal.write(Entry(owner=f"card:{c}", at=two.at, actor=DIRECTOR, kind="decision", data=sent_back))
+        assert all(said(two)[what] != before[what] for what in ("kept", "digest", "due"))
         raise ZeroDivisionError
     two.cards.write(c, Progress(text="En route"))
-    assert progress() == "En route"
+    assert said(two) == anew(two)
 
 
-@pytest.mark.parametrize("reading", [lambda w: w.cards.reads.on_board("kept"), lambda w: w.journal.digest("*")], ids=["board", "digest"])
+READINGS = {"board": lambda w: w.cards.reads.on_board("kept"), "digest": lambda w: w.journal.digest("*"), "pass": lambda w: w.cards.sweep()}
+
+
+@pytest.mark.parametrize("reading", [*READINGS.values()], ids=[*READINGS])
 def test_what_is_read_again_reads_the_card_that_moved_alone(two, monkeypatch, reading):
     read: list[str] = []
     of_each = Journal.of_each
@@ -315,6 +326,7 @@ def test_what_is_read_again_reads_the_card_that_moved_alone(two, monkeypatch, re
 
     monkeypatch.setattr(Journal, "of_each", spy)
     cards = [new(two, title) for title in ("Une", "Deux", "Trois")]
+    rest(two)  # what a card owes is read of those at rest
 
     def again():
         read.clear()
