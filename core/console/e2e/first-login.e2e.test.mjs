@@ -2,6 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { launched } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 
 const EACH = { timeout: 180_000 };
@@ -17,7 +18,7 @@ const found = (key, over = {}) => fetch(`${hub.url}/api/director/found`, { metho
 
 before(async () => {
   hub = await throwaway({ founded: false, core: process.env.E2E_CORE || undefined });   // the first `debussy start` builds the console
-  browser = await chromium.launch();
+  browser = await launched(chromium);
   page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: "fr-FR" });
   first = hub.key();
 }, { timeout: 900_000 });

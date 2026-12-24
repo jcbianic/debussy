@@ -16,8 +16,8 @@ name: ci
 # each lane publishes them (`full-reports-<lane>`) every time. The report runs in the lane `python`, whose coverage it reads, when that lane is
 # green: its figures are in that lane's summary, where `tests.*` counts pytest alone.
 # `full` sets DEBUSSY_QUEUE_TIMEOUT to 38m: an e2e step (a heavy queue job) would otherwise be killed at the queue's 30 min default (exit 124,
-# no failure named) on a slow runner; 38 min, the 2 min of the steps before it and a setup of up to 22 min (under one as a rule, more when the
-# mirror the browsers' system packages come from is slow) stay under `timeout-minutes: 70`, so the queue cuts, never GitHub.
+# no failure named) on a slow runner; 38 min, the 2 min of the steps before it and a setup of up to 30 min (under one as a rule, more when the
+# mirror the browsers' system packages come from is slow) stay under `timeout-minutes: 75`, so the queue cuts, never GitHub.
 # The job id `fast` is the check name that .github/rulesets/ requires: do not rename it, give it a `name:` or a matrix (`lane` has one),
 # or the required check never shows up and every pull request is blocked.
 
@@ -82,7 +82,7 @@ jobs:
   full:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 75
     strategy:
       fail-fast: false # every lane says its faults on the same push
       matrix:
@@ -98,6 +98,7 @@ jobs:
       DEBUSSY_QUEUE_MEM: "0"
       DEBUSSY_QUEUE_HOLD_AT: never
       DEBUSSY_QUEUE_TIMEOUT: "38m"
+      E2E_PROCESSES: "3" # by default two on 16 GB, for the queue's memory cap, which is not set here
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -117,10 +118,20 @@ jobs:
       - name: Console dependencies # the lane `python` too: its report measures the console's complexity, with ESLint
         working-directory: core/console
         run: pnpm install --frozen-lockfile
-      - name: Chromium and WebKit
+      - name: The browsers' packages # kept once a lane has ended green: their mirror now and then gives 150 kB/s, and a lane waited 29 min for them
+        if: matrix.lane != 'python'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/debs/*.deb
+          key: debs-${{ matrix.lane }}-${{ hashFiles('core/console/pnpm-lock.yaml') }}
+          restore-keys: debs-${{ matrix.lane }}- # another lockfile: only the packages that moved are asked again
+      - name: Browsers # of Chromium the shell, which the e2e opens; WebKit, and the 180 packages it needs, for the lane that opens it
         if: matrix.lane != 'python'
         working-directory: core/console
-        run: pnpm exec playwright install --with-deps chromium webkit
+        run: |
+          mkdir -p ~/debs
+          echo "Dir::Cache::archives \"$HOME/debs\"; APT::Keep-Downloaded-Packages \"true\";" | sudo tee /etc/apt/apt.conf.d/99debs
+          pnpm exec playwright install --with-deps --only-shell chromium ${{ matrix.lane == 'console' && 'webkit' || '' }}
       - name: Lane
         working-directory: core
         run: uv run debussy test --lane ${{ matrix.lane }}

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { launched } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 
 const EACH = { timeout: 120_000 };
@@ -19,7 +20,7 @@ before(async () => {
   assert.equal(adopted.status, 0, adopted.stderr);
   mkdirSync(join(hub.instance, "boards"), { recursive: true });
   writeFileSync(join(hub.instance, "boards", `${BOARD}.toml`), `[board]\nname = "Boutique"\n${STATES.map((label, i) => `[[states]]\nid = "s${i}"\nlabel = "${label}"\n${i > 5 ? 'end = "success"\n' : ""}`).join("")}[[types]]\nid = "carte"\nlabel = "Carte"\n`);
-  browser = await chromium.launch();
+  browser = await launched(chromium);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
   await hub.signIn(context);
   page = await context.newPage();
@@ -31,7 +32,7 @@ test("UX 90: at 1440 px the boards' table shows every column, the actions includ
   await page.goto(`${hub.url}/instance/boards`);
   await hydrated();
   const row = page.locator("[data-test=board-row]", { hasText: "Boutique" });
-  await row.waitFor({ timeout: 60_000 });
+  await row.waitFor();
   assert.match(await row.innerText(), /8 états, de Cadrage à Fermée/);
   const { scroll, client } = await page.locator(".table-wrap:has([data-test=board-row])").evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
   assert.ok(scroll <= client, `the table is ${scroll} px wide in ${client}`);
@@ -57,6 +58,6 @@ test("UX 89: the way to the Instance Steward leaves its section's title in sight
   await page.waitForFunction(() => {   // once the scroll has settled: what is drawn at the title's middle is the title, not the header over it
     const box = document.querySelector("#instance-sessions h2").getBoundingClientRect();
     return box.top >= 0 && document.elementFromPoint(box.left + 4, box.top + box.height / 2)?.closest("#instance-sessions h2");
-  }, null, { timeout: 5000 });
+  });
   await page.locator("[data-test=instance-sessions-none]", { hasText: "Aucun sujet ouvert" }).waitFor();
 });

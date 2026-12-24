@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
+import { launched } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { solid } from "./png.mjs";
 
@@ -76,7 +77,7 @@ before(async () => {
   const manifest = join(instance.instance, "..", "manifeste.toml");
   writeFileSync(manifest, `commit = "c0ffee1"\n${["before", "after"].map((side, i) => `[[shots]]\nfile = "${i ? "apres" : "avant"}.png"\nkey = "fiche"\ndescription = "La fiche"\nexpect = ""\nconfig = "device=mobile"\nside = "${side}"\nref = "${i ? "card" : "next"}"\n`).join("")}`);
   d("card", "artifact", "--id", review, "--type", "screens", "--file", manifest, ...shots.flatMap((f) => ["--file", f]));
-  browser = await chromium.launch();
+  browser = await launched(chromium);
   context = await browser.newContext();
   await instance.signIn(context);
 });
@@ -155,7 +156,7 @@ test("on a phone a column takes the screen, its tabs lead to the next, and a mot
 test("on a phone the floating « + » never covers the review bar of Before / After, nor the bar of the verdict", EACH, async () => {
   const page = await open(`/cards/${review}?vue=demo`, 390, 844, "[data-test=card-progress]");
   for (const at of ["top", "bottom"]) {
-    await page.evaluate((end) => scrollTo(0, end === "top" ? 0 : document.scrollingElement.scrollHeight), at);
+    await page.evaluate((end) => new Promise((done) => { scrollTo(0, end === "top" ? 0 : document.scrollingElement.scrollHeight); requestAnimationFrame(() => requestAnimationFrame(done)); }), at);   // the button is lifted at the scroll's own frame, however late it comes
     await sleep(300);
     await shot(page, `390-demo-${at}`);
     const covered = await page.evaluate(() => {

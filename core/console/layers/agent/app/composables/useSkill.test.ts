@@ -48,6 +48,21 @@ test("its acts go to their routes and read it again; dropping it reads nothing a
   await unmount();
 });
 
+test("an act is under way until the skill is read again: no drop takes away what is being read", async () => {
+  plays();
+  gateway.on("PATCH /api/agents/lead", () => ({ agent: { id: "lead" }, skills: [] }));
+  const { result, unmount } = await mountComposable(() => useSkill(ref("tdd")));
+  await settle();
+  let answer = () => {};
+  gateway.on("GET /api/skills/tdd", () => new Promise((ok) => { answer = () => ok(detail); }));
+  const done = result.uninstall("lead");
+  await settle();
+  assert.equal(result.busy.value, true);
+  answer();
+  assert.deepEqual([await done, result.busy.value], [true, false]);
+  await unmount();
+});
+
 test("a refusal is kept with its why", async () => {
   plays();
   gateway.on("POST /api/skills/drop", () => { throw gateway.failure(409, "tdd est installé sur lead"); });

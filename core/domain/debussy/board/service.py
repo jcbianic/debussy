@@ -1660,9 +1660,9 @@ class Boards:
         caller = engine("sweep")
         registered: builtins.list[str] = []
         adopted: builtins.list[str] = []
-        found = [(id, self._readable(id)) for id in self._files.ids() if BOARD_ID.fullmatch(id)]
-        with self._lock:
+        with self._lock:  # before the files: a board deleted since, whose file goes before its rows, is known here
             known = {b.id: b.definition for b in self._store.listed()}
+        found = [(id, self._readable(id)) for id in self._files.ids() if BOARD_ID.fullmatch(id)]
         unknown = {id for id, _ in found if id not in known}
         removed = (
             self._draft.removed() if unknown else set()
@@ -1675,7 +1675,7 @@ class Boards:
         with self._lock, self._store.transaction():  # decided again inside, on what the ledger holds now
             for id, text in found:
                 b = self._store.board(id)
-                if text is None or (b is not None and text == b.definition) or (b is None and self._not_emitted(id)):
+                if text is None or (b is not None and text == b.definition) or (b is None and (id in known or self._not_emitted(id))):
                     continue
                 if id in gone:  # not born again from the root's file while its deletion waits in the draft
                     continue
@@ -1724,6 +1724,9 @@ class Boards:
                     missing.discard(to)
                     texts[id] = ""
         for to in missing:
+            with self._lock:
+                if to[1] and self._store.board(to[1]) is None:  # deleted since the boards were read, its requests' board with it
+                    continue
             if to in registered:  # its file went, its board stays (its cards with it): made again at its own id
                 id = registered[to]
             else:

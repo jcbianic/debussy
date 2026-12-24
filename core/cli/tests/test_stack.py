@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import shutil
@@ -6,7 +7,9 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from dataclasses import replace
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -718,6 +721,31 @@ def test_a_real_process_that_dies_is_reported(tmp_path):
 def test_http_ok_is_false_on_a_closed_port_and_true_on_an_http_error(tmp_path):
     assert not stack.http_ok(f"http://127.0.0.1:{_free_port()}/")
     assert not stack.http_ok("not a url")
+
+
+class Late(BaseHTTPRequestHandler):
+    def do_GET(self):
+        time.sleep(1.2)
+        self.send_error(503)
+
+
+@pytest.mark.slow
+def test_a_gateway_under_load_which_answers_late_is_up():
+    with HTTPServer(("127.0.0.1", 0), Late) as late:
+        threading.Thread(target=late.serve_forever, daemon=True).start()
+        assert stack.http_ok(f"http://127.0.0.1:{late.server_port}/health")
+        late.shutdown()
+
+
+@pytest.mark.slow
+def test_an_address_that_takes_no_connection_is_given_up_long_before_a_late_answer():
+    with socket.create_server(("127.0.0.1", 0), backlog=0) as deaf, contextlib.ExitStack() as held:
+        with pytest.raises(TimeoutError):
+            while True:  # until its queue is full: what comes then is dropped, as by the router of another network
+                held.enter_context(socket.create_connection(deaf.getsockname(), timeout=0.2))
+        asked = time.monotonic()
+        assert not stack.http_ok(f"http://127.0.0.1:{deaf.getsockname()[1]}/health")
+        assert time.monotonic() - asked < 5
 
 
 def installed(tmp_path):

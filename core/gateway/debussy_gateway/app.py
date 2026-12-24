@@ -22,7 +22,8 @@ A GET of the ledger takes its turn in the readers' lane, the others read beside 
 The director is the caller of every route, and whoever presents a Director's badge alone reaches one: to anyone else, every
 route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one place,
 `STATUS`: not found 404, invalid 422, refused 409, as `{"detail": why, "code": CODE}` (a `pydantic.ValidationError` a brick lets out
-is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every` seconds) settles runs and delivers what waits,
+is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every` seconds: `DEBUSSY_GATEWAY_PASS`, 2 by default,
+0.5 in the e2e, most of whose waits are for one) settles runs and delivers what waits,
 so the console needs no other tick; a third reads where the ledger stands every `watch_every` seconds, which `/changes` tells
 the console. Another checks Debussy's published versions at start and then every `update_every` seconds
 (6 h), so the console knows at once when the instance lags (`GET /instance/update`); another reads the instance's folder against the branch it follows, fetching after `repository_delay` seconds (60) and then
@@ -317,10 +318,11 @@ def serve(app: FastAPI, **config: Any) -> None:
 def main() -> None:  # `python -m debussy_gateway.app`
     directors = Settings.from_env().directors
     port = int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151"))
+    made = create_app(directors=directors, sweep_every=float(os.environ.get("DEBUSSY_GATEWAY_PASS", "2")))
     # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway. No
     # access log: a line a request (a console's polling, about two a second per tab) in gateway.log, which nothing reads and nothing
     # bounds; the relevé counts the routes (`debussy timing top`)
-    serve(create_app(directors=directors), host="127.0.0.1", port=port, timeout_graceful_shutdown=1, access_log=False)
+    serve(made, host="127.0.0.1", port=port, timeout_graceful_shutdown=1, access_log=False)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """`Sessions` through its interface, on a FakeAgent and an in-memory ledger: its verbs and the pass."""
 
+import itertools
 from dataclasses import replace
 
 import pytest
@@ -342,6 +343,14 @@ def test_archive_takes_it_out_of_the_lists_and_frees_its_name(world):
     assert [x.name for x in world.sessions.list(archived=True).sessions] == ["alpha"]
     new = tell(world, "alpha", "neuf", START)
     assert new.outcome == "started" and new.session != t.session
+
+
+def test_of_the_archived_sessions_of_one_name_the_last_started_answers_to_it_within_a_second_too(tmp_path):
+    ids, second = itertools.count(9999, -1), lambda: "2026-11-08T10:00:00Z"  # the ids sort the other way
+    sessions = Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path, clock=second, new_id=lambda: f"id-{next(ids):04d}")
+    for text in ("un", "deux"):
+        sessions.archive(sessions.tell(Tell(name="alpha", text=text, start=START), DIRECTOR).session)
+    assert [m.text for m in sessions.get("alpha").messages] == ["deux"]
 
 
 def test_retire_stops_what_runs_and_archives_every_session_of_these_owners_and_no_other(world):

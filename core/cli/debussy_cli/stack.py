@@ -38,6 +38,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import ssl
 import subprocess
 import sys
@@ -572,8 +573,12 @@ def certificate(runtime: Path, *, run: Callable[..., subprocess.CompletedProcess
 
 
 def http_ok(url: str) -> bool:
+    """Something answers at `url`. A second for the connection, which the kernel takes or refuses at once, or drops (an address this machine
+    no longer has); ten for the answer, since a service under load is up (`start` and `stop` reap one they take for lost)."""
     try:
-        with urllib.request.urlopen(url, timeout=1, context=_UNVERIFIED if url.startswith("https:") else None):
+        at = urllib.parse.urlsplit(url)
+        socket.create_connection((at.hostname, at.port or 80), timeout=1).close()
+        with urllib.request.urlopen(url, timeout=10, context=_UNVERIFIED if url.startswith("https:") else None):
             return True
     except urllib.error.HTTPError:
         return True

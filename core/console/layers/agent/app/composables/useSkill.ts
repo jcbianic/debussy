@@ -8,11 +8,7 @@ export function useSkill(name: Ref<string>) {
   const detail = useRead<SkillDetail>(() => `skill-${name.value}`, () => api.skill(name.value), { server: false, lazy: true, watch: [name] });
   const agents = useRead<AgentListing>("skill-agents", () => api.agents(), { server: false, lazy: true });
 
-  async function act(fn: () => Promise<unknown>): Promise<boolean> {
-    if (!(await run(fn))) return false;
-    await detail.refresh();
-    return true;
-  }
+  const act = (fn: () => Promise<unknown>) => run(async () => { await fn(); await detail.refresh(); });   // under way until it is read again: a drop between the two would take away what is read
 
   const { t } = useI18n();
   const tongue = useTongue();

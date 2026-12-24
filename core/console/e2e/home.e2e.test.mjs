@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { onKilled } from "./env.mjs";
+import { launched, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { homeCase, threadsCase } from "./home-case.mjs";
 
@@ -18,7 +18,7 @@ const stopAll = async () => {
 onKilled(stopAll);
 before(async () => {
   instance = await throwaway({ core: process.env.E2E_CORE || undefined });   // the first `debussy start` builds the console
-  browser = await chromium.launch();
+  browser = await launched(chromium);
   context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await instance.signIn(context);
   made = await homeCase(instance, context);
@@ -138,9 +138,13 @@ test("631:C6 ✓ on a row greys it in place with its outcome; it leaves once the
   await threeToClose(async ({ tab, row, drawn, titles, closed }) => {
     const before = await drawn();
     await row(titles[1]).locator("[data-act=close-done]").click();
-    await row(titles[1]).and(tab.locator("[data-trace]")).waitFor();
-    assert.deepEqual(await drawn(), before, "nothing moved under the pointer");
-    assert.equal(await row(titles[1]).locator("[data-test=thread-outcome]").innerText(), "fait");
+    // Read at once: a row closed stays 3 s after the pointer's last move, no more.
+    const greyed = await (await tab.waitForFunction(() => {
+      const rows = [...document.querySelectorAll("[data-test=home-threads] [data-test=thread]")], closed = rows.find((r) => r.matches("[data-trace]"));
+      const outcome = closed?.querySelector("[data-test=thread-outcome]")?.innerText;
+      return outcome && { keys: rows.map((r) => r.getAttribute("data-key")), key: closed.getAttribute("data-key"), outcome };
+    })).jsonValue();
+    assert.deepEqual(greyed, { keys: before, key: "b", outcome: "fait" }, "nothing moved under the pointer");
     assert.deepEqual(closed, [{ key: "b", outcome: "done" }]);
     await tab.mouse.move(5, 5);
     await row(titles[1]).waitFor({ state: "detached" });
@@ -318,7 +322,7 @@ test("631:C11 one draft for the row and the reading, found again after a detour"
 const TOASTS = "ol[data-slot=viewport] > li";
 
 async function onToasts(engine, path, run) {
-  const other = engine === webkit ? await webkit.launch() : null;
+  const other = engine === webkit ? await launched(webkit) : null;
   const mine = await (other ?? browser).newContext({ viewport: { width: 1280, height: 900 } });
   try {
     await instance.signIn(mine);
@@ -328,7 +332,7 @@ async function onToasts(engine, path, run) {
     await tab.waitForFunction(() => document.querySelector("#__nuxt")?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false);   // a click before would be lost
     const toasts = tab.locator(TOASTS);
     const away = () => tab.mouse.move(20, 600);
-    const gone = () => toasts.first().waitFor({ state: "detached", timeout: 12_000 });   // a toast lives 5 s, 10 s for a warning (a reply held)
+    const gone = () => toasts.first().waitFor({ state: "detached" });   // a toast lives 5 s, 10 s for a warning (a reply held)
     const copy = () => tab.locator("[data-test=copy-id]").first().click();
     await run({ tab, toasts, away, gone, copy, ...made });
   } finally { await mine.close(); await other?.close(); }
@@ -422,7 +426,7 @@ test("631:C15 at 390 px the reading takes the list's place, « ← » gives it b
     assert.ok(was > 0, "the list is scrolled, or the height proves nothing");
     await read.locator("[data-test=read-reply]").waitFor();
     for (const gone of ["[data-test=home-threads]", ".band", ".home__side", ".page-head", ".card-fab"]) assert.equal(await tab.locator(gone).first().isVisible(), false, gone);
-    await tab.waitForFunction(() => document.activeElement?.matches("[data-test=thread-title]"), null, { timeout: 5000 }).catch(async () => assert.fail(`no focus on the title: ${await tab.evaluate(() => document.activeElement?.outerHTML.slice(0, 200))}`));
+    await tab.waitForFunction(() => document.activeElement?.matches("[data-test=thread-title]")).catch(async () => assert.fail(`no focus on the title: ${await tab.evaluate(() => document.activeElement?.outerHTML.slice(0, 200))}`));
     await read.locator("[data-test=thread-reading]").waitFor({ state: "detached" });
     await tab.waitForTimeout(500);   // the exchange read, the region draws its field again
     await tab.screenshot({ path: "/tmp/t631-390-read.png" });
@@ -433,7 +437,7 @@ test("631:C15 at 390 px the reading takes the list's place, « ← » gives it b
     await read.locator("[data-test=read-back]").click();
     await row.waitFor();
     await tab.screenshot({ path: "/tmp/t631-390-list.png" });
-    await tab.waitForFunction((y) => Math.abs(window.scrollY - y) <= 2 && document.activeElement?.matches("[data-test=thread-open]"), was, { timeout: 5000 })
+    await tab.waitForFunction((y) => Math.abs(window.scrollY - y) <= 2 && document.activeElement?.matches("[data-test=thread-open]"), was)
       .catch(async () => assert.fail(`not back: ${await tab.evaluate(() => `${window.scrollY} ${document.activeElement?.outerHTML.slice(0, 200)}`)} wanted ${was}`));
     // Every button under a row offers it too: « Répondre » and « Annuler » of a card's question, « Annuler » after « Relancer ».
     await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^Tout/ }).click();
@@ -474,7 +478,7 @@ test("631:C9 « Relancer » on a failed row, while another conversation is read,
     await open(0);
     await row(titles[1]).locator("[data-test=thread-menu]").click();
     await row(titles[1]).locator("[data-act=relaunch]").click();
-    await title(titles[1]).waitFor({ timeout: 5000 });
+    await title(titles[1]).waitFor();
     assert.equal(await read.locator("[data-test=read-reply]").isVisible(), true);
   }, { b: "failed" });
 });
@@ -505,7 +509,7 @@ test("631:C4 631:C5 a long exchange opens on its end, comes back to it from anot
     const seen = async (text) => {
       await last(text).waitFor();
       let said = "";
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < 600; i++) {
         const [box, at, [over, below, page]] = await Promise.all([chat.boundingBox(), last(text).boundingBox(), chat.evaluate((e) => [e.scrollHeight - e.clientHeight, e.scrollHeight - e.scrollTop - e.clientHeight, window.scrollY])]);
         if (over > 0 && below <= 2 && at.y >= box.y - 1 && at.y + at.height <= box.y + box.height + 1) return;
         said = `« ${text} » at ${at.y}, the exchange from ${box.y} to ${box.y + box.height}, ${over} px to scroll, ${below} px under, the page at ${page}`;

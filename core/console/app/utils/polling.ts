@@ -171,9 +171,9 @@ export function streaming(feed: LedgerFeed, make: () => Stream, allowed: () => b
 /** A clock for a read of the ledger: when `feed` says the ledger moved, it ticks at once if a period has gone since the last tick, else at
  *  the period's next tick (a busy ledger, moving every second, is read no more often than polling read it); on its period while the stream
  *  is closed; while it is open and nothing moves, once `LEDGER_QUIET_MS` (or the period, if longer) have gone since the last tick. A move
- *  heard while the last read goes or rests is kept for the tick that follows. A move that comes with an act of this tab waits for no period:
- *  who acted sees what it did everywhere at once, the slow counts of the shell included. */
-export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () => Date.now()): Clock {
+ *  heard while the last read goes or rests, or while every read is `held` back (`pausePolling`), is kept for the tick that follows. A move that
+ *  comes with an act of this tab waits for no period: who acted sees what it did everywhere at once, the slow counts of the shell included. */
+export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () => Date.now(), held: () => boolean = () => false): Clock {
   return {
     start(tick, ms) {
       const pace = breath(now, ms);
@@ -183,11 +183,11 @@ export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () 
       const leave = feed.hear((move) => {
         moved ||= move;
         const mine = feed.acts !== acts;
-        if (!moved || pace.rests() || (!mine && pace.since() < ms)) return;
+        if (!moved || held() || pace.rests() || (!mine && pace.since() < ms)) return;
         acts = feed.acts;
         read();
       });
-      const inner = clock.start(() => { if (!pace.rests() && (!feed.live || moved || pace.since() >= Math.max(ms, LEDGER_QUIET_MS))) read(); }, ms);
+      const inner = clock.start(() => { if (!held() && !pace.rests() && (!feed.live || moved || pace.since() >= Math.max(ms, LEDGER_QUIET_MS))) read(); }, ms);
       return { inner, leave };
     },
     stop(handle) {

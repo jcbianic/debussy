@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { demoClip, demoRecording, onKilled } from "./env.mjs";
+import { demoClip, demoRecording, launched, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { filmed } from "./webm.mjs";
 
@@ -25,6 +25,9 @@ label = "En revue"
 `;
 const SHOT = (file, side) => `[[shots]]\nfile = "${file}"\nkey = "parcours"\ndescription = "Le parcours"\nexpect = "Les deux clips se lisent ensemble."\nside = "${side}"\nref = "${side === "before" ? "v5" : "card-507"}"\n`;
 
+// Of two lengths. Each ends by itself, long after a slow machine has seen both play.
+const CLIPS = [["x-before.webm", [200, 80, 60], "before", 6], ["x-after.webm", [60, 160, 90], "after", 5]];
+
 let instance, browser, folder, id;
 const stopAll = async () => { await browser?.close(); await instance?.stop(); if (folder) rmSync(folder, { recursive: true, force: true }); };
 onKilled(stopAll);
@@ -33,25 +36,24 @@ async function until(what, ask) {
   for (let i = 0; i < 150; i++) { const r = ask(); if (r.status === 0) return r; await new Promise((done) => setTimeout(done, 200)); }
   throw new Error(`${what} never answered: ${ask().stderr}`);
 }
-async function deposit(commit, tag, [a, b]) {
-  const files = [[`x-before-${tag}.webm`, [200, 80, 60], "before", a], [`x-after-${tag}.webm`, [60, 160, 90], "after", b]];
-  for (const [name, rgb, , seconds] of files) await filmed(browser, join(folder, name), { seconds, rgb });
-  writeFileSync(join(folder, `m-${tag}.toml`), `commit = "${commit}"\n${files.map(([name, , side]) => SHOT(name, side)).join("")}`);
-  const r = instance.debussy("card", "artifact", "--id", id, "--type", "screens", "--file", join(folder, `m-${tag}.toml`), ...files.flatMap(([name]) => ["--file", join(folder, name)]));
+function deposit(commit) {
+  writeFileSync(join(folder, "m.toml"), `commit = "${commit}"\n${CLIPS.map(([name, , side]) => SHOT(name, side)).join("")}`);
+  const r = instance.debussy("card", "artifact", "--id", id, "--type", "screens", "--file", join(folder, "m.toml"), ...CLIPS.flatMap(([name]) => ["--file", join(folder, name)]));
   assert.equal(r.status, 0, r.stderr);
 }
 
 before(async () => {
   instance = await throwaway({ core: process.env.E2E_CORE || undefined });   // the first `debussy start` builds the console
-  mkdirSync(join(instance.instance, "boards"));
+  mkdirSync(join(instance.instance, "boards"), { recursive: true });
   writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`), TOML);
   assert.equal(instance.adopt("board", BOARD).status, 0);
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
   const created = await until("the card", () => instance.debussy("card", "create", "--board", BOARD, "--title", "Un parcours à comparer", "--json"));
   id = String(JSON.parse(created.stdout).id);
-  browser = await chromium.launch();
+  browser = await launched(chromium);
   folder = mkdtempSync(join(tmpdir(), "debussy-clips-"));
-  await deposit("c0ffee1", "one", [3, 2]);
+  await Promise.all(CLIPS.map(([name, rgb, , seconds]) => filmed(browser, join(folder, name), { seconds, rgb })));   // side by side: a clip takes its own length
+  deposit("c0ffee1");
 }, { timeout: 900_000 });
 after(stopAll);
 
@@ -72,10 +74,10 @@ const seek = (page, seconds) => page.$eval("[data-test=card-clip-range]", (r, s)
 async function linked(page) {
   assert.equal(await page.locator("[data-test=card-clip-bar]").count(), 1);
   await page.locator("[data-test=card-clip-toggle]").click();
-  await page.waitForFunction(() => [...document.querySelectorAll("[data-test=card-shots] video")].every((v) => v.currentTime > 0.3));
-  const [a, b] = await times(page);
-  assert.ok(Math.abs(a - b) < 0.3, `the two sides drift: ${a} vs ${b}`);
-  assert.deepEqual(await paused(page), [false, false]);
+  await page.waitForFunction(() => {   // both play, and do not drift: read at once, as the shorter one ends by itself
+    const [a, b] = document.querySelectorAll("[data-test=card-shots] video");
+    return !a.paused && !b.paused && Math.min(a.currentTime, b.currentTime) > 0.3 && Math.abs(a.currentTime - b.currentTime) < 0.3;
+  });
   await page.locator("[data-test=card-clip-toggle]").click();
   assert.deepEqual(await paused(page), [true, true], "pause stops both");
   await seek(page, 1);
@@ -90,7 +92,7 @@ test("507:C2 side by side, one bar plays, seeks and pauses both clips", { timeou
 });
 
 test("507:C2 between two commits, the same bar acts on both", { timeout: 180_000 }, async () => {
-  await deposit("c0ffee2", "two", [3, 2]);
+  deposit("c0ffee2");
   const page = await open();
   const between = page.getByRole("button", { name: "Entre commits" });
   if (!(await between.count())) assert.fail(`no « Entre commits »; the bar offers ${JSON.stringify(await page.$$eval(".segmented button", (b) => b.map((x) => x.textContent)))} at ${page.url()}`);

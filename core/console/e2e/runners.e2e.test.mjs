@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, freePort, onKilled, up } from "./env.mjs";
+import { cleanEnv, e2ePorts, ended, freePort, launched, onKilled, up } from "./env.mjs";
+import { warm } from "./warm.mjs";
 
 const EACH = { timeout: 120_000 };
 const here = dirname(fileURLToPath(import.meta.url));
@@ -21,9 +22,9 @@ let root, hubEnv, runnerEnv, runnerFolder, door, fingerprint, browser, page, err
 const json = { "content-type": "application/json" };
 
 // `debussy` of the Hub (its instance and runtime) and of the runner (a folder of its own: no instance, no runtime).
-const hub = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env: hubEnv, encoding: "utf8" });
+let hub, python;
 const atRunner = (args, input = "") => spawnSync("uv", ["run", "--project", core, "debussy", ...args], { cwd: runnerFolder, env: runnerEnv, encoding: "utf8", input });
-const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
+const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie, connection: "close" } });   // no socket is kept: the gateway closes an idle one after 5 s, which a synchronous `debussy` may outlast
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function until(what, ask, { tries = 300, pause = 200 } = {}) {
@@ -55,7 +56,8 @@ before(async () => {
   hubEnv = { ...cleanEnv(process.env), TZ: "UTC", DEBUSSY_RUNTIME: join(root, "runtime"), DEBUSSY_INSTANCE: instance, DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"), DEBUSSY_VIBE: join(here, "fake-vibe.py") };
   // The runner has no runtime and no instance: only its own harness (the fake) and the folder it works in.
   runnerEnv = { ...cleanEnv(process.env), TZ: "UTC", DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
-  const login = spawnSync("uv", ["run", "python", "-c", `from debussy.kernel.settings import Settings; Settings.from_env().directors.found('${LOGIN}', '${LOGIN}', '${PASSWORD}')`], { cwd: core, env: hubEnv, encoding: "utf8" });
+  ({ debussy: hub, python } = warm(core, hubEnv));
+  const login = python(`from debussy.kernel.settings import Settings; Settings.from_env().directors.found('${LOGIN}', '${LOGIN}', '${PASSWORD}')`);
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env: hubEnv, stdio: "inherit" }));
   await up(procs[0], `http://127.0.0.1:${GATEWAY}/health`, BASE);
@@ -64,7 +66,7 @@ before(async () => {
   door = `https://127.0.0.1:${doorPort}`;
   fingerprint = hub("runner", "list").stdout.match(/door fingerprint (\S+)/)?.[1];
   assert.ok(fingerprint, "the Hub says the fingerprint of its door");
-  browser = await chromium.launch();
+  browser = await launched(chromium);
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const [name, ...value] = cookie.split("=");   // the Director's session, as the console's door gives it
   await context.addCookies([{ name, value: value.join("="), url: BASE, httpOnly: true }]);
@@ -78,7 +80,7 @@ const teardown = () => (tidying ??= (async () => {
   await browser?.close();
   for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");
   if (hubEnv) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env: hubEnv, timeout: 3000, stdio: "ignore" });
-  await sleep(procs.every((p) => p.exitCode !== null) ? 0 : 3000);
+  await ended(procs);
   if (process.env.E2E_KEEP) console.log(`kept: ${root}`);
   else if (root) rmSync(root, { recursive: true, force: true });
 })());
@@ -105,11 +107,11 @@ test("a session told --runner runs at the runner: its steps show in the console,
   assert.equal(told.status, 0, told.stderr + told.stdout);
   const session = await until("the session", async () => (await (await gateway("/sessions/aleph")).json()).session);
   await page.goto(`${BASE}/observability/sessions/${session.id}`);
-  const work = page.locator("[data-test=work]").last();
-  await work.waitFor({ timeout: 60_000 });
+  const work = page.locator("[data-test=work]").first();   // the run told here: the end of `fille` may wake `aleph` for another one
+  await work.waitFor();
   await work.getByRole("button", { name: /Travail/ }).click();
   await until("its five steps", async () => (await work.locator("[data-test=tool]").count()) === 5, { tries: 150 });   // streamed from the runner, parsed at the Hub
-  await page.locator("[data-test=chat]").getByText(/^Réponse à : WHOAMI/).waitFor({ timeout: 30_000 });
+  await page.locator("[data-test=chat]").getByText(/^Réponse à : WHOAMI/).waitFor();
   const whoami = await until("whoami.out", () => leftBy("whoami.out"));
   const [code, ...said] = readFileSync(whoami, "utf8").split("\n");
   assert.equal(code, "0", said.join("\n"));
@@ -121,7 +123,7 @@ test("a session told --runner runs at the runner: its steps show in the console,
 });
 
 test("stop kills the run at the runner", EACH, async () => {
-  const told = hub("session", "tell", "--name", "aleph", "encore [lent]");
+  const told = hub("session", "tell", "--name", "aleph", `encore [tenu:${join(runnerFolder, "jamais")}]`);   // held at work (fake-claude.py): the stop alone ends it
   assert.equal(told.status, 0, told.stderr + told.stdout);
   const pidFile = await until("pid.out", () => { const f = leftBy("pid.out"); return f && readFileSync(f, "utf8").trim() ? f : undefined; });
   const pid = Number(readFileSync(pidFile, "utf8"));
@@ -137,7 +139,7 @@ test("stop kills the run at the runner", EACH, async () => {
 test("Observabilité draws the runner's line, the same as `debussy runner list`", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   const line = page.locator("[data-test=runner]").filter({ hasText: RUNNER });
-  await line.waitFor({ timeout: 30_000 });
+  await line.waitFor();
   assert.match(await line.innerText(), new RegExp(LOGIN));
   assert.equal(await line.locator("[data-test=runner-state]").getAttribute("data-state"), "present");
   assert.match(hub("runner", "list").stdout, new RegExp(RUNNER));

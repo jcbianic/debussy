@@ -1,11 +1,12 @@
 // Read again and again, as long as a component that asks for it is mounted (in the browser only) and the page is shown: a hidden tab reads nothing,
 // and reads again as soon as it is shown (utils/polling.ts, whileShown). A read `outside` the ledger (a file, a stream, the machine) keeps its period, since nothing tells the console that it moved.
-const timers = sharedTimers(whileShown(changing(intervals, LEDGER)));
-const outside = sharedTimers(whileShown(breathing(intervals)));
 let paused = 0;
+const timers = sharedTimers(whileShown(changing(intervals, LEDGER, undefined, () => paused > 0)));
+const outside = sharedTimers(whileShown(breathing(intervals)));
 
 /** Every poll held back until the returned `resume` is called: for the length of an act after which what the page reads is gone (a
- *  board deleted), so that no tick reads it a last time and the browser logs a 404. Counted: two pauses need two resumes. */
+ *  board deleted), so that no tick reads it a last time and the browser logs a 404, or while the server is out of reach (useReachable). What
+ *  moved meanwhile is read at the tick after the resume. Counted: two pauses need two resumes. */
 export function pausePolling(): () => void {
   paused += 1;
   let given = false;

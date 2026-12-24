@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { onKilled } from "./env.mjs";
+import { answered, launched, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { watch, read, markLeaving, withoutArrivalFold, shiftScore, shiftSources, shiftTable } from "./shift.mjs";
 
@@ -68,7 +68,7 @@ before(async () => {
   const plan = join(dir, "plan.md");
   writeFileSync(plan, PLAN);
   assert.equal(instance.debussy("card", "artifact", "--id", String(withPlan), "--type", "plan", "--file", plan).status, 0, "the plan is not deposited");
-  browser = await chromium.launch();
+  browser = await launched(chromium);
   // The handler of each has said something (a message not read, which a card opens on) and its run is over: one that ends while a screen is measured grows the rail (« En cours » → « À l'arrêt »).
   for (const id of [withoutPlan, withPlan, third]) for (let i = 0; i < 150 && (await handlerOf(id)).status !== "done"; i++) await settle(200);
 }, { timeout: 900_000 });
@@ -107,6 +107,7 @@ async function measure(screen, width, mode) {
     } else {
       await page.goto(`${instance.url}${SCREENS[s.from.screen].path()}`);
       await hydrated(page);
+      await answered(page);   // on a slow machine the Home draws its figures seconds after it listens: that move would be counted on the screen that comes
       await page.locator(SCREENS[s.from.screen].ready).first().waitFor();
       await settle(1500);
       // An untrusted click (`el.click()`): a real one opens the 500 ms of `hadRecentInput` and hides what the page does by itself.
@@ -151,7 +152,7 @@ for (const mode of ["direct", "nav"]) {
       if (mode === "direct") {
         await page.goto(`${instance.url}/`);
         await hydrated(page);
-        await page.goto(`${instance.url}${SCREENS.board.path()}`);
+        await page.goto(`${instance.url}${SCREENS.board.path()}`, { waitUntil: "load" });   // its first draw is the server's, read before the console takes it over
       } else {
         await page.goto(`${instance.url}/`);
         await hydrated(page);
@@ -159,6 +160,7 @@ for (const mode of ["direct", "nav"]) {
       }
       await page.locator("[data-test=page-rail]").waitFor();
       const first = await rail();
+      await hydrated(page);
       await settle(2000);
       assert.equal(await rail(), first, "the rail changed its width after its first draw");
     } finally {
@@ -188,7 +190,7 @@ test("532:C5 a card that becomes due while the board is open moves no tile; a re
     writeFileSync(demo, "# La démo\n");
     const deposited = await page.evaluate(() => performance.now());
     assert.equal(instance.debussy("card", "artifact", "--id", String(withoutPlan), "--type", "demo", "--file", demo).status, 0, "the demo is not deposited");
-    await page.locator("[data-test=board-to-decide]").waitFor({ timeout: 60_000 });
+    await page.locator("[data-test=board-to-decide]").waitFor();
     await settle(1500);
     const after = await boxes();
     assert.equal(await page.locator("[data-test=board-pinned]").count(), 0, "the card was pinned while the page was open");
@@ -371,13 +373,13 @@ for (const width of [1200, 1440]) {
 test("561:C3 back from a card, the sidebar's button unfolds it and nothing else moves (1440)", { timeout: 120_000 }, async () => {
   const { context, page } = await backFromCard(1440);
   try {
-    await page.evaluate(() => { window.__board = []; });
+    await page.evaluate(() => { window.__board = window.__board.slice(-1); });   // the state before the click stays first: a word that changes before it (« depuis 3 min ») adds none
     await page.locator("#rail .rail__fold").click();
     await settle(2000);
     await page.evaluate(() => window.__log());
     const seen = await page.evaluate(() => window.__board);
-    assert.equal(seen.length, 1, `more than the sidebar moved: ${JSON.stringify(seen)}`);
-    assert.ok(seen[0].startsWith("false "), `the button did not unfold the sidebar: ${seen[0]}`);
+    assert.equal(seen.length, 2, `more than the sidebar moved: ${JSON.stringify(seen)}`);
+    assert.ok(seen[1].startsWith("false "), `the button did not unfold the sidebar: ${seen[1]}`);
   } finally {
     await context.close();
   }

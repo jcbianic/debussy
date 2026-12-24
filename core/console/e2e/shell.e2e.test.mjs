@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
+import { launched } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 
 const EACH = { timeout: 120_000 };
@@ -61,7 +62,7 @@ before(async () => {
   assert.equal(instance.adopt("board", BOARD).status, 0);
   for (let i = 0; i < 100 && instance.debussy("board", "show", "--id", BOARD).status; i++) await sleep(200);
   card = String(JSON.parse(d("card", "create", "--board", BOARD, "--title", "Dessiner la coque", "--json")).id);
-  browser = await chromium.launch();
+  browser = await launched(chromium);
   context = await browser.newContext();
   await instance.signIn(context);
 });

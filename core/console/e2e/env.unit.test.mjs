@@ -1,13 +1,15 @@
 // The e2e runs on the checkout it is launched from, whatever shell launches it: a session's environment never reaches `debussy start`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { existsSync, globSync, readdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
-import { cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, freePort, isFree, metaKey, up } from "./env.mjs";
+import { runInNewContext } from "node:vm";
+import { answered, cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, ended, freePort, isFree, launched, metaKey, pressed, up } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -17,7 +19,15 @@ test("the environment of a session is removed, the rest of the shell is kept", (
     DEBUSSY_SESSION_ID: "s1", DEBUSSY_GATEWAY_PORT: "3001", VIRTUAL_ENV: "/other/.venv",
     PATH: "/usr/bin", HOME: "/home/someone",
   };
-  assert.deepEqual(cleanEnv(shell), { PATH: "/usr/bin", HOME: "/home/someone", DEBUSSY_QUEUE_HOLD_AT: "never" });
+  assert.deepEqual(cleanEnv(shell), {
+    PATH: "/usr/bin", HOME: "/home/someone",
+    DEBUSSY_QUEUE_HOLD_AT: "never", DEBUSSY_GATEWAY_PASS: "0.5", DEBUSSY_UPSTREAM: join(dirname(ENV_MJS), "upstream.bundle"), DEBUSSY_MISTRAL_API: "http://127.0.0.1:9/v1",
+  });
+});
+
+test("git reads the versions of Debussy in the e2e's file as in a repository: one, that nothing that runs is behind", () => {
+  const { status, stdout } = spawnSync("git", ["ls-remote", "--tags", "--refs", cleanEnv({}).DEBUSSY_UPSTREAM], { encoding: "utf8" });
+  assert.deepEqual([status, stdout.trim().split("\t")[1]], [0, "refs/tags/v0.0.0"]);
 });
 
 test("the e2e starts debussy from the cleaned environment, not from the shell's", () => {
@@ -26,11 +36,62 @@ test("the e2e starts debussy from the cleaned environment, not from the shell's"
   assert.doesNotMatch(source, /\.\.\.process\.env/);
 });
 
+const E2E = globSync(["*.e2e.test.mjs", "*-case.mjs", "../../../extensions/*/e2e/*.e2e.test.mjs"], { cwd: dirname(ENV_MJS) }).map((file) => [file, readFileSync(join(dirname(ENV_MJS), file), "utf8")]);
+
+test("every browser of the e2e is `launched`: it asks nothing of a third party, whose errors would be ours, and its loads return once the console listens", () => {
+  const launches = E2E.flatMap(([file, source]) => [...source.matchAll(/[\w.]*\blaunch\w*\(/g)].map(([call]) => [file, call]));
+  assert.deepEqual(E2E.filter(([file]) => file.endsWith(".test.mjs") && !launches.some(([by]) => by === file)).map(([file]) => file), []);
+  assert.deepEqual(launches.filter(([, call]) => call !== "launched("), []);
+});
+
+/** A page of a browser `launched` over stubs, and what it did, in order. */
+async function launchedPage() {
+  const did = [];
+  const loads = Object.fromEntries(["goto", "reload", "goBack", "goForward"].map((load) => [load, async () => { did.push(load); return `${load} answered`; }]));
+  const page = { ...loads, waitForFunction: async (listens) => { did.push(listens); } };
+  const context = Object.assign(new EventEmitter(), { setDefaultTimeout: (ms) => did.push(ms) });
+  const browser = await launched({ launch: async ({ proxy }) => { did.push(proxy.bypass); return { newContext: async ({ locale }) => { did.push(locale); return context; } }; } });
+  (await browser.newContext({ locale: "fr" })).emit("page", page);
+  return { page, did };
+}
+
+test("a browser `launched` reaches this machine alone, and its waits outlast the 30 s a page may rest between two reads", async () => {
+  assert.deepEqual((await launchedPage()).did, ["127.0.0.1", "fr", 60_000]);
+});
+
+test("a load returns once the console listens, or as soon as what it says it waits for", async () => {
+  const { page, did } = await launchedPage();
+  did.length = 0;
+  assert.equal(await page.goto("/a", { timeout: 1 }), "goto answered");
+  for (const load of ["reload", "goBack", "goForward"]) await page[load]();
+  await page.goto("/a", { waitUntil: "commit" });
+  assert.deepEqual(did.map((x) => (typeof x === "function" ? "listens" : x)), ["goto", "listens", "reload", "listens", "goBack", "listens", "goForward", "listens", "goto"]);
+  const listens = (drawn, useNuxtApp) => runInNewContext(`(${did[1]})()`, { document: { getElementById: () => drawn }, window: { useNuxtApp } });   // its text alone, in a page, as Playwright has it run
+  assert.deepEqual([listens({}), listens({}, () => ({ isHydrating: true })), listens({}, () => ({ isHydrating: false })), listens(null)], [false, false, true, true], "drawn by the server, being taken over, live, and a page that is not the console's");
+});
+
+// The limits a wait on a page gives itself, where and how many: each proves something. Any other is a guess at the machine's pace.
+const LIMITS = {
+  "ssr-reads.e2e.test.mjs 8_000": 1,   // the sidebar's counts come before they are read again (10 s)
+  "sessions.e2e.test.mjs 20_000": 5,   // a change was heard: a page reads again by itself after 30 s only
+  "sessions.e2e.test.mjs 90_000": 3, "shell.e2e.test.mjs 90_000": 1,   // a whole restart
+  "sessions.e2e.test.mjs 3000": 1,   // a click tried again (`showTab`)
+};
+
+test("a wait on a page gives no limit of its own, but those that prove something", () => {
+  const given = {};
+  for (const [file, source] of E2E) for (const line of source.split("\n").filter((l) => !/\bspawnSync\(/.test(l))) {   // the stop of an instance, bounded
+    for (const [, ms] of line.matchAll(/\btimeout: ?([\d_]+)/g)) {
+      const at = `${basename(file)} ${ms}`;
+      if (Number(ms.replaceAll("_", "")) < 120_000) given[at] = (given[at] ?? 0) + 1;   // a test's own limit, from there on
+    }
+  }
+  assert.deepEqual(given, LIMITS);
+});
+
 test("every e2e test gives its own limit, its options spread with it: the runner bounds a whole file", () => {
-  const here = dirname(ENV_MJS);
-  const files = globSync(["*.e2e.test.mjs", "../../../extensions/*/e2e/*.e2e.test.mjs"], { cwd: here });
-  assert.ok(files.length > 0);
-  const unbounded = files.flatMap((file) => readFileSync(join(here, file), "utf8").split("\n")
+  assert.ok(E2E.length > 0);
+  const unbounded = E2E.flatMap(([file, source]) => source.split("\n")
     .map((line, i) => [line, `${file}:${i + 1}`])
     .filter(([line]) => /^\s*test\(/.test(line) && (!/\bEACH\b|\btimeout:/.test(line) || /\bEACH, \{/.test(line)))
     .map(([, at]) => at));
@@ -40,6 +101,29 @@ test("every e2e test gives its own limit, its options spread with it: the runner
 test("the meta key of the shortcuts is ⌘ on macOS and Ctrl elsewhere", () => {
   assert.equal(metaKey("darwin"), "Meta");
   assert.equal(metaKey("linux"), "Control");
+});
+
+test("a route whose handler asks the gateway first is taken back once it has answered: before, its answer is an error outside any test", () => {
+  const taken = E2E.flatMap(([file, source]) => [...source.matchAll(/\.fetch\(\)[^]*?\.(unroute\w*\([^)]*\))/g)].map(([, how]) => [file, how]));
+  assert.ok(taken.length > 0);
+  assert.deepEqual(taken.filter(([, how]) => how !== 'unrouteAll({ behavior: "wait" })'), []);
+});
+
+test("a page has its answers once none of its reads is under way", async () => {
+  let asked;
+  await answered({ waitForFunction: async (f) => { asked = f; } });
+  const says = (...states) => runInNewContext(`(${asked})()`, { window: { useNuxtApp: () => ({ _asyncData: Object.fromEntries(states.map((value, i) => [i, value && { status: { value } }])) }) } });
+  assert.deepEqual([says("success", "error", "idle", undefined), says("success", "pending")], [true, false]);
+});
+
+test("the keys of a chord are pressed with no round trip between them", async () => {
+  const sent = [];
+  let done;
+  const answered = new Promise((r) => { done = r; });
+  const both = pressed({ keyboard: { press: (k) => { sent.push(k); return answered; } } }, "g", "h");
+  assert.deepEqual(sent, ["g", "h"]);
+  done();
+  await both;
 });
 
 test("the ports of an e2e are free ones when the environment names none", async () => {
@@ -63,14 +147,26 @@ test("a port the environment names is kept when it is free, and refused when ano
 test("a start is waited for until what it brings up answers, and no longer once it has ended", async () => {
   const start = spawn(process.execPath, ["-e", "process.stdin.resume()"], { stdio: ["pipe", "ignore", "inherit"] });
   const port = await freePort(), url = `http://127.0.0.1:${port}/`;
-  const server = createServer((s) => s.once("data", () => s.end("HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")));
+  let asked = "";
+  const server = createServer((s) => s.once("data", (said) => { asked = String(said); s.end("HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"); }));
   const waited = up(start, url);
   server.listen(port, "127.0.0.1");
   await waited;
+  assert.match(asked, /^connection: close\r$/im, "it leaves no socket behind, which the gateway would close under the next request");
   server.close();
   const lost = up(start, url);
   start.kill();
   await assert.rejects(lost, { message: `\`debussy start\` ended (SIGTERM) before ${url} answered` });
+});
+
+test("the end of what a run started is heard as it comes, and is waited for so long at most", async () => {
+  const child = spawn(process.execPath, ["-e", "process.stdin.resume()"], { stdio: ["pipe", "ignore", "inherit"] });
+  await ended([child], 10);
+  assert.deepEqual([child.exitCode, child.signalCode], [null, null], "it goes on");
+  child.kill();
+  await ended([child], 600_000);
+  assert.equal(child.signalCode, "SIGTERM");
+  await ended([child], 600_000);   // ended before it is asked for
 });
 
 async function killed(signal) {

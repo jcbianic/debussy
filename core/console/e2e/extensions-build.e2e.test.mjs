@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, onKilled, up } from "./env.mjs";
+import { cleanEnv, e2ePorts, ended, launched, onKilled, up } from "./env.mjs";
 
 const EACH = { timeout: 120_000 };
 const here = dirname(fileURLToPath(import.meta.url));
@@ -20,7 +20,6 @@ const procs = [];
 let root, env, browser, page, cookie;
 const json = { "content-type": "application/json" };
 const gateway = (path) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { headers: { cookie } });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function brokenExtension(folder) {
   const pkg = join(folder, "debussy_broken");
@@ -50,7 +49,7 @@ before(async () => {
   await up(procs[0], `http://127.0.0.1:${GATEWAY}/health`, BASE);
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
-  browser = await chromium.launch();
+  browser = await launched(chromium);
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const [name, ...value] = cookie.split("=");
   await context.addCookies([{ name, value: value.join("="), url: BASE, httpOnly: true }]);
@@ -62,7 +61,7 @@ const teardown = () => (tidying ??= (async () => {
   await browser?.close();
   for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");
   if (env) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, timeout: 3000, stdio: "ignore" });
-  await sleep(procs.every((p) => p.exitCode !== null) ? 0 : 3000);
+  await ended(procs);
   if (process.env.E2E_KEEP) console.log(`kept: ${root}`);
   else if (root) rmSync(root, { recursive: true, force: true });
 })());

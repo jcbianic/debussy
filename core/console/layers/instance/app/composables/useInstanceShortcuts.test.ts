@@ -33,7 +33,7 @@ test("a page left while the first read goes does not drop it for another", async
 });
 
 test("the Director's choice is written, and what the file says then is shown; a refusal says why", async () => {
-  gateway.on("GET /api/instance/shortcuts", chosen({}));
+  gateway.on("GET /api/instance/shortcuts", chosen({}));   // still: the choice waits in the instance's draft
   gateway.on("PUT /api/instance/shortcuts", (c: { body?: unknown }) => chosen((c.body as { chosen: Record<string, string[]> }).chosen));
   const { result, unmount } = await mountComposable(() => useInstanceShortcuts());
   assert.equal(await result.save({ palette: ["meta+p"] }), true);
@@ -42,6 +42,21 @@ test("the Director's choice is written, and what the file says then is shown; a 
   gateway.on("PUT /api/instance/shortcuts", () => { throw gateway.failure(422, "« g s » est donné à a et à b"); });
   assert.equal(await result.save({ a: ["g s"], b: ["g s"] }), false);
   assert.equal(result.saveFailure.value, "« g s » est donné à a et à b");
+  assert.deepEqual(result.shortcuts.value, chosen({ palette: ["meta+p"] }));
+  await unmount();
+});
+
+test("the keys just saved are not put back by a read that was under way: it is asked again", async () => {
+  let file = chosen({});
+  const answers: (() => void)[] = [];
+  gateway.on("GET /api/instance/shortcuts", () => { const was = file; return new Promise((ok) => { answers.push(() => ok(was)); }); });
+  gateway.on("PUT /api/instance/shortcuts", (c: { body?: unknown }) => (file = chosen((c.body as { chosen: Record<string, string[]> }).chosen)));
+  const { result, unmount } = await mountComposable(() => useInstanceShortcuts());
+  const saved = result.save({ palette: ["meta+p"] });
+  await settle();
+  for (const answer of answers) answer();
+  assert.equal(await saved, true);
+  await settle();
   assert.deepEqual(result.shortcuts.value, chosen({ palette: ["meta+p"] }));
   await unmount();
 });

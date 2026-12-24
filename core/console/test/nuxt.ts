@@ -118,8 +118,9 @@ export function useAsyncData<T, D = undefined>(
   peers.add(sync);
   onScopeDispose(() => peers.delete(sync));
   const status = shallowRef<"idle" | "pending" | "success" | "error">("idle");
-  async function refresh() {
+  async function refresh(ask: { dedupe?: string } = {}) {
     const own = entry();
+    if (ask.dedupe === "defer" && own.reading) { await own.reading; sync(); return; }   // the read under way is joined, never asked again
     status.value = "pending";
     let done!: () => void;
     own.reading = new Promise<void>((r) => { done = r; });   // what another component reading this key at first waits for

@@ -286,6 +286,12 @@ export const instanceShortcutsChanged = (draft: Readonly<Record<string, string>>
   return said(draft) !== said(instanceShortcutDraft(chosen));
 };
 
+/** The fields once the keys are read again: what was typed stays, the others say what is chosen now (a save writes them all). */
+export const instanceShortcutKept = (draft: Readonly<Record<string, string>>, was: Readonly<Record<string, readonly string[]>>, now: Readonly<Record<string, readonly string[]>>): Record<string, string> => {
+  const before = instanceShortcutDraft(was);
+  return { ...instanceShortcutDraft(now), ...Object.fromEntries(Object.entries(draft).filter(([id, text]) => text.trim() !== (before[id] ?? ""))) };
+};
+
 export const instanceShortcutCommands = (catalogue: readonly CatalogueEntry[]): InstanceConsoleCommand[] =>
   catalogue.map((e) => ({ id: e.id, label: e.label, page: e.page, keys: [...e.own] }));
 
