@@ -241,12 +241,13 @@ whose grammar is this module's:
     type = "work"                       # optional: the type of the card it opens, one the board declares (default: the first)
     title = "Hygiène d'architecture"    # required: the card's title, one line
     brief = "…"                         # optional: the card's text, what the task asks
-    on = false                          # optional: born switched off, it opens nothing until switched on (default: true)
+    on = false                          # optional: born switched off, it opens nothing until switched on (default: true; with
+                                        # `arms`, always: the Director alone switches it on, `on` says nothing)
     [routines.when]                     # optional: what must hold for it to open one, all of it (default: always)
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
     empty = true                        # only when every card of the board is done or archived (none at work, at a verdict, aside)
-    [routines.arms]                     # optional: what its card may arm (default: nothing bounds it). A routine that arms opens no card
+    [routines.arms]                     # optional: what its card may arm (default: nothing bounds it). A routine that arms is born off, and opens no card
                                         # once the board has `[routines] live` cards alive, as the instance's `debussy.toml` says it
     group = "framed"                    # required: an issue of this issue group (one the board holds)
     type = "work"                       # required: into a card of this type (one the board declares)
@@ -1652,7 +1653,7 @@ class _Reader:
             quota,
             places,
             self.flag(when, "empty", f"{at}.when"),
-            self.flag({"on": True, **x}, "on", at),
+            self.flag({"on": True, **x}, "on", at) and "arms" not in x,  # one that arms is born off
             self.arms(x["arms"], f"{at}.arms", types) if "arms" in x else None,
         )
 

@@ -460,6 +460,7 @@ def bound(w, text="[routines]\nlive = 20\n"):
 def relance(world):
     world.define("rel", BOUNDED)
     world.boards.group("rel", GroupIssues(id="framed", labels=["framed"], assignee=""))
+    world.boards.switch_routine("rel", "relance", True)  # one that arms is born off
     bound(world)
     world.at = at(0)
     return world

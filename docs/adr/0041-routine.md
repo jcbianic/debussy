@@ -93,6 +93,10 @@ sans auteur.
 **D1 gagne une clé, `arms`** (carte 670, T3). `[routines.arms]` : `group`, un groupe d'issues du board, et `type`, un type que le board
 déclare, les deux obligatoires : ce que sa carte peut armer. Une routine sans `arms` n'est bornée par rien.
 
+**Une routine qui arme naît coupée**, quoi que dise `on` : seul le geste du Directeur l'allume (une ligne du registre posée par une
+session ne compte pas). Et le groupe d'issues qu'`arms` cite est à lui seul : son label vaut son Go, une session qui le pose, le
+change ou le retire est refusée (`DIRECTOR`).
+
 **La borne va avec `arms`, elle n'est pas une condition `when`** : une condition qu'on peut oublier laisserait armer sans borne. Elle
 est à l'instance, `[routines] live` de `debussy.toml` (ADR 0015), la même pour chaque board, lue à chaque jugement. Une routine qui
 arme est retenue dès que le board compte ce nombre de cartes vivantes (ni à un état de fin, ni archivées ; au repos, de côté et
