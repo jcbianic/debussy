@@ -163,6 +163,11 @@ export function useAppearance() {
   return { palette, palettes, style, styles: styleList, curtain, curtains: CURTAINS.map((c) => ({ id: c.id, label: label(c.label) })), loadPulled };
 }
 
+/** The font a document is read in, named in the head of a page its server draws with one, beside those of its style. */
+export function useReadingFont(when: () => boolean) {
+  if (import.meta.server) useHead({ link: () => (when() ? fontLinks([READING_FONT], latin) : []) });
+}
+
 export function useMode() {
   const colorMode = useColorMode();
   const mode = computed<ModeId>({ get: () => modeOr(colorMode.preference), set: (v) => (colorMode.preference = v) });

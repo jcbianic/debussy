@@ -23,13 +23,13 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
     return version.value?.deposits.find((d) => d.id === f) ?? version.value?.deposits[0];
   });
   const select = (file: number) => navigateTo({ query: { ...route.query, f: String(file) } }, { replace: true });
-  const texts = useCardTexts(() => id.value, () => (deposit.value && !deposit.value.pruned && shelf.value?.form !== "link" ? [deposit.value] : []));
-  const margin = computed(() => !!deposit.value && !deposit.value.pruned && cardArtifactIsText(deposit.value) && cardLineCommentable(shelf.value?.form ?? ""));
-  const sourced = useCardSource(() => id.value, () => deposit.value?.id ?? 0, () => margin.value);
+  const { documents, ready } = useCardDocuments(() => id.value, () => ({ form: shelf.value?.form, deposits: deposit.value && !deposit.value.pruned ? [deposit.value] : [] }), card.ready);
+  const texts = computed(() => documents.value.texts);
+  const source = computed(() => (deposit.value && documents.value.sources[deposit.value.id]) ?? null);
   /** The page's own choice, kept in the address (`?view=`), which the rail's outline follows. What the file offers is known once its source is read (Changements needs a version before it): until then the address is believed. */
-  const offered = computed(() => (deposit.value ? cardViewsOf([deposit.value], shelf.value?.form ?? "", sourced.source.value ? { [deposit.value.id]: sourced.source.value } : {}) : null));
+  const offered = computed(() => (deposit.value ? cardViewsOf([deposit.value], shelf.value?.form ?? "", documents.value.sources) : null));
   const { view } = useCardView(() => offered.value);
-  const outline = computed(() => (view.value === "formatted" && deposit.value && !deposit.value.pruned && cardArtifactIsMarkdown(deposit.value) ? markdownOutline(texts.value[deposit.value.id] ?? "") : []));
+  const outline = computed(() => (view.value === "formatted" && deposit.value && !deposit.value.pruned && cardArtifactIsMarkdown(deposit.value) ? markdownOutline(source.value?.lines.join("\n") ?? texts.value[deposit.value.id] ?? "") : []));
   const outlineCounts = computed(() => (deposit.value ? cardFeedbackBySection(feedback.items.value, deposit.value.id, outline.value) : {}));
   const crumbs = computed(() => (!data.value ? undefined : shelf.value ? cardArtifactCrumbs(data.value.card, data.value.board_name, type.value, shelf.value.label, n.value, tongue.value, cardMother(data.value)) : cardTrail(data.value.card, data.value.board_name, tongue.value)));
   const back = computed(() => parentPath(crumbs.value ?? []) ?? undefined);
@@ -54,5 +54,5 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const talking = ref(false);
   const authorArchived = ref(false);
   const authorPrefill = computed(() => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name, tongue.value) : ""));
-  return { full, zoning, view, outline, outlineCounts, read: sourced.source, feedback, talking, authorArchived, authorPrefill, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, deposit, select, texts, crumbs };
+  return { full, zoning, view, outline, outlineCounts, read: source, feedback, talking, authorArchived, authorPrefill, back, data: card.data, error: card.error, ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, deposit, select, texts, crumbs };
 }

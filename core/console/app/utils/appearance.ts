@@ -7,6 +7,9 @@ export const PALETTES = [
   { id: "contraste", label: "Contraste", hint: tk("shell.appearance.palettes.contraste.hint") },
 ] as const;
 
+/** The family a document is read in (`--sk-font-read`): the console's, not a style's to choose. */
+export const READING_FONT = "Source Serif 4";
+
 /** `fonts`: the families its file draws with, for the text, the titles and the code. */
 export const STYLES = [
   { id: "orbite", label: "Orbite", hint: tk("shell.appearance.styles.orbite.hint"), fonts: ["Space Grotesk", "Unbounded", "JetBrains Mono"] },

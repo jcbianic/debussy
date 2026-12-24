@@ -8301,11 +8301,16 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
   }, selector);
   const seen = {};
   const aborted = errors.length;
-  // a note is not read by lines: its page never gets the source of its lines, and draws the markdown as it is (the other path)
+  // a note is not read by lines: its page never gets the source of its lines, and draws the markdown as it is (the other path). The server reads
+  // them as the browser does: the page is reached from the console, whose browser is refused them.
+  const at = `/boards/lecture/cards/${id}/artifacts/framing/1`;
   for (const type of ["framing", "notes"]) {
-    if (type === "notes") await page.route("**/artifacts/*/source", (route) => route.abort());
-    await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
+    await page.goto(`${BASE}${type === "notes" ? "/boards/lecture" : at}`);
     await hydrated();
+    if (type === "notes") {
+      await page.route("**/artifacts/*/source", (route) => route.abort());
+      await page.evaluate((to) => window.useNuxtApp().$router.push(to), at);
+    }
     await page.locator(type === "notes" ? ".card-doc--md h3" : "[data-view=formatted] h3").first().waitFor();   // the path it takes: the text is drawn as it is until the source of its lines answers
     const rows = await lines(".md--page p");
     assert.ok(rows.length >= 3, `${type}: the paragraph runs over several lines`);

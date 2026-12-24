@@ -2,9 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { latinFiles } from "../../modules/fonts/latin.mjs";
-import { CURTAINS, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, fontLinks, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
+import { READING_FONT, CURTAINS, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, fontLinks, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
-const READ_FONT = "Source Serif 4";
 const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
 
 const declared = (body: string) =>
@@ -518,7 +517,7 @@ test("a value the console does not know, of another type or out of its bounds, i
 test("the families a style may name are those the console declares (nuxt.config.ts), as the domain's FONTS", () => {
   const config = readFileSync(new URL("../../nuxt.config.ts", import.meta.url), "utf8");
   const declared = [...config.matchAll(/\{ name: "([^"]+)", provider: "google"/g)].map(([, name]) => name);
-  assert.deepEqual([...FONTS], declared.filter((name) => name !== READ_FONT));
+  assert.deepEqual([...FONTS], declared.filter((name) => name !== READING_FONT));
 });
 
 test("a style says the families its page is drawn with: those its file names, a pulled one's own in their place, each once", () => {
@@ -542,8 +541,8 @@ test("a page's head names the file of each family it is drawn with: the one of i
 test("the reading face is declared by the console, and named by a global token no style may set", () => {
   const config = readFileSync(new URL("../../nuxt.config.ts", import.meta.url), "utf8");
   const read = css("theme/base.css").match(/:root\s*\{[^}]*--sk-font-read:\s*"([^"]+)"/)?.[1];
-  assert.equal(read, READ_FONT);
-  assert.match(config, new RegExp(`\\{ name: "${READ_FONT}", provider: "google", global: true, weights: \\[400, 600\\], styles: \\["normal", "italic"\\] \\}`));
+  assert.equal(read, READING_FONT);
+  assert.match(config, new RegExp(`\\{ name: "${READING_FONT}", provider: "google", global: true, weights: \\[400, 600\\], styles: \\["normal", "italic"\\] \\}`));
 });
 
 test("the grain a style may lay is a token of the theme", () => {

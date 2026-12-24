@@ -73,15 +73,12 @@ export function useCardPage(id: Ref<string>) {
     ...dag.acts(),
     ...cardViewActs(data.value && ((to) => void setTab(to)), data.value?.groups.some((g) => g.types.some((t) => t.count)) ? cardArtifactsFocus : undefined),
   }));
-  // A dag is always read at its last version (the boxes as they are now), whatever the version pinned.
-  const texts = useCardTexts(() => id.value, () => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1) : shelf.value?.versions.find((v) => v.n === version.shown.value))?.deposits.filter((d) => !d.pruned) ?? []);
-  const sources = useCardSources(() => id.value, () => (shelf.value && cardLineCommentable(shelf.value.form) ? shelf.value.versions.find((v) => v.n === version.shown.value)?.deposits.filter((d) => !d.pruned) ?? [] : []));
+  const { documents: reading, ready: read } = useCardDocuments(() => id.value, () => ({ form: shelf.value?.form, deposits: shelf.value?.versions.find((v) => v.n === version.shown.value)?.deposits.filter((d) => !d.pruned) ?? [] }), card.ready);
   // What it offers is known once the sources are read, so the address is believed until then.
   const { view } = useCardView(() => {
     const open = shelf.value?.versions.find((v) => v.n === version.shown.value);
-    return open && shelf.value && shelf.value.form !== "link" ? cardViewsOf(open.deposits, shelf.value.form, sources.value) : null;
+    return open && shelf.value && shelf.value.form !== "link" ? cardViewsOf(open.deposits, shelf.value.form, reading.value.sources) : null;
   });
-  const reading = computed(() => ({ texts: texts.value, sources: sources.value }));
   const linked = () => data.value?.groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions.flatMap((v) => v.deposits.map((d) => d.id))) ?? [];
   const links = useCardLinks(() => id.value, linked);
   const api = useCardsApi();
@@ -121,7 +118,7 @@ export function useCardPage(id: Ref<string>) {
     await card.prototyped(m);
   };
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
+  const ready = Promise.all([card.ready, journal.ready, timed.ready, read]).then(() => undefined);
   useCrumbs(() => (data.value ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups, tongue.value, cardMother(data.value)) : undefined));
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);
