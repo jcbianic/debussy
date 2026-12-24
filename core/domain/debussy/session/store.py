@@ -474,12 +474,12 @@ class SessionStore:
         return self._ledger.transaction()
 
     def session(self, key: str) -> SessionEntry | None:
-        """One session by uuid, else by name (the one not archived, else the newest that carried it), else by a unique uuid prefix of
-        `MIN_PREFIX` characters or more. None when nothing matches or the prefix is ambiguous."""
+        """One session by uuid, else by name (the one not archived, else the newest that carried it, picked as `held` picks its own), else
+        by a unique uuid prefix of `MIN_PREFIX` characters or more. None when nothing matches or the prefix is ambiguous."""
         row = self._db.execute("SELECT * FROM sessions WHERE id=?", (key,)).fetchone()
         if row is None and key:
             row = self._db.execute(
-                "SELECT * FROM sessions WHERE name=? ORDER BY archived_at IS NOT NULL, started_at DESC, id DESC LIMIT 1", (key,)
+                "SELECT * FROM sessions WHERE name=? ORDER BY archived_at IS NOT NULL, started_at DESC, rowid DESC LIMIT 1", (key,)
             ).fetchone()
         if row is None and len(key) >= MIN_PREFIX:
             like = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
