@@ -532,10 +532,12 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
         # NITRO_SHUTDOWN_TIMEOUT: the stream each browser holds (`/api/changes`, ADR 0087) never ends, and Nitro waits 30 s for it by
         # default; a second, as the gateway does, and the stop is not left to `down`'s SIGKILL
         env = {**s.console_env, "HOST": s.listen, HOSTS: ",".join(s.console_hosts), "NITRO_SHUTDOWN_TIMEOUT": "1000"}
+        # --no-memory-reducer: at rest, node gives back its memory and lets go of the code it compiled, and a page opened a few seconds after
+        # another then takes the server twice its CPU, some 35 ms more before its first byte. It keeps some 60 MB for it (ADR 0126)
         argv = (
             ("pnpm", "exec", "nuxt", "dev", "--port", str(s.console_port), "--host", s.listen)
             if dev
-            else ("node", ".output/server/index.mjs")
+            else ("node", "--no-memory-reducer", ".output/server/index.mjs")
         )
         out.append(Command("console", argv, s.console_dir, {**env, "PORT": str(s.console_port)}, url=s.console_url, origin=s.console_from))
     return out

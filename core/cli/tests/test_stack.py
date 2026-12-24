@@ -233,7 +233,7 @@ def test_the_services_start_gateway_first(tmp_path):
         and gw.env["DEBUSSY_RUNTIME"] == str(tmp_path / "runtime")
     )
     assert gw.env["DEBUSSY_START_PID"] == str(os.getpid()), "the gateway knows the start that takes its requests (567 C1)"
-    assert co.argv == ("node", ".output/server/index.mjs") and co.url == "http://127.0.0.1:4001"
+    assert co.argv == ("node", "--no-memory-reducer", ".output/server/index.mjs") and co.url == "http://127.0.0.1:4001"
     assert co.env["PORT"] == "4001" and co.env["NUXT_CORE_URL"] == "http://127.0.0.1:4000" and co.cwd == tmp_path / "core" / "console"
     assert co.env["NITRO_SHUTDOWN_TIMEOUT"] == "1000", (
         "the stream a browser holds (/api/changes) never ends: the stop waits a second for it"
