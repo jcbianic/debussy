@@ -370,3 +370,55 @@ def test_a_lot_talk_of_a_board_without_the_post_has_no_steward(board):
 def test_the_conversations_of_the_home_leave_the_lots_aside(lots):
     lots.boards.tell("p", "a", lot="1.9.0")
     assert [c.kind for c in lots.boards.conversations()] == []
+
+
+def rename(world, to="1.10.0", was="1.9.0", caller=None):
+    args = () if caller is None else (caller,)
+    return world.boards.lot("p", SetLot(name=was, rename=to), *args)
+
+
+@pytest.mark.proves("665:C9")
+def test_a_lots_steward_does_not_rename_its_lot(board):
+    steward = steward_of(board)
+    e = refusal(lambda: rename(board, caller=steward))
+    assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR")
+
+
+@pytest.mark.proves("665:C2")
+def test_the_conversation_follows_the_new_name_and_is_taken_up_again(lots):
+    one = lots.boards.tell("p", "a", lot="1.9.0")
+    (name,) = talks_of(lots)
+    rest(lots, name)
+    rename(lots)
+    (a,) = lots.boards.lot_talk("p", "1.10.0").conversations
+    assert (a.name, a.thread) == (name, "lot:1.10.0") and "1.10.0" in a.label and "1.9.0" not in a.label
+    assert lots.boards.tell("p", "b", lot="1.10.0", conversation=name).session == one.session
+
+
+@pytest.mark.proves("665:C8")
+def test_a_working_conversation_refuses_the_rename_and_nothing_moves(lots):
+    lots.boards.tell("p", "a", lot="1.9.0")
+    before = lots.journal.page("board:p").model_dump()
+    e = refusal(lambda: rename(lots))
+    assert (e.kind, e.code) == (Kind.REFUSED, "WORKING") and "travaille sur ce lot" in e.why
+    assert next(x.name for x in lots.boards.lots("p")) == "1.9.0" and len(mine(lots, "lot:1.9.0")) == 1
+    assert lots.journal.page("board:p").model_dump() == before
+    rest(lots, talks_of(lots)[0])
+    rename(lots)
+    assert len(mine(lots, "lot:1.10.0")) == 1
+
+
+@pytest.mark.proves("665:C10")
+def test_the_former_name_given_again_is_born_bare_and_an_older_lot_of_the_new_name_stays_hidden(lots):
+    lots.boards.lot("p", SetLot(name="1.10.0"))
+    lots.boards.tell("p", "vieux", lot="1.10.0")
+    rest(lots, talks_of(lots, "1.10.0")[0])
+    lots.boards.unlot("p", "1.10.0")  # its conversation is archived under `lot:1.10.0`
+    lots.boards.tell("p", "a", lot="1.9.0")
+    (mine_,) = talks_of(lots)
+    rest(lots, mine_)
+    rename(lots)
+    assert talks_of(lots, "1.10.0") == [mine_]
+    lots.boards.lot("p", SetLot(name="1.9.0"))
+    assert talks_of(lots) == []
+    assert {x.name: x.cards for x in lots.boards.get("p").board.lots}["1.9.0"] == 0

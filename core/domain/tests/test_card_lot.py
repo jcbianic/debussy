@@ -325,3 +325,41 @@ def test_an_archived_card_in_progress_is_not_counted_in_its_lot(ended):
 @pytest.mark.proves("597:C3")
 def test_a_state_that_is_not_an_end_has_no_count_by_lot(ended):
     assert at_states(ended.cards.reads.on_board("ends"))["build"].lots == {}
+
+
+@pytest.mark.proves("665:C3", "665:C4")
+def test_a_renamed_lot_takes_its_open_and_archived_cards_and_writes_nothing_on_them(lots):
+    for id in ("1", "2"):
+        lots.cards.set(id, Change.lotted("1.9.0"))
+    lots.cards.set("2", Change.archived(), DIRECTOR)
+
+    def seen():
+        return [(lots.cards.get(id).card.updated_at, written(lots, id)) for id in ("1", "2")]
+
+    before = seen()
+    lots.boards.lot("lots", SetLot(name="1.9.0", rename="1.10.0"))
+    assert seen() == before
+    assert {c.id for c in lots.cards.list(board="lots", lot="1.10.0", archived=None).cards} == {1, 2}
+    assert {c.id for c in lots.cards.list(board="lots", lot="1.10.0").cards} == {1}
+    assert [x.name for x in lots.boards.lots("lots")] == ["1.10.0", "1.8.0"]
+
+
+@pytest.mark.proves("665:C5")
+def test_after_a_rename_a_session_still_changes_the_lot_the_director_never_chose(lots):
+    lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 1))
+    lots.boards.lot("lots", SetLot(name="1.9.0", rename="1.10.0"))
+    lots.cards.set("1", Change.lotted(""), session_of(lots, 1))
+    assert lots.cards.get("1").card.lot == ""
+
+
+def test_a_rename_that_fails_half_way_leaves_the_lot_and_its_cards(lots, monkeypatch):
+    lots.cards.set("1", Change.lotted("1.9.0"))
+
+    def fail(*_):
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(lots.assignments, "rethread", fail)
+    with pytest.raises(RuntimeError):
+        lots.boards.lot("lots", SetLot(name="1.9.0", rename="1.10.0"))
+    assert lots.cards.get("1").card.lot == "1.9.0"
+    assert [x.name for x in lots.boards.lots("lots")] == ["1.9.0", "1.8.0"]

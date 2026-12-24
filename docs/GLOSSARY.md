@@ -689,7 +689,7 @@ Director's own stands (ADR 0111). A card with none is « sans thème ». French:
 _Avoid_: Tag, label, category, epic
 
 **Lot**:
-A release target a board declares, by a name (`1.9.0`) and a goal, `open` until the Director lands or abandons it, both of which he can undo (ADR 0123); `[lots] meaning` says what one means there. A card is carried by one open lot of its board, or none. French: *lot*.
+A release target a board declares, by a name (`1.9.0`) and a goal, `open` until the Director lands or abandons it, both of which he can undo, and renamed by him alone while open (ADR 0123); `[lots] meaning` says what one means there. A card is carried by one open lot of its board, or none. French: *lot*.
 _Avoid_: Release, target, milestone, version
 
 **Couloir**:

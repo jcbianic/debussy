@@ -44,6 +44,7 @@ its verbs:
   counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
                                 place (its capacity, `Boards.capacity`; none: no limit; none at all while it is paused, `Boards.paused`); the routines are opened by Board's own pass
+  relot(board, was, to)         a lot of the board renamed (card 665): its cards follow, with no line, in the caller's transaction
   stewards(board)                what watches a board: each task steward and stage steward (the archivist among them), its post read without
                                 drawing, its assignments, the cards told and to tell, the next due (card 56); reads no card's activity without a [watch]
   routined(board)               what a board's routines read of its cards: the places taken, each routine's newest card and whether it
@@ -1056,6 +1057,11 @@ class Cards:
             owners = [d.owner(c.id) for c in self._store.listed(board=board, archived=None)]
         moves = self._journals.of_each(owners, ("state",)) if owners else {}
         return sum(e.state == state and e.at >= since for found in moves.values() for e in found)
+
+    def relot(self, board: str, was: str, to: str) -> None:
+        """A lot of the board renamed (card 665): its cards, archived ones too, carry the new name, with no line in their journals and
+        their `updated_at` kept. Board's own act, inside its transaction: none is opened here."""
+        self._store.relot(board, was, to)
 
     def purge(self, board: str) -> list[str]:
         """Every card of a board that is deleted removed, archived ones too, with its journal, its deposits' rows and files, and what

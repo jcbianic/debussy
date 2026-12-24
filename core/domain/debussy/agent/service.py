@@ -397,6 +397,11 @@ class Assignments:
         archived with their sessions; nothing is destroyed."""
         return self._sessions.retire(self._below(owners), caller, reason)
 
+    def rethread(self, owner: str, one: str, other: str) -> None:
+        """What two threads of `owner` hold, swapped, for a brick above whose thing they are about takes another name: a swap,
+        so that what stayed under `other` does not come back with it. Inside the caller's transaction: none is opened here."""
+        self._store.rethread(d.parse_owner(owner), one, other)
+
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "", outcome: str | None = None) -> AssignmentView:
         """The sessions of the assignment `key` and of its delegations, down the chain, archived and no run stopped. Refused while one of
         them runs or has a message waiting (WORKING), before any is archived; nothing to archive is nothing done, so a second ask is

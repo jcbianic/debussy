@@ -11,6 +11,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.tell(AssignmentTell(name="lead-7", text="et ensuite ?"), caller)          # told through its current session
                               # `tell` is the one door to act: an `AssignmentTell`, a `Delegation`, a `Relief` or a `Conversation`, each with its own refusals
     assignments.archive("lead-7", caller, reason="…")   # its sessions and its delegations' archived; with `outcome="done"|"dropped"`, the conversation closed (ADR 0092)
+    assignments.rethread("ticket:7", "lot:a", "lot:b")   # what two threads of an owner hold, swapped, in the caller's transaction
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
     assignments.tell(Delegation(to="satie", brief="Relis la PR 12.", text="go"), session)   # a session of an assignment asks an agent
                                   # declared (ADR 0071, D2): a delegation, owned by its assignment; refused when it is in the chain

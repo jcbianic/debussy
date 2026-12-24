@@ -33,7 +33,7 @@
                             its file, its rows; a post's board is refused
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
-  lot(key, req, caller)     one of its lots set (a new one, its goal changed, or its state, the Director's alone): kept by the ledger (card 568)
+  lot(key, req, caller)     one of its lots set (a new one, its goal changed, its state or its name, the Director's alone): kept by the ledger (cards 568, 665)
   unlot(key, name, caller)  one of its lots removed
                             a folder Debussy made for another repository is refused
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside;
@@ -1461,7 +1461,11 @@ class Boards:
         """One of the board's lots set: a new one is born open (the Director's alone when `req.state` is said), one set again, found by its
         name folded, keeps its first spelling and takes the goal said. Landing it, abandoning it or reopening it is the Director's: refused
         to a session (DIRECTOR). A lot's steward (`confined`) writes one thing here, the goal of its own open lot (card 635): the rest is
-        refused to it (DIRECTOR). Each change leaves a line `lot` in the board's journal, a goal's with the former and the new. Returns the board's lots."""
+        refused to it (DIRECTOR). Each change leaves a line `lot` in the board's journal, a goal's with the former and the new. Returns the board's lots.
+
+        With a `rename`, the lot takes that name instead (`_rename_lot`)."""
+        if req.rename is not None:
+            return self._rename_lot(key, req, caller)
         name, goal = d.checked_lot(req.name, req.goal or "")
         steward = self._is_lot_steward(caller)
         if req.state is not None and not is_director(caller):
@@ -1491,6 +1495,56 @@ class Boards:
                 text = f"{now.name} : « {before.goal} » → « {now.goal} »" if before and act == "goal" else now.name
                 self._write(id, caller, "lot", text, {"act": act})
         return self._lot_views(b, self._carried(b.id))
+
+    def _rename_lot(self, key: str, req: SetLot, caller: Caller) -> Lots:
+        """An open lot renamed, the Director's alone (card 665, ADR 0123 D1): the new name on the board, on its cards, archived ones too,
+        and on the thread of its conversations, in one transaction, with no line on the cards' journals. Refused, in this order: a session
+        (`DIRECTOR`); a name that is none, or a goal or a state said with it (invalid); a lot the board has not (`LOT`); one that is not open
+        (`LOT_NOT_OPEN`); a name another lot of the board holds folded, whatever its state (`LOT_TAKEN`); a conversation of the lot at work
+        (`WORKING`). The very same name writes nothing."""
+        if not is_director(caller):
+            raise refused("DIRECTOR", "seul le Directeur renomme un lot")
+        name, _ = d.checked_lot(req.name)
+        to, _ = d.checked_lot(req.rename or "")
+        if req.goal is not None or req.state is not None:
+            raise invalid("LOT", "renommer un lot se fait seul : ni objectif, ni état avec le nouveau nom")
+        folded = fold(name)
+        with self._lock:
+            id = self._without_model(self._need(key))
+            found = self._store.lot(id, folded)
+        talks: builtins.list[AssignmentView] = []
+        if found:  # the conversations are read before the transaction, as `unlot` reads them
+            owned = self._agents.owned_by([f"board:{id}"])[f"board:{id}"].assignments
+            talks = [a for a in owned if a.thread == f"lot:{found.name}" and not a.archived]
+        busy = self._at_work(talks)
+        with self._lock, self._store.transaction():
+            b = self._need(key)
+            there = self._store.lot(id, folded)
+            if not there:
+                raise not_found("LOT", f"le board {id} n'a pas de lot {req.name!r}")
+            if there.state != "open":
+                why = "a atterri" if there.state == "landed" else "est abandonné"
+                raise refused("LOT_NOT_OPEN", f"le lot {there.name!r} {why} : rouvrez-le avant de le renommer")
+            if to != there.name:
+                other = self._store.lot(id, fold(to))
+                if other and fold(to) != folded:
+                    raise refused("LOT_TAKEN", f"le board {id} a déjà un lot {other.name!r} : choisissez un autre nom")
+                if busy:
+                    who = talks[0].role_name or talks[0].role
+                    raise refused("WORKING", f"{who} travaille sur ce lot : attendez la fin de son run, puis renommez.")
+                self._store.rename_lot(id, folded, fold(to), to)
+                if self._cards_of is not None:
+                    self._cards().relot(id, there.name, to)
+                self._agents.rethread(f"board:{id}", f"lot:{there.name}", f"lot:{to}")
+                self._write(id, caller, "lot", f"{there.name} → {to}", {"act": "renamed", "from": there.name, "to": to})
+        return self._lot_views(b, self._carried(id))
+
+    def _at_work(self, talks: Sequence[AssignmentView]) -> bool:
+        """Whether one of these conversations works, or has a message waiting, itself or through what it delegated."""
+        given = self._agents.owned_by([x.key for x in talks]).values()
+        return any(x.working or (x.current and x.current.pending) for x in talks) or any(
+            s.live or s.pending for o in given for s in o.sessions
+        )
 
     def unlot(self, key: str, name: str, caller: Caller = DIRECTOR) -> Lots:
         """One of the board's lots removed, found by its name folded, if it carries no card (archived ones count: their history holds):
@@ -1531,10 +1585,8 @@ class Boards:
         try:
             owned = self._agents.owned_by([f"board:{id}"])[f"board:{id}"].assignments
             talks = [a for a in owned if a.thread == f"lot:{there.name}" and not a.archived]  # its steward's conversations go with it
-            given = self._agents.owned_by([x.key for x in talks]).values()  # and what each delegated, which an archive takes too
-            if any(x.working or (x.current and x.current.pending) for x in talks) or any(
-                s.live or s.pending for o in given for s in o.sessions
-            ):  # all asked before any is archived: nothing brings one back
+            # what each delegated too, which an archive takes; all asked before any is archived: nothing brings one back
+            if self._at_work(talks):
                 raise refused("WORKING", f"une conversation du lot {there.name!r} travaille : arrêtez d'abord son run")
             for x in talks:
                 self._agents.archive(x.key, caller, "lot retiré")

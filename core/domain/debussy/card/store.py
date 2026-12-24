@@ -503,9 +503,14 @@ class CardStore:
     def set_lot(self, id: int, lot: str, at: str) -> None:
         self._db.execute("UPDATE cards SET lot=?, updated_at=? WHERE id=?", (lot, at, id))
 
+    def relot(self, board: str, was: str, to: str) -> None:
+        """The cards of the board that carry the lot `was`, archived ones too, carry `to`: their `updated_at` is kept."""
+        self._db.execute("UPDATE cards SET lot=? WHERE board=? AND lot=?", (to, board, was))
+
     def in_lot(self, board: str, lot: str) -> list[int]:
-        """The numbers of the cards not archived of the board that carry the lot, spelled as `cards.lot` keeps it."""
-        sql = "SELECT id FROM cards WHERE board=? AND lot=? AND archived_at IS NULL ORDER BY id DESC"
+        """The numbers of the cards of the board that carry the lot, archived ones too (whoever lists them says whether it wants them),
+        spelled as `cards.lot` keeps it."""
+        sql = "SELECT id FROM cards WHERE board=? AND lot=? ORDER BY id DESC"
         return [r[0] for r in self._db.execute(sql, (board, lot))]
 
     def lotted(self, board: str) -> dict[str, int]:

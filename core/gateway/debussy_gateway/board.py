@@ -53,8 +53,9 @@ PUT    /boards/{id}/clone            {path, repository?}  the path of the clone 
 PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?, repository?, kind?, labels?}  one of its issue groups (or, `kind: pulls`, pull groups by `labels`, none: every open pull request) set (kept by the
                                      ledger), on one of the board's repositories (its id; none: the default one; 422 for one it does not have)
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
-PUT    /boards/{id}/lots             {name, goal?, state?}   one of its lots set (born open; a name over 40 characters or a goal over 600 is 422), its goal changed, or its
-                                     `state` (`open`, `landed`, `abandoned`); answers its lots
+PUT    /boards/{id}/lots             {name, goal?, state?, rename?}   one of its lots set (born open; a name over 40 characters or a goal over 600 is 422), its goal changed, or its
+                                     `state` (`open`, `landed`, `abandoned`), or, alone (422 with `goal` or `state`), its new name (`rename`: 404 LOT, 409
+                                     LOT_NOT_OPEN, LOT_TAKEN or WORKING); answers its lots
 DELETE /boards/{id}/lots/{lot}      one of its lots removed; 404 LOT
 POST   /boards/{id}/lots/{lot}/conversations   {text, conversation?, new?}  the Director's message to the steward of the lot (card 598, ADR 0123
                                      D7), in one of the lot's conversations (`new`, `conversation`), born at the first message; 404 LOT or CONVERSATION, 409 NO_LOT_STEWARD (no `[lots] steward`

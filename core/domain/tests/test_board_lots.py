@@ -246,3 +246,91 @@ def test_a_name_is_written_as_a_card_names_it_whitespace_folded(board):
     """The rule of a lot's name is Card's, once: the blanks inside fold to one space, so the lot a card names is the one declared."""
     (x,) = board.boards.lot("p", SetLot(name="  1.9    0 ")).lots
     assert x.name == "1.9 0"
+
+
+def lot_names(world):
+    return [x.name for x in world.boards.lots("p")]
+
+
+@pytest.mark.proves("665:C2", "665:C4")
+def test_a_renamed_lot_keeps_its_goal_and_the_journal_says_both_names(board):
+    board.boards.lot("p", SetLot(name="1.9.1", goal="Les exercices"))
+    got = board.boards.lot("p", SetLot(name="1.9.1", rename=" 1.10.0 "))
+    assert [(x.name, x.goal, x.state) for x in got.lots] == [("1.10.0", "Les exercices", "open")]
+    assert lines(board)[-1][:2] == ("lot", "1.9.1 → 1.10.0")
+    assert [x.actor for x in board.journal.page("board:p").lines if x.kind == "lot"][-1] == "director"
+
+
+@pytest.mark.proves("665:C6")
+@pytest.mark.parametrize("state", ["open", "landed", "abandoned"])
+def test_a_name_another_lot_holds_is_taken_whatever_its_state(board, state):
+    board.boards.lot("p", SetLot(name="1.9.1"))
+    board.boards.lot("p", SetLot(name="Été"))
+    if state != "open":
+        board.boards.lot("p", SetLot(name="Été", state=state))
+    with pytest.raises(DomainError) as e:
+        board.boards.lot("p", SetLot(name="1.9.1", rename="ete"))
+    assert (e.value.kind.name, e.value.code) == ("REFUSED", "LOT_TAKEN")
+    assert sorted(lot_names(board)) == ["1.9.1", "Été"]
+
+
+@pytest.mark.proves("665:C6")
+def test_the_case_or_the_accents_alone_are_corrected(board):
+    board.boards.lot("p", SetLot(name="ete", goal="but"))
+    (x,) = board.boards.lot("p", SetLot(name="ete", rename="Été")).lots
+    assert (x.name, x.goal) == ("Été", "but")
+    assert lines(board)[-1][1] == "ete → Été"
+
+
+@pytest.mark.proves("665:C7")
+@pytest.mark.parametrize(
+    "req",
+    [
+        SetLot(name="1.9.1", rename=""),
+        SetLot(name="1.9.1", rename="  "),
+        SetLot(name="1.9.1", rename="x" * 41),
+        SetLot(name="1.9.1", rename="a/b"),
+        SetLot(name="1.9.1", rename="2.0.0", goal="x"),
+        SetLot(name="1.9.1", rename="2.0.0", state="landed"),
+    ],
+)
+def test_a_new_name_that_is_none_or_comes_with_something_else_is_invalid(board, req):
+    board.boards.lot("p", SetLot(name="1.9.1"))
+    with pytest.raises(DomainError) as e:
+        board.boards.lot("p", req)
+    assert e.value.kind.name == "INVALID"
+    assert lot_names(board) == ["1.9.1"]
+
+
+@pytest.mark.proves("665:C7")
+def test_the_same_name_writes_nothing_and_an_unknown_lot_is_never_created(board):
+    board.boards.lot("p", SetLot(name="1.9.1"))
+    before = board.journal.page("board:p").model_dump()
+    board.boards.lot("p", SetLot(name="1.9.1", rename=" 1.9.1"))
+    assert board.journal.page("board:p").model_dump() == before
+    with pytest.raises(DomainError) as e:
+        board.boards.lot("p", SetLot(name="9.9.9", rename="9.9.10"))
+    assert (e.value.kind.name, e.value.code) == ("NOT_FOUND", "LOT")
+    assert lot_names(board) == ["1.9.1"]
+
+
+@pytest.mark.proves("665:C1")
+@pytest.mark.parametrize("state", ["landed", "abandoned"])
+def test_a_lot_that_is_not_open_is_renamed_once_reopened(board, state):
+    board.boards.lot("p", SetLot(name="1.9.1"))
+    board.boards.lot("p", SetLot(name="1.9.1", state=state))
+    with pytest.raises(DomainError) as e:
+        board.boards.lot("p", SetLot(name="1.9.1", rename="1.10.0"))
+    assert (e.value.kind.name, e.value.code) == ("REFUSED", "LOT_NOT_OPEN")
+    board.boards.lot("p", SetLot(name="1.9.1", state="open"))
+    board.boards.lot("p", SetLot(name="1.9.1", rename="1.10.0"))
+    assert lot_names(board) == ["1.10.0"]
+
+
+@pytest.mark.proves("665:C9")
+def test_a_session_renames_no_lot(board):
+    board.boards.lot("p", SetLot(name="1.9.1"))
+    with pytest.raises(DomainError) as e:
+        board.boards.lot("p", SetLot(name="1.9.1", rename="1.10.0"), SESSION)
+    assert (e.value.kind.name, e.value.code) == ("REFUSED", "DIRECTOR")
+    assert lot_names(board) == ["1.9.1"]

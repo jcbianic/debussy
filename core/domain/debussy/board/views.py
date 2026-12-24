@@ -322,11 +322,13 @@ class IssueGroups(View):
 
 class SetLot(BaseModel):
     """A lot of a board, set (card 568): its `name`, and what changes: its `goal` (none said: kept), its `state` (`landed` or `abandoned`
-    closes it, `open` reopens it; none said: kept). A new lot is born open. Saying a state is the Director's alone."""
+    closes it, `open` reopens it; none said: kept). A new lot is born open. Saying a state is the Director's alone. Or `rename`, alone:
+    the open lot's new name, the Director's (card 665)."""
 
     name: str = Field(min_length=1)
     goal: str | None = None
     state: d.LotState | None = None
+    rename: str | None = None
 
 
 class LotView(View):

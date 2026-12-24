@@ -480,6 +480,13 @@ class AssignmentStore:
         self._db.execute("UPDATE assignments SET thread = ? WHERE thread = ?", (f"about:{into}", f"about:{source}"))
         return ids
 
+    def rethread(self, owner: Owner, one: str, other: str) -> None:
+        """The threads `one` and `other` of the assignments of `owner` swapped, in one statement."""
+        self._db.execute(
+            "UPDATE assignments SET thread = CASE thread WHEN ? THEN ? ELSE ? END WHERE owner_kind = ? AND owner_ref = ? AND thread IN (?, ?)",
+            (one, other, one, owner.kind, owner.ref, one, other),
+        )
+
     def roles(self) -> list[str]:
         """The agents some assignment plays, by id."""
         return [r[0] for r in self._db.execute("SELECT DISTINCT role FROM assignments ORDER BY role")]

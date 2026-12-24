@@ -214,6 +214,13 @@ def test_a_boards_lots_are_set_landed_and_removed(client, world):
     assert client.put("/boards/p/lots", json={"name": "x" * 41}).status_code == 422
     assert client.put("/boards/zz/lots", json={"name": "a"}).status_code == 404
     assert client.delete("/boards/p/lots/inconnu").status_code == 404
+    client.put("/boards/p/lots", json={"name": "2.0"})
+    client.put("/boards/p/lots", json={"name": "3.0"})
+    renamed = client.put("/boards/p/lots", json={"name": "3.0", "rename": "3.1"})
+    assert renamed.status_code == 200 and [x["name"] for x in renamed.json()["lots"]] == ["2.0", "3.1", "1.9.0"]
+    assert client.put("/boards/p/lots", json={"name": "3.1", "rename": "2.0"}).status_code == 409  # LOT_TAKEN
+    client.delete("/boards/p/lots/2.0")
+    client.delete("/boards/p/lots/3.1")
     assert client.delete("/boards/p/lots/1.9.0").json()["lots"] == []
 
 

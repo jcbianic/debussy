@@ -706,7 +706,7 @@ INTERFACE = {
     ),
     "agent": (
         66,
-        55,
+        56,  # card 665 (T1): + `rethread`, a renamed lot's conversations follow its name
     ),
     "board": (
         85,  # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
@@ -714,7 +714,7 @@ INTERFACE = {
     ),
     "card": (
         123,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of
-        77,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link
+        78,  # card 665 (T1): + `relot`, a renamed lot's cards follow its name ; card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link
     ),
     "host": (
         9,
@@ -838,7 +838,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_account_vibe_quota_gateway.py": 55,
     "gateway/tests/test_agent_gateway.py": 812,
     "gateway/tests/test_board_delete_gateway.py": 15,
-    "gateway/tests/test_board_gateway.py": 595,  # card 647 (T1): the lots contract case also says the third state and refuses an unknown one; card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
+    "gateway/tests/test_board_gateway.py": 602,  # card 665 (T1): the lots contract case also renames a lot (200 and 409 for a name taken); card 647 (T1): the lots contract case also says the third state and refuses an unknown one; card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
     "gateway/tests/test_card_gateway.py": 1171,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 112,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop while the ledger's lock is free, in a thread while held
     "gateway/tests/test_cli_gateway.py": 222,  # the folder of the files a run sent is thrown away once its command is over
