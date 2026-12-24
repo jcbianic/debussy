@@ -25,8 +25,8 @@ watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined
 const lot = ref(boardLot(route.query));
 watch(lot, (name) => router.replace({ query: { ...route.query, lot: undefined, ...boardLotQuery(name) } }));
 const filterLot = (name: string) => { lot.value = lot.value === name ? "" : name; };
-provide(TILE_STEADY, ref(true));
 const b = useBoard(id, search, agent, lot);
+provide(TILE_STEADY, b.steady);
 const lotting = b.lotting;
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, openByLot, sought, looking, look, describing, editLook, turns, awaiting, pinned, toDecide, longest, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
 const cloned = computed(() => !!data.value?.clones.length);

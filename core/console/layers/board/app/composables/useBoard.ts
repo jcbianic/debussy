@@ -28,12 +28,16 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const openByLot = computed(() => cards.data.value?.open_by_lot ?? {});
   const sought = computed(() => cards.data.value?.sought ?? false);
   const awaiting = computed(() => (owed.data.value?.cards ?? []).map((a) => a.card.id));
-  /** What waits for the Director as the first answer said it, kept while the page is open; the pills and rings above follow the live read, and announce the new ones. Another board pins again. */
+  const opened = ref("");   // the board that is drawn on what this visit read: its page may be drawn first on answers of before (`readAnswered`)
+  watch(id, (board) => { void Promise.all([readAnswered(cards.ready), readAnswered(owed.ready)]).then(() => { opened.value = board; }); }, { immediate: true });
+  /** Whether the tiles hold still (TILE_STEADY). */
+  const steady = computed(() => opened.value === id.value);
+  /** What waits for the Director as he opens the board, kept while the page is open; the pills and rings above follow the live read, and announce the new ones. Another board pins again. */
   let frozen: { board: string; cards: number[] } | null = null;
   const pinned = computed(() => {
-    const read = owed.data.value;
-    if (read && frozen?.board !== id.value) frozen = { board: id.value, cards: read.cards.map((a) => a.card.id) };
-    return frozen?.board === id.value ? frozen.cards : [];
+    if (frozen?.board === id.value) return frozen.cards;
+    if (owed.data.value && steady.value) frozen = { board: id.value, cards: awaiting.value };
+    return awaiting.value;
   });
   const toDecide = computed<BoardAwaitingTally | null>(() => owed.data.value?.boards[id.value] ?? null);
   const longest = computed(() => owed.data.value?.cards.find((a) => a.card.id === toDecide.value?.verdict)?.card);
@@ -100,7 +104,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   onScopeDispose(() => { left = true; });
   void whole.then(() => { if (!left && data.value && !data.value.board.problem) readAhead([reads.stats(id.value)]); });
   return {
-    ready, asked, whole, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, openByLot, sought, turns, awaiting, pinned, toDecide, longest, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, asked, whole, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, openByLot, sought, turns, awaiting, steady, pinned, toDecide, longest, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

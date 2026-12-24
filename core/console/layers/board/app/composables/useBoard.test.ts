@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../../../test/composable.ts";
 import { useBoard } from "./useBoard.ts";
 import { useBoardStats } from "./useBoardStats.ts";
@@ -358,6 +358,53 @@ test("532 the cards pinned are those of the first answer: a card that becomes du
   gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks"), owes(5, "awaits")], boards: {} });
   await result.refresh();
   assert.deepEqual(result.awaiting.value, [9, 5]);
+  assert.deepEqual(result.pinned.value, [9]);
+  await unmount();
+});
+
+test("532 a board drawn on an answer of before pins what its own read says, once, however late it comes", async () => {
+  nuxt.kept = true;
+  const seen = await open(1, [owes(9, "asks")]);
+  await seen.unmount();
+  let answer!: (read: unknown) => void;
+  gateway.on("GET /api/cards/awaiting", () => new Promise((ok) => { answer = ok; }));
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  assert.deepEqual(result.pinned.value, [9], "what is drawn meanwhile");
+  answer({ cards: [owes(5, "awaits")], boards: {} });
+  await settle();
+  assert.deepEqual(result.pinned.value, [5]);
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks"), owes(5, "awaits")], boards: {} });
+  await result.refresh();
+  assert.deepEqual([result.awaiting.value, result.pinned.value], [[9, 5], [5]]);
+  await unmount();
+});
+
+test("532 the tiles hold still once the board is drawn on what this visit read, not before", async () => {
+  nuxt.kept = true;
+  const seen = await open(1, []);
+  await seen.unmount();
+  let answer!: (read: unknown) => void;
+  gateway.on("GET /api/cards/board/b1", () => new Promise((ok) => { answer = ok; }));
+  let atAnswer: boolean | undefined;
+  const { result, unmount } = await mountComposable(() => { const b = useBoard(ref("b1")); watch(() => b.turns.value.capacity, () => { atAnswer = b.steady.value; }, { flush: "post" }); return b; });
+  await settle();
+  assert.deepEqual([result.cardsRead.value, result.steady.value], [true, false], "drawn on what the tab kept");
+  answer(cards(2));
+  await settle();
+  assert.deepEqual([atAnswer, result.steady.value], [false, true], "the tiles took what it says first");
+  await unmount();
+});
+
+test("532 a first read that failed pins nothing: the first that answers does", async () => {
+  serve();
+  gateway.on("GET /api/cards/awaiting", () => { throw gateway.failure(503, "arrêtée"); });
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  assert.deepEqual(result.pinned.value, []);
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks")], boards: {} });
+  await result.refresh();
+  assert.deepEqual(result.pinned.value, [9]);
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(5, "awaits")], boards: {} });
+  await result.refresh();
   assert.deepEqual(result.pinned.value, [9]);
   await unmount();
 });

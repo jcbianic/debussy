@@ -662,6 +662,17 @@ test("532:C5 a tile that is not steady, or that arrives with them, draws them", 
   const arriving = await mount(CardTile, props(after), undefined, [[TILE_STEADY, ref(true)]]);
   assert.ok(arriving.find("[data-test=board-card-message]") && arriving.find("[data-test=board-card-deposits]"), "drawn with them at the arrival: steady keeps them");
 });
+test("532:C5 a tile drawn on an answer of before takes what the page's own read brings it, and holds still from then on", async () => {
+  const [before, after] = due(), steady = ref(false), follows = [{ id: 704, title: "Page d'un lot", state: "Revue", board_name: "", lost: "" as const }];
+  const { find, set } = await mount(CardTile, props(before), undefined, [[TILE_STEADY, steady]]);
+  assert.equal(find("[data-test=board-card]")!.hasAttribute("data-steady"), true, "its message is on one line from the first");
+  await set({ placed: after });
+  assert.ok(find("[data-test=board-card-message]") && find("[data-test=board-card-deposits]"), "what came between the two");
+  steady.value = true;
+  await set({ placed: { ...after, follows } });
+  assert.ok(find("[data-test=board-card-message]") && find("[data-test=board-card-deposits]"));
+  assert.ok(!find(".cardtile__follow"), "what comes later waits for the next arrival");
+});
 test("532:C5 a steady tile's message stays live, whatever its kind, on one line whose full text is in its title", async () => {
   const text = (find: (s: string) => Element | null) => find("[data-test=board-card-message]")?.textContent?.replace(/\s+/g, " ").trim();
   const { find, set } = await mount(CardTile, props(placed({ word: "paused", paused_reason: "le quota" })), undefined, [[TILE_STEADY, ref(true)]]);
@@ -692,7 +703,10 @@ test("640: a steady tile does not grow by a subscription taken while the page is
   const provided = [...(FOLLOWING as unknown as [symbol, unknown][]), [TILE_STEADY, ref(true)]] as never;
   const late = await mount(CardTile, props(placed()), undefined, provided);
   await late.set({ placed: placed({}, { follows: [FOLLOWED] }) });
-  assert.equal(late.find(".cardtile__follow"), null);
+  assert.ok(!late.find(".cardtile__follow"));
+  const folded = await mount(CardTile, props(placed(), { folded: true }), undefined, provided);
+  await folded.set({ placed: placed({}, { follows: [FOLLOWED] }) });
+  assert.ok(!folded.find(".cardtile__follow-pip"), "nor among the signals of one folded");
   const early = await mount(CardTile, props(placed({}, { follows: [FOLLOWED] })), undefined, provided);
   await early.set({ placed: placed({}, { follows: [{ ...FOLLOWED, state: "Livraison" }] }) });
   assert.match(text(early.find(".cardtile__follow"))!, /Livraison/);

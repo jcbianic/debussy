@@ -5,7 +5,7 @@ import { tk, type MessageKey } from "./i18n.ts";
 
 export const QUOTA_RESET: InjectionKey<Readonly<Ref<string>>> = Symbol("quota-reset");
 
-/* Provided by a page whose tiles must not move while it is open: a tile drawn without its message, its question, its deposits, its job, its figures out of range or the cards it follows does not gain them; they come with the next arrival. */
+/* Provided by a page whose tiles must not move while it is open, `true` once it drew what this visit read: from then on, a tile drawn without its message, its question, its deposits, its job, its figures out of range or the cards it follows does not gain them; they come with the next arrival. */
 export const TILE_STEADY: InjectionKey<Readonly<Ref<boolean>>> = Symbol("tile-steady");
 /** The time a board's page was drawn with, at the server or in the browser: a tile hydrated after its page (utils/later.ts) draws first at it. */
 export const TILE_DRAWN_AT: InjectionKey<number> = Symbol("tile-drawn-at");
