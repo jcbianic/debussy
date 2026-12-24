@@ -4,7 +4,7 @@ the Agent and Session bricks' interfaces and the instance's state, and owns no t
 Three acts, one read:
 
     upkeep = Upkeep(sessions, assignments, definition, runtime, folder, paused=settings.paused)
-    upkeep.state()              UpkeepState: the instance's sessions (newest first), the definition as its `debussy.toml` says it now
+    upkeep.state()              UpkeepState: the instance's sessions (newest first) and who speaks in the newest (`speaker`), the definition as its `debussy.toml` says it now
                                 (`defined`, or `problem` when it does not read), whether it differs from the one Debussy runs with
                                 (`changed`) and in which fields (`changes`), where the runtime's restart and update cycle is (`phase`),
                                 and whether Debussy is paused (`paused`). `Keeper.state` adds the
@@ -89,6 +89,7 @@ SHOWN = 50
 
 class UpkeepState(View):
     steward: AgentPersona | None = None  # who holds the Instance Steward's post, born or not; none while the post does not read
+    speaker: AgentPersona | None = None  # who speaks in the newest session: whom the Director speaks to, the steward or another before it
     sessions: list[SessionView] = Field(default_factory=list)
     defined: Instance | None = None
     problem: str = ""
@@ -335,8 +336,10 @@ class Upkeep:
         return self._agents.connector_troubles()
 
     def state(self) -> UpkeepState:
+        sessions = self._sessions.find(owners=subjects, limit=SHOWN) if (subjects := self._subjects()) else []
         st = UpkeepState(
-            sessions=self._sessions.find(owners=subjects, limit=SHOWN) if (subjects := self._subjects()) else [],
+            sessions=sessions,
+            speaker=self._agents.persona(sessions[0].owner) if sessions else None,
             phase=self._runtime.phase(),
             paused=self._paused(),
             budget_held=(capacity := self._sessions.capacity()).budget_held,

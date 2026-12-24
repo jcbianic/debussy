@@ -183,7 +183,7 @@ test("each act has its button, and those that restart everything want a confirma
 });
 
 const upkeepAt = (state: Phase["state"], kind: Phase["kind"] = null, update: Updating | null = null): Upkeep => ({
-  steward: null, sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, pace_held: "", queue_held: "", closed: null, quota_queued: 0, ledger: 74, reads: 74,
+  steward: null, speaker: null, sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, pace_held: "", queue_held: "", closed: null, quota_queued: 0, ledger: 74, reads: 74,
   phase: { state, kind, asked_at: "a", done_at: null, why: "", debussy: "", target: "", stage: "", pin: "" }, attention: [], update,
 });
 

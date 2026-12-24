@@ -1,4 +1,3 @@
-import type { Persona } from "~/utils/persona";
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PaletteOffer } from "../utils/palettes";
 import type { StyleOffer } from "../utils/styles";
@@ -21,7 +20,6 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   conversationCounts: () => gateway<Schemas["ConversationCounts"]>("/api/instance/conversations/counts"),
   /** The assignment of the instance's steward, by its name; 404 until a first session of the instance has made it born. */
   steward: () => gateway<InstanceSteward>("/api/assignments/instance-steward"),
-  assignmentPersona: (key: string) => gateway<Persona | null>(`/api/assignments/${encodeURIComponent(key)}/persona`),
   curtain: () => gateway<Schemas["CurtainView"]>("/api/instance/curtain"),
   /** Does the Product answer? Checked now (a few seconds): read as the page opens and on demand, never on a tick. */
   start: (text: string, files: Upload[] = []) => gateway<InstanceTold>("/api/instance/sessions", { method: "POST", body: { text, ...(files.length ? { files } : {}) } }),
