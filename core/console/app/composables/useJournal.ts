@@ -88,7 +88,9 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
         const newest = lines.value.at(-1)?.id;
         if (!newest) {
           if (isNotFound(read.error.value)) return;   // a scope the gateway says is not there is not asked for again (usePolledRead's rule)
-          await read.refresh();
+          const first = !read.data.value && !read.error.value;
+          await read.refresh(first ? { dedupe: "defer" } : undefined);   // its first page still under way is waited for: asked again, its answer would be thrown away
+          if (first && read.data.value) continue;   // what came meanwhile is `after` it, or in the page asked again if it was empty
           if (read.data.value?.lines.length) await digestRead.refresh();
           return;
         }

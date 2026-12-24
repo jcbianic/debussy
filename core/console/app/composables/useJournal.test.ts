@@ -68,6 +68,35 @@ test("polled, it asks only for what is newer than the newest place and adds it, 
   await unmount();
 });
 
+test("a move heard while its first page is still read waits for it, then asks what came after it: the page is never asked twice", async () => {
+  let answer = () => {};
+  gateway.on("GET /api/journal", (c: { query?: Record<string, unknown> }) => (c.query?.after ? page([5]) : new Promise((ok) => { answer = () => ok(page([3, 4])); })));
+  gateway.on("GET /api/journal/digest", { scope: "*" });
+  const { result, unmount } = await mountComposable(() => useJournal(() => "*", { poll: true }));
+  await tick(2000);
+  assert.deepEqual([asked(), result.busy.value], [[{ scope: "*" }], true]);
+  answer();
+  await settle();
+  assert.deepEqual(ids(result), [3, 4, 5]);
+  assert.deepEqual(asked(), [{ scope: "*" }, { scope: "*", after: 4 }]);
+  await unmount();
+});
+
+test("a move heard while its first page is still read is not lost when that page is empty: the page is asked again", async () => {
+  const answers: ((v: unknown) => void)[] = [];
+  gateway.on("GET /api/journal", () => new Promise((ok) => { answers.push(ok); }));
+  gateway.on("GET /api/journal/digest", { scope: "*" });
+  const { result, unmount } = await mountComposable(() => useJournal(() => "*", { poll: true }));
+  await tick(2000);
+  answers[0]!(page([]));
+  await settle();
+  assert.equal(answers.length, 2);
+  answers[1]!(page([1]));
+  await settle();
+  assert.deepEqual(ids(result), [1]);
+  await unmount();
+});
+
 test("polled, a scope the gateway says does not exist is not asked for again", async () => {
   gateway.on("GET /api/journal", () => { throw gateway.failure(404, "introuvable"); });
   gateway.on("GET /api/journal/digest", () => { throw gateway.failure(404, "introuvable"); });
