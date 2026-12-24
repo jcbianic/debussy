@@ -68,19 +68,19 @@ const entire = (el: HTMLElement) => {
 };
 const isLit = computed(() => follow?.lit.value === card.value.id);
 const show = (el: HTMLElement, behavior: ScrollBehavior) => el.scrollIntoView({ block: "center", inline: "center", behavior });
-/** The tiles never drawn have an estimated height (`content-visibility`): a scroll past them can end beside the tile. Once it has stayed still a few frames, a tile
- * not entire is brought back at once, three times at most. Returns what stops the watch. */
+const STILL_MS = 130;
+/** The tiles never drawn have an estimated height (`content-visibility`): a scroll past them can end beside the tile. Once it has stayed still for `STILL_MS`, a tile
+ * not entire is brought back at once, three times at most. A time, not a count of frames: where they are slow, the reader gone elsewhere was brought back. Returns what stops the watch. */
 const landed = (el: HTMLElement) => {
-  let at = "", still = 0, tries = 3, frame = 0;
-  const tick = () => {
+  let at = "", since = 0, tries = 3, frame = 0;
+  const tick = (now: number) => {
     if (follow!.lit.value && !isLit.value) return;   // another card is lit: the screen is for it
-    const r = el.getBoundingClientRect(), now = `${r.top} ${r.left}`;
-    still = now === at ? still + 1 : 0;
-    at = now;
-    if (still >= 8) {
+    const r = el.getBoundingClientRect(), place = `${r.top} ${r.left}`;
+    if (place !== at) [at, since] = [place, now];
+    else if (now - since >= STILL_MS) {
       if (entire(el) || !tries--) return;
       show(el, "instant");
-      still = 0;
+      since = now;
     }
     frame = requestAnimationFrame(tick);
   };

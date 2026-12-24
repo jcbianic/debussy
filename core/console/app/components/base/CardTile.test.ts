@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "../../utils/tile.ts";
@@ -734,27 +734,46 @@ test("640:C9 hidden, folded or a parent card's, it comes to the middle of the sc
   }
 });
 
-/* The frames the tile watches its scroll on, run by hand. */
-async function frames(n: number) { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(() => r(undefined))); }
+/** The frames the tile watches its scroll on, run by hand: `ms` of them, each `each` after the one before. */
+function film(t: TestContext) {
+  let next: FrameRequestCallback | undefined, now = 0;
+  t.mock.method(globalThis, "requestAnimationFrame", (f: FrameRequestCallback) => { next = f; return 1; });
+  t.mock.method(globalThis, "cancelAnimationFrame", () => { next = undefined; });
+  return { run: (ms: number, each = 16) => { for (const end = now + ms; next && now < end;) { const f = next; next = undefined; f(now += each); } }, watched: () => !!next };
+}
 
-test("640:C9 once the scroll is over, a tile it left off screen is brought back at once; one that arrived is left alone", async () => {
+test("640:C9 once the scroll is over, a tile it left off screen is brought back at once; one that arrived is left alone", async (t) => {
   let corner: "itself" | "hidden" = "hidden";
+  const { run, watched } = film(t);
   const { lit, scrolled, el } = await spotted("hidden");
   document.elementFromPoint = () => (corner === "itself" ? el : document.body);
+  const at = (behavior: string) => ({ block: "center", inline: "center", behavior });
   lit.value = 12;
   await nextTick();
-  await frames(30);
-  assert.deepEqual(scrolled.slice(0, 2), [{ block: "center", inline: "center", behavior: "smooth" }, { block: "center", inline: "center", behavior: "instant" }]);
+  run(100);
+  assert.deepEqual(scrolled, [at("smooth")], "it may still be scrolling");
+  run(100);
+  assert.deepEqual(scrolled, [at("smooth"), at("instant")]);
   corner = "itself";
-  await frames(30);
-  const times = scrolled.length;
-  await frames(30);
-  assert.equal(scrolled.length, times);
+  run(200);
+  assert.deepEqual([scrolled.length, watched()], [2, false]);
   lit.value = 0;
   await nextTick();
 });
 
-test("640:C9 a ring out before the scroll is over leaves the tile to arrive, until another card is lit, the reader scrolls or it leaves", async () => {
+test("640:C9 where the frames are slow, the tile is watched no longer: the reader who then goes elsewhere is not brought back to it", async (t) => {
+  const { run, watched } = film(t);
+  const { lit, scrolled } = await spotted("itself");
+  lit.value = 12;
+  await nextTick();
+  run(360, 180);
+  assert.deepEqual([scrolled.length, watched()], [0, false]);
+  lit.value = 0;
+  await nextTick();
+});
+
+test("640:C9 a ring out before the scroll is over leaves the tile to arrive, until another card is lit, the reader scrolls or it leaves", async (t) => {
+  const { run } = film(t);
   const at = async (after: (lit: { value: number }, unmount: () => void) => unknown) => {
     const { lit, scrolled, unmount } = await spotted("hidden");
     lit.value = 12;
@@ -762,7 +781,7 @@ test("640:C9 a ring out before the scroll is over leaves the tile to arrive, unt
     lit.value = 0;   // a slow page: its frames come late, the ring's end does not
     await nextTick();
     await after(lit, unmount);
-    await frames(12);
+    run(200);
     return scrolled.map((x) => (x as ScrollIntoViewOptions).behavior);
   };
   assert.deepEqual(await at(() => {}), ["smooth", "instant"]);
