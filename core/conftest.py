@@ -45,7 +45,7 @@ from debussy.kernel import director
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
-from debussy.kernel.instance import Archive, read
+from debussy.kernel.instance import Archive, read, routines_live
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.stamp import stat_stamp
@@ -971,6 +971,7 @@ class World:
             folders_at=state / "boards",
             groups=lambda: self.groups,
             first=outside(ledger, "the instance's artifacts list", lambda: self.first),
+            bound=outside(ledger, "the instance's bound of its routines", lambda: routines_live(home)),
             cards=lambda: self.cards,
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),

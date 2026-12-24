@@ -117,6 +117,30 @@ def test_a_routine_out_of_the_grammar_is_refused_with_its_place(routine, place):
     assert place in refusal(f"[[routines]]\n{routine}\n")
 
 
+def test_a_routine_may_say_what_it_arms_and_the_view_carries_it(world):
+    (r,) = parse('[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\narms = { group = "framed", type = "idea" }\n').routines
+    assert r.arms is not None and (r.arms.group, r.arms.type) == ("framed", "idea")
+    assert parse().routines[0].arms is None
+    world.define("hyg", BOARD + '[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\narms = { group = "framed", type = "idea" }\n')
+    (view,) = world.boards.get("hyg").board.routines
+    assert view.arms is not None and (view.arms.group, view.arms.type) == ("framed", "idea")
+
+
+@pytest.mark.parametrize(
+    ("arms", "place"),
+    [
+        ('"framed"', "routines[0].arms"),
+        ('{ type = "idea" }', "routines[0].arms.group"),
+        ('{ group = "framed" }', "routines[0].arms.type"),
+        ('{ group = "Framed!", type = "idea" }', "routines[0].arms.group"),
+        ('{ group = "framed", type = "nowhere" }', "routines[0].arms.type"),
+        ('{ group = "framed", type = "idea", max = 2 }', "routines[0].arms.max"),
+    ],
+)
+def test_what_a_routine_arms_is_a_group_and_a_type_of_the_board(arms, place):
+    assert place in refusal(f'[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\narms = {arms}\n')
+
+
 def test_two_routines_with_the_same_id_are_refused():
     twice = ROUTINE + ROUTINE
     assert "architecture est déclaré deux fois" in refusal(twice)

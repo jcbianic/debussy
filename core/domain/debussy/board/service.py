@@ -147,6 +147,7 @@ from debussy.board.views import (
     RecruitPost,
     Removal,
     RepositoryClone,
+    RoutineCheck,
     RoutineHeld,
     Routines,
     RoutineState,
@@ -176,7 +177,7 @@ from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import now, shifted
 from debussy.kernel.draft import Draft, Gestures, InPlace
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.kernel.instance import Archive, Group
+from debussy.kernel.instance import Archive, Group, RoutinesLive
 from debussy.kernel.sqlite import Ledger, Settled
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import SHORT, Declared, Offer, Upstream
@@ -243,6 +244,7 @@ class Boards:
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
         first: Callable[[], Sequence[str]] = lambda: (),
+        bound: Callable[[], RoutinesLive] = lambda: RoutinesLive(problem="[routines] live n'est pas réglée"),
         cards: Callable[[], Cards] | None = None,
         paused: Callable[[], bool] = lambda: False,
         quota: Callable[[str], bool] = lambda worst: True,
@@ -256,7 +258,8 @@ class Boards:
         the pass reads and the Director's editor shows another thing, see `_drafted`. `files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `folders_at`: where a board with no clone has the folder of its conversations (`<id>` in it; ADR 0121); `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `groups`: the instance's `[[groups]]`,
-        read at each ask so that a change applies at once (default: none); `first`: the instance's `[artifacts] first`, read at each ask the same way (card 556; default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
+        read at each ask so that a change applies at once (default: none); `first`: the instance's `[artifacts] first`, read at each ask the same way (card 556; default: none); `bound`: the instance's `[routines] live`, asked at each judging of a routine that arms (card 670; default:
+        none, so none opens on its own); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `cards`: the Card brick, below
         (ADR 0065, D1), asked when a routine is read or opens its card, handed late by the composition root, which wires Card after
         Board; `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the
@@ -272,7 +275,7 @@ class Boards:
         self._folders = (
             folders_at  # where a board with no clone keeps its conversations' folder, `<id>` in it (ADR 0121; None: the instance's)
         )
-        self._groups, self._archive, self._first = groups, archive, first
+        self._groups, self._archive, self._first, self._bound = groups, archive, first, bound
         self._seen: tuple[str, ...] | None = None
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._upstream = upstream
@@ -1202,7 +1205,7 @@ class Boards:
                 continue
             for r in declared:
                 try:
-                    if self._paused() or self._routine(b.id, r).held:
+                    if self._paused() or self._routine(b.id, r, read=False).held:
                         continue
                     opened.append(self._open(b.id, r, engine("routine")))
                 except DomainError:
@@ -1242,17 +1245,24 @@ class Boards:
         """A routine's card, born as any card of its board (Card's verb), of the routine's type, title and brief: its number."""
         return self._cards().create(RoutineRun(board, r.id), caller).id
 
-    def _routine(self, board: str, r: RoutineView) -> RoutineState:
+    def _routine(self, board: str, r: RoutineView, read: bool = True) -> RoutineState:
         """Where a routine is now: its last card, when it is due, and the first thing that holds it back, in the order the Director
-        would ask: the switch, the pause, its card in flight, its interval, the board not empty (if it asks it empty: its own card counts),
-        the quota, the places. The quota, which is read outside the ledger, is asked after what the ledger says, and only if nothing else holds the routine. What its cards say is Card's to read (`cards.reads.routined`)."""
+        would ask: the switch, the pause, the issue group it arms from, its card in flight, its interval, the board not empty (if it
+        asks it empty: its own card counts), the instance's bound of live cards (if it arms: its own cards do not count), the quota, the
+        places. `read`: a read, which says every condition of `checks`; the pass (`read` false) asks the quota, which is read outside
+        the ledger, only if nothing else holds the routine. What its cards say is Card's to read (`cards.reads.routined`)."""
         cards = self._cards().reads.routined(board)
         with self._lock:
             switch = self._store.routine_switches(board).get(r.id)
             halted, capacity = bool(self._store.board_paused(board)), self._store.capacity(board)
+            groups = {g.id for g in self._store.groups(board) if g.kind == "issues"} if r.arms else set()
         last = cards.last.get(r.id)
         due = shifted(last.at, r.every * 60) if last else ""
         spare = 0 if halted else max(0, capacity - cards.taken) if capacity else None
+        others = cards.live - cards.opened.get(r.id, 0)
+        bound = self._bound() if r.arms else None
+        over = bound is not None and (not bound.live or others >= bound.live)
+        full = bool(r.places) and spare is not None and spare < r.places
         held: RoutineHeld = ""
         why = ""
         on = switch.on if switch else r.on
@@ -1265,6 +1275,8 @@ class Boards:
             held, why = "paused", "Debussy est en pause"
         elif halted:
             held, why = "paused", "le board est en pause"
+        elif r.arms and r.arms.group not in groups:
+            held, why = "group", f"le board n'a pas de groupe d'issues « {r.arms.group} »"
         elif last is not None and last.live:
             held, why = "running", f"la carte {last.card} de cette routine travaille encore"
         elif due > self._clock():
@@ -1274,10 +1286,18 @@ class Boards:
                 "nonempty",
                 f"le board compte {cards.live} {'carte ni finie ni archivée' if cards.live == 1 else 'cartes ni finies ni archivées'}",
             )
-        elif r.quota and not self._quota(r.quota):
+        elif bound is not None and over:
+            held, why = "live", f"{others} / {bound.live} cartes vivantes" if bound.live else bound.problem
+        within = self._quota(r.quota) if r.quota and (read or not held) else True
+        if not held and not within:
             held, why = "quota", f"le quota dépasse « {r.quota} »"
-        elif r.places and spare is not None and spare < r.places:
+        elif not held and full:
             held, why = "places", f"il faut {r.places} {'place libre' if r.places == 1 else 'places libres'}, il en reste {spare}"
+        checks = [
+            *([RoutineCheck(id="live", held=over, have=others, need=bound.live or None)] if bound is not None else []),
+            *([RoutineCheck(id="places", held=full, have=spare, need=r.places)] if r.places else []),
+            *([RoutineCheck(id="quota", held=not within)] if r.quota else []),
+        ]
         return RoutineState(
             routine=r,
             on=on,
@@ -1290,6 +1310,7 @@ class Boards:
             next_at=due,
             held=held,
             why=why,
+            checks=checks,
         )
 
     def posts(self) -> builtins.list[AgentPost]:

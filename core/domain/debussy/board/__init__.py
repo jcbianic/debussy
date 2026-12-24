@@ -194,7 +194,7 @@ from debussy.board.views import (
 from debussy.card import Cards, IssueGroupView
 from debussy.kernel.draft import Draft
 from debussy.kernel.errors import DomainError
-from debussy.kernel.instance import Group, artifacts_first
+from debussy.kernel.instance import Group, artifacts_first, routines_live
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -249,6 +249,7 @@ def wire(
         folders_at=settings.runtime / "boards",
         groups=lambda: _groups_of(inst.folder),
         first=lambda: _first_of(inst.folder),
+        bound=lambda: routines_live(inst.folder),
         archive=lambda: inst.archive,
         cards=cards,
         paused=settings.paused,

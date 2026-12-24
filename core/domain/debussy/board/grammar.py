@@ -242,6 +242,9 @@ whose grammar is this module's:
     title = "Hygiène d'architecture"    # required: the card's title, one line
     brief = "…"                         # optional: the card's text, what the task asks
     on = false                          # optional: born switched off, it opens nothing until switched on (default: true)
+    arms = { group = "framed", type = "work" }  # optional: what its card may arm: an issue of this issue group (one the board holds),
+                                        # into a card of this type (one the board declares); both required. A routine that arms is held back
+                                        # once the board has `[routines] live` cards alive, as `debussy.toml` says it (card 670)
     [routines.when]                     # optional: what must hold for it to open one, all of it (default: always)
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
@@ -326,6 +329,7 @@ from debussy.board.definition import (
     Preset,
     Recipe,
     Repository,
+    Arms,
     Routine,
     TestStep,
 )
@@ -793,7 +797,8 @@ KEYS: dict[
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
     "targets.usual.figure": frozenset({"side", "low", "high"}),
     "test": frozenset({"id", "run", "cwd", "heavy", "report"}),
-    "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when", "on"}),
+    "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when", "on", "arms"}),
+    "routines.arms": frozenset({"group", "type"}),
     "routines.when": frozenset({"quota", "places", "empty"}),
     "presets": frozenset({"id", "label", "capacity", "states", "paused"}),
     "presets.paused": frozenset({"states"}),
@@ -1647,6 +1652,14 @@ class _Reader:
             places,
             self.flag(when, "empty", f"{at}.when"),
             self.flag({"on": True, **x}, "on", at),
+            self.arms(x["arms"], f"{at}.arms", types) if "arms" in x else None,
+        )
+
+    def arms(self, value: Any, at: str, types: set[str]) -> Arms:
+        t = self.table(value, at)
+        self.keys(t, at, "routines.arms")
+        return Arms(
+            self.word(t.get("group"), f"{at}.group"), self.ref(t.get("type"), f"{at}.type", types, "un type de carte du board ([[types]])")
         )
 
     def presets(self, value: Any, cards: Cycle) -> tuple[Preset, ...]:
