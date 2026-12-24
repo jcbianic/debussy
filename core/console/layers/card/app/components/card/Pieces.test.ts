@@ -34,6 +34,11 @@ test("650:C4 each of the ten states of a line is said in words", async () => {
   assert.equal(find("[data-test=card-line-v4]")!.hasAttribute("data-ghost"), false);
 });
 
+test("670: a framing nobody read, taken by no verdict, is said new", async () => {
+  const { find } = await mount(Pieces, props({ groups: [group("Cadrage", [line("framing")])], fresh: ["framing"] }));
+  assert.equal(said(find, "framing"), "framing, nouvelle");
+});
+
 test("650:C4 a piece with nothing deposited that a decision awaits is said expected, not deposited", async () => {
   const { find } = await mount(Pieces, props({ groups: [group("", [line("demo", { version: 0, state: "expected" })])] }));
   assert.equal(said(find, "demo"), "demo, attendue");
