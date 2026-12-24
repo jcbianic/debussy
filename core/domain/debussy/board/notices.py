@@ -11,6 +11,7 @@ from typing import Protocol
 from debussy.board.model import steward_name
 from debussy.card import TARGET_PROOF, stop_told, target_key
 from debussy.cycle import Gap
+from debussy.kernel.caller import Party, is_director
 from debussy.kernel.clock import seconds, shifted
 
 ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
@@ -34,6 +35,8 @@ class Posting(Protocol):
     @property
     def pool(self) -> int: ...
     @property
+    def stalled(self) -> int: ...
+    @property
     def tries(self) -> int: ...
     @property
     def relieve_after(self) -> int: ...
@@ -52,6 +55,15 @@ class SignalCard(Protocol):
     def state_at(self) -> str: ...
     @property
     def type(self) -> str: ...
+
+
+class SaidLine(Protocol):
+    """A card's journal line, by the fields the watch reads: who wrote it and when."""
+
+    @property
+    def actor(self) -> Party: ...
+    @property
+    def at(self) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -191,30 +203,34 @@ def watched(
     now: str,
     questions: Mapping[int, str] = {},
     named: str = "",
+    last: Mapping[int, SaidLine] = {},
 ) -> list[Task]:
     """What each card stalled or silent (`stalled`: each with the stamp it is keyed by, since it stands still or since its journal's last
     line, and whether it is silent, ADR 0046 D2 bis, then whom it waits for and what) is told to a task steward of the board, once per stop or silence: the agent that
     already keeps it (`kept`), or the first with a place in its pool (`o.pool` cards), or a new one, born at its first card. The places
     are counted as if every summons were told; one that is not is chosen again by the next pass.
 
-    A try (ADR 0046, D5) counts the stops of one entry in a state: its key is (`state_at`, n, `since`), a key of the old form (`since`)
-    standing for none before. From the first to the last of `o.tries` the task steward is told, « essai n/N »; at the last the core also
-    asks the Director, a line of the kind `questions` gives for the card (the kind his answer answers; none: no question, and the
-    message says it is the last try); past it (the Director answered, the card stopped again) the question alone is written."""
+    A try (ADR 0046, D5) counts the stops of one entry in a state: its key is (`state_at`, n, `since`), n never past `o.tries`, a key of
+    the old form (`since`) standing for none before. From the first to the last of `o.tries` the task steward is told, « essai n/N ».
+    Past the last, the steward asks first and the core only failing that: it asks the Director, a line of the kind `questions` gives for
+    the card (the kind his answer answers; none: no question, ever), when the stop told at the last try still stands `o.stalled` minutes
+    after the call, or when the card stops anew with no answer of his since. `last`: by card, the last line among the call (`watch`), the
+    question and the Director's answer; his, the new stop is told to the steward again, « après une réponse du Directeur »."""
     keepers = Counter(kept.values())
     numbered = {
         i: steward_name(board, n=i) for i in range(1, len(kept) + len(stalled) + 2)
     }  # the number a keeper's name was given: kept, never read back
     out: list[Task] = []
     for c, since, silent, waits_for, waits_on in sorted(stalled, key=lambda x: x[0].id):
-        before = told.get(c.id, ())
-        if stop_told(before, since):
-            continue
-        n = int(before[1]) + 1 if len(before) == 3 and before[0] == c.state_at else 1
-        key = (c.state_at, str(n), since)
+        before, line = told.get(c.id, ()), last.get(c.id)
+        n = int(before[1]) if len(before) == 3 and before[0] == c.state_at else 0
+        spent, same = n >= o.tries, stop_told(before, since)  # spent: the last try was told in this entry
         kind = questions.get(c.id, "")
-        ask = (kind, _stopped(c, since, now, silent)) if kind and n >= o.tries else None
-        if n > o.tries:
+        if same and not (spent and kind and line and shifted(line.at, o.stalled * 60) <= now):
+            continue
+        key = (c.state_at, str(min(n + 1, o.tries)), since)
+        if spent and (same or not (line and is_director(line.actor))):
+            ask = (kind, _stopped(c, since, now, silent)) if kind else None
             out.append(Task(c, "", "watch", key, kept.get(c.id, ""), ask=ask, tell=False))
             continue
         if c.id in kept:
@@ -229,8 +245,14 @@ def watched(
         text = f"La carte {c.id} « {c.title} » {what} depuis {since} (il y a {ago} min){why}. Relis-la : `debussy card show --id {c.id}`."
         waits = f"{waits_for} : {waits_on}" if waits_for and waits_on else waits_for or waits_on or "rien d'identifié"
         text += "" if silent else f" Elle attend : {waits}."  # a silent card works: it waits for nothing
-        last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
-        text = f"{text} Essai {n}/{o.tries}.{last}"
+        if spent:
+            said = "après une réponse du Directeur"
+            end = "Debussy l'interroge de nouveau seulement si personne ne l'a fait." if kind else "aucune question ne lui est posée."
+            text = f"{text} Après une réponse du Directeur : {end}"
+        else:
+            said = f"essai {n + 1}/{o.tries}"
+            end = "Debussy interroge le Directeur seulement si personne ne l'a fait." if kind else "aucune question ne lui est posée."
+            text = f"{text} Essai {n + 1}/{o.tries}." + (f" Dernier essai : {end}" if n + 1 == o.tries else "")
         steward = Steward(name, f"Task Steward {number or name} du board {named or board}", o, f"task:{number}" if number else "")
         out.append(
             Task(
@@ -240,8 +262,7 @@ def watched(
                 key,
                 name,
                 steward,
-                ask=ask,
-                line=f"signalée à {name}, essai {n}/{o.tries} (arrêtée depuis {since})",
+                line=f"signalée à {name}, {said} (arrêtée depuis {since})",
             )
         )
         keepers[name] += c.id not in kept

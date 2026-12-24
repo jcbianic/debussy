@@ -121,6 +121,8 @@ def test_a_director_asked_makes_the_notice_raised(world):
     world.sessions.sweep()
     tick(world, 1)
     world.sweep()
+    tick(world, 1)
+    world.sweep()  # no question came of the call: the core asks
     (h,) = post(world, "watch").handled
     assert (h.n, h.outcome) == (2, "raised")
 

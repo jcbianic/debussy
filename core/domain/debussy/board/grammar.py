@@ -208,7 +208,7 @@ whose grammar is this module's:
                                         # told (1m to 7d; no key: the board does not watch for it; there is no 0)
     pool = 5                            # optional: the cards each task steward keeps at most (1 to 20; default 5)
     tries = 3                           # optional: the times a stopped card is told to a task steward for one entry in a state, before the
-                                        # Director is asked (1 to 5; default 2)
+                                        # core asks the Director if nobody did (1 to 5; default 2)
 
     [lots]                              # optional: the steward of the lots, conversations of their own per lot (card 598, ADR 0123 D7): no table, no
                                         # steward of lots: a message to a lot is refused

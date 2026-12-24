@@ -305,6 +305,7 @@ class Boards:
             lambda board, text, caller: self.tell(board, text, caller),
             lambda board, name, caller: self._end_rotation(board, name, caller),
             self._passed.refused,
+            self._paused,
         )
 
     def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> BoardCreated:
