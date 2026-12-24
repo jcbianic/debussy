@@ -210,9 +210,12 @@ whose grammar is this module's:
     tries = 3                           # optional: the times a stopped card is told to a task steward for one entry in a state, before the
                                         # core asks the Director if nobody did (1 to 5; default 2)
 
-    [lots]                              # optional: the steward of the lots, conversations of their own per lot (card 598, ADR 0123 D7): no table, no
-                                        # steward of lots: a message to a lot is refused
-    steward = "gestionnaire"            # required: their post (like a state's `steward`); it reads cards, sets their lot, tells the handlers
+    [lots]                              # optional: what the board says of its lots (ADR 0123, D7 and D8), one key at least
+    meaning = "…"                       # optional: what a lot means on this board (a branch, a milestone, a version…), a text of 1200 characters
+                                        # at most: told to every new session of the board's team and of its cards, and shown on a lot's page;
+                                        # the core creates and checks nothing of it
+    steward = "gestionnaire"            # optional with `meaning`: the post (like a state's `steward`) of the steward of the lots, conversations of their
+                                        # own per lot (card 598): it reads cards, sets their lot, tells the handlers. None: a message to a lot is refused
 
     [split]                             # optional: the type of the board's parent cards (ADR 0069): a card that is split becomes one, in the
                                         # same operation, if its state is on that type's path; no `[split]`: a split leaves the card's type
@@ -340,6 +343,7 @@ from debussy.board.model import (
     LABEL_MAX,
     LATE_MAX,
     LEAD_MAX,
+    LOT_MEANING_MAX,
     LOT_STEWARD,
     NAME_AN_AGENT,
     POOL_MAX,
@@ -783,7 +787,7 @@ KEYS: dict[
     "activity": frozenset({"first", "late"}),
     "artifacts": frozenset({"first"}),
     "watch": frozenset({STEWARD, "pool", "stalled", "silent", "tries"}),
-    "lots": frozenset({STEWARD}),
+    "lots": frozenset({STEWARD, "meaning"}),
     "split": frozenset({"parent"}),
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
     "targets.usual.figure": frozenset({"side", "low", "high"}),
@@ -880,7 +884,7 @@ class _Reader:
         routines = self.routines(data.get("routines", []), cards)
         presets = self.presets(data.get("presets", []), cards)
         watch = self.watch(data["watch"]) if "watch" in data else None
-        lots = self.lots(data["lots"]) if "lots" in data else None
+        lots, lots_meaning = self.lots(data["lots"]) if "lots" in data else (None, "")
         targets = self.targets(data["targets"], cards) if "targets" in data else Targets()
         tests = self.tests(data.get("test", []))
         recruits = self.recruits(head["recruits"]) if "recruits" in head else None
@@ -918,6 +922,7 @@ class _Reader:
             artifacts_first=artifacts_first,
             members=members,
             lots=lots,
+            lots_meaning=lots_meaning,
         )
         self.in_team(x)
         for id in x.members:
@@ -1462,13 +1467,16 @@ class _Reader:
             raise self.bad("activity.late", f"des minutes, de 1 à {LATE_MAX} (une semaine), pas {late!r}")
         return Activity(first, late)
 
-    def lots(self, value: Any) -> Post:
-        """The board's `[lots]` (card 598): the post of its lot steward, required."""
+    def lots(self, value: Any) -> tuple[Post | None, str]:
+        """The board's `[lots]` (ADR 0123, D7 and D8): the post of its lot steward and what a lot means on it, one of them at least."""
         w = self.table(value, "lots")
         self.keys(w, "lots", "lots")
-        if STEWARD not in w:
-            raise self.bad(f"lots.{STEWARD}", NAME_AN_AGENT.format(key=STEWARD) + ", dans [lots]")
-        return self.post(w[STEWARD], f"lots.{STEWARD}", LOT_STEWARD)
+        if not w:
+            raise self.bad("lots", f'[lots] dit au moins une clé : meaning = "…" (ce qu\'un lot veut dire) ou {STEWARD} = "<agent>"')
+        meaning = self.text(w["meaning"], "lots.meaning", required=True, one_line=False) if "meaning" in w else ""
+        if len(meaning) > LOT_MEANING_MAX:
+            raise self.bad("lots.meaning", f"{LOT_MEANING_MAX} caractères au plus, pas {len(meaning)}")
+        return self.post(w[STEWARD], f"lots.{STEWARD}", LOT_STEWARD) if STEWARD in w else None, meaning
 
     def watch(self, value: Any) -> Watch:
         """The board's watch (ADR 0046): its task stewards' post and its threshold, both required, its pool, and `silent`, a second threshold

@@ -143,6 +143,7 @@ class Definition:
     lots: Post | None = (
         None  # its lot steward's post (`[lots] steward`, card 598, ADR 0123 D7): conversations of their own per lot; None: no steward of lots
     )
+    lots_meaning: str = ""  # what a lot means on this board (`[lots] meaning`, ADR 0123 D8): data, told and shown, never read; empty: none
 
     @cached_property
     def cycles(self) -> Cycles:

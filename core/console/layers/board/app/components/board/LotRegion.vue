@@ -9,5 +9,5 @@ const talk = useBoardLotTalk(() => props.board, () => found.value?.name ?? props
 </script>
 
 <template>
-  <BoardLotHead :board="board" :name="lot" :lot="found" :clock="clock" :talks="talk.tally.value" :busy="l.acting.busy.value" :failure="l.acting.failure.value" @land="l.land" @abandon="l.abandon" @reopen="l.reopen" @goal="(name: string, goal: string) => l.setGoal(name, goal)" />
+  <BoardLotHead :board="board" :name="lot" :lot="found" :meaning="l.meaning.value" :clock="clock" :talks="talk.tally.value" :busy="l.acting.busy.value" :failure="l.acting.failure.value" @land="l.land" @abandon="l.abandon" @reopen="l.reopen" @goal="(name: string, goal: string) => l.setGoal(name, goal)" />
 </template>

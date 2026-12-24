@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// The head of a lot's page (card 598): its name, its state, how many cards it carries, its goal, and the Director's gestures: Atterrir and Abandonner (after a confirmation on the spot), Rouvrir, Objectif
+// The head of a lot's page (card 598): its name, its state, how many cards it carries, its goal, what the board says a lot means (unfolded while « Atterrir » is asked), and the Director's gestures: Atterrir and Abandonner (after a confirmation on the spot), Rouvrir, Objectif
 // (the field opens in place). A goal that changes while the page is read is marked, with when it was seen and the former one to unfold (card 635): this screen's alone,
 // gone with the page; the journal keeps it. A lot the board does not know is a notice, not an error. Presenter: the region acts; what is being confirmed or edited is only this screen's.
 import type { BoardLot } from "../../utils/boardLots";
 
-const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; busy: boolean; failure: string; clock: () => number; talks?: { open: number; yours: number } }>();
+const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; meaning: string; busy: boolean; failure: string; clock: () => number; talks?: { open: number; yours: number } }>();
 const emit = defineEmits<{ land: [name: string]; abandon: [name: string]; reopen: [name: string]; goal: [name: string, goal: string] }>();
 const { t } = useI18n();
 const label = useLabel();
@@ -84,6 +84,10 @@ const open = computed(() => props.lot?.state === "open");
       <button type="button" :aria-expanded="unfolded" data-test="lot-goal-unfold" @click="unfolded = !unfolded"><UIcon :name="unfolded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" />{{ t('board.lotPage.before') }}</button>
       <p v-if="unfolded" data-test="lot-goal-before">{{ was.former || t('board.lotPage.goalNone') }}</p>
     </div>
+    <section v-if="meaning" class="board-lothead__meaning" :aria-label="t('board.lotPage.meaning')" data-test="lot-meaning">
+      <span class="board-lothead__meaning-icon" :title="t('board.lotPage.meaningFrom')"><UIcon name="i-lucide-book-open-text" /></span>
+      <BaseClamp :whole="asking === 'land'"><BaseMarkdown :text="meaning" /></BaseClamp>
+    </section>
     <BaseNotice v-if="asking" tone="info" :icon="asking === 'land' ? 'i-lucide-flag' : 'i-lucide-flag-off'" :data-test="`lot-${asking}-ask`">
       <span class="board-lothead__asked">{{ asking === 'land' ? t('board.lotPage.landAsk', { name: lot.name }) : t('board.lotPage.abandonAsk', { name: lot.name }) }}</span>
       <span class="board-lothead__acts">

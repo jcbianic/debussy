@@ -656,6 +656,23 @@ def test_a_card_s_handler_is_given_its_board_s_guide_and_not_another_s(tmp_path)
     assert "alpha" not in told.kit.instructions
 
 
+@pytest.mark.proves("664:C3")
+def test_a_lot_s_steward_and_a_card_s_handler_are_given_the_same_meaning(tmp_path):
+    d = _two_boards_one_agent(tmp_path)
+    file = tmp_path / "boards" / "beta.toml"
+    file.write_text(file.read_text() + '[lots]\nmeaning = "Une version."\n')
+    d.boards.sync()
+    on_beta = d.cards.create(NewCard(title="x", board="beta")).id
+    told = []
+    for name, owner, thread in [("cage-1", f"card:{on_beta}", ""), ("lot-1", "board:beta", "lot:1.9.0")]:
+        born = d.assignments.birth(name, Birth(role="cage", owner=owner, thread=thread))
+        terms = d.assignments.terms(born.key, "cage")
+        assert terms is not None and terms.kit is not None
+        told.append(terms.kit.instructions)
+    assert told[0] == told[1]
+    assert told[0].endswith("## Ce qu'un lot veut dire sur ce board\n\nUne version.")
+
+
 def test_the_guidance_of_the_director_is_empty(tmp_path):
     d = _two_boards_one_agent(tmp_path)
     assert build.board_guidance(d.cards, d.boards)("director", "cage") == ""
