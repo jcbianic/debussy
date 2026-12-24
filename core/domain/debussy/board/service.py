@@ -1907,7 +1907,7 @@ class Boards:
         return self._active(board)[1].cycles
 
     def artifacts_seen(self, board: str) -> builtins.list[str]:
-        """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556): its own list, then the instance's for
+        """The artifact types the board's cards read first in each group (`[artifacts] first`, card 556): its own list, then the instance's for
         the types it declares and has not named (`ranked`); empty when neither says one. A reading order only: no gate reads it. No file
         read, what the console polls (the page of a card) asks: the instance's list is as `list` or `apply_preset` last read it (the console
         makes such a read at each poll of the boards)."""

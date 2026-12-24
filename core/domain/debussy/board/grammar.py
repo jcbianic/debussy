@@ -199,7 +199,7 @@ whose grammar is this module's:
 
     [artifacts]                         # optional: how the cards of the board order their artifacts (card 556); reading order only, no gate
     first = ["review"]                  # optional: the artifact types that come first in each step of a card, in this order, each a type a card
-                                        # type declares ([[types.artifacts]]) and named once; the others keep the order of the course
+                                        # type declares ([[types.artifacts]]) and named once; the others keep the order of their card type
 
     [watch]                             # optional: the task stewards, who are told of a card that stopped without a word (ADR 0046)
     steward = "gardien"                 # required: their post (like a state's `steward`)
@@ -1445,7 +1445,7 @@ class _Reader:
         return value
 
     def artifacts_first(self, value: Any) -> tuple[str, ...]:
-        """The board's `[artifacts] first` (card 556): the artifact types its cards read first in each step, each one a card type declares, once."""
+        """The board's `[artifacts] first` (card 556): the artifact types its cards read first in each group, each one a card type declares, once."""
         a = self.table(value, "artifacts")
         self.keys(a, "artifacts", "artifacts")
         what = "un type d'artefact d'un type de carte ([[types.artifacts]])"

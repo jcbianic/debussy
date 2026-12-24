@@ -183,7 +183,7 @@ const goTab = async (tab) => {
   await page.locator(`[data-test=card-artifact-bar] [data-test=card-tab-${tab}]`).click();
   await page.locator(`[data-test=card-tab-${tab}][aria-selected=true]`).waitFor({ state: "attached" });
 };
-// A piece: the bar holds only those of the stage chosen in the rail, and a piece not yet deposited has no tab, so the address opens it. That is said here, not hidden in `goTab`.
+// A piece has no tab (the rail lists them), so the address opens it. That is said here, not hidden in `goTab`, which is for the bar's tools.
 const openPiece = async (tab) => { const u = new URL(page.url()); u.searchParams.set("vue", tab); await page.goto(u.toString()); await hydrated(); };
 const openDiff = async () => { const u = new URL(page.url()); u.searchParams.set("vue", "diff"); await page.goto(u.toString()); await hydrated(); };
 const row = (name) => page.locator("[data-test=session-row]").filter({ has: page.getByRole("link", { name, exact: true }) });
@@ -2765,7 +2765,7 @@ test("a framing's contract shows its grid from the deposit; a card whose type de
   assert.match(shown.stdout, /contract: 3 criteria · 4 proofs promised/);
   await page.goto(`${BASE}/cards/${sans}`);
   await hydrated();
-  await page.locator("[data-test=card-tab-framing]").waitFor({ state: "attached" });
+  await page.locator("[data-test=card-line-framing]").waitFor({ state: "attached" });
   assert.equal(await page.locator("[data-test=card-tab-contract]").count(), 0);
   assert.doesNotMatch(debussy("card", "show", "--id", String(sans)).stdout, /contract:/);
 });
@@ -2809,7 +2809,7 @@ test("459 a card on an artifact is in focus from the first render, `f` unfolds, 
   await page.keyboard.press("f");
   await page.waitForFunction(() => document.querySelector(".page[data-rail]")?.hasAttribute("data-focus"));
   assert.equal(await focused(), true);
-  // a tab of the bar leads to another view and the screen stays in focus, the rail beside it; there is no « Parcours ▾ ».
+  // a piece of the rail leads to another view and the screen stays in focus, the rail beside it; there is no « Parcours ▾ ».
   assert.equal(await page.locator("[data-test=card-course-toggle]").count(), 0);
   await openPiece("framing");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
@@ -2821,7 +2821,39 @@ test("459 a card on an artifact is in focus from the first render, `f` unfolds, 
   assert.equal(await focused(), true);
 });
 
-test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, « Revue » in a popover, « Déplier », a note centred on its measure", EACH, async () => {
+test("650:C10 at 390 px the index folds under « Pièces N »: unfolded, a piece is chosen, it folds again and the piece is shown", EACH, async () => {
+  const type = '[[types]]\nid = "index"\nstates = ["todo", "done"]\n[[types.artifacts]]\nid = "framing"\nlabel = "Cadrage"\nform = "file"\n[[types.artifacts]]\nid = "plan"\nlabel = "Plan"\nform = "file"\n';
+  writeFileSync(join(instance, "boards", "index.toml"), '[board]\nname = "Index"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n' + type);
+  for (let i = 0; i < 100 && (await gateway("/boards/index")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const id = (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte sur un téléphone", board: "index", type: "index" }) })).json()).id;
+  const note = join(tmp, "index.md");
+  writeFileSync(note, "# Une note\n\nDu texte.\n");
+  for (const kind of ["framing", "plan"]) assert.equal(debussy("card", "artifact", "--id", String(id), "--type", kind, "--file", note).status, 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    await page.goto(`${BASE}/cards/${id}?vue=framing`);
+    await hydrated();
+    const fold = page.locator("[data-test=card-fold]");
+    const line = page.locator("[data-test=card-line-plan]");
+    assert.match(await fold.innerText(), /Pièces\s*2/);
+    assert.equal(await line.isVisible(), false, "folded");
+    await fold.click();
+    await line.click();
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "plan");
+    await line.waitFor({ state: "hidden" });
+    assert.equal(await fold.getAttribute("aria-expanded"), "false");
+    await page.click("[data-test=card-bar-prev]");   // the bar changes the piece without unfolding the index
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
+    assert.equal((await page.locator("[data-test=card-bar-open]").innerText()).trim(), "Cadrage");
+    const panel = await page.locator("[data-test=card-panel]").boundingBox();
+    assert.ok(panel.height > 100, `the panel is shown (${panel.height} px)`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing overflows");
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
+test("459 T2 the bar of the artifacts: the name of the piece open, ‹ › and n / N, « Revue » in a popover, « Déplier », a note centred on its measure", EACH, async () => {
   // Its board names a repository: without one its cards move no code forward, and have no Diff (UX 50).
   const type = '[[types]]\nid = "barre"\nstates = ["todo", "done"]\n[[types.artifacts]]\nid = "framing"\nlabel = "Cadrage"\nform = "file"\n[[types.artifacts]]\nid = "plan"\nlabel = "Plan"\nform = "file"\n';
   writeFileSync(join(instance, "boards", "barre.toml"), '[board]\nname = "Barre"\n[[repositories]]\nid = "demo"\nrepository = "acme/demo"\ndefault = true\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n' + type);
@@ -2839,15 +2871,16 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   await page.goto(`${BASE}/cards/${id}?vue=framing`);
   await hydrated();
   assert.equal(await bar.isVisible(), true);
-  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-framing", "card-tab-plan", "card-tab-diff", "card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "the pieces, the Diff of the result stage (523), then the card's own views");
-  assert.equal(await page.locator("[data-test=card-tab-framing]").getAttribute("aria-selected"), "true");
-  assert.equal(await pos(), "Artefact 1 sur 2");   // what it counts is said, so it is not read as a version (UX 49)
+  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "no tab of a piece: the card's tools alone, and no Diff on a card that touches no code (UX 50)");
+  const open = () => page.locator("[data-test=card-bar-open]").innerText();
+  assert.equal(await open(), "Cadrage");
+  assert.equal(await pos(), "Artefact1sur2");
   assert.equal(await page.locator("[data-test=card-bar-prev]").isDisabled(), true);
   await page.click("[data-test=card-bar-next]");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "plan");
-  assert.equal(await pos(), "Artefact 2 sur 2");
+  assert.equal(await pos(), "Artefact2sur2");
   assert.equal(await focused(), true);
-  await page.click("[data-test=card-tab-framing]");
+  await page.click("[data-test=card-line-framing]");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
   assert.equal(vue(), "framing");
   assert.equal(await focused(), true);
@@ -2855,7 +2888,7 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   // The sheet of a framing is wider than its column by the margin of the threads: the column, a paragraph, is what is measured, and the sheet is centred.
   const text = page.locator(".card-doc--md, .source[data-view=formatted]").first();
   const sheet = await text.boundingBox();
-  const [t, p] = [await text.locator("p").first().boundingBox(), await page.locator("[data-test=card-panel]").boundingBox()];
+  const [t, p] = [await text.locator("p:not(.source__hint)").first().boundingBox(), await page.locator("[data-test=card-panel]").boundingBox()];
   assert.ok(t.width > 400 && t.width < 900, `the measure is ${t.width}px`);
   assert.ok(Math.abs((sheet.x - p.x) - (p.x + p.width - sheet.x - sheet.width)) < 4, "centred");
   await page.click("[data-test=card-bar-review]");
@@ -3091,7 +3124,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator(`[data-test=rail-agent-card-handler]`).waitFor();
   if (process.env.E2E_SHOTS) await page.locator("[data-test=page-rail]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-carte-rail-agents.png") });   // for a demo, not a check
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);
-  assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
+  assert.equal(await page.locator("[data-test=card-line-demo]").getAttribute("aria-current"), "true");
   await page.locator("[data-test=card-versions] img").first().waitFor();
   assert.ok(await page.locator("[data-test=card-versions] img[alt='demo.png']").evaluate((img) => img.naturalWidth === 1));
   // The console is dark by default: an SVG, drawn for a light page, is inverted there (hues kept); a raster never is.
@@ -3100,9 +3133,10 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.equal(await filter("schema.svg"), "invert(1) hue-rotate(180deg)");
   assert.equal(await filter("demo.png"), "none");
   assert.equal(await page.locator("[data-test=card-piece-demo]").count(), 0);
-  assert.equal(await page.locator("[data-test=card-artifact-bar] [data-test=card-tab-demo] [data-test=card-bar-awaits]").count(), 1);
-  const first = page.locator("[data-test=card-course] [data-test=card-foryou-item]").first();
-  assert.match(await first.innerText(), /Validation/);
+  assert.equal((await page.locator("[data-test=card-bar-open]").innerText()).trim(), "La démo");   // no tab of the piece: the bar names it
+  await page.locator("[data-test=card-course] [data-test=card-line-demo] .card-chip[data-k=you]").waitFor();   // the awaited decision is marked on the piece it judges
+  assert.match(await page.locator("[data-test=card-line-demo]").getAttribute("title"), /à trancher/);
+  assert.match(await page.locator("[data-test=card-rail-next]").innerText(), /À vous\s+1/);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
   // The verdict banner is in the flow and opaque, whatever the style: it does not cover the panel (no overlap), and its ground is opaque.
   // Orbite, then Orbite with the extremes of the grammar written as variables on <html>, as the console does for a pulled style.
@@ -3190,7 +3224,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.equal(await page.locator("[data-test=chip]").count(), 0, "sent: the chip is gone");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-sent.png") });   // for a demo, not a check
   await openPiece("demo");
-  await page.locator("[data-test=card-course] [data-test=card-stage-review]", { hasText: "En revue" }).locator(".card-stage__second", { hasText: "en cours" }).waitFor({ state: "attached" });
+  await page.locator("[data-test=card-course] [data-test=card-progress-now]", { hasText: "En revue" }).waitFor({ state: "attached" });
   await page.locator("[data-test=card-decision-since]").waitFor();
   await page.locator("[data-test=card-decisions]").waitFor();   // the handler has treated the message sent above: while it works, the Gate is held and a line written now races it
   await openFold("Réglages");
@@ -3279,7 +3313,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   const questions = join(tmp, "questions.toml");
   writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
-  await page.locator("[data-test=card-course]").getByText("1 question ouverte").first().waitFor();   // an open question, read on the next poll: said in the course (the bar holds the stage chosen in the rail only, and the piece opens by its address below)
+  await page.locator("[data-test=card-course] [data-test=card-line-questions][title*='1 question ouverte']").waitFor();   // an open question, read on the next poll: said by its line (the piece opens by its address below)
   await openPiece("questions");
   await page.click("[data-test=card-answer-tri-a]");   // a choice stays on the question; « Récapitulatif » leads on, nothing is sent before it
   await page.click("[data-test=card-next]");
@@ -3288,7 +3322,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-done]").waitFor();
   await page.locator("[data-test=card-answered-tri]", { hasText: "jc a répondu : Activité" }).waitFor();
   assert.equal(await page.locator("[data-test=card-send]").count(), 0);
-  await page.locator("[data-test=card-tab-questions] [data-test=card-bar-awaits]").waitFor({ state: "detached" });
+  await page.locator("[data-test=card-line-questions] .card-chip[data-k=you]").waitFor({ state: "detached" });   // answered: nothing waits on it any more
 });
 
 test("« Autre… » opens its field right below it, with the caret: what is typed enters it, and the text stays when an option is chosen", EACH, async () => {
@@ -6081,8 +6115,8 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await openFold("Demandes");
   await rail.locator("[data-test=card-demands] li").first().waitFor();
   assert.deepEqual(await rail.locator("[data-test=card-demands] li").allInnerTexts(), ["Le cadrage · obligatoire · manquant · pour Construction", "Le prototype · facultatif · manquant · pour Construction"]);
-  assert.equal(await page.locator("[data-test=card-line-framing] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · manquant");
-  assert.equal(await page.locator("[data-test=card-line-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");
+  assert.equal(await page.locator("[data-test=card-line-framing]").getAttribute("title"), "Le cadrage, manquante : bloque la suite");   // required, and the next step is held on it
+  assert.equal(await page.locator("[data-test=card-line-proto]").getAttribute("title"), "Le prototype, demandée");
   await shot("2-card");
   const framing = join(tmp, "framing.md");
   writeFileSync(framing, "# Le cadrage\n");
@@ -6098,14 +6132,14 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await page.click("[data-test=card-option-framing-go]");
   await openFold("Demandes");
   await rail.locator("[data-test=card-demands] li", { hasText: "Les captures" }).waitFor();
-  assert.match(await page.locator("[data-test=card-line-shots] .card-tab__ask").getAttribute("title"), /^demandé · obligatoire · manquant$/);
+  assert.equal(await page.locator("[data-test=card-line-shots]").getAttribute("title"), "Les captures, exigée");
   assert.equal(debussy("card", "state", "--id", id, "--to", "build").status, 0);   // as its handler would
   await page.reload();
   await page.waitForFunction(() => ((e) => e?.title || e?.textContent.trim())(document.querySelector("[data-test=card-state]")) === "build");
   const held = debussy("card", "state", "--id", id, "--to", "validation");
   assert.equal(held.status, 3);
   assert.match(held.stdout + held.stderr, /les artefacts demandés : « Les captures »/);
-  assert.equal(await page.locator("[data-test=card-line-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");
+  assert.equal(await page.locator("[data-test=card-line-proto]").getAttribute("title"), "Le prototype, demandée");
   await shot("4-refused");
   const captures = join(tmp, "captures.md");
   writeFileSync(captures, "avant / après\n");
@@ -6113,7 +6147,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   assert.equal(debussy("card", "state", "--id", id, "--to", "validation").status, 0);
   await page.reload();
   await page.waitForFunction(() => ((e) => e?.title || e?.textContent.trim())(document.querySelector("[data-test=card-state]")) === "validation");
-  assert.equal(await page.locator("[data-test=card-line-shots] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · déposé");
+  assert.doesNotMatch(await page.locator("[data-test=card-line-shots]").getAttribute("title"), /exigée|demandée/, "deposited: the mark goes");
   await shot("5-opened");
 });
 
@@ -10118,13 +10152,13 @@ test("`?vue=` wins over the tab a card opens on, even with a verdict awaited", E
   const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo, "--file", schema);
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/cards/${id}`);
-  await page.locator("[data-test=card-tab-demo][aria-selected=true]").waitFor({ state: "attached" });
+  await page.locator("[data-test=card-line-demo][aria-current=true]").waitFor({ state: "attached" });
   await page.goto(`${BASE}/cards/${id}?vue=diff`);
   await hydrated();
   await page.locator("[data-test=card-tab-diff][aria-selected=true]").waitFor({ state: "attached" });
 });
 
-test("a validation with no before / after (the demo is optional) opens the card on its talk, never its journal, and « À vous » leads with « Validation »", EACH, async () => {
+test("a validation with no before / after (the demo is optional) opens the card on its talk, never its journal, and « À vous » leads to the Journal", EACH, async () => {
   const board = await boardNamed("Sans preuve", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Sans preuve"\n').replace('label = "La démo"', 'label = "La démo"\noptional = true'));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une validation sans captures", board }) })).json();
   assert.equal((await (await gateway(`/cards/${id}`)).json()).awaited.length, 1, "the Validation is awaited with nothing deposited");
@@ -10132,7 +10166,8 @@ test("a validation with no before / after (the demo is optional) opens the card 
   await hydrated();
   await page.locator("[data-test=card-bar-talk][aria-pressed=true]").waitFor({ state: "attached" });   // « À vous » lists the journal's text as the proof, but the page opens on the talk
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-284-validation-journal.png") });   // for a demo, not a check
-  assert.match(await page.locator("[data-test=card-foryou-item]").first().innerText(), /Validation/);
+  await page.click("[data-test=card-rail-next]");   // « À vous 1 » leads to the Journal, where the proof is
+  await page.waitForURL(/vue=journal/);
 });
 
 test("a questionnaire is a bubble in the conversation: an option is chosen there, « Autre… » is written in the field, and the answers go from the thread", EACH, async () => {

@@ -321,6 +321,7 @@ class CardTypeView(Drawn):
     states: list[str] = []
     birth: str = ""
     sources: dict[str, list[str]] = {}
+    grouped: bool = False  # the board files one (`group`); else `artifacts` are grouped by state, and a card's page lists them plain
     artifacts: list[ArtifactTypeView] = []
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
@@ -338,6 +339,7 @@ class CardTypeView(Drawn):
             states=list(t.states) or [s.id for s in x.states],
             birth=x.birth(t),
             sources={s: list(w) for s, w in t.sources},
+            grouped=any(a.group for a in t.artifacts),
             artifacts=[ArtifactTypeView.of(a, ranks[a.id], gated[a.id]) for a in x.staged(t)],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],

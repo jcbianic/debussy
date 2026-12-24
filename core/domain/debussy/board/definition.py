@@ -138,7 +138,7 @@ class Definition:
     guide: str = ""
     artifacts_first: tuple[
         str, ...
-    ] = ()  # the artifact types its cards read first in each step (`[artifacts] first`); none: the course's order
+    ] = ()  # the artifact types its cards read first in each group (`[artifacts] first`); none: the card type's order
     members: Mapping[str, Member] = field(default_factory=dict)
     lots: Post | None = (
         None  # its lot steward's post (`[lots] steward`, card 598, ADR 0123 D7): conversations of their own per lot; None: no steward of lots

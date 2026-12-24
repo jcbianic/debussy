@@ -28,11 +28,6 @@ export type CardDecideBody = CardChoice & { seen: number };
 export type CardRefusal = { line: CardDetail["journal"][number]; from: number; to: number; choice: CardChoice };
 
 export type CardDemand = Schemas["DemandedView"];
-export function cardDemandMark(demands: readonly CardDemand[], type: string, { t }: Tongue): string {
-  const of = demands.filter((d) => d.type === type);
-  const d = of.find((x) => x.missing) ?? of.at(-1);
-  return d ? [t("card.demand.asked"), ...demandHow(d, t)].join(" · ") : "";
-}
 const demandHow = (d: CardDemand, t: Tongue["t"]) => [d.required ? t("card.demand.required") : t("card.demand.optional"), d.deposited ? t("card.demand.deposited") : t("card.demand.missing")];
 export const cardDemandText = (d: CardDemand, { t }: Tongue) =>
   [d.type_label, ...demandHow(d, t), ...(d.state_label ? [t("card.demand.forState", { state: d.state_label })] : []), ...(d.always ? [t("card.demand.always")] : [])].join(" · ");
@@ -330,3 +325,14 @@ export const CARD_SOURCE_ICON: Record<CardDiffSource["source"], { icon: string; 
   parent: { icon: "i-lucide-git-fork", muted: false },
   default: { icon: "i-lucide-git-branch", muted: true },
 };
+
+const lastDeposit = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((x) => x.id)));
+/** The shelves with a deposit, the latest first. */
+export const cardDeposited = (d: Pick<CardDetail, "groups">) => d.groups.flatMap((g) => g.types).filter((s) => s.count > 0).sort((a, b) => lastDeposit(b) - lastDeposit(a));
+
+/** A prototype has no verdict of its own, so it stays "undecided" for good: it asks for the Director only while it is newer than what a verdict awaits on, or, when none awaits, than every other deposit. */
+export function cardTryPrototype(d: Pick<CardDetail, "groups">): CardShelf | undefined {
+  const all = cardDeposited(d);
+  const judged = d.groups.flatMap((g) => g.types).find((s) => s.awaited && s.count > 0);
+  return d.groups.flatMap((g) => g.types).find((s) => s.form === "prototype" && s.count > 0 && s.versions.at(-1)?.decision === null && (judged ? lastDeposit(s) > lastDeposit(judged) : all[0] === s));
+}

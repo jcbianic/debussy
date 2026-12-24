@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import type { CardDemand } from "./cards.ts";
 import type { CardPhase, CardRow, CardTimelineView } from "./cardTimeline.ts";
-import { cardCrumbs, cardDemandMark, cardDemandText, cardLinkState, cardOutcomeText, cardTabLabel } from "./cards.ts";
+import { cardCrumbs, cardDemandText, cardLinkState, cardOutcomeText, cardTabLabel } from "./cards.ts";
 import { cardFrictionChips, cardPhaseLabel, cardPhaseWindow, cardRowText, cardTimelineSummary, cardWaitHint } from "./cardTimeline.ts";
 import { cardRailAction } from "./cardRail.ts";
 import { cardTimeSplit } from "./cardTime.ts";
@@ -58,9 +58,7 @@ test("the timeline's sentence, its phases and its rows are said in English", () 
 
 test("a demand, an outcome, a pull request's state, a tab and a trail are said in English", () => {
   const demand = { type: "spec", type_label: "Spec", required: true, deposited: false, missing: true, state_label: "Framing", always: true } as CardDemand;
-  assert.equal(cardDemandMark([demand], "spec", en), "asked for · required · missing");
   assert.equal(cardDemandText(demand, en), "Spec · required · missing · for Framing · a deposit after the request is also required by the board");
-  assert.equal(cardDemandMark([{ ...demand, required: false, deposited: true, missing: false }], "spec", fr), "demandé · facultatif · déposé");
   assert.deepEqual(["success", "failure", ""].map((o) => cardOutcomeText(o, en)), ["finished, succeeded", "finished, failed", "in progress"]);
   assert.deepEqual(["open", "merged", "closed"].map((s) => cardLinkState(s, en)!.label), ["Open", "Merged", "Closed"]);
   assert.equal(cardLinkState("merged", fr)!.label, "Fusionnée");

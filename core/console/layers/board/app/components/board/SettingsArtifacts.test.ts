@@ -42,11 +42,21 @@ test("533:C9 every tab is drawn: the others are hidden until found, and finding 
   assert.deepEqual(emitted["update:tab"], [["bug"]]);
 });
 
-test("533:C9 the rows are grouped by group in the served order, an ungrouped artifact under no heading", async () => {
+test("533:C9 the rows are grouped by group in the served order, the ungrouped artifacts under « Autres artefacts »", async () => {
   const { find, findAll } = await mounted();
   const body = find("[data-test=board-artifacts-feature]")!;
-  assert.deepEqual([...body.querySelectorAll("tr")].slice(1).map((r) => r.getAttribute("data-test") ?? text(r)), ["Cadrage", "board-artifact-feature-spec", "board-artifact-feature-plan", "board-artifact-feature-demo", "board-artifact-feature-shots"]);
-  assert.equal(findAll("[data-key='types.artifacts.group']").length, 1);
+  assert.deepEqual([...body.querySelectorAll("tr")].slice(1).map((r) => r.getAttribute("data-test") ?? text(r)), ["Cadrage", "board-artifact-feature-spec", "board-artifact-feature-plan", "Autres artefacts", "board-artifact-feature-demo", "board-artifact-feature-shots"]);
+  assert.equal(findAll("[data-key='types.artifacts.group']").length, 2);
+});
+
+const headings = async (artifacts: ReturnType<typeof artifact>[]) => {
+  const { find } = await mounted({ board: { ...board, types: [type("feature", { artifacts })] } });
+  return [...find("[data-test=board-artifacts-feature]")!.querySelectorAll("[data-key='types.artifacts.group']")].map(text);
+};
+
+test("533:C9 650:C11 the group with no name is titled beside a named one, never alone", async () => {
+  assert.deepEqual(await headings([artifact("spec", 0, { group: "Cadrage" }), artifact("demo", 1)]), ["Cadrage", "Autres artefacts"]);
+  assert.deepEqual(await headings([artifact("demo", 0), artifact("plan", 1)]), []);
 });
 
 test("533:C9 a long description has its button, a missing one is said", async () => {

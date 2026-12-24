@@ -4,15 +4,16 @@ import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
-import { AWAITED, CHANGES, GROUPS, SOURCE, WAITING, detail } from "../../../test/fixtures.ts";
+import { AWAITED, CHANGES, GROUPS, SOURCE, WAITING } from "../../../test/fixtures.ts";
 import { cardDiffContents } from "../../utils/cardDiffContents.ts";
 import { cardTalkAsks } from "../../utils/cardTalk.ts";
 import ChangeFiles from "./ChangeFiles.vue";
 import ChangeQueue from "./ChangeQueue.vue";
-import Course from "./Course.vue";
 import Decisions from "./Decisions.vue";
 import Filters from "./Filters.vue";
 import Pause from "./Pause.vue";
+import Pieces from "./Pieces.vue";
+import Progress from "./Progress.vue";
 import RailAgents from "./RailAgents.vue";
 import State from "./State.vue";
 import TalkAsk from "./TalkAsk.vue";
@@ -40,34 +41,23 @@ test("the pause, the state and the filters say their words in English", async ()
   });
 });
 
-test("the rail names its stages' status, its end and its decisions' in English", async () => {
-  const stage = (id: string, status: string, more = {}) => ({ stage: id, label: id, status, seconds: 0, result: false, decisions: [], pieces: [], steps: [{ state: id, label: id, status, visits: [], seconds: 0 }], ...more });
-  const decision = (status: string) => ({ decision: "go", label: "Go", status, option: "", option_label: "Yes", green: true, before: "b", opens: "b", pieces: [{ type: "demo", role: "judged" }] });
-  const course = [stage("Frame", "visited"), stage("Build", "current", { decisions: [decision("awaited")] }), stage("Ship", "never", { result: true, decisions: [{ ...decision("upcoming"), decision: "ship", label: "Ship it", pieces: [] }] })];
+test("the rail's progress and lines say their words and their gestures in English", async () => {
+  const state = (s: string, status: "current" | "visited" | "never") => ({ kind: "state" as const, key: s, label: s, status, seconds: 0, visits: 2 });
+  const steps = [state("Frame", "current"), { kind: "decision" as const, key: "go", decision: "go", label: "Go", status: "awaited" as const, option: "" }];
+  const line = (type: string, label: string, more = {}) => ({ type, label, form: "file", version: 0, open: 0, state: "optional" as const, awaits: "" as const, verdict: null, asked: "" as const, ask: true, require: null, held: "" as const, ...more });
+  const groups = [{ label: "Plan", lines: [line("plan", "The plan"), line("note", "The note", { asked: "optional", ask: false, require: { state: "b", label: "Build" } })], offers: [{ type: "report", label: "The report", form: "link" }] }];
   await inLanguage("en", async () => {
-    const { find } = await mount(Course, { detail: detail({ course: course as never, outcome: "" }) });
-    assert.equal(find("[data-test=card-course]")!.getAttribute("aria-label"), "The card's path");
-    assert.equal(text(find, "[data-test=card-stage-Frame] .card-stage__second"), "gone through");
-    assert.equal(text(find, "[data-test=card-stage-Build] .card-stage__second"), "in progress");
-    assert.equal(text(find, "[data-test=card-stage-Ship] .card-stage__second"), "never reached");
-    assert.match(text(find, "[data-test=card-frieze-go]"), /Go\s*awaits your decision/);
-    assert.equal(text(find, "[data-test=card-frieze-ship]"), "Ship itto come");
-    const done = await mount(Course, { detail: detail({ course: course as never, outcome: "success" }) });
-    assert.equal(text(done.find, "[data-test=card-stage-Build] .card-stage__second"), "finished, succeeded");
-  });
-});
-
-test("536 the rail's lines say their tags and their gestures in English", async () => {
-  const shelf = (type: string, label: string) => ({ ...GROUPS[0]!.types[0]!, type, label, count: 0, versions: [], awaited: false, open: 0 });
-  const course = [{ stage: "a", label: "Frame", status: "current", seconds: 0, result: false, decisions: [], pieces: [{ type: "plan", role: "free" }, { type: "note", role: "free" }, { type: "report", role: "free" }], steps: [{ state: "a", label: "Frame", status: "current", visits: [], seconds: 0 }] }] as never;
-  const d = detail({ course, outcome: "", groups: [{ label: "", types: [shelf("plan", "The plan"), shelf("note", "The note")] }], demands: [{ type: "note", type_label: "The note", state: "", state_label: "", required: false, deposited: false, missing: true, always: false, description: "" }], ask_steps: [{ state: "b", label: "Build", demandable: ["note"] }], type: { artifacts: [{ id: "report", label: "The report", form: "link" }] } as never });
-  await inLanguage("en", async () => {
-    const { find } = await mount(Course, { detail: d });
-    assert.equal(text(find, "[data-test=card-line-plan] .card-line__tag"), "optional");
-    assert.equal(text(find, "[data-test=card-line-note] .card-line__tag"), "asked for");
+    const progress = await mount(Progress, { progress: { steps, current: steps[0] as never, rank: 1, total: 1, ended: "" } });
+    assert.equal(progress.find("[data-test=card-course-progress]")!.getAttribute("aria-label"), "Progress");
+    (progress.find("[data-test=card-progress-now]") as HTMLElement).click();
+    await nextTick();
+    assert.match(text(progress.find, "[data-test=card-progress-steps]"), /Frame×2.*Goyours/);
+    const { find } = await mount(Pieces, { groups, tab: "", count: 0 });
+    assert.equal(find("[data-test=card-line-plan]")!.getAttribute("aria-label"), "The plan, optional");
+    assert.equal(find("[data-test=card-line-note]")!.getAttribute("aria-label"), "The note, asked for");
     assert.equal(find("[data-test=card-ask-plan]")!.getAttribute("aria-label"), "Ask for “The plan”");
     assert.equal(find("[data-test=card-require-note]")!.getAttribute("aria-label"), "Require “The note” before “Build”");
-    assert.equal(find("[data-test=card-tray]")!.getAttribute("aria-label"), "Ask for one more artifact: Frame");
+    assert.equal(find("[data-test=card-tray]")!.getAttribute("aria-label"), "Ask for one more artifact: Plan");
     assert.equal(text(find, "[data-test=card-tray-say]"), "one more artifact");
   });
 });

@@ -159,7 +159,7 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
     await page.locator("[data-test=card-decision-bar]").waitFor();
 
     begin("p2");
-    await click("demo", T.read, page.locator("[data-test=card-tab-screens]").first(), () => wait(1200), { focus: full });
+    await click("demo", T.read, page.locator("[data-test=card-line-screens]").first(), () => wait(1200), { focus: full });
     await page.locator("[data-test=card-captures]").waitFor();
     await click("captures", T.click, page.locator("[data-test=viewer-full]"), () => wait(1000));
     await click("full", T.quick, page.locator("[data-test=card-zone]"), () => wait(500));

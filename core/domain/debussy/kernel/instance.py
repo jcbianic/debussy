@@ -44,7 +44,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     after = "14d"               # optional: how long a card stays at a final state before it is told, `<n>m|h|d`, 1m to 365d (default 7d)
     prune = true                # optional: the archivist also prunes: only the last version of each type of artifact keeps its file (default false)
 
-    [artifacts]                 # optional: the artifact types every board's cards read first in each step (card 556), the most urgent first;
+    [artifacts]                 # optional: the artifact types every board's cards read first in each group (card 556), the most urgent first;
     first = ["walkthrough", "review"]   # read at each ask, so a change applies at once; a board's own list comes before it, a type a board does not
                                 # declare is ignored on it; a list that does not read is ignored whole (`artifacts_first` says why), never a reason to stop
 

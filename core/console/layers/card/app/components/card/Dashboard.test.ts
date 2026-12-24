@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { h, nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
-import { ADVICE, AWAITED, CAPTURES, COURSE, DAG, DEMO, GROUPS, SHELVES, WAITING, SERVER, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, AWAITED, CAPTURES, DAG, DEMO, GROUPS, WAITING, SERVER, detail, PR } from "../../../test/fixtures.ts";
 import { CARD_TALK_TAB, type CardDetail, type CardHeldDecision } from "../../utils/cards.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
@@ -30,11 +30,11 @@ const verdict = { verdict: () => h("div", { "data-test": "card-decisions" }, "la
 const props = (more = {}) => ({ detail: answered(), tab: "demo", clock: () => NOW, reading: { texts: {} }, lines: [], ...more });
 
 test("a card's page draws its rail, its bar of tabs, the open type and, at its foot, what it awaits: the description and the totals are the rail's", async () => {
-  const { find } = await mount(Dashboard, props(), verdict);
+  const { find } = await mount(Dashboard, props(), { ...verdict, rail: () => h("nav", { "data-test": "card-course" }) });
   assert.ok(!find("[data-test=card-brief]"), "the description is the rail's");
   assert.ok(!find("[data-test=card-totals]"), "the totals are the rail's");
-  assert.ok(find("[data-test=card-artifact-bar] [data-test=card-tab-demo]"), "the pieces are the bar's");
-  assert.equal(find("[data-test=card-course] [data-test=card-tab-demo]"), null, "not the rail's");
+  assert.equal(find("[data-test=card-artifact-bar] [data-test=card-tab-demo]"), null, "650:C3 the pieces are the rail's");
+  assert.equal(find(".card-main [data-test=card-course]"), null, "the rail is the page's slot, beside the column");
   assert.equal(find("[data-test=card-tabs]"), null, "no tabs by category");
   assert.equal(find("[data-test=card-pieces]"), null, "no chips for the pieces of the verdict");
   assert.ok(find("[data-test=card-versions]"));
@@ -69,7 +69,8 @@ test("a file, a prototype and a captures tab have no head of their own; the pane
   }
   const { find, set } = await mount(Dashboard, props());
   const panel = find("[role=tabpanel]")!;
-  assert.equal(panel.getAttribute("aria-labelledby"), "card-tab-demo");
+  assert.equal(panel.getAttribute("aria-labelledby"), null, "a piece has no tab to be named by");
+  assert.equal(panel.getAttribute("aria-label"), DEMO.label);
   await set({ tab: "journal" });
   assert.equal(panel.getAttribute("aria-labelledby"), "card-tab-journal");
   await set({ tab: "echange" });
@@ -138,11 +139,10 @@ test("the metrics' tab draws the card's figures in three sections, Coût, Temps 
   assert.deepEqual(findAll("[data-test=card-panel] [data-test=figures-section]").map((s) => s.querySelector("h3")!.textContent), ["Coût", "Temps", "Mesure"]);
 });
 
-test("an archived card awaits nothing, and a card with no board has no stage to draw: its bar holds what was deposited, the Journal and the Timeline", async () => {
+test("an archived card awaits nothing, and a card with no board: its bar holds the open piece, the Journal and the Timeline", async () => {
   const { find } = await mount(Dashboard, props({ detail: detail({ card: { ...detail().card, archived_at: "x" }, course: [] }) }));
   assert.equal(find("[data-test=card-decisions]"), null);
-  assert.equal(find("[data-row^='stage:']"), null);
-  assert.ok(find("[data-test=card-artifact-bar] [data-test=card-tab-demo]"));
+  assert.ok(find("[data-test=card-artifact-bar] [data-test=card-bar-open] span"));
   assert.ok(find("[data-test=card-artifact-bar] [data-test=card-tab-journal]"));
 });
 
@@ -181,7 +181,7 @@ test("on the talk the course folds behind « Parcours », shut at first and agai
   const fold = find("[data-test=card-course-fold]") as HTMLButtonElement;
   assert.equal(fold.textContent!.trim(), "Parcours");
   assert.equal(fold.getAttribute("aria-expanded"), "false");
-  assert.equal(find("[data-test=card-course]")!.id, fold.getAttribute("aria-controls"));
+  assert.equal(find(".card-split")!.id, fold.getAttribute("aria-controls"));
   assert.equal(find(".card-split")!.hasAttribute("data-course"), false);
   fold.click();
   await nextTick();
@@ -205,20 +205,14 @@ test("the diff tab is a titled panel that holds the diff slot, the dashboard kno
   assert.equal(!!find("[data-test=card-versions]"), false);
 });
 
-test("523:C6 the Diff is among the tools, with its tally, whatever the stage", async () => {
+test("523:C6 the Diff is among the tools, with its tally, once", async () => {
   const { find, findAll, set } = await mount(Dashboard, props({ tab: "demo" }), { "diff-tally": () => h("span", { "data-test": "tally" }, "3/12") });
   assert.equal(find("[data-test=card-tab-diff] [data-test=tally]")!.textContent, "3/12");
   assert.deepEqual(findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id).filter((id) => ["card-tab-diff", "card-tab-metrics"].includes(id)), ["card-tab-diff", "card-tab-metrics"], "the first of the tools");
-  (find("[data-test=card-stage-framing]") as HTMLElement).click();
-  await nextTick();
-  assert.equal(find("[data-test=card-tab-diff] [data-test=tally]")!.textContent, "3/12", "the choice of a stage does not take it away");
   assert.equal(findAll("[data-test=card-bar-tabs] [role=tab]").filter((t) => t.id === "card-tab-diff").length, 1, "once");
   await set({ tab: "diff" });
   assert.equal(find("[data-test=card-tab-diff]")!.getAttribute("aria-selected"), "true");
 });
-
-const chosen = (find: (s: string) => Element | null) => (find("[data-test=card-course] [data-stage][aria-pressed=true]")?.getAttribute("data-test") ?? "").replace("card-stage-", "");
-const pieces = (findAll: (s: string) => Element[]) => findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id.replace("card-tab-", "")).filter((x) => !["diff", "metrics", "contract", "echange", "journal", "timeline"].includes(x));
 
 test("the timeline's tab draws the journal told as time once it is read, and says it is being read until then", async () => {
   const timeline = {
@@ -698,15 +692,6 @@ test("a contact beyond the handler of a delegation under the centre, clicked in 
   assert.deepEqual(emitted["update:centre"], [["d1"]]);
 });
 
-test("523:C5 « À vous » (the page's slot) heads the rail; none given, no block", async () => {
-  const { find } = await mount(Dashboard, props(), { "for-you": () => h("i", { "data-test": "card-foryou" }) } as never);
-  const column = find("[data-test=card-course]")!;
-  assert.equal(column.children[1]!.querySelector("[data-test=card-foryou]") !== null, true, "in the rail, after « Échange »");
-  const none = await mount(Dashboard, props());
-  assert.equal(none.find("[data-test=card-foryou]"), null, "no entry, no block");
-  assert.equal(none.find(".card-course__head"), null);
-});
-
 const withRun = () => { const r = star(); r.parties.find((p) => p.key === "assignment:2")!.runs = [{ session: "s2", n: 1, status: "done", started_at: relationsFixture.T(3), ended_at: relationsFixture.T(4) }] as never; return r; };
 const joining = (more = {}) => relating({ relations: withRun(), ...more });
 const shifted = (el: Element | null) => el!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
@@ -800,7 +785,7 @@ test("462 the bar above the card's panel keeps its rule; only the one in a page'
 });
 
 test("523:C1 one rail and one bar above the panel: no « Parcours ▾ », no popover, so Escape has nothing to close and the rail stays", async () => {
-  const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "framing" }), { "bar-end": () => h("button", { "data-test": "page-unfold" }, "Déplier") });
+  const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "framing" }), { "bar-end": () => h("button", { "data-test": "page-unfold" }, "Déplier"), rail: () => h("nav", { "data-test": "card-course" }) });
   assert.equal(find("[data-test=card-course-toggle]"), null, "no « Parcours ▾ »");
   assert.equal(find(".card-course-col"), null, "no popover wrapper");
   assert.equal(findAll("[data-test=card-course]").length, 1, "one rail");
@@ -815,20 +800,8 @@ test("523:C1 one rail and one bar above the panel: no « Parcours ▾ », no pop
   await nextTick();
   assert.equal(find("[data-test=card-course]")!.outerHTML, before, "Escape changes nothing: there is no popover");
   assert.equal(emitted.tab?.length ?? 0, 0);
-  (find("[data-test=card-tab-demo]") as HTMLElement).click();
-  assert.deepEqual(emitted.tab?.at(-1), ["demo"], "a tab of it emits the tab");
-});
-
-test("523:C4 a stage with no piece deposited leaves one tab in the tab order (the first tool) and the panel named by its own label, not by an id that is gone", async () => {
-  const { find, findAll } = await mount(Dashboard, props({ detail: full(), tab: "demo" }));
-  (find("[data-test=card-stage-build]") as HTMLElement).click();
-  await nextTick();
-  assert.deepEqual(findAll("[data-test=card-bar-tabs] [role=tab]").filter((t) => (t as HTMLButtonElement).tabIndex === 0).map((t) => t.id), ["card-tab-diff"]);
-  const panel = find("[data-test=card-panel]")!;
-  const by = panel.getAttribute("aria-labelledby");
-  assert.ok(by ? !!find(`[id="${by}"]`) : !!panel.getAttribute("aria-label"), "named by a tab that is drawn, or by itself");
-  assert.equal(by, null);
-  assert.equal(panel.getAttribute("aria-label"), "La démo");
+  (find("[data-test=card-tab-journal]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab?.at(-1), ["journal"], "a tab of it emits the tab");
 });
 
 test("523:C6 each tool opens its view in one click: Diff, Métriques, Contrat, Échange, Journal, Chronologie; the counts are the tools' own", async () => {
@@ -836,7 +809,7 @@ test("523:C6 each tool opens its view in one click: Diff, Métriques, Contrat, �
   const { find, findAll, emitted } = await mount(Dashboard, props({ detail: answered({ contract, journal: [{ id: 1 }, { id: 2 }] as never }) }));
   const bar = find("[data-test=card-bar-tabs]")!;
   const tabs = findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id);
-  assert.ok(tabs.includes("card-tab-diff"), "the Diff, with the result stage's pieces");
+  assert.ok(tabs.includes("card-tab-diff"), "the Diff, a tool");
   assert.deepEqual(tabs.slice(-4), ["card-tab-metrics", "card-tab-contract", "card-tab-journal", "card-tab-timeline"], "the tools close the one list");
   for (const tab of ["diff", "metrics", "contract", "journal", "timeline"]) {
     (bar.querySelector(`#card-tab-${tab}`) as HTMLElement).click();
@@ -910,57 +883,6 @@ test("500:C1 the tab of a server draws the page's slot with its type and label, 
   assert.ok(find("[data-test=card-version-open-1]") !== null, "« Ouvrir en pleine page » stays");
 });
 
-const full = (more = {}) => detail({ course: COURSE, groups: [{ label: "", types: SHELVES }], ...more });
-
-test("523:C4 at load the open piece's stage is chosen, else the current one; a tool keeps the choice; a piece of another stage moves it", async () => {
-  const framing = await mount(Dashboard, props({ detail: full(), tab: "framing" }));
-  assert.equal(chosen(framing.find), "framing");
-  assert.deepEqual(pieces(framing.findAll), ["questions", "framing"], "the bar holds that stage's pieces");
-  const demo = await mount(Dashboard, props({ detail: full(), tab: "demo" }));
-  assert.equal(chosen(demo.find), "validation");
-  assert.deepEqual(pieces(demo.findAll), ["demo", "pr"]);
-  const tool = await mount(Dashboard, props({ detail: full(), tab: "journal" }));
-  assert.equal(chosen(tool.find), "validation", "no piece open: the card's current stage");
-  await tool.set({ tab: "framing" });
-  assert.equal(chosen(tool.find), "framing", "a piece of another stage moves it ([ and ])");
-  await tool.set({ tab: "metrics" });
-  assert.equal(chosen(tool.find), "framing", "a tool keeps it");
-  await tool.set({ tab: "diff" });
-  assert.equal(chosen(tool.find), "framing", "so does the Diff");
-  await tool.set({ tab: "demo" });
-  assert.equal(chosen(tool.find), "validation");
-});
-
-test("523:C4 a click on a stage shows its pieces and opens the first; a stage with none keeps the panel and says so", async () => {
-  const { find, findAll, emitted, set } = await mount(Dashboard, props({ detail: full(), tab: "demo" }));
-  const click = async (stage: string) => { (find(`[data-test=card-stage-${stage}]`) as HTMLElement).click(); await nextTick(); };
-  await click("framing");
-  assert.equal(chosen(find), "framing");
-  assert.deepEqual(pieces(findAll), ["questions", "framing"]);
-  assert.deepEqual(emitted.tab!.at(-1), ["questions"], "the first piece deposited");
-  await set({ tab: "questions" });
-  const before = emitted.tab!.length;
-  await click("build");
-  assert.equal(chosen(find), "build");
-  assert.equal(emitted.tab!.length, before, "nothing to open: the panel stays");
-  assert.match(find("[data-test=card-bar-none]")!.textContent!, /Rien de déposé à Construction/);
-  assert.ok(find("[data-test=card-panel]"), "the panel is still there");
-  await click("validation");
-  assert.equal(emitted.tab!.at(-1)![0], "demo", "a piece open that is not the stage's: its first");
-});
-
-test("523:C4 a click on the stage of the piece open does not change the piece; a card changed resets the choice", async () => {
-  const { find, emitted, set } = await mount(Dashboard, props({ detail: full(), tab: "pr" }));
-  (find("[data-test=card-stage-validation]") as HTMLElement).click();
-  await nextTick();
-  assert.equal(emitted.tab?.length ?? 0, 0, "the open piece is the stage's");
-  (find("[data-test=card-stage-framing]") as HTMLElement).click();
-  await nextTick();
-  assert.equal(chosen(find), "framing");
-  await set({ detail: full({ card: { ...detail().card, id: 99 } }), tab: "journal" });
-  assert.equal(chosen(find), "validation", "another card: the current stage again");
-});
-
 // The dashboard notes where the clicked `[data-tab]` was, and once the tab has changed brings the window by the gap to the element of that tab that is drawn.
 test("532 a click on a tab notes its place; once the tab changed the window is scrolled by the gap, so the tab stays under the pointer", async () => {
   const scrolled: number[] = [];
@@ -971,55 +893,45 @@ test("532 a click on a tab notes its place; once the tab changed the window is s
     await set({ tab: "framing" });
     await settle();
     assert.deepEqual(scrolled, [], "a change with no click moves nothing");
-    const tab = find("[data-test=card-artifact-bar] [data-tab=questions]")!;
+    const tab = find("[data-test=card-artifact-bar] [data-tab=journal]")!;
     (tab as HTMLElement).getBoundingClientRect = () => ({ top: 300 }) as DOMRect;
     tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     (tab as HTMLElement).getBoundingClientRect = () => ({ top: 340 }) as DOMRect;
     (tab as HTMLElement).getClientRects = () => [{}] as unknown as DOMRectList;
-    await set({ tab: "questions" });
+    await set({ tab: "journal" });
     await settle();
     assert.deepEqual(scrolled, [40]);
   } finally { window.scrollBy = old; }
 });
 
-// « À vous » precedes the bar and its entries carry the same `data-tab`: the gap is that of the element clicked, not of the first one drawn.
-test("532 a click on a bar tab that « À vous » also lists measures the tab clicked, not the entry", async () => {
+// The rail precedes the bar and its lines carry the same `data-tab`: the gap is that of the element clicked, not of the first one drawn.
+test("532 a click on a bar tab that the rail also lists measures the tab clicked, not the line", async () => {
   const scrolled: number[] = [];
   const old = window.scrollBy;
   window.scrollBy = ((_: number, y: number) => { scrolled.push(y); }) as typeof window.scrollBy;
   try {
-    const { find, set } = await mount(Dashboard, props({ tab: "demo" }), { "for-you": () => h("button", { "data-test": "card-foryou-item", "data-tab": "questions" }) } as never);
+    const { find, set } = await mount(Dashboard, props({ tab: "demo" }), { rail: () => h("button", { "data-test": "rail-line", "data-tab": "journal" }) });
     const drawn = () => [{}] as unknown as DOMRectList;
-    const entry = find("[data-test=card-foryou-item]") as HTMLElement;
+    const entry = find("[data-test=rail-line]") as HTMLElement;
     entry.getBoundingClientRect = () => ({ top: 50 }) as DOMRect;
     entry.getClientRects = drawn;
-    const tab = find("[data-test=card-artifact-bar] [data-tab=questions]") as HTMLElement;
+    const tab = find("[data-test=card-artifact-bar] [data-tab=journal]") as HTMLElement;
     tab.getBoundingClientRect = () => ({ top: 300 }) as DOMRect;
     tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     tab.getBoundingClientRect = () => ({ top: 340 }) as DOMRect;
     tab.getClientRects = drawn;
-    await set({ tab: "questions" });
+    await set({ tab: "journal" });
     await settle();
-    assert.deepEqual(scrolled, [40], "the tab clicked, not the entry of « À vous »");
+    assert.deepEqual(scrolled, [40], "the tab clicked, not the line of the rail");
   } finally { window.scrollBy = old; }
 });
 
-test("536 the rail's ask, require and dismiss go up to the page as one gesture, and asking comes down to the rail", async () => {
-  const d = full({ demands: [{ type: "plan", type_label: "Le plan", state: "", state_label: "", required: false, deposited: false, missing: true, always: false, description: "" }], ask_steps: [{ state: "validation", label: "À valider", demandable: ["plan"] }] });
-  const plan = { ...PR, type: "plan", label: "Le plan", form: "file", count: 0, versions: [], awaited: false };
-  const course = d.course.map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }, { type: "architecture", role: "free" }] } : g));
-  const wish = { ...d, course, groups: [{ label: "", types: [...SHELVES, plan] }], type: { artifacts: [{ id: "architecture", label: "L'architecture", form: "file" }] } };
-  const { find, emitted } = await mount(Dashboard, props({ detail: wish, asking: { type: "plan", busy: false, failure: "Refusé." } }));
-  (find("[data-test=card-require-plan]") as HTMLElement).click();
-  (find("[data-test=card-tray] button") as HTMLElement).click();
-  (find("[data-row='refusal:plan'] button") as HTMLElement).click();
-  assert.deepEqual(emitted.rail, [[{ require: "plan", step: "validation" }], [{ ask: "architecture" }], [{ dismiss: true }]]);
-  assert.match(find("[data-row='refusal:plan']")!.textContent!, /Refusé/);
-  assert.equal(find("[data-test=card-bar-offered]"), null, "the bar draws no tray");
-});
 
-test("630 the rail's « Échange » opens the talk tab", async () => {
-  const { find, emitted } = await mount(Dashboard, props());
-  (find("[data-test=card-course] [data-test=card-rail-talk]") as HTMLElement).click();
-  assert.deepEqual(emitted.tab, [["echange"]]);
+test("650 the page's mark for an unread message reaches the bar; the Contrat asked for with no grid is named by itself, not by a tab that is not there", async () => {
+  const handler = detail().handler ?? ({ id: "s1", name: "card-42", status: "idle" } as never);
+  const { find, set } = await mount(Dashboard, props({ detail: answered({ handler, waiting: [], contract: null }) }), { "bar-mark": () => h("i", { id: "unread" }) });
+  assert.ok(find("[data-test=card-bar-talk] #unread"));
+  await set({ tab: "contract" });
+  assert.equal(find("[role=tabpanel]")!.getAttribute("aria-labelledby"), null);
+  assert.equal(find("[role=tabpanel]")!.getAttribute("aria-label"), "Contrat");
 });

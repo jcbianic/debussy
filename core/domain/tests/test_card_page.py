@@ -328,8 +328,14 @@ def test_without_a_group_the_artifacts_are_filed_by_the_stage_where_they_are_dep
     assert staged(world, board) == [
         ("Cadrage", ["framing"]),  # asked by the decision that opens `build`
         ("Construction", ["demo"]),  # asked by the entry of `validation`
-        ("Autres artefacts", ["questions", "screens"]),  # asked by no entry
+        ("", ["questions", "screens"]),  # asked by no entry: the console names them
     ]
+    assert world.cards.get("1").type.grouped is False  # card 650: the card's page draws one plain list, whatever the stages above
+
+
+def test_a_type_whose_board_files_an_artifact_is_grouped(world):
+    staged(world, SELF)
+    assert world.cards.get("1").type.grouped is True
 
 
 def test_a_group_the_board_declares_is_kept_and_follows_the_stages(world):

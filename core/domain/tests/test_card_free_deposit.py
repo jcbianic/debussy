@@ -73,6 +73,14 @@ def test_a_free_file_is_deposited_and_its_line_carries_the_free_type(landing, fi
     assert landing.cards.deposits.deposited("1", "free:note-de-route").files[0].text == "une note"
 
 
+@pytest.mark.proves("650:C2")
+def test_a_free_piece_is_named_by_its_word_and_keeps_its_free_type(landing, file):
+    landing.cards.deposits.deposit("1", "free:note-de-route", [file], HANDLER)
+    shelf = next(t for g in landing.cards.get("1").groups for t in g.types if t.type == "free:note-de-route")
+    assert (shelf.type, shelf.label) == ("free:note-de-route", "Note de route")
+    assert [a.type for a in shelf.versions[0].deposits] == ["free:note-de-route"]  # the word an agent types again
+
+
 @pytest.mark.proves("340:C3")
 def test_a_free_link_is_deposited_and_read_back_as_a_link(landing):
     landing.cards.deposits.deposit("1", "free:lien", caller=HANDLER, url=PR)

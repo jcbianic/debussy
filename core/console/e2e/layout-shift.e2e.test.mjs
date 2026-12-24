@@ -210,7 +210,7 @@ test("532:C5 a card that becomes due while the board is open moves no tile; a re
   }
 });
 
-// The tab clicked stays under the pointer. The tabs are in the bar, which is always drawn: the one clicked is within 2 px of where it was, going and coming back (the Échange button and a piece).
+// What is clicked stays under the pointer, within 2 px, going and coming back: a piece in the rail, the Échange button in the bar.
 // The clicks are the Director's own (trusted).
 for (const width of [1440, 1200]) {
   test(`532:C3 the tab clicked stays under the pointer (${width})`, { timeout: 120_000 }, async (t) => {
@@ -225,7 +225,7 @@ for (const width of [1440, 1200]) {
       await page.locator("[data-test=card-panel]").waitFor();
       await settle(1000);
       for (const tab of ["plan", "echange", "plan"]) {
-        const el = page.locator(`[data-test=card-artifact-bar] [data-tab="${tab}"]`).first();
+        const el = page.locator(`[data-test=${tab === "echange" ? "card-artifact-bar" : "card-course"}] [data-tab="${tab}"]`).first();
         const before = await el.boundingBox();
         await el.click();
         await page.waitForFunction((x) => new URL(location.href).searchParams.get("vue") === x, tab);
@@ -268,7 +268,7 @@ for (const mode of ["direct", "nav"]) {
       t.diagnostic(`${mode}: the handler has run ${runs} time(s); the card shows « Échange » (true) or an artifact (false): ${JSON.stringify(opened)}`);
       assert.ok(Number(runs) >= 1, "the fixture is not at rest: the handler has not spoken, so the card has no message to read");
       assert.ok(opened.length <= 1, `the tab changed after the first draw: ${JSON.stringify(opened)}`);
-      if (mode === "direct") assert.ok(await page.locator("[data-test=card-foryou-item][data-tab=echange]").count(), "the message not read is not in « À vous »: it was lost with the tab kept");
+      if (mode === "direct") assert.ok(await page.locator("[data-test=card-rail-talk] .card-chip[data-k=new]").count(), "the message not read is not marked on « Échange »: it was lost with the tab kept");
     } finally {
       await context.close();
     }
