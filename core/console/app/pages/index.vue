@@ -47,6 +47,7 @@ const keys = computed(() => ({ prev: bound.value.find((c) => c.id === "thread.pr
 useCommands(() => ({ "thread.next": pile.place.value?.next ? () => step(1) : undefined, "thread.prev": pile.place.value?.prev ? () => step(-1) : undefined }));   // j / k, while one is read
 const board = computed(() => home.threadView.value.groups.find((g) => g.board && g.board.id === pile.current.value?.board)?.board ?? null);
 const welcome = useWelcomeNote();
+await home.arrived();
 </script>
 
 <template>

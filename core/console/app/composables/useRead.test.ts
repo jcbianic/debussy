@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { browserReads, hydrates, readAnswered, readReady, readRedrawn, readRule, readSoon, useRead } from "./useRead.ts";
-import { ledgerFeed } from "../utils/polling.ts";
+import { usePolledRead } from "./usePolledRead.ts";
+import { LEDGER, ledgerFeed } from "../utils/polling.ts";
 import { sayingMark } from "../utils/serverRead.ts";
 import { soon } from "../utils/soon.ts";
 import { gateway, nuxt, mountComposable, settle, shallowRef, startEach, tick } from "../../test/composable.ts";
@@ -183,6 +184,34 @@ test("a page seen again waits for nothing of what it draws at once, read again b
   assert.deepEqual(drawn, ["text"]);
   await tick(80);
   assert.deepEqual(drawn.sort(), ["face", "other", "text"]);
+  await unmount();
+});
+
+test("a page draws at once what the layout read for its last visit, but waits for it after an act of the tab: a read held at rest heard nothing of the act", async () => {
+  const shown = shallowRef(true), answers: ((v: string) => void)[] = [];
+  const { result: cards, unmount } = await mountComposable(() => usePolledRead("cards", () => new Promise<string>((r) => { answers.push(r); }), { during: () => shown.value }));
+  /** The page left, then reached: whether it is drawn before the read asked for its arrival has answered, and once it has. */
+  const visit = async (answer: string) => {
+    shown.value = false;
+    await settle();
+    shown.value = true;
+    const page = await mountComposable(() => ({ ready: readSoon(cards.ready) }));
+    let there = false;
+    void page.result.ready.then(() => { there = true; });
+    await settle();
+    const before = there;
+    answers.at(-1)!(answer);
+    await settle();
+    await page.unmount();
+    return [before, there, cards.data.value];
+  };
+  answers[0]!("one waits");
+  await settle();
+  assert.deepEqual(await visit("one waits still"), [true, true, "one waits still"]);
+  LEDGER.acted();
+  assert.deepEqual(await visit("none waits"), [false, true, "none waits"]);
+  assert.deepEqual(await visit("none waits"), [true, true, "none waits"]);
+  assert.equal(answers.length, 4);
   await unmount();
 });
 

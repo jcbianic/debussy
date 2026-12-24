@@ -359,6 +359,20 @@ test("a page alive is what the server drew: nothing comes, goes, moves or says a
   }
 });
 
+test("the Home reached from another page is drawn once, whole", { timeout: 120_000 }, async () => {
+  let halves;
+  for (let i = 0; i < 4 && halves !== 0; i++) {   // it waits for its lists a moment only, which a busy machine may pass
+    const { page, close } = await tabAt("/plan");
+    await page.evaluate(() => { window.__halves = 0; new MutationObserver(() => { if (document.querySelector("[data-test=threads-loading], [data-test=home-boards-loading]")) window.__halves += 1; }).observe(document, { childList: true, subtree: true }); });
+    await page.locator("#rail [data-test=nav-home]").click();
+    await page.locator("[data-test=home-threads]").waitFor();
+    await page.waitForTimeout(500);
+    halves = await page.evaluate(() => window.__halves);
+    await close();
+  }
+  assert.equal(halves, 0, "drawn while its lists were still read");
+});
+
 test("the server asks the page's reads while it waits for who asks, and for the layout's", { timeout: 120_000 }, async () => {
   for (const late of ["/director", "/boards?"]) {
     let held = Promise.resolve();

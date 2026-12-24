@@ -216,7 +216,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (a.act === "pull") return openPull(a.thread.card ?? 0);
     if (a.thread.type === "learning" && a.thread.card) return readPull(a.thread.card);
   };
-  return { setup: reads.setup, conversation: reads.conversation, failed, drafts, pointer: held.pointer, hold: held.hold, reading, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, title, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, moved, pageThread, folded, fold, listRead, listNotices };
+  return { setup: reads.setup, conversation: reads.conversation, arrived: () => reads.arrived?.(), failed, drafts, pointer: held.pointer, hold: held.hold, reading, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, title, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, moved, pageThread, folded, fold, listRead, listNotices };
 }
 
 const heldWhy = (a: { why?: string } | undefined): string => a?.why ?? "";

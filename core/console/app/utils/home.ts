@@ -31,6 +31,8 @@ export interface HomeReads {
   refreshThreads?: () => Promise<unknown>;
   openDemand?: () => void; fresh?: Reading<{ session: string; card: number } | null>;
   relaunch?: () => void; relaunching?: Reading<boolean>; refusedAt?: Reading<string>;
+  /** What the page waits for when it is reached from another, a moment at most (`readSoon`): it is drawn once, whole. */
+  arrived?: () => Promise<unknown>;
   /** The setup region of the instance (ADR 0117): a component the layout hands over, so that the shell names no brick; it takes `mode` and draws nothing when the setup is not open. */
   setup?: Component;
   /** The session layer's conversation region, handed over the same way: the Home reads a conversation in it. */

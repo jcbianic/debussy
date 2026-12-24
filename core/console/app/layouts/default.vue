@@ -47,7 +47,7 @@ const drawer = useNavDrawer();
 useWindowWidth();
 const aside = useAsideDrawer();
 const { folded: collapsed, toggle } = useSidebar(() => route.meta.wide === true);
-const onHome = () => route.path === "/";
+const onHome = () => place.value.path === "/";   // from the click that goes there: what it draws is read while its page comes
 const onObservability = () => route.path.startsWith("/observability");
 // The Library's lists are held here, read once on each arrival on one of its views (the route's meta, never its path or its query), so that a tab's click reads nothing; each layer reads its own, the server those the view draws (its meta's `reads`), the tabs wear their counts, and a page that acted tells `changed`.
 const onLibrary = () => !!route.meta.library;
@@ -108,6 +108,7 @@ const homeReads: HomeReads = {
   lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards,
   conversations: conversations.conversations, direct: conversations.direct, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
   refreshThreads, openDemand, fresh: demand.fresh,
+  arrived: () => Promise.all([awaiting, stats, conversations, cardThreads].map((read) => readSoon(read.ready))),
   setup: resolveComponent("InstanceSetupRegion") as Component, conversation: resolveComponent("SessionConversationRegion") as Component,
   upkeep: computed(() => steward.upkeep.value ?? (steward.error.value ? null : undefined)), capacity, capacityError, host, hostError, quota: computed(() => quota.value ?? (quotaRead.value ? null : undefined)), relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,
 };
