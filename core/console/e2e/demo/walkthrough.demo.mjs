@@ -257,7 +257,7 @@ async function walkThePieces(page) {
 }
 
 test("the visit of a card: its first step read, then a step gone stale", { timeout: 300_000 }, async () => {
-  mkdirSync(join(instance.instance, "boards"));
+  mkdirSync(join(instance.instance, "boards"), { recursive: true });
   writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`), TOML);
   assert.equal(instance.adopt("board", BOARD).status, 0);
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));

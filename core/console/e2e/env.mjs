@@ -4,13 +4,14 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 
 // The shell's environment, less what ties Debussy to another checkout or instance (`DEBUSSY_*`, a session's, and `VIRTUAL_ENV`). Several e2e share the machine (scripts/e2e.mjs):
-// what the others load holds no job of an instance's queue (`DEBUSSY_QUEUE_HOLD_AT`, ADR 0052). A gateway asks nothing outside the machine. Debussy's versions are read from a file, not from
+// what the others load holds no job of an instance's queue (`DEBUSSY_QUEUE_HOLD_AT`, ADR 0052). A gateway passes every half second, not every two: a test waits for its pass to find a board it wrote, a run
+// that ended, a message to give (`DEBUSSY_GATEWAY_PASS`). It asks nothing outside the machine. Debussy's versions are read from a file, not from
 // GitHub (`DEBUSSY_UPSTREAM`; with no answer, every page would log a 404): a git bundle, its header alone, one version that nothing that runs is behind. And nothing answers at the address of
 // Mistral's API: the console's `look` of its allowance never reaches it (ADR 0020 D12).
 export function cleanEnv(shell) {
   const kept = Object.entries(shell).filter(([name]) => !name.startsWith("DEBUSSY_") && name !== "VIRTUAL_ENV");
   return {
-    ...Object.fromEntries(kept), DEBUSSY_QUEUE_HOLD_AT: "never", DEBUSSY_UPSTREAM: join(import.meta.dirname, "upstream.bundle"), DEBUSSY_MISTRAL_API: "http://127.0.0.1:9/v1",
+    ...Object.fromEntries(kept), DEBUSSY_QUEUE_HOLD_AT: "never", DEBUSSY_GATEWAY_PASS: "0.5", DEBUSSY_UPSTREAM: join(import.meta.dirname, "upstream.bundle"), DEBUSSY_MISTRAL_API: "http://127.0.0.1:9/v1",
   };
 }
 

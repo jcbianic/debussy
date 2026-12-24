@@ -209,10 +209,15 @@ def test_main_serves_on_the_gateway_port_asks_the_director_s_session_and_waits_a
 
     seen: dict[str, object] = {}
     monkeypatch.setattr(app, "serve", lambda a, **options: seen.update(app=a, **options))
+    made = app.create_app
+    monkeypatch.setattr(app, "create_app", lambda **options: seen.update(options) or made(**options))
     monkeypatch.setenv("DEBUSSY_GATEWAY_PORT", "4123")
     monkeypatch.setenv("DEBUSSY_RUNTIME", str(tmp_path))
     app.main()
-    assert (seen["host"], seen["port"]) == ("127.0.0.1", 4123)
+    assert (seen["host"], seen["port"], seen["sweep_every"]) == ("127.0.0.1", 4123, 2)
+    monkeypatch.setenv("DEBUSSY_GATEWAY_PASS", "0.5")
+    app.main()
+    assert seen["sweep_every"] == 0.5
     assert seen["timeout_graceful_shutdown"] == 1, "a console's /changes never ends: the stop does not wait for it"
     assert seen["access_log"] is False, "a line a request in gateway.log, which nobody reads, grows it without end"
     c = TestClient(seen["app"])  # type: ignore[arg-type]

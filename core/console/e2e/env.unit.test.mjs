@@ -21,7 +21,7 @@ test("the environment of a session is removed, the rest of the shell is kept", (
   };
   assert.deepEqual(cleanEnv(shell), {
     PATH: "/usr/bin", HOME: "/home/someone",
-    DEBUSSY_QUEUE_HOLD_AT: "never", DEBUSSY_UPSTREAM: join(dirname(ENV_MJS), "upstream.bundle"), DEBUSSY_MISTRAL_API: "http://127.0.0.1:9/v1",
+    DEBUSSY_QUEUE_HOLD_AT: "never", DEBUSSY_GATEWAY_PASS: "0.5", DEBUSSY_UPSTREAM: join(dirname(ENV_MJS), "upstream.bundle"), DEBUSSY_MISTRAL_API: "http://127.0.0.1:9/v1",
   });
 });
 
