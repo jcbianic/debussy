@@ -455,7 +455,7 @@ def routines_live(folder: Path) -> RoutinesLive:
         data = tomllib.loads((folder / FILE).read_text()).get("routines", {})
     except OSError:
         return none("n'est pas réglée")
-    except tomllib.TOMLDecodeError as e:
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         return none(f"ne se lit pas ({e})")
     if not isinstance(data, dict):
         return none("ne se lit pas : une table [routines] est attendue")
