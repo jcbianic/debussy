@@ -271,6 +271,13 @@ class WatchView(View):
         return cls(steward=PostView.of(w.steward), pool=w.pool, stalled=w.stalled, tries=w.tries)
 
 
+class RoutineArms(View):
+    """What a routine's card may arm (card 670): an issue of the group `group`, into a card of `type`."""
+
+    group: str
+    type: str
+
+
 class RoutineView(View):
     """A routine a board declares (ADR 0041): a card it opens by itself, `every` minutes apart, of `type` (empty: the board's first),
     with its `title` and `brief`, when the account's `quota` is at worst that level and at least `places` places are left (empty, 0:
@@ -286,6 +293,7 @@ class RoutineView(View):
     places: int = 0
     empty: bool = False
     on: bool = True
+    arms: RoutineArms | None = None
 
 
 def routine_view(r: definition.Routine) -> RoutineView:
@@ -301,6 +309,7 @@ def routine_view(r: definition.Routine) -> RoutineView:
         places=r.places,
         empty=r.empty,
         on=r.on,
+        arms=RoutineArms(group=r.arms.group, type=r.arms.type) if r.arms else None,
     )
 
 
@@ -1014,16 +1023,28 @@ class Checked(View):
     places: dict[str, int] = {}  # the line (from 1) of each setting the text writes, by its place (`states[2].steward`): `grammar.places`
 
 
-RoutineHeld = Literal["", "off", "paused", "running", "waiting", "nonempty", "quota", "places"]
+RoutineHeld = Literal["", "off", "paused", "group", "running", "waiting", "nonempty", "live", "quota", "places"]
+
+
+class RoutineCheck(View):
+    """One of a routine's conditions that can be said whatever holds it (card 670): the live cards of the board against the instance's
+    bound (`live`, for a routine that arms), the free places against those it asks (`places`), the quota (`quota`, its level is the
+    routine's). `held`: it holds the routine back; `have` and `need`, the figures (None: no such figure, no capacity or no bound)."""
+
+    id: Literal["live", "places", "quota"]
+    held: bool = False
+    have: int | None = None
+    need: int | None = None
 
 
 class RoutineState(View):
     """A routine of a board and where it is (ADR 0041): what it declares (`routine`), whether it is on (the switch of this machine, else what its file declares; `off_by`, `off_by_name`, `off_why`, `off_at`: who
     switched it off here, why and when, empty when it is on or nobody did), the
     card it last opened (`card`, 0: none) and when (`last_at`), when it is due next (`next_at`, empty: now), and what holds it back now
-    (`held`: empty nothing, else `off`, `paused`, `running` its card is not done, `waiting` its interval, `nonempty` the board has a card
-    neither done nor archived, `quota`, `places`; `why`
-    says it in words)."""
+    (`held`: empty nothing, else `off`, `paused`, `group` the board lacks the issue group it arms from, `running` its card is not done,
+    `waiting` its interval, `nonempty` the board has a card neither done nor archived, `live` the board has as many cards alive as the
+    instance allows (or no bound reads), `quota`, `places`; `why` says it in words). `checks`: its conditions of bound, places and
+    quota, all of them, whatever holds it back."""
 
     routine: RoutineView
     on: bool = True
@@ -1036,6 +1057,7 @@ class RoutineState(View):
     next_at: str = ""
     held: RoutineHeld = ""
     why: str = ""
+    checks: list[RoutineCheck] = []
 
 
 class Routines(View):

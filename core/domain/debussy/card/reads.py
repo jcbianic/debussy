@@ -583,6 +583,7 @@ class BoardReads:
             board=board,
             taken=len(turns.active) + len(turns.waiting),
             live=len(live),
+            opened=Counter(c.routine for c in live.values() if c.routine),
             last={r: OpenedCard(card=c.id, at=c.created_at, live=c.id in live) for r, c in last.items() if c.id is not None},
         )
 

@@ -2110,11 +2110,13 @@ class OpenedCard(View):
 
 class RoutineCards(View):
     """What a board's routines read of its cards (`Cards.routined`): the places its cards hold or wait for, how many cards live on it
-    (`live`: neither at an end state nor archived, those at rest or set aside and sub-cards included), and each routine's newest card."""
+    (`live`: neither at an end state nor archived, those at rest or set aside and sub-cards included), how many of those each routine
+    opened (`opened`), and each routine's newest card."""
 
     board: str
     taken: int = 0
     live: int = 0
+    opened: dict[str, int] = {}
     last: dict[str, OpenedCard] = {}
 
 
