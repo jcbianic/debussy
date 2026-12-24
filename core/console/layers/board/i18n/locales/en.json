@@ -1140,7 +1140,10 @@
         "emptyAsked": "opens only when every card is done or archived",
         "switch": "Switch",
         "on": "on",
-        "off": "off on this machine",
+        "off": "off",
+        "born": "At first",
+        "bornOn": "on",
+        "bornOff": "declared off",
         "setOnBoard": "switched off on the board's page"
       },
       "mode": {

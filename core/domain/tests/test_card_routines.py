@@ -207,7 +207,7 @@ def test_nothing_opens_while_the_board_is_paused_and_the_routine_goes_on_when_it
 
 def test_a_routine_switched_off_opens_nothing_until_it_is_switched_on_again(hyg):
     s = hyg.boards.switch_routine("hyg", "architecture", False)
-    assert (s.on, s.held, s.why) == (False, "off", "coupée sur cette machine")
+    assert (s.on, s.held, s.why) == (False, "off", "coupée par director")
     assert opened(hyg) == [] and state(hyg).on is False
     assert hyg.boards.switch_routine("hyg", "architecture", False).on is False
     assert hyg.boards.switch_routine("hyg", "architecture", True).on is True
@@ -321,7 +321,7 @@ def test_a_routine_switched_off_before_the_migration_still_is(tmp_path):
         old.db.execute("INSERT INTO card_routine_off (board, routine, since) VALUES ('hyg', 'architecture', '2026-11-01T08:00:00Z')")
     old.db.close()
     ledger = open_ledger(path, migrate=True)
-    assert [tuple(r) for r in ledger.db.execute("SELECT board, routine, since FROM board_routine_off")] == [
+    assert [tuple(r) for r in ledger.db.execute("SELECT board, routine, since FROM board_routine_switch")] == [
         ("hyg", "architecture", "2026-11-01T08:00:00Z")
     ]
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}

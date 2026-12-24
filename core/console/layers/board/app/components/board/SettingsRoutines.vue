@@ -22,6 +22,7 @@ const line = (i: number, key = "") => boardLine(props.places, `routines[${i}]${k
         <BoardSetting data-key="routines.when.quota" :label="t('board.settings.routines.quota')" :value="r.quota || '—'" source="file" :line="line(i, '.when.quota')" :linked="linked" :fallback="t('board.settings.routines.noCondition')" @reveal="(l) => $emit('reveal', l)" />
         <BoardSetting data-key="routines.when.places" :label="t('board.settings.routines.places')" :value="r.places ? String(r.places) : '—'" source="file" :line="line(i, '.when.places')" :linked="linked" :fallback="t('board.settings.routines.noCondition')" @reveal="(l) => $emit('reveal', l)" />
         <BoardSetting data-key="routines.when.empty" :label="t('board.settings.routines.empty')" :value="r.empty ? t('board.settings.routines.emptyAsked') : '—'" source="file" :line="line(i, '.when.empty')" :linked="linked" :fallback="t('board.settings.routines.noCondition')" @reveal="(l) => $emit('reveal', l)" />
+        <BoardSetting data-key="routines.on" :label="t('board.settings.routines.born')" :value="r.on ? t('board.settings.routines.bornOn') : t('board.settings.routines.bornOff')" source="file" :line="line(i, '.on')" :linked="linked" @reveal="(l) => $emit('reveal', l)" />
         <BoardSetting
           v-if="stateOf(r.id)" data-test="board-routine-switch" :label="t('board.settings.routines.switch')" :value="stateOf(r.id)!.on ? t('board.settings.routines.on') : t('board.settings.routines.off')"
           source="machine" :to="boardPath(board.id)" :action="t('board.settings.routines.setOnBoard')"

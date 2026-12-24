@@ -77,3 +77,15 @@ groupe du board, l'arme, puis clôt sa carte. Le board reprend seul, une issue �
 routine se tait jusqu'à ce que cette carte finisse. Le core ne livre que la condition ; l'agent, son brief et ses critères de choix
 sont à l'instance (ADR 0017 A12). Aucun verdict sur ce trajet : le premier contrôle est la première gate du type de la carte armée.
 Le Directeur garde l'interrupteur, les conditions et les filtres du groupe.
+
+## Amendement (2026-12-24, carte 670 « garder un board actif en l'absence du Directeur »)
+
+**D1 gagne une clé, `on`.** `on = false` : la routine naît coupée et n'ouvre rien tant qu'on ne l'a pas allumée. Absente : allumée,
+comme avant.
+
+**D5 : l'interrupteur dit qui et pourquoi.** Le registre (`board_routine_switch`, l'ancienne `board_routine_off`) garde les deux
+sens : une ligne dit allumée ou coupée, par qui, quand et pourquoi, et l'emporte sur le fichier ; sans ligne, la routine est ce que
+son fichier déclare. Une coupure prend une raison facultative d'une ligne (`debussy board routine off … --why`, `PUT {on, why}`) ;
+recouper sans raison laisse la première, rallumer l'efface. L'état le dit (`off_by`, `off_by_name`, `off_why`, `off_at`, `why`) :
+« coupée par <nom> : <raison> », ou « jamais allumée : son fichier la déclare coupée ». Les coupures d'avant restent des coupures,
+sans auteur.

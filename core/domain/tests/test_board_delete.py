@@ -45,7 +45,7 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
     world.boards.designate("flux", "/somewhere/clone")
     with world.ledger.lock, world.ledger.transaction():  # a routine switched off, as `switch_routine` writes it (the board declares none)
         world.ledger.db.execute(
-            "INSERT INTO board_routine_off (board, routine, since) VALUES ('flux', 'nuit', 't'), ('other', 'nuit', 't')"
+            "INSERT INTO board_routine_switch (board, routine, since) VALUES ('flux', 'nuit', 't'), ('other', 'nuit', 't')"
         )
         world.ledger.db.execute("INSERT INTO board_post_off (board, post, since) VALUES ('flux', 'watch', 't'), ('other', 'watch', 't')")
         world.ledger.db.execute(
@@ -73,7 +73,7 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
         "board_pause",
         "board_preset",
         "board_issue_groups",
-        "board_routine_off",
+        "board_routine_switch",
         "board_post_off",
         "board_watch",
         "board_told",
@@ -82,7 +82,7 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
         column = "id" if table == "boards" else "board"
         assert db(world, f"SELECT 1 FROM {table} WHERE {column} = 'flux'") == [], table
     assert db(world, "SELECT 1 FROM journal WHERE owner_kind = 'board' AND owner_ref = 'flux'") == []
-    assert db(world, "SELECT 1 FROM board_routine_off WHERE board = 'other'")
+    assert db(world, "SELECT 1 FROM board_routine_switch WHERE board = 'other'")
     assert db(world, "SELECT 1 FROM board_watch WHERE board = 'other'") and db(world, "SELECT 1 FROM board_told WHERE board = 'other'")
     assert db(world, "SELECT 1 FROM board_hidden WHERE board = 'other'")
     assert db(world, "SELECT 1 FROM boards WHERE id = 'other'") and db(

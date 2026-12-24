@@ -312,6 +312,9 @@ def test_a_boards_routines_are_read_run_and_switched(client, world):
     assert got["board"] == "b" and got["routines"][0]["held"] == "" and got["routines"][0]["routine"]["every"] == 30
     off = client.put("/boards/b/routines/hygiene", json={"on": False})
     assert off.status_code == 200 and (off.json()["on"], off.json()["held"]) == (False, "off")
+    why = client.put("/boards/b/routines/hygiene", json={"on": False, "why": "rien à prendre"})
+    assert why.json()["off_why"] == "rien à prendre" and why.json()["why"] == "coupée par director : rien à prendre"
+    assert client.put("/boards/b/routines/hygiene", json={"on": False, "why": "a\nb"}).status_code == 422
     run = client.post("/boards/b/routines/hygiene/run")
     assert run.status_code == 201 and (run.json()["routine"], run.json()["requester"]) == ("hygiene", "director")
     assert client.get("/boards/b/routines").json()["routines"][0]["card"] == run.json()["id"]

@@ -101,7 +101,7 @@ from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board import preview as screens
 from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
-from debussy.board.model import Lot, confined, post_of, steward_name
+from debussy.board.model import Lot, RoutineSwitch, confined, post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.reliefs import LINE_MAX, Cause, relief_text
@@ -181,6 +181,15 @@ from debussy.kernel.sqlite import Ledger, Settled
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import SHORT, Declared, Offer, Upstream
 from debussy.library import Line as Pulled
+
+
+def _off_why(off: RoutineSwitch | None, name: str) -> str:
+    """Why a routine that is off is: who switched it off here and their reason, or that nothing ever switched it on."""
+    if off is None:
+        return "jamais allumée : son fichier la déclare coupée"
+    if not off.by:  # switched off before switches were signed
+        return "coupée sur cette machine"
+    return f"coupée par {name}" + (f" : {off.why}" if off.why else "")
 
 
 @lru_cache(maxsize=64)
@@ -1062,13 +1071,19 @@ class Boards:
         b = self._need_read(key)
         return Routines(board=b.id, routines=[self._routine(b.id, r) for r in self.rules(b.id).routines])
 
-    def switch_routine(self, key: str, id: str, on: bool, caller: Caller = DIRECTOR) -> RoutineState:
+    def switch_routine(self, key: str, id: str, on: bool, caller: Caller = DIRECTOR, why: str = "") -> RoutineState:
         """The routine switched on or off on this machine: off, the pass opens none of its cards (the Director may still run it). The
-        board's file is not touched: a change of interval is a decision of design, this is for stopping one for a while."""
+        board's file is not touched: a change of interval is a decision of design, this is for stopping one for a while. A switch off
+        keeps who and `why` (one line, `LINE_MAX` at most); one already off keeps the first unless a reason is given."""
+        why = "" if on else why.strip()
+        if len(why.splitlines()) > 1 or len(why) > LINE_MAX:
+            raise invalid("WHY", f"une raison de coupure : une ligne, {LINE_MAX} caractères au plus")
         b = self._need_read(key)
         r = self._declared_routine(b.id, id)
         with self._lock, self._store.transaction():
-            self._store.set_routine_off(b.id, r.id, "" if on else self._clock())
+            found = self._store.routine_switches(b.id).get(r.id)
+            if on or why or found is None or found.on:
+                self._store.set_routine_switch(b.id, r.id, RoutineSwitch(on, party_key(caller), why, self._clock()))
         return self._routine(b.id, r)
 
     def stewards(self, key: str) -> Stewards:
@@ -1233,15 +1248,19 @@ class Boards:
         the quota, the places. The quota, which is read outside the ledger, is asked after what the ledger says, and only if nothing else holds the routine. What its cards say is Card's to read (`cards.reads.routined`)."""
         cards = self._cards().reads.routined(board)
         with self._lock:
-            off = r.id in self._store.routines_off(board)
+            switch = self._store.routine_switches(board).get(r.id)
             halted, capacity = bool(self._store.board_paused(board)), self._store.capacity(board)
         last = cards.last.get(r.id)
         due = shifted(last.at, r.every * 60) if last else ""
         spare = 0 if halted else max(0, capacity - cards.taken) if capacity else None
         held: RoutineHeld = ""
         why = ""
-        if off:
-            held, why = "off", "coupée sur cette machine"
+        on = switch.on if switch else r.on
+        off = None if on else switch
+        by = off.by if off else ""
+        name = self._agents.names([by]).get(by, by.removeprefix("director:")) if by else ""
+        if not on:
+            held, why = "off", _off_why(off, name)
         elif self._paused():
             held, why = "paused", "Debussy est en pause"
         elif halted:
@@ -1260,7 +1279,17 @@ class Boards:
         elif r.places and spare is not None and spare < r.places:
             held, why = "places", f"il faut {r.places} {'place libre' if r.places == 1 else 'places libres'}, il en reste {spare}"
         return RoutineState(
-            routine=r, on=not off, card=last.card if last else 0, last_at=last.at if last else "", next_at=due, held=held, why=why
+            routine=r,
+            on=on,
+            off_by=by,
+            off_by_name=name,
+            off_why=off.why if off else "",
+            off_at=off.since if off else "",
+            card=last.card if last else 0,
+            last_at=last.at if last else "",
+            next_at=due,
+            held=held,
+            why=why,
         )
 
     def posts(self) -> builtins.list[AgentPost]:

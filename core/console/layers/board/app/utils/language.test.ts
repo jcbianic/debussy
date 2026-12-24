@@ -38,8 +38,8 @@ test("an interval and the time until an instant are said in English", () => {
 });
 
 const routine = (more: Partial<BoardRoutine> = {}, declared: Partial<BoardRoutine["routine"]> = {}): BoardRoutine => ({
-  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, empty: false, ...declared },
-  on: true, card: 0, last_at: "", next_at: "", held: "", why: "", ...more,
+  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, empty: false, on: true, ...declared },
+  on: true, off_by: "", off_by_name: "", off_why: "", off_at: "", card: 0, last_at: "", next_at: "", held: "", why: "", ...more,
 });
 
 test("a routine says in English when it is due and what it asks, its places agreeing at 1 and 2; what holds it is said by key", () => {

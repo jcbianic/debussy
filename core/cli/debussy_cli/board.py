@@ -64,7 +64,8 @@
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the board not empty, the quota, the places)
     debussy board routine run --id ID --routine R [--json]
         the routine's card opened now, whatever holds it back, written as who runs it (the Director outside a session)
-    debussy board routine on|off --id ID --routine R [--json]
+    debussy board routine on --id ID --routine R [--json]
+    debussy board routine off --id ID --routine R [--why LINE] [--json]
         the routine switched on again, or off, on this machine: off, the pass opens none of its cards; kept by the ledger, never in the
         board's file
     debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S]
@@ -837,10 +838,16 @@ def routine_on(id: Id = "", routine: Routine = "", as_json: Json = False) -> Non
 
 @routine_app.command("off")
 @guarded
-def routine_off(id: Id = "", routine: Routine = "", as_json: Json = False) -> None:
+def routine_off(
+    id: Id = "",
+    routine: Routine = "",
+    why: Annotated[str, typer.Option("--why", help="Why, one line: kept with who switched it off, and said where the routine is.")] = "",
+    as_json: Json = False,
+) -> None:
     """Switch a routine off, on this machine: the pass opens none of its cards until it is switched on."""
     debussy = wiring.debussy()
-    output(debussy.boards.switch_routine(_needed(id), _routine(routine), False, caller_of(debussy)), as_json, routine_text)
+    off = debussy.boards.switch_routine(_needed(id), _routine(routine), False, caller_of(debussy), why)
+    output(off, as_json, routine_text)
 
 
 Group = Annotated[str, typer.Option("--group", help="The issue group, by id (a word).")]
