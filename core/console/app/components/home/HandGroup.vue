@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { HomeFailed, HomeScope, HomeThread, HomeThreadGroup, ThreadAct } from "~/utils/home";
 
-const props = withDefaults(defineProps<{ group: HomeThreadGroup; above?: number; scope: HomeScope; folded: boolean; composing?: string; fresh?: { session: string; card: number } | null; pulls?: Readonly<Record<number, string>>; drafts?: Readonly<Record<string, string>>; busy?: boolean; failed?: HomeFailed | null; current?: string }>(), { above: 0, current: "", composing: "", fresh: null, pulls: () => ({}), drafts: () => ({}), busy: false, failed: null });
+const props = withDefaults(defineProps<{ group: HomeThreadGroup; above?: number; drawn?: number; scope: HomeScope; folded: boolean; composing?: string; fresh?: { session: string; card: number } | null; pulls?: Readonly<Record<number, string>>; drafts?: Readonly<Record<string, string>>; busy?: boolean; failed?: HomeFailed | null; current?: string }>(), { above: 0, drawn: Infinity, current: "", composing: "", fresh: null, pulls: () => ({}), drafts: () => ({}), busy: false, failed: null });
 const emit = defineEmits<{ fold: [key: string]; open: [thread: HomeThread]; page: [thread: HomeThread]; act: [a: ThreadAct] }>();
 const { t } = useI18n();
 const { lasting } = useFormat();
+const rows = computed(() => (props.drawn < props.group.rows.length ? props.group.rows.slice(0, props.drawn) : props.group.rows));   // down to where the list is drawn (Threads.vue)
 const name = computed(() => props.group.board?.name ?? t("shell.home.threads.scope"));
 const since = computed(() => lasting(Math.max(60, props.group.oldest * 60)));
 const said = computed(() => {
@@ -28,7 +29,7 @@ const said = computed(() => {
       <span v-if="group.hand" class="hand-group__oldest num" :title="t('shell.home.hand.oldest')" data-test="hand-group-oldest"><UIcon name="i-lucide-hourglass" class="icon-s" />{{ since }}</span>
     </button>
     <ul v-if="!folded" class="threads__list">
-      <HomeThreadRow v-for="(th, i) in group.rows" :key="th.key" :thread="th" :far="above + i >= ROWS_AT_ONCE" :composing="composing === th.key" :fresh="homeIsFresh(th, fresh)" :pull="th.card ? pulls[th.card] : undefined" :busy="busy" :draft="drafts[th.key]" :failed="failed" :current="th.key === current" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
+      <HomeThreadRow v-for="(th, i) in rows" :key="th.key" :thread="th" :far="above + i >= ROWS_AT_ONCE" :composing="composing === th.key" :fresh="homeIsFresh(th, fresh)" :pull="th.card ? pulls[th.card] : undefined" :busy="busy" :draft="drafts[th.key]" :failed="failed" :current="th.key === current" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
     </ul>
   </section>
 </template>

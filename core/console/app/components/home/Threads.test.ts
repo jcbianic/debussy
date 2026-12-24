@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { idling } from "../../../test/idle.ts";
 import { mount } from "../../../test/mount.ts";
 import { homeThreadGroups, homeThreads, homeThreadView, THREAD_TYPES, type HomeScope, type HomeThread } from "../../utils/home.ts";
 import { inLanguage } from "../../../test/i18n.ts";
+import { listsDrawnTo } from "../../utils/fromTop.ts";
 import { ROWS_AT_ONCE } from "../../utils/near.ts";
 import Threads from "./Threads.vue";
 
@@ -177,6 +179,31 @@ test("the first rows of the list are whole at once, all its groups together and 
   };
   assert.deepEqual(await whole([]), [ROWS_AT_ONCE, 30]);
   assert.deepEqual(await whole(["board:site"]), [ROWS_AT_ONCE, 25]);
+});
+
+test("a long list is drawn from its top, its groups one after the other and the folded ones aside, then whole", async (t) => {
+  idling(t);
+  const cards = Array.from({ length: 20 }, (_, i) => waits(100 + i, "site", 900 - i)), list = Array.from({ length: 40 }, (_, i) => conv(`c${i}`, "talk", "idle", 5 + i));
+  const drawn = async (folded: string[]) => {
+    const m = await mount(Threads, props(list, { cards, folded }));
+    const rows = () => m.findAll(".hand-group").map((g) => g.querySelectorAll("li[data-test=thread]").length);
+    const first = rows();
+    await listsDrawnTo();
+    const then = rows();
+    m.unmount();
+    return [first, then];
+  };
+  assert.deepEqual(await drawn([]), [[20, 10], [20, 40]]);
+  assert.deepEqual(await drawn(["board:site"]), [[0, 30], [0, 40]]);
+});
+
+test("a group unfolded once the list is whole is whole at once: its rows were counted while it was folded", async (t) => {
+  idling(t);
+  const cards = Array.from({ length: 35 }, (_, i) => waits(100 + i, "site", 900 - i)), list = Array.from({ length: 40 }, (_, i) => conv(`c${i}`, "talk", "idle", 5 + i));
+  const m = await mount(Threads, props(list, { cards, folded: ["board:site"] }));
+  await listsDrawnTo();
+  await m.set({ folded: [] });
+  assert.deepEqual(m.findAll(".hand-group").map((g) => g.querySelectorAll("li[data-test=thread]").length), [35, 40]);
 });
 
 test("a view where one row changed draws that row again, and no other", async () => {

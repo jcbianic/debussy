@@ -65,3 +65,10 @@ test("631:C6 the header counts the rows still under the filter, not one held on 
   assert.match(find("[data-test=hand-group-head]")!.getAttribute("aria-label")!, /1 ligne/);
   assert.equal(findAll("[data-test=thread]").length, 2);
 });
+
+test("a group draws its rows down to where its list is drawn, and its header counts them all", async () => {
+  const { find, findAll, set } = await mount(HandGroup, { group: late2, scope: "", folded: false, drawn: 1 });
+  assert.deepEqual([findAll("[data-test=thread]").length, find("[data-test=hand-group-count]")!.textContent!.trim()], [1, "3"]);
+  await set({ drawn: 30 });
+  assert.equal(findAll("[data-test=thread]").length, 3);
+});

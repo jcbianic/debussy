@@ -20,6 +20,8 @@ const shown = (k: ThreadType) => props.types.includes(k);
 const verdicts = computed(() => (props.scope === "hand" ? homeVerdicts(props.view.groups) : []));
 const empty = computed(() => label(THREAD_EMPTY_WORDS[props.scope]));
 const above = computed(() => { let n = 0; return props.view.groups.map((g) => { const at = n; if (!props.folded.includes(g.key)) n += g.rows.length; return at; }); });   // the rows drawn above each group's
+const drawn = fromTop(() => props.view.groups.reduce((n, g) => n + g.rows.length, 0), { first: 30 });   // a folded group's count: unfolded once the list is whole, they are there at once
+const reached = computed(() => props.view.groups.map((g, i) => Math.min(g.rows.length, Math.max(0, drawn.value - above.value[i]!))));
 </script>
 
 <template>
@@ -43,7 +45,7 @@ const above = computed(() => { let n = 0; return props.view.groups.map((g) => { 
           <b>{{ t('shell.home.threads.verdicts', { n: verdicts.length }) }}</b>
           <NuxtLink v-for="th in verdicts" :key="th.key" :to="cardPath({ id: th.card! })" class="threads__verdict"><span class="num">#{{ th.card }}</span> {{ th.title }}</NuxtLink>
         </div>
-        <HomeHandGroup v-for="(g, i) in view.groups" :key="g.key" :group="g" :above="above[i]" :scope="scope" :folded="folded.includes(g.key)" :composing="composing" :fresh="fresh" :pulls="pulls" :busy="busy" :drafts="drafts" :failed="failed" :current="current" @fold="emit('fold', $event)" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
+        <HomeHandGroup v-for="(g, i) in view.groups" :key="g.key" :group="g" :above="above[i]" :drawn="reached[i]" :scope="scope" :folded="folded.includes(g.key)" :composing="composing" :fresh="fresh" :pulls="pulls" :busy="busy" :drafts="drafts" :failed="failed" :current="current" @fold="emit('fold', $event)" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
       </template>
       <div v-else class="threads__empty" data-test="threads-empty">
         <template v-if="view.typesOff">
