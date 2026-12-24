@@ -59,19 +59,27 @@ test("before the page is scrolled to a row, every list of it is drawn whole; one
   assert.equal(idle.asked.size, 0);
 });
 
-test("before the page is scrolled to a place, its lists are drawn down to it and no further", async (t) => {
+test("before the page is scrolled to a place, each of its lists is drawn a screen past it and no further, whatever stands under it", async (t) => {
   idling(t);
-  const page = document.documentElement;
-  t.after(() => { for (const k of ["scrollHeight", "clientHeight"]) Reflect.deleteProperty(page, k); });
-  Object.defineProperties(page, { scrollHeight: { configurable: true, get: () => document.querySelectorAll("li").length * 100 }, clientHeight: { configurable: true, value: 300 } });
-  const m = await mount(List, { n: 30 });
-  await listsDrawnTo(80);
-  assert.equal(rows(m), 4, "its first rows hold the place");
-  await listsDrawnTo(900);
-  assert.equal(rows(m), 12);
-  await listsDrawnTo(9000);
-  assert.equal(rows(m), 30, "a place the whole page does not reach");
+  const screen = window.innerHeight;
+  const [m, low] = [await mount(List, { n: 30 }), await mount(List, { n: 30 })];
+  const ends = (list: typeof m, from: number) => { list.find("ul")!.getBoundingClientRect = () => new DOMRect(0, from, 0, rows(list) * screen / 4); };   // four rows a screen
+  ends(m, 0);
+  ends(low, 3 * screen);
+  const drawn: number[][] = [];
+  for (const place of [0, screen, 2.5 * screen, 90 * screen]) { await listsDrawnTo(place); drawn.push([rows(m), rows(low)]); }
+  assert.deepEqual(drawn, [[4, 4], [8, 4], [14, 4], [30, 30]]);
+  m.unmount(); low.unmount();
+});
+
+test("a list that is gone is asked for nothing more", async (t) => {
+  idling(t);
+  let asked = 0;
+  const m = await mount(defineComponent({ setup() { const drawn = fromTop(() => { asked++; return 9; }, { first: 4 }); return () => h("p", drawn.value); } }));
   m.unmount();
+  const before = asked;
+  await listsDrawnTo();
+  assert.equal(asked, before);
 });
 
 test("the end of the page, the browser's search, a selection of all and a print find every list whole; another key does not", async (t) => {
@@ -86,7 +94,7 @@ test("the end of the page, the browser's search, a selection of all and a print 
 
 test("where the browser gives no idle turn (Safari), the slices come by a timer", async () => {
   const m = await mount(List, { n: 9 });
-  await new Promise((r) => setTimeout(r, 200));
+  for (let i = 0; i < 500 && rows(m) < 9; i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal(rows(m), 9);
   m.unmount();
 });

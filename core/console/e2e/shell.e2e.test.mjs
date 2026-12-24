@@ -279,6 +279,27 @@ test("in English, a tile says what its card waits for in English (UX 107)", EACH
 });
 
 // Last: from here the instance's steward is an agent with a name of its own. The Instance page puts the upkeep in the payload, after the layout was drawn without it.
+test("a page loaded anew is found where it was read, opened by its address or reached by a link: its long list is drawn down to there", EACH, async () => {
+  const whole = (page) => page.waitForFunction(() => window.useNuxtApp?.()?.isHydrating === false && document.documentElement.scrollHeight > 4000);
+  for (const by of ["address", "link"]) {
+    const { page } = await visit(by === "address" ? "/instance/shortcuts" : "/instance");
+    if (by === "link") await page.locator("[data-test=instance-shortcuts-link]").click();
+    await whole(page);
+    await page.evaluate(() => window.scrollTo(0, 2500));
+    await page.waitForTimeout(300);
+    const read = () => page.locator("[data-test=shortcuts] li").evaluateAll((rows) => rows.find((r) => r.getBoundingClientRect().top > 200).innerText);
+    const [place, row] = [await page.evaluate(() => window.scrollY), await read()];
+    assert.ok(place > 2000, `the page is long enough (${place})`);
+    await page.reload();
+    await whole(page);
+    await page.waitForTimeout(300);
+    const back = await page.evaluate(() => window.scrollY);
+    assert.ok(Math.abs(back - place) <= 40, `${by}: back at ${back}, left at ${place}`);
+    assert.equal(await read(), row, by);
+    await page.close();
+  }
+});
+
 test("the sidebar names the agent that holds the instance's post, and the browser hydrates onto what the server drew (UX 99)", EACH, async () => {
   const made = instance.debussy("agent", "create", "--name", "Satie", "--json");
   assert.equal(made.status, 0, made.stderr);
