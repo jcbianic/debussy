@@ -81,7 +81,9 @@ test("a version's page, its questionnaire's answers and its steps are said in En
 
 test("the captures say their modes, their sides, what is missing and the queue in English", async () => {
   await inLanguage("en", async () => {
-    const { find, findAll } = await mount(Captures, { shelf: CAPTURES, card: 16, count: 0, to: "", busy: false, failure: "" });
+    const { find, findAll } = await mount(Captures, { shelf: CAPTURES, card: 16, count: 0, to: "", busy: false, failure: "", choice: { device: ["mobile", "desktop"], theme: ["dark", "light"] } });
+    (find("[data-test=capture-tile]") as HTMLElement).click();
+    await tick();
     assert.deepEqual(findAll(".segmented button").map((b) => b.textContent!.trim()), ["Side by side", "Sweep"]);
     assert.match(text(find, "[data-test=card-expect]"), /^To expect : La colonne Activité/);
     assert.match(text(find, "[data-test=card-band-before]"), /^Beforev5/);

@@ -3959,6 +3959,7 @@ test("the captures fill the window in full screen: the stage scrolls, the curtai
     const captures = page.locator("[data-test=card-captures]");
     await captures.waitFor();
     await hydrated();
+    await page.locator("[data-test=capture-tile]").first().click();
     await page.click("button:has-text('Balayage')");
     const frame = page.locator("[data-test=card-sweep-frame]");
     await frame.waitFor();
@@ -3982,6 +3983,9 @@ test("the captures fill the window in full screen: the stage scrolls, the curtai
       assert.ok(grip.y >= stage.y - 1 && grip.y + grip.height <= stage.y + stage.height + 1, `the grip is in sight at ${await page.locator("[data-test=viewer-zoom-level]").innerText()}: ${JSON.stringify({ grip, stage })}`);
     }
     await page.keyboard.press("ArrowRight");
+    assert.ok(await captures.getAttribute("data-full") !== null);
+    await page.keyboard.press("Escape");   // back to the sheet first (card 649)
+    await page.waitForSelector("[data-test=capture-sheet]");
     assert.ok(await captures.getAttribute("data-full") !== null);
     await page.keyboard.press("Escape");   // no browser full screen here: the frame's own Escape
     await page.waitForSelector("[data-test=card-captures]:not([data-full])");
@@ -4026,6 +4030,7 @@ test("with 40 keys the foot bar stays one row at 1280 and 390 px, a jump to the 
     await page.goto(`${BASE}/boards/ecrans/cards/${card}/artifacts/screens/1`);
     await page.locator("[data-test=card-captures]").waitFor();
     await hydrated();
+    await page.locator("[data-test=capture-tile]").first().click();
     if (full) { await page.keyboard.press("f"); await page.waitForSelector("[data-test=card-captures][data-full]"); }
     return above();
   };
@@ -4042,6 +4047,7 @@ test("with 40 keys the foot bar stays one row at 1280 and 390 px, a jump to the 
       await page.goto(`${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`);
       await bar.waitFor();
       await hydrated();
+      await page.locator("[data-test=capture-tile]").first().click();
       assert.ok(await oneRow() <= 60, `the bar is one row at ${width} px: ${await oneRow()} px`);
       if (width === 1280) {
         const shown = await page.evaluate(() => { const t = document.querySelector(".card-progress__track").getBoundingClientRect(); return [...document.querySelectorAll(".card-progress__track [data-test^=card-seg-]")].filter((e) => { const r = e.getBoundingClientRect(); return r.left >= t.left - 1 && r.right <= t.right + 1; }).length; });
@@ -4069,7 +4075,7 @@ test("a zone is traced with the mouse, noted, kept across a reload, sent in the 
   const manifest = join(dir, "manifeste.toml");
   writeFileSync(manifest, MANIFEST);
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f])).status, 0);
-  const url = `${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`;
+  const url = `${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1#shot=1:board:device%3Dmobile`;
   const after = "[data-test=card-shot-after]";
   const open = async () => { await page.goto(url); await page.locator("[data-test=card-captures]").waitFor(); await hydrated(); await page.locator(`${after} img`).waitFor(); };
   await open();
@@ -4103,6 +4109,51 @@ test("a zone is traced with the mouse, noted, kept across a reload, sent in the 
   assert.equal(await page.locator("[data-test=card-captures]").getAttribute("data-zoom"), "150");
 });
 
+test("649:C1 649:C9 649:C11 a demo of 24 screens opens on the reference, asks for no image of its foot before a scroll, comes back from a tile at the same place, and has no sideways scroll at 390 px", EACH, async () => {
+  writeFileSync(join(instance, "boards", "planche.toml"), ECRANS.replace('name = "Écrans"', 'name = "Planche"').replace('axes = { device = ["mobile", "desktop"] }', 'axes = { device = ["desktop", "mobile"], theme = ["light", "dark"] }'));
+  for (let i = 0; i < 100 && (await gateway(`/boards/planche`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "La planche", board: "planche" }) })).json();
+  const dir = join(tmp, "planche");
+  mkdirSync(dir, { recursive: true });
+  const png = solid(400, 300, [90, 120, 160]);
+  const shots = Array.from({ length: 24 }, (_, i) => ["device=desktop,theme=light", "device=mobile,theme=dark"].map((config, c) => ({ file: `p${i}-${c}.png`, i, config }))).flat();
+  for (const x of shots) writeFileSync(join(dir, x.file), png);
+  const manifest = join(dir, "manifeste.toml");
+  writeFileSync(manifest, `commit = "c0ffee4"\n${shots.map((x) => `[[shots]]\nfile = "${x.file}"\nkey = "k${x.i}"\ndescription = "Écran ${x.i + 1}"\nexpect = ""\nconfig = "${x.config}"\nside = "after"\nref = "card-8"\n`).join("")}`);
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...shots.flatMap((x) => ["--file", join(dir, x.file)]));
+  assert.equal(deposit.status, 0, deposit.stderr);
+  const asked = [];
+  const listen = (r) => asked.push(new URL(r.url()).pathname);
+  page.on("request", listen);
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });   // one column: the foot is far past the margin a lazy image is asked within
+    await page.goto(`${BASE}/boards/planche/cards/${id}/artifacts/screens/1`);
+    const tiles = page.locator("[data-test=capture-tile]");
+    await tiles.first().waitFor();
+    await hydrated();
+    assert.equal(await tiles.count(), 24, "the reference alone");
+    assert.match(await page.locator("[data-test=capture-choice]").innerText(), /24 écartées/);
+    const foot = await tiles.last().locator("img").getAttribute("src");
+    await tiles.first().locator("img").evaluate((el) => el.decode());
+    assert.ok(!asked.includes(foot), "the foot's image is not asked for before the scroll");
+    await tiles.last().scrollIntoViewIfNeeded();
+    const top = () => page.evaluate(() => Math.round(document.querySelector("[data-test=capture-tile]").getBoundingClientRect().top));
+    const before = await top();
+    await tiles.last().click();
+    await page.locator("[data-test=card-shots]").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("[data-test=capture-sheet]").waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches("[data-test=capture-tile][aria-current=true]"));
+    assert.ok(Math.abs((await top()) - before) <= 1, `the same place: ${before} then ${await top()}`);
+    await page.click("[data-test=capture-choice]");
+    await page.locator("[data-test=capture-choice-theme-dark]").waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll, the choice open");
+  } finally {
+    page.off("request", listen);
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
 const ECRANS_VALIDATION = `${ECRANS.replace('label = "En revue"\n', 'label = "En revue"\n[[states]]\nid = "delivered"\nlabel = "Livrée"\nwhen = { decision = "validation" }\n').replace('[[states]]', '[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["screens"]\noptions = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]\n[[states]]')}`;
 
 test("560:C3 a zone « à ajuster » on the demo a decision awaits: the review leads to the band, « Corriger » on an empty note is one decision with the zone as its comment, and the card no longer awaits the Director", EACH, async () => {
@@ -4118,7 +4169,7 @@ test("560:C3 a zone « à ajuster » on the demo a decision awaits: the review l
   for (let i = 0; i < 50 && !JSON.parse(debussy("card", "awaiting", "--json").stdout).cards.some((c) => c.card.id === id); i++) await new Promise((r) => setTimeout(r, 200));
   assert.ok(JSON.parse(debussy("card", "awaiting", "--json").stdout).cards.some((c) => c.card.id === id), "the demo's decision awaits the Director");
   const after = "[data-test=card-shot-after]";
-  await page.goto(`${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`);
+  await page.goto(`${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1#shot=1:board:device%3Dmobile`);
   await page.locator("[data-test=card-captures]").waitFor();
   await hydrated();
   await page.locator(`${after} img`).waitFor();

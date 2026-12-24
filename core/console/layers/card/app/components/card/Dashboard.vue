@@ -4,6 +4,7 @@ import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../..
 import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
 import type { CardTextView } from "../../utils/cardText";
+import type { CardConfigChoice } from "../../utils/cardCaptures";
 import type { CardAnswers, CardSource, CardDetail, CardLinkState, CardReply, CardCost, CardRecap } from "../../utils/cards";
 import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardPrototypeMessage } from "../../utils/cardPrototype";
@@ -41,6 +42,9 @@ const centreName = defineModel<string>("centre", { default: "" });
 const at = ref<number | null>(null);
 const unfolded = ref<CardRingOpen | null>(null);
 const pill = ref<string | null>(null);
+/** The configurations looked at in the captures (card 649): for the life of the card's page, every tab alike; another card starts from its board's reference. */
+const choice = ref<CardConfigChoice>({});
+watch(() => props.detail.card.id, () => { choice.value = {}; });
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const linksHead = computed(() => {
   const items = shelf.value ? cardLinkItems(shelf.value) : [];
@@ -109,7 +113,7 @@ onBeforeUnmount(() => clearTimeout(forgetting));
             :busy="answering ?? false" :failure="answerFailure ?? ''" :working="!!detail.handler && isOngoing(detail.handler.status)" shortcut
             @answer="(a) => emit('answer', a)" @buffer="(item) => emit('buffer', item)"
           />
-          <CardCapturesRegion v-else-if="shelf.form === 'captures'" :card="String(detail.card.id)" :shelf="shelf" />
+          <CardCapturesRegion v-else-if="shelf.form === 'captures'" :key="`${detail.card.id}:${shelf.type}`" v-model:choice="choice" :card="String(detail.card.id)" :shelf="shelf" />
           <template v-else>
             <template v-if="shelf.form === 'prototype'">
               <CardPrototypeProposal v-if="proposal" :text="cardPrototypeProposal(proposal, detail.groups, tongue)" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />

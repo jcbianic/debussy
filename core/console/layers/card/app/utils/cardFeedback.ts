@@ -45,7 +45,7 @@ export function cardZoneOf(start: { x: number; y: number }, end: { x: number; y:
   return { x, y, w: Math.min(round(Math.abs(x1 - x0)), round(1 - x)), h: Math.min(round(Math.abs(y1 - y0)), round(1 - y)) };
 }
 
-export type CardSeenZone = { index: number; pos: number; src: string; zone: CardZone; where: string; place: string; text: string };
+export type CardSeenZone = { index: number; key: string; config: string; src: string; zone: CardZone; where: string; place: string; text: string };
 const round4 = (v: number) => String(+v.toFixed(4));
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** The crop is made in CSS on the capture's own URL (no file, no image size); the proportions are held so that the crop stays inside the image. */

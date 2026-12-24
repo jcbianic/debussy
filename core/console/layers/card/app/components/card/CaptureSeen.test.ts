@@ -7,8 +7,8 @@ import CaptureSeen from "./CaptureSeen.vue";
 const mount = (component: Parameters<typeof mountWith>[0], p: Record<string, unknown>) => mountWith(component, p);
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
 const rows = [
-  { pos: 0, key: "board", keyLabel: "Le board", where: "mobile · dark", state: { mark: "conform", pending: true, note: false } },
-  { pos: 1, key: "card", keyLabel: "La carte", where: "sans axe", state: { pending: false, note: false } },
+  { pos: 0, n: 1, key: "board", keyLabel: "Le board", where: "mobile · dark", config: "", aside: false, state: { mark: "conform", pending: true, note: false } },
+  { pos: 1, n: 2, key: "card", keyLabel: "La carte", where: "sans axe", config: "", aside: false, state: { pending: false, note: false } },
 ];
 const tally = { conform: 1, adjust: 0, none: 1, pending: 1 };
 const props = { rows, tally };
@@ -44,8 +44,8 @@ test("it counts the zones that wait in its lead, beside the marks", async () => 
 
 test("Tout vu lists the pending zones, each with its thumbnail, its place and its note", async () => {
   const items = [
-    { index: 0, pos: 1, src: "/api/cards/16/artifacts/23", zone: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }, where: "La carte · sans axe", place: "après, zone 10–30 % × 10–30 %", text: "Le bouton déborde." },
-    { index: 2, pos: 0, src: "/api/cards/16/artifacts/21", zone: { x: 0.5, y: 0.5, w: 0, h: 0 }, where: "Le board · mobile · dark", place: "avant, point 50 % × 50 %", text: "Ici." },
+    { index: 0, key: "card", config: "", src: "/api/cards/16/artifacts/23", zone: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }, where: "La carte · sans axe", place: "après, zone 10–30 % × 10–30 %", text: "Le bouton déborde." },
+    { index: 2, key: "board", config: "device=mobile,theme=dark", src: "/api/cards/16/artifacts/21", zone: { x: 0.5, y: 0.5, w: 0, h: 0 }, where: "Le board · mobile · dark", place: "avant, point 50 % × 50 %", text: "Ici." },
   ];
   const { find, findAll, emitted } = await mount(CaptureSeen, { ...props, zones: 2, items });
   const rows = findAll("[data-test=card-seen-zone]");
@@ -57,4 +57,19 @@ test("Tout vu lists the pending zones, each with its thumbnail, its place and it
   assert.deepEqual(emitted.zone, [[2]], "by its place in the buffer");
   const none = await mount(CaptureSeen, props);
   assert.equal(none.find("[data-test=card-seen-zones-title]"), null);
+});
+
+test("649:C5 with configs set aside it says « Choix vu », offers them all, and names each with a feedback waiting, with its « Revoir »", async () => {
+  const noted = [{ key: "board", config: "device=desktop", where: "Le board · desktop" }];
+  const { find, emitted, set } = await mount(CaptureSeen, { ...props, aside: 43, noted });
+  const text = () => find("[data-test=card-seen]")!.textContent!.replace(/\s+/g, " ");
+  assert.match(text(), /Choix vu · 2 configs/);
+  assert.match(text(), /43 écartées, sans être regardées\./);
+  assert.match(text(), /Le board · desktop, écartée : partira avec la revue\./);
+  click(find("[data-test=card-seen-all]"));
+  click(find("[data-test=card-seen-noted-review]"));
+  assert.equal(emitted.all!.length, 1);
+  assert.deepEqual(emitted.open, [[{ key: "board", config: "device=desktop" }]]);
+  await set({ aside: 0, noted: [] });
+  assert.match(text(), /Tout vu · 2 configs/);
 });

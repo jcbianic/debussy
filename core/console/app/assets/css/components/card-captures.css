@@ -1,7 +1,7 @@
 .card-captures__id { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-height: 36px; }
 .card-captures__name { flex: 0 1 auto; min-width: 0; max-width: 34ch; overflow: hidden; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
 .card-captures__name .num { color: var(--sk-ink3); font-weight: 500; }
-.card-configs { display: inline-flex; flex: none; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.card-configs { display: inline-flex; flex: 0 1 auto; flex-wrap: wrap; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .card-config { position: relative; display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 9px; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12px; cursor: pointer; }
 .card-configs > .card-config:first-child { border-radius: calc(var(--sk-radius) - 1px) 0 0 calc(var(--sk-radius) - 1px); }
 .card-configs > .card-config:last-child { border-radius: 0 calc(var(--sk-radius) - 1px) calc(var(--sk-radius) - 1px) 0; }
@@ -16,6 +16,26 @@
 .card-config-menu__item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--sk-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .card-config-menu__item:hover { background: var(--sk-sunk); }
 .card-config-menu__state { margin-left: auto; padding-left: 12px; color: var(--sk-mk, var(--sk-ink3)); font-size: 12px; }
+.card-config[data-aside] { outline: 1.5px dashed var(--sk-warn); outline-offset: -5px; }
+.card-config-menu__why { margin: 0; padding: 2px 8px 6px; color: var(--sk-ink3); font-size: 12px; }
+/* The configurations looked at (card 649). */
+.card-choice { display: inline-flex; }
+.card-choice__values { display: inline-flex; align-items: center; gap: 4px; }
+.card-choice__dot { width: 3px; height: 3px; margin: 0 2px; border-radius: 50%; background: var(--sk-ink3); }
+.card-choice__aside { color: var(--sk-warn); font-weight: 600; }
+.card-choice__pop { display: flex; flex-direction: column; gap: 8px; min-width: 280px; max-width: calc(100vw - 16px); padding: 12px; font-size: 13px; }
+.card-choice__axis { display: grid; grid-template-columns: 74px 1fr; align-items: center; }
+.card-choice__name { color: var(--sk-ink2); font: 12px var(--sk-font-mono); }
+.card-choice__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-choice__chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border: 1px solid var(--sk-line2); border-radius: 99px; background: none; color: var(--sk-ink2); font: inherit; cursor: pointer; }
+.card-choice__chip:hover { background: var(--sk-sunk); }
+.card-choice__chip[aria-pressed="true"] { border-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 12%, var(--sk-raised)); color: var(--sk-ink); font-weight: 600; }
+.card-choice__chip[aria-disabled] { cursor: default; }
+.card-choice__chip small { color: var(--sk-ink3); font-size: 11.5px; font-weight: 400; }
+.card-choice__foot { display: flex; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--sk-line); }
+.card-choice__foot [aria-disabled] { opacity: .5; cursor: default; }   /* not `disabled`: it would drop the focus, and Escape with it */
+.card-choice__foot > span { margin-right: auto; color: var(--sk-ink2); }
+.card-seen__aside { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .card-captures__expect { position: relative; flex: 1 1 0; min-width: 0; }
 .card-captures__expect-btn { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
 .card-captures__expect-btn:hover { background: var(--sk-sunk); }
@@ -249,3 +269,41 @@
 .card-captures__verdict[data-green] { color: var(--sk-ok); }
 .card-feedback :is(textarea, .composer) { scroll-margin-block: 160px 72px; }   /* the walk's bar is docked over the foot of what scrolls: the field stops above it */
 @media (max-height: 699px) { .page__main:has(.card-captures) .card-foot { position: static; } }   /* the page scrolls: what the card awaits would lie over the field */
+/* The contact sheet of a version (card 649). `.viewer[data-zoom] .card-contact` outranks the viewer's own zoom of images. */
+.card-contact { display: flex; flex-direction: column; gap: 12px; }
+.card-contact__title { margin: 0; font-size: 15px; }
+.card-contact__keys { margin-left: auto; color: var(--sk-ink2); font-size: 12.5px; }
+.card-contact__keys kbd { padding: 0 4px; border: 1px solid var(--sk-line2); border-radius: 4px; font: 11px var(--sk-font-mono); }
+.card-contact__absent { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.card-contact__absent button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; border: 0; background: none; color: var(--sk-human); font: inherit; cursor: pointer; }
+.card-contact__absent u { text-underline-offset: 3px; }
+.card-contact__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.card-contact__grid > li { display: flex; min-width: 0; }
+.card-contact__tile { display: flex; flex-direction: column; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+.card-contact__tile:hover { border-color: var(--sk-line2); box-shadow: 0 10px 24px -16px var(--sk-shadow); }
+.card-contact__tile[data-mark] { border-color: var(--sk-mk); }
+.card-contact__tile[data-pending] { border-style: dashed; border-color: var(--sk-mk, var(--sk-accent)); }
+.card-contact__tile[aria-current="true"] { box-shadow: 0 0 0 2px var(--sk-ground), 0 0 0 4px var(--sk-human); }
+.card-contact__tile:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--sk-ground), 0 0 0 4px var(--sk-accent); }
+.card-contact__head { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px; font-size: 13.5px; }
+.card-contact__head b { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.card-contact__head b .num { color: var(--sk-ink3); font-weight: 500; }
+.card-contact__cfg { display: inline-flex; flex: none; align-items: center; gap: 4px; color: var(--sk-ink2); }
+.card-contact__say { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; color: var(--sk-mk, var(--sk-ink2)); }
+.card-contact__pair { display: grid; flex: 1; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--sk-line); }
+.card-contact__side { display: flex; flex-direction: column; min-width: 0; background: var(--sk-docked); }
+.card-contact__side small { padding: 1px 10px; font-size: 12px; font-weight: 600; line-height: 18px; }
+.card-contact__side[data-side="before"] small { background: color-mix(in oklab, var(--sk-warn) 28%, var(--sk-raised)); }
+.card-contact__side[data-side="after"] small { background: color-mix(in oklab, var(--sk-ok) 28%, var(--sk-raised)); }
+.card-contact__img { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; background: var(--sk-sunk); }
+.viewer[data-zoom] .card-contact :is(img, video) { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; }
+.card-contact__side[data-missing] .card-contact__img { flex: 1; margin: 6px; aspect-ratio: auto; border: 1.5px dashed var(--sk-line2); border-radius: 8px; background: none; }
+.card-contact__none { color: var(--sk-warn); font-weight: 600; }
+.card-contact__clip { position: absolute; bottom: 20%; left: 50%; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; border-radius: var(--sk-round); background: var(--sk-float); box-shadow: 0 1px 6px var(--sk-shadow); font: 600 11.5px/18px var(--sk-font-mono); transform: translateX(-50%); }
+.card-progress[data-sheet] .card-progress__finish { margin-left: auto; }
+@container captures (max-width: 640px) { .card-progress[data-sheet] .card-progress__tally { display: flex; } }
+@media (max-width: 640px) {
+  .card-contact__grid { gap: 12px; }
+  .card-contact__img { aspect-ratio: 1; }
+  .card-contact__keys { display: none; }
+}

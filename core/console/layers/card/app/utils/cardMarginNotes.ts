@@ -10,7 +10,7 @@ const BAR = 32;   // px of the bar « Fil k sur N » (`.source__margin-bar`, car
 export type CardMargin = { bring: (k: number) => void; stop: () => void };
 
 /** The nearest ancestor that scrolls on its own (the artifact page does, on a tall screen), else the window (`null`). */
-function scroller(el: HTMLElement): HTMLElement | null {
+export function cardScroller(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) if (/^(auto|scroll)$/.test(getComputedStyle(p).overflowY)) return p;
   return null;
 }
@@ -22,7 +22,7 @@ function band(by: HTMLElement | null): { top: number; bottom: number } {
 
 /** Where the frame `el`'s text scrolls in starts, under its border: a heading a link leads to lands there. */
 export function cardTextTop(el: HTMLElement): number {
-  return band(scroller(el)).top;
+  return band(cardScroller(el)).top;
 }
 
 export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly MarginFil[], said: (current: number) => void = () => {}): CardMargin {
@@ -58,12 +58,12 @@ export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly Mar
     const stack = cardMarginStack(info.map((x) => x.top), info.map((x) => x.height), GAP);
     const needed = info.length ? stack[stack.length - 1]! + info[info.length - 1]!.height : 0;
     const min = needed > natural ? Math.ceil(needed) : 0;
-    const seen = band(scroller(root));
+    const seen = band(cardScroller(root));
     const top = Math.max(0, seen.top - origin);
     const bottom = Math.max(top, Math.min(seen.bottom - origin, Math.max(natural, min)));
     const items: MarginItem[] = info.map((x) => ({ top: x.top, bottom: x.bottom, height: x.height, keep: !x.fil }));
     const trait = seen.top + (seen.bottom - seen.top) / 3 - origin + 1;   // the first third of the screen, a pixel of tolerance for the scroll's rounding
-    const scrolled = (scroller(root) ?? document.scrollingElement)?.scrollTop ?? 0;
+    const scrolled = (cardScroller(root) ?? document.scrollingElement)?.scrollTop ?? 0;
     if (pin && (Math.abs(scrolled - pin.at) > 1 || pin.k >= list.length)) pin = null;
     const now = pin ? pin.k : list.length ? cardMarginCurrent(list.map((f) => (rowAt(f.at)?.getBoundingClientRect().top ?? origin) - origin), trait) : -1;
     if (now !== current) { current = now; said(now); }
@@ -101,7 +101,7 @@ export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly Mar
       const fil = [...fils()][k];
       const el = fil && rowAt(fil.at);
       if (!el) return;
-      const by = scroller(root);
+      const by = cardScroller(root);
       const seen = band(by);
       (by ?? window).scrollBy({ top: el.getBoundingClientRect().top - (seen.top + (seen.bottom - seen.top) / 3), behavior: "instant" });
       pin = { k, at: (by ?? document.scrollingElement)?.scrollTop ?? 0 };

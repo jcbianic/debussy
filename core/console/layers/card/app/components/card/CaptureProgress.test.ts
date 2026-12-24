@@ -6,11 +6,11 @@ import CaptureProgress from "./CaptureProgress.vue";
 
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
 const rows = [
-  { pos: 0, key: "board", keyLabel: "Le board", where: "mobile · dark", state: { mark: "conform", pending: false, note: false } },
-  { pos: 1, key: "board", keyLabel: "Le board", where: "desktop · light", state: { mark: "adjust", pending: true, note: false } },
-  { pos: 2, key: "card", keyLabel: "La carte", where: "sans axe", state: { pending: false, note: false } },
+  { pos: 0, n: 1, key: "board", keyLabel: "Le board", where: "mobile · dark", config: "", aside: false, state: { mark: "conform", pending: false, note: false } },
+  { pos: 1, n: 1, key: "board", keyLabel: "Le board", where: "desktop · light", config: "", aside: false, state: { mark: "adjust", pending: true, note: false } },
+  { pos: 2, n: 2, key: "card", keyLabel: "La carte", where: "sans axe", config: "", aside: false, state: { pending: false, note: false } },
 ];
-const props = { rows, pos: 1 };
+const props = { rows, pos: 1, tally: { conform: 1, adjust: 1, none: 1, pending: 1 }, aside: 0 };
 /** The bar leaves the review's send a slot: a stand-in fills it here (the real region is FeedbackRegion). */
 const mount = (component: Parameters<typeof mountWith>[0], p: Record<string, unknown> = props) => mountWith(component, p, { finish: () => h("button", { "data-test": "review-finish" }, "Terminer la revue") });
 
@@ -85,4 +85,16 @@ test("one capture has no progress to show: the foot is what ends the review, alo
   const { find } = await mount(CaptureProgress, { rows: [props.rows[0]!], pos: 0 });
   assert.ok(!find("[data-test=card-progress-next]") && !find(".card-progress__track") && !find("[data-test=card-tally]"));
   assert.ok(find(".card-progress__finish"));
+});
+
+test("649:C5 with configs set aside the end is « Choix vu », and one open among them has no place and no segment", async () => {
+  const { find, findAll, set } = await mount(CaptureProgress, { ...props, aside: 2, pos: 1, rows: [rows[0]!, { ...rows[1]!, aside: true }, rows[2]!] });
+  assert.equal(find("[data-test=card-progress-pos]")!.textContent, "config – sur 2");
+  assert.equal(findAll("[data-test=card-progress] .card-seg").length, 3);
+  assert.match(find("[data-test=card-seg-2]")!.getAttribute("aria-label")!, /^2\. La carte/);
+  assert.match(find("[data-test=card-seg-end]")!.getAttribute("aria-label")!, /Choix vu/);
+  await set({ pos: 3, rows: [rows[0]!, rows[2]!] });
+  assert.match(find("[data-test=card-progress-where]")!.textContent!, /Choix vu/);
+  await set({ aside: 0 });
+  assert.match(find("[data-test=card-progress-where]")!.textContent!, /Tout vu/);
 });

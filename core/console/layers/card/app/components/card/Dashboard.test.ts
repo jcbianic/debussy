@@ -151,6 +151,8 @@ test("a captures type's tab draws its captures, not its files, and feedback on o
   const { find, emitted } = await mount(Dashboard, props({ tab: "screens", detail: detail({ groups: [{ label: "", types: [CAPTURES] }] }) }));
   assert.ok(find("[data-test=card-captures]"));
   assert.equal(find("[data-test=card-versions]"), null);
+  (find("[data-test=capture-tile]") as HTMLButtonElement).click();
+  await Promise.resolve();
   const note = find("[data-test=card-note]") as HTMLTextAreaElement;
   note.value = "Trop sombre.";
   note.dispatchEvent(new Event("input"));
@@ -159,6 +161,24 @@ test("a captures type's tab draws its captures, not its files, and feedback on o
   await settle();
   assert.equal(emitted.buffer, undefined, "the captures region puts it in the buffer itself (card 542)");
   assert.match(find("[data-test=card-captures]")!.textContent!, /En attente/);
+});
+
+test("649:C3 the choice of configs lasts through the tabs of the card, and another card starts from the reference", async () => {
+  const shown = (id: number) => { const d = detail({ groups: [{ label: "", types: [CAPTURES] }] }); return { ...d, card: { ...d.card, id } }; };
+  gateway.on("GET /api/cards/1", shown(1));
+  gateway.on("GET /api/cards/2", shown(2));
+  const { find, set } = await mount(Dashboard, props({ tab: "screens", detail: shown(1) }));
+  const label = () => find("[data-test=capture-choice]")!.getAttribute("aria-label");
+  assert.match(label()!, /mobile, dark ; 1 écartée/);
+  (find("[data-test=capture-choice-all]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.match(label()!, /0 écartées?/);
+  await set({ tab: "journal" });
+  assert.equal(find("[data-test=capture-choice]"), null);
+  await set({ tab: "screens" });
+  assert.match(label()!, /0 écartées?/);
+  await set({ detail: shown(2) });
+  assert.match(label()!, /1 écartée/);
 });
 
 test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {

@@ -15,11 +15,15 @@ const acts = () => Object.assign({}, ...(nuxt.states.get("page-acts")!.value as 
 const serve = () => gateway.on("GET /api/cards/16", detail({ card: { ...detail().card, id: 16 } }));
 const pressed = (find: (s: string) => Element | null) => find("[data-test=card-zone]")!.getAttribute("aria-pressed");
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
+const large = async (find: (s: string) => Element | null) => { click(find("[data-test=capture-tile]")); await settle(); };
 
 test("542:C1 the region gives card.viewer.zone: a first call turns the mode on, a second off, and unmounted it is gone", async () => {
   serve();
   const { find, unmount } = await mount(CapturesRegion, { card: "16", shelf: CAPTURES });
   await settle();
+  assert.equal(find("[data-test=card-zone]"), null, "649: no Zone on the sheet");
+  assert.equal(acts()["card.viewer.zone"], undefined);
+  await large(find);
   assert.equal(typeof acts()["card.viewer.zone"], "function");
   assert.equal(pressed(find), "false");
   acts()["card.viewer.zone"]!();
@@ -38,6 +42,7 @@ test("542:C4 while Zone is unusable (swept) the region has no act, and the mode 
   serve();
   const { find, findAll, unmount } = await mount(CapturesRegion, { card: "16", shelf: CAPTURES });
   await settle();
+  await large(find);
   const sweep = findAll("button").find((b) => /Balayage/i.test(b.textContent ?? ""));
   assert.ok(sweep, "the sweep mode button");
   click(sweep!);
@@ -55,6 +60,7 @@ test("changing the card puts the mode off", async () => {
   gateway.on("GET /api/cards/17", detail({ card: { ...detail().card, id: 17 } }));
   const { find, set, unmount } = await mount(CapturesRegion, { card: "16", shelf: CAPTURES });
   await settle();
+  await large(find);
   acts()["card.viewer.zone"]!();
   await settle();
   assert.equal(pressed(find), "true");
@@ -70,6 +76,7 @@ test("the keys of the Zone mode follow the console's keyboard as it changes, the
   const Layout = defineComponent({ setup() { provideKeyboard({ bound: computed(() => bound.value) as never, catalogue: computed(() => []) }); return () => h(CapturesRegion, { card: "16", shelf: CAPTURES }); } });
   const { find, unmount } = await mount(Layout);
   await settle();
+  await large(find);
   assert.equal(find("[data-test=card-zone] kbd"), null);
   bound.value = [{ id: "card.viewer.zone", keys: ["z"] }];   // the layout binds the page's commands once it is mounted: the region's keys are read again, in the scheduler, where no instance is current
   await settle();
@@ -81,6 +88,7 @@ test("changing the shelf's type puts the mode off", async () => {
   serve();
   const { find, set, unmount } = await mount(CapturesRegion, { card: "16", shelf: CAPTURES });
   await settle();
+  await large(find);
   acts()["card.viewer.zone"]!();
   await settle();
   assert.equal(pressed(find), "true");
