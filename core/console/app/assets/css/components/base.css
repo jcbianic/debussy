@@ -586,18 +586,24 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .composer__card:focus-within { border-color: var(--sk-accent); }
 .composer[data-drop] .composer__card { outline: 2px dashed var(--sk-accent); outline-offset: 2px; }
 .composer__row { display: flex; align-items: flex-end; gap: 4px; }
-.composer__area { flex: 1; min-width: 0; }
-/* The area grows to five lines, but never past a fifth of a short window: the thread and the foot keep their room. */
-.composer__area textarea { max-height: max(6.5rem, 20dvh); padding: 8px 4px; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; }
+.composer__area { flex: 1; min-width: 0; contain: inline-size; }   /* as wide as its row, never as its text: `field-sizing` measures both ways */
+/* The area is as tall as its text, or as what it says while empty, to five lines, but never past a fifth of a short window: the thread and the foot keep their room. From the first image where the
+   browser knows how (`field-sizing`); elsewhere Nuxt UI counts its lines once the page lives. */
+.composer__area textarea { field-sizing: content; max-height: min(5lh + 16px, max(6.5rem, 20dvh)); padding: 8px 4px; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; }
 .composer__area textarea:focus, .composer__area textarea:focus-visible { border: 0; outline: 0; box-shadow: none; }
 .composer[data-mode="form"] .composer__row { align-items: flex-start; }
-.composer[data-mode="form"] .composer__area textarea { min-height: 5.5rem; max-height: max(12rem, 40dvh); }
+.composer[data-mode="form"] .composer__area textarea { min-height: 5.5rem; max-height: calc(5lh + 16px); }
 .composer__icon { flex: none; width: 36px; height: 36px; justify-content: center; }
 .composer__send:not(:disabled) { background: var(--sk-accent); color: var(--sk-on-accent); }
 .composer__send:disabled { background: var(--sk-sunk); color: var(--sk-ink3); opacity: 1; }
 .composer__hint { padding: 0 4px; color: var(--sk-ink3); font-size: 11.5px; }
 .composer__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .composer__foot .composer__hint { flex: 1; }
+/* The keys are told where there is a keyboard: the server cannot know it, and draws them. */
+@media (pointer: coarse), (pointer: none) {
+  .composer__hint, .disclosure__key { display: none; }
+  .composer__foot:not(:has(button)) { display: none; }
+}
 .composer__reword { margin-left: auto; }
 .composer__proposal { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 8px; border-top: var(--sk-stroke) dashed var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-sunk); }
 .composer__proposed { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: max(10rem, 30dvh); overflow-y: auto; }

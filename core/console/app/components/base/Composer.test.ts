@@ -2,7 +2,8 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import Composer from "./Composer.vue";
-import { reactive, createApp, h, nextTick } from "vue";
+import { reactive, createApp, createSSRApp, h, nextTick } from "vue";
+import { renderToString } from "vue/server-renderer";
 import { i18n } from "../../../test/i18n.ts";
 import { onConsoleEvent, type ConsoleEvent } from "../../composables/useConsoleEvents.ts";
 import { MENTIONS, mentionsPlace, type MentionSource } from "../../utils/mentions.ts";
@@ -93,6 +94,22 @@ test("with a precise pointer, the hint says the keys and the area announces them
   const { area, find } = await typed();
   assert.equal(find("[data-test=composer-hint]")?.textContent, hint);
   assert.equal(area.getAttribute("aria-keyshortcuts"), "Enter Control+Enter Meta+Enter");
+});
+
+test("the server draws the hint: with a precise pointer nothing is added under the field once the page lives, a touch screen lets it go", async () => {
+  const page = () => createSSRApp({ render: () => h(Composer, { modelValue: "bonjour", surface: "reply" }) }).use(i18n);
+  const foot = (el: Element) => el.querySelector(".composer__foot")?.textContent ?? null;
+  for (const [fine, then] of [[true, hint], [false, null]] as const) {
+    pointer(fine);
+    const el = document.createElement("div");
+    el.innerHTML = await renderToString(page());
+    assert.equal(foot(el), hint);
+    const app = page();
+    app.mount(el);
+    await nextTick();
+    assert.equal(foot(el), then);
+    app.unmount();
+  }
 });
 
 test("Enter while an input method composes a word sends nothing", async () => {

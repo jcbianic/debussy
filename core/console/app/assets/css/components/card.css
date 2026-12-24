@@ -534,7 +534,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-decision__note .composer__area, .card-decision__note .composer__area textarea { display: block; }
 .card-decision__note .composer[data-mode="form"] .composer__area textarea { min-height: 0; padding: 7px 4px; line-height: 20px; }
 .card-decision__note .composer[data-mode="form"]:not(:focus-within) .composer__area textarea { max-height: 34px; overflow: hidden; }
-.card-decision__note .composer[data-mode="form"]:focus-within .composer__area textarea { max-height: 7.5rem; }
+.card-decision__note .composer[data-mode="form"]:focus-within .composer__area textarea { max-height: calc(5lh + 14px); }
 .card-decision__note .composer__foot, .card-decision__note .composer__hint { display: none; }
 .card-decision__note .composer:focus-within .composer__foot, .card-decision__note .composer:focus-within .composer__hint { display: flex; }
 .card-decision__note .composer:focus-within .composer__foot { position: absolute; top: 100%; left: 0; right: 0; }

@@ -456,6 +456,29 @@ test("631:C15 at 390 px the reading takes the list's place, « ← » gives it b
   } finally { delete front.forced["/cards/awaiting"]; await mine.close(); }
 });
 
+test("a reply's field is as wide as its row, whatever the agent's name it says while empty or the link pasted in it", { timeout: 180_000 }, async () => {
+  const mine = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  try {
+    await instance.signIn(mine);
+    await threadsCase(mine, front.forced);
+    const given = front.forced["/instance/conversations"];
+    front.forced["/instance/conversations"] = () => { const said = given(); for (const { assignment } of said.conversations) assignment.role_name = "Instance Steward de la Démo"; return said; };
+    const tab = await mine.newPage();
+    await tab.goto(own.url);
+    const field = tab.locator("[data-test=home-threads] [data-test=thread-reply]").first();
+    await field.waitFor();
+    assert.match(await field.getAttribute("placeholder"), /Instance Steward de la Démo/);
+    for (const width of [390, 1280]) {
+      await tab.setViewportSize({ width, height: 900 });
+      for (const text of ["", `https://example.com/${"chemin/".repeat(12)}page`]) {
+        await field.fill(text);
+        const [row, form, page] = await field.evaluate((e) => [e.closest("[data-test=thread]").getBoundingClientRect().right, e.closest("[data-test=composer]").getBoundingClientRect().right, document.documentElement.scrollWidth]);
+        assert.ok(form <= row && page <= width, `at ${width} px, ${text ? "a link pasted" : "empty"}: the row ends at ${row}, its field at ${form}, the page at ${page}`);
+      }
+    }
+  } finally { await mine.close(); }
+});
+
 test("631:C16 each closing button names its conversation; Échap closes the reading but from a field, gives the row its focus and « Boards » its place", { timeout: 180_000 }, async () => {
   await reading(async ({ tab, row, read, titles, open }) => {
     const boards = tab.locator(".home__side");
