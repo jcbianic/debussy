@@ -521,10 +521,18 @@ def test_a_boards_routines_are_said_run_and_switched(world, cli):
         )
     )
     r = cli("board", "routine", "off", "--id", "b", "--routine", "vite")
-    assert r.exit_code == 0 and "off" in r.output and "held: off (coupée sur cette machine)" in r.output
+    assert r.exit_code == 0 and "off" in r.output and "held: off (coupée par director)" in r.output
     assert cli("board", "routine", "on", "--id", "b", "--routine", "vite").output.strip().endswith("nothing holds it")
     assert json.loads(cli("board", "routine", "run", "--id", "b", "--routine", "vite", "--json").output)["routine"] == "vite"
     assert json.loads(cli("board", "routines", "--id", "b", "--json").output)["routines"][0]["routine"]["id"] == "hygiene"
+
+
+def test_a_routine_switched_off_says_who_and_why(world, cli):
+    world.define("b", ROUTINES)
+    r = cli("board", "routine", "off", "--id", "b", "--routine", "vite", "--why", "rien à prendre")
+    assert r.exit_code == 0 and r.output.strip().endswith("held: off (coupée par director : rien à prendre)")
+    assert "coupée par director : rien à prendre" in cli("board", "routines", "--id", "b").output
+    assert cli("board", "routine", "off", "--id", "b", "--routine", "vite", "--why", "deux\nlignes").exit_code == 2
 
 
 def test_a_routine_that_asks_an_empty_board_says_it_and_what_holds_it(world, cli):

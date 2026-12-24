@@ -5,7 +5,11 @@ import pytest
 
 from debussy.board import grammar
 from debussy.board import model as m
+from debussy.board.store import SCHEMA_V25
+from debussy.kernel.caller import director
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
 
 BOARD = """
 [board]
@@ -143,3 +147,54 @@ def test_the_pass_opens_the_routines_of_the_boards_that_read_and_passes_over_the
     world.outdate("old", "not a board")  # adopted under a grammar no longer read: left out
     world.boards.sweep()
     assert {c.board for c in world.cards.list().cards} == {"hyg"}
+
+
+OFF = BOARD + '[[routines]]\nid = "relance"\nevery = "1h"\ntitle = "Relance"\non = false\n'
+
+
+def one_state(world):
+    (s,) = world.boards.routines("hyg").routines
+    return s
+
+
+def test_a_routine_declared_off_opens_nothing_until_it_is_switched_on(world):
+    world.define("hyg", OFF)
+    assert world.boards.get("hyg").board.routines[0].on is False
+    assert world.boards.sweep().opened == []
+    s = one_state(world)
+    assert (s.on, s.held, s.why, s.off_by, s.off_at) == (False, "off", "jamais allumée : son fichier la déclare coupée", "", "")
+    assert world.boards.switch_routine("hyg", "relance", True).on is True
+    world.at = "2026-11-10T12:00:00Z"  # the pass comes back to it by its age (ADR 0087, D7)
+    assert len(world.boards.sweep().opened) == 1
+
+
+def test_a_switch_off_says_who_and_why_and_switching_on_erases_it(world):
+    world.define("hyg", OFF.replace("on = false\n", ""))
+    world.at = "2026-11-10T10:00:00Z"
+    s = world.boards.switch_routine("hyg", "relance", False, director("alice"), why="  plus rien à prendre  ")
+    assert (s.off_by, s.off_by_name, s.off_why, s.off_at) == ("director:alice", "alice", "plus rien à prendre", world.at)
+    assert s.why == "coupée par alice : plus rien à prendre"
+    assert world.boards.switch_routine("hyg", "relance", False).off_by == "director:alice"  # off again, no reason: the first stands
+    s = world.boards.switch_routine("hyg", "relance", True)
+    assert (s.on, s.off_by, s.off_by_name, s.off_why, s.off_at) == (True, "", "", "", "")
+    assert world.boards.switch_routine("hyg", "relance", False).why == "coupée par director"
+
+
+@pytest.mark.parametrize("why", ["deux\nlignes", "x" * 4001])
+def test_a_reason_that_is_not_one_line_is_refused(world, why):
+    world.define("hyg", OFF)
+    with pytest.raises(DomainError) as e:
+        world.boards.switch_routine("hyg", "relance", False, why=why)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "WHY")
+
+
+def test_a_switch_recorded_before_it_was_signed_is_still_off(tmp_path):
+    path = tmp_path / "old.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V25)], migrate=True)
+    with old.lock, old.transaction():
+        old.db.execute("INSERT INTO board_routine_off (board, routine, since) VALUES ('hyg', 'relance', 't')")
+    old.db.close()
+    ledger = open_ledger(path, migrate=True)
+    assert [tuple(r) for r in ledger.db.execute('SELECT board, routine, since, ison, "by", why FROM board_routine_switch')] == [
+        ("hyg", "relance", "t", 0, "", "")
+    ]

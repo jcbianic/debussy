@@ -6,8 +6,8 @@ import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const routine = (more: Partial<BoardRoutine> = {}, declared: Partial<BoardRoutine["routine"]> = {}): BoardRoutine => ({
-  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, empty: false, ...declared },
-  on: true, card: 0, last_at: "", next_at: "", held: "", why: "", ...more,
+  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, empty: false, on: true, ...declared },
+  on: true, off_by: "", off_by_name: "", off_why: "", off_at: "", card: 0, last_at: "", next_at: "", held: "", why: "", ...more,
 });
 
 const AT = Date.parse("2026-11-10T10:00:00Z");
@@ -41,6 +41,11 @@ test("470:C3 a routine's line says its next pass, its card still at work, what a
   assert.deepEqual(line({ held: "quota", why: "le quota dépasse « ok »" }), { kind: "held", pill: "Retenue par le quota", tone: "warn", text: "le quota dépasse « ok »" });
   assert.deepEqual(line({ held: "paused", why: "board en pause" }), { kind: "held", pill: "En pause", tone: "warn", text: "board en pause" });
   assert.deepEqual(line({}), { kind: "ready", text: "prête : s'ouvre à la prochaine passe" });
+});
+
+test("a routine that is off says who switched it off and why, or that it was never switched on", () => {
+  for (const why of ["coupée par alice : plus rien à prendre", "jamais allumée : son fichier la déclare coupée"])
+    assert.deepEqual(boardRoutineLine(routine({ on: false, held: "off", why }), AT, FR_TONGUE), { kind: "held", pill: "Coupée", tone: "warn", text: why });
 });
 
 test("what a routine asks is read from its declaration, empty when it asks nothing", () => {

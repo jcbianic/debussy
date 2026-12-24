@@ -1140,7 +1140,10 @@
         "emptyAsked": "ne part que si toutes les cartes sont finies ou archivées",
         "switch": "Interrupteur",
         "on": "active",
-        "off": "coupée sur cette machine",
+        "off": "coupée",
+        "born": "Au départ",
+        "bornOn": "allumée",
+        "bornOff": "déclarée coupée",
         "setOnBoard": "se coupe sur la page du board"
       },
       "mode": {

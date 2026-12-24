@@ -130,6 +130,16 @@ STEWARD_POST = Post(BOARD_STEWARD, STEWARD_ROLE)  # a board's Board Steward when
 
 
 @dataclass(frozen=True)
+class RoutineSwitch:
+    """A routine switched on this machine, over what its file declares: `on`, who (`by`, a party's key), why and since when."""
+
+    on: bool
+    by: str = ""
+    why: str = ""
+    since: str = ""
+
+
+@dataclass(frozen=True)
 class IssueGroup:
     """Issues of one of the board's repositories a card may be armed from, by their filters: their state (`ISSUE_STATES`), whom they are
     assigned to (a login, or `@me`; empty: anyone) and their milestone (its title; empty: any). Kept by the ledger, never by the board's

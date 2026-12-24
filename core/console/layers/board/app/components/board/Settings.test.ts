@@ -107,10 +107,10 @@ test("a tile brings its section to the screen, even folded", async () => {
 });
 
 test("the routines of this machine are the page's: the switch of a routine is read in them, and its hold is said", async () => {
-  const live = [{ routine: view().routines[0], on: false, card: 0, last_at: "", next_at: "", held: "off" as const, why: "coupée" }];
+  const live = [{ routine: view().routines[0], on: false, off_by: "director", off_by_name: "director", off_why: "", off_at: "t", card: 0, last_at: "", next_at: "", held: "off" as const, why: "coupée" }];
   const families = boardSettings(detail(), RICH, [], live);
   const { find } = await mount(Settings, { detail: detail(), families, places: RICH, linked: true, recruits: [], routines: live });
-  assert.match(find("[data-test=board-settings-routines] [data-test=board-routine-switch]")!.textContent!, /coupée sur cette machine/);
+  assert.match(find("[data-test=board-settings-routines] [data-test=board-routine-switch]")!.textContent!, /coupée/);
   assert.equal(families.find((f) => f.id === "routines")!.status, "warn");
 });
 

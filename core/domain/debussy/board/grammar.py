@@ -241,6 +241,7 @@ whose grammar is this module's:
     type = "work"                       # optional: the type of the card it opens, one the board declares (default: the first)
     title = "Hygiène d'architecture"    # required: the card's title, one line
     brief = "…"                         # optional: the card's text, what the task asks
+    on = false                          # optional: born switched off, it opens nothing until switched on (default: true)
     [routines.when]                     # optional: what must hold for it to open one, all of it (default: always)
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
@@ -792,7 +793,7 @@ KEYS: dict[
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
     "targets.usual.figure": frozenset({"side", "low", "high"}),
     "test": frozenset({"id", "run", "cwd", "heavy", "report"}),
-    "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when"}),
+    "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when", "on"}),
     "routines.when": frozenset({"quota", "places", "empty"}),
     "presets": frozenset({"id", "label", "capacity", "states", "paused"}),
     "presets.paused": frozenset({"states"}),
@@ -1645,6 +1646,7 @@ class _Reader:
             quota,
             places,
             self.flag(when, "empty", f"{at}.when"),
+            self.flag({"on": True, **x}, "on", at),
         )
 
     def presets(self, value: Any, cards: Cycle) -> tuple[Preset, ...]:

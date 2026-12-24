@@ -152,6 +152,7 @@ class Relot(BaseModel):
 
 class Switch(BaseModel):
     on: bool
+    why: str = ""  # of a switch off, one line
 
 
 class BoardPull(BaseModel):
@@ -271,7 +272,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.put("/{id}/routines/{routine}", response_model=RoutineState)
     def switch_routine(id: str, routine: str, body: Switch, who: Who) -> RoutineState:
-        return bricks().boards.switch_routine(id, routine, body.on, who)
+        return bricks().boards.switch_routine(id, routine, body.on, who, body.why)
 
     @r.put("/{id}/capacity", response_model=CapacityView)
     def set_capacity(id: str, body: SetCapacity, who: Who) -> CapacityView:
