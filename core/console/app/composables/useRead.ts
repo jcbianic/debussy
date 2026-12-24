@@ -56,6 +56,8 @@ export function readRule(server: boolean = import.meta.server, kept: number = KE
   const underWay = (app: NuxtApp) => under.get(app) ?? under.set(app, new Map()).get(app)!;
   const past = (app: NuxtApp) => before.get(app) ?? before.set(app, []).get(app)!;
   const forgone = (app: NuxtApp) => without.get(app) ?? without.set(app, new Set()).get(app)!;
+  /** `key` is drawn without its answer: the payload says nothing of it, not even its reader's default, which Nuxt would take for an answer, and the browser reads it as it mounts. */
+  const forgo = (app: NuxtApp, key: string) => { forgone(app).add(key); app.hook("app:rendered", () => { Reflect.deleteProperty(app.payload.data, key); }); };
   /** The read of `key` one who asks it now joins: under way since the tab's last act or, for the arrival it was asked for and while the ledger stands,
    *  answered that there is nothing there. */
   const joined = (app: NuxtApp, key: string) => {
@@ -141,7 +143,7 @@ export function readRule(server: boolean = import.meta.server, kept: number = KE
       const name = `later:${++unnamed}`, asked = told.get(app) ?? told.set(app, new Map()).get(app)!;
       app.hook("app:rendered", () => {
         for (const answers of [app.payload.data, app.payload._errors]) {
-          if (answers[name] !== undefined) answers[key()] ??= answers[name];
+          if (answers[name] !== undefined && !forgone(app).has(key())) answers[key()] ??= answers[name];
           Reflect.deleteProperty(answers, name);
         }
       });
@@ -152,17 +154,17 @@ export function readRule(server: boolean = import.meta.server, kept: number = KE
       })];
     },
     /** The read of `key` for its reader, noted as under way until it ends: the one asked ahead, if the tab did nothing since, or else `fetch`. `make`:
-     *  what the reader makes of the answer. One the server did not wait for is not asked again in this render: whoever draws it, the header or the page, does so without it. */
-    noted<T>(app: NuxtApp, key: string, fetch: () => Promise<T>, make: (answer: T) => T = (answer) => (anew.has(key) ? keepSame(app.payload.data[key], answer) : answer)): Promise<T> {
-      if (forgone(app).has(key)) return Promise.resolve(undefined as T);
+     *  what the reader makes of the answer. One the server did not wait for is not asked again in this render: whoever draws it, the header or the page, does so without it, on its default (`none`). */
+    noted<T>(app: NuxtApp, key: string, fetch: () => Promise<T>, make: (answer: T) => T = (answer) => (anew.has(key) ? keepSame(app.payload.data[key], answer) : answer), none: () => T = () => undefined as T): Promise<T> {
+      if (forgone(app).has(key)) return Promise.resolve(none());
       const reads = underWay(app), begun = joined(app, key), sooner = begun?.ahead && begun;
       const mine: Begun = { asked: sooner ? sooner.asked : askedNow(key) };
       reads.set(key, mine);
       if (!server) last.set(key, mine.asked);
       const moved = declared.get(key) && mine.asked.mark !== feed.mark;   // since it was asked ahead: its reader was not there to hear it
       return ((sooner ? sooner.ahead : askedBy(mine, fetch)) as Promise<T>).then((answer) => {
-        if (server && answer === undefined) forgone(app).add(key);   // the browser reads it as it mounts
-        else if ((sooner || mine).past) past(app).push(key);
+        if (server && answer === undefined) { forgo(app, key); return none(); }
+        if ((sooner || mine).past) past(app).push(key);
         if (moved) setTimeout(() => { if (!reads.has(key)) again(app, key); }, 0);   // once Nuxt holds the answer
         return noting(make(answer), mine.asked);
       }).finally(() => { anew.delete(key); if (reads.get(key) === mine) reads.delete(key); });
@@ -229,7 +231,7 @@ export function useRead<T, D = undefined>(key: MaybeRefOrGetter<string>, fetch: 
   const { fresh, polled, after, make, ...given } = o;
   const app = useNuxtApp();
   const options = { ...given, ...(inBrowser ? { server: false } : {}), ...(hydrates(app) ? { lazy: true } : {}), dedupe: RULE.first(app, toValue(key)) as "cancel" | "defer", getCachedData: RULE.cached(o) as (k: string, app: NuxtApp, ctx: { cause: Cause }) => T | undefined };
-  const ask = () => RULE.noted(app, toValue(key), fetch, make);
+  const ask = () => RULE.noted(app, toValue(key), fetch, make, () => unref(o.default?.()) as T);
   const [name, asked] = import.meta.server && after ? RULE.later(app, after, () => toValue(key), ask) : [key, ask];
   const read = useAsyncData(name, asked, options);
   options.dedupe = RULE.dedupe;   // Nuxt took the first ask's when it made the read, and reads it here for each one after: a watch, a refresh

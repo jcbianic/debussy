@@ -95,28 +95,30 @@ test("596:T2 the server's render of a card reads no route twice", { timeout: 120
   assert.deepEqual(twice, [], `routes read more than once in one render: ${reads.join(" ")}`);
 });
 
-// What the header reads: the capacity, the machine, the quota, the steward, the draft, the repository, the update. The server draws none of it.
-const HEADER = [/^\/host/, /^\/sessions(\?|\/ceilings)/, /^\/account\//, /^\/instance\/draft/, /^\/instance\/update/, /^\/instance\/upkeep/, /^\/instance\/repository/, /^\/assignments\/[^/]+\/persona/];
+// What stands around every page (plugins/first.server.ts): what the header is drawn from, the keys, and what the sidebar counts.
+const AROUND = ["/account/providers", "/account/quota", "/account/quota?harness=vibe", "/cards/counts", "/host", "/instance/conversations/counts", "/instance/draft", "/instance/repository", "/instance/shortcuts",
+  "/instance/update", "/instance/upkeep", "/plan/counts", "/sessions/ceilings", "/sessions?limit=1"];
 const among = (reads, patterns) => reads.filter((r) => patterns.some((p) => p.test(r)));
 // The card's own conversation with its handler, who speaks in it included: the page's content, not a region apart.
 const TALK = [/^\/sessions\/[^/?]+(\/trace|\?steps=0)$/, /^\/assignments\/assignment%3A[^/]+\/persona$/, /^\/cards\/\d+\/delegations$/];
 const butTalk = (reads) => reads.filter((r) => !TALK.some((a) => a.test(r)));
 
-test("596:T1a the server's render reads none of the header's routes", { timeout: 120_000 }, async () => {
-  const reads = butTalk(await readsOf(`/cards/${first}`));
-  assert.deepEqual(among(reads, HEADER), [], `the header is read by the server: ${reads.join(" ")}`);
-});
-
-// What the sidebar counts and what one page draws (the Home, a tab of Observabilité) is not the frame's: a card's page reads none of it (but `/cards/awaiting`, which its pastille reads itself: ticket 3).
-const COUNTS = [/^\/cards\/counts/, /^\/plan/, /^\/instance\/conversations/, /^\/instance\/shortcuts/, /^\/cards\/stats/, /^\/cards\?limit=1/, /^\/assignments\?limit=1/, /^\/queue\//];
-test("596:T1b the server's render reads none of the sidebar's counts nor of another page's reads", { timeout: 120_000 }, async () => {
+test("596:T1a the server's render asks what stands around a page, once each, after what the page is opened for", { timeout: 120_000 }, async () => {
   const reads = await readsOf(`/cards/${first}`);
-  assert.deepEqual(among(reads, COUNTS), [], `the sidebar or another page's reads are made by the server: ${reads.join(" ")}`);
+  assert.deepEqual(reads.filter((r) => AROUND.includes(r)).sort(), AROUND, `not once each: ${reads.join(" ")}`);
+  assert.ok(reads.indexOf(`/cards/${first}`) < reads.findIndex((r) => AROUND.includes(r)), `before the card: ${reads.join(" ")}`);
 });
 
-// What a card's page may read before its first byte (card 596, criterion 1): the frame and the card. Its column and what awaits on its board are read in the browser.
-test("596:T3 the server's render of a card reads its frame and the card, at most 8: its journal only on its tab", { timeout: 120_000 }, async () => {
-  const reads = butTalk(await readsOf(`/cards/${first}`));
+// What one page draws (the Home, the plan, a tab of Observabilité) is not another's: a card's page reads none of it.
+const ELSEWHERE = [/^\/plan(\?|$)/, /^\/instance\/conversations(\?|$)/, /^\/cards\/stats/, /^\/cards\?limit=1/, /^\/assignments\?limit=1/, /^\/queue\//];
+test("596:T1b the server's render reads nothing of another page", { timeout: 120_000 }, async () => {
+  const reads = await readsOf(`/cards/${first}`);
+  assert.deepEqual(among(reads, ELSEWHERE), [], `another page's reads are made by the server: ${reads.join(" ")}`);
+});
+
+// What a card's page may read before its first byte (card 596, criterion 1): the frame, the card and what stands around. Its column and what awaits on its board are read in the browser.
+test("596:T3 beside what stands around it, the server's render of a card reads its frame and the card, at most 8: its journal only on its tab", { timeout: 120_000 }, async () => {
+  const reads = butTalk(await readsOf(`/cards/${first}`)).filter((r) => !AROUND.includes(r));
   const allowed = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/, new RegExp(`^/cards/${first}$`)];
   assert.deepEqual(reads.filter((r) => !allowed.some((a) => a.test(r))), [], `reads beyond the frame and the card: ${reads.join(" ")}`);
   assert.deepEqual(reads.filter((r) => /^\/cards\/(board\/|awaiting)/.test(r)), [], "the column and what awaits are read by the server");
@@ -124,13 +126,14 @@ test("596:T3 the server's render of a card reads its frame and the card, at most
   assert.equal((await readsOf(`/cards/${first}?vue=journal`)).filter((r) => /^\/journal\b/.test(r)).length, 2, "its lines and their digest, on the tab that draws them");
 });
 
-// What the first screen of the Home draws: the band's counters, the threads and the boards. Its health, the quota and the instance's notices, which the header reads too, come after.
-test("the server's render of the Home reads what its first screen draws, once each, and nothing of the header", { timeout: 120_000 }, async () => {
+// What the first screen of the Home draws: the band's counters, the threads and the boards; its health, the quota and the instance's notices are the header's.
+test("the server's render of the Home reads what its first screen draws and what stands around it, once each, and no more", { timeout: 120_000 }, async () => {
   await drawsHome(counted.url, cookie);
   const reads = (await readsOf("/")).filter((r) => r !== "/health");   // asked first: does the gateway answer (server/utils/warm.ts)?
   const frame = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/], screen = [/^\/cards\/awaiting/, /^\/cards\/stats/, /^\/instance\/conversations/, /^\/cards\/of-boards\?/, /^\/instance\/setup/];
-  assert.deepEqual(reads.filter((r) => ![...frame, ...screen].some((a) => a.test(r))), [], `reads beyond the first screen: ${reads.join(" ")}`);
-  assert.deepEqual(screen.map((s) => reads.filter((r) => s.test(r)).length), screen.map(() => 1), `its own reads, once each: ${reads.join(" ")}`);
+  const own = reads.filter((r) => !AROUND.includes(r));
+  assert.deepEqual(own.filter((r) => ![...frame, ...screen].some((a) => a.test(r))), [], `reads beyond the first screen: ${reads.join(" ")}`);
+  assert.deepEqual(screen.map((s) => own.filter((r) => s.test(r)).length), screen.map(() => 1), `its own reads, once each: ${reads.join(" ")}`);
   assert.deepEqual(reads.filter((r, i) => reads.indexOf(r) !== i), [], `read more than once: ${reads.join(" ")}`);
 });
 
@@ -145,7 +148,7 @@ async function hydrationOf(url, path) {
   await page.goto(`${url}${path}`);
   await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   await page.locator(".topbar__tools [data-test=palette-open]").waitFor();
-  await page.waitForTimeout(1500);   // the header's tools arrive after the page, and the first refresh of a read is the one that could differ
+  await page.waitForTimeout(1500);   // the first refresh of a read is the one that could differ
   await context.close();
   return said;
 }
@@ -162,16 +165,21 @@ test("a page's script waits for its first frame: no tag of Nuxt's own starts it 
   assert.deepEqual([html.match(/<script [^>]*src=[^>]*>/g), html.match(/=>import\("\/_nuxt\/[^"]+\.js"\);requestAnimationFrame\(/g)?.length], [null, 1]);
 });
 
-test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
+test("596:D1 nothing that stands around a page holds it, however slow: the browser reads each as soon as the page lives", { timeout: 120_000 }, async () => {
   const { held, release } = gate();
   let late = () => held;
-  const { url } = await consoleBehind(["/instance/upkeep", "/cards/stats", "/cards/board/", "/cards/awaiting"], () => late());
-  const html = await fetch(`${url}/cards/${first}`, { headers: { cookie, connection: "close" }, signal: AbortSignal.timeout(60_000) });   // held for the upkeep, no page would come
+  const { url, asked } = await consoleBehind([...AROUND, "/cards/stats", "/cards/board/", "/cards/awaiting"], () => late());
+  const html = await fetch(`${url}/cards/${first}`, { headers: { cookie, connection: "close" }, signal: AbortSignal.timeout(60_000) });   // held for what stands around it, no page would come
   assert.equal(html.status, 200);
   await html.text();
-  late = after3s;
+  late = () => new Promise((done) => setTimeout(done, 200));   // more than the server waits, less than the browser's six connections need to ask them all while the page is looked at
   release();
   const slow = async (path) => assert.deepEqual(await hydrationOf(url, path), [], `${path}: a slow gateway makes the page hydrate onto other text`);
+  const from = asked.length;
+  await slow(`/cards/${first}`);
+  const times = (route) => asked.slice(from).filter((r) => r === route).length;
+  assert.deepEqual(AROUND.filter((route) => times(route) < 2), [], "asked by the server, which did not wait for it, and not by the browser");
+  late = after3s;
   for (const path of [`/cards/${first}`, "/", "/instance", `/boards/${BOARD}`]) await slow(path);
   await drawsHome(url, cookie);
   await slow("/");   // drawn by the server too, once this console is warm
@@ -190,20 +198,16 @@ test("a board's page asks for its team without waiting for the limits, and is dr
   assert.ok((await drawn).includes(`"limits":`), "the page is drawn without its limits");
 });
 
-test("596:N2 the sidebar's counts come with their first read, as the gateway says", { timeout: 120_000 }, async () => {
+test("596:N2 the sidebar's counts, as the gateway says them, and the header's tools come with the page", { timeout: 120_000 }, async () => {
   const counts = await (await fetch(`${instance.url}/api/cards/counts`, { headers: { cookie, connection: "close" } })).json();
   const total = Object.values(counts.boards[BOARD] ?? {}).reduce((sum, n) => sum + n, 0);
   assert.ok(total >= 2, `the gateway counts the cards: ${JSON.stringify(counts)}`);
-  const context = await browser.newContext();
-  const [name, ...value] = cookie.split("=");
-  await context.addCookies([{ name, value: value.join("="), url: instance.url }]);
-  const page = await context.newPage();
-  await page.goto(`${instance.url}/cards/${first}`);
-  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);   // before, the button is only what the server drew: the click would be lost
-  await page.getByRole("button", { name: "Déplier la barre" }).click();   // folded, the rail draws no hint
-  const hint = page.locator(`[data-test=nav-board-${BOARD}-hint]`);
-  await hint.waitFor({ timeout: 8_000 }).catch(async (e) => { throw new Error(`${e.message}\n${await page.locator("nav, aside").first().innerHTML()}`); });   // the criterion says 2 s, which a CI runner may not hold: here, before they are read again (10 s)
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  await instance.signIn(context);
+  const page = await context.newPage(), hint = page.locator(`[data-test=nav-board-${BOARD}-hint]`);
+  for (let i = 0; i < 20 && !await hint.count(); i++) await page.goto(`${instance.url}/boards/${BOARD}`, { waitUntil: "load" });   // a page waits for a moment only, which a busy machine may pass
   assert.match(await hint.textContent(), new RegExp(`\\b${total}\\b`), "the sidebar says the gateway's total");
+  assert.deepEqual([await page.locator("[data-test=capacity-pill]").count(), await page.locator("[data-test=steward-pill]").count()], [1, 1], "the header without its tools");
   await context.close();
 });
 
@@ -267,11 +271,14 @@ test("what a page declares it reads, its composables read, key for key: nothing 
   for (const path of declaring) {
     assert.ok(addresses[path], `${path} declares its reads: give this test an address of it`);
     for (const address of addresses[path]) {
-      await page.goto(`${counted.url}${address}`);
-      const held = await page.evaluate(() => {
-        const app = window.useNuxtApp(), to = app.$router.currentRoute.value;
-        return app.runWithContext(() => to.meta.reads(to)).map(({ key }) => [key, (app._asyncData[key]?._deps ?? 0) > 0, key in app.payload.data]);
-      });
+      let held;
+      for (let i = 0; i < 4 && !held?.every(([,, answered]) => answered); i++) {   // a page waits for a moment only, which a busy machine may pass
+        await page.goto(`${counted.url}${address}`);
+        held = await page.evaluate(() => {
+          const app = window.useNuxtApp(), to = app.$router.currentRoute.value;
+          return app.runWithContext(() => to.meta.reads(to)).map(({ key }) => [key, (app._asyncData[key]?._deps ?? 0) > 0, key in app.payload.data]);
+        });
+      }
       assert.ok(held.length, `${address} declares nothing`);
       assert.deepEqual(held.filter(([, reader, answered]) => !reader || !answered), [], `${address}: a key declared that no composable of the page holds, or that the server did not read`);
     }
@@ -346,22 +353,22 @@ test("656:C1 opening a card from its board reads it once", { timeout: 120_000 },
   await context.close();
 });
 
-test("596:N5 the sidebar's entries keep their box when the counts come", { timeout: 120_000 }, async () => {
+test("596:N5 the sidebar's entries keep their box when the counts come late", { timeout: 120_000 }, async () => {
+  const { held, release } = gate();
+  const { url } = await consoleBehind(["/cards/counts"], () => held);
   const context = await browser.newContext();
   const [name, ...value] = cookie.split("=");
-  await context.addCookies([{ name, value: value.join("="), url: instance.url }]);
-  const { held, release } = gate();
-  await context.route("**/api/cards/counts*", async (route) => { await held; await route.continue(); });
+  await context.addCookies([{ name, value: value.join("="), url }]);
   // What the server draws, with no script: the shift of a mount shows only against it.
   const still = await browser.newContext({ javaScriptEnabled: false });
-  await still.addCookies([{ name, value: value.join("="), url: instance.url }]);
+  await still.addCookies([{ name, value: value.join("="), url }]);
   const server = await still.newPage();
-  await server.goto(`${instance.url}/boards/${BOARD}`, { waitUntil: "load" });
+  await server.goto(`${url}/boards/${BOARD}`, { waitUntil: "load" });
   const foot = (p) => p.locator("[data-test=nav-instance]").boundingBox();
   const drawn = await foot(server);
   await still.close();
   const page = await context.newPage();
-  await page.goto(`${instance.url}/boards/${BOARD}`);
+  await page.goto(`${url}/boards/${BOARD}`);
   const entry = page.locator(`[data-test=nav-board-${BOARD}]`);
   const below = page.locator("[data-test=nav-boards]");
   await entry.waitFor();

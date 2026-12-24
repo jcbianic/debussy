@@ -3,7 +3,7 @@ import { copiedKey } from "../utils/palettes";
 
 export const instanceReads = (api = useInstanceApi()) => ({
   about: () => ({ key: "instance", fetch: () => api.about(), outside: true }),
-  upkeep: () => ({ key: "instance-upkeep", fetch: () => api.upkeep() }),
+  upkeep: () => ({ key: "instance-upkeep", fetch: () => soon(api.upkeep()) }),   // it asks git of the draft
   setup: () => ({ key: "instance-setup", fetch: () => api.setup().catch((e) => { if (isNotFound(e)) return null; throw e; }) }),
   shortcuts: () => ({ key: "instance-shortcuts", fetch: () => api.shortcuts(), outside: true }),
   persona: () => ({ key: "director-persona", fetch: () => api.persona(), outside: true }),

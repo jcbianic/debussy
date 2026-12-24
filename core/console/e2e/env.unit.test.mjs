@@ -72,7 +72,6 @@ test("a load returns once the console listens, or as soon as what it says it wai
 
 // The limits a wait on a page gives itself, where and how many: each proves something. Any other is a guess at the machine's pace.
 const LIMITS = {
-  "ssr-reads.e2e.test.mjs 8_000": 1,   // the sidebar's counts come before they are read again (10 s)
   "sessions.e2e.test.mjs 20_000": 5,   // a change was heard: a page reads again by itself after 30 s only
   "sessions.e2e.test.mjs 90_000": 3, "shell.e2e.test.mjs 90_000": 1,   // a whole restart
   "sessions.e2e.test.mjs 3000": 1,   // a click tried again (`showTab`)

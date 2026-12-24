@@ -37,16 +37,3 @@ test("567:C1 an update refused NO_TAKER says it in the console's words, does not
   assert.equal((nuxt.states.get("instance-transition") as { value: unknown } | undefined)?.value ?? null, null);
   await unmount();
 });
-
-test("596:I1 the instance is read by the server, and the update in the browser, but on the page that says it", async () => {
-  gateway.on("GET /api/instance", about("0.2.0"));
-  gateway.on("GET /api/instance/update", check("0.2.0"));
-  const inBrowser = async (path: string) => {
-    nuxt.route.path = path;
-    const { result, unmount } = await mountComposable(() => useInstance());
-    await result.ready;
-    await unmount();
-    return ["instance", "instance-update"].map((key) => nuxt.options.get(key)?.server === false);
-  };
-  assert.deepEqual([await inBrowser("/plan"), await inBrowser("/instance")], [[false, true], [false, false]]);
-});

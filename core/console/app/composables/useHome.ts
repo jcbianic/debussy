@@ -95,7 +95,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   watch(made, (m) => { if (m) { scope.value = ""; types.value = [...THREAD_TYPES]; } });
   const openDemand = () => reads.openDemand?.();
   const setScope = (s: HomeScope) => { scope.value = s; };
-  // The health is read in the browser, after the page (the layout): none until its four parts have answered, or failed to.
+  // The health is made of what the header reads, which no page waits for more than a moment: none until its four parts have answered, or failed to.
   const measured = computed(() => (reads.capacity.value || reads.capacityError.value) && (reads.host.value || reads.hostError.value) && reads.quota.value !== undefined && attention.value !== "loading");
   const health = computed<HomeHealth | null>(() => (!measured.value ? null : homeHealth({
     capacity: reads.capacityError.value ? null : reads.capacity.value, host: reads.hostError.value ? null : reads.host.value, quota: reads.quota.value,

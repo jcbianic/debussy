@@ -116,13 +116,11 @@ test("hidden and paused are two things: a shown paused board keeps `paused`, a h
   assert.deepEqual([...items, ...apart].map((i) => i.id).filter((id) => id === "board-p"), []);
 });
 
-test("596:N3 a live board keeps the room of its hint and its bar until the counts come; the frame's hints stay the server's", () => {
+test("596:N3 a live board keeps the room of its hint and its bar until the counts come", () => {
   const [live] = boardNavItems([BOARD], null, FR_TONGUE);
-  assert.deepEqual([live!.room, live!.framed], [true, undefined]);
+  assert.equal(live!.room, true);
   const [paused] = boardNavItems([{ ...BOARD, paused: true }], null, FR_TONGUE);
-  assert.deepEqual([paused!.room, paused!.framed], [undefined, undefined]);   // one line, no hint, no bar: nothing to keep
+  assert.equal(paused!.room, undefined);   // one line, no hint, no bar: nothing to keep
   const [broken] = boardNavItems([UNREADABLE], null, FR_TONGUE);
-  assert.deepEqual([broken!.room, broken!.framed, broken!.hint], [undefined, true, "définition illisible"]);
-  const manage = boardNav([BOARD, { ...BOARD, id: "b", hidden: true }], null, FR_TONGUE).items.at(-1)!;
-  assert.deepEqual([manage.framed, manage.hint], [true, "1 masqué"]);
+  assert.deepEqual([broken!.room, broken!.hint], [undefined, "définition illisible"]);
 });

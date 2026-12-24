@@ -1754,10 +1754,9 @@ test("the instance's page says which instance runs, on which Debussy, and what w
 });
 
 test("the keyboard goes everywhere: g and a letter, u a level up, / to the search, ⌘K or ? the palette; the instance chooses its keys", EACH, async () => {
-  const chosen = page.waitForResponse((r) => r.url().endsWith("/api/instance/shortcuts"));
   await page.goto(`${BASE}/observability/queue`);   // not the page « g o » goes to: its address says when it got there
-  await (await chosen).finished();   // the keys are the default ones until the instance's are read
   await hydrated();
+  await answered(page);   // the keys are the default ones until the instance's are read, which come with the page unless they are late
   await keys("g", "o");
   await page.waitForURL(/\/observability\/sessions$/);
   await keys("g", "i");   // the instance gave its page « g d »: « g i » no longer goes there
@@ -4322,7 +4321,7 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*steward/);
-  // The header's pill, on a page loaded cold with subjects: the browser reads the steward after its first draw (ADR 0104 D1).
+  // The header's pill, on a page loaded cold with subjects.
   await page.reload();
   const steward = page.locator("[data-test=steward-name]");
   await steward.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen

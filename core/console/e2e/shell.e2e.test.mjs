@@ -287,7 +287,6 @@ test("in English, a tile says what its card waits for in English (UX 107)", EACH
   });
 });
 
-// Last: from here the instance's steward is an agent with a name of its own. The Instance page puts the upkeep in the payload, after the layout was drawn without it.
 test("a page loaded anew is found where it was read, opened by its address or reached by a link: its long list is drawn down to there", EACH, async () => {
   const whole = (page) => page.waitForFunction(() => window.useNuxtApp?.()?.isHydrating === false && document.documentElement.scrollHeight > 4000);
   for (const by of ["address", "link"]) {
@@ -309,6 +308,7 @@ test("a page loaded anew is found where it was read, opened by its address or re
   }
 });
 
+// Last: from here the instance's steward is an agent with a name of its own.
 test("the sidebar names the agent that holds the instance's post, and the browser hydrates onto what the server drew (UX 99)", EACH, async () => {
   const made = instance.debussy("agent", "create", "--name", "Satie", "--json");
   assert.equal(made.status, 0, made.stderr);

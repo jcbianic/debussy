@@ -9,6 +9,6 @@ export function useInstanceConversations(during?: () => boolean) {
 
 /** How many of them wait for the Director: what the sidebar and the tab's title say on every page. */
 export function useInstanceConversationsAwaiting(): ComputedRef<number> {
-  const { data: counts } = browserReads(() => usePolledRead(...readOf(instanceReads().conversationCounts()), { ms: SHELL_MS }));
+  const { data: counts } = usePolledRead(...readOf(instanceReads().conversationCounts()), { ms: SHELL_MS });
   return computed(() => counts.value?.director ?? 0);
 }

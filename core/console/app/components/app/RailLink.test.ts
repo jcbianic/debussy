@@ -103,15 +103,11 @@ test("a badge says what it counts to a screen reader, and wears its tone", async
   assert.equal(find("[data-test=nav-instance-badge]")!.getAttribute("data-tone"), null);
 });
 
-test("596:N1 the badge and the board's states are drawn only in the browser", async () => {
+test("an entry is the server's whole, its counts included; a board keeps the room of its own until they are read", async () => {
   const pipeline = [{ id: "a", label: "Cadrage", n: 2, progress: 0 }];
-  const { find } = await mount(RailLink, { item: { ...item, pipeline }, collapsed: false });
-  for (const part of ["badge", "pipeline", "hint"]) assert.ok(find(`[data-test=nav-instance-${part}]`)!.closest("[data-client-only]"), `${part} is under ClientOnly`);
-  for (const part of ["tag"]) assert.equal(find(`[data-test=nav-instance-${part}]`)!.closest("[data-client-only]"), null, `${part} is the server's`);
-  assert.equal(find("b")!.closest("[data-client-only]"), null);
-});
-
-test("596:N4 a hint of the frame is drawn by the server, one of the counts is not", async () => {
-  const { find } = await mount(RailLink, { item: { ...item, hint: "définition illisible", framed: true }, collapsed: false });
-  assert.equal(find("[data-test=nav-instance-hint]")!.closest("[data-client-only]"), null);
+  const { find, findAll, set } = await mount(RailLink, { item: { ...item, room: true, pipeline }, collapsed: false });
+  for (const part of ["badge", "pipeline", "hint", "tag"]) assert.equal(find(`[data-test=nav-instance-${part}]`)!.closest("[data-client-only]"), null, part);
+  assert.deepEqual([find(".rail__room"), findAll(".rail__pipe").length], [null, 1]);
+  await set({ item: { ...item, room: true, hint: "" } });
+  assert.deepEqual([find(".rail__room")!.textContent, findAll(".rail__pipe").length, find("[data-test=nav-instance-pipeline]")], ["\u00a0", 1, null]);
 });

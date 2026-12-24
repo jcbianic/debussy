@@ -75,6 +75,18 @@ test("on the server, a key whose answer the render did not wait for is not asked
   assert.equal(await rule.noted(app(), late.key, async () => "at hand"), "at hand");
 });
 
+test("on the server, what the render did not wait for is drawn as its reader's default, which the payload does not say: Nuxt takes any default it says for an answer, and the browser would not read the key", async () => {
+  const rule = readRule(true), request = app(), late = asked("providers");
+  const reads = async (reader: Promise<unknown>) => { request.payload.data[late.key] = await reader; return request.payload.data[late.key]; };   // what Nuxt does of each
+  const header = reads(rule.noted<unknown>(request, late.key, () => soon(late.fetch(), true), undefined, () => null));
+  await tick(80);
+  const [name, ask] = rule.later(request, Promise.resolve(), () => late.key, () => rule.noted<unknown>(request, late.key, () => assert.fail("asked twice"), undefined, () => null));
+  request.payload.data[name] = await ask();
+  assert.deepEqual([await header, await reads(rule.noted<unknown>(request, late.key, async () => "at hand by now", undefined, () => null))], [null, null]);
+  request.rendered();
+  assert.deepEqual(request.payload.data, {});
+});
+
 test("on the server, the keys drawn on an answer of a moment ago are said, for the page to read them again, and no other", async () => {
   const said = (when: "now" | "before", answer: unknown) => sayingMark((async (_: string, o: { onResponse: ((ctx: unknown) => void)[] }) => {
     for (const hear of o.onResponse) hear({ response: { headers: new Headers(when === "before" ? { "x-debussy-past": "1" } : {}) } });

@@ -9,13 +9,11 @@ const { director: who } = useDirectorSpeaker();
 const { extensionNav } = useAppConfig();
 const boardsNav = useBoardNav();
 const planNav = usePlanNav();
-const drawn = ref(false);   // the upkeep is read in the browser, or put in the payload by a page the layout is drawn before: the sidebar names who holds the instance's post once mounted, onto its role that the server drew
-onMounted(() => { drawn.value = true; });
 const operationNav = [useAgentNav(), useLibraryNav(), useObservabilityNav()];
 const sections = computed<NavSection[]>(() => [
   { id: "home", items: [homeEntry(hand.value, tongue.value), ...extensionEntries(extensionNav, about.value?.extensions, tongue.value), planNav.value] },
   { id: "boards", label: t("shell.sidebar.boards"), items: boardsNav.value.items },
-  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: stewardNamed(drawn.value ? steward.agent.value : null, tongue.value) }] },
+  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: stewardNamed(steward.agent.value, tongue.value) }] },
 ]);
 
 provide(MENTIONS, useMentions());
@@ -58,23 +56,21 @@ provideLibraryBar({ said: agentLibrary.said, tallies: Object.assign({}, ...libra
 // One rule for the tabs of Observabilité: what asks for attention, or no badge (`useObservabilityCounts`). The cards' is the rail's own count, those that wait for the Director; the missions have none.
 const awaitingOff = useBoardAwaiting();
 provideObservabilityCounts({
-  ...browserReads(() => ({ [tk("session.title")]: useSessionRunning(), [tk("queue.title")]: useQueueWaiting(onObservability) }), onObservability()),
+  [tk("session.title")]: useSessionRunning(),
+  [tk("queue.title")]: browserReads(() => useQueueWaiting(onObservability), onObservability()),
   [tk("card.title")]: () => (awaitingOff.value ? { count: awaitingOff.value, title: t("shell.observability.blocked", { n: awaitingOff.value }) } : undefined),
 });
 provideOwners({ card: cardOwner, board: boardOwner });
-// The header's tools are read in the browser, once the page is drawn, and drawn there under one `<ClientOnly>`: a key a page reads at the server (the upkeep on the Instance page) would else reach the browser in the payload, which would hydrate the header onto other data (card 596, ADR 0104 D1). The Home reads them too, for its health and its notices: it is drawn without them, their place kept.
-const { host, hostError, capacity, capacityError, ceilings, steward, providers, vibeQuota, quotaQueued, quota, quotaRead, reloadQuota, pace, relaunch, relaunching, tried, refusedAt, dismiss, restartInstance, restartFailure } = browserReads(() => {
-  const { host, error: hostError } = useHost();
-  const { capacity, error: capacityError } = useSessionCapacity();
-  const ceilings = useSessionCeilings();
-  const steward = useInstanceSteward();
-  const quotaQueued = computed(() => steward.upkeep.value?.attention.find((a) => a.kind === "quota")?.count ?? 0);
-  const { providers } = useAccountProviders();
-  const vibeQuota = useAccountQuota({ harness: "vibe" }).quota;
-  const { quota, read: quotaRead, reload: reloadQuota, pace, relaunch, measuring: relaunching, tried, refusedAt, dismiss } = useAccountQuota({ look: true, queued: quotaQueued });
-  const { restart: restartInstance, restartFailure } = useInstanceUpkeep();
-  return { host, hostError, capacity, capacityError, ceilings, steward, providers, vibeQuota, quotaQueued, quota, quotaRead, reloadQuota, pace, relaunch, relaunching, tried, refusedAt, dismiss, restartInstance, restartFailure };
-});
+// The header's tools, which the Home reads too, for its health and its notices. As all that stands around the page, the server asks them ahead and waits for them a moment only (plugins/first.server.ts): the header keeps the place of what comes after.
+const { host, error: hostError } = useHost();
+const { capacity, error: capacityError } = useSessionCapacity();
+const ceilings = useSessionCeilings();
+const steward = useInstanceSteward();
+const quotaQueued = computed(() => steward.upkeep.value?.attention.find((a) => a.kind === "quota")?.count ?? 0);
+const { providers } = useAccountProviders();
+const vibeQuota = useAccountQuota({ harness: "vibe" }).quota;
+const { quota, read: quotaRead, reload: reloadQuota, pace, relaunch, measuring: relaunching, tried, refusedAt, dismiss } = useAccountQuota({ look: true, queued: quotaQueued });
+const { restart: restartInstance, restartFailure } = useInstanceUpkeep();
 provide(QUOTA_RESET, computed(() => quota.value?.closed?.until ?? ""));
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });
 const leave = () => logout().then(() => reloadQuota());
@@ -83,7 +79,7 @@ const leave = () => logout().then(() => reloadQuota());
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
 const clock = () => now.value;   // the header's clock, a getter that does not change: the layout is not drawn again every second
-const instanceDraft = browserReads(() => useInstanceDraft(() => about.value?.instance?.id ?? ""));
+const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");
 const { awaiting, stats, conversations } = browserReads(() => ({
   awaiting: useCardsAwaiting(onHome),
   stats: useCardStats(onHome),
@@ -133,7 +129,7 @@ const hubOpen = useHubOpen();
 // The path, never the full path: a page that rewrites its query on arrival would close the lake the door has just opened.
 watch(() => route.path, () => (hubOpen.value = false));
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
-const { shortcuts } = browserReads(() => useInstanceShortcuts({ follow: true }));   // the keys are drawn in tooltips and `aria-keyshortcuts` alone: the defaults until they are read
+const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observabilityTabs = useObservabilityTabs();
 const observability = computed(() => observabilityTabs.value.map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon })));
 const parent = computed(() => parentPath(crumbs.value));
@@ -166,8 +162,8 @@ const paletteKeys = computed<string[]>((before) => keepSame(before, commandKbds(
 const { scene: curtainScene } = useInstanceCurtain();
 const kept = useCurtain(() => ({ scene: curtainScene.value, name: about.value ? (about.value.instance?.name ?? null) : undefined, version: about.value?.debussy, language: language.value }));
 const reach = useReachable();
-// What the first screen of the Home draws: the server waits for it, and so does the curtain of a cold start, which nothing half drawn follows. The rest (the health, the quota, the instance's notices) comes after, in its place.
-if (onHome()) await Promise.all([awaiting.ready, stats.ready, conversations.ready, cardThreads.ready]);
+// What the first screen of the Home draws: the server waits for it, a moment only for the instance's notices (`steward`), and so does the curtain of a cold start, which nothing half drawn follows. The rest (the health, the quota) is the header's: waited for a moment only, and drawn after in its place where it is late.
+if (onHome()) await Promise.all([awaiting.ready, stats.ready, conversations.ready, cardThreads.ready, steward.ready]);
 await settledReads();
 </script>
 
@@ -187,9 +183,7 @@ await settledReads();
     <div class="shell__col" :inert="drawer.open.value || undefined">
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
                  :palette-keys="paletteKeys" :director="speaker" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
-        <template #tools><ClientOnly>
-          <template #fallback><div class="topbar__late" /></template>
-          <div class="topbar__late">
+        <template #tools><div class="topbar__late">
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :providers="providers ?? []" :quota="quota" :vibe="vibeQuota" :clock="clock" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" :queued="quotaQueued" :relaunching="relaunching" :tried="tried" @open="readAccount()" @logout="leave" @pace="pace" @relaunch="relaunch(quotaQueued)" @settled="dismiss()" />
@@ -200,8 +194,7 @@ await settledReads();
           <InstanceRepositoryRegion />
           <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :clock="clock" :checking="checking" :check-error="failure" :applying="applying"
                               :apply-error="applyFailure" @check="check" @apply="apply" @copy="copy" />
-          </div>
-        </ClientOnly></template>
+        </div></template>
       </AppHeader>
       <main id="main" class="shell__main" :aria-busy="arrivingLate || undefined"><slot /><AppArrival v-if="arrivingLate" :name="crumbs.at(-1)?.label ?? ''" /></main>
     </div>

@@ -1,6 +1,6 @@
 export function useAccountProviders() {
   const api = useAccountApi();
-  const { data: providers, refresh, ready } = usePolledRead("account-providers", () => api.providers().catch(() => null), { default: () => null, ms: 60_000 });
+  const { data: providers, refresh, ready } = usePolledRead(...readOf(accountReads(api).providers()), { default: () => null, ms: 60_000 });
   const adding = useAct();
   const add = (harness: string) => adding.run(async () => { await api.addProvider(harness); await refresh(); });
   const removing = useAct();

@@ -4,6 +4,8 @@ import { BOARD_LIBRARY_KEY } from "../utils/boardLibrary";
 
 export const boardReads = (api = useBoardsApi()) => ({
   list: (query = "") => ({ key: `boards:${query}`, fetch: () => api.list(query) }),
+  /** What the sidebar says of each: its cards by state, and how many wait. */
+  counts: () => ({ key: "boards-counts", fetch: () => api.counts().catch(() => null) }),
   /** The Library's boards (useLibraryRead). */
   offers: () => ({ key: BOARD_LIBRARY_KEY, fetch: () => soon(api.offers()), outside: true }),
   detail: (id: string) => ({ key: `board-${id}`, fetch: () => api.detail(id) }),

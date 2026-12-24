@@ -4,7 +4,7 @@
 .topbar__menu:hover { background: var(--sk-sunk); }
 .topbar__menu--end { margin: 0 -10px 0 0; }
 .topbar__tools { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
-/* The tools read in the browser (card 596): the same box before and after they arrive, as wide as they are once read, so that the palette's button does not move. */
+/* The tools, which the page waits for a moment only: the same box before and after they arrive, as wide as they are once read, so that the palette's button does not move. */
 .topbar__late { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-inline-size: 158px; }
 @media (max-width: 760px) { .topbar__late { min-inline-size: 0; } }   /* 158 px: what the pills measure once read on a new instance; a fuller header grows past it */
 /* The palette's button: its icon and its shortcut, a key cap each (ADR 0031). */

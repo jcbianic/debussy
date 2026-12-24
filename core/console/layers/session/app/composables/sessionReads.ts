@@ -6,4 +6,6 @@ export const sessionReads = (api = useSessionsApi()) => ({
   detail: (id: string) => ({ key: `session-${id}`, fetch: () => (id ? api.detail(id) : Promise.resolve(null)) }),   // no session: nothing is asked
   trace: (id: string) => ({ key: `session-trace-${id}`, fetch: () => (id ? api.trace(id) : Promise.resolve(null)), outside: true }),
   tree: (id: string) => ({ key: `session-tree-${id}`, fetch: () => api.tree(id) }),
+  capacity: () => ({ key: "sessions-capacity", fetch: () => api.list({ limit: 1 }) }),
+  ceilings: () => ({ key: "sessions-ceilings", fetch: () => api.ceilings() }),
 });

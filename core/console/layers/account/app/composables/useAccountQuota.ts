@@ -6,7 +6,7 @@ import type { AccountPaceKind, AccountPaceMode, AccountTried } from "../utils/ac
 export function useAccountQuota(o: { look?: boolean; queued?: Readonly<Ref<number>>; harness?: "claude" | "vibe" } = {}) {
   const api = useAccountApi();
   const harness = o.harness === "claude" ? "" : o.harness ?? "";
-  const { data, ready, refresh } = usePolledRead(harness ? `account-quota-${harness}` : "account-quota", () => api.quota(harness).catch(() => null), { ms: 60_000 });
+  const { data, ready, refresh } = usePolledRead(...readOf(accountReads(api).quota(harness)), { ms: 60_000 });
   const quota = computed({ get: () => data.value ?? null, set: (q) => { data.value = q; } });
   const read = computed(() => data.value !== undefined);
   if (o.look) onMounted(() => { ready.then(async () => { if (!quota.value?.fresh) quota.value = await api.probe(false, harness); }).catch(() => {}); });
