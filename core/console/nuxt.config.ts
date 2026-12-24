@@ -89,9 +89,11 @@ export default defineNuxtConfig({
   },
   // The styles name their fonts in --sk-font-* tokens, never in a font-family the module would find: each family is declared globally.
   // Only the subsets French and English write (latin, and latin-ext for the names they quote): no face for Cyrillic, Greek or Vietnamese,
-  // which the console never writes; a text in those scripts is drawn in the system's face.
+  // which the console never writes; a text in those scripts is drawn in the system's face. Never the reader's own copy of a family (`local()`):
+  // a page names in its head the files it is drawn with (modules/fonts), and the browser asked the system for 14 copies before its first image.
   fonts: {
     defaults: { subsets: ["latin", "latin-ext"] },
+    experimental: { disableLocalFallbacks: true },
     families: [
       { name: "Schibsted Grotesk", provider: "google", global: true, weights: [400, 500, 600, 700] },
       { name: "JetBrains Mono", provider: "google", global: true, weights: [400, 500, 600] },

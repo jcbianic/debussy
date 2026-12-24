@@ -80,6 +80,7 @@ SOURCES = (
     "app",
     "i18n",
     "layers",
+    "modules/fonts",
     "modules/icons",
     "public",
     "server",

@@ -7,8 +7,9 @@ export const PALETTES = [
   { id: "contraste", label: "Contraste", hint: tk("shell.appearance.palettes.contraste.hint") },
 ] as const;
 
+/** `fonts`: the families its file draws with, for the text, the titles and the code. */
 export const STYLES = [
-  { id: "orbite", label: "Orbite", hint: tk("shell.appearance.styles.orbite.hint") },
+  { id: "orbite", label: "Orbite", hint: tk("shell.appearance.styles.orbite.hint"), fonts: ["Space Grotesk", "Unbounded", "JetBrains Mono"] },
 ] as const;
 
 export type LibraryPaletteId = `library:${string}`;
@@ -95,12 +96,18 @@ function styleVars(values: Readonly<Record<string, unknown>>): [string, string |
   ];
 }
 
-export function styleHead(id: StyleId, pulled: readonly PulledStyle[]): { style: ConsoleStyleId; vars: string } {
-  const found = styleBy(id, pulled);
-  if (!found) return { style: isConsoleStyle(id) ? id : DEFAULT_STYLE, vars: "" };
+/** What `<html>` carries for a style, and the families its page is drawn with. */
+export function styleHead(id: StyleId, pulled: readonly PulledStyle[]): { style: ConsoleStyleId; vars: string; fonts: string[] } {
+  const found = styleBy(id, pulled), style = (found ? found.base : isConsoleStyle(id) ? id : DEFAULT_STYLE) as ConsoleStyleId;
+  const [ui, display, mono] = STYLES.find((s) => s.id === style)!.fonts;
+  if (!found) return { style, vars: "", fonts: [ui, display, mono] };
   const vars = styleVars(found.values).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}:${v};`).join("");
-  return { style: found.base as ConsoleStyleId, vars };
+  return { style, vars, fonts: [...new Set([family(found.values["font-ui"]) ?? ui, family(found.values["font-display"]) ?? display, mono])] };
 }
+
+/** The fonts a page is drawn with, named in its head (`files`: modules/fonts). The browser would look for them at its first style only, draw the page in the system's face, then all of it again. */
+export const fontLinks = (fonts: readonly string[], files: Readonly<Record<string, string>>) =>
+  fonts.flatMap((name) => (files[name] ? [{ rel: "preload", as: "font", type: "font/woff2", crossorigin: "", href: files[name] } as const] : []));
 
 export const MODES = [
   { id: "system", label: tk("shell.appearance.modes.system.label"), hint: tk("shell.appearance.modes.system.hint") },

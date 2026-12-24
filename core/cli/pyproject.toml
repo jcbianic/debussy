@@ -35,6 +35,7 @@ packages = ["debussy_cli"]
 "../console/app" = "debussy_cli/console/app"
 "../console/i18n" = "debussy_cli/console/i18n"
 "../console/layers" = "debussy_cli/console/layers"
+"../console/modules/fonts" = "debussy_cli/console/modules/fonts"
 "../console/modules/icons" = "debussy_cli/console/modules/icons"
 "../console/public" = "debussy_cli/console/public"
 "../console/server" = "debussy_cli/console/server"

@@ -97,6 +97,15 @@ test("the sidebar's links and « Nouvelle carte » are not written in the colour
   await page.close();
 });
 
+test("a page names in its first byte the fonts it is drawn with: the browser looks for none of them at its first style, so it draws the page once", EACH, async () => {
+  const { page, answer } = await visit(`/boards/${BOARD}`);
+  const named = [...(await answer.text()).matchAll(/<link rel="preload" as="font"[^>]* href="([^"]+)">/g)].map(([, href]) => href);
+  assert.equal(named.length, 3, "the text's, the titles' and the code's");
+  const asked = await page.evaluate(() => performance.getEntriesByType("resource").filter((r) => r.name.includes("/_fonts/")).map((r) => [new URL(r.name).pathname, r.initiatorType]));
+  assert.deepEqual(asked.map(([path, by]) => (by === "link" ? path : `${path} (${by})`)).sort(), named.sort());
+  await page.close();
+});
+
 test("a state, its birth mark and a lateness are 12 px at least, and in no spaced capitals (UX 101)", EACH, async () => {
   const { page } = await visit(`/boards/${BOARD}`);
   await page.locator("[data-test=board-card]").first().waitFor();

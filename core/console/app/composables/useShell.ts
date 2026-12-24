@@ -1,3 +1,4 @@
+import latin from "#build/latin-fonts.mjs";
 import { railSqueezedIn } from "../utils/rail.ts";
 
 const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
@@ -153,6 +154,7 @@ export function useAppearance() {
   const head = computed(() => paletteHead(palette.value, known.value));
   const shape = computed(() => styleHead(style.value, knownStyles.value));
   useHead({ htmlAttrs: { "data-palette": () => head.value.palette, "data-style": () => shape.value.style, "data-curtain": () => curtain.value, style: () => head.value.style + shape.value.vars } });
+  if (import.meta.server) useHead({ link: () => fontLinks(shape.value.fonts, latin) });
   const label = useLabel();
   const usable = <P extends { word: string; name: string; state: string; problem: string }>(pulled: readonly P[], ok: (id: string) => boolean = () => true) =>
     pulled.filter((p) => p.state === "pulled" && !p.problem && ok(libraryId(p.word))).map((p) => ({ id: libraryId(p.word), label: p.name || p.word, hint: undefined }));
