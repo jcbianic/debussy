@@ -231,12 +231,13 @@ export function cardOptionQuiet(options: readonly CardOption[], id: string): boo
   return !!o && !o.green && o.id !== options.find((x) => x.note && !x.green)?.id;
 }
 
-/** Only what the option's data says: a green option opens the way (and names the stage it opens, `opens`), another goes back to the handler with the note and the verdict is asked again after a new deposit. */
-export function cardConsequences(options: readonly CardOption[], { t }: Tongue, opens = "", lands?: string): { id: string; label: string; text: string }[] {
+/** Only what the option's data says: a green option opens the way (and names the stage it opens, `opens`), another goes back to the handler with the note and the verdict is asked again after a new deposit; one that `closes` says the card and its pull request are closed, and, on a card a routine armed (`armed`), that its issue stays open. */
+export function cardConsequences(options: readonly CardOption[], { t }: Tongue, opens = "", lands?: string, armed = false): { id: string; label: string; text: string }[] {
   return options.map((o) => {
     // `lands`: the decision opens the stage the card is in; it says where the way goes on from there (the step named after it, in the course), or nothing when the course names none.
     const green = lands !== undefined ? (lands ? t("card.decisions.consequences.lands", { step: lands }) : "") : opens ? t("card.decisions.consequences.opensStage", { stage: opens }) : t("card.decisions.consequences.opens");
-    const way = o.green ? green : t("card.decisions.consequences.back");
+    const closed = armed ? `${t("card.decisions.consequences.closes")} ${t("card.decisions.consequences.issueStays")}` : t("card.decisions.consequences.closes");
+    const way = o.green ? green : o.closes ? closed : t("card.decisions.consequences.back");
     const note = o.note ? t("card.decisions.consequences.noteRequired") : t("card.decisions.consequences.noteOptional");
     return { id: o.id, label: o.label, text: way ? `${way} ${note}` : note };
   });

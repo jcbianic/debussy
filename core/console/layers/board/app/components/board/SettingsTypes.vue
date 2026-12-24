@@ -33,7 +33,7 @@ const line = (i: number) => boardLine(props.places, `types[${i}]`);
                 <li v-for="d in ty.decisions" :key="d.id">
                   <b data-key="types.decisions.label">{{ d.label || d.id }}</b> <small class="num" data-key="types.decisions.id">{{ d.id }}</small>
                   <span class="board-tag" data-key="types.decisions.on">{{ t("board.settings.types.on", { artifacts: named(ty, d.on) }) }}</span>
-                  <small data-key="types.decisions.options">{{ d.options.map((o) => o.label || o.id).join(" / ") }}</small>
+                  <small data-key="types.decisions.options">{{ d.options.map((o) => o.closes ? t("board.settings.types.closes", { option: o.label || o.id }) : o.label || o.id).join(" / ") }}</small>
                 </li>
                 <li v-for="j in ty.journal" :key="j.id">
                   <span data-key="types.journal.label">{{ j.label || j.id }}</span> <small class="num" data-key="types.journal.id">{{ j.id }}</small>

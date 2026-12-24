@@ -66,7 +66,7 @@ test("cards at a state the board does not declare are set apart, with their stat
 });
 
 test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
-  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
+  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false, closes: false }] };
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, groups: [], drain: false, states: [
     { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(1, "review", [validation], { word: "awaits" }), placed(2, "review")] },
   ] }];
@@ -150,7 +150,7 @@ test("the page draws what holds a state's cards back in the head of a column tha
 });
 
 test("the verdict a tile offers is the page's to open: the columns relay it with the card's number", async () => {
-  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
+  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false, closes: false }] };
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 1, groups: [], drain: false, states: [
     { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(7, "review", [validation], { word: "awaits" })] },
   ] }];

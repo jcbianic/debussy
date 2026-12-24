@@ -177,6 +177,8 @@ whose grammar is this module's:
     options = [                         # one or more, at least one green
       { id = "go", label = "Go", green = true },               # green: it opens the condition `{ decision = "framing" }`
       { id = "revise", label = "Réviser", note = true },       # note: it is taken with a note, for the handler
+      { id = "drop", label = "Abandonner", closes = true },    # closes: said to whoever decides, never on a green option; the handler
+                                                               # closes the card and its pull request, the engine closes nothing
     ]
 
     [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
@@ -789,7 +791,7 @@ KEYS: dict[
         }
     ),
     "types.decisions": frozenset({"id", "label", "on", "options"}),
-    "types.decisions.options": frozenset({"id", "label", "green", "note"}),
+    "types.decisions.options": frozenset({"id", "label", "green", "note", "closes"}),
     "types.journal": frozenset({"id", "label", "by", "answers"}),
     "post": frozenset({"agents", "threshold", "brief", "tunable"}),
     "activity": frozenset({"first", "late"}),
@@ -1413,7 +1415,10 @@ class _Reader:
     def option(self, o: dict[str, Any], at: str) -> Option:
         self.keys(o, at, "types.decisions.options")
         id = self.word(o.get("id"), f"{at}.id")
-        return Option(id, self.label(o.get("label"), id, f"{at}.label"), self.flag(o, "green", at), self.flag(o, "note", at))
+        green, note, closes = (self.flag(o, key, at) for key in ("green", "note", "closes"))
+        if green and closes:
+            raise self.bad(f"{at}.closes", "une option verte ne ferme pas la carte")
+        return Option(id, self.label(o.get("label"), id, f"{at}.label"), green, note, closes)
 
     def post(self, value: Any, at: str, function: str) -> Post:
         """A post of this function (ADR 0042, D3, amended): an agent; or, to say its threshold (D6) or its brief (ADR 0067), its long form,

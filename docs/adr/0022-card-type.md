@@ -83,3 +83,9 @@ Une colonne `cards.type` (le type fixé à la création ; vide pour une carte d'
 La grammaire et la brique (#233) ; puis `debussy card write` et `card create --type`, `POST /cards/{id}/journal`, et dans la console
 le type d'une carte dans son en-tête, l'écriture au journal depuis son rail (les genres que le Directeur peut écrire), le choix du type
 à la création quand le board en déclare plusieurs.
+
+## Amendement (card 670) : une option dit qu'elle ferme la carte
+
+Une option de décision peut se déclarer `closes = true` : à l'écran, ses conséquences disent « Ferme la carte et sa PR » au lieu de
+« Renvoie au handler », et, sur une carte qu'une routine a armée, que l'issue reste ouverte et que la routine ne la reprend pas. La clé
+ne fait que le dire : le moteur ne ferme rien, c'est le handler qui ferme la carte et la PR. Une option verte la refuse.

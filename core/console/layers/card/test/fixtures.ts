@@ -64,7 +64,7 @@ export const PR: CardShelf = {
 export const GROUPS: CardGroup[] = [{ label: "Cadrage", types: [FRAMING, QUESTIONS] }, { label: "Revue", types: [DEMO] }];
 export const AWAITED: CardAwaited = {
   id: "validation", label: "Validation", on: ["demo"], since: "2026-11-08T10:00:00Z", waiting: 4_320, deposits: DEMO.versions[0]!.deposits,
-  options: [{ id: "ok", label: "Validé", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }],
+  options: [{ id: "ok", label: "Validé", green: true, note: false, closes: false }, { id: "fix", label: "Corriger", green: false, note: true, closes: false }],
 };
 export const WAITING: CardWaitingLine = {
   id: 14, kind: "question", label: "Question au Directeur", text: "Une page ou deux ?\n\nLe **tri** change selon le choix.", at: "2026-11-09T10:05:00Z", actor: "id-1", actor_name: "card-42", agent: "", has_face: false,

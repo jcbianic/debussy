@@ -561,6 +561,8 @@
         "lands": "Valide ; la suite part à « {step} ».",
         "opens": "Ouvre la suite.",
         "back": "Renvoie au handler avec la note ; le verdict sera redemandé après un nouveau dépôt.",
+        "closes": "Ferme la carte et sa PR.",
+        "issueStays": "L'issue reste ouverte : la routine ne la reprend pas, vous pouvez la réarmer.",
         "noteRequired": "Note requise.",
         "noteOptional": "Note facultative."
       },

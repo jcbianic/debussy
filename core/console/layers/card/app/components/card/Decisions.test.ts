@@ -292,6 +292,13 @@ test("the consequence of the green option of the decision that opens the stage t
   assert.doesNotMatch(bare, /Ouvre/);
 });
 
+test("the option that closes says it closes, and on a card a routine armed that the issue stays open", async () => {
+  const decisions = [{ ...AWAITED, options: [...AWAITED.options, { id: "drop", label: "Abandonner", green: false, note: true, closes: true }] }];
+  const text = (armed: boolean) => mount(Decisions, { ...BASE, decisions, consequences: true, armed }).then(({ find }) => find("[data-test=card-consequences]")!.textContent!);
+  assert.match(await text(false), /Abandonner\s*Ferme la carte et sa PR\. Note requise\./);
+  assert.match(await text(true), /Abandonner\s*Ferme la carte et sa PR\. L'issue reste ouverte : la routine ne la reprend pas, vous pouvez la réarmer\. Note requise\./);
+});
+
 const types = [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }];
 const steps = [{ state: "validation", label: "À valider", demandable: ["shots", "proto"] }];
 
