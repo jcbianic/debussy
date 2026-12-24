@@ -4,6 +4,7 @@ import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../t
 import { useGateway } from "./useGateway.ts";
 import { usePolling } from "./usePolling.ts";
 import { useReachable } from "./useReachable.ts";
+import { LEDGER } from "../utils/polling.ts";
 
 startEach(import.meta.url);
 
@@ -62,6 +63,26 @@ test("it probes /api/health every 1.5 s, directly; the server answers with the s
   const before = p.ticks.n;
   await tick(2000);
   assert.ok(p.ticks.n > before, "the polling is back");
+  await p.unmount();
+});
+
+test("the ledger moved while the page was down: what is polled is read as soon as the polling resumes, not 30 s later", async () => {
+  let up = false;
+  gateway.on(HEALTH, () => { if (!up) throw gateway.failure(503, "down"); return { ok: true }; });
+  const p = await page();
+  LEDGER.said("before:1");
+  await tick(2000);
+  await p.down();
+  LEDGER.lost();
+  LEDGER.said("after:1");   // the stream is back before the curtain lifts
+  await tick(4000);
+  const before = p.ticks.n;
+  up = true;
+  await tick(1500);
+  assert.equal(p.result.reach.state.value, "up");
+  await tick(2000);
+  assert.equal(p.ticks.n, before + 1);
+  LEDGER.lost();
   await p.unmount();
 });
 

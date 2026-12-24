@@ -331,6 +331,25 @@ test("a read that takes longer than its period is not asked again on top of itse
   assert.equal(r.reads(), 2, "the move it did not see is read");
 });
 
+test("a move heard while the reads are held back is kept for the tick that follows: nothing is read meanwhile, and it is not lost", () => {
+  const feed = ledgerFeed();
+  const m = manual();
+  let at = 0, reads = 0, held = false;
+  feed.said("a:0");
+  changing(m.clock, feed, () => at, () => held).start(() => { reads++; }, 2000);
+  held = true;
+  at = 3000; feed.said("b:1");
+  at = 4000; m.fire();
+  at = 5000; feed.acted();
+  at = 40_000; m.fire();
+  assert.equal(reads, 0, "held back: neither the move, nor the period, nor an act reads");
+  held = false;
+  at = 42_000; m.fire();
+  assert.equal(reads, 1, "the move is read at the first tick");
+  at = 44_000; m.fire();
+  assert.equal(reads, 1, "once");
+});
+
 test("a quick read rests no longer than its period", async () => {
   const feed = ledgerFeed();
   const m = manual();
