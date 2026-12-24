@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { cardCase } from "./card-case.mjs";
-import { ALONE } from "./env.mjs";
+import { launched } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 
 const EACH = { timeout: 120_000 };
@@ -12,7 +12,7 @@ let instance, browser, ids, signed;
 before(async () => {
   instance = await throwaway();
   ids = await cardCase(instance);
-  browser = await chromium.launch(ALONE);
+  browser = await launched(chromium);
   const door = await browser.newContext();
   await instance.signIn(door);
   signed = await door.cookies();

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { ALONE, cleanEnv, e2ePorts, freePort, metaKey, onKilled, up } from "./env.mjs";
+import { cleanEnv, e2ePorts, freePort, launched, metaKey, onKilled, up } from "./env.mjs";
 
 // Each test's own limit, given in place so that node keeps its line: `scripts/e2e.mjs` bounds a whole file, or a whole part of this one; `before` has its own.
 const EACH = { timeout: 120_000 };
@@ -115,7 +115,7 @@ before(async () => {
     assert.ok(i < 300, `the board ${SELF} was never registered`);
     await new Promise((r) => setTimeout(r, 200));
   }
-  browser = await chromium.launch(ALONE);
+  browser = await launched(chromium);
   page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: "fr-FR" });   // the door speaks the browser's language (ADR 0082, D3 amended)
   // The browser's own full screen resizes a headless window to a screen of its own and then refuses to be resized, for every test after: the viewer's full screen is
   // played here without it (the CSS alone, as on an iPhone, where Escape is the frame's); its calls to the API are proven by the unit tests, which simulate it.

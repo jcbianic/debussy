@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { ALONE } from "./env.mjs";
+import { launched } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 
 const EACH = { timeout: 120_000 };
@@ -20,7 +20,7 @@ before(async () => {
   assert.equal(adopted.status, 0, adopted.stderr);
   mkdirSync(join(hub.instance, "boards"), { recursive: true });
   writeFileSync(join(hub.instance, "boards", `${BOARD}.toml`), `[board]\nname = "Boutique"\n${STATES.map((label, i) => `[[states]]\nid = "s${i}"\nlabel = "${label}"\n${i > 5 ? 'end = "success"\n' : ""}`).join("")}[[types]]\nid = "carte"\nlabel = "Carte"\n`);
-  browser = await chromium.launch(ALONE);
+  browser = await launched(chromium);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
   await hub.signIn(context);
   page = await context.newPage();

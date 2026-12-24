@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { ALONE, cleanEnv, e2ePorts, freePort, onKilled, up } from "./env.mjs";
+import { cleanEnv, e2ePorts, freePort, launched, onKilled, up } from "./env.mjs";
 
 const EACH = { timeout: 120_000 };
 const here = dirname(fileURLToPath(import.meta.url));
@@ -64,7 +64,7 @@ before(async () => {
   door = `https://127.0.0.1:${doorPort}`;
   fingerprint = hub("runner", "list").stdout.match(/door fingerprint (\S+)/)?.[1];
   assert.ok(fingerprint, "the Hub says the fingerprint of its door");
-  browser = await chromium.launch(ALONE);
+  browser = await launched(chromium);
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const [name, ...value] = cookie.split("=");   // the Director's session, as the console's door gives it
   await context.addCookies([{ name, value: value.join("="), url: BASE, httpOnly: true }]);

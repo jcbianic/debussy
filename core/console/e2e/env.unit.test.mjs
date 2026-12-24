@@ -2,12 +2,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { existsSync, globSync, readdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
-import { cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, freePort, isFree, metaKey, up } from "./env.mjs";
+import { runInNewContext } from "node:vm";
+import { cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, freePort, isFree, launched, metaKey, up } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -34,12 +36,38 @@ test("the e2e starts debussy from the cleaned environment, not from the shell's"
   assert.doesNotMatch(source, /\.\.\.process\.env/);
 });
 
-const E2E = globSync(["*.e2e.test.mjs", "../../../extensions/*/e2e/*.e2e.test.mjs"], { cwd: dirname(ENV_MJS) }).map((file) => [file, readFileSync(join(dirname(ENV_MJS), file), "utf8")]);
+const E2E = globSync(["*.e2e.test.mjs", "*-case.mjs", "../../../extensions/*/e2e/*.e2e.test.mjs"], { cwd: dirname(ENV_MJS) }).map((file) => [file, readFileSync(join(dirname(ENV_MJS), file), "utf8")]);
 
-test("every browser of the e2e is launched alone: it asks nothing of a third party, whose errors would be ours", () => {
-  const launches = E2E.flatMap(([file, source]) => [...source.matchAll(/\.launch\w*\(.*/g)].map(([line]) => [file, line]));
-  assert.ok(launches.length >= E2E.length);
-  assert.deepEqual(launches.filter(([, line]) => !/^\.launch\(ALONE\)/.test(line)), []);
+test("every browser of the e2e is `launched`: it asks nothing of a third party, whose errors would be ours, and its loads return once the console listens", () => {
+  const launches = E2E.flatMap(([file, source]) => [...source.matchAll(/[\w.]*\blaunch\w*\(/g)].map(([call]) => [file, call]));
+  assert.deepEqual(E2E.filter(([file]) => file.endsWith(".test.mjs") && !launches.some(([by]) => by === file)).map(([file]) => file), []);
+  assert.deepEqual(launches.filter(([, call]) => call !== "launched("), []);
+});
+
+/** A page of a browser `launched` over stubs, and what it did, in order. */
+async function launchedPage() {
+  const did = [];
+  const loads = Object.fromEntries(["goto", "reload", "goBack", "goForward"].map((load) => [load, async () => { did.push(load); return `${load} answered`; }]));
+  const page = { ...loads, waitForFunction: async (listens) => { did.push(listens); } };
+  const context = new EventEmitter();
+  const browser = await launched({ launch: async ({ proxy }) => { did.push(proxy.bypass); return { newContext: async ({ locale }) => { did.push(locale); return context; } }; } });
+  (await browser.newContext({ locale: "fr" })).emit("page", page);
+  return { page, did };
+}
+
+test("a browser `launched` reaches this machine alone, and takes the options of its contexts", async () => {
+  assert.deepEqual((await launchedPage()).did, ["127.0.0.1", "fr"]);
+});
+
+test("a load returns once the console listens, or as soon as what it says it waits for", async () => {
+  const { page, did } = await launchedPage();
+  did.length = 0;
+  assert.equal(await page.goto("/a", { timeout: 1 }), "goto answered");
+  for (const load of ["reload", "goBack", "goForward"]) await page[load]();
+  await page.goto("/a", { waitUntil: "commit" });
+  assert.deepEqual(did.map((x) => (typeof x === "function" ? "listens" : x)), ["goto", "listens", "reload", "listens", "goBack", "listens", "goForward", "listens", "goto"]);
+  const listens = (drawn, useNuxtApp) => runInNewContext(`(${did[1]})()`, { document: { getElementById: () => drawn }, window: { useNuxtApp } });   // its text alone, in a page, as Playwright has it run
+  assert.deepEqual([listens({}), listens({}, () => ({ isHydrating: true })), listens({}, () => ({ isHydrating: false })), listens(null)], [false, false, true, true], "drawn by the server, being taken over, live, and a page that is not the console's");
 });
 
 test("every e2e test gives its own limit, its options spread with it: the runner bounds a whole file", () => {

@@ -14,8 +14,29 @@ export function cleanEnv(shell) {
   };
 }
 
-/** What every browser of the e2e is launched with: it reaches this machine alone. The door draws a page of Spotify (`CurtainMusic.vue`): loaded for true, each door asked some thirty files of it, and now and then it wrote an error of its own in the console, which a test took for ours. Nothing answers at this proxy, and the shell's own is not asked. */
-export const ALONE = { proxy: { server: "http://127.0.0.1:9", bypass: "127.0.0.1" } };
+/** A browser of the e2e. It reaches this machine alone: the door draws a page of Spotify (`CurtainMusic.vue`), which now and then wrote an error of its own in the console, and a test took it for ours. Nothing answers at this proxy, and the shell's own is not asked.
+ *  A load of its pages (`goto`, `reload`, `goBack`, `goForward`) returns once the console listens: what the server drew looks ready before, but a click made then is lost and what is typed is emptied, on a slow machine first. A load that says what it waits for (`waitUntil`) returns then. */
+export async function launched(type) {
+  const browser = await type.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "127.0.0.1" } });
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (...options) => {   // `browser.newPage` makes its context here too
+    const context = await newContext(...options);
+    context.on("page", listening);
+    return context;
+  };
+  return browser;
+}
+
+function listening(page) {
+  for (const load of ["goto", "reload", "goBack", "goForward"]) {
+    const loaded = page[load].bind(page);
+    page[load] = async (...args) => {
+      const answer = await loaded(...args);
+      if (!args.at(-1)?.waitUntil) await page.waitForFunction(() => !document.getElementById("__nuxt") || window.useNuxtApp?.().isHydrating === false);
+      return answer;
+    };
+  }
+}
 
 // The key the console's `meta` shortcuts answer to in the browser the e2e drives: ⌘ on macOS, Ctrl elsewhere.
 export function metaKey(platform = process.platform) {

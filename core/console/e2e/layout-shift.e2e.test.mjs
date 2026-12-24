@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { ALONE, onKilled } from "./env.mjs";
+import { launched, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { watch, read, markLeaving, withoutArrivalFold, shiftScore, shiftSources, shiftTable } from "./shift.mjs";
 
@@ -68,7 +68,7 @@ before(async () => {
   const plan = join(dir, "plan.md");
   writeFileSync(plan, PLAN);
   assert.equal(instance.debussy("card", "artifact", "--id", String(withPlan), "--type", "plan", "--file", plan).status, 0, "the plan is not deposited");
-  browser = await chromium.launch(ALONE);
+  browser = await launched(chromium);
   // The handler of each has said something (a message not read, which a card opens on) and its run is over: one that ends while a screen is measured grows the rail (« En cours » → « À l'arrêt »).
   for (const id of [withoutPlan, withPlan, third]) for (let i = 0; i < 150 && (await handlerOf(id)).status !== "done"; i++) await settle(200);
 }, { timeout: 900_000 });
@@ -151,7 +151,7 @@ for (const mode of ["direct", "nav"]) {
       if (mode === "direct") {
         await page.goto(`${instance.url}/`);
         await hydrated(page);
-        await page.goto(`${instance.url}${SCREENS.board.path()}`);
+        await page.goto(`${instance.url}${SCREENS.board.path()}`, { waitUntil: "load" });   // its first draw is the server's, read before the console takes it over
       } else {
         await page.goto(`${instance.url}/`);
         await hydrated(page);
@@ -159,6 +159,7 @@ for (const mode of ["direct", "nav"]) {
       }
       await page.locator("[data-test=page-rail]").waitFor();
       const first = await rail();
+      await hydrated(page);
       await settle(2000);
       assert.equal(await rail(), first, "the rail changed its width after its first draw");
     } finally {
