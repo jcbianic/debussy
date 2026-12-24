@@ -53,11 +53,14 @@ export function isFree(port) {
   });
 }
 
+const given = new Set();
+
+/** A port nobody listens on, never one this process was given before: whoever asked for it may not listen there yet, and the system would give it again. */
 export function freePort() {
   return new Promise((resolve, reject) => {
     const server = createServer().once("error", reject).once("listening", () => {
       const { port } = server.address();
-      server.close(() => resolve(port));
+      server.close(() => { resolve(given.has(port) ? freePort() : port); given.add(port); });
     });
     server.listen(0, "127.0.0.1");
   });

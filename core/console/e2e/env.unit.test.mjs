@@ -131,6 +131,12 @@ test("the ports of an e2e are free ones when the environment names none", async 
   assert.ok(await isFree(ports.gateway) && await isFree(ports.console));
 });
 
+test("a free port is given once: whoever asked for it first may not listen there yet", async () => {
+  const ports = [];
+  for (let i = 0; i < 1500; i++) ports.push(await freePort());   // the system draws among some 28 000, and would give one twice
+  assert.equal(new Set(ports).size, ports.length);
+});
+
 test("a port the environment names is kept when it is free, and refused when another run holds it", async () => {
   const port = await freePort();
   assert.deepEqual(await e2ePorts("E2E", { E2E_GATEWAY_PORT: String(port) }).then((p) => p.gateway), port);
