@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flowExits, flowPersona, flowBand, flowGate, flowLit, flowNamed, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
+import { flowExits, flowBand, flowGate, flowLit, flowNamed, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
 import type { BoardFlow } from "./boards.ts";
 import { DEBUSSY_FLOW } from "../../test/fixtures.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -86,13 +86,6 @@ test("the gate of a state, by hand: the verdict (with the option that opens it, 
   assert.deepEqual(at("framing"), []);
   const verdict = flowGate(flow, flow.states[1]!, "work")[0]!.rows[0]!;
   assert.deepEqual([verdict.option, verdict.judges], ["Go", ["Le cadrage"]]);
-});
-
-test("the Board Steward before it has a conversation is still a face and a name: the drawing's table of agents says them", () => {
-  assert.deepEqual(flowPersona(flow, "beethoven"), { id: "beethoven", name: "BEETHOVEN", has_face: true });
-  assert.deepEqual(flowPersona(flow, "clara"), { id: "clara", name: "CLARA", has_face: false });
-  assert.equal(flowPersona(flow, "nobody"), null);
-  assert.equal(flowPersona(null, "beethoven"), null);
 });
 
 test("393:C3 an agent of the drawing is named with its title, and by its name alone without one", () => {

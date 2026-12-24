@@ -8,19 +8,21 @@ export function useBoardConfig(id: Ref<string>) {
   const filed = useRead(() => `board-file-${id.value}`, () => api.file(id.value), { watch: [id] });
   const file = computed(() => filed.data.value ?? null);
   const reread = () => filed.refresh();
-  watch(() => data.value?.definition, (now, before) => { if (before !== undefined && now !== before) void reread(); });
 
-  // The places of the active definition (never the draft's): what says which setting is written, and where, so that a link into the file
-  // only exists for what the file says. Asked of the brick once, on the server too, and again when the definition changes.
+  // What the active definition checks to (never the draft): its places, which say which setting is written, and where, so that a link into the file
+  // only exists for what the file says, and its workflow. Asked of the brick once, on the server too, and again when the definition changes.
   const definition = computed(() => data.value?.definition ?? null);
   const tongue = useTongue();
-  const placed = useRead(
+  const checked = useRead(
     () => `board-places-${id.value}`,   // not the definition's: it is not known yet when the server first asks, and the client's key must be the server's
-    async () => { await detail.ready; return definition.value === null ? null : (await api.check(definition.value)).places; },
-    { watch: [definition] },
+    async () => { await detail.ready; return definition.value === null ? null : await api.check(definition.value); },
   );
-  const places = computed<Record<string, number> | null>(() => placed.data.value ?? null);
-  const placesProblem = computed(() => (placed.error.value ? errorText(placed.error.value, tongue.value) : ""));
+  watch(definition, (_, before) => {   // the first one, those reads wait for: it changed nothing, but for a check that had none to read
+    if (before !== null) void reread();
+    if (before !== null || checked.data.value === null) void checked.refresh();
+  });
+  const places = computed<Record<string, number> | null>(() => checked.data.value?.places ?? null);
+  const placesProblem = computed(() => (checked.error.value ? errorText(checked.error.value, tongue.value) : ""));
 
   const source = computed(() => (data.value && file.value ? boardDraft(data.value.definition, file.value) : null));
   const draft = ref("");
@@ -51,17 +53,21 @@ export function useBoardConfig(id: Ref<string>) {
     if (selected.value.split(">").some((s) => inside.includes(s))) selected.value = "";
   };
   const cursor = ref<{ line: number; at: number } | null>(null);
+  const drawFlow = (workflow: BoardFlow) => { flow.value = workflow; if (lit.value && !flowLit(workflow, lit.value)?.size) lit.value = ""; };
   let turn = 0;
   const readFlow = (text: string) => {
     const mine = ++turn;
-    return checking.run(async () => { const c = await api.check(text); if (mine === turn) { flow.value = c.workflow; if (lit.value && !flowLit(c.workflow, lit.value)?.size) lit.value = ""; } });
+    return checking.run(async () => { const c = await api.check(text); if (mine === turn) drawFlow(c.workflow); });
   };
+  /** The active definition's workflow is what its check says, read again or not: the server draws the page with it, and nothing more is asked. */
+  const opened = () => { const said = draft.value === definition.value && checked.data.value?.workflow; if (said) drawFlow(said); return !!flow.value; };
+  watch(checked.data, opened);
   let timer: ReturnType<typeof setTimeout> | undefined;
   watch(draft, (text, before) => {
     clearTimeout(timer);
-    if (!text || import.meta.server) return;   // asked from the browser: the server draws no graph
-    if (!before) void readFlow(text);   // the draft just read from the file: at once
-    else timer = setTimeout(() => void readFlow(text), 400);
+    if (!text || import.meta.server) return;
+    if (before) timer = setTimeout(() => void readFlow(text), 400);
+    else if (!opened()) void checked.then(() => { if (!opened()) void readFlow(text); });   // the draft just read from the file: at once
   }, { immediate: true });
   onScopeDispose(() => clearTimeout(timer));
   const reveal = (line: number) => { if (line) { cursor.value = { line, at: Date.now() }; void setMode("file"); } };
@@ -94,6 +100,6 @@ export function useBoardConfig(id: Ref<string>) {
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   // The draft is taken from the file here too, for the server's watchers never run again: it renders as the client's first render does.
-  const ready = Promise.all([detail.ready, filed, placed]).then(() => { if (draft.value === "" && source.value !== null) draft.value = source.value; });
+  const ready = Promise.all([detail.ready, filed, checked]).then(() => { if (draft.value === "" && source.value !== null) draft.value = source.value; opened(); });
   return { stale, resume, mode, setMode, places, placesProblem, linked, flow, flowProblem: checking.failure, selected, lit, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, editing, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
 }
