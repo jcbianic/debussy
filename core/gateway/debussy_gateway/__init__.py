@@ -22,7 +22,8 @@ Adding a brick: its router module here, its line in `app.ROUTERS`.
 `journal.py`: the module Journal over HTTP (ADR 0070).
 `kept.py`: the answers given again while the ledger's mark stands (ADR 0126): what the console asks again and again, read once a mark.
 `lanes.py`: the turns the reads take: a GET of the ledger one at a time in the readers' lane, a slow one beside it after a lease, a
-    read outside the ledger beside them (ADR 0095 D4), each sync route in one hop of the threadpool.
+    read outside the ledger beside them (ADR 0095 D4), each sync route in one hop of the threadpool, and a few that cost less than
+    their hop on the loop (`AT_ONCE`).
 `limits.py`: the most a person may type where the console asks it, each brick's own numbers, served so the console never copies
     them.
 `openapi.py`: the gateway's contract, its OpenAPI document as JSON, printed.

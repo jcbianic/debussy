@@ -628,7 +628,7 @@ def test_every_get_but_changes_reads_apart(file_world, tmp_path, path):
         with TestClient(app) as client:
             response = client.get(path)
         assert response.status_code == 200, response.text
-        assert _waited(response) < 50
+        assert _waited(response) < 50 and t.is_alive()  # the lock was held all along, the gateway's start and end included
     finally:
         release.set()
         t.join()

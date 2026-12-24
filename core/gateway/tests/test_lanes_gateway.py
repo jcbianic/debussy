@@ -1,6 +1,6 @@
 """The turns the gateway's reads take (lanes.py, ADR 0095 D4): a GET of the ledger one at a time in the readers' lane, one held a lease
-beside it, a read outside the ledger and a write beside them; every sync route in one hop, drawn by FastAPI when it is first read; the
-default limiter bounded."""
+beside it, a read outside the ledger and a write beside them; one that costs less than its hop answered on the loop; every other sync route
+in one hop, drawn by FastAPI when it is first read; the default limiter bounded."""
 
 import asyncio
 import inspect
@@ -22,16 +22,19 @@ from fastapi.testclient import TestClient
 from starlette.routing import Match
 from starlette.types import Scope
 
+from conftest import touching
+from debussy.kernel.director import Directors
 from debussy.session import Start, Tell
 from debussy_gateway import lanes
 from debussy_gateway.app import create_app
+from debussy_gateway.director import cookie
 
 
 class Visits:
-    """Routes of the lanes' class that say how many of them ran at once, and in which lane; `/hold/{n}` waits for its gate."""
+    """Routes of the lanes' class that say how many of them ran at once, in which lane and in which threads; `/hold/{n}` waits for its gate."""
 
     def __init__(self) -> None:
-        self.inside, self.most, self.lanes = 0, 0, set[str]()
+        self.inside, self.most, self.lanes, self.threads = 0, 0, set[str](), list[int]()
         self.entered = {n: threading.Event() for n in range(3)}
         self.gates = {n: threading.Event() for n in range(3)}
         self._lock = threading.Lock()
@@ -39,6 +42,7 @@ class Visits:
         r.get("/cards/{n}")(self.visit(lambda n: time.sleep(0.005)))
         r.get("/hold/{n}")(self.visit(self.hold))
         r.get("/outside/{n}")(self.visit(lambda n: None))
+        r.get("/small/{n}")(self.visit(lambda n: None))
         r.post("/cards/{n}")(self.visit(lambda n: None))
         self.app = FastAPI()
         self.app.include_router(r)
@@ -53,6 +57,7 @@ class Visits:
                 self.inside += 1
                 self.most = max(self.most, self.inside)
                 self.lanes.add(lanes.in_lane.get())
+                self.threads.append(threading.get_ident())
             try:
                 then(n)
             finally:
@@ -107,6 +112,55 @@ def test_a_read_outside_the_ledger_and_a_write_go_beside_a_read_that_holds_the_l
 
     asked(visits, play)
     assert visits.lanes == {"/hold/{n}", ""}
+
+
+def test_a_read_answered_at_once_waits_for_no_turn_and_runs_on_the_loop(monkeypatch):
+    monkeypatch.setitem(lanes.AT_ONCE, "/small/{n}", "a test's")
+    monkeypatch.setattr(lanes, "LEASE", 60.0)
+    visits = Visits()
+
+    async def play(client: httpx.AsyncClient) -> None:
+        held = asyncio.ensure_future(client.get("/hold/0"))
+        await visits.until_inside(0)
+        assert (await client.get("/small/1")).json() == 1
+        assert visits.threads[0] != visits.threads[1] == threading.get_ident()
+        visits.gates[0].set()
+        assert (await held).json() == 0
+
+    asked(visits, play)
+    assert visits.lanes == {"/hold/{n}", ""}
+
+
+def test_what_is_answered_at_once_starts_no_process_reads_no_row_and_opens_three_files_at_most(world, tmp_path, monkeypatch):
+    """On the loop, a read holds every other request: what each takes is held here. Three files: the key, for the door then for the route, and
+    an image. And what one of them asks git once, the commit that runs, the start has asked, in a thread."""
+    about, asked, directors = world.debussy.instance.about, list[int](), Directors(tmp_path)
+
+    def noted():
+        asked.append(threading.get_ident())
+        return about()
+
+    monkeypatch.setattr(world.debussy.instance, "about", noted)
+    badge = directors.found("ada", "Ada", "un mot de passe")
+    directors.set_avatar("ada", b"\x89PNG\r\n\x1a\n", "image/png")
+    still = {"sweep_every": 0, "update_every": 0, "repository_every": 0, "watch_every": 0, "timing_every": 0}
+    with TestClient(
+        create_app(world.debussy, directors=directors, **still, found=dict), cookies={cookie(directors.key()): badge}
+    ) as gateway:
+        assert gateway.portal is not None
+        assert len(asked) == 1 and asked[0] != gateway.portal.call(threading.get_ident)
+        for path in lanes.AT_ONCE:
+            with touching() as first:
+                assert gateway.get(path).status_code == 200  # which draws the route, and reads what is kept from then on
+            assert [t for t in first if t.startswith(("subprocess.", "os.posix_spawn", "os.system"))] == [], (path, first)
+            with touching() as touched, world.debussy.metered() as took:
+                gateway.get(path)
+            assert [t for t in touched if not t.startswith("open ")] == [] and len(touched) <= 3, (path, touched)
+            assert took.statements <= (path in {"/instance", "/instance/extensions"}), path  # one `PRAGMA`: the ledger's version
+        with world.debussy.metered() as took:
+            assert gateway.get("/boards").status_code == 200
+        assert took.statements > 1  # what a read of the ledger takes is seen from here
+    assert not lanes.AT_ONCE.keys() & lanes.OUTSIDE.keys()
 
 
 def test_a_read_that_held_the_lane_a_lease_moves_beside_it_and_two_reads_run_at_most(monkeypatch):
@@ -177,7 +231,7 @@ def test_every_route_of_the_gateway_runs_in_one_hop_and_every_read_outside_is_on
     gets = {
         r.path for r in routes if r.endpoint and "GET" in (r.methods or ()) and not inspect.iscoroutinefunction(inspect.unwrap(r.endpoint))
     }
-    assert lanes.OUTSIDE.keys() <= gets
+    assert {*lanes.OUTSIDE, *lanes.AT_ONCE} <= gets
 
 
 def test_a_request_tries_once_each_the_patterns_of_the_routes_that_open_as_its_path(world, monkeypatch):

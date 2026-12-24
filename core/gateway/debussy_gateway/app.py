@@ -17,8 +17,8 @@
     …               the routes of the extensions that are loaded (extension.py, ADR 0057)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
-A GET of the ledger takes its turn in the readers' lane, the others read beside it (lanes.py, ADR 0095 D4); what the console asks again
-and again is given again while the ledger stands (kept.py, ADR 0126).
+A GET of the ledger takes its turn in the readers' lane, the others read beside it, and a few that cost less than their hop on the loop
+(`AT_ONCE`; lanes.py, ADR 0095 D4); what the console asks again and again is given again while the ledger stands (kept.py, ADR 0126).
 
 The director is the caller of every route, and whoever presents a Director's badge alone reaches one: to anyone else, every
 route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one place,
@@ -260,9 +260,15 @@ def create_app(
             except Exception:  # what failed is asked no more; the rest is, at the next look
                 logging.getLogger("debussy.gateway").exception("what a page is drawn on could not be read again")
 
+    def warm() -> None:
+        """It asks git the commit that runs, once: `GET /instance` is on the loop."""
+        with bricks().reading():
+            bricks().instance.about()
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         lanes.bounded()
+        await asyncio.to_thread(warm)
         tasks = [asyncio.create_task(pass_loop())] if sweep_every > 0 else []
         tasks += [asyncio.create_task(update_loop())] if update_every > 0 else []
         tasks += [asyncio.create_task(repository_loop())] if repository_every > 0 else []

@@ -4,13 +4,16 @@ CPU cold, for 0.3 s of work). So a GET that reads the ledger takes its turn in t
 held the lane `LEASE` moves to the one slot beside it, so that a slow read holds the others up a lease at most and two reads run at once at
 most. A read outside the ledger (`OUTSIDE`: it starts a process, reaches the network or reads a history of streams, and would hold the lane
 while it waits), every other method and every async route keep anyio's default limiter, beside the lane: a write never waits for a read, and
-the ledger's lock is untouched (ADR 0095 D2, D3).
+the ledger's lock is untouched (ADR 0095 D2, D3). A read that costs less than its hop to a thread (`AT_ONCE`) is answered on the loop
+itself: every page asks three of those, and each took 4 to 8 ms, its turn then the GIL, for 0.02 ms of work.
 
     Route        the class of every route of the gateway's routers: a sync endpoint made a coroutine that runs it in ONE hop of the
                  threadpool (FastAPI then checks and writes the answer on the loop, where it took a second hop), in its turn for a GET
-                 of the ledger, which no answer given again takes (kept.py); drawn by FastAPI when it is first read, not when the app is
-                 made
+                 of the ledger, which no answer given again takes (kept.py), and in no hop for one answered at once; drawn by FastAPI
+                 when it is first read, not when the app is made
     OUTSIDE      the GETs read beside the lane, each with its why; the suite's guard and a measure alone add to it (below)
+    AT_ONCE      the GETs answered on the loop, each with what it reads: a few small files, never a row of the ledger nor a process, which
+                 would hold every other request; the suite holds it
     in_lane      the path of the GET that runs in the lane, in its thread ("" elsewhere): the suite's guard faults a process started or
                  a connection made under it
     bounded()    anyio's default limiter bounded to `THREADS`, for the event loop that serves
@@ -57,7 +60,6 @@ OUTSIDE = {
     "/cards/{id}/diff": "the card's branch read by the module Git, its pull request on GitHub",
     "/cards/{id}/links": "GitHub",
     "/cards/{id}/servers/{type}": "the card's worktree read by the module Git, its server started",
-    "/instance": "Debussy's own commit, by the module Git",
     "/instance/draft": "the instance's draft read by the module Git",
     "/instance/repository": "the instance's folder read against its branch, by the module Git",
     "/instance/update": "Debussy's repository, its published versions",
@@ -71,6 +73,17 @@ OUTSIDE = {
     "/styles": "each look read in the library's copy, by the module Git",
     "/styles/{word}/preview": "the look read in the library's copy, by the module Git",
     "/templates/{word}/preview": "the template read in the library's copy, by the module Git",
+}
+
+# The GETs answered on the loop, by path, and what each reads. A measure alone adds to it.
+AT_ONCE = {
+    "/director": "the badge, as the door does, and the instance the bricks hold",
+    "/director/logins": "the logins, and the image of each",
+    "/director/persona": "the same",
+    "/instance": "what runs, whose commit git said once, as the gateway started, and the instance the bricks hold",
+    "/instance/artifacts": "the instance's `debussy.toml`",
+    "/instance/extensions": "the instance the bricks hold",
+    "/instance/shortcuts": "the instance the bricks hold",
 }
 
 in_lane: ContextVar[str] = ContextVar("in_lane", default="")
@@ -129,15 +142,25 @@ def _hop(sync: Callable[..., Any], lane: str) -> Callable[..., Any]:
     return hop
 
 
+def _at_once(sync: Callable[..., Any]) -> Callable[..., Any]:
+    @functools.wraps(sync)
+    async def here(**kwargs: Any) -> Any:  # as FastAPI calls it: by name
+        return sync(**kwargs)
+
+    return here
+
+
 class Route(APIRoute):
-    """A route of the gateway: its sync endpoint runs in one hop, in the readers' lane for a GET not `OUTSIDE`, decided once, here. What
-    FastAPI draws from its signature (a field for each parameter, one for the answer) waits for the first who reads it, a request or the
-    contract (`openapi`): drawn with the app, some 270 routes cost it 0.2 s of CPU and 6 MB before its first answer."""
+    """A route of the gateway: its sync endpoint runs in one hop, in the readers' lane for a GET not `OUTSIDE`, or in none for a GET
+    `AT_ONCE`, decided once, here. What FastAPI draws from its signature (a field for each parameter, one for the answer) waits for the
+    first who reads it, a request or the contract (`openapi`): drawn with the app, some 270 routes cost it 0.2 s of CPU and 6 MB before its
+    first answer."""
 
     def __init__(self, path: str, endpoint: Callable[..., Any], *, methods: Collection[str], **kwargs: Any) -> None:
         verbs = {m.upper() for m in methods}
         if not inspect.iscoroutinefunction(endpoint):
-            endpoint = _hop(endpoint, path if verbs == {"GET"} and path not in OUTSIDE else "")
+            reads = verbs == {"GET"}
+            endpoint = _at_once(endpoint) if reads and path in AT_ONCE else _hop(endpoint, path if reads and path not in OUTSIDE else "")
         self.path, self.endpoint, self.methods = path, endpoint, verbs  # and the next line's: all that a request is matched on
         self.path_regex, self.path_format, self.param_convertors = compile_path(path)
         self._opening = path.partition("{")[0]
