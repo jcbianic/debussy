@@ -436,19 +436,20 @@ class Keeper:
         """Where the instance stands in its setup (setup.py): seven steps worked out from what exists, nothing stored (ADR 0117). NOT_FOUND
         `NO_INSTANCE` when Debussy runs bare."""
         i = self._need()
-        return setup.steps(
-            product=i.product or "",
-            sources=[s.source for s in self._lib.skills.sources()] if self._lib is not None else [],
-            source=DEFAULT_LIBRARY,
-            card=self._carded(),
-            **self._upkeep.setup_facts(),
-        )
+        with self._upkeep.naming():  # as `state`
+            return setup.steps(
+                product=i.product or "",
+                sources=self._lib.skills.refs() if self._lib is not None else [],
+                source=DEFAULT_LIBRARY,
+                card=self._carded(),
+                **self._upkeep.setup_facts(),
+            )
 
     def start_setup(self, text: str, caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()) -> Told:
         """The steward's proposal (ADR 0117 D3): a subject on the thread `setup`, told the Product, the sources and the seven steps'
         states, and the skill that says how. Open to whoever may start an extensions subject."""
         i = self._need()
-        sources = [s.source for s in self._lib.skills.sources()] if self._lib is not None else []
+        sources = self._lib.skills.refs() if self._lib is not None else []
         subject = setup.brief(self.setup(), i.product or "", sources)
         return self._upkeep.start(text, caller, subject=subject, topic=SETUP_TOPIC, thread=SETUP_THREAD, files=files)
 

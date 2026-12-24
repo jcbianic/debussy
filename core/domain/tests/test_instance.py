@@ -7,10 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from conftest import write_agent
+from conftest import cloned, committed, touching, write_agent
 from debussy import instance as instance_module
 from debussy.git import Position
 from debussy.instance.scaffold import entries, in_checkout, init
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import shifted
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, debussy_version, find, read, read_local
@@ -701,6 +702,40 @@ def test_the_setup_counts_the_agents_a_file_declares_the_steward_s_aside_without
     write_agent(agents, "satie")
     step = next(x for x in k.setup().steps if x.id == "agents")
     assert (step.done, step.detail) == (True, "2")
+
+
+def test_the_setup_counts_one_agent_when_two_come_from_the_steward_s_template(world, tmp_path):
+    for id in ("k7m2qx", "k7m3qx"):
+        write_agent(world.folder.parent / "agents", id, 'template = "instance-steward"\n')
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    steps = {x.id: (x.done, x.detail) for x in k.setup().steps}
+    assert (steps["steward"], steps["agents"]) == (
+        (False, ""),
+        (True, "1"),
+    )  # the word names neither: one of the two is still the steward's
+
+
+def test_the_setup_reads_the_name_of_a_library_not_its_copy_and_who_plays_the_steward_not_what_it_did(world, tmp_path, monkeypatch):
+    """The Home asks it at each load: no process (git says a copy's commit), nothing of the copy, nothing of the agent's page."""
+    lib = tmp_path / "lib"
+    (lib / "skills" / "tdd").mkdir(parents=True)
+    (lib / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: d\n---\n")
+    committed(lib)
+    skills = world.fonds(tmp_path / "rt", lambda url, here: cloned(lib, here))
+    skills.add("acme/skills", DIRECTOR)
+    write_agent(world.folder.parent / "agents", "instance-steward", persona='name = "Ravel"\n')
+    k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
+    monkeypatch.setattr(instance_module.service, "DEFAULT_LIBRARY", "acme/skills")
+    assert skills.sources()[0].commit
+    monkeypatch.setattr(skills, "sources", lambda *_, **__: pytest.fail("the copies were read"))
+    monkeypatch.setattr(world.assignments, "agent", lambda id: pytest.fail(f"the page of {id} was read"))
+    k.setup()
+    with touching() as touched:
+        made = k.setup()
+    steps = {x.id: (x.done, x.detail) for x in made.steps}
+    assert (steps["library"], steps["steward"]) == ((True, "acme/skills"), (True, "instance-steward"))
+    assert skills.refs() == ["acme/skills"]
+    assert [t for t in touched if "Popen" in t or "/rt/" in t] == [], touched
 
 
 def test_the_setup_of_debussy_running_bare_is_refused(world):

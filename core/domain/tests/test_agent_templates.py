@@ -500,8 +500,8 @@ def test_an_agent_pulled_from_a_source_answers_to_the_word_of_its_template_and_i
     t = instance.assignments._templates
     assert instance.assignments.declared() == sorted(x.id for x in t.list() if not x.source)
     assert [a.state for a in instance.assignments.answers(["ravel"]).agents] == ["to_pull"]
-    t.pull("ravel", DIRECTOR, source="acme/templates")
-    assert [a.state for a in instance.assignments.answers(["ravel"]).agents] == ["here"]
+    id = t.pull("ravel", DIRECTOR, source="acme/templates").agent
+    assert [(a.state, a.agent) for a in instance.assignments.answers(["ravel"]).agents] == [("here", id)]
     assert "ravel" in instance.assignments.declared()
 
 
@@ -539,7 +539,7 @@ def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both
     (agents_of(instance) / f"{second}.toml").write_text(RAVEL)
     t._up.edit(lambda refs, lines: (refs, [*lines, Line(second, "other/templates", "agents/ravel.toml", "a" * 40)]))
     [ravel] = instance.assignments.answers(["ravel"]).agents
-    assert ravel.state == "two" and first in ravel.why and second in ravel.why
+    assert (ravel.state, ravel.agent) == ("two", min(first, second)) and first in ravel.why and second in ravel.why
 
 
 @pytest.mark.parametrize(

@@ -755,9 +755,8 @@ class Assignments:
 
     def filed(self) -> list[str]:
         """The agents the instance declares, each by a file of its own that reads, by id: what a caller counts, without what each of them did
-        and cost (`agents`). Files are read, the lock is not held for it."""
-        keepers = self._keepers()
-        return [id for id in self._files() if self._declarations(id, keepers)[0] is not None]
+        and cost (`agents`). Worked out with the names (`agent_names`)."""
+        return list(self._personas().filed)
 
     def answers(self, agents: Iterable[str], skills: Iterable[str] = ()) -> Answers:
         """What the instance has of the words `agents` and the skills `skills` (a file at the form of an emitted id is inscribed as it is met, nothing else is written): each agent by the rule of
@@ -778,10 +777,10 @@ class Assignments:
             referred = templates.referents.resolve(word)
         except DomainError as e:
             if word in templates.referents.words():  # refuses itself when what `resolve` met is `library.toml`, not two agents
-                return AgentAnswer(word=word, state="two", why=e.why)
+                return AgentAnswer(word=word, state="two", agent=next(iter(templates.referents.makers(word)), ""), why=e.why)
         else:
             mine = referred != word or templates.referents.adopted(word)
-            return AgentAnswer(word=word, state="here" if mine else "generic")
+            return AgentAnswer(word=word, state="here", agent=referred) if mine else AgentAnswer(word=word, state="generic")
         source = next((t.source for t in templates.list() if t.source and t.id == word and t.state == "to_pull"), "")
         if not source:
             return AgentAnswer(
@@ -798,9 +797,10 @@ class Assignments:
 
     def _face_answers(self, pulled: Sequence[AgentPreview]) -> list[FaceAnswer]:
         """The face each agent to pull wears, once each: held by the instance, offered by a source, or unknown."""
-        offered = {a.name: a.source for a in self._upstream.avatars.list() if a.state == "offered"}
+        faced = [g for g in pulled if g.face]
+        offered = {a.name: a.source for a in self._upstream.avatars.list() if a.state == "offered"} if faced else {}
         faces: dict[str, FaceAnswer] = {}
-        for g in (g for g in pulled if g.face):
+        for g in faced:
             name = flat(g.face).removeprefix("avatars/")
             source = offered.get(g.face_offer, "") if g.face_offer else ""
             state = "here" if not g.face_missing else "to_pull" if source else "unknown"
@@ -2034,7 +2034,7 @@ class Assignments:
                 agents[id] = self._read(id) or Agent(id)
             except DomainError, tomllib.TOMLDecodeError:
                 agents[id] = Agent(id)
-        day = self._upstream.personas.of(agents)
+        day, keepers = self._upstream.personas.of(agents), self._keepers()
         shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, day, origins).items()}
         worked = _Personas(
             shown,
@@ -2045,6 +2045,7 @@ class Assignments:
             {id: p.word for id, p in day.items() if p is not None and p.word},
             self._upstream.personas.miscast(agents),
             {id: a.department for id, a in agents.items() if a.department},
+            tuple(id for id in files if self._declarations(id, keepers)[0] is not None),
         )
         self._worked = (paths, stamp, cast_stamp, worked)
         return worked
@@ -2431,7 +2432,8 @@ def _own(a: Listed) -> str:
 
 @dataclass(frozen=True)
 class _Personas:
-    """What a person reads of the instance's agents, by id: their names (`identity.shown_names`), those with a face to fetch, their role and its description."""
+    """What a person reads of the instance's agents, by id: their names (`identity.shown_names`), those with a face to fetch, their role and its description.
+    And those whose file reads (`filed`)."""
 
     names: dict[str, str] = field(default_factory=dict)
     faced: frozenset[str] = frozenset()
@@ -2441,6 +2443,7 @@ class _Personas:
     cast: dict[str, str] = field(default_factory=dict)
     miscast: Miscast = field(default_factory=Miscast)
     departments: dict[str, str] = field(default_factory=dict)
+    filed: tuple[str, ...] = ()
 
 
 def _stat(path: str) -> tuple[int, int] | None:

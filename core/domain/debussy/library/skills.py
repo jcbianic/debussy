@@ -8,6 +8,7 @@ names no agent.
 
     Upstream.skills                 the catalogue (`Skills`), over the upstream and the port `holders`
     .sources(called)                the libraries plugged in, each with its funnel (offered, pulled, installed) and the version its copy is at (`SkillSource`)
+    .refs()                         their names alone, as `library.toml` says them: nothing of their copies is read
     .add(ref, caller)               a library plugged in, a whole repository or one of its folders: the Director's; refused when it
                                     holds no skill, is plugged already, or names a folder off its default branch or not in it
     .remove(ref, caller)            a library unplugged, its lines with it; refused while an agent installs one of its skills pulled
@@ -141,6 +142,10 @@ class Skills:
         held = self._holders()
         called = self._called() if used else None
         return [self._shown(r, lines, held, called) for r in self._up.refs()]
+
+    def refs(self) -> builtins.list[str]:
+        """The libraries plugged in, as `library.toml` names them: nothing is read of their copies, which `sources` asks git of."""
+        return self._up.refs()
 
     def add(self, ref: str, caller: Caller) -> SkillSource:
         """The library `ref` plugged in (written in `library.toml`), a whole repository or one of its folders. Refused to a session, without

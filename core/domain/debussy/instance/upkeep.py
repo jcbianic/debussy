@@ -374,9 +374,9 @@ class Upkeep:
     def setup_facts(self) -> dict[str, Any]:
         """What the setup (setup.py) reads of the agents, the cast, the steward's assignments and the boards, as `setup.steps` takes it."""
         i = self._need()
-        word = self._post(i).agent
-        agent = next((t.agent for t in self._agents.templates() if t.id == word and t.agent), word)
-        own = self._agents.answers([word]).agents[0].state == "here"
+        held = self._agents.answers([self._post(i).agent]).agents[0]
+        own, agent = held.state == "here", held.agent or held.word
+        played = self._upstream.personas.of([agent])[agent] if own and self._upstream is not None else None
         steward = self._steward_assignment()
         owned = self._agents.list(owner=steward.key, archived=None, named=False).assignments if steward is not None else []
         asked = next((a for a in owned if a.thread == SETUP_THREAD), None)
@@ -384,7 +384,7 @@ class Upkeep:
         mine = self._own()
         return {
             "steward_own": own,
-            "persona": self._agents.agent(agent).agent.persona if own else "",
+            "persona": played.word if played is not None else "",
             "plays": "" if steward is None else "own" if steward.role == agent else "core",
             "proposal": (asked.current.id if asked.current is not None else asked.key) if asked is not None else "",
             "boards": sum(b.id != mine for b in boards),

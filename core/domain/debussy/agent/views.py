@@ -1266,13 +1266,14 @@ class AgentPreview(View):
 
 
 class AgentAnswer(View):
-    """What the instance answers for an agent a word names (ADR 0093, D5 c): `here` (an agent of its own serves the word), `generic` (the
+    """What the instance answers for an agent a word names (ADR 0093, D5 c): `here` (an agent of its own, `agent`, serves the word), `generic` (the
     word of a template of the package, no agent from it), `to_pull` (a source offers it: `source`, `version`, and `grants`, what it grants,
-    read there), `two` (two agents come from the word, `why` says which) or `unknown` (`why` says no source offers it, or its file does
-    not read)."""
+    read there), `two` (two agents come from the word, `agent` the first of them, `why` says which) or `unknown` (`why` says no source offers
+    it, or its file does not read)."""
 
     word: str
     state: str  # here | generic | to_pull | two | unknown
+    agent: str = ""
     source: str = ""
     version: str = ""
     grants: AgentPreview | None = None

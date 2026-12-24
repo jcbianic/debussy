@@ -573,7 +573,6 @@ VERBS_FOR_TESTS: dict[str, set[str]] = {
         "head",
         "offers",
         "plug",
-        "refs",
         "unplug",
     },  # the upstream's own, read by the catalogue of skills (`library/skills.py`) beside it, which Agent's library used from outside; a test plugs a source by them
     "board": {
@@ -829,7 +828,7 @@ INTERFACE = {
     "timing": (6, 0),
     "library": (
         21,  # UX 64: + `flat`, the one rule of where an avatar is kept, come down from Agent: the persona's view and Agent both need it
-        67,
+        68,  # ADR 0126: + `Skills.refs`, the names of the libraries plugged in: the setup, which the Home waits for, asks no more, where `sources` walks the copy of each and runs git in it
     ),
     "documents": (
         6,
