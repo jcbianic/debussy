@@ -149,7 +149,8 @@
 .draft-pill[data-state="conflict"] .draft-pill__n { background: color-mix(in oklab, var(--sk-bad) 16%, transparent); color: inherit; }
 @container topbar (width < 1100px) { .draft-pill[data-force="watch"] .draft-pill__word { display: none; } }
 @keyframes draft-pill-in { from { opacity: 0; transform: translateY(-4px) scale(.96); filter: blur(3px); } }
-.draft-pop { display: grid; gap: 10px; width: min(340px, calc(100vw - 24px)); padding: 14px; }
+.draft-pop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(340px, calc(100vw - 24px)); padding: 14px; }
+.draft-pop .notice { overflow-wrap: anywhere; }   /* a reason may carry a long path: it breaks, the window keeps its width */
 .draft-pop__head { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
 .draft-pop__head b { font-weight: 600; }
 .draft-pop__head[data-tone="bad"] { color: var(--sk-bad); }

@@ -1,7 +1,7 @@
-"""A `gh` that plays GitHub for a bare remote (card 331, T3): `fake-gh.py <state> <remote> <args…>`. It knows the three questions a draft's
-publication asks (`pr list`, `pr create`, `pr merge --squash`) and keeps its pull requests in `<state>/prs.json`. A merge is a squash of the
-branch onto the base, made in the remote as GitHub makes it (no push, so no `pre-receive` hook); a branch that does not apply is refused
-as GitHub refuses it: `is not mergeable`."""
+"""A `gh` that plays GitHub for a bare remote (card 331, T3): `fake-gh.py <state> <remote> <args…>`. It knows the four questions a draft's
+publication asks (`pr list`, `pr create`, `pr merge --squash`, `pr view --json mergeable`) and keeps its pull requests in `<state>/prs.json`.
+A merge is a squash of the branch onto the base, made in the remote as GitHub makes it (no push, so no `pre-receive` hook); a branch that does
+not apply is refused in the words `gh` was seen to say (card 662): the API's line at first, then `gh`'s own, on four lines."""
 
 import json
 import os
@@ -22,6 +22,19 @@ def option(*names):
 
 def git(*a, check=True):
     return subprocess.run(["git", "-C", remote, *a], capture_output=True, text=True, check=check)
+
+
+def merge_tree(pr):
+    """The tree of `pr`'s squash on its base, None when its branch does not apply."""
+    merged = git("merge-tree", "--write-tree", pr["base"], pr["head"], check=False)  # since git 2.38
+    if merged.returncode == 1:
+        return None
+    merged.check_returncode()  # any other code is no conflict: a git that does not know it
+    return merged.stdout.split()[0]
+
+
+def asked_pull():
+    return next(p for p in prs if args[2] in (str(p["number"]), p["url"]))
 
 
 def save():
@@ -47,15 +60,28 @@ elif args[:2] == ["pr", "create"]:
     )
     save()
     print(prs[-1]["url"])
+elif args[:2] == ["pr", "view"]:
+    print(json.dumps({"mergeable": "CONFLICTING" if merge_tree(asked_pull()) is None else "MERGEABLE"}))
 elif args[:2] == ["pr", "merge"]:
-    pr = next(p for p in prs if args[2] in (str(p["number"]), p["url"]))
-    merged = git("merge-tree", "--write-tree", pr["base"], pr["head"], check=False)  # since git 2.38
-    if merged.returncode == 1:
-        print(f"Pull request #{pr['number']} is not mergeable: the merge commit cannot be cleanly created.", file=sys.stderr)
+    pr = asked_pull()
+    tree = merge_tree(pr)
+    if tree is None:
+        if not pr.get("refused"):
+            print("GraphQL: Pull Request has merge conflicts (mergePullRequest)", file=sys.stderr)
+        else:
+            n = pr["number"]
+            print(
+                f"X Pull request acme/produit#{n} is not mergeable: the merge commit cannot be cleanly created.\n"
+                "To have the pull request merged after all the requirements have been met, add the `--auto` flag.\n"
+                "Run the following to resolve the merge conflicts locally:\n"
+                f"  gh pr checkout {n} && git fetch origin {pr['base']} && git merge origin/{pr['base']}",
+                file=sys.stderr,
+            )
+        pr["refused"] = True
+        save()
         sys.exit(1)
-    merged.check_returncode()  # any other code is no conflict: a git that does not know it
-    squashed = git("commit-tree", merged.stdout.split()[0], "-p", pr["base"], "-m", pr["title"]).stdout.strip()
-    git("update-ref", f"refs/heads/{pr['base']}", squashed)
+    commit = git("commit-tree", tree, "-p", pr["base"], "-m", pr["title"]).stdout.strip()
+    git("update-ref", f"refs/heads/{pr['base']}", commit)
     pr["state"] = "merged"
     save()
 else:

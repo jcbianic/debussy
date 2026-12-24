@@ -72,6 +72,15 @@ test("567:C4 a conflict: the step is marked, the reason said, and the act opens 
   assert.ok(find("[data-test=transition-close]"));
 });
 
+test("662:C5 a conflict: the steward is at it, or why it could not be called", async () => {
+  const update = updating({ step: "publishing", reason: "conflict" });
+  const { find, set } = await mount(Transition, { transition: { kind: "update", phase: "back" }, phase: null, update, clock: () => NOW });
+  const said = () => find("[data-test=transition-outcome]")!.textContent!;
+  assert.match(said(), /l'épingle reste dans le brouillon\. L'Instance Steward résout le conflit et vous dit quand republier\.$/);
+  await set({ update: { ...update, why: "L'Instance Steward n'a pas pu être appelé : Debussy est en pause." } });
+  assert.match(said(), /l'épingle reste dans le brouillon\. L'Instance Steward n'a pas pu être appelé : Debussy est en pause\. Republier l'appelle à nouveau\.$/);
+});
+
 test("a publication that failed: its why, and the act asks it again", async () => {
   const update = updating({ step: "publishing", reason: "failed", why: "gh: rate limited" });
   const { find, emitted } = await mount(Transition, { transition: { kind: "update", phase: "back" }, phase: null, update, clock: () => NOW });

@@ -77,7 +77,7 @@ def fail(runtime: Path, why: str) -> None:
         (runtime / UPDATING).write_text(asked.model_copy(update={"failed": why}).model_dump_json())
 
 
-def _pr(url: str) -> str:
+def pr(url: str) -> str:
     return url.rstrip("/").rpartition("/")[2] if url else ""
 
 
@@ -150,7 +150,7 @@ def progress(asked: Request | None, outcome: Outcome | None, phase: Phase, runni
         target=asked.target,
         running=running,
         asked_at=asked.asked_at,
-        pr=_pr(url),
+        pr=pr(url),
         url=url,
         others=asked.others,
         reason=reason,

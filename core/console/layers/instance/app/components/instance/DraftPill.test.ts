@@ -57,13 +57,26 @@ test("331:C11 published: the pull request, and what the alignment says (invalid 
   assert.deepEqual(findAll("[data-test=draft-restart]").map(text), ["gateway.port : 8710 → 8720"]);
 });
 
-test("331:C11 conflict: the draft is kept, the reason is told, and one can publish again", async () => {
-  const { find, emitted } = await mount(DraftPill, props(waiting({ subjects: ["board edit rr0xwy"], count: 1, outcome: out({ state: "conflict", why: "la branche a changé boards/rr0xwy.toml", url: "", title: "" }) })));
+const UNREACHABLE = "L'Instance Steward n'a pas pu être appelé : Debussy est en pause.";
+
+test("331:C11 conflict: the draft is kept, the steward is at it, its pull request is linked, and one can publish again", async () => {
+  const { find, emitted } = await mount(DraftPill, props(waiting({ subjects: ["board edit rr0xwy"], count: 1, outcome: out({ state: "conflict", title: "" }) })));
   assert.equal(find("[data-test=draft-pill]")!.getAttribute("data-state"), "conflict");
-  assert.equal(find("[data-test=draft-why]"), null, "the engine's reason repeats the hint, in Git words: not shown");
+  assert.equal(find("[data-test=draft-pr]")!.getAttribute("href"), URL);
+  assert.equal(text(find("[data-test=draft-pr]")), "#215");
+  assert.equal(find(".draft-pop__title"), null, "no title to say, none drawn");
+  assert.equal(find("[data-test=draft-why]"), null);
+  assert.equal(text(find(".draft-pop__hint")), "Rien n'est perdu. L'Instance Steward résout le conflit et vous dit quand republier.");
   assert.match(text(find("[data-test=draft-publish]")), /Republier \(1\)/);
   (find("[data-test=draft-publish]") as HTMLButtonElement).click();
   assert.equal(emitted.publish?.length, 1);
+});
+
+test("662:C5 the steward could not be called: the reason is told, and publishing again calls it again", async () => {
+  const { find } = await mount(DraftPill, props(waiting({ subjects: ["x"], count: 1, outcome: out({ state: "conflict", why: UNREACHABLE }) })));
+  assert.equal(text(find("[data-test=draft-pill] .draft-pill__word")), "Conflit");
+  assert.equal(text(find("[data-test=draft-why]")), UNREACHABLE);
+  assert.equal(text(find(".draft-pop__hint")), "Rien n'est perdu. Republier appelle à nouveau l'Instance Steward.");
 });
 
 test("331:C11 failed and merged-but-not-aligned each say their own thing", async () => {
@@ -145,7 +158,7 @@ const everyState = () => [
   waiting({ subjects: three, count: 3, outcome: out({ state: "publishing" }) }),
   waiting({ outcome: out({ state: "published" }) }),
   waiting({ outcome: out({ state: "published", at: new Date(NOW - 60000).toISOString(), invalid: ["x"] }) }),
-  waiting({ subjects: ["x"], count: 1, outcome: out({ state: "conflict", why: "le brouillon est en conflit avec la branche par défaut : il reste en place, sa résolution est un travail d'agent", url: "" }) }),
+  waiting({ subjects: ["x"], count: 1, outcome: out({ state: "conflict", why: "L'Instance Steward n'a pas pu être appelé : Debussy est en pause." }) }),
   waiting({ subjects: ["x"], count: 1, outcome: out({ state: "failed", why: "GitHub ne répond pas", url: "" }) }),
   waiting({ outcome: out({ state: "align_refused", why: "la racine ne peut pas être alignée : …", blockers: ["la racine est sur la branche x, pas sur main", "la racine a 2 commit(s) que le distant n'a pas", "fichier suivi modifié : a"] }) }),
 ];

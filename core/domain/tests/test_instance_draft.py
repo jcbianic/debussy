@@ -2,11 +2,13 @@
 own, one commit a gesture, and is published as a pull request; the root has one writer. Checked on a real repository: a bare remote that
 refuses a direct push to `main`, a clone that is the instance's folder, and a `gh` that plays GitHub (fixtures/fake-gh.py)."""
 
+import subprocess
+
 import pytest
 
 from conftest import BOARD, git
 from debussy.board import Describe, NewRecruit
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 
 
 def edit(repo, name):
@@ -127,6 +129,62 @@ def test_a_draft_that_conflicts_with_main_is_refused_and_stays_and_a_second_publ
     assert len(json.loads((r.remote.parent / "gh-state" / "prs.json").read_text())) == 1
 
 
+def gh_refuses_the_merge(repo, view):
+    """The fake `gh`, but `pr merge` is refused as a branch rule refuses it and `pr view` answers as the shell line `view` does."""
+    real = repo.gh.with_name("gh-real")
+    repo.gh.rename(real)
+    repo.gh.write_text(
+        '#!/bin/sh\ncase "$1 $2" in\n'
+        '"pr merge") echo "X Pull request #1 is not mergeable: the base branch policy prohibits the merge." >&2; exit 1;;\n'
+        f'"pr view") {view};;\n'
+        f'esac\nexec {real} "$@"\n'
+    )
+    repo.gh.chmod(0o755)
+
+
+@pytest.mark.parametrize(
+    "view",
+    [
+        """echo '{"mergeable": "MERGEABLE"}'""",
+        """echo '{"mergeable": "UNKNOWN"}'""",
+        "echo no such pull request >&2; exit 1",
+        "echo not json",
+    ],
+    ids=["mergeable", "unknown", "view-refused", "view-unreadable"],
+)
+def test_a_merge_refused_without_github_saying_a_conflict_is_githubs_refusal_with_what_gh_said(drafted_repo, view):
+    from debussy.kernel.errors import DomainError
+
+    r = drafted_repo
+    edit(r, "Deux")
+    gh_refuses_the_merge(r, view)
+    with pytest.raises(DomainError) as e:
+        publish(r)
+    assert e.value.code == "GITHUB" and "base branch policy" in e.value.why
+
+
+def test_a_gh_that_does_not_answer_the_merge_is_not_asked_a_second_time(drafted_repo, monkeypatch):
+    import subprocess
+
+    from debussy.kernel.errors import DomainError
+
+    r = drafted_repo
+    edit(r, "Deux")
+    run, asked = subprocess.run, []
+
+    def silent_on_merge(args, **kwargs):
+        if args[0] == str(r.gh):
+            asked.append(args[1:3])
+            if args[1:3] == ["pr", "merge"]:
+                raise subprocess.TimeoutExpired(args, 30)
+        return run(args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", silent_on_merge)
+    with pytest.raises(DomainError) as e:
+        publish(r)
+    assert e.value.code == "GITHUB" and asked[-1] == ["pr", "merge"]
+
+
 def test_a_post_board_the_pass_writes_waits_in_the_draft_and_is_not_written_again_at_each_pass(drafted_repo, monkeypatch):
     from debussy.board import poste
 
@@ -210,3 +268,37 @@ def test_the_draft_says_a_file_waits_until_it_is_published_then_its_short_id(dra
     (r.draft / "boards" / "x.toml").write_text("changed")
     assert drafting.published("boards/x.toml") == ""
     assert drafting.published("boards/nowhere.toml") is None
+
+
+def test_a_conflict_resolved_aside_and_replayed_on_the_draft_keeps_every_gesture_and_publishes(drafted_repo, tmp_path):
+    """Steps 2 and 3 of the skill `fix-instance` (card 662), in the words of git: resolve in a worktree of its own, then `rebase --onto`,
+    which replays what the draft gained meanwhile."""
+    from debussy.kernel.errors import DomainError
+
+    r = drafted_repo
+    r.land({"boards/x.toml": BOARD.format(name="Distant")}, "someone else")
+    edit(r, "Deux")
+    with pytest.raises(DomainError) as e:
+        publish(r)
+    assert e.value.code == "CONFLICT"
+    git(r.draft, "fetch", "-q")
+    old = git(r.draft, "rev-parse", "HEAD").strip()
+    aside = tmp_path / "aside"
+    git(r.draft, "worktree", "add", "-q", "--detach", str(aside), old)
+    with pytest.raises(subprocess.CalledProcessError):
+        git(aside, "rebase", "origin/main")
+    (aside / "boards" / "x.toml").write_text(BOARD.format(name="Deux"))
+    git(aside, "add", "boards/x.toml")
+    git(aside, "-c", "core.editor=true", "rebase", "--continue")
+    new = git(aside, "rev-parse", "HEAD").strip()
+
+    (r.drafting.root / "note.toml").write_text("meanwhile = true\n")  # a gesture made during the resolution
+    r.drafting.record(["note.toml"], "a note", Caller(kind="session", ref="s"))
+
+    git(r.draft, "merge-base", "--is-ancestor", old, "HEAD")
+    git(r.draft, "rebase", "-q", "--onto", new, old)
+    git(r.draft, "push", "-q", "--force-with-lease", "origin", "HEAD:debussy/draft")
+    git(r.draft, "worktree", "remove", "--force", str(aside))
+    publish(r)
+    assert (r.root / "note.toml").read_text() == "meanwhile = true\n"
+    assert (r.root / "boards" / "x.toml").read_text() == BOARD.format(name="Deux") and r.head() == r.origin()

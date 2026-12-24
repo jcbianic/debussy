@@ -21,6 +21,9 @@ Three acts, one read:
                                 found and named by Agent (`agent-<id>`), born told the agent's fiche
     upkeep.verify()             after an update that went through: a subject of the steward, topic `VERIFY_TOPIC`, told the version and the skill that checks the
                                 boards and their cards came up whole (`VERIFY`: the version that runs and the skill), for the Director to read what it found
+    upkeep.resolve(url, draft)  a publication that conflicts (card 662): a message signed `engine:instance` to the steward, on a subject of
+                                its own for the pull request at `url` (`conflict-<number>`), with the draft's folder and the skill that says
+                                how (`CONFLICT`); nothing while it is at it
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
                                 definition again: asked of the runtime (ADR 0064), whose cycle `debussy start` watches. Refused to a
                                 session other than the instance's; invalid while the definition does not read (the restart would
@@ -58,6 +61,7 @@ from debussy.agent import (
     AgentPersona,
     AgentPost,
     Assignments,
+    AssignmentTell,
     AssignmentView,
     Attachment,
     Birth,
@@ -70,8 +74,8 @@ from debussy.board import BoardConversation, Boards, Orphan, Synced, read_post
 from debussy.cycle import Post
 from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.instance.setup import SETUP_THREAD
-from debussy.instance.updating import Updating
-from debussy.kernel.caller import DIRECTOR, Caller, is_director, key
+from debussy.instance.updating import Updating, pr
+from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, key
 from debussy.kernel.clock import now, seconds
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, ID, INSTANCE_KEYS, VERSION, Channel, Instance, Language, read
@@ -182,6 +186,14 @@ DISCUSSION = "Le Directeur discute avec toi de l'agent « {id} » : ce qu'il fai
 
 OWN_BOARD = "Le board de l'instance : {board}. Une demande d'évolution faite d'ici porte l'origine `{origin}`."
 NO_OWN_BOARD = "L'instance n'a pas de board self (aucun `boards/<id>.toml` ne dit `self = true`)."
+
+
+CONFLICT = """Conflit du brouillon : PR #{pr}
+
+- Pull request : {url}
+- Brouillon : {draft}
+
+Résous le conflit en gardant les réglages du Directeur, puis dis ici que le brouillon peut être publié. Ne publie pas, ne fusionne pas. Le skill `fix-instance` dit comment."""
 
 
 def discussion(agent: str, board: tuple[str, str] | None) -> str:
@@ -455,6 +467,18 @@ class Upkeep:
     def verify(self) -> Told:
         """The check after an update: a subject of the steward, started by the Director's own act (the update they asked)."""
         return self.start("", DIRECTOR, subject=verify_subject(self._runtime.about().debussy), topic=VERIFY_TOPIC)
+
+    def resolve(self, url: str, draft: Path) -> Told | None:
+        """A conflict of the draft told to the steward, on the subject of its pull request (`conflict-<number>`); None when it is already at
+        it (its turn is the agent's, or a run of it waits in line)."""
+        i, caller = self._need(), engine("instance")
+        steward = self._steward(i, caller)
+        text = CONFLICT.format(pr=pr(url), url=url, draft=draft)
+        born = Birth(role=steward.role, owner=steward.key, title=title(i, text), cwd=str(i.folder), thread="conflict")
+        subject = self._agents.birth(f"conflict-{pr(url)}", born, caller)
+        if subject.hand.who in ("agent", "queued"):
+            return None
+        return self._agents.tell(AssignmentTell(name=subject.key, text=text), caller)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         i = self._need()

@@ -813,7 +813,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_instance_align_cli.py": 151,
     "cli/tests/test_instance_avatars_cli.py": 85,
     "cli/tests/test_instance_personas_cli.py": 72,
-    "cli/tests/test_instance_publish_cli.py": 57,
+    "cli/tests/test_instance_publish_cli.py": 79,  # card 662: a conflict calls the Instance Steward, from `instance publish` and from `update apply`
     "cli/tests/test_journal_cli.py": 97,
     "cli/tests/test_ledger_floor_cli.py": 32,
     "cli/tests/test_library_cli.py": 31,

@@ -39,7 +39,10 @@ const line = computed(() => {
 function reasonSaid(u: Updating): string {
   const why = u.why ? t("instance.transition.whySuffix", { why: u.why }) : "";
   switch (u.reason) {
-    case "conflict": return t("instance.transition.conflict", { kept: u.others ? t("instance.transition.pinKeptOthers", { n: u.others }) : t("instance.transition.pinKept") });
+    case "conflict": {   // a `why` says the Instance Steward could not be called
+      const kept = u.others ? t("instance.transition.pinKeptOthers", { n: u.others }) : t("instance.transition.pinKept");
+      return u.why ? t("instance.transition.conflictAlone", { kept, why: u.why }) : t("instance.transition.conflict", { kept });
+    }
     case "failed": return t("instance.transition.failed", { why });
     case "align_refused": return t("instance.transition.alignRefused", { pr: u.pr, why });
     default: return t("instance.transition.cycle", { why });

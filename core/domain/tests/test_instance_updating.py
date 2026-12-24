@@ -202,3 +202,14 @@ def test_an_alignment_after_the_merge_whose_follow_up_raises_is_a_cycle_failure_
     up = keeper.state().update
     assert (up.step, up.reason, up.held) == ("preparing", "cycle", False)
     assert "uv sync --locked" in up.why
+
+
+def test_the_reason_the_steward_was_not_called_reaches_the_update_s_screen(drafted_repo):
+    r = drafted_repo
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
+    keeper = click(r)
+    r.land({"boards/x.toml": BOARD.format(name="Distant")}, "someone else")
+    r.world.paused = True
+    keeper.publish_asked(following(r))
+    up = keeper.state().update
+    assert up.reason == "conflict" and up.why.startswith("L'Instance Steward n'a pas pu être appelé : ")

@@ -4,10 +4,10 @@
 import pytest
 from typer.testing import CliRunner
 
-from conftest import BOARD
+from conftest import BOARD, git
 from debussy.kernel import settings as kernel_settings
 from debussy_cli import app as debussy
-from debussy_cli import stack, wiring
+from debussy_cli import checkout, stack, wiring
 
 
 @pytest.fixture
@@ -40,16 +40,38 @@ def test_a_board_edited_by_the_cli_is_published_by_instance_publish(cli, drafted
     assert "draft 0 waiting" in cli("instance", "show").output
 
 
-@pytest.mark.proves("331:C12")
-def test_instance_publish_exits_3_on_a_conflict_and_names_no_git_command(cli, drafted_repo, tmp_path):
-    r = drafted_repo
+def conflicting(cli, r, tmp_path):
+    """A draft that changes the line `main` changed meanwhile."""
     r.land({"boards/x.toml": BOARD.format(name="Distant")}, "someone else")
     file = tmp_path / "x.toml"
     file.write_text(BOARD.format(name="Deux"))
     cli("board", "edit", "--id", "x", "--file", str(file))
+
+
+def subjects(r):
+    owned = r.world.assignments.list(role="instance-steward", archived=None).assignments
+    return [a.title for a in owned if a.thread == "conflict"]
+
+
+@pytest.mark.proves("331:C12")
+def test_instance_publish_exits_3_on_a_conflict_and_names_no_git_command(cli, drafted_repo, tmp_path):
+    r = drafted_repo
+    conflicting(cli, r, tmp_path)
     out = cli("instance", "publish")
     assert out.exit_code == 3 and "CONFLICT" in out.output and "git " not in out.output.lower()
     assert r.drafted() == ["board edit x"]
+    assert subjects(r) == ["Conflit du brouillon : PR #1"]
+
+
+def test_update_apply_with_no_debussy_start_exits_3_on_a_conflict_and_calls_the_steward(cli, drafted_repo, tmp_path, monkeypatch):
+    r = drafted_repo
+    conflicting(cli, r, tmp_path)
+    git(r.root, "pull", "-q", "--ff-only", "origin", "main")  # an update asks a root that is not behind
+    r.world.published = ["0.0.2"]
+    monkeypatch.setattr(checkout, "locked", lambda folder: (folder / "uv.lock").write_text("locked"))  # `uv lock` is the network's
+    out = cli("update", "apply", "--version", "0.0.2")
+    assert out.exit_code == 3 and "CONFLICT" in out.output, out.output
+    assert subjects(r) == ["Conflit du brouillon : PR #1"]
 
 
 def test_instance_publish_with_nothing_waiting_exits_3(cli):

@@ -33,7 +33,8 @@ GET  /instance/upkeep   {sessions: the instance's sessions, newest first, define
                         attention: what waits for the Director, the most pressing first, each with its act}
 GET  /instance/draft    {armed, subjects, count, asked, outcome}: what waits in the draft (one subject a gesture, oldest first), whether a
                         publication is asked and not taken yet, and how the last one went (`outcome`: state publishing | published |
-                        conflict | align_refused | failed, with title, url, why, at, invalid, blockers, restart, following; an `align` with no publication to end leaves it); a read of files, outside the ledger
+                        conflict | align_refused | failed, with title, url, why, at, invalid, blockers, restart, following; on `conflict` the Instance
+                        Steward is called and `why` is empty, else it says why it could not be (card 662); an `align` with no publication to end leaves it); a read of files, outside the ledger
 POST /instance/align    the root brought up to its remote and the new definition taken up (`Aligned`: start, end, changed, pin_before,
                         pin_after, following, reloaded, invalid, left), for the Director or a session; a pin or lock that moved asks the
                         update of the `debussy start` that runs; 409 `ALIGN_BLOCKED` (a cause a line) | `ALIGN_BUSY` | `ALIGN_FETCH` |
@@ -111,7 +112,8 @@ GET  /instance/upkeep   {sessions: the instance's sessions, newest first, define
                         attention: what waits for the Director, the most pressing first, each with its act}
 GET  /instance/draft    {armed, subjects, count, asked, outcome}: what waits in the draft (one subject a gesture, oldest first), whether a
                         publication is asked and not taken yet, and how the last one went (`outcome`: state publishing | published |
-                        conflict | align_refused | failed, with title, url, why, files); a read of files, outside the ledger
+                        conflict | align_refused | failed, with title, url, why, files; `why` of a `conflict` is empty when the Instance Steward is
+                        called, card 662); a read of files, outside the ledger
 POST /instance/draft/publish
                         ask the `debussy start` that runs to publish the draft (202): the Director's alone (a gesture of his publishes
                         by itself); 403 for a session, 409 `NOTHING_TO_PUBLISH` or `NO_TAKER` (the `start` that launched the gateway is gone), 404 `NO_DRAFT`
