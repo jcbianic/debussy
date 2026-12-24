@@ -115,7 +115,7 @@ issue du groupe d'`arms`, sur son board, en carte du type d'`arms` (l'un et l'au
 board, routine retirée du fichier, armement depuis une PR), `NOT_IN_GROUP`, `WHY`, puis, dans la transaction qui écrit la carte,
 `ARMED_ONCE` (la carte qui choisit en a armé une, archivée ou non) et `ALREADY_CARDED` (l'issue a eu une carte, même archivée). Un
 armement refusé ne consomme pas le droit. Le Directeur et les autres sessions arment comme avant, les sessions d'une carte armée par
-une routine comprises.
+une routine comprises. Une sous-carte de la carte qui choisit est tenue par la même règle, et partage son unique armement.
 
 **La carte armée** garde la carte qui l'a choisie (`cards.picked_by`, card.SCHEMA_V34) et sa routine ; la raison est dans les données
 de sa ligne `created`. Elle n'est pas « la dernière carte » de la routine, qui rouvre pendant qu'elle travaille, et elle compte parmi
