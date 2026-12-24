@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from conftest import git
-from debussy.board import SetCapacity
+from debussy.board import BoardFiles, Boards, SetCapacity
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller, director, engine
 from debussy.kernel.errors import DomainError, Kind
@@ -119,6 +119,30 @@ def test_a_run_that_cannot_be_stopped_refuses_before_its_cards_go_and_asking_aga
     assert refusal(lambda: world.boards.get("flux")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
+class _Raced(BoardFiles):
+    """The boards' folder, where a board is deleted as soon as its file was read."""
+
+    def __init__(self, world, doomed):
+        super().__init__(world.folder)
+        self.world, self.doomed = world, doomed
+
+    def read(self, id):
+        text = super().read(id)
+        if id == self.doomed:
+            self.doomed = ""
+            self.world.boards.delete(id, DIRECTOR)
+        return text
+
+
+@pytest.mark.parametrize("edited", ["", "# édité\n"], ids=["as it was registered", "edited since"])
+def test_a_pass_that_read_the_file_just_before_the_deletion_does_not_register_the_board_again(flux, edited):
+    path = flux.folder / "flux.toml"
+    path.write_text(path.read_text(encoding="utf-8") + edited, encoding="utf-8")
+    passing = Boards(flux.ledger, flux.assignments, _Raced(flux, "flux"), cwd=str(flux.folder.parent), instance="Test", clock=flux.clock)
+    assert passing.sync().registered == []
+    assert refusal(lambda: flux.boards.get("flux")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
 def test_only_the_director_deletes_a_board_a_session_is_refused(flux, world):
     assert refusal(lambda: world.boards.delete("flux", Caller("session", "ab12"))) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert world.boards.get("flux").board.id == "flux" and world.cards.held("flux") == 2
@@ -143,6 +167,37 @@ def test_a_posts_board_is_refused_and_a_board_stewards_goes_with_its_board(world
     assert instance in ids
     world.boards.sync()
     assert requests not in [b.id for b in world.boards.list().boards]
+
+
+class _Emptied(BoardFiles):
+    """The boards' folder, where a board is deleted once a pass has read the boards and looks for the files of the posts."""
+
+    def __init__(self, world, doomed):
+        super().__init__(world.folder)
+        self.world, self.doomed, self.listed = world, doomed, 0
+
+    def ids(self):
+        self.listed += 1
+        if self.listed == 2:
+            self.world.boards.delete(self.doomed, DIRECTOR)
+        return super().ids()
+
+
+def test_a_pass_that_read_the_boards_just_before_the_deletion_does_not_make_the_board_of_its_requests_again(world):
+    world.define("brd", '[board]\nname = "Brd"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n')
+    world.boards.sync()
+    requests, folder = world.post_of("brd"), world.folder
+    passing = Boards(
+        world.ledger,
+        world.assignments,
+        _Emptied(world, "brd"),
+        cwd=str(folder.parent),
+        instance="Test",
+        clock=world.clock,
+        ids=world.registry,
+    )
+    assert passing.sync().registered == []
+    assert not (folder / f"{requests}.toml").exists() and [b.id for b in world.boards.list().boards] == [world.post_of()]
 
 
 def test_deleting_a_board_says_the_work_folders_it_kept_for_work_not_pushed(flux, tmp_path):
