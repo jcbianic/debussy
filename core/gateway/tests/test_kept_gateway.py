@@ -1,5 +1,6 @@
 """The answers given again while the ledger's mark stands (kept.py, ADR 0126): read once a mark, apart for each caller of a route that
-takes it, let go when the ledger moves or they are old, never kept of a refusal nor before the mark is known."""
+takes it, let go when the ledger moves or they are old, never kept of a refusal nor before the mark is known; and the last one, given to
+the console's server that draws a page, whatever moved but by a Director's act."""
 
 import asyncio
 import inspect
@@ -103,6 +104,69 @@ def test_the_last_steps_of_a_run_are_read_anew_from_its_stream_which_moves_no_ma
     assert asked == [1, 0, 1], "the session alone, which the ledger says, is given again"
 
 
+def test_a_page_is_drawn_on_the_last_answer_though_the_ledger_moved_but_by_a_director_s_act(world, gateway, reads, monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr("debussy_gateway.kept.time.monotonic", lambda: now[0])
+    with gateway(watch_every=60) as client:
+        marked(client)
+
+        def drawn():  # what the console's server is answered, and whether the answer says at which mark it was read
+            r = client.get("/cards/counts", headers={"x-debussy-render": "1"})  # as the console writes it (`utils/serverRead.ts`)
+            return r.json()["boards"].get("b", {}).get("todo", 0), "x-debussy-mark" in r.headers
+
+        assert drawn() == (0, True), "never answered yet: read"
+        world.cards.create(NewCard(title="Une carte", board="b"))  # the watch, asleep, sees none
+        assert client.post("/director", json={"login": "jc", "password": "x"}).status_code == 204, "no act: another moved the ledger"
+        assert drawn() == (0, False), "of no mark: the page reads again once it lives"
+        assert client.get("/cards/counts").json()["boards"] == {"b": {"todo": 1}}, "whoever draws none reads"
+        assert drawn() == (1, True) and len(reads) == 2
+        assert client.post("/cards", json={"title": "Deux", "board": "b"}).status_code == 201
+        assert drawn() == (2, True), "who acted never sees what was before"
+        world.cards.create(NewCard(title="Trois", board="b"))
+        now[0] = kept.AGE
+        assert drawn() == (3, True), "too old: read"
+
+
+def test_a_page_is_given_no_last_answer_of_what_it_reads_fresh(world, gateway, reads):
+    with gateway(watch_every=60) as client:
+        marked(client)
+        card = world.cards.create(NewCard(title="Une carte", board="b")).id
+        for path in (f"/cards/{card}", "/assignments"):
+            for _ in range(2):
+                answer = client.get(path, headers={kept.RENDER: "1"})
+                assert answer.status_code == 200 and "x-debussy-mark" in answer.headers, path
+                world.cards.create(NewCard(title="Une autre", board="b"))
+
+
+def test_a_page_waits_for_no_reading_under_way_and_is_given_none_that_began_before_a_director_s_act():
+    async def run() -> None:
+        at, gate, said = ["1"], asyncio.Event(), iter((b"first", b"second", b"third"))
+        answers = kept.Kept(lambda: at[0])
+
+        async def read(_: Request) -> Response:
+            say = next(said)
+            await gate.wait()
+            return Response(say)
+
+        async def asked(**o: bool) -> bytes:
+            return bytes((await answers.answer(request(), "", read, **o)).body)
+
+        gate.set()
+        assert await asked() == b"first"
+        at[0] = "2"
+        gate.clear()
+        reading = asyncio.create_task(asked())
+        await asyncio.sleep(0)
+        assert await asyncio.wait_for(asked(drawn=True), 5) == b"first"
+        answers.acted()
+        gate.set()
+        assert await reading == b"second"
+        at[0] = "3"
+        assert await asked(drawn=True) == b"third"
+
+    asyncio.run(run())
+
+
 def test_a_route_that_takes_its_caller_answers_each_director_apart_and_the_others_all_at_once(world, gateway, reads, tmp_path, monkeypatch):
     monkeypatch.setattr(kernel, "SCRYPT", (2**4, 8, 1))
     (tmp_path / "director").mkdir()
@@ -117,10 +181,35 @@ def test_a_route_that_takes_its_caller_answers_each_director_apart_and_the_other
             for _ in range(2):
                 assert door.get("/cards/counts").status_code == door.get("/queue/ceilings").status_code == 200
         assert [who if who == "ceilings" else who.ref for who in reads] == ["alice", "ceilings", "bob"]
+        world.cards.create(NewCard(title="Une carte", board="b"))
+        door.cookies.clear()
+        assert door.post("/director", json={"login": "bob", "password": password}).status_code == 204
+        drawn = door.get("/cards/counts", headers={kept.RENDER: "1"})
+        assert "x-debussy-mark" not in drawn.headers, "a write of one the door does not know is no Director's act"
 
 
 def request(path: str = "/x", query: bytes = b"") -> Request:
     return Request({"type": "http", "method": "GET", "path": path, "query_string": query, "headers": []})
+
+
+def test_a_page_is_given_the_last_answer_of_its_own_reader_and_none_of_a_reading_that_failed():
+    async def run() -> None:
+        marks = itertools.count(1)
+        answers = kept.Kept(lambda: str(next(marks)))  # the ledger moves at each request
+
+        async def page(who: str, fails: bool = False) -> bytes:
+            async def read(_: Request) -> Response:
+                if fails:
+                    raise ValueError("a refusal")
+                return Response(who.encode())
+
+            return bytes((await answers.answer(request(), who, read, drawn=True)).body)
+
+        with pytest.raises(ValueError, match="a refusal"):
+            await page("alice", fails=True)
+        assert [await page(who) for who in ("alice", "bob", "alice")] == [b"alice", b"bob", b"alice"]
+
+    asyncio.run(run())
 
 
 def test_who_asks_what_is_being_read_waits_for_it_and_a_reading_that_fails_is_kept_for_no_one():
@@ -146,18 +235,21 @@ def test_who_asks_what_is_being_read_waits_for_it_and_a_reading_that_fails_is_ke
     asyncio.run(run())
 
 
-def test_the_answers_kept_are_so_many_at_most_and_the_one_read_first_goes(monkeypatch):
+@pytest.mark.parametrize("drawn", [False, True])
+def test_the_answers_kept_are_so_many_at_most_and_the_one_read_first_goes(monkeypatch, drawn):
+    """The last ones too, given to pages while the mark moves at each request."""
     monkeypatch.setattr(kept, "MOST", 2)
+    marks = itertools.count(1)
 
     async def run() -> list[str]:
-        answers, asked = kept.Kept(lambda: "1"), list[str]()
+        answers, asked = kept.Kept(lambda: str(next(marks)) if drawn else "1"), list[str]()
 
         async def read(r: Request) -> Response:
             asked.append(r.url.path)
             return Response(b"read")
 
         for path in ("/a", "/b", "/c", "/b", "/a"):
-            await answers.answer(request(path), "", read)
+            await answers.answer(request(path), "", read, drawn=drawn)
         return asked
 
     assert asyncio.run(run()) == ["/a", "/b", "/c", "/a"]

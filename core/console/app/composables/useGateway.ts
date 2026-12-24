@@ -5,15 +5,8 @@
 // wakes no read when nothing moved. A caller's own hooks are kept, after this one.
 export function useGateway(): typeof $fetch {
   if (import.meta.server) {
-    const fetch = useServerFetch();
     const mark = useState<string | null>(RENDER_MARK, () => null);
-    const said = (at: string | null) => { mark.value = renderMark(mark.value, at ?? ""); };
-    const first = (mine: unknown, theirs: unknown) => [mine, theirs].flat().filter(Boolean) as never;   // ofetch takes a hook or a list
-    return ((url: string, opts: Record<string, unknown> = {}) => fetch(url, {
-      ...opts,
-      onResponse: first(({ response }: { response: Response }) => said(response.headers.get("x-debussy-mark")), opts.onResponse),
-      onRequestError: first(() => said(null), opts.onRequestError),
-    })) as typeof $fetch;
+    return sayingMark(useServerFetch(), (at) => { mark.value = renderMark(mark.value, at); });
   }
   const { currentRoute } = useRouter();   // the page asked for, not the one still shown while it reads (useRoute)
   const asked = useAskedPage();

@@ -36,7 +36,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_gateway.app import create_app
-from debussy_gateway.kept import AGE, KEPT, LIVE
+from debussy_gateway.kept import AGE, FRESH, KEPT, LIVE
 
 CONSOLE = Path(__file__).resolve().parents[1] / "console"
 
@@ -150,12 +150,12 @@ def _calls(text: str, composables: str) -> list[str]:
     return [_call(text, m.end() - 1) for m in re.finditer(rf"\b(?:{composables})(?:<[^()]*?>)?\(", text)]
 
 
-def polled_reads(text: str, written: Written) -> list[tuple[str, set[Read]]]:
+def polled_reads(text: str, written: Written, composables: str = "usePolledRead|usePolling") -> list[tuple[str, set[Read]]]:
     """Each polled read of a file (`usePolledRead`, `usePolling`): its call, and what it asks again and again, through the functions of the
     file it names, the `useRead` a `refresh` reads again, and the reads written once."""
     made = dict(re.findall(r"const (\w+) = (use\w+Api|\w+Reads)\(", text))
     reads = []
-    for call in _calls(text, "usePolledRead|usePolling"):
+    for call in _calls(text, composables):
         reach, expanded = [call], set[str]()
         while names := _names(" ".join(reach)) - expanded:
             expanded |= names
@@ -282,6 +282,14 @@ def test_the_answers_given_again_are_the_polled_reads_whose_all_the_mark_says():
     """A polled read is kept (`kept.KEPT`), or says why it is read anew: one written tomorrow is in one list or the other."""
     polled, kept = polled_routes(), {re.sub(r"\{\w+\}", "{}", path) for path in KEPT}
     assert kept == polled - {*TOUCHING, *ANEW} and {*ANEW} <= polled and {*LIVE} <= KEPT
+
+
+def test_a_page_is_drawn_on_no_former_answer_of_what_it_reads_fresh():
+    """What a page reads `fresh` (`useRead`) fixes something on its first answer, which a former one, given to its render, would fix on the past."""
+    written = console_written()
+    reads = [r for text in console_files().values() for r in polled_reads(text, written, "useRead|usePolledRead")]
+    fresh = set[str]().union(*(routes_of(asked) for call, asked in reads if re.search(r"\bfresh: true\b", call)))
+    assert {re.sub(r"\{\w+\}", "{}", path) for path in FRESH} == fresh & {re.sub(r"\{\w+\}", "{}", path) for path in KEPT}
 
 
 def test_an_answer_is_kept_for_less_time_than_a_page_at_rest_waits_to_read_again():

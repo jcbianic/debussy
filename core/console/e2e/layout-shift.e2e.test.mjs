@@ -206,6 +206,7 @@ test("532:C5 a card that becomes due while the board is open moves no tile; a re
     await page.reload();
     await hydrated(page);
     await page.locator("[data-test=board-pinned]").waitFor();
+    await page.locator("[data-test=board-pinned] [data-test=board-card-deposits]").waitFor();   // drawn first on the board of a moment ago (ADR 0126), its tile gains what came before the page
   } finally {
     await context.close();
   }

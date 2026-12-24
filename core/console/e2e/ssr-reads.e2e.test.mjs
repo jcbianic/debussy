@@ -410,3 +410,20 @@ test("the cards of Observabilité are read as the reader goes down them, and Bac
   await same("forward");
   await context.close();
 });
+
+test("a page loaded while the ledger moves is drawn on what was answered a moment ago, and reads that again as soon as it lives; who acted is not shown the past", { timeout: 120_000 }, async () => {
+  const board = `/boards/${BOARD}`;
+  const html = async () => (await fetch(`${counted.url}${board}`, { headers: { cookie, connection: "close" } })).text();
+  await html();
+  await create("Une carte du dehors");   // written by another process, as an agent's work is
+  assert.ok(!(await html()).includes("Une carte du dehors"), "the page waited for the board to be read again");
+  const from = counted.asked.length;
+  const { page, close } = await tabAt(board);
+  await page.getByText("Une carte du dehors").first().waitFor();
+  await page.waitForTimeout(1500);   // a late second read counts too
+  const times = (path) => counted.asked.slice(from).filter((r) => r === path).length;
+  assert.deepEqual([times(`${board}/recruits`), times("/instance")], [2, 1], "what nothing polls is read again too, but not what was read for the page");
+  await close();
+  await createMany(1, "Une carte du Directeur");
+  assert.ok((await html()).includes("Une carte du Directeur"), "drawn on what was answered before the Director's act");
+});

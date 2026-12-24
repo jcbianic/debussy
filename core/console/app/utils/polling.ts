@@ -163,6 +163,8 @@ export type LedgerFeed = ReturnType<typeof ledgerFeed>;
 
 /** The `useState` key of the mark the server's render was read at (`renderMark`), which the browser's feed starts from (`seed`). */
 export const RENDER_MARK = "ledger-mark";
+/** The `useState` key of what the server's render drew on an answer of a moment ago (`readPast`), which the page reads again as soon as it is there. */
+export const RENDER_PAST = "ledger-past";
 
 /** The mark a server's render was read at, as its reads say it one by one (each answer's `X-Debussy-Mark`, the gateway's mark when the
  *  read came in; `""` for a read that said none): the one they all said, or none (`""`) once two differ (the ledger moved during the

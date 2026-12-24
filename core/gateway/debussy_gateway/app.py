@@ -145,10 +145,13 @@ class Timed:
     also says where the ledger stood before it was read (`changes.MARK`, the mark `/changes` sends), so that the console's
     first mark wakes no read when the ledger has not moved since its server's render (ADR 0087), and a write's where it left it; only to a
     caller the door knew (`director.opens`), as `/changes` is behind it: neither its refusal nor an open route answered without a badge
-    says it. `/changes`, a stream, is left alone."""
+    says it, nor an answer of before (`kept.RENDER`). A write of theirs that moved it lets the answers of before go. `/changes`, a stream,
+    is left alone."""
 
-    def __init__(self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None], watch: changes.Watch) -> None:
-        self.app, self.bricks, self._record, self.watch = app, bricks, record, watch  # the relevé's `record`
+    def __init__(
+        self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None], watch: changes.Watch, answers: kept.Kept
+    ) -> None:
+        self.app, self.bricks, self._record, self.watch, self.answers = app, bricks, record, watch, answers  # the relevé's `record`
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] == "/changes":
@@ -156,8 +159,9 @@ class Timed:
             return
         began, recorded = time.perf_counter(), False
         # Taken before the route reads: a move while it reads leaves the mark older than what it read, never newer (a read again, not one missed).
+        # Read afresh for a write: what others moved since the watch's last turn is none of its doing.
         reads = scope["method"] == "GET"
-        stood = self.watch.now
+        stood = self.watch.now if reads else self.watch.left()
 
         def record(error: bool) -> float:
             nonlocal recorded
@@ -176,8 +180,11 @@ class Timed:
                     f"lock-wait;dur={took.waited * 1000:.1f}, lock-hold;dur={took.held * 1000:.1f}, total;dur={elapsed * 1000:.1f}",
                 )
                 mark = stood if reads else self.watch.left() if message["status"] < 300 else ""
-                if mark and scope.get("state", {}).get("known"):  # none until the watch first read the ledger
+                state = scope.get("state", {})
+                if mark and state.get("known") and not state.get("past"):  # none until the watch first read the ledger
                     headers.append(changes.MARK, mark)
+                    if not reads and mark != stood:
+                        self.answers.acted()
             await send(message)
 
         with contextlib.ExitStack() as stack:
@@ -272,11 +279,11 @@ def create_app(
         too, by another hand at the watch's next turn."""
         return f"{watch.now}/{bricks().ledger_mark()}" if watch.now else ""
 
-    app.state.kept = kept.Kept(stands)
+    app.state.kept = answers = kept.Kept(stands)
 
     app.add_middleware(Door, directors=directors)
     # added last, it is outermost: a refusal at the door is timed too
-    app.add_middleware(Timed, bricks=bricks, record=recorder.record, watch=watch)
+    app.add_middleware(Timed, bricks=bricks, record=recorder.record, watch=watch, answers=answers)
     translate(app)
 
     @app.get("/health")

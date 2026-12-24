@@ -185,8 +185,12 @@ says why for each entry, and only shrinks.
 - **An answer is given again only while all it says stands** (ADR 0126). The gateway keeps the answer of every polled read (`KEPT`,
   `gateway/…/kept.py`) at the ledger's mark, but of those that read outside it (`TOUCHING`) or say what no mark does (`ANEW`). So a kept
   route looks at nothing the mark does not (`LOOKED_AT` excepted), and takes its path, its query and its caller, never the request.
+  A page the server draws is given the last answer though the mark moved, and reads it again once it lives: never one of before a
+  Director's act, nor of a route its page reads `fresh` (`FRESH`). So what a page fixes for the visit (what it pins, what it marks read)
+  is read `fresh`, or waits for what the visit asked (`readAnswered`): the review.
   `test_the_answers_given_again_are_the_polled_reads_whose_all_the_mark_says`, `test_what_a_kept_answer_looks_at_the_mark_looks_at_too`,
-  `test_a_kept_answer_says_nothing_of_its_request_but_its_path_its_query_and_the_caller_its_route_takes`.
+  `test_a_kept_answer_says_nothing_of_its_request_but_its_path_its_query_and_the_caller_its_route_takes`,
+  `test_a_page_is_drawn_on_no_former_answer_of_what_it_reads_fresh`, `test_kept_gateway.py`.
 - **The browser hydrates onto what the server drew.** The console reads through `useRead` (`usePolledRead` builds on it), never
   `useAsyncData` or `useFetch`: on the server, a key read once in a request is not read again in it, so the layout's header and a page
   that read the same key draw one answer, and the payload says it. `debussy/one-read`, `useRead.test.ts`.

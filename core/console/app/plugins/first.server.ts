@@ -11,6 +11,7 @@ export default defineNuxtPlugin({
   dependsOn: ["nuxt:router"],
   async setup() {
     const known = useState<Schemas["Director"] | null>("director", () => null);
+    useState(RENDER_PAST, readPast);
     const asked = useServerFetch()<Schemas["Director"]>("/api/director").catch(() => null);
     const page = useRouter().currentRoute.value;
     if (!atTheDoor(page.path)) readAhead([instanceReads().about(), speakerRead(), boardReads().list(), ...(page.meta.reads?.(page) ?? [])]);

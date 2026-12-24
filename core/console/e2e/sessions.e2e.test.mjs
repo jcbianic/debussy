@@ -8052,8 +8052,7 @@ test("a split is read on its board: its band above the columns, a halo in each c
   await shot("decoupe-1-bureau");
   move(render, "done");
   await page.reload();
-  await halo("build").waitFor();
-  assert.match(await halo("build").getAttribute("aria-label"), /: 1 sur 3 dans cette colonne$/);
+  await page.locator("[data-test=board-column-build] [data-test=split-group][aria-label$=': 1 sur 3 dans cette colonne']").waitFor();   // the page is drawn on the board of a moment ago, then corrected (ADR 0126): moved from a terminal, the card is no act of the Director's at the console
   assert.equal(await page.locator("[data-test=board-column-done] [data-test=split-group]").count(), 0);
   assert.equal(await page.locator("[data-test=board-column-done] [data-test=board-card]", { hasText: "Le rendu" }).count(), 1);
   assert.equal(await page.locator("[data-test=split-band] [data-test=split-count]").innerText(), "1/3");

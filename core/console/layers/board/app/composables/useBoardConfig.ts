@@ -16,16 +16,11 @@ export function useBoardConfig(id: Ref<string>) {
   const tongue = useTongue();
   const placed = useRead(
     () => `board-places-${id.value}`,   // not the definition's: it is not known yet when the server first asks, and the client's key must be the server's
-    async () => {
-      await detail.ready;
-      if (definition.value === null) return { places: null, problem: "" };
-      try { return { places: (await api.check(definition.value)).places, problem: "" }; }
-      catch (e) { return { places: null, problem: errorText(e, tongue.value) }; }
-    },
+    async () => { await detail.ready; return definition.value === null ? null : (await api.check(definition.value)).places; },
     { watch: [definition] },
   );
-  const places = computed<Record<string, number> | null>(() => placed.data.value?.places ?? null);
-  const placesProblem = computed(() => placed.data.value?.problem ?? "");
+  const places = computed<Record<string, number> | null>(() => placed.data.value ?? null);
+  const placesProblem = computed(() => (placed.error.value ? errorText(placed.error.value, tongue.value) : ""));
 
   const source = computed(() => (data.value && file.value ? boardDraft(data.value.definition, file.value) : null));
   const draft = ref("");

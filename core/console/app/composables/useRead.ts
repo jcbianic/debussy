@@ -45,7 +45,10 @@ export function readRule(server: boolean = import.meta.server, kept: number = KE
   const declared = new Map<string, boolean>();   // the keys the pages declare, and whether the ledger's mark says that what they read moved
   const asks = new WeakMap<object, Asked>();   // how the browser asked each answer of theirs: by the answer, since a read may be superseded and its answer never held
   const last = new Map<string, Asked>();   // how what each key's readers draw was asked
+  const anew = new Set<string>();   // the keys read again once the page is there (`redrawn`), and not answered yet
+  const before = new WeakMap<NuxtApp, string[]>();   // at the server, the keys whose answer is not known to have been read for this render (`readNow`)
   const underWay = (app: NuxtApp) => under.get(app) ?? under.set(app, new Map()).get(app)!;
+  const past = (app: NuxtApp) => before.get(app) ?? before.set(app, []).get(app)!;
   /** The read of `key` one who asks it now joins: under way since the tab's last act or, for the arrival it was asked for and while the ledger stands,
    *  answered that there is nothing there. */
   const joined = (app: NuxtApp, key: string) => {
@@ -119,18 +122,24 @@ export function readRule(server: boolean = import.meta.server, kept: number = KE
       };
       mine.ahead!.then(ended, (failure: unknown) => { mine.none = isNotFound(failure); if (!mine.none) ended(); });
     },
+    /** The keys a render draws on what the gateway answered a moment ago (ADR 0126), or on what does not say when it was read: a list that grows as they answer. */
+    past,
+    /** Reads again each of `keys` a reader holds: those the server drew the page with so (`past`). What says the same is left as it is: an editor drawn with it,
+     *  where the reader already writes, is not filled again. */
+    redrawn(app: NuxtApp, keys: readonly string[]) { for (const key of keys) if (app._asyncData[key]?._deps) { anew.add(key); again(app, key); } },
     /** The read of `key` for its reader, noted as under way until it ends: the one asked ahead, if the tab did nothing since, or else `fetch`. `make`:
      *  what the reader makes of the answer. */
-    noted<T>(app: NuxtApp, key: string, fetch: () => Promise<T>, make: (answer: T) => T = (answer) => answer): Promise<T> {
-      const reads = underWay(app), begun = joined(app, key), before = begun?.ahead && begun;
-      const mine: Begun = { asked: before ? before.asked : askedNow(key) };
+    noted<T>(app: NuxtApp, key: string, fetch: () => Promise<T>, make: (answer: T) => T = (answer) => (anew.has(key) ? keepSame(app.payload.data[key], answer) : answer)): Promise<T> {
+      const reads = underWay(app), begun = joined(app, key), sooner = begun?.ahead && begun;
+      const mine: Begun = { asked: sooner ? sooner.asked : askedNow(key) };
       reads.set(key, mine);
       if (!server) last.set(key, mine.asked);
       const moved = declared.get(key) && mine.asked.mark !== feed.mark;   // since it was asked ahead: its reader was not there to hear it
-      return ((before ? before.ahead : fetch()) as Promise<T>).then((answer) => {
+      return ((sooner ? sooner.ahead : fetch()) as Promise<T>).then((answer) => {
+        if (server && !readNow(answer)) past(app).push(key);
         if (moved) setTimeout(() => { if (!reads.has(key)) again(app, key); }, 0);   // once Nuxt holds the answer
         return noting(make(answer), mine.asked);
-      }).finally(() => { if (reads.get(key) === mine) reads.delete(key); });
+      }).finally(() => { anew.delete(key); if (reads.get(key) === mine) reads.delete(key); });
     },
     /** Whether `key` was just asked, since the tab's last act and at the mark still said: what that act wakes would read it again for the same answer. */
     followed: (key: string) => { const asked = last.get(key); return feed.live && !!asked && asked.acts === feed.acts && asked.mark === feed.mark && now() - asked.at < ARRIVAL_MS; },
@@ -168,6 +177,17 @@ export function readAhead(reads: readonly ConsoleRead[]) {
   for (const read of reads) RULE.ahead(app, read);
 }
 
+let redrawing: Promise<unknown> = Promise.resolve();   // until what the server drew on answers of a moment ago is asked again
+
+/** The keys this render draws on an answer of a moment ago (`readRule`), for the page to read them again. */
+export const readPast = () => RULE.past(useNuxtApp());
+
+/** Reads again, once, what the server drew the page with so (`readPast`), as soon as the page is `there`. */
+export function readRedrawn(keys: readonly string[], there: Promise<unknown>) {
+  const app = useNuxtApp();
+  redrawing = there.then(() => RULE.redrawn(app, keys));
+}
+
 /** Whether `key` was read since the tab's last act (`readRule`), which is then no reason to read it again. */
 export const readFollowed = (key: string) => RULE.followed(key);
 /** How old what `key` draws is (`readRule`): its poll counts from there. */
@@ -198,11 +218,11 @@ export function readReady(read: PromiseLike<unknown> & { status: Ref<string> }):
   return ready;
 }
 
-/** Resolves once the read behind a `ready` (of `readReady`) has answered what it has under way. `ready` does not say it of a page seen
- *  again: drawn on the key's kept answer, it resolves at once, and the key is read again behind it (`cached`), in a microtask
- *  queued before this one is waited for. */
+/** Resolves once the read behind a `ready` (of `readReady`) has answered what it has under way: what the page draws then was read for this visit.
+ *  `ready` does not say it of a page seen again: drawn on the key's kept answer, it resolves at once, and the key is read again behind it
+ *  (`cached`), in a microtask queued before this one is waited for; nor of a page its server drew on answers of a moment ago (`readRedrawn`). */
 export function readAnswered(ready: Promise<unknown>): Promise<void> {
-  return ready.then(() => new Promise<void>((done) => {
+  return Promise.all([ready, redrawing]).then(() => new Promise<void>((done) => {
     const status = behind.get(ready);
     if (status?.value !== "pending") return done();
     const stop = watch(status, (now) => { if (now !== "pending") { stop(); done(); } });

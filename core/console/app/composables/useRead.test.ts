@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { browserReads, readRule, useRead } from "./useRead.ts";
+import { browserReads, readAnswered, readReady, readRedrawn, readRule, useRead } from "./useRead.ts";
 import { ledgerFeed } from "../utils/polling.ts";
-import { gateway, nuxt, mountComposable, startEach, tick } from "../../test/composable.ts";
+import { sayingMark } from "../utils/serverRead.ts";
+import { gateway, nuxt, mountComposable, settle, shallowRef, startEach, tick } from "../../test/composable.ts";
 
 startEach(import.meta.url);
 
@@ -63,6 +64,23 @@ test("on the server, the page's reads are asked before it is set up, once each: 
   assert.equal(rule.cached()("board", other, initial), undefined);
   void arrives(rule, other, board);
   assert.equal(board.times, 2, "another request is another page: it reads for itself");
+});
+
+test("on the server, the keys drawn on an answer not known to have been read for this render are said, for the page to read them again", async () => {
+  const said = (mark: string, answer: unknown) => sayingMark((async (_: string, o: { onResponse: ((ctx: unknown) => void)[] }) => {
+    for (const hear of o.onResponse) hear({ response: { headers: new Headers(mark ? { "x-debussy-mark": mark } : {}), _data: answer } });
+    return answer;
+  }) as unknown as typeof $fetch, () => {})("/api/x");
+  const rule = readRule(true), request = app(), past = rule.past(request);
+  await rule.noted(request, "board", () => said("7", { cards: [] }));
+  await rule.noted(request, "cards", () => said("", { cards: [] }));
+  await rule.noted(request, "both", async () => ({ board: await said("7", {}), cards: await said("", {}) }));
+  await assert.rejects(rule.noted(request, "failed", () => Promise.reject(new Error("502"))));
+  rule.ahead(request, { key: "team", fetch: () => said("", []) });
+  await behind();
+  assert.deepEqual(past, ["cards", "both"], "one asked ahead that no reader draws is not said");
+  await rule.noted(request, "team", async () => []);
+  assert.deepEqual([past, rule.past(app())], [["cards", "both", "team"], []], "each request its own");
 });
 
 test("in the browser, the payload while it hydrates; then a new reader that reads at once draws the key's last answer, and the key is read again behind it", async () => {
@@ -235,6 +253,34 @@ test("in the browser, what a page seen again draws is as old as when it was aske
   tab._asyncData.board!._deps = 0;
   rule.left(tab, "board");
   assert.equal(rule.age("board"), 0, "nobody draws it any longer");
+});
+
+test("in the browser, what the server drew the page with is read again when its readers hold it, once, and left as it is where the answer says the same", async () => {
+  const { rule } = open();
+  const board = { cards: [1] }, limits = { max: 9 };
+  const tab = app({ data: { board, limits, gone: 1 }, reads: { board: 2, limits: 1, gone: 0 } });
+  rule.redrawn(tab, ["board", "limits", "gone", "never held"]);
+  assert.deepEqual(tab.executed, ["board", "limits"]);
+  assert.deepEqual(await rule.noted(tab, "board", async () => ({ cards: [1, 2] })), { cards: [1, 2] });
+  assert.equal(await rule.noted(tab, "limits", async () => ({ max: 9 })), limits, "an editor filled with it is not filled again");
+  assert.notEqual(await rule.noted(tab, "limits", async () => ({ max: 9 })), limits, "a reader's own refresh gives the answer, as ever");
+});
+
+test("in the browser, what waits for a read of this visit waits for the page its server drew on answers of a moment ago to read again, once it is there", async () => {
+  const status = shallowRef("success");
+  const ready = readReady(Object.assign(Promise.resolve(), { status }) as Parameters<typeof readReady>[0]);
+  let there!: () => void, answered = false;
+  readRedrawn([], new Promise<void>((ok) => { there = ok; }));
+  void readAnswered(ready).then(() => { answered = true; });
+  await settle();
+  assert.equal(answered, false, "drawn, and not there yet");
+  status.value = "pending";   // what `redrawn` does of a key its reader holds
+  there();
+  await settle();
+  assert.equal(answered, false, "read again");
+  status.value = "success";
+  await settle();
+  assert.equal(answered, true);
 });
 
 test("in the browser, an answer asked ahead before the tab's act and come after it is not drawn: it may say the state before the act", async () => {
