@@ -63,10 +63,15 @@ const RAIL = 320, RAIL_WIDE = 480, RAIL_MARGIN = 24;
  * then the rail folds for room (AppPage's `needs`, a board's columns). Nothing needed, never. `wide`: the column is the wide one. */
 export const railSqueezed = (width: number, padding: number, needs: number, wide = false): boolean => needs > 0 && width - padding - (wide ? RAIL_WIDE : RAIL) - RAIL_MARGIN < needs;
 
-const SIDEBAR = 304, SIDEBAR_FOLDED = 68, PAGE_PADDING = 56, DRAWER = 900;
+const SIDEBAR = 304, SIDEBAR_FOLDED = 68, PAGE_PADDING = 56, DRAWER = 900, RAIL_FOLDED = 48, RAIL_DRAWER = 1100;
+const besideSidebar = (window: number, folded: boolean): number => window - (window <= DRAWER ? 0 : folded ? SIDEBAR_FOLDED : SIDEBAR);
 
-export const railSqueezedIn = (window: number | undefined, folded: boolean, needs: number): boolean | null =>
-  window ? railSqueezed(window - (window <= DRAWER ? 0 : folded ? SIDEBAR_FOLDED : SIDEBAR), PAGE_PADDING, needs) : null;
+export const railSqueezedIn = (window: number | null, folded: boolean, needs: number): boolean | null =>
+  window ? railSqueezed(besideSidebar(window, folded), PAGE_PADDING, needs) : null;
+
+/** What the content of a page with a rail has in a window `window` wide, as the sheet lays it out (page.css): what is drawn by its own width is drawn on it before it is measured. */
+export const pageRoom = (window: number, folded: { sidebar: boolean; rail: boolean }): number =>
+  besideSidebar(window, folded.sidebar) - PAGE_PADDING - (window <= RAIL_DRAWER ? 0 : (folded.rail ? RAIL_FOLDED : RAIL) + RAIL_MARGIN);
 
 export const railName = (s: Pick<RailSection, "title" | "flag" | "alert">): string => [s.title, s.flag?.label ?? s.alert?.label].filter(Boolean).join(" · ");
 

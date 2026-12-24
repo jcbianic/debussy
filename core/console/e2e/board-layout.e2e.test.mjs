@@ -153,18 +153,25 @@ test("on a phone a column takes the screen, its tabs lead to the next, and a mot
   await page.close();
 });
 
-test("on a phone the floating « + » never covers the review bar of Before / After, nor the bar of the verdict", EACH, async () => {
+test("on a phone the floating « + » never covers the review bar of Before / After, nor the bar of the verdict, before the page lives as after", EACH, async () => {
+  const underFab = (page) => page.evaluate(() => {
+    const fab = document.querySelector("[data-test=card-fab]").getBoundingClientRect();
+    return [...document.querySelectorAll("[data-test=card-progress], .card-foot")].map((e) => [e.className, e.getBoundingClientRect()])
+      .filter(([, r]) => Math.min(fab.right, r.right) > Math.max(fab.left, r.left) && Math.min(fab.bottom, r.bottom) > Math.max(fab.top, r.top)).map(([name, r]) => `${name} ${Math.round(r.top)}-${Math.round(r.bottom)} under ${Math.round(fab.top)}-${Math.round(fab.bottom)}`);
+  });
+  const bare = await context.newPage();   // its scripts never come: it stays as the server drew it
+  await bare.setViewportSize({ width: 390, height: 844 });
+  await bare.route(/\/_nuxt\/.*\.js$/, (route) => route.abort());
+  await bare.goto(`${instance.url}/cards/${review}?vue=demo`, { waitUntil: "domcontentloaded" });
+  await bare.locator("[data-test=card-progress]").waitFor();
+  assert.deepEqual(await underFab(bare), [], "before the page lives");
+  await bare.close();
   const page = await open(`/cards/${review}?vue=demo`, 390, 844, "[data-test=card-progress]");
   for (const at of ["top", "bottom"]) {
     await page.evaluate((end) => new Promise((done) => { scrollTo(0, end === "top" ? 0 : document.scrollingElement.scrollHeight); requestAnimationFrame(() => requestAnimationFrame(done)); }), at);   // the button is lifted at the scroll's own frame, however late it comes
     await sleep(300);
     await shot(page, `390-demo-${at}`);
-    const covered = await page.evaluate(() => {
-      const fab = document.querySelector("[data-test=card-fab]").getBoundingClientRect();
-      return [...document.querySelectorAll("[data-test=card-progress], .card-foot")].map((e) => [e.className, e.getBoundingClientRect()])
-        .filter(([, r]) => Math.min(fab.right, r.right) > Math.max(fab.left, r.left) && Math.min(fab.bottom, r.bottom) > Math.max(fab.top, r.top)).map(([name, r]) => `${name} ${Math.round(r.top)}-${Math.round(r.bottom)} under ${Math.round(fab.top)}-${Math.round(fab.bottom)}`);
-    });
-    assert.deepEqual(covered, [], `scrolled to the ${at}`);
+    assert.deepEqual(await underFab(page), [], `scrolled to the ${at}`);
   }
   await page.close();
 });

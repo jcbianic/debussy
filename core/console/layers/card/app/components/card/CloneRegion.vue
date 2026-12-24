@@ -18,7 +18,8 @@ const drawn = computed(() => (tree.value?.state === "read" || stale.value ? tree
 const fetched = computed(() => cloneFetch(drawn.value?.fetched_at ?? "", now.value, tongue.value));
 const counts = computed(() => (drawn.value ? cloneCounts(drawn.value) : undefined));
 const box = ref<HTMLElement>();
-const width = ref(1000);
+const drawnWidth = useDrawnWidth().value, aside = useAside(), sidebar = useSidebar();
+const width = ref(drawnWidth ? pageRoom(drawnWidth, { sidebar: sidebar.folded.value, rail: asideFolded(aside) }) - 2 : 1000);   // its box's, less its border: measured once it is drawn
 const narrow = computed(() => width.value < NARROW_BELOW);
 const selected = ref("");
 const panelOpen = ref(false);

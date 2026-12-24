@@ -18,6 +18,12 @@ const lift = () => {
   const bars = [...document.querySelectorAll<HTMLElement>("[data-foot-bar]")].map((bar) => bar.getBoundingClientRect());
   fab.value.style.setProperty("--sk-fab-lift", `${boardFabLift(fab.value.getBoundingClientRect(), bars, window.innerHeight)}px`);
 };
+// The same before the page lives, or the button would be drawn over the bar's own buttons: a script that comes with the page imports nothing.
+onPrehydrate((el) => {
+  const own = el.querySelector<HTMLElement>(".card-fab")!, at = own.getBoundingClientRect(), foot = window.innerHeight;
+  const bars = [...document.querySelectorAll("[data-foot-bar]")].map((bar) => bar.getBoundingClientRect()).filter((b) => b.top < foot && b.bottom > foot - 88 && b.right > at.left && b.left < at.right);
+  own.style.setProperty("--sk-fab-lift", `${Math.round(Math.max(0, ...bars.map((b) => foot - b.top)))}px`);
+});
 let watching: ResizeObserver | undefined;
 onMounted(() => {
   lift();

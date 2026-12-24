@@ -2,6 +2,7 @@
 // runs: every read the gateway is asked during the fetch, counted by a proxy in front of it, comes from the server's render. Run alone: `node --test --test-force-exit e2e/ssr-reads.e2e.test.mjs` (through `debussy run`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +10,7 @@ import { chromium } from "playwright";
 import { launched, onKilled } from "./env.mjs";
 import { consoleOf, drawsHome, gatewayBehind, throwaway, LOGIN, PASSWORD } from "./instance.mjs";
 
-const BOARD = "ssrread";   // an id of the emitted form, which a new ledger adopts (ADR 0076)
+const BOARD = "ssrread", CLONED = "ssrclon";   // ids of the emitted form, which a new ledger adopts (ADR 0076); the second board has a repository, cloned here
 const TOML = `[board]
 name = "Les lectures"
 [[states]]
@@ -72,8 +73,15 @@ before(async () => {
   mkdirSync(join(instance.instance, "skills", SKILL), { recursive: true });
   writeFileSync(join(instance.instance, "skills", SKILL, "SKILL.md"), `---\nname: ${SKILL}\ndescription: Relire avant de rendre.\n---\n`);
   writeFileSync(join(instance.instance, "mcp.toml"), `[${CONNECTOR}]\ncommand = "agenda-server"\n`);
-  assert.equal(instance.adopt("board", BOARD).status, 0, "the board is not adopted");
+  writeFileSync(join(instance.instance, "boards", `${CLONED}.toml`), TOML.replace("[[types]]", '[[repositories]]\nid = "demo"\nrepository = "acme/demo"\ndefault = true\n[[types]]'));
+  const root = join(instance.instance, ".."), clone = join(root, "runtime", "clones", CLONED), git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "-c", "commit.gpgsign=false", ...args], { cwd });
+  git(root, "init", "-q", "-b", "main", "demo.git");
+  git(join(root, "demo.git"), "commit", "-q", "--allow-empty", "-m", "a");
+  git(root, "clone", "-q", "demo.git", clone);
+  git(clone, "branch", "essai");
+  assert.equal(instance.adopt("board", BOARD, CLONED).status, 0, "the boards are not adopted");
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
+  await until("an agent of the instance's own", () => instance.debussy("agent", "create", "--name", "Satie"));
   first = await create("Une première carte");
   second = await create("Une seconde carte");
   await new Promise((done) => setTimeout(done, 100));   // these commands held the loop: a turn of it, for a connection the gateway closed meanwhile to be seen closed
@@ -276,7 +284,7 @@ async function tabAt(path) {
 // An address or more of each page that declares its reads (`reads` in its meta): one more where the query says what it reads.
 const ADDRESSES = () => ({
   "/": ["/"],
-  "/boards/:id()": [`/boards/${BOARD}`, `/boards/${BOARD}?q=carte`],
+  "/boards/:id()": [`/boards/${BOARD}`, `/boards/${BOARD}?q=carte`, `/boards/${BOARD}?view=journal`, `/boards/${CLONED}?view=clone`],
   "/cards/:id()": [`/cards/${first}`],
   "/agents": ["/agents"],
   "/agents/:id()": ["/agents/card-handler", "/agents/card-handler?page=1&size=25", "/agents/card-handler?view=versions&version=1", ...["skills", "documents", "costs", "costs&window=7"].map((view) => `/agents/card-handler?view=${view}`)],
@@ -331,7 +339,7 @@ const seenIn = (page) => page.evaluate(() => {
 const LATER = ["card-diff-tally 1"];
 
 test("a page alive is what the server drew: nothing comes, goes, moves or says another thing", { timeout: 300_000 }, async () => {
-  const paths = Object.values(ADDRESSES()).flat(), phone = ["/", `/cards/${first}`, `/boards/${BOARD}`, "/plan", "/agents", `/observability/sessions/${session}`, "/library/skills"];
+  const paths = Object.values(ADDRESSES()).flat(), phone = ["/", `/cards/${first}`, `/boards/${BOARD}`, `/boards/${BOARD}?view=journal`, `/boards/${CLONED}?view=clone`, "/plan", "/agents", `/observability/sessions/${session}`, "/library/skills"];
   const rails = [`/cards/${first}`, `/boards/${BOARD}`, "/plan?recrue=satie", "/agents/card-handler", "/observability/sessions", "/instance"];
   for (const [width, addresses, folded = false] of [[1440, paths], [1440, rails, true], [390, phone]]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });

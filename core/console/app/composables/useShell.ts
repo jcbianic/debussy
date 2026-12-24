@@ -110,10 +110,13 @@ export function useAsideDrawer() {
   return aside;
 }
 
+/** The window's width: what the browser last said of it at the server and while a page hydrates (nothing at its very first view), what it is from then on. */
+export const useDrawnWidth = () => useState<number | null>("window-width", () => Number(useCookie<number | null>("debussy-width", { default: () => null }).value) || null);
+
 export function useWindowWidth() {
-  const width = useCookie<number | null>("debussy-width", { default: () => null, maxAge: A_YEAR });
+  const said = useCookie<number | null>("debussy-width", { default: () => null, maxAge: A_YEAR }), drawn = useDrawnWidth();
   let later: ReturnType<typeof setTimeout> | undefined;
-  const sync = () => { if (width.value !== window.innerWidth) width.value = window.innerWidth; };
+  const sync = () => { drawn.value = window.innerWidth; if (said.value !== window.innerWidth) said.value = window.innerWidth; };
   const settled = () => { clearTimeout(later); later = setTimeout(sync, 200); };   // a window being dragged writes once, at rest
   onMounted(() => { sync(); window.addEventListener("resize", settled); });
   onBeforeUnmount(() => { clearTimeout(later); window.removeEventListener("resize", settled); });
@@ -126,10 +129,7 @@ export function useAsideClaim(needs = 0) {
   aside.owner.value = me;
   const drawn = hydrates(useNuxtApp());   // the page measures its room once mounted
   if (!drawn) aside.squeezed.value = false;
-  if (needs && !drawn) {
-    const width = useCookie<number | null>("debussy-width", { default: () => null });
-    aside.squeezed.value = railSqueezedIn(Number(width.value) || undefined, useSidebar().folded.value, needs) ?? false;
-  }
+  if (needs && !drawn) aside.squeezed.value = railSqueezedIn(useDrawnWidth().value, useSidebar().folded.value, needs) ?? false;
   onBeforeUnmount(() => { if (aside.owner.value === me) { aside.owner.value = 0; aside.open.value = false; aside.squeezed.value = false; } });
   return aside;
 }

@@ -554,7 +554,7 @@ test("532 a sidebar folded for the page's room (`wide`) is a folded sidebar for 
   nuxt.states.set("sidebar-squeezed", ref(true));
   await mount(Page, { needs: 1000 }, railSlots);
   assert.equal(railFolded(), true);
-  nuxt.states.set("cookie:debussy-width", ref(1500));
+  nuxt.states.set("window-width", ref(1500));
   await mount(Page, { needs: 1000 }, railSlots);
   assert.equal(railFolded(), false);
 });

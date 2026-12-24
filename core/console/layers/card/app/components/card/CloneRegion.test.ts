@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
 import type { CloneBranch } from "../../utils/cardClone.ts";
@@ -42,6 +43,22 @@ test("while git answers the region keeps the clone's place, and measures the tre
   await settle();
   assert.deepEqual([!!find("[data-test=clone-loading]"), !!find("[data-test=clone]"), measured], [false, true, ["clone-tree-box"]]);
   unmount();
+});
+
+test("the tree is drawn for the window the browser last said, beside the rail as it stands, before its box is measured", async () => {
+  gateway.on("GET /api/cards/board/flux/clone", tree());
+  const drawn = async (window: number | null, railFolded: boolean) => {
+    nuxt.states.set("window-width", ref(window));
+    nuxt.states.set("aside-folded", ref(railFolded));
+    const { find, unmount } = await mount(CloneRegion, { board: "flux" });
+    await settle();
+    const graph = find("[data-test=clone-graph]") as HTMLElement;
+    unmount();
+    return [graph.hasAttribute("data-narrow"), graph.style.width];
+  };
+  assert.deepEqual(await drawn(390, false), [true, "332px"]);
+  assert.deepEqual(await drawn(1440, true), [false, "1006px"]);
+  assert.deepEqual(await drawn(null, false), [false, "1000px"], "a browser's first view says nothing of it");
 });
 
 test("476:C2 the repository is read from the address, and the selector changes it and keeps the view and the search", async () => {

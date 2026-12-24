@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSSRApp, h, ref } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { useWindowWidth, useRailIcons, asideFocus, asideShow, type useAside, useAsideClaim, useAsideDrawer, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim, useCrumbName, useCrumbNames, useCrumbs, useCrumbTrail } from "./useShell.ts";
+import { useDrawnWidth, useWindowWidth, useRailIcons, asideFocus, asideShow, type useAside, useAsideClaim, useAsideDrawer, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim, useCrumbName, useCrumbNames, useCrumbs, useCrumbTrail } from "./useShell.ts";
 import type { RailSection } from "../utils/rail.ts";
 import { nuxt } from "../../test/nuxt.ts";
 import { mountComposable, startEach, tick, settle } from "../../test/composable.ts";
@@ -104,13 +104,16 @@ test("532 the window's width is written at the mount, once a burst of resizes ha
   const set = (w: number) => { Object.defineProperty(window, "innerWidth", { configurable: true, value: w }); window.dispatchEvent(new Event("resize")); };
   try {
     set(1200);
-    const { unmount } = await mountComposable(() => useWindowWidth());
+    nuxt.states.set("cookie:debussy-width", ref(390));   // another window's
+    let drawn: number | null = null;
+    const { result, unmount } = await mountComposable(() => { useWindowWidth(); const width = useDrawnWidth(); drawn = width.value; return { width }; });
     const written = () => nuxt.states.get("cookie:debussy-width")?.value;
+    assert.deepEqual([drawn, result.width.value], [390, 1200], "drawn on what the browser last said, then on its own");
     assert.equal(written(), 1200);
     set(1300); set(1440);
     assert.equal(written(), 1200, "a resize in motion writes nothing yet");
     await tick(250);
-    assert.equal(written(), 1440, "the width it came to rest at");
+    assert.deepEqual([written(), result.width.value], [1440, 1440], "the width it came to rest at");
     set(1500);
     await unmount();
     await tick(250);
