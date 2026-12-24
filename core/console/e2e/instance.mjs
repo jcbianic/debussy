@@ -1,12 +1,12 @@
 // A throwaway instance of Debussy: the console and the gateway of a core's code on an instance of their own in $TMPDIR, with the fake `claude`, `gh` and `vibe` of the e2e. It seeds nothing. Two callers: `scripts/preview.mjs` and the demo walks (`e2e/demo/*.demo.mjs`).
 // `debussy start` puts the gateway and the console in process groups of their own: killing the caller's group does not reach them, `debussy stop` does.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv, ended, freePort, up } from "./env.mjs";
+import { cleanEnv, ended, freePort, putAway, up } from "./env.mjs";
 import { warm } from "./warm.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -49,7 +49,7 @@ export async function throwaway({ core = OWN_CORE, consolePort, founded = true }
       await ended([start], 6000);
     }
     run(["stop"], { timeout: 4000, stdio: "ignore" });
-    rmSync(root, { recursive: true, force: true });
+    await putAway(root);
   })());
   try {
     // On a hub that listens off nothing, `debussy start` asks no login: the console's door founds the first. Founded here, through the domain, unless the caller leaves that to the door.

@@ -9,7 +9,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import { runInNewContext } from "node:vm";
-import { answered, cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, ended, freePort, isFree, launched, metaKey, pressed, up } from "./env.mjs";
+import { answered, cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, ended, freePort, isFree, launched, metaKey, pressed, putAway, up } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -194,6 +194,14 @@ for (const [signal, status] of [["SIGTERM", 143], ["SIGINT", 130], ["SIGHUP", 12
     assert.deepEqual(await killed(signal), { status, sig: null, folderLeft: false, runs: 1 });
   });
 }
+
+test("an instance's folder is put away though a run still writes in it, and what cannot be removed is said", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "putaway-")), refusing = (code) => () => { throw Object.assign(new Error(code), { code }); };
+  let born = 2;   // files, while the folder goes
+  await putAway(dir, (...args) => (born-- > 0 ? refusing("ENOTEMPTY")() : rmSync(...args)));
+  assert.deepEqual([existsSync(dir), born], [false, -1]);
+  await assert.rejects(putAway(dir, refusing("EACCES")), { code: "EACCES" });
+});
 
 const shooter = () => ({ evaluate: async () => {}, waitForTimeout: async () => {}, screenshot: async ({ path }) => writeFileSync(path, "x") });
 

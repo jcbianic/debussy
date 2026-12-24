@@ -2,12 +2,12 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, ended, freePort, launched, onKilled, up } from "./env.mjs";
+import { cleanEnv, e2ePorts, ended, freePort, launched, onKilled, putAway, up } from "./env.mjs";
 import { warm } from "./warm.mjs";
 
 const EACH = { timeout: 120_000 };
@@ -82,7 +82,7 @@ const teardown = () => (tidying ??= (async () => {
   if (hubEnv) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env: hubEnv, timeout: 3000, stdio: "ignore" });
   await ended(procs);
   if (process.env.E2E_KEEP) console.log(`kept: ${root}`);
-  else if (root) rmSync(root, { recursive: true, force: true });
+  else if (root) await putAway(root);
 })());
 onKilled(teardown);
 after(teardown);

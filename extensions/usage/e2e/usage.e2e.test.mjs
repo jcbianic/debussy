@@ -2,12 +2,12 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv, e2ePorts, ended, launched, metaKey, onKilled, pressed, up } from "../../../core/console/e2e/env.mjs";
+import { cleanEnv, e2ePorts, ended, launched, metaKey, onKilled, pressed, putAway, up } from "../../../core/console/e2e/env.mjs";
 import { warm } from "../../../core/console/e2e/warm.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -72,7 +72,7 @@ const teardown = () => (tidying ??= (async () => {
   if (env) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, timeout: 3000, stdio: "ignore" });
   await ended(procs);
   if (process.env.E2E_KEEP) console.log(`kept: ${tmp} ${aside}`);
-  else for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
+  else for (const dir of [tmp, aside]) if (dir) await putAway(dir);
 })());
 onKilled(teardown);
 after(teardown);

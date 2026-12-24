@@ -112,6 +112,14 @@ export function onKilled(teardown) {
   }
 }
 
+/** Removes the folder of an instance that is stopped, though a run may still write in it: a run outlives its gateway, and its supervisor writes how it ended among the logs. Node's own `maxRetries` lists the folder once, and never gets past a file born since. */
+export async function putAway(dir, remove = rmSync) {
+  for (let left = 50; ; left -= 1) {
+    try { return remove(dir, { recursive: true, force: true }); } catch (e) { if (e.code !== "ENOTEMPTY" || !left) throw e; }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
 const toml = (text) => JSON.stringify(String(text));   // a JSON string is a TOML basic string
 
 /** `<key>-<side>[-<config>].png` in `$E2E_SHOTS` and its `[[shots]]` entry in `manifeste.toml`. The side is `$E2E_SIDE` (`before` or `after`, required with `E2E_SHOTS`), the ref of a `before` is `$E2E_REF`. It does nothing without `E2E_SHOTS`, and never writes a `commit`: the recipe's script opens the manifest on it. */

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { answered, cleanEnv, e2ePorts, ended, freePort, launched, metaKey, onKilled, pressed, up } from "./env.mjs";
+import { answered, cleanEnv, e2ePorts, ended, freePort, launched, metaKey, onKilled, pressed, putAway, up } from "./env.mjs";
 import { consoleOf, drawsHome } from "./instance.mjs";
 import { warm } from "./warm.mjs";
 
@@ -147,7 +147,7 @@ const teardown = () => (tidying ??= (async () => {
   await ended(procs);
   // E2E_KEEP=1 keeps the instance's folders, to read the gateway's log and the runs' after a failure
   if (process.env.E2E_KEEP) console.log(`kept: ${tmp} ${aside}`);
-  else for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
+  else for (const dir of [tmp, aside]) if (dir) await putAway(dir);
 })());
 onKilled(teardown);
 after(teardown);
