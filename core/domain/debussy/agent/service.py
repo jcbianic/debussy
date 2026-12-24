@@ -94,6 +94,7 @@ from debussy.agent.views import (
     Instructions,
     KeptPath,
     Learning,
+    Leave,
     NewAgent,
     Owned,
     Place,
@@ -255,14 +256,22 @@ class Assignments:
         """`birth` with its role, a reference, resolved to the agent it names."""
         return birth.model_copy(update={"role": self._templates.referents.resolve(birth.role)}) if birth is not None else None
 
-    def tell(self, req: AssignmentTell | Delegation | Relief | Conversation, caller: Caller = DIRECTOR) -> Told:
+    def tell(self, req: AssignmentTell | Delegation | Relief | Leave | Conversation, caller: Caller = DIRECTOR) -> Told:
         """The one door to act on an agent, whoever asks: what `req` is says how. An `AssignmentTell`: a message to the assignment
-        `req.name`, born of `req.birth` when none is. A `Relief`: the assignment relieved (`_relieve`). A `Delegation`: a session asks an
+        `req.name`, born of `req.birth` when none is. A `Relief`: the assignment relieved (`_relieve`). A `Leave`: its current session asked for
+        its last run (`Sessions.leave`, with its refusals). A `Delegation`: a session asks an
         agent for a piece of work (`_delegate`). A `Conversation`: a message in one of an agent's conversations (`_converse`). Each
         keeps its own refusals, in its own order. A message to a closed conversation erases its outcome once it is told (ADR 0092, D4):
         it stays archived, and a message refused before `Told` leaves the outcome as it was."""
         if isinstance(req, Relief):
             return self._relieve(req, caller)
+        if isinstance(req, Leave):
+            current = self.get(req.key).assignment.current
+            if current is None:
+                raise not_found("NOT_FOUND", f"l'affectation {req.key} n'a pas de session à relever")
+            if self._sessions.capacity().paused:  # as a relief: the pass asks again and again, its trail keeps nothing of it
+                raise refused("PAUSED", "Debussy est en pause : la relève attend sa reprise")
+            return self._sessions.leave(current.id, req.text, caller)
         if isinstance(req, Delegation):
             return self._delegate(req, caller)
         if isinstance(req, Conversation):
@@ -294,7 +303,8 @@ class Assignments:
     def _relieve(self, relief: Relief, caller: Caller) -> Told:
         """The assignment `relief.key` relieved (ADR 0042, D5): a new one born of `req.birth` (by `req.name`, its own by default: the name
         passes to it), told `req.text` then what waited for the former one, whose current session is archived with `why` (so is it,
-        then). Refused while Debussy is paused (PAUSED), before anything is born. The brick above that gives the post says when."""
+        then). Refused while Debussy is paused (PAUSED) or while a run of the current session goes on (WORKING), before anything is born.
+        The brick above that gives the post says when."""
         key, req, why = relief.key, relief.tell, relief.why
         if req.birth is None:
             raise invalid("BIRTH", "une relève naît : donnez sa naissance")
@@ -305,12 +315,17 @@ class Assignments:
         assert role is not None
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la relève attend sa reprise")
+        if relief.waits and (cur := self.get(key).assignment.current) and (held := self._sessions.capacity(cur.runner).pace_held):
+            raise refused("PACE", held)  # the relief would be held by the same quota
         launch, kept = self._launch(role, birth), self._keeping(role)
         with self._lock, self._store.transaction():
             old = self._need(key)
+            current = self._sessions.held(_own(old), old.entry.role)
+            # read where the birth is written: what the brick above saw at rest may have started since, from another process
+            if current and self._sessions.states([current.id])[current.id].live:
+                raise refused("WORKING", f"{old.entry.name} travaille : arrêtez d'abord son run")
             birth = birth.model_copy(update={"runner": birth.runner or old.entry.runner})  # a relief stays where the relieved was
             new = self._born(req.name.strip() or old.entry.name, birth, role, caller, launch, kept)
-        current = self._sessions.held(_own(old), old.entry.role)
         tell = self._address(new, req.text.strip(), req.files)
         return self._sessions.hand_over(current.id, tell, why, caller) if current else self._sessions.tell(tell, caller)
 
@@ -1748,6 +1763,15 @@ class Assignments:
             return ""
         runs = self._sessions.get(a.current.id).runs
         return runs[-1].result if runs else ""
+
+    def handover(self, key: str) -> str:
+        """The end of the last run of `key`'s current session that is done and said something ("" with none, or with no current
+        session): what a relief hands over when the one that leaves wrote none (ADR 0042, D5)."""
+        a = self.get(key).assignment
+        if a.current is None:
+            return ""
+        runs = self._sessions.get(a.current.id).runs
+        return next((r.result for r in reversed(runs) if r.status == "done" and r.result.strip()), "")
 
     def owned_by(self, owners: Sequence[str], *, archived: bool | None = None, working: bool = False) -> dict[str, Owned]:
         """What each of `owners` has through its assignments (archived ones too, newest first) and all their sessions, newest first: what a

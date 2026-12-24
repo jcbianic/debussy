@@ -39,7 +39,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session import Start, Tell
+from debussy.session import RateWindowView, Start, Tell
 
 
 def before_the_rekey(path):
@@ -1965,10 +1965,30 @@ def test_a_steward_past_its_threshold_is_relieved_its_handover_in_the_board_s_jo
     assert [(a.name, a.role, a.archived) for a in talks] == [("steward-b", "ravel", False), ("steward-b", "ravel", True)]
     assert world.boards.get("b").steward.id == second.session != first.session
     handover = [x for x in world.journal.page("board:b").lines if x.kind == "handover"]
-    assert [(x.actor, x.text) for x in handover] == [(first.session, "steward-b : Deux cartes attendent le Directeur.")]
+    assert [(x.actor, x.text) for x in handover] == [
+        (first.session, "steward-b, fin de son dernier run : Deux cartes attendent le Directeur.")
+    ]
     prompt = world.agent.launches[-1][0].prompt
+    assert (
+        "Tu prends la relève de steward-b, dont le contexte s'est rempli. Il n'a pas écrit de passation. Fin de son dernier run :" in prompt
+    )
     assert "Deux cartes attendent le Directeur." in prompt and prompt.endswith("Et ensuite ?")
     assert "relevée" in world.sessions.get(first.session).session.archived_reason
+
+
+@pytest.mark.proves("661:C4")
+def test_a_relief_skips_a_last_run_that_said_nothing(world):
+    world.define("b", TWO)
+    first = world.boards.tell("b", "Bonjour.")
+    run = world.sessions.get(first.session).runs[-1].id
+    world.agent.finish(run, result="La carte 3 attend.")
+    world.sessions.sweep()
+    world.boards.tell("b", "Encore.")
+    _full(world, first.session, "")
+    world.boards.tell("b", "Et ensuite ?")
+    assert [x.text for x in world.journal.page("board:b").lines if x.kind == "handover"] == [
+        "steward-b, fin de son dernier run : La carte 3 attend."
+    ]
 
 
 def test_below_its_threshold_the_steward_is_told_as_before(world):
@@ -1990,11 +2010,12 @@ def test_what_waited_on_a_full_steward_is_handed_to_its_relief_by_the_pass(world
     world.agent.usage(run, used=110_000, window=200_000)  # 55 %: under the instance's 70, past its post's 50
     world.agent.finish(run, result="Fait.")
     world.debussy.sweep()
+    world.leave()
 
     d = world.boards.get("b")
     assert d.steward.id != first.session and [a.archived for a in world.boards.steward_conversations("b")] == [False, True]
     assert world.agent.launches[-1][0].prompt.endswith("Et la carte 3 ?")
-    assert [x.text for x in world.journal.page("board:b").lines if x.kind == "handover"] == ["steward-b : Fait."]
+    assert [x.text for x in world.journal.page("board:b").lines if x.kind == "handover"] == ["steward-b, fin de son dernier run : Fait."]
 
 
 def test_the_stewards_opening_message_does_not_ask_it_to_title_its_conversation(world):
@@ -2312,3 +2333,70 @@ def test_an_archived_full_steward_with_a_message_waiting_gets_no_relief_and_answ
     world.sessions.sweep()
     assert [c.key for c in world.boards.steward_conversations("b")] == ["assignment:1"]
     assert world.agent.launches[-1][0].prompt.endswith("Reviens.")
+
+
+def _asked(world):
+    """A board steward past its threshold with a message waiting, and the pass that asks it to leave; its session."""
+    world.define("b", TWO)
+    first = world.boards.tell("b", "Bonjour.")
+    world.boards.tell("b", "Et la carte 3 ?")
+    run = world.sessions.get(first.session).runs[-1].id
+    world.agent.usage(run, used=160_000, window=200_000)
+    world.agent.finish(run, result="Fait.")
+    world.sessions.sweep()
+    return first.session
+
+
+def _handovers(world):
+    return [x.text for x in world.journal.page("board:b").lines if x.kind == "handover"]
+
+
+@pytest.mark.proves("661:C3")
+def test_a_quota_cut_on_the_last_run_gives_one_last_run_and_one_line(world):
+    first = _asked(world)
+    world.boards.sync()
+    world.sessions.sweep()
+    run = world.sessions.get(first).runs[-1].id
+    world.agent.rate_limits(run, RateWindowView(kind="seven_day", used=1.0, resets_at="2026-11-30T16:00:00Z", status="rejected"))
+    world.agent.finish(run, result="You've hit your limit", rc=1, error=True)
+    for _ in range(3):
+        world.sessions.sweep()
+        world.boards.sync()
+    assert len(world.sessions.get(first).runs) == 2
+    assert _handovers(world) == ["steward-b, fin de son dernier run : Fait."]
+
+
+@pytest.mark.proves("661:C5")
+@pytest.mark.parametrize("closed", ["before", "during", "after"])
+def test_a_relief_waits_for_the_quota_to_reopen(world, closed):
+    first = _asked(world)
+    if closed == "before":
+        world.held = "quota atteint"
+    world.boards.sync()
+    world.sessions.sweep()
+    if closed == "during":
+        world.held = "quota atteint"
+    if closed != "before":
+        world.agent.finish(world.sessions.get(first).runs[-1].id, result="Ma passation.")
+    if closed == "after":
+        world.held = "quota atteint"
+    for _ in range(3):
+        world.sessions.sweep()
+        assert world.boards.sync().relieved == []
+    assert _handovers(world) == [] and len(world.boards.steward_conversations("b")) == 1
+    world.held = ""
+    world.sessions.sweep()
+    if closed == "before":
+        world.agent.finish(world.sessions.get(first).runs[-1].id, result="Ma passation.")
+        world.sessions.sweep()
+    assert world.boards.sync().relieved == ["steward-b"]
+    assert _handovers(world) == ["steward-b : Ma passation."]
+
+
+def test_passes_under_a_pause_leave_no_line_on_the_trail_of_a_worn_steward(world):
+    first = _asked(world)
+    before = len(world.sessions.trail(first))
+    world.paused = True
+    for _ in range(3):
+        world.boards.sync()
+    assert len(world.sessions.trail(first)) == before

@@ -39,6 +39,8 @@ def test_a_delegation_of_a_session_at_a_runner_is_born_at_the_same_runner(line, 
 
 def test_a_relieved_agent_stays_at_its_runner(line, runner):
     line.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7", runner=runner)))
+    line.agent.finish(line.sessions.get("ravel-7").runs[-1].id)
+    line.sessions.sweep()
     told = line.assignments.tell(
         Relief(key="ravel-7", tell=AssignmentTell(text="suite", birth=Birth(role="ravel", owner="ticket:7")), why="plein"), DIRECTOR
     )

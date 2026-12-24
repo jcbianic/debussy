@@ -206,6 +206,19 @@ session n'est pas « pleine », la carte suivante irait sinon à l'ancienne), et
 les conversations du Board Steward). Les cartes entrées avant la naissance de l'affectation, la première de la toute première
 affectation comprise, ne sont pas comptées.
 
+## Amendement (2026-12-23, carte 661 « La passation d'un steward »)
+
+**D5 ter. Le partant écrit sa passation dans un dernier run.**
+
+- Au seuil de contexte comme au compte de cartes, la passe demande au steward sa passation, et un dernier run a lieu **après** le seuil :
+  exception à « la relève se fait avant le suivant ».
+- Ce run ne lit que la demande. Les messages arrivés avant ou pendant attendent la relève, qui les donne au successeur après la passation.
+  On ne le demande qu'une fois ; une demande que son propriétaire refuse de lancer (un hook absent, ADR 0118) est abandonnée, une demande ratée ou un run coupé n'est pas rejoué, et un run vivant depuis plus de 10 minutes est arrêté.
+- La relève attend la fin de ce run, et la reprise d'une pause ou d'un quota fermé.
+- À la main, ou pour un message à un steward plein, quelqu'un attend : la relève est immédiate. La passation est alors la fin du dernier
+  run qui a dit quelque chose, annoncée comme telle, comme lorsque le dernier run échoue ou se tait.
+- La demande est une consigne que le core donne à un agent : exception assumée à l'ADR 0017 A12.
+
 ## Amendement de D2 (ADR 0096, carte 167, 2026-11-24)
 
 L'affectation ne garde plus la persona : `Agent.kept()` ne l'écrit plus, et `from_kept` la jette des lignes anciennes. Chaque lancement compose

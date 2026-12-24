@@ -38,7 +38,7 @@
   unlot(key, name, caller)  one of its lots removed
                             a folder Debussy made for another repository is refused
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside;
-                            a relief of its posts at its threshold, with messages waiting, relieved (ADR 0042, D5)
+                            a worn relief of its posts asked for its handover, then relieved once that run is over (ADR 0042, D5 ter)
 
 and, for the Card brick, which asks its card's board before it writes a state, a deposit or a decision:
 
@@ -93,6 +93,7 @@ from debussy.agent import (
     Birth,
     Conversation,
     FromTemplate,
+    Leave,
     Relief,
     Told,
 )
@@ -103,7 +104,7 @@ from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
 from debussy.board.model import Lot, confined, post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
-from debussy.board.reliefs import LINE_MAX, relief_text
+from debussy.board.reliefs import LINE_MAX, Cause, relief_text
 from debussy.board.rules import Rules, ranked
 from debussy.board.stewards import StagePass, StewardsRead, TaskPass, relief_count
 from debussy.board.store import BoardStore
@@ -725,13 +726,22 @@ class Boards:
         return next((a.thread.removeprefix("stage:") for a in owned.assignments if a.key in mine and a.thread.startswith("stage:")), "")
 
     def _relieved_now(self, b: BoardEntry, told: Told, caller: Caller) -> Told:
-        """A message held for the relief of its conversation (its context reached its threshold): the board's conversations at their
-        threshold with a message waiting are relieved at once, and what is told back is the relief that took `told`'s message; `told`
-        itself when none did (paused: the next pass relieves it)."""
-        for a, relief in self._relieve_due(b, self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments, caller):
-            if a.current is not None and a.current.id == told.session:
-                return relief
-        return told
+        """A message held for the relief of its conversation (its context reached its threshold): that conversation is relieved at once,
+        someone waits, so it writes no handover; what is told back is the relief that took `told`'s message. `told` itself when it is
+        not (paused, or it leaves already: the pass relieves it)."""
+        held = self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments
+        a = next((a for a in held if a.current and a.current.id == told.session), None)
+        if a is None or a.current is None or a.current.leaving:
+            return told
+        cause = self._worn(b, a)
+        birth = self._birth_of(b, a) if cause is not None else None
+        if birth is None:
+            return told
+        try:
+            return self._relieve(b.id, a, birth, "", caller, cause=cause)
+        except DomainError:
+            self._synced.refused()
+            return told
 
     def talk(
         self,
@@ -806,20 +816,24 @@ class Boards:
         birth: Birth,
         text: str,
         caller: Caller,
+        cause: Cause | None,
         files: list[Attachment] | None = None,
-        why: str = "",
+        waits: bool = False,
     ) -> Told:
-        """`a`, a relief of one of the board's posts, relieved (ADR 0042, D5): the end of its last run is its handover, written in the
-        board's journal signed by its session; a new relief of its name, `birth`'s, is told it, then `text`, then what waited."""
+        """`a`, a relief of one of the board's posts, relieved for `cause` (ADR 0042, D5): a new relief of its name, `birth`'s, is told the
+        cause and the handover `a` wrote on its last run, whole, else the end of its last run that said something, then `text`, then what
+        waited; once relieved, the same is written in the board's journal signed by its session. `waits`: not while the quota holds."""
         assert a.current is not None
-        said = d.handed_over(self._agents.last_said(a.key))
-        with self._lock, self._store.transaction():
-            self._write(board, Caller("session", a.current.id), "handover", f"{a.name} : {said}")
-        told = "\n\n".join(x for x in (prompts.handover(a.name, said), text.strip()) if x)
+        written = a.current.leaving == "wrote"
+        said = self._agents.handover(a.key)
+        if not written:
+            said = d.handed_over(said)
+        told = "\n\n".join(x for x in (prompts.handover(a.name, said, cause, written), text.strip()) if x)
         tell = AssignmentTell(name=a.name, text=told, birth=birth, files=files or [])
-        return self._agents.tell(
-            Relief(key=a.key, tell=tell, why=why or f"relevée à son seuil : {a.name} passe la main à sa relève"), caller
-        )
+        relief = self._agents.tell(Relief(key=a.key, tell=tell, why=prompts.archived_why(a.name, cause), waits=waits), caller)
+        with self._lock, self._store.transaction():  # once relieved: a relief refused (the pause, a run that goes on) writes nothing
+            self._write(board, Caller("session", a.current.id), "handover", prompts.handover_line(a.name, said, written))
+        return relief
 
     def _relieve_named(self, key: str, name: str, why: str, text: str, caller: Caller) -> Told:
         """The board's post `name` (a steward's assignment: a stage steward, a task steward or a conversation of the Board Steward)
@@ -839,49 +853,58 @@ class Boards:
             raise not_found("STEWARD", f"le board {b.id} n'a pas de steward vivant {name!r}")
         if a.working:
             raise refused("WORKING", f"{name} travaille : arrêtez d'abord son run")
-        return self._relieve(b.id, a, birth, text, caller, why=why)
+        return self._relieve(b.id, a, birth, text, caller, cause=Cause(reason=why))
 
     def _relieved(self) -> builtins.list[str]:
-        """The pass's part (ADR 0042, D5): each relief of a board's posts whose session reached its threshold, at rest with messages
-        waiting for it, relieved; the ones relieved, by name."""
+        """The pass's part (ADR 0042, D5): each relief of a board's posts whose session is worn (`_worn`) asked for its last run, then
+        relieved once that run is over; the ones relieved, by name."""
         with self._lock:
             boards = self._store.listed()
         of = [f"board:{b.id}" for b in boards]
         owned = self._agents.owned_by(of, archived=False) if boards else {}  # every board's posts in one read
-        return [a.name for b in boards for a, _ in self._relieve_due(b, owned[f"board:{b.id}"].assignments, engine("sweep"))]
+        return [name for b in boards for name in self._relieve_due(b, owned[f"board:{b.id}"].assignments, engine("sweep"))]
 
-    def _relieve_due(self, b: BoardEntry, held: Sequence[AssignmentView], caller: Caller) -> builtins.list[tuple[AssignmentView, Told]]:
-        """The posts of the board `b` (`held`: its assignments) whose session reached its threshold, at rest with a message waiting,
-        relieved, each with its relief; a post the board no longer gives, or one that cannot be relieved now (paused), is left to the next
-        pass. A relief writes only its own board's assignments: the caller may read every board's at once, before."""
+    def _relieve_due(self, b: BoardEntry, held: Sequence[AssignmentView], caller: Caller) -> builtins.list[str]:
+        """The posts of the board `b` (`held`: its assignments) moved on in their relief: a worn one is asked to leave, one whose last run
+        is over is relieved, whatever its cause became (what waits for it would wait for ever); the names of those relieved. A post the
+        board no longer gives, or one that cannot move on now (paused, quota closed, at work), is left to the next pass. A relief writes
+        only its own board's assignments: the caller may read every board's at once, before."""
         done = []
-        for a in (a for a in held if a.current and self._worn(b, a)):
+        for a in held:
+            if a.current is None or a.current.leaving == "asked":
+                continue
+            cause = self._worn(b, a)
+            if cause is None and not a.current.leaving:
+                continue
             birth = self._birth_of(b, a)
             if birth is None:
                 continue
             try:
-                done.append((a, self._relieve(b.id, a, birth, "", caller)))
+                if not a.current.leaving:
+                    assert cause is not None
+                    self._agents.tell(Leave(key=a.key, text=prompts.leave(cause)), caller)
+                else:
+                    self._relieve(b.id, a, birth, "", caller, cause=cause, waits=True)
+                    done.append(a.name)
             except DomainError:
                 self._synced.refused()
-                continue
         return done
 
-    def _worn(self, b: BoardEntry, a: AssignmentView) -> bool:
-        """Whether `a`, a post's session, is to be relieved now: at its context threshold with a message waiting, or, a stage steward whose
-        state says `steward_relieve_after`, at rest once that many cards entered the state since its birth (ADR 0042, D5 amended)."""
+    def _worn(self, b: BoardEntry, a: AssignmentView) -> Cause | None:
+        """Why `a`, a post's session, is to be relieved now, None when it is not: a stage steward whose state says `steward_relieve_after`,
+        at rest once that many cards entered the state since its birth, else at its context threshold with a message waiting (ADR 0042,
+        D5 amended). The count is read first: it is the cause said when both are reached."""
         if a.archived:
-            return False  # an archived one waits for no relief: what is told to it is Session's to deliver
-        if a.due and a.current and a.current.pending:
-            return True
+            return None  # an archived one waits for no relief: what is told to it is Session's to deliver
         post = post_of(a.thread)
-        if a.working or post is None or not post.startswith("stage:") or _problem(b.definition):
-            return False
-        state = next((s for s in _parsed(b.definition).cards.states if f"stage:{s.id}" == post), None)
-        return bool(
-            state
-            and state.steward_relieve_after
-            and self._read_cards(lambda c: relief_count(c, b.id, state.id, a), 0) >= state.steward_relieve_after
-        )
+        leaves = a.current is not None and a.current.leaving  # asked already: what runs below it no longer hides the count
+        if (leaves or not a.working) and post is not None and post.startswith("stage:") and not _problem(b.definition):
+            state = next((s for s in _parsed(b.definition).cards.states if f"stage:{s.id}" == post), None)
+            if state and state.steward_relieve_after:
+                cards = self._read_cards(lambda c: relief_count(c, b.id, state.id, a), 0)
+                if cards >= state.steward_relieve_after:
+                    return Cause(cards=cards, state=state.id)
+        return Cause() if a.due and a.current and a.current.pending else None
 
     def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:
         """The birth of the relief of `a`, by the post its thread says: a conversation of the steward, a state's stage steward or a task steward; None
@@ -1058,7 +1081,7 @@ class Boards:
     def relieve_steward(self, key: str, post: str, why: str, name: str = "", caller: Caller = DIRECTOR) -> Told:
         """A steward relieved by the Director (card 80, ADR 0042, D5): `post` (`watch`, `stage:<state>`), the task steward `name` (the first
         by default; a stage steward has one), passes the hand to a new one as the board's file gives it now, told the data of the cards it
-        kept (`relief_text`) and why in the board's journal. The Director's alone, a reason required (`why`, `LINE_MAX` at most). Refused
+        kept (`relief_text`) and why, which its former session is archived with. The Director's alone, a reason required (`why`, `LINE_MAX` at most). Refused
         while its post is switched off (`OFF`: switch it on first) or while it, or a session below it, works (`WORKING`); not found when
         the post is unknown or no steward of it is born."""
         if not is_director(caller):

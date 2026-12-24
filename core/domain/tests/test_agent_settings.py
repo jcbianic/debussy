@@ -208,6 +208,8 @@ def test_a_mission_in_progress_keeps_its_harness_and_its_relief_is_born_on_vibe(
     first = world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=birth))
     world.assignments.edit("lead", AgentEdit(harness="vibe"), DIRECTOR)
     assert world.sessions.get(first.session).session.harness == "claude"
+    world.agent.finish(first.run)
+    world.sessions.sweep()
     told = world.assignments.tell(
         Relief(key="lead-1", tell=AssignmentTell(name="lead-1", text="La passation.", birth=birth), why="relevée"), DIRECTOR
     )

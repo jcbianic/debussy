@@ -514,6 +514,7 @@ class SessionView(View):
     heard: str = ""
     said: str = ""
     archived_at: str | None = None
+    leaving: d.Leaving = ""  # before its relief: asked for its last run, then what that run left (`model.leaving`)
 
     @property
     def live(self) -> bool:
@@ -529,6 +530,7 @@ class SessionView(View):
     def of(cls, x: Listed) -> SessionView:
         s = x.entry
         return cls(
+            leaving=x.leaving,
             id=s.id,
             name=s.name,
             label=s.name,

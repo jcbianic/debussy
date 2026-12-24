@@ -85,7 +85,20 @@ def test_the_director_relieves_a_task_steward_and_its_relief_is_told_the_data_of
     assert [a.archived for a in both] == [False, True]
     prompt = world.agent.launches[-1][0].prompt
     assert f"La carte {c} « Une carte »" in prompt and "essai 1/3" in prompt and f"debussy card show --id {c}" in prompt
-    assert "elle tourne en rond" not in prompt  # the reason is the Director's, for the journal
+
+
+@pytest.mark.proves("661:C7")
+def test_the_director_s_reason_is_in_the_first_message_of_the_relief_born_at_once(world):
+    kept(world)
+    former = world.assignments.get("task-veille-1").assignment.current.id
+    born = len(world.agent.launches)
+    world.boards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
+    assert len(world.agent.launches) == born + 1
+    prompt = world.agent.launches[-1][0].prompt
+    assert (
+        "Tu prends la relève de task-veille-1, relevé par le Directeur. Son motif : « elle tourne en rond ». Fin de son dernier run :"
+    ) in prompt
+    assert world.sessions.get(former).session.archived_reason == "elle tourne en rond"
 
 
 def test_a_relief_says_when_the_card_stands_still_and_in_which_state(world):
@@ -160,3 +173,19 @@ def test_only_the_director_relieves_a_steward(world):
 def test_a_steward_not_born_or_a_post_unknown_is_not_found(world):
     assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.NOT_FOUND, "STEWARD")
     assert refused_with(lambda: world.boards.relieve_steward("veille", "stage:nowhere", "x", "", DIRECTOR)) == (Kind.NOT_FOUND, "STEWARD")
+
+
+@pytest.mark.proves("661:C7")
+def test_under_a_closed_quota_the_director_s_relief_is_born_at_once_from_a_steward_that_leaves(world):
+    stall(world)
+    world.sweep()
+    a = world.assignments.get("task-veille-1").assignment.current.id
+    run = world.sessions.get(a).runs[-1].id
+    world.agent.finish(run, result="La carte est gardée.")
+    world.sessions.sweep()
+    world.held = "quota atteint"
+    world.sessions.leave(a, "Écris ta passation.")
+    world.boards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
+    both = named(world, "task-veille-1")
+    assert [x.archived for x in both] == [False, True]
+    assert world.sessions.get(a).session.archived and world.sessions.get(both[0].current.id).session.pending == 1

@@ -196,3 +196,30 @@ def test_an_archived_relief_past_its_threshold_told_by_the_director_renews_archi
     a = world.assignments.get("assignment:1")
     assert a.assignment.archived and a.assignment.sessions == 2 and all(s.archived for s in a.sessions)
     assert world.assignments.list(owner="ticket:9").total == 0
+
+
+@pytest.mark.proves("661:C8")
+def test_an_assignment_whose_run_goes_on_is_not_relieved(world):
+    first = tell(world.assignments, "Commence.")
+    req = Relief(key="lead-7", tell=AssignmentTell(name="lead-7", text="suite", birth=LEAD), why="plein")
+
+    with pytest.raises(DomainError) as e:
+        world.assignments.tell(req)
+
+    assert e.value.code == "WORKING"
+    a = world.assignments.get("lead-7").assignment
+    assert (a.sessions, a.current.id) == (1, first.session)
+    assert [x.name for x in world.assignments.list(owner="ticket:7", archived=None).assignments] == ["lead-7"]
+
+
+@pytest.mark.proves("661:C4")
+def test_what_an_agent_hands_over_is_the_end_of_its_last_run_done_that_said_something(world):
+    first = tell(world.assignments, "Commence.")
+    assert world.assignments.handover("lead-7") == ""
+    ends(world, first, 1_000, result="La pièce 15 est posée.")
+    ends(world, tell(world.assignments, "Encore."), 1_000, result="  ")
+    failed = tell(world.assignments, "Encore.")
+    world.agent.finish(failed.run, result="Plantage.", rc=1, error=True)
+    world.sessions.sweep()
+
+    assert world.assignments.handover("lead-7") == "La pièce 15 est posée."

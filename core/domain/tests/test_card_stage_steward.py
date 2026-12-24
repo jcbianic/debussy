@@ -159,13 +159,14 @@ def test_a_stage_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next
     tempo.cards.set(str(b), Change.to_state("staging"))
     assert len(tempo.agent.launches) == 1
     tempo.debussy.sweep()
+    tempo.leave()
 
     found = tempo.assignments.list(owner="board:tempo", archived=None).assignments
     assert [(x.name, x.archived) for x in found if x.role == "promoter"] == [("stage-tempo-staging", False), ("stage-tempo-staging", True)]
     prompt = tempo.agent.launches[-1][0].prompt
     assert "La PR de promotion est ouverte." in prompt and f"carte {b}" in prompt
     lines = [x.text for x in tempo.journal.page("board:tempo").lines if x.kind == "handover"]
-    assert lines == ["stage-tempo-staging : La PR de promotion est ouverte."]
+    assert lines == ["stage-tempo-staging, fin de son dernier run : La PR de promotion est ouverte."]
 
 
 def test_a_stage_steward_keeps_its_thread_and_its_relief_is_found_by_it_whatever_its_assignment_is_called(tempo):
@@ -180,6 +181,7 @@ def test_a_stage_steward_keeps_its_thread_and_its_relief_is_found_by_it_whatever
     tempo.cards.set(str(b), Change.to_state("staging"))
     tempo.ledger.db.execute("UPDATE assignments SET name = 'renamed' WHERE role = 'promoter'")
     tempo.debussy.sweep()
+    tempo.leave()
     found = tempo.assignments.list(owner="board:tempo", archived=None).assignments
     assert [(x.name, x.thread, x.archived) for x in found if x.role == "promoter"] == [
         ("renamed", "stage:staging", False),
@@ -286,3 +288,22 @@ def test_a_card_put_aside_that_enters_a_stewarded_state_summons_no_one_until_it_
     tempo.cards.set(str(c), Change.aside(on=False))
     tempo.sweep()
     assert f"carte {c}" in said(tempo)[-1]
+
+
+@pytest.mark.proves("661:C1")
+def test_at_the_threshold_the_stage_steward_is_asked_for_its_handover(tempo):
+    a, b = new(tempo), new(tempo)
+    tempo.cards.set(str(a), Change.to_state("staging"))
+    (first,) = promoter(tempo)
+    run = tempo.sessions.get(first.current.id).runs[-1].id
+    tempo.agent.usage(run, used=150_000, window=200_000)
+    tempo.agent.finish(run, result="Fait.")
+    tempo.sessions.sweep()
+    tempo.cards.set(str(b), Change.to_state("staging"))
+    tempo.debussy.sweep()
+    tempo.sessions.sweep()
+    assert tempo.agent.launches[-1][0].prompt.startswith("Tu vas être relevé : ton contexte est plein. Ceci est ton dernier run.")
+    tempo.leave("La 12 attend.")
+    assert "dont le contexte s'est rempli. Voici la passation qu'il t'a écrite :\n\nLa 12 attend." in tempo.agent.launches[-1][0].prompt
+    lines = [x.text for x in tempo.journal.page("board:tempo").lines if x.kind == "handover"]
+    assert lines == ["stage-tempo-staging : La 12 attend."]

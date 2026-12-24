@@ -6,10 +6,10 @@ its owner is an opaque `<kind>:<ref>` it keeps and never reads, as Session does 
 
 Its interface is this package, and nothing else may be imported from outside the brick:
 
-    from debussy.agent import Assignments, AssignmentTell, Birth, Conversation, Delegation, Relief
+    from debussy.agent import Assignments, AssignmentTell, Birth, Conversation, Delegation, Leave, Relief
     assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7", brief="…")), caller)   # born, then told
     assignments.tell(AssignmentTell(name="lead-7", text="et ensuite ?"), caller)          # told through its current session
-                              # `tell` is the one door to act: an `AssignmentTell`, a `Delegation`, a `Relief` or a `Conversation`, each with its own refusals
+                              # `tell` is the one door to act: an `AssignmentTell`, a `Delegation`, a `Relief`, a `Leave` or a `Conversation`, each with its own refusals
     assignments.archive("lead-7", caller, reason="…")   # its sessions and its delegations' archived; with `outcome="done"|"dropped"`, the conversation closed (ADR 0092)
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
     assignments.tell(Delegation(to="satie", brief="Relis la PR 12.", text="go"), session)   # a session of an assignment asks an agent
@@ -28,7 +28,8 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.costs("lead", since="2026-11-01", version=2)   # what a session of it costs: mean, median, p90, histogram, its usual range (kernel.usual), the days' series (a session alone, whole, on the day it started)
     assignments.owned_by(["ticket:7"])["ticket:7"].current("lead")        # what an owner has through its assignments; the current session of the one in a role
     assignments.labels(["assignment:3"])    what a person reads of the sessions of these owners, « Verdi · steward d'étape landing · Debussy »
-    assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
+    assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last
+    assignments.handover("assignment:3")   # the end of its last run done that said something: what a relief hands over
     SessionView, Told, Attachment     Session's words its verbs speak (a current session, what a message did, a file attached), for a brick
                                       above that names no Session
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
@@ -173,6 +174,7 @@ from debussy.agent.views import (
     FromTemplate,
     Instructions,
     Learning,
+    Leave,
     NewAgent,
     OwnerWork,
     PostWork,
@@ -292,6 +294,7 @@ __all__ = [
     "FromTemplate",
     "Instructions",
     "Learning",
+    "Leave",
     "NewAgent",
     "OwnerWork",
     "PostWork",

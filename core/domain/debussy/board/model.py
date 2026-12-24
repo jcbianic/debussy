@@ -119,7 +119,7 @@ THREADS = {"steward": "steward", "stage": "steward d'étape {}", "task": "stewar
 
 
 def handed_over(result: str) -> str:
-    """The handover a relief that leaves writes in its owner's journal (ADR 0042, D5): the end of its last run, its last words."""
+    """What a relief that leaves without writing a handover hands over (ADR 0042, D5): the end of its last run that said something."""
     said = result.strip()
     if len(said) > HANDOVER_MAX:
         said = "…" + said[-HANDOVER_MAX:]

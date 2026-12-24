@@ -51,7 +51,7 @@ function assert(ok, why) { if (!ok) throw new Error(why); }
 export async function threadsCase(context, hands = {}) {
   const now = Date.now();
   const hand = (who, min) => ({ who, said: `Dit par ${who}`, since: new Date(now - min * 60_000).toISOString() });
-  const session = (id, title) => ({ id, name: id, title, status: "done", owner: "", harness: "claude", label: "", model: "", effort: "", cwd: "", role: "", role_name: "", requester: "", requester_name: "", owner_name: "", thread: "", said: "", failure: "", heard: "", held: "", held_at: "", held_why: "", cut_at: "", started_at: "", ended_at: null, archived: false, archived_at: null, archived_reason: "", awaits: false, context: null, cost_usd: 0, pending: 0, pending_since: "", runner: "", runs: 0, sub_sessions: 0, tree_active: 0, tree_cost_usd: 0, tree_pending: 0 });
+  const session = (id, title) => ({ id, name: id, title, status: "done", owner: "", harness: "claude", label: "", model: "", effort: "", cwd: "", role: "", role_name: "", requester: "", requester_name: "", owner_name: "", thread: "", said: "", failure: "", heard: "", held: "", held_at: "", held_why: "", cut_at: "", started_at: "", ended_at: null, archived: false, archived_at: null, archived_reason: "", awaits: false, context: null, leaving: "", cost_usd: 0, pending: 0, pending_since: "", runner: "", runs: 0, sub_sessions: 0, tree_active: 0, tree_cost_usd: 0, tree_pending: 0 });
   const state = { a: "director", b: "director", c: "director", ...hands };
   const titles = ["Premier fil", "Deuxième fil", "Troisième fil"];
   const conversation = (key, title, who, min) => ({
