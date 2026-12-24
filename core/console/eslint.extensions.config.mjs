@@ -1,14 +1,14 @@
-// The ESLint of the extensions' console layers (`extensions/<x>/debussy_<x>/console`), which live outside this folder: run from `extensions/`
-// with this file (`pnpm lint` does, and lint/rules.test.mjs). Only the i18n rules apply to them, and the one that keeps their Nuxt UI
+// The ESLint of the extensions' console layers (`extensions/<x>/debussy_<x>/console`), which live outside this folder: linted with
+// `extensions/` as ESLint's `cwd` (by `pnpm lint` and lint/rules.test.mjs). Only the i18n rules apply to them, and the one that keeps their Nuxt UI
 // components styled (their sources are scanned with the console's): Nuxt's configuration is kept for its parsers and plugins, its rules
 // dropped. Widening it to the rest of the console's rules is another subject.
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import { RAW_TEXT, plugin } from "./lint/debussy.mjs";
 
-// Nuxt's configuration looks for TypeScript from the working folder, `extensions/` here, which has none: its parser is found from this one.
+// Nuxt's configuration looks for TypeScript from the working folder: its parser is found from this one, wherever ESLint is run from.
 const from = process.cwd();
 process.chdir(import.meta.dirname);
-// Not through `withNuxt`: it also writes the rules' types, .nuxt/eslint-typegen.d.ts, which is the console's ESLint's to write, and `pnpm lint` runs both at once.
+// Not through `withNuxt`: it also writes the rules' types, .nuxt/eslint-typegen.d.ts, which is the console's ESLint's to write: each would undo the other's at every lint.
 const { configs } = await import("./.nuxt/eslint.config.mjs");   // its configuration is made when it is imported
 const nuxt = await configs.clone().append(...vueI18n.configs["flat/base"]);
 process.chdir(from);

@@ -140,8 +140,11 @@ def test_the_json_schema_is_frozen_until_schema_changes(recorder, tmp_path):
 def test_what_precedes_the_last_flush_survives_a_crash(recorder, tmp_path):
     async def go() -> None:
         recorder.record("route", "GET /before", 0.01)
-        task = asyncio.create_task(recorder.run(every=0.05))
-        await asyncio.sleep(0.3)
+        task = asyncio.create_task(recorder.run(every=0.01))
+        for _ in range(500):
+            if any("GET /before" in p.read_text() for p in (tmp_path / "timings").glob("*.jsonl")):
+                break
+            await asyncio.sleep(0.01)
         recorder.record("route", "GET /after", 0.01)
         task.cancel()  # the process dies: no flush
 
@@ -185,8 +188,11 @@ def test_the_purge_removes_the_files_older_than_yesterday_at_the_start(recorder,
 
     async def go() -> None:
         task = asyncio.create_task(recorder.run(every=60))
-        await asyncio.sleep(0.2)
-        task.cancel()
+        for _ in range(500):
+            if len(list(folder.glob("*.jsonl"))) < 3:
+                break
+            await asyncio.sleep(0.01)
+        task.cancel()  # the purge under way, a thread's, is ended by `asyncio.run`
 
     asyncio.run(go())
     assert sorted(p.name for p in folder.glob("*.jsonl")) == ["2026-11-23.jsonl"]

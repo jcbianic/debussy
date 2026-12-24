@@ -1,9 +1,11 @@
+import json
 import os
 import shutil
 import signal
 import socket
 import subprocess
 import sys
+import threading
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -29,7 +31,8 @@ def console(tmp_path, *, modules=True, built=False):
     (c / "app" / "app.vue").write_text("<template />")
     (c / "pnpm-lock.yaml").write_text("lock v1")
     if modules:
-        (c / "node_modules").mkdir()
+        (c / "node_modules" / ".bin").mkdir(parents=True)
+        (c / "node_modules" / ".bin" / "nuxt").touch()
         (c / "node_modules" / stack.LOCKED).write_text(stack.lock_key(c))
     if built:
         (c / ".output" / "server").mkdir(parents=True)
@@ -46,7 +49,16 @@ def test_a_fresh_checkout_installs_then_builds_from_its_sources(tmp_path):
     assert steps[0].argv == ("pnpm", "install", "--frozen-lockfile")
     c = tmp_path / "core" / "console"
     assert steps[0].marker == (c / "node_modules" / stack.LOCKED, stack.lock_key(c))
-    assert steps[1].env == {} and steps[1].marker == (c / ".output" / ".built-from", stack.sources_key(c))
+    assert steps[1].env == {"MIMALLOC_PURGE_DELAY": "0"} and steps[1].marker == (c / ".output" / ".built-from", stack.sources_key(c))
+    script = json.loads((Path(__file__).parents[2] / "console" / "package.json").read_text())["scripts"]["build"].split()
+    assert steps[1].argv == (f"{c}/node_modules/.bin/{script[0]}", *script[1:])  # not under `pnpm`, which a stopped start leaves at work
+
+
+def test_a_checkout_named_by_a_relative_path_is_built_by_its_own_nuxt(tmp_path, monkeypatch):
+    c = console(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    (build,) = stack.prepare_steps(settings(Path(".")))
+    assert build.argv[0] == f"{c}/node_modules/.bin/nuxt"  # run in the console's folder, from where a relative path leads nowhere
 
 
 def test_a_build_from_other_sources_is_redone_as_after_a_pull(tmp_path):
@@ -73,7 +85,7 @@ def test_the_console_is_built_with_the_layers_of_the_extensions_turned_on(tmp_pa
     s, layer = with_layer(tmp_path)
     assert [x.name for x in stack.prepare_steps(s)] == ["build"]
     [build] = stack.prepare_steps(s)
-    assert build.env == {stack.LAYERS: str(layer)}
+    assert build.env == {"MIMALLOC_PURGE_DELAY": "0", stack.LAYERS: str(layer)}
     assert build.marker == (c / ".output" / ".built-from", stack.sources_key(c, s.layers))
     [dev] = [x for x in stack.commands(s, dev=True) if x.name == "console"]
     assert dev.env[stack.LAYERS] == str(layer)
@@ -151,12 +163,38 @@ def test_a_build_from_other_layers_is_set_aside_and_serves_again_when_they_do(tm
     assert stack.reuse_console(layered) and (c / ".output" / "server" / "index.mjs").read_text() == "layered"
 
 
-def test_at_most_two_builds_stay_aside_the_oldest_goes(tmp_path):
+def test_two_starts_of_a_checkout_prepare_its_console_one_after_the_other_and_share_the_build(tmp_path):
+    console(tmp_path)
+    s, told, waits, found = settings(tmp_path), [], threading.Event(), []
+
+    def say(text):
+        told.append(text)
+        waits.set()
+
+    def second():
+        with stack.preparing(s, say):
+            found.append(stack.prepare_steps(s))
+
+    with stack.preparing(s, told.append):
+        assert [x.name for x in stack.prepare_steps(s)] == ["build"]
+        other = threading.Thread(target=second)
+        other.start()
+        assert waits.wait(10)
+        other.join(0.05)  # were it not held, it would go on meanwhile
+        assert other.is_alive() and not found
+        built_with(s, "first")
+    other.join(10)
+    assert found == [[]] and told == ["console: another start is preparing it, waiting…"]
+
+
+def test_at_most_three_builds_stay_aside_the_oldest_goes(tmp_path):
     c = console(tmp_path)
-    sites = [replace(settings(tmp_path), layers=(tmp_path / f"layer{i}",)) for i in range(4)]
+    sites = [replace(settings(tmp_path), layers=(tmp_path / f"layer{i}",)) for i in range(5)]
     for i, s in enumerate(sites):
         (tmp_path / f"layer{i}").mkdir()
         (tmp_path / f"layer{i}" / "x.ts").write_text(str(i))
+        for old in (c / stack.ASIDE).glob("*"):
+            os.utime(old, (0, old.stat().st_mtime - 1))  # of an age with the next, were both set aside in one tick of the file system
         stack.reuse_console(s)
         built_with(s, str(i))
     stack.reuse_console(settings(tmp_path))

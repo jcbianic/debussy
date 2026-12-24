@@ -43,7 +43,7 @@ def library(world, tmp_path, remote):
 
     def fetch(url, here):  # every library is the local one: what an address says, a test does not reach
         world.fetched.append(url)
-        git.clone(f"file://{remote.root}", here)
+        remote.fetch(url, here)
 
     return world.fonds(tmp_path / "rt", fetch)
 
@@ -226,7 +226,7 @@ def test_a_library_is_refused_when_a_folder_empty_plugged_already_or_asked_by_a_
     empty = Remote(tmp_path / "empty")
     (empty.root / "README.md").write_text("nothing")
     empty.commit()
-    bare = world.fonds(tmp_path / "rt2", lambda url, here: git.clone(f"file://{empty.root}", here))
+    bare = world.fonds(tmp_path / "rt2", empty.fetch)
     assert refusal(lambda: bare.add("acme/empty", DIRECTOR)) == (Kind.INVALID, "EMPTY_SOURCE")
     assert not (tmp_path / "rt2" / "library" / "sources" / "acme--empty").exists()
 
@@ -493,7 +493,7 @@ def test_a_skill_an_agent_installs_is_refused_its_drop_through_the_port(world, t
     fonds = Upstream(
         world.folder.parent / FILE,
         tmp_path / "rt" / "library",
-        fetch=lambda url, here: git.clone(f"file://{remote.root}", here),
+        fetch=remote.fetch,
         holders=lambda: holders,
     ).skills
     fonds.add("acme/skills", DIRECTOR)

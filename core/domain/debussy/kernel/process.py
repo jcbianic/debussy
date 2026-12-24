@@ -14,9 +14,12 @@ PROC = Path("/proc")
 
 def runs(pgid: int, proc: Path = PROC) -> bool:
     """Whether a process of the group `pgid` still runs: the group is there and, where `proc` lists the processes (Linux), one of its
-    members is no zombie. Elsewhere, unreadable, or showing none of the group (another namespace's), its being there is all that is known."""
+    members is no zombie, its leader asked first. Elsewhere, unreadable, or showing none of the group (another namespace's), its being there
+    is all that is known."""
     if not _there(pgid):
         return False
+    if _state_in(proc / str(pgid) / "stat", pgid) not in ("", "Z", "X"):
+        return True  # what lives is asked about often: a file, not one for each process of the machine
     try:
         pids = [p for p in os.listdir(proc) if p.isdigit()]
     except OSError:

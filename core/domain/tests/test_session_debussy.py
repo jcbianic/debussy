@@ -26,6 +26,14 @@ def test_an_installed_debussy_is_kept_with_its_commit(world, monkeypatch):
     assert world.sessions.get(told.session).runs[-1].debussy == "0.2.0-nightly.3@acf5069"
 
 
+def test_the_debussy_that_runs_is_read_once_whatever_an_update_installs_since(world, monkeypatch):
+    installed = [("0.2.0", ""), ("0.3.0", "")]
+    monkeypatch.setattr("debussy.session.service.debussy_build", lambda: installed.pop(0))
+    told = [world.sessions.tell(Tell(name=f"lead-{n}", text="un", owner=f"ticket:{n}", role="lead", start=START)) for n in (12, 13)]
+
+    assert [world.sessions.get(t.session).runs[-1].debussy for t in told] == ["0.2.0", "0.2.0"] and installed == [("0.3.0", "")]
+
+
 def test_a_run_of_before_the_column_has_none(world):
     told = world.sessions.tell(Tell(name="lead-12", text="un", owner="ticket:12", role="lead", start=START))
     world.ledger.db.execute("UPDATE runs SET debussy = ''")

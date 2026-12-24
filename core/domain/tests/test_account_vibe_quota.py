@@ -158,7 +158,7 @@ def test_a_slow_mistral_is_a_problem_after_the_timeout(world):
     world.mistral.delay = 1.0
     keyed(world)
     with pytest.raises(DomainError) as e:
-        Vibe("vibe", world.vibe_dir, api=world.mistral.url, api_timeout=0.2).measure()
+        Vibe("vibe", world.vibe_dir, api=world.mistral.url, api_timeout=0.05).measure()
     assert e.value.code == "MISTRAL" and "à temps" in e.value.why
 
 

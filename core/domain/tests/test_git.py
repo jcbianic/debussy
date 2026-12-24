@@ -3,9 +3,11 @@ of GitHub, a branch's diff, Debussy's own repository and checkout, the root of a
 
 import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
+from conftest import built, git, stamped
 from debussy.git import (
     BranchChanges,
     Gh,
@@ -13,10 +15,13 @@ from debussy.git import (
     IssueProject,
     Pull,
     Ref,
+    armed,
     blob,
     branch_changes,
+    busy,
     changes,
     clone,
+    drafted,
     drift,
     export,
     fetch,
@@ -24,7 +29,9 @@ from debussy.git import (
     head,
     is_pull,
     is_repository,
+    pending,
     pulled,
+    record,
     refresh,
     review_payload,
     revision,
@@ -213,18 +220,22 @@ def test_the_root_of_a_tree_is_the_nearest_folder_that_holds_git_s_folder_or_fil
     assert not is_repository(tmp_path / "repo" / "a") and not is_repository(tmp_path / "nowhere")  # not one that a parent holds
 
 
+def inside(repo):
+    """The function that runs git in `repo`, and gives what it says."""
+    return lambda *args: git(repo, *args).strip()
+
+
+def cloned(at):
+    """A repository with one commit on `main`, and a clone of it."""
+    git(at, "init", "-q", "-b", "main", str(at / "origin"))
+    git(at / "origin", "commit", "-q", "--allow-empty", "-m", "base")
+    git(at, "clone", "-q", str(at / "origin"), str(at / "clone"))
+
+
 def a_clone(tmp_path):
-    """A clone of a repository with one commit on `main`, git's identity given: `(clone, git)` where `git(*args)` runs in the clone."""
-    origin, clone = tmp_path / "origin", tmp_path / "clone"
-    ident = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
-    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
-    subprocess.run(["git", "-C", str(origin), *ident, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
-    subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True)
-
-    def in_clone(*args):
-        return subprocess.run(["git", "-C", str(clone), *ident, *args], check=True, capture_output=True, text=True).stdout.strip()
-
-    return clone, in_clone
+    """That clone and its git: `(clone, git)`."""
+    clone = built(tmp_path, cloned) / "clone"
+    return clone, inside(clone)
 
 
 def test_a_worktree_s_stamp_moves_with_its_branch_and_never_with_a_read(tmp_path):
@@ -270,6 +281,15 @@ def test_the_most_recent_branch_of_a_name_is_the_one_found(tmp_path, monkeypatch
         g("checkout", "-q", "-b", branch, "main")
         g("commit", "-q", "--allow-empty", "-m", branch)
     assert branch_changes(clone, CARD).branch == "card-7-later"
+
+
+@pytest.mark.parametrize("space", ["\u00a0", "\u3000", "\u2028"], ids=["no-break", "ideographic", "line"])
+def test_a_branch_with_a_space_of_unicode_in_its_name_is_found_and_hides_no_other(tmp_path, space):
+    clone, g = a_clone(tmp_path)
+    for branch in (named := f"corrige{space}le-menu", "card-7"):
+        g("checkout", "-q", "-b", branch, "main")
+        g("commit", "-q", "--allow-empty", "-m", branch)
+    assert [branch_changes(clone, ref).branch for ref in (CARD, Ref(named))] == ["card-7", named]
 
 
 def test_a_missing_base_is_said_with_where_it_was_looked_for_and_no_file(tmp_path):
@@ -387,8 +407,9 @@ def test_a_commit_that_is_no_longer_in_the_history_of_the_folder_is_ahead_of_not
     g("commit", "-q", "--allow-empty", "-m", "other")
     d = drift(clone, deposited)
     assert d is not None and d.ahead is None and d.modified == 0
-    d = drift(clone, "0123456789abcdef0123456789abcdef01234567")
-    assert d is not None and d.ahead is None
+    for unknown in ("0123456789abcdef0123456789abcdef01234567", ""):
+        d = drift(clone, unknown)
+        assert d is not None and d.ahead is None
 
 
 def test_a_folder_that_is_no_worktree_has_no_drift_even_inside_another_repository(tmp_path, monkeypatch):
@@ -397,13 +418,16 @@ def test_a_folder_that_is_no_worktree_has_no_drift_even_inside_another_repositor
     inner.mkdir()
     assert drift(inner, "abc") is None  # git would answer for the repository around it: it is not this folder's worktree
     assert drift(tmp_path / "nowhere", "abc") is None
+    git(tmp_path, "init", "-q", str(tmp_path / "unborn"))
+    assert drift(tmp_path / "unborn", "abc") is None  # a worktree's root, with no commit yet
     monkeypatch.setenv("PATH", "")
     assert drift(clone, "abc") is None
 
 
-def a_tree(tmp_path):
-    """A clone whose `origin/HEAD` is `main`, with a base commit holding `a.py` (3 lines), `b.py` (2) and a binary file; `(clone, git)`."""
-    clone, g = a_clone(tmp_path)
+def cloned_with_files(at):
+    """A clone whose `origin/HEAD` is `main`, with a base commit holding `a.py` (3 lines), `b.py` (2) and a binary file."""
+    cloned(at)
+    clone, g = at / "clone", inside(at / "clone")
     (clone / "a.py").write_text("1\n2\n3\n")
     (clone / "b.py").write_text("x\ny")  # no newline at its end: still 2 lines
     (clone / "logo.png").write_bytes(b"\x89PNG\0\0")
@@ -412,7 +436,11 @@ def a_tree(tmp_path):
     g("update-ref", "refs/remotes/origin/main", "HEAD")  # origin is a checked-out repository: it takes no push
     g("remote", "set-head", "origin", "main")
     g("checkout", "-q", "-b", "card-7")
-    return clone, g
+
+
+def a_tree(tmp_path):
+    clone = built(tmp_path, cloned_with_files) / "clone"
+    return clone, inside(clone)
 
 
 def test_a_tree_gives_its_commit_its_base_and_the_lines_of_each_tracked_file_binary_left_out(tmp_path):
@@ -479,28 +507,26 @@ def test_outside_a_repository_or_with_no_commit_or_with_no_git_a_tree_is_none_an
     assert tree(clone) is None
 
 
-def a_library(tmp_path):
-    """A repository holding a skill in `skills/tdd`, at two commits, and a shallow copy of it: `(copy, first, second, commit)`."""
-    origin = tmp_path / "lib"
-    ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
-
-    def g(*args):
-        return subprocess.run(["git", "-C", str(origin), *ident, *args], check=True, capture_output=True, text=True).stdout.strip()
-
-    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+def library(at):
+    """A repository `lib` holding a skill in `skills/tdd`, at two commits, and `copy`, a shallow copy of it."""
+    origin, g = at / "lib", inside(at / "lib")
+    git(at, "init", "-q", "-b", "main", str(origin))
     (origin / "skills" / "tdd").mkdir(parents=True)
     (origin / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\n---\nTest first.\n")
     (origin / "README.md").write_text("A library.\n")
     g("add", "-A")
     g("commit", "-q", "-m", "one")
-    first = g("rev-parse", "HEAD")
     (origin / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\n---\nTest first, always.\n")
     (origin / "skills" / "tdd" / "notes.md").write_text("More.\n")
     g("add", "-A")
     g("commit", "-q", "-m", "two")
-    copy = tmp_path / "copy"
-    clone(f"file://{origin}", copy)
-    return copy, first, g("rev-parse", "HEAD"), g
+    clone(f"file://{origin}", at / "copy")
+
+
+def a_library(tmp_path):
+    """That library: `(copy, first, second, git)`, its two commits and the git of the repository copied."""
+    g = inside(built(tmp_path, library) / "lib")
+    return tmp_path / "copy", *g("rev-parse", "HEAD~1", "HEAD").split(), g
 
 
 def test_a_folder_has_a_version_a_shallow_copy_fetches_an_older_commit_and_says_what_changed(tmp_path):
@@ -517,29 +543,24 @@ def test_a_folder_has_a_version_a_shallow_copy_fetches_an_older_commit_and_says_
     assert changes(copy, first, second, "")[0].startswith("diff --git a/skills/tdd/SKILL.md")
 
 
-def an_origin(tmp_path, branch="main"):
-    """A repository on `branch`, one commit, and a shallow copy of it: `(origin, copy, g)`; `g` runs git in the origin."""
-    origin = tmp_path / "origin"
-    ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
-
-    def g(*args):
-        return subprocess.run(["git", "-C", str(origin), *ident, *args], check=True, capture_output=True, text=True).stdout.strip()
-
-    subprocess.run(["git", "init", "-q", "-b", branch, str(origin)], check=True)
+def copied(at, branch):
+    """A repository on `branch`, one commit, and a shallow copy of it."""
+    origin, g = at / "origin", inside(at / "origin")
+    git(at, "init", "-q", "-b", branch, str(origin))
     (origin / "a.txt").write_text("one\n")
     g("add", "-A")
     g("commit", "-q", "-m", "one")
-    copy = tmp_path / "copy"
-    clone(f"file://{origin}", copy)
-    return origin, copy, g
+    clone(f"file://{origin}", at / "copy")
+
+
+def an_origin(tmp_path, branch="main"):
+    """That repository and its copy: `(origin, copy, g)`; `g` runs git in the origin."""
+    built(tmp_path, copied, branch)
+    return tmp_path / "origin", tmp_path / "copy", inside(tmp_path / "origin")
 
 
 def refs(copy):
-    return set(
-        subprocess.run(
-            ["git", "-C", str(copy), "for-each-ref", "--format=%(refname)"], check=True, capture_output=True, text=True
-        ).stdout.split()
-    )
+    return set(git(copy, "for-each-ref", "--format=%(refname)").split())
 
 
 def test_an_update_follows_a_force_push_of_the_default_branch(tmp_path):
@@ -557,6 +578,24 @@ def test_an_update_follows_the_default_branch_once_renamed(tmp_path):
     g("commit", "-q", "--allow-empty", "-m", "two")
     update(copy)
     assert revision(copy) == g("rev-parse", "HEAD")
+
+
+def test_a_draft_waits_beyond_the_default_branch_whatever_its_name(tmp_path):
+    _, copy, _ = an_origin(tmp_path, branch="trunk")
+    drafted(copy, draft := tmp_path / "draft", "debussy/draft")
+    assert armed(copy) and pending(draft, "debussy/draft") == []
+    (draft / "a.txt").write_text("two\n")
+    record(draft, ["a.txt"], "un geste")
+    assert pending(draft, "debussy/draft") == ["un geste"]
+
+
+def test_a_draft_is_made_of_the_remotes_branch_when_a_local_one_has_its_name(tmp_path):
+    _, copy, _ = an_origin(tmp_path)
+    git(copy, "checkout", "-q", "-b", "origin/main"), git(copy, "commit", "-q", "--allow-empty", "-m", "a slip")
+    for _ in ("made", "put back"):
+        drafted(copy, draft := tmp_path / "draft", "debussy/draft")
+        assert git(draft, "rev-parse", "HEAD") == git(copy, "rev-parse", "refs/remotes/origin/main")
+        assert pending(draft, "debussy/draft") == []
 
 
 def test_an_update_brings_no_other_branch(tmp_path):
@@ -623,6 +662,7 @@ def test_a_revision_read_twice_starts_no_git_the_second_time(tmp_path, git_runs)
 
 def test_a_commit_made_by_hand_in_the_copy_is_seen_without_anything_clearing_the_memory(tmp_path, git_runs):
     copy, _, second, _ = a_library(tmp_path)
+    stamped(copy / ".git" / "refs" / "heads")  # else the commit may be made in the same tick as the copy
     assert revision(copy) == second
     subprocess.run(
         ["git", "-C", str(copy), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], check=True
@@ -666,7 +706,9 @@ def test_a_file_is_read_as_it_is_at_a_commit_its_size_known_before_its_content(t
     assert blob(copy, first, "skills/tdd/SKILL.md", 1000) == b"---\nname: tdd\n---\nTest first.\n"
     assert blob(copy, second, "skills/tdd/notes.md", 1000) == b"More.\n"
     assert blob(copy, first, "skills/tdd/notes.md", 1000) is None
-    assert blob(copy, second, "skills/tdd", 1000) is None
+    assert blob(copy, second, "skills/tdd", 1000) is None and blob(copy, first, "skills/tdd/", 1000) is None
+    assert blob(copy, second, "skills/tdd", 5) is None  # a folder over the limit is no file either
+    assert blob(copy, first, "./skills/tdd/SKILL.md", 1000) == blob(copy, first, "skills/tdd/SKILL.md", 1000)
     with pytest.raises(DomainError) as e:
         blob(copy, second, "README.md", 5)
     assert e.value.kind == Kind.INVALID and e.value.code == "TOO_BIG"
@@ -776,6 +818,36 @@ def test_a_base_found_only_on_the_remote_is_said_remote_with_the_last_fetch(tmp_
     assert branch_changes(clone, Ref("epic")).head.remote is False
 
 
+def test_a_clone_a_folder_in_it_and_a_linked_worktree_are_read_where_git_says_it_keeps_them(tmp_path):
+    """Their last fetch, a merge under way and the lock of a fetch (`kept`, `kept_for`): against what `git rev-parse` answers."""
+    clone, g = a_clone(tmp_path)
+    linked, inner = tmp_path / "linked", clone / "docs"
+    g("worktree", "add", "-q", "-b", "card-7", str(linked))
+    inner.mkdir()
+    (linked / "docs").mkdir()
+    where = lambda at, *args: Path(inside(at)("rev-parse", "--path-format=absolute", *args))  # noqa: E731
+    for day, at in ((1, clone), (2, linked)):
+        where(at, "--git-path", "FETCH_HEAD").touch()
+        os.utime(where(at, "--git-path", "FETCH_HEAD"), (86400 * day, 86400 * day))
+    said = [branch_changes(at, CARD).fetched_at for at in (clone, inner, linked, linked / "docs")]
+    assert said == ["1970-01-02T00:00:00Z", "1970-01-02T00:00:00Z", "1970-01-03T00:00:00Z", "1970-01-03T00:00:00Z"]
+    assert refresh(linked) and (clone / ".git" / "debussy.lock").is_file() and where(linked, "--git-common-dir") == clone / ".git"
+    where(linked, "--git-path", "MERGE_HEAD").touch()
+    assert (busy(clone), busy(linked)) == (False, True)
+
+
+def test_a_bare_clone_and_a_link_into_a_clone_say_their_last_fetch_and_hold_their_repositorys_lock(tmp_path):
+    clone, _ = a_clone(tmp_path)
+    (clone / "docs").mkdir()
+    (link := tmp_path / "docs").symlink_to(clone / "docs")
+    git(tmp_path, "clone", "-q", "--bare", str(tmp_path / "origin"), str(bare := clone / "bare.git"))  # in another repository's folder
+    for day, (at, repository) in enumerate(((link, clone / ".git"), (bare, bare)), 1):
+        (repository / "FETCH_HEAD").touch()
+        os.utime(repository / "FETCH_HEAD", (86400 * day, 86400 * day))
+        assert branch_changes(at, CARD).fetched_at == f"1970-01-0{day + 1}T00:00:00Z"
+        assert refresh(at) and (repository / "debussy.lock").is_file()
+
+
 def test_a_default_head_pushed_only_is_found_on_origin_by_prefix(tmp_path):
     clone, g = a_clone(tmp_path)
     g("checkout", "-q", "-b", "card-7-work")
@@ -805,31 +877,28 @@ def test_a_local_default_head_wins_over_the_one_on_origin(tmp_path, monkeypatch)
     assert found.head.name == "card-7" and found.head.remote is False
 
 
-def a_remote(tmp_path):
-    """A repository with a `main` and a `side` branch, and the function that runs git in it."""
-    origin = tmp_path / "origin"
-    origin.mkdir()
-
-    def g(*args):
-        done = subprocess.run(
-            ["git", "-C", str(origin), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
-
+def with_a_side(origin):
+    """A repository with a `main` and a `side` branch."""
+    g = inside(origin)
     g("init", "-q", "-b", "main")
     (origin / "a.txt").write_text("a\n")
     g("add", "."), g("commit", "-qm", "one")
     g("checkout", "-q", "-b", "side")
     g("commit", "-q", "--allow-empty", "-m", "side")
     g("checkout", "-q", "main")
-    return origin, g
+
+
+def a_remote(tmp_path):
+    """That repository, and the function that runs git in it."""
+    origin = built(tmp_path / "origin", with_a_side)
+    return origin, inside(origin)
 
 
 def test_a_whole_copy_holds_every_branch_and_no_working_tree(tmp_path):
     origin, _ = a_remote(tmp_path)
     copy = tmp_path / "copies" / "acme" / "app"
     clone(f"file://{origin}", copy, whole=True)
-    heads = subprocess.run(["git", "-C", str(copy), "branch", "-r"], capture_output=True, text=True, check=True).stdout
+    heads = git(copy, "branch", "-r")
     assert "origin/main" in heads and "origin/side" in heads
     assert not (copy / "a.txt").exists() and not list(copy.parent.glob(".*.tmp"))  # no checkout, and the temporary renamed away
     shallow = tmp_path / "shallow"
@@ -848,8 +917,7 @@ def test_a_copy_keeps_no_local_branch_so_a_moved_base_is_read_as_it_is_on_origin
     (origin / "m.txt").write_text("m\n")
     g("add", "."), g("commit", "-qm", "main moves")
     assert refresh(copy) is True
-    locals_ = subprocess.run(["git", "-C", str(copy), "for-each-ref", "refs/heads"], capture_output=True, text=True, check=True).stdout
-    assert locals_.strip() == ""
+    assert git(copy, "for-each-ref", "refs/heads").strip() == ""
     found = branch_changes(copy, Ref("work"), Ref("main"))
     assert found.base.name == "origin/main" and [f.path for f in found.files] == ["w.txt"]
 
@@ -868,7 +936,7 @@ def test_a_refresh_brings_a_new_branch_and_prunes_a_deleted_one(tmp_path):
     g("branch", "-D", "side")
     g("branch", "later")
     assert refresh(copy) is True
-    heads = subprocess.run(["git", "-C", str(copy), "branch", "-r"], capture_output=True, text=True, check=True).stdout
+    heads = git(copy, "branch", "-r")
     assert "origin/later" in heads and "origin/side" not in heads
     assert (copy / ".git" / "FETCH_HEAD").exists()
 
@@ -878,8 +946,10 @@ def test_a_refresh_that_fails_says_so_and_raises_nothing(tmp_path):
     origin, _ = a_remote(tmp_path)
     copy = tmp_path / "copy"
     clone(f"file://{origin}", copy, whole=True)
+    os.utime(copy / ".git" / "FETCH_HEAD", (86400, 86400))
     origin.rename(tmp_path / "moved")
     assert refresh(copy) is False
+    assert branch_changes(copy, Ref("side")).fetched_at == "1970-01-02T00:00:00Z"  # git emptied the file: a failed try is no fetch
 
 
 def test_gh_lists_open_pull_requests_by_all_their_labels_and_their_assignee(tmp_path):
@@ -911,14 +981,9 @@ def test_the_pull_requests_of_a_group_are_kept_like_its_issues_and_read_anew_whe
     assert (tmp_path / "args").exists()
 
 
-def a_tagged_remote(tmp_path):
+def tagged(src):
     """A repository whose tag `v1` holds `notes.toml` and whose later commit (the default branch) holds another one."""
-    src = tmp_path / "src"
-    src.mkdir()
-
-    def run(*args):
-        subprocess.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
-
+    run = inside(src)
     run("init", "-q", "-b", "main")
     (src / "notes.toml").write_text("at-tag\n")
     run("add", ".")
@@ -926,7 +991,10 @@ def a_tagged_remote(tmp_path):
     run("tag", "v1")
     (src / "notes.toml").write_text("later\n")
     run("commit", "-q", "-am", "two")
-    return str(src)
+
+
+def a_tagged_remote(tmp_path):
+    return str(built(tmp_path / "src", tagged))
 
 
 def test_a_file_is_read_at_a_tag_of_a_remote_through_a_cached_partial_copy(tmp_path):

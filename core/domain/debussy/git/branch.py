@@ -10,8 +10,8 @@ text is read here and understood by `patch`. What a branch is the work of, and w
     branch_changes(repo, head, base)   the two refs found (or not, with where each was looked for), the head's files as numbered rows and
                                        its last commit. Raises nothing, returns no None: git that does not answer is `answered=False`
 
-A clone's refs are listed once (`refs/heads` and `refs/remotes/origin`) and the refs are resolved here, in Python: a name received is
-compared with the list and never passed to git, only a ref found in it is. The diff runs on full refs, with no fallback base: with
+A clone's refs are listed once (`refs/heads` and `refs/remotes/origin`, each with its commit) and the refs are resolved here, in Python: a
+name received is compared with the list and never passed to git, only a ref found in it is. The diff runs on full refs, with no fallback base: with
 either ref missing, no file."""
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from pathlib import Path
 
 from debussy.git._process import DEFAULT_BRANCHES, git
 from debussy.git.patch import FilePatch, parse
-from debussy.git.repository import head as commit_of
+from debussy.git.repository import kept_for
 from debussy.kernel.clock import stamp
 
 _HEADS, _ORIGIN = "refs/heads/", "refs/remotes/origin/"
@@ -106,30 +106,31 @@ _DEFAULT = Ref()
 
 
 def branch_changes(repo: Path, head: Ref, base: Ref = _DEFAULT) -> BranchChanges:
-    listed = git("for-each-ref", "--sort=-committerdate", "--format=%(refname)", "refs/heads", "refs/remotes/origin", folder=repo)
-    refs = listed.out.split() if listed.ok else []
-    h, h_looked = _find(head, refs)
-    b, b_looked = _find(base, refs, _ORIGIN)
+    said = "--format=%(refname) %(objectname:short)"
+    listed = git("for-each-ref", "--sort=-committerdate", said, "refs/heads", "refs/remotes/origin", folder=repo)
+    lines = listed.out.split("\n") if listed.ok else []  # a name holds no line feed nor plain space, but any other space of Unicode's
+    commits = dict(line.split(" ") for line in lines if line)  # the newest first, and kept in that order
+    h, h_looked = _find(head, list(commits))
+    b, b_looked = _find(base, list(commits), _ORIGIN)
     if not listed.ok:
         return BranchChanges(Found("", h_looked), Found("", b_looked), (), "", answered=False)
     files: tuple[FilePatch, ...] = ()
     if h and b:
         diff = git("diff", "--no-color", "-U3", f"{b}...{h}", folder=repo)
         files = tuple(parse(diff.out)) if diff.ok else ()
-    commit = (commit_of(repo, h) or "") if h else ""
     return BranchChanges(
         Found(_short(h) if h else "", h_looked, h.startswith(_ORIGIN)),
         Found(_short(b) if b else "", b_looked, b.startswith(_ORIGIN)),
         files,
-        commit,
+        commits.get(h, ""),
         fetched_at=fetched(repo),
     )
 
 
 def fetched(repo: Path) -> str:
-    """The stamp of the clone's last fetch (the mtime of its FETCH_HEAD); empty when the file is not there or git cannot say."""
-    at = git("--no-optional-locks", "rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD", folder=repo)
+    """The stamp of the clone's last fetch (the mtime of its FETCH_HEAD, where `kept_for` says); empty when it was never fetched."""
+    own, _ = kept_for(repo)
     try:
-        return stamp(os.stat(at.out.strip()).st_mtime) if at.ok and at.out.strip() else ""
+        return stamp(os.stat(own / "FETCH_HEAD").st_mtime)
     except OSError:
         return ""

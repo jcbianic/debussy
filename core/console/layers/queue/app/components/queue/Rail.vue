@@ -22,7 +22,7 @@ const memAskable = computed(() => {
   const n = memMib.value;
   return !!c && Number.isInteger(n) && (n === 0 || (n >= c.mem_min_mib && n <= c.mem_max_mib)) && n !== c.mem_mib && String(gio.value) !== kept.value;
 });
-const hold = computed<"bad" | "warn">(() => (props.ceilings?.hold_at === "warn" ? "warn" : "bad"));
+const hold = computed(() => (props.ceilings?.hold_at ?? "bad") as "bad" | "warn" | "never");   // `never`, which the environment alone says, presses neither
 const HOLDS = computed(() => [{ id: "bad", label: t("queue.holdBad"), hint: t("queue.holdBadHint") }, { id: "warn", label: t("queue.holdWarn"), hint: t("queue.holdWarnHint") }] as const);
 </script>
 

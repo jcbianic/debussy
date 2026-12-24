@@ -78,7 +78,7 @@ export function passes(c: DeliveredCard, view: BoardDelivered, f: DeliveredFilte
   return true;
 }
 
-export function counts(view: BoardDelivered, f: DeliveredFilter, key: DeliveredFilterKey, option: string, zone: string): number {
+function counts(view: BoardDelivered, f: DeliveredFilter, key: DeliveredFilterKey, option: string, zone: string): number {
   return view.cards.filter((c) => passes(c, view, f, zone, key) && (key === "theme" ? c.theme === option : key === "type" ? c.type === option : key === "release" ? c.release === option : motherOf(c, view) === option)).length;
 }
 

@@ -2,7 +2,7 @@
 Organisation, the names of the agents its other pages show), and each read named the files and parsed them all, some several times: the
 folder now lists its files again only when its own mtime moved, and a file is parsed again only when its mtime or its size did. What
 changed in the last seconds is read every time: a file system stamps coarsely, and an edit in the same tick as the read before must not
-be missed.
+be missed. The package's own templates are listed by one too (`Templates.ids`).
 
     Folder(path, runtime, written)  over `agents/` (None: no instance) and the runtime, where its lock is
     .stems()                      the names of its `*.toml` files, sorted

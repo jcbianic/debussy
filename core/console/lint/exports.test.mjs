@@ -1,9 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { globSync } from "node:fs";
+import { ROOT } from "./debussy.mjs";
 import { deadExports, consoleSources, UNUSED } from "./exports.mjs";
 
 test("an export with no user is reported, with its file", () => {
   assert.deepEqual(deadExports({ "app/utils/a.ts": "export const unused = 1;\nexport function used() {}\n", "app/utils/b.ts": "const x = used();\n" }), [{ file: "app/utils/a.ts", name: "unused" }]);
+});
+
+test("a list of exports names what it exports, and neither its last comma nor a type", () => {
+  const list = "const a = 1, b = 2;\ntype T = 1;\nexport {\n  a,\n  b as c,\n  type T,\n};\n";
+  assert.deepEqual(deadExports({ "app/utils/a.ts": list }).map(({ name }) => name), ["a", "c"]);
 });
 
 test("an export that another file uses passes: in a script, a template, or Nuxt's auto-import (no import)", () => {
@@ -32,6 +39,10 @@ test("a path with `/**` in a line comment opens no block comment: the code after
     "app/utils/a.ts": "export const used = 1;\n",
     "nuxt.config.ts": "// relays /api/** to the gateway\nimport { used } from \"./app/utils/a\";\nused;\n/* a block */\n",
   }), []);
+});
+
+test("a util or a composable is a .ts file: neither this guard nor `layer-calls` reads the exports of another", () => {
+  assert.deepEqual(globSync("{app,layers/*/app}/{utils,composables}/**/*.{js,jsx,mjs,cjs,tsx,mts,cts}", { cwd: ROOT }), []);
 });
 
 const pinned = (list) => Object.entries(list).flatMap(([file, names]) => Object.keys(names).map((name) => ({ file, name })));

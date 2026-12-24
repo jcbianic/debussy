@@ -2,12 +2,12 @@
 interface, on real clones."""
 
 import os
-import subprocess
 import time
 from pathlib import Path
 
 import pytest
 
+from conftest import built, git
 from debussy.card import Branch, Change, NewCard, Review, ReviewComment, Split, SubCard
 from debussy.git import FilePatch, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -45,13 +45,12 @@ def act(world):
     return world
 
 
-def git(where, *args):
-    subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
-
-
 def based(repo):
-    """`repo` as a clone: a `main` that is its `origin/HEAD`."""
+    """`repo` as a clone: a `main` that is its `origin/HEAD`; what else a test has in that folder, the world's boards and its ledger, a remote, is
+    none of it."""
     git(repo, "init", "-q", "-b", "main")
+    (repo / ".git" / "info").mkdir(exist_ok=True)
+    (repo / ".git" / "info" / "exclude").write_text("boards/\nremote/\nruntime/\n")
     (repo / "keep.txt").write_text("a\n")
     git(repo, "add", "."), git(repo, "commit", "-qm", "base")
     git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -83,7 +82,7 @@ def paths(w, c):
 
 def test_a_declared_pair_is_the_diff_of_the_head_against_its_base_alone(act):
     c = new(act)
-    stacked(act.folder.parent)
+    built(act.folder.parent, stacked)
     act.cards.write(c, Branch(head="fix/x"))
     assert paths(act, c) == ["a.py", "b.py"]
     act.cards.write(c, Branch(head="fix/x", base="epic"))
@@ -113,7 +112,7 @@ def test_two_repositories_each_compare_their_own_pair_their_files_prefixed(world
 
 def test_the_last_declaration_of_a_repository_wins_whole(act):
     c = new(act)
-    stacked(act.folder.parent)
+    built(act.folder.parent, stacked)
     act.cards.write(c, Branch(head="fix/x", base="epic"))
     act.cards.write(c, Branch(head="fix/x"))  # no base: not declared, not kept
     [s] = act.cards.diff(c).sources
@@ -122,7 +121,7 @@ def test_the_last_declaration_of_a_repository_wins_whole(act):
 
 def test_a_declared_head_alone_is_compared_with_the_default_base(act):
     c = new(act)
-    stacked(act.folder.parent)
+    built(act.folder.parent, stacked)
     b = act.cards.write(c, Branch(head="fix/x"))
     assert (b.source.source, b.source.base, b.source.head) == ("declared", "origin/HEAD", "fix/x")
 
@@ -130,7 +129,7 @@ def test_a_declared_head_alone_is_compared_with_the_default_base(act):
 def test_a_declared_name_is_found_exactly_never_by_prefix(act):
     c = new(act)
     repo = act.folder.parent
-    based(repo)
+    built(repo, based)
     commit(repo, "fix/1-x", {"b.py": "B\n"}, "main")
     s = act.cards.write(c, Branch(head="fix/1")).source
     assert (s.missing, s.missing_from) == ("head", "declared")
@@ -142,7 +141,7 @@ def test_a_declared_name_is_found_exactly_never_by_prefix(act):
 
 def test_a_declared_head_not_pushed_yet_is_missing_neutral_and_its_base_still_looked_for(act):
     c = new(act)
-    based(act.folder.parent)
+    built(act.folder.parent, based)
     s = act.cards.write(c, Branch(head="fix/later", base="nope")).source
     assert (s.missing, s.missing_from) == ("base", "declared")  # the wrong base shows before the push
     s = act.cards.write(c, Branch(head="fix/later")).source
@@ -177,7 +176,7 @@ def test_a_card_without_a_board_cannot_declare(world):
 
 def test_a_declaration_answers_how_its_repository_reads_now(act):
     c = new(act)
-    stacked(act.folder.parent)
+    built(act.folder.parent, stacked)
     b = act.cards.write(c, Branch(head="fix/x", base="epic"))
     assert (b.line.kind, b.source.files, b.source.source) == ("branch", 1, "declared")
     assert (b.source.repository, b.source.repository_name) == ("product", "acme/produit")
@@ -186,7 +185,7 @@ def test_a_declaration_answers_how_its_repository_reads_now(act):
 
 def test_a_board_with_no_repositories_reads_the_product_by_its_id_and_its_name(act):
     c = new(act)
-    stacked(act.folder.parent)
+    built(act.folder.parent, stacked)
     [s] = act.cards.diff(c).sources
     assert (s.repository, s.repository_name) == ("product", "acme/produit")
 
@@ -200,7 +199,7 @@ def test_an_instance_with_no_product_names_no_repository(act):
 
 def test_a_review_comment_is_checked_against_the_declared_diff(act):
     c = new(act)
-    stacked(act.folder.parent)
+    built(act.folder.parent, stacked)
     act.cards.write(c, Branch(head="fix/x", base="epic"))
     assert act.cards.write(c, ReviewComment(path="b.py", line=1, text="Vu")).count == 1
     e = refusal(lambda: act.cards.write(c, ReviewComment(path="a.py", line=1, text="Vu")))
@@ -242,7 +241,7 @@ def deposit(w, c, url):
 
 def test_a_pull_request_deposited_gives_head_and_base_without_a_declaration(world):
     c = card(world)
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "fix/x", "epic")
     assert paths(world, c) == ["b.py"]
@@ -252,7 +251,7 @@ def test_a_pull_request_deposited_gives_head_and_base_without_a_declaration(worl
 
 def test_a_declaration_wins_over_the_pull_request_field_by_field(world):
     c = card(world)
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "nope", "epic")
     world.cards.write(c, Branch(head="fix/x"))
@@ -262,7 +261,7 @@ def test_a_declaration_wins_over_the_pull_request_field_by_field(world):
 
 def test_github_is_not_asked_when_the_declaration_gives_both(world):
     c = card(world)
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "x", "y")
     world.cards.write(c, Branch(head="fix/x", base="epic"))
@@ -272,7 +271,7 @@ def test_github_is_not_asked_when_the_declaration_gives_both(world):
 
 def test_a_pull_request_of_another_repository_gives_nothing_here(world):
     c = card(world)
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     deposit(world, c, OTHER)
     world.on_pulls[OTHER] = Pull("open", "t", "fix/x", "epic")
     [s] = world.cards.diff(c).sources
@@ -281,7 +280,7 @@ def test_a_pull_request_of_another_repository_gives_nothing_here(world):
 
 def test_the_last_pull_request_deposited_for_a_repository_wins(world):
     c = card(world)
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     old = "https://github.com/acme/app/pull/4"
     deposit(world, c, old)
     deposit(world, c, PR)
@@ -292,7 +291,7 @@ def test_the_last_pull_request_deposited_for_a_repository_wins(world):
 
 def test_a_pull_request_github_cannot_read_falls_to_the_default_and_says_so(world):
     c = card(world)
-    based(world.folder.parent)
+    built(world.folder.parent, based)
     deposit(world, c, PR)
     [s] = world.cards.diff(c).sources
     assert (s.pull, s.pull_url, s.pull_state, s.source) == (5, PR, "", "default")
@@ -301,7 +300,7 @@ def test_a_pull_request_github_cannot_read_falls_to_the_default_and_says_so(worl
 def test_a_declared_base_read_on_origin_after_a_failed_fetch_is_stale_and_the_default_never_is(world):
     c = card(world)
     repo = world.folder.parent
-    stacked(repo)
+    built(repo, stacked)
     git(repo, "update-ref", "refs/remotes/origin/up", "epic")
     git(repo, "branch", "-D", "epic")
     world.cards.write(c, Branch(head="fix/x", base="up"))
@@ -314,7 +313,7 @@ def test_a_declared_base_read_on_origin_after_a_failed_fetch_is_stale_and_the_de
 def test_a_base_is_read_on_origin_first_so_a_local_branch_left_behind_adds_no_file(world):
     c = card(world)
     repo = world.folder.parent
-    based(repo)
+    built(repo, based)
     commit(repo, "ahead", {"m.py": "M\n"}, "main")  # what others merged: `origin/main` has it, the local `main` does not
     git(repo, "update-ref", "refs/remotes/origin/main", "ahead")
     commit(repo, "fix/x", {"b.py": "B\n"}, "ahead")
@@ -325,7 +324,7 @@ def test_a_base_is_read_on_origin_first_so_a_local_branch_left_behind_adds_no_fi
 
 def test_a_base_that_exists_only_locally_is_found_there(world):
     c = card(world)
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     world.cards.write(c, Branch(head="fix/x", base="epic"))
     [s] = world.cards.diff(c).sources
     assert (s.base, s.stale, paths(world, c)) == ("epic", False, ["b.py"])
@@ -334,7 +333,7 @@ def test_a_base_that_exists_only_locally_is_found_there(world):
 def test_a_head_that_exists_locally_and_on_origin_is_read_locally(world):
     c = card(world)
     repo = world.folder.parent
-    based(repo)
+    built(repo, based)
     commit(repo, "fix/x", {"b.py": "B\n"}, "main")
     git(repo, "update-ref", "refs/remotes/origin/fix/x", "HEAD")
     commit(repo, "fix/x", {"c.py": "C\n"})
@@ -349,11 +348,9 @@ def test_a_head_that_exists_locally_and_on_origin_is_read_locally(world):
 def with_a_remote(world, tmp_path):
     """The card's clone with a real `origin` (a bare repository next to `tmp_path`) and the card's PR `fix/x → main` deposited: `(card,
     other, clone)`, `other` being another clone of the remote, where others merge. The head `fix/x` is the clone's alone."""
-    c, repo = card(world), world.folder.parent
+    c, repo = card(world), built(world.folder.parent, based)
     remote, other = (tmp_path.with_name(f"{tmp_path.name}-{n}") for n in ("remote", "other"))
-    based(repo)
-    subprocess.run(["git", "clone", "-q", "--bare", str(repo), str(remote)], check=True)
-    subprocess.run(["git", "clone", "-q", str(remote), str(other)], check=True)
+    git(repo, "clone", "-q", "--bare", str(repo), str(remote)), git(repo, "clone", "-q", str(remote), str(other))
     git(repo, "remote", "add", "origin", str(remote))
     git(repo, "fetch", "-q", "origin")
     commit(repo, "fix/x", {"b.py": "B\n"}, "origin/main")
@@ -369,7 +366,7 @@ def merge(other, name):
 
 
 def rev(where, ref):
-    return subprocess.run(["git", "-C", str(where), "rev-parse", ref], check=True, capture_output=True, text=True).stdout.strip()
+    return git(where, "rev-parse", ref).strip()
 
 
 def marks(tmp_path, suffix):
@@ -412,7 +409,7 @@ def test_a_remote_that_does_not_answer_is_no_error_and_the_diff_is_read_on_what_
 def test_card_21_reads_only_the_fix_against_the_epic(world):
     c = card(world)
     repo = world.folder.parent
-    based(repo)
+    built(repo, based)
     commit(repo, "feature/4569-x", {"f1.py": "1\n"}, "main")
     commit(repo, "feature/4569-x", {"f2.py": "2\n"})
     commit(repo, "fix/4575-y", {"fix.py": "F\n"}, "feature/4569-x")
@@ -428,9 +425,7 @@ def at_an_atelier(w, tmp_path):
     """A card whose handler works at the atelier `A` (no clone of it on this disk), its repository `acme/app` a remote of `tmp_path`."""
     c = card(w)
     w.atelier[c] = "A"
-    remote = tmp_path / "remote"
-    remote.mkdir()
-    based(remote)
+    remote = built(tmp_path / "remote", based)
     w.copy_of["acme/app"] = remote
     return c, remote
 
@@ -439,7 +434,7 @@ def settled(w, c):
     """The card's diff once its copy is made (it is cloned in the background): the first answer that is not a missing clone."""
     end = time.monotonic() + 10
     while (d := w.cards.diff(c)).sources[0].missing == "clone" and time.monotonic() < end:
-        time.sleep(0.05)
+        time.sleep(0.01)
     return d
 
 
@@ -478,7 +473,7 @@ def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_an
 def test_a_card_at_the_seat_is_not_read_on_a_copy(world, tmp_path):
     c, _ = at_an_atelier(world, tmp_path)
     world.atelier.clear()
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     commit(world.folder.parent, f"card-{c}", {"c.py": "C\n"}, "main")
     s = world.cards.diff(c).sources[0]
     assert (s.copied, s.clone, [f.path for f in world.cards.diff(c).files]) == (False, str(world.folder.parent), ["c.py"])
@@ -502,7 +497,7 @@ def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_d
     failed = tmp_path / "runtime" / "copies" / ".acme.app.failed"
     end = time.monotonic() + 10
     while not failed.exists() and time.monotonic() < end:
-        time.sleep(0.05)
+        time.sleep(0.01)
     s = world.cards.diff(c).sources[0]
     assert (s.missing, s.copied, s.clone) == ("clone", True, "acme/app")
 
@@ -567,7 +562,7 @@ def halved(w, head="epic", base=""):
 
 
 def test_a_sub_card_s_diff_reads_against_its_parent_card_s_branch(world):
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     _, a = halved(world)
     world.cards.write(a, Branch(head="fix/x"))
     [s] = world.cards.diff(a).sources
@@ -576,7 +571,7 @@ def test_a_sub_card_s_diff_reads_against_its_parent_card_s_branch(world):
 
 
 def test_a_missing_parent_branch_says_missing_base_from_parent_and_reads_no_other_base(world):
-    based(world.folder.parent)
+    built(world.folder.parent, based)
     _, a = halved(world, head="card-9")
     [s] = world.cards.diff(a).sources
     assert (s.missing, s.missing_from, s.base) == ("base", "parent", "card-9") and all("card-9" in x for x in s.looked)
@@ -584,13 +579,13 @@ def test_a_missing_parent_branch_says_missing_base_from_parent_and_reads_no_othe
 
 
 def test_a_parent_card_s_diff_against_its_destination_shows_the_whole_assembled(world):
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     m, _ = halved(world, head="fix/x", base="main")
     assert paths(world, m) == ["a.py", "b.py"]
 
 
 def test_the_parent_card_s_head_is_read_from_its_journal_without_asking_github(world):
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     _, a = halved(world)
     world.cards.write(a, Branch(head="fix/x"))
     world.pulls_read.clear()
@@ -598,7 +593,7 @@ def test_the_parent_card_s_head_is_read_from_its_journal_without_asking_github(w
 
 
 def test_a_sub_card_of_a_parent_card_that_declared_nothing_reads_as_before(world):
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     _, a = halved(world, head="")
     world.cards.write(a, Branch(head="fix/x"))
     [s] = world.cards.diff(a).sources
@@ -630,14 +625,20 @@ def test_a_sub_card_s_first_message_names_none_when_its_parent_card_declared_non
 APP = "https://github.com/acme/app/pull/"
 
 
-def stacked_three(world, c, repo=None):
-    """`t1→main`, `t2→t1`, `t3→t2`, a file of its own each, a pull request deposited for each (the artifacts, oldest first, are returned)."""
-    if repo is None:
-        repo = world.folder.parent
-        based(repo)
+def three(repo):
+    """`t1` from main, `t2` from `t1`, `t3` from `t2`, a file of its own each."""
     commit(repo, "t1", {"one.py": "1\n"}, "main")
     commit(repo, "t2", {"two.py": "2\n"}, "t1")
     commit(repo, "t3", {"three.py": "3\n"}, "t2")
+
+
+def based_three(repo):
+    based(repo), three(repo)
+
+
+def stacked_three(world, c, repo=None):
+    """`t1→main`, `t2→t1`, `t3→t2`, a pull request deposited for each (the artifacts, oldest first, are returned)."""
+    three(repo) if repo else built(world.folder.parent, based_three)
     out = []
     for n, (head, base) in enumerate((("t1", "main"), ("t2", "t1"), ("t3", "t2")), start=1):
         [a] = world.cards.deposits.deposit(c, "pr", caller=HANDLER, url=f"{APP}{n}")
@@ -712,7 +713,7 @@ def test_a_pull_that_is_not_one_of_the_card_s_is_refused_before_git_or_github(wo
 
 def test_a_repository_with_one_pull_lists_no_option_and_asks_github_as_before(world):
     c = card(world)
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "fix/x", "epic")
     [s] = world.cards.diff(c).sources
@@ -828,7 +829,7 @@ def test_a_card_without_a_board_refuses_a_pull_too(world):
 
 def test_a_comment_stays_shown_when_the_same_pull_is_deposited_again(world):
     c = card(world)
-    stacked(world.folder.parent)
+    built(world.folder.parent, stacked)
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "fix/x", "epic")
     world.cards.write(c, ReviewComment(path="b.py", line=1, text="Pourquoi ?"), DIRECTOR)

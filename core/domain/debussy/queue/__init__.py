@@ -25,7 +25,7 @@ another brick, an extension):
 
 DEBUSSY_QUEUE_CAP       the most jobs running at once (default: 1, from 1 to 8)
 DEBUSSY_QUEUE_TIMEOUT   the timeout of a job that asks for none, in seconds or `45m` (default: 30 minutes, 1 minute to 24 hours)
-DEBUSSY_QUEUE_HOLD_AT   the machine's level from which the line holds, `warn` or `bad` (default: bad)
+DEBUSSY_QUEUE_HOLD_AT   the machine's level from which the line holds, `warn` or `bad` (default: bad), or `never`: a machine the line has to itself
 DEBUSSY_QUEUE_MEM       the memory a job's whole tree may weigh, `8G`, `512M` or MiB; 0 is no limit, else 64 MiB to 1 TiB (default: a quarter of the RAM).
                         The queue kills a job's tree past it. The ledger's ceilings come over these.
 

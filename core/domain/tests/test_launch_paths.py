@@ -6,6 +6,7 @@ the launch observed, so that a launch made with the kept Kit would show Alma whe
 
 import pytest
 
+from conftest import stamped
 from debussy.agent import AssignmentTell, Birth
 from debussy.session import SetCeilings, Tell
 from debussy.session import model as session_model
@@ -17,6 +18,7 @@ LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief=BRIEF)
 
 def cast(world, word):
     (world.folder.parent / "cast.toml").write_text(f'lead = "{word}"\n')
+    stamped(world.folder.parent / "cast.toml")
 
 
 @pytest.fixture(autouse=True)

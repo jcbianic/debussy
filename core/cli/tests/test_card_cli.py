@@ -1765,7 +1765,7 @@ def test_show_says_no_usual_range_for_a_measure_written_before_them_or_a_board_t
     measured_with(world, None)
     assert not [b for b in measure_block(cli("card", "show", "--id", "1").output)[1] if "usual range" in b]
     cli("card", "create", "--title", "Deux")
-    world.cards.write("2", Measure(tree_of(card_branch(world, 2))))
+    world.cards.write("2", Measure(tree_of(world.folder.parent)))
     assert "usual range" not in cli("card", "show", "--id", "2").output
 
 

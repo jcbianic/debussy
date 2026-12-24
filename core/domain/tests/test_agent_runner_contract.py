@@ -3,7 +3,6 @@ for the tests, and `remote` is Claude Code at a runner. Each case runs on all of
 
 import os
 import stat
-import sys
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -11,6 +10,7 @@ from typing import ClassVar
 
 import pytest
 
+from conftest import SHEBANG
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.runners import HubInMemory, Runners, serve
@@ -247,7 +247,7 @@ def adapter(request, tmp_path, monkeypatch):
     if request.param == "fake":
         return Fake(FakeAgent())
     stub = tmp_path / PLAYS[request.param]
-    stub.write_text(f"#!{sys.executable}\n{VIBE_STUB if request.param == 'vibe' else STUB}")
+    stub.write_text(f"{SHEBANG}{VIBE_STUB if request.param == 'vibe' else STUB}")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     gates = tmp_path / "gates"
     gates.mkdir()
@@ -314,10 +314,10 @@ def test_a_killed_run_is_gone_with_no_exit_code(adapter):
     ref = adapter.runner.launch(launch("r-1"))
     adapter.started(ref)
     adapter.runner.kill(ref)
-    for _ in range(100):
+    for _ in range(500):
         if not adapter.runner.observe(ref).alive:
             break
-        time.sleep(0.05)
+        time.sleep(0.01)
     ev = adapter.runner.observe(ref)
     assert not ev.alive and ev.exit_code is None
     adapter.runner.kill(ref)
@@ -363,7 +363,7 @@ def test_an_ended_run_gives_the_transcript_of_its_session(adapter):
 def test_the_real_adapter_launches_in_the_folder_a_key_of_place_resolves_to(tmp_path):
     stub = tmp_path / "claude"
     stub.write_text(
-        f"#!{sys.executable}\nimport json, os\nprint(json.dumps({{'type': 'result', 'result': os.getcwd(), 'num_turns': 1}}), flush=True)\n"
+        f"{SHEBANG}import json, os\nprint(json.dumps({{'type': 'result', 'result': os.getcwd(), 'num_turns': 1}}), flush=True)\n"
     )
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     runtime = tmp_path / "data"
@@ -395,7 +395,7 @@ def test_a_launch_with_an_absolute_cwd_is_refused():
 def test_a_launch_carries_its_files_as_keys_and_the_harness_reads_them_at_their_path(tmp_path):
     stub = tmp_path / "claude"
     stub.write_text(
-        f"#!{sys.executable}\nimport json, sys\nprint(json.dumps({{'type': 'result', 'result': sys.stdin.read(), 'num_turns': 1}}), flush=True)\n"
+        f"{SHEBANG}import json, sys\nprint(json.dumps({{'type': 'result', 'result': sys.stdin.read(), 'num_turns': 1}}), flush=True)\n"
     )
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     runtime = tmp_path / "data"

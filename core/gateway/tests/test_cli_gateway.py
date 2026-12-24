@@ -11,6 +11,7 @@ import socket
 import threading
 import time
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -187,6 +188,7 @@ def test_a_file_sent_by_a_runner_run_is_read_by_the_cli_at_the_hub(served, tmp_p
     assert [x["exit"] for x in lines if "exit" in x] == [0]
     assert out.startswith("from the runner\n")
     assert "/on/the/runners/machine" not in out and out.strip().splitlines()[-1] != "/"
+    assert not Path(out.strip().splitlines()[-1]).exists()  # its folder is thrown away once the command is over
 
 
 def a_runner_run(world, name="alpha"):

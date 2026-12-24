@@ -151,6 +151,12 @@ Elle est rangée au grand livre (`queue_ceilings.paused_at`, qui garde le premie
 redémarrage. Ce n'est pas un plafond (`reset` n'y touche pas). `resume` lance la passe aussitôt. La CLI n'a pas de verbe `pause` : elle
 dit la pause (`debussy run`, une seule fois, quand un job attend ; `run ceilings`, « paused since »).
 
+## Amendement (2026-12-23) : une machine que la file a pour elle seule
+
+`DEBUSSY_QUEUE_HOLD_AT=never`, que l'environnement seul peut dire (le grand livre et la console gardent `warn` ou `bad`) : la charge de la machine ne retient aucun job (ni `MACHINE`, ni `MACHINE_STEP`). La capacité, la part
+d'un groupe, la pause et le plafond de mémoire restent. Deux machines le disent. Le runner de la CI n'a que cette file : la charge que Host y voit est celle de l'étape qui vient de finir (la moyenne sur une minute retombe après elle),
+et la file y retenait l'e2e de 26 à 37 s pour rien. Et les instances de l'e2e, dont plusieurs tournent côte à côte (`core/console/scripts/e2e.mjs`) : ce que les autres chargent n'y retient aucun job.
+
 ## Le découpage
 
 1. Le squelette, cette ADR et les mots *Job* et *File* du glossaire (livré ici). 2. Le cœur : modèle, `submit`/`get`, la passe, le superviseur,

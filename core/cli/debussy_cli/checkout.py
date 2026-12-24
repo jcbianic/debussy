@@ -119,9 +119,8 @@ def default_steps(root: Path, fast: bool = False, lane: Lane | None = None) -> l
     console's tests, then the e2e when not `fast`, but its longest file; `sessions`: that file) is one part of the track, without the report,
     which reads them all: the CI runs one per runner."""
     core, console = root / "core", root / "core" / "console"
-    # `install` opens every lane, the python one too: pytest reads the Lucide icons in `node_modules` (core/tests/test_board_look.py), and
-    # without them that test is skipped, so the lane would count one test fewer than the whole track.
-    first = [] if (console / "node_modules").is_dir() else [Step("install", ("pnpm", "install", "--frozen-lockfile"), console)]
+    # before the console's steps, the first to need its dependencies: the python lane of the fast track installs neither Node nor a package of it on the CI
+    install = [] if (console / "node_modules").is_dir() else [Step("install", ("pnpm", "install", "--frozen-lockfile"), console)]
     pytest = ("-m", "not slow", "--junitxml=.venv/junit-pytest.xml") if fast else ("--cov", "--junitxml=.venv/junit-pytest.xml")
     python = [
         Step("ruff", ("uv", "run", "ruff", "check"), core),
@@ -131,9 +130,10 @@ def default_steps(root: Path, fast: bool = False, lane: Lane | None = None) -> l
         Step("pytest", ("uv", "run", "pytest", "-n", "auto", *pytest), core, True),
     ]
     node = [
+        *install,
         Step("types", ("pnpm", "gen:gateway"), console),
         Step("lint", ("pnpm", "lint"), console),
-        Step("typecheck", ("pnpm", "typecheck"), console, True),  # before `test`, which takes longer: a type error shows sooner
+        Step("typecheck", ("pnpm", "typecheck"), console, True),  # before `test`: a type error shows sooner
         Step("test", ("pnpm", "test"), console),
     ]
 
@@ -143,13 +143,12 @@ def default_steps(root: Path, fast: bool = False, lane: Lane | None = None) -> l
     if lane is not None:
         if lane not in lanes(fast):
             raise ValueError(f"unknown lane {lane!r}: {', '.join(lanes(fast))}")
-        parts = {"python": python, "console": [*node, *e2e("e2e:others")], "sessions": e2e("e2e:sessions")}
-        return [*first, *parts[lane]]
+        return {"python": python, "console": [*node, *e2e("e2e:others")], "sessions": [*install, *e2e("e2e:sessions")]}[lane]
     if fast:  # the report is light: no coverage, no ESLint, and it reads the JUnit files of pytest and the console only
         report = Step("report", ("uv", "run", "python", "tools/report.py", "--fast", REPORT_FILE), core, False, core / REPORT_FILE)
     else:
         report = Step("report", ("uv", "run", "python", "tools/report.py", REPORT_FILE), core, True, core / REPORT_FILE)
-    return [*first, *python, *node, *e2e("e2e"), report]
+    return [*python, *node, *e2e("e2e"), report]
 
 
 def steps_for(declared: Sequence[TestStepView], root: Path, fast: bool = False, lane: Lane | None = None) -> list[Step] | None:

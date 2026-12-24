@@ -18,7 +18,8 @@ the waiter (`_wait.py`, the standard library alone) once nothing is to be done; 
 The console reads the gateway's address when it runs (`NUXT_CORE_URL`), so a build serves any gateway: a marker in the build says
 which sources it was made from, and a build from other sources (`sources_key`: after a pull, a change, a new version) is redone,
 and the dependencies are installed again when the lockfile changes (`lock_key`). A build from other sources is set aside rather than
-lost (`reuse_console`), and serves again when its sources do: an e2e that alternates two sets of layers builds each once. The console is built with the layers of the extensions the
+lost (`reuse_console`), and serves again when its sources do: the sets of layers an e2e goes through are built once each. Two starts of
+one checkout prepare it one after the other (`preparing`), and share the build: the e2e starts several instances at once. The console is built with the layers of the extensions the
 instance turns on (`Site.layers`, `DEBUSSY_CONSOLE_LAYERS`: nuxt.config.ts extends them; ADR 0057 D10), whose sources are part of `sources_key`. A build those layers break is made again without any (`Command.fallback`), the extensions at fault are recorded (`kernel.extension.condemn`) and the same sources are not tried again with them (`tolerant`); an update falls back the same way (446 C3). In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
 dependency of an instance, ADR 0015) carries its sources in its wheel (`SHIPPED`), and `stage_console` lays them out in the instance's
 state (`<runtime>/console`) once per version of Debussy, before they are installed and built there.
@@ -30,6 +31,7 @@ finds them through `/proc` where there is one, and otherwise (macOS) by asking `
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import hashlib
 import ipaddress
 import json
@@ -43,7 +45,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
@@ -71,7 +73,7 @@ MARKER = ".built-from"
 SERVED = ".output"
 NEXT = ".output-next"  # beside .output: the next console, built while the current one serves, switched in once everything is down
 ASIDE = "node_modules/.cache/debussy-builds"
-KEPT_ASIDE = 2  # builds kept aside at most, the latest set aside first: an e2e alternates two sets of layers
+KEPT_ASIDE = 3  # builds kept aside at most, the latest set aside first: an e2e goes through three sets of layers, and one that breaks
 LOCKED = ".debussy-lock"
 SOURCES = (
     "app",
@@ -377,12 +379,16 @@ def _blame(s: Site, log: str) -> None:
 
 
 def _build(s: Site, env: Mapping[str, str], marker: Path) -> Command:
-    """The console's build for the site `s` (marker at `marker`): with layers, it carries its fallback, the build without them."""
-    build = Command("build", ("pnpm", "build"), s.console_dir, {**s.build_env, **env}, marker=(marker, built_for(s)))
+    """The console's build for the site `s` (marker at `marker`): with layers, it carries its fallback, the build without them. Nuxt is run
+    itself, so that a start stopped while it builds stops the build: `pnpm build`, killed, leaves it at work, and Nuxt refuses any other."""
+    argv = (str(s.console_dir.absolute() / "node_modules" / ".bin" / "nuxt"), "build")  # run in that folder, whatever names it
+    # The bundler's allocator gives back at once what it frees: 290 MB less at the build's peak, for no more CPU.
+    env = {"MIMALLOC_PURGE_DELAY": "0", **env}
+    build = Command("build", argv, s.console_dir, {**s.build_env, **env}, marker=(marker, built_for(s)))
     if not s.layers:
         return build
     bare = replace(s, layers=(), layer_names=())
-    fallback = Command("build-bare", ("pnpm", "build"), s.console_dir, dict(env), marker=(marker, built_for(bare)))
+    fallback = Command("build-bare", argv, s.console_dir, dict(env), marker=(marker, built_for(bare)))
     return replace(build, fallback=fallback, on_failure=lambda log: _blame(s, log), on_success=lambda: forgive(s.runtime))
 
 
@@ -415,6 +421,23 @@ def switch_console(s: Site) -> None:
             (c / NEXT).rename(c / ".output")
         else:
             shutil.rmtree(c / NEXT, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def preparing(s: Site, say: Callable[[str], None]) -> Iterator[None]:
+    """One start at a time prepares the console of a folder: the instances of a checkout share its dependencies and its build, and a start
+    that waited (`say` tells it) finds them made. The folder itself is locked, by the process: a start that is killed lets go."""
+    s.console_dir.mkdir(parents=True, exist_ok=True)
+    folder = os.open(s.console_dir, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            say("console: another start is preparing it, waiting…")
+            fcntl.flock(folder, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(folder)
 
 
 def reuse_console(s: Site) -> bool:

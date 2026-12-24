@@ -179,8 +179,11 @@ def test_the_start_compacts_every_day_that_is_late(tmp_path):
 
     async def go() -> None:
         task = asyncio.create_task(recorder.run(every=60))
-        await asyncio.sleep(0.2)
-        task.cancel()
+        for _ in range(500):
+            if len(list(folder.glob("*.jsonl"))) < 5:
+                break
+            await asyncio.sleep(0.01)
+        task.cancel()  # the compaction under way, a thread's, is ended by `asyncio.run`
 
     asyncio.run(go())
     assert sorted(p.name for p in folder.iterdir()) == [f"2026-11-{d}.h.jsonl.gz" for d in (17, 18, 19, 22)] + ["2026-11-23.jsonl"]

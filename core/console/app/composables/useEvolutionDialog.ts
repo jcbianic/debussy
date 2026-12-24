@@ -1,3 +1,5 @@
+import type { Schemas } from "~/utils/gateway.gen";
+
 export function useEvolutionDialog(from: () => string) {
   const evolution = useEvolution();
   const open = ref(false);

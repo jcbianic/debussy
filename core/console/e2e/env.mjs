@@ -3,9 +3,11 @@ import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
-// The shell's environment, less what ties Debussy to another checkout or instance (`DEBUSSY_*`, a session's, and `VIRTUAL_ENV`).
+// The shell's environment, less what ties Debussy to another checkout or instance (`DEBUSSY_*`, a session's, and `VIRTUAL_ENV`). Several e2e share the machine (scripts/e2e.mjs):
+// what the others load holds no job of an instance's queue (`DEBUSSY_QUEUE_HOLD_AT`, ADR 0052).
 export function cleanEnv(shell) {
-  return Object.fromEntries(Object.entries(shell).filter(([name]) => !name.startsWith("DEBUSSY_") && name !== "VIRTUAL_ENV"));
+  const kept = Object.entries(shell).filter(([name]) => !name.startsWith("DEBUSSY_") && name !== "VIRTUAL_ENV");
+  return { ...Object.fromEntries(kept), DEBUSSY_QUEUE_HOLD_AT: "never" };
 }
 
 // The key the console's `meta` shortcuts answer to in the browser the e2e drives: ⌘ on macOS, Ctrl elsewhere.
@@ -40,6 +42,17 @@ export async function e2ePorts(prefix, shell = process.env) {
     if (!(await isFree(ports[which]))) throw new Error(`the ${which} port ${value} (${prefix}_${which.toUpperCase()}_PORT) is already in use: another run holds it`);
   }
   return ports;
+}
+
+/** Resolves once each of `urls` answers, `start` being the `debussy start` that brings them up, and rejects as soon as it has ended: its output says why. The first start of a checkout builds the console, and another waits for it: five minutes. */
+export async function up(start, ...urls) {
+  for (const url of urls) {
+    for (let i = 0; !(await fetch(url).then((r) => r.ok, () => false)); i++) {
+      if (start.exitCode !== null || start.signalCode) throw new Error(`\`debussy start\` ended (${start.signalCode ?? start.exitCode}) before ${url} answered`);
+      if (i === 1500) throw new Error(`${url} does not answer`);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
 }
 
 const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };

@@ -323,14 +323,18 @@ when = { decision = "framing" }
 
 
 def test_a_board_shows_its_end_states_and_how_it_weighs_its_cards_activity(world):
-    b = world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\n[activity]\nlate = 30\n')
+    world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\n[activity]\nlate = 30\n')
+    b = world.boards.get("fin").board
     assert [(s.id, s.end) for s in b.states] == [("a", ""), ("z", "success")]
     assert (b.activity.first, b.activity.late) == ("awaits", 30)
-    assert (world.define("b", TWO).activity.first, world.boards.get("b").board.activity.late) == ("awaits", 0)
+    world.define("b", TWO)
+    activity = world.boards.get("b").board.activity
+    assert (activity.first, activity.late) == ("awaits", 0)
 
 
 def test_a_board_says_which_states_show_their_cards_folded_by_default(world):
-    b = world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\nfold = true\n')
+    world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\nfold = true\n')
+    b = world.boards.get("fin").board
     assert [(s.id, s.end, s.fold) for s in b.states] == [("a", "", False), ("z", "success", True)]
     on = world.cards.reads.on_board("fin")
     assert [(s.state, s.fold) for c in on.columns for s in c.states] == [("a", False), ("z", True)]
@@ -346,7 +350,8 @@ def test_a_boards_rules_carry_its_end_states(world):
 
 
 def test_a_board_shows_its_conditions_its_decisions_and_its_handler(world):
-    b = world.define("auto", GATED)
+    world.define("auto", GATED)
+    b = world.boards.get("auto").board
     assert [(s.id, s.when) for s in b.states] == [("framing", ""), ("build", "une décision verte « Verdict de cadrage »")]
     [t] = b.types
     [x] = t.decisions
@@ -357,7 +362,8 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_handler(world):
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
     assert t.handler is not None and t.handler.agent == HANDLER_ROLE
-    plain = world.define("b", TWO).types
+    world.define("b", TWO)
+    plain = world.boards.get("b").board.types
     assert plain == []  # no type declared: none, the board takes no card (ADR 0030)
 
 
@@ -382,6 +388,19 @@ def test_a_cards_type_is_its_own_the_boards_first_for_none_or_off_once_the_board
     assert cards.type_of(Facts(type="fix")).label == "Correction"
 
 
+def test_a_boards_cycles_are_made_once_for_a_definition_and_no_reader_changes_what_they_show(world):
+    world.define("auto", GATED)
+    cycles = world.boards.cycles("auto")
+    assert world.boards.cycles("auto") is cycles and cycles.cards.type() is cycles.cards.types[0]
+    for shown in (cycles.cards.states[0], cycles.columns[0], cycles.cards.type(), cycles.cards.type().decisions[0]):
+        with pytest.raises(ValidationError):
+            shown.label = "Autre"
+    post = cycles.cards.type().handler
+    assert post.named({post.agent: "Fauré"}).agent_name == "Fauré" and post.agent_name == post.agent == "card-handler"
+    world.define("auto", GATED.replace('label = "', 'label = "Autre ', 1))
+    assert world.boards.cycles("auto") is not cycles
+
+
 def test_a_cards_handler_works_in_the_boards_clone_once_it_is_there(world):
     world.define("auto", GATED)
     o = world.boards.rules("auto").cards.handler()
@@ -393,7 +412,8 @@ def test_a_cards_handler_works_in_the_boards_clone_once_it_is_there(world):
     world.remote("acme/produit")
     where = world.clone("auto").path
     assert world.boards.workdir("auto") == where
-    assert world.define("b", TWO) and world.boards.rules("b").cards.handler() is None
+    world.define("b", TWO)
+    assert world.boards.rules("b").cards.handler() is None
     assert kind_of(lambda: world.boards.workdir("z")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
@@ -1059,10 +1079,12 @@ def test_wire_without_an_instance_has_no_folder(world, tmp_path):
 
 
 def test_a_board_shows_the_look_its_file_declares_or_the_default_one(world):
-    b = world.define("b", TWO.replace('name = "Deux"', 'name = "Deux"\nicon = "rocket"\ncolor = "teal"'))
+    world.define("b", TWO.replace('name = "Deux"', 'name = "Deux"\nicon = "rocket"\ncolor = "teal"'))
+    b = world.boards.get("b").board
     assert (b.icon, b.color) == ("rocket", "teal")
     assert (next(x for x in world.boards.list().boards if x.id == "b").icon, world.boards.get("b").board.color) == ("rocket", "teal")
-    b = world.define("c", TWO)
+    world.define("c", TWO)
+    b = world.boards.get("c").board
     assert (b.icon, b.color) == ("kanban", "")
 
 
@@ -1071,10 +1093,12 @@ def shown(b):
 
 
 def test_a_board_without_a_repository_reads_as_before(world):
-    b = world.define("b", TWO)
+    world.define("b", TWO)
+    b = world.boards.get("b").board
     assert shown(b) == [("product", "acme/produit", "", True)]
     assert [r.product for r in b.repositories] == [True]
-    declared = world.define("p", TWO + '[[repositories]]\nid = "product"\nrepository = "acme/autre"\ndefault = true\n')
+    world.define("p", TWO + '[[repositories]]\nid = "product"\nrepository = "acme/autre"\ndefault = true\n')
+    declared = world.boards.get("p").board
     assert [r.product for r in declared.repositories] == [False]  # an id says nothing: only a file that names none gets the Product
     bare = Boards(world.store._ledger, world.assignments, None)
     assert shown(bare.get("b").board) == []
@@ -1086,7 +1110,8 @@ def test_the_board_view_lists_its_repositories(world):
         + '[[repositories]]\nid = "app"\nrepository = "acme/app"\nrole = "l\'app"\ndefault = true\n'
         + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n'
     )
-    b = world.define("c", two)
+    world.define("c", two)
+    b = world.boards.get("c").board
     assert shown(b) == [("app", "acme/app", "l'app", True), ("api", "acme/api", "", False)]
 
 
@@ -1336,7 +1361,8 @@ def test_a_boards_issue_groups_are_set_in_the_ledger_and_shown_with_their_filter
         ("backlog", "Mes issues", "octocat", ""),
         ("closed", "closed", "", ""),
     ]
-    assert world.define("c", TWO).issues == []
+    world.define("c", TWO)
+    assert world.boards.get("c").board.issues == []
     kept = world.boards.group("b", GroupIssues(id="backlog", status="Todo")).groups[0]
     assert (kept.status, kept.criteria) == ("Todo", "ouvertes · assignées à vous (@me) · statut « Todo »")
 
@@ -1796,6 +1822,8 @@ def test_the_workflow_carries_each_state_s_typed_entry(world):
     assert [s.entry for s in w.states if s.id != "review"] == [[], [], [], []]
     kids = FLOW.replace('from = ["review"]\nend = "success"', 'from = ["review"]\nwhen = { children = "ended" }\nend = "success"')
     assert [(n.kind, n.hand) for n in world.boards.check(kids).workflow.states[3].entry] == [("children", "children")]
+    tested = FLOW.replace('when = { artifact = "diff" }', "when = { tested = true }")
+    assert [(n.kind, n.label, n.hand) for n in world.boards.check(tested).workflow.states[2].entry] == [("tested", "", "handler")]
 
 
 DECIDED = (
@@ -2074,8 +2102,10 @@ def test_a_board_says_the_group_it_is_in_when_got(world):
 
 
 def test_a_board_is_self_when_its_file_says_so(world):
-    assert world.define("a", SELF).is_self is True
-    assert world.define("b", TWO).is_self is False
+    world.define("a", SELF)
+    assert world.boards.get("a").board.is_self is True
+    world.define("b", TWO)
+    assert world.boards.get("b").board.is_self is False
     assert [b.is_self for b in mine(world)] == [True, False]
 
 

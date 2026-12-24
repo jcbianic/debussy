@@ -190,6 +190,7 @@ test("596:B1 from the board, the card shows before its column", { timeout: 120_0
   await context.addCookies([{ name, value: value.join("="), url: instance.url }]);
   const page = await context.newPage();
   await page.goto(`${instance.url}/boards/${BOARD}`);
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);   // before it, the click waits for the page, and its wait is timed
   const link = page.locator('a.cardtile__title:has-text("Une seconde carte")').first();
   await link.waitFor();
   await context.route("**/api/cards/board/*", async (route) => { await new Promise((done) => setTimeout(done, 3000)); await route.continue(); });   // the column is read slowly

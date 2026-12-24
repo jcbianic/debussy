@@ -147,11 +147,11 @@ def test_the_names_of_the_boards_reach_the_agent_brick_to_say_where_a_conversati
 def test_a_missing_claude_ends_the_run_as_failed_not_lost(tmp_path):
     sessions = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})).sessions
     t = sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=str(tmp_path))))
-    for _ in range(100):
+    for _ in range(1000):
         sessions.sweep()
         if sessions.get("alpha").runs[0].status not in ("starting", "running"):
             break
-        time.sleep(0.1)
+        time.sleep(0.01)
     assert sessions.get("alpha").runs[0].status == "failed" and t.outcome == "started"
 
 
@@ -540,11 +540,11 @@ def test_the_end_of_a_detached_job_of_the_director_is_marked_told_with_no_messag
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
     job = d.queue.submit(["true"], str(tmp_path), DIRECTOR, detached=True)
     db = sqlite3.connect(tmp_path / "runtime" / "debussy.sqlite")
-    for _ in range(100):
+    for _ in range(1000):
         d.sweep()
         if db.execute("SELECT told_at FROM jobs WHERE id = ?", (job.id,)).fetchone()[0]:
             break
-        time.sleep(0.1)
+        time.sleep(0.01)
     db.close()
     assert d.sessions.list().sessions == []
 

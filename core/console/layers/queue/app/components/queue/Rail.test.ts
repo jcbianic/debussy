@@ -55,6 +55,12 @@ test("the level that holds the line is one of two, chosen as joined buttons", as
   assert.equal(find("[data-test=queue-hold-source]")!.textContent, "valeur par défaut");
 });
 
+test("a line the environment lets no load hold presses neither level, and says where that comes from", async () => {
+  const { find, findAll } = await mount(Rail, { ...base, ceilings: ceilings({ hold_at: "never", hold_at_source: "env" }) });
+  assert.deepEqual(findAll("[data-test=queue-hold] button").map((b) => b.getAttribute("aria-pressed")), ["false", "false"]);
+  assert.match(find("[data-test=queue-hold-source]")!.textContent!, /environnement/);
+});
+
 test("what was set here can be handed back to the environment's, and what was not has no such button", async () => {
   const { find, emitted, set } = await mount(Rail, base);
   assert.equal(find("[data-test=queue-cap-reset]"), null);

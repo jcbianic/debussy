@@ -1136,7 +1136,7 @@ def test_the_page_says_when_on_which_commit_by_which_suite_and_against_which_car
     world.at = "2026-11-01T12:00:00Z"
     world.cards.set(str(ref), Change.to_state("done"))
     n = world.cards.create(NewCard(title="Une", board="auto")).id
-    repo = card_branch(world, n)
+    git(repo, "checkout", "-q", "-b", f"card-{n}-sujet")
     world.cards.write(str(n), Measure(tree_of(repo)))
     (repo / "c_test.py").write_text("t\nt\n")
     git(repo, "add", "-A")

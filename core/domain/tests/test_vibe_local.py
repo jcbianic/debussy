@@ -6,7 +6,6 @@ import json
 import os
 import stat
 import subprocess
-import sys
 import time
 import tomllib
 from pathlib import Path
@@ -14,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from conftest import SHEBANG
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import Hook, Kit
@@ -242,7 +242,7 @@ def test_the_environment_of_a_run_has_the_instance_s_vibe_home_and_not_the_shell
 def _stub(tmp_path: Path, body: str) -> Path:
     stub = tmp_path / "bin" / "vibe"
     stub.parent.mkdir(exist_ok=True)
-    stub.write_text(f"#!{sys.executable}\nimport json, os, sys, signal, subprocess, shutil, time\nfrom pathlib import Path\n{body}\n")
+    stub.write_text(f"{SHEBANG}import json, os, sys, signal, subprocess, shutil, time\nfrom pathlib import Path\n{body}\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     return stub
 

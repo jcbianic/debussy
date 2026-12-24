@@ -3,8 +3,8 @@
 
     git(*args, folder=None, timeout=TIMEOUT)   `git -C folder <args>` (`git <args>` with no folder), captured, never prompting; a git that
                                                cannot run or does not answer in time is a `Done` that failed, not an exception
-    held(folder)                               a lock on the repository `folder` is in, shared by a `fetch` and a `push` (another process too);
-                                               waits at most `timeout`, then goes on without it (git's own lock then says no)
+    held(repository)                           a lock on the repository git keeps in that folder, shared by a `fetch` and a `push` (another
+                                               process too); waits at most `timeout`, then goes on without it (git's own lock then says no)
     content(*args, folder)                     what `git -C folder <args>` prints as bytes (a file's content, not text); None when it fails
     DEFAULT_BRANCHES                           the names a remote's default branch is looked for under, in order (ADR 0105, D4)
 
@@ -76,15 +76,11 @@ def content(*args: str, folder: Path) -> bytes | None:
 
 
 @contextmanager
-def held(folder: Path, timeout: float = TIMEOUT) -> Iterator[None]:
-    """The repository's lock (`<git-common-dir>/debussy.lock`, an `flock`), so that a `fetch` and a `push` of two processes do not meet on a
-    ref (`cannot lock ref`). A folder in no repository holds nothing; a lock not had in `timeout` is gone without."""
-    at = git("rev-parse", "--path-format=absolute", "--git-common-dir", folder=folder)
-    if not at.ok or not at.out.strip():
-        yield
-        return
+def held(repository: Path, timeout: float = TIMEOUT) -> Iterator[None]:
+    """The lock of the repository git keeps in `repository` (its `debussy.lock`, an `flock`), so that a `fetch` and a `push` of two processes
+    do not meet on a ref (`cannot lock ref`). A folder that is not there holds nothing; a lock not had in `timeout` is gone without."""
     try:
-        fd = os.open(Path(at.out.strip()) / "debussy.lock", os.O_RDWR | os.O_CREAT, 0o600)
+        fd = os.open(repository / "debussy.lock", os.O_RDWR | os.O_CREAT, 0o600)
     except OSError:
         yield
         return

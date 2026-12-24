@@ -11,6 +11,7 @@ from debussy.queue.model import (
     Refused,
     admit,
     baseline,
+    checked_hold_at,
     checked_mem,
     duration,
     ending,
@@ -47,6 +48,16 @@ def test_at_warn_with_the_line_holding_at_bad_one_job_starts_per_pass():
     assert admit(Facts(cap=4, machine=warn, started=0)) == Go()
     assert admit(Facts(cap=4, machine=warn, started=1)) == Held("MACHINE_STEP", "machine chargée : cpu 60 % : un job par passe")
     assert admit(Facts(cap=4, machine=Pressure("ok"), started=3)) == Go()
+
+
+def test_a_machine_the_line_has_to_itself_never_holds_it():
+    for machine in (Pressure("bad", "cpu 91 %"), Pressure("warn", "cpu 60 %")):
+        assert admit(Facts(cap=2, machine=machine, hold_at="never", started=1)) == Go()
+    assert baseline({"DEBUSSY_QUEUE_HOLD_AT": "never"}, GIB * 16).hold_at == "never"
+    with pytest.raises(DomainError, match="warn, bad ou never, pas « hot »"):  # a wrong value is told every one the variable takes
+        baseline({"DEBUSSY_QUEUE_HOLD_AT": "hot"}, GIB * 16)
+    with pytest.raises(DomainError, match="est warn ou bad, pas « never »"):  # the environment's alone: the Director's ceiling is a level
+        checked_hold_at("never")
 
 
 def test_the_capacity_and_the_pause_come_before_the_machine():

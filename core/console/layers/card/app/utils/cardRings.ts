@@ -18,7 +18,8 @@ export const textWidth = (chars: number, glyph: number) => chars * glyph;
 
 export const trayColumn = (compact: boolean) => (compact ? { x: -285, w: 210 } : { x: -505, w: 240 });
 
-export const RM = 16, GAP = 3;
+export const RM = 16;
+const GAP = 3;
 const rad = (d: number) => (d * Math.PI) / 180, deg = (r: number) => (r * 180) / Math.PI;
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -45,11 +46,10 @@ const nice = (p: CardRingKind[]) => { const rest = KINDS.filter((k) => k !== "ar
 const ORDERS: CardRingKind[][] = [...perms(KINDS).filter(nice), ...perms(KINDS).filter((p) => !nice(p))];
 const OPTS = [0, 22.5, -22.5, 45, -45, 67.5, -67.5, 90, -90, 112.5, -112.5, 135, -135, 157.5, -157.5, 180].flatMap((turn) => [{ turn, gap: 6 }, { turn, gap: 16 }]);
 
-const cc = (a: { x: number; y: number }, b: { x: number; y: number }, ra: number, rb: number) => Math.hypot(a.x - b.x, a.y - b.y) < ra + rb + GAP;
-const cr = (c: { x: number; y: number }, r: Box, rc: number) => {
-  const dx = Math.max(r.x - c.x, 0, c.x - (r.x + r.w)), dy = Math.max(r.y - c.y, 0, c.y - (r.y + r.h));
-  return Math.hypot(dx, dy) < rc + GAP;
-};
+// `Math.hypot` is dear, and never under either side: a side too long says it alone.
+const near = (dx: number, dy: number, reach: number) => dx < reach && dy < reach && Math.hypot(dx, dy) < reach;
+const cc = (a: { x: number; y: number }, b: { x: number; y: number }, ra: number, rb: number) => near(Math.abs(a.x - b.x), Math.abs(a.y - b.y), ra + rb + GAP);
+const cr = (c: { x: number; y: number }, r: Box, rc: number) => near(Math.max(r.x - c.x, 0, c.x - (r.x + r.w)), Math.max(r.y - c.y, 0, c.y - (r.y + r.h)), rc + GAP);
 const rr = (a: Box, b: Box) => a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
 /** Liang–Barsky. */
 const rs = (r: Box, s: { x1: number; y1: number; x2: number; y2: number; w: number }) => {
@@ -70,26 +70,23 @@ const segDist = (p: { x: number; y: number }, s: { x1: number; y1: number; x2: n
 interface Spotted extends RingSpot { a: number }
 const ringBox = (m: { x: number; y: number }): Box => ({ x: m.x - RM, y: m.y - RM, w: 2 * RM, h: 2 * RM });
 
-/** `soft` is a link crossed: it may cross one. A ring with no label yet (`label: null`) is judged on its disc alone. */
-function clash(rings: { x: number; y: number; label: Placed | null }[], obstacles: Obstacle[], others: { x: number; y: number; label: Placed | null }[]) {
-  let hard = 0, soft = 0;
-  for (const m of rings) {
-    const lab = m.label?.box;
-    if (lab && cr(m, lab, RM)) hard++;
-    for (const o of obstacles) {
-      if (o.t === "c") { if (cc(m, o, RM, o.r) || (lab && cr(o, lab, o.r))) hard++; }
-      else if (o.t === "r") { if (cr(m, o, RM) || (lab && rr(lab, o))) hard++; }
-      else if (segDist(m, o) < RM + o.w / 2 + 1 || (lab && rs(lab, o))) soft++;
-    }
+/** How many things a ring touches; `soft` is a link crossed: it may cross one. A ring with no label yet (`label: null`) is judged on its disc alone. */
+function clash(m: { x: number; y: number; label: Placed | null }, obstacles: Obstacle[], others: { x: number; y: number; label: Placed | null }[]) {
+  const lab = m.label?.box;
+  let hard = lab && cr(m, lab, RM) ? 1 : 0, soft = 0;
+  for (const o of obstacles) {
+    if (o.t === "c") { if (cc(m, o, RM, o.r) || (lab && cr(o, lab, o.r))) hard++; }
+    else if (o.t === "r") { if (cr(m, o, RM) || (lab && rr(lab, o))) hard++; }
+    else if (segDist(m, o) < RM + o.w / 2 + 1 || (lab && rs(lab, o))) soft++;
   }
-  const pool = [...rings.map((m) => ({ m, mine: true })), ...others.map((m) => ({ m, mine: false }))];
-  for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) {
-    const a = pool[i]!, b = pool[j]!;
-    if (!a.mine && !b.mine) continue;
-    if (cc(a.m, b.m, RM, RM) || (a.m.label && cr(b.m, a.m.label.box, RM)) || (b.m.label && cr(a.m, b.m.label.box, RM)) || (a.m.label && b.m.label && rr(a.m.label.box, b.m.label.box))) hard++;
+  for (const b of others) {
+    const box = b.label?.box;
+    if (cc(m, b, RM, RM) || (lab && cr(b, lab, RM)) || (box && cr(m, box, RM)) || (lab && box && rr(lab, box))) hard++;
   }
   return { hard, soft };
 }
+
+const cost = (c: { hard: number; soft: number }) => c.hard * 1000 + c.soft * 100;
 
 function labelAt(m: { x: number; y: number; a: number }, w: number, opt: number): Placed {
   const o = OPTS[opt]!, a = m.a + o.turn, gap = RM + o.gap, h = EST.line, c = Math.cos(rad(a)), s = Math.sin(rad(a)), px = m.x + gap * c, py = m.y + gap * s;
@@ -134,7 +131,7 @@ function nearAxis(q: RingSubject, d: number, theta: number, forArtifacts: Obstac
     const free = turns.map((t) => at(theta + t)).filter((m) => Math.hypot(m.x, m.y) > home + 1)
       .sort((a, b) => Math.abs(angleGap(a.a, aim)) - Math.abs(angleGap(b.a, aim)));
     const hit = free.find((m) => got.every((o) => Math.hypot(o.x - m.x, o.y - m.y) >= CHORD)
-      && !placed.some((o) => cc(m, o, RM, RM)) && !clash([{ ...m, label: null }], obs, []).hard);
+      && !placed.some((o) => cc(m, o, RM, RM)) && !clash({ ...m, label: null }, obs, []).hard);
     if (!hit) return null;
     got.push({ kind, ...hit, label: null as never });
   }
@@ -168,9 +165,11 @@ export function placeRings(R: number, subjects: RingSubject[], sizes: Record<str
       const forInstruments = [...wall, ...boxes((s) => s.short, q.key), ...moved().filter((o) => o.who === q.key), ...(compact ? boxes((s) => s.full).filter((o) => o.who === q.key) : [])];
       const theta = deg(Math.atan2(q.y, q.x));
       // Only the chosen bubble's instruments are ever drawn, with every Artefacts: an instrument avoids the Artefacts of the others, never their instruments
-      const against = (kind: CardRingKind) => (kind === "artifacts" ? placed : placed.filter((m) => m.kind === "artifacts"));
+      const artifacts = placed.filter((m) => m.kind === "artifacts"), against = (kind: CardRingKind) => (kind === "artifacts" ? placed : artifacts);
+      const discs: Record<string, ReturnType<typeof clash>> = {};   // a circle's four places are the same in every order: a disc is judged once at each, as the Artefacts' and as an instrument's
       let best: { v: number; clean: boolean; cand: RingSpot[] } | null = null;
-      for (const extra of extras) for (const seq of compact ? [KINDS] : ORDERS) {
+      // From the nearest circle to the widest, each a little dearer (`extra / 100`): no place after a clean one beats it, and one whose discs alone cost as much as the best is dropped before its labels are tried.
+      for (const extra of extras) for (const seq of best?.clean ? [] : compact ? [KINDS] : ORDERS) {
         const d = q.r + extra;
         let bare: Spotted[] | null;
         if (compact) bare = nearAxis(q, d, theta, forArtifacts, forInstruments, placed);
@@ -183,18 +182,19 @@ export function placeRings(R: number, subjects: RingSubject[], sizes: Record<str
         }
         if (!bare) { if (!best) best = { v: 1e9, clean: false, cand: [] }; continue; }
         const rings = bare.map((m) => ({ ...m, obs: m.kind === "artifacts" ? forArtifacts : forInstruments }));
-        const body = rings.map((m, i) => clash([{ x: m.x, y: m.y, label: null }], m.obs, [...against(m.kind), ...rings.slice(0, i), ...rings.slice(i + 1).map((x) => ({ x: x.x, y: x.y, label: null }))]));
-        let done: Spotted[] = [], v = 0;
+        const body = rings.map((m, i) => (discs[`${extra} ${i} ${m.kind === "artifacts"}`] ??= clash(m, m.obs, [...against(m.kind), ...rings.filter((x) => x !== m)])));
+        let done: Spotted[] = [], v: number = body.reduce((n, c) => n + (c.hard ? cost(c) : 0), 0);
+        if (best && v + extra / 100 >= best.v) continue;
         // Labels: when no ring touches anything by itself, the first way to give each one a place that touches nothing (a ring that takes a place another needs gives it back); else each takes its best one, and the group is counted dirty.
-        if (!body.some((c) => c.hard)) {
+        if (!v) {
           let budget = 400;
           const dfs = (i: number, got: Spotted[]): Spotted[] | null => {
             if (i === rings.length) return got;
-            const m = rings[i]!, later = rings.slice(i + 1).map((x) => ({ x: x.x, y: x.y, label: null }));
+            const m = rings[i]!, others = [...against(m.kind), ...got, ...rings.slice(i + 1)];
             for (let opt = 0; opt < OPTS.length && budget > 0; opt++) {
-              const t = { ...m, label: labelAt(m, ringWidth(m.kind, compact), opt) }, c = clash([t], m.obs, [...against(m.kind), ...got, ...later]);
+              const t = { ...m, label: labelAt(m, ringWidth(m.kind, compact), opt) };
               budget--;
-              if (c.hard || c.soft) continue;
+              if (cost(clash(t, m.obs, others))) continue;
               const rest = dfs(i + 1, [...got, t]);
               if (rest) return rest;
             }
@@ -204,13 +204,11 @@ export function placeRings(R: number, subjects: RingSubject[], sizes: Record<str
         }
         if (!done.length) {
           for (const [i, m] of rings.entries()) {
-            const rest = rings.slice(i + 1).map((x) => ({ x: x.x, y: x.y, label: null }));
-            let b = null as { v: number; t: Spotted } | null;
-            if (body[i]!.hard) b = { v: body[i]!.hard * 1000 + body[i]!.soft * 100, t: { ...m, label: labelAt(m, ringWidth(m.kind, compact), 0) } };
-            for (let opt = 0; !body[i]!.hard && opt < OPTS.length; opt++) {
-              const t = { ...m, label: labelAt(m, ringWidth(m.kind, compact), opt) }, c = clash([t], m.obs, [...against(m.kind), ...done, ...rest]), sc = c.hard * 1000 + c.soft * 100;
+            const others = [...against(m.kind), ...done, ...rings.slice(i + 1)];
+            let b = body[i]!.hard ? { v: 0, t: { ...m, label: labelAt(m, ringWidth(m.kind, compact), 0) } } : null;   // its cost is counted above
+            for (let opt = 0; b?.v !== 0 && opt < OPTS.length; opt++) {
+              const t = { ...m, label: labelAt(m, ringWidth(m.kind, compact), opt) }, sc = cost(clash(t, m.obs, others));
               if (!b || sc < b.v) b = { v: sc, t };
-              if (!sc) break;
             }
             done.push(b!.t);
             v += b!.v;

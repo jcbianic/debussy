@@ -9,14 +9,13 @@ a launch and a send. Nothing here names a seam inside the bricks: only their int
 import json
 import re
 import stat
-import sys
 import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from conftest import write_agent
+from conftest import SHEBANG, write_agent
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
@@ -41,7 +40,7 @@ class Wired:
         stub.parent.mkdir()
         self.argv = stub.parent / "argv.jsonl"
         stub.write_text(
-            f"#!{sys.executable}\nimport json, sys\n"
+            f"{SHEBANG}import json, sys\n"
             f"open({str(self.argv)!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
             "print(json.dumps({'type': 'result', 'result': 'ok', 'num_turns': 1, 'total_cost_usd': 0.0}))\n"
         )
@@ -80,12 +79,12 @@ class Wired:
     def settle(self, runs: int) -> None:
         """Wait until `runs` runs wrote their argv, then let the pass settle them: a run ends for the pass once its supervisor, which
         writes the exit code and then exits, is gone, so the pass is asked again until no run is going."""
-        for _ in range(400):
+        for _ in range(2000):
             if len(self.seen()) >= runs and len(list(self.logs.glob("*.rc"))) >= runs:
                 self.sessions.sweep()
                 if self.sessions.capacity().running == 0:
                     return
-            time.sleep(0.05)
+            time.sleep(0.01)
         raise AssertionError("a run did not end in time")
 
     def seen(self) -> list[list[str]]:

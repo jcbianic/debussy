@@ -44,7 +44,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
     clone_tree(root, drawn)                   the shape of a clone (`Topology`: its trunk, its head and its local branches newest first, each a
                                               `Branched` with its commits ahead of and behind the trunk, its upstream and its worktree's path),
                                               read with no fetch and no lock; the root's worktree and those of the branches `drawn` names say
-                                              their state (`WorktreeState`), the detached HEADs are listed (`Detached`): 3 + D reads, D the
+                                              their state (`WorktreeState`), the detached HEADs are listed (`Detached`): 2 + D processes, D the
                                               worktrees read; never None, git that does not answer is `answered=False`
     retire(root, folder, keep)                the one write into a Product (card 554, ADR 0063 D3 amended): the worktree at `folder` read now, removed with
                                               `git worktree remove` (never forced) when `keep(state)` is empty, else kept for that reason; `(why, said)`

@@ -7,13 +7,22 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Literal
 
+from pydantic import ConfigDict
+
 from debussy.artifact import ArtifactType
 from debussy.cycle import judge
 from debussy.cycle import model as d
 from debussy.kernel.views import View
 
 
-class PostView(View):
+class Drawn(View):
+    """What a board's cycles show of themselves, drawn once for whoever asks (`Definition.cycles`): frozen, for one reader's change would be
+    every other's. The lists it holds are shared as well and nothing freezes them: no reader changes one (the review)."""
+
+    model_config = ConfigDict(frozen=True)
+
+
+class PostView(Drawn):
     """A post of the board (ADR 0042, D3): its function, and the agent who holds it."""
 
     function: str
@@ -26,12 +35,11 @@ class PostView(View):
         return cls(function=p.function, agent=p.agent, agent_name=p.agent, tunable=p.tunable)
 
     def named(self, names: Mapping[str, str]) -> PostView:
-        """Its holder by its name (`names`: by id; an id with none stays its own)."""
-        self.agent_name = names.get(self.agent) or self.agent
-        return self
+        """The post with its holder by its name (`names`: by id; an id with none stays its own)."""
+        return self.model_copy(update={"agent_name": names.get(self.agent) or self.agent})
 
 
-class StateView(View):
+class StateView(Drawn):
     id: str
     label: str
     start: bool = False
@@ -101,7 +109,7 @@ class RetypeView(View):
     refused: str = ""
 
 
-class ColumnView(View):
+class ColumnView(Drawn):
     id: str
     label: str
     states: list[str]
@@ -112,7 +120,7 @@ class ColumnView(View):
         return cls(id=c.id, label=c.label, states=list(c.states), drain=c.drain)
 
 
-class ArtifactGateView(View):
+class ArtifactGateView(Drawn):
     """A gate of a type's path that asks an artifact: the state and its label, and by what (deposit, verdict or demand; a verdict names its decision)."""
 
     state: str
@@ -122,7 +130,7 @@ class ArtifactGateView(View):
     decision_label: str = ""
 
 
-class ArtifactTypeView(View):
+class ArtifactTypeView(Drawn):
     id: str
     label: str
     group: str = ""
@@ -180,14 +188,14 @@ class ArtifactTypeView(View):
         )
 
 
-class OptionView(View):
+class OptionView(Drawn):
     id: str
     label: str
     green: bool = False
     note: bool = False
 
 
-class DecisionView(View):
+class DecisionView(Drawn):
     """A decision the board declares: its name, the artifacts it is taken on, its options. The Director alone takes it (ADR 0065)."""
 
     id: str
@@ -256,7 +264,7 @@ class StageShape(View):
     pieces: list[PieceView] = []
 
 
-class JournalKindView(View):
+class JournalKindView(Drawn):
     """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either), and
     the kind it answers (`answers`; empty: none): a line of it names the line it answers."""
 
@@ -286,7 +294,7 @@ class WaitingView(View):
         return cls(id=w.line.id, kind=w.kind.id, label=w.kind.label, by=w.by, answerable=[JournalKindView.of(k) for k in w._directors])
 
 
-class OwesView(View):
+class OwesView(Drawn):
     """What a card born at a state still owes: a decision of its type (id, label) and the earlier state whose entry asks it (id, label)."""
 
     decision: str
@@ -295,7 +303,7 @@ class OwesView(View):
     gate_label: str
 
 
-class BirthView(View):
+class BirthView(Drawn):
     """A state a card of a type may be born at (card 473: not an end), and what it then still owes: empty at the state the type is born at."""
 
     state: str
@@ -303,7 +311,7 @@ class BirthView(View):
     owes: list[OwesView] = []
 
 
-class CardTypeView(View):
+class CardTypeView(Drawn):
     """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal), the
     handler it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
     gives some of them in place of the board's."""

@@ -213,7 +213,7 @@ les noms qu'une autre couche a le droit d'employer : les adresses de la brique (
 (`SessionConversationRegion`) et les présentateurs qu'elle offre (`SessionLink`, `SessionStatus`…). Les types n'y figurent pas : ils
 viennent de `gateway.gen.ts`, commun à tous.
 
-`layer-calls` ne devine plus. Il lit le propriétaire de chaque nom dans les cartes que Nuxt écrit (`.nuxt/types/imports.d.ts`,
+`layer-calls` ne devine plus. Il lit le propriétaire de chaque nom dans les cartes que Nuxt écrit (`.nuxt/imports.d.ts`,
 `.nuxt/components.d.ts`), celles que `test/vue-hooks.mjs` lit déjà, et refuse le nom d'une autre couche absent de son interface.
 `SHARED_COMPONENTS` disparaît : l'interface de session le remplace. Une route de la passerelle n'est relayée que par la couche
 de sa brique.

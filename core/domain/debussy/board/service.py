@@ -103,7 +103,7 @@ from debussy.board.model import Lot, confined, post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.reliefs import LINE_MAX, relief_text
-from debussy.board.rules import Rules, cycles, ranked
+from debussy.board.rules import Rules, ranked
 from debussy.board.stewards import StagePass, StewardsRead, TaskPass, relief_count
 from debussy.board.store import BoardStore
 from debussy.board.views import (
@@ -1822,7 +1822,7 @@ class Boards:
     def cycles(self, board: str) -> Cycles:
         """The board's cycles, its active definition read once from the ledger alone, as `rules` reads it: what `build.py` hands Card
         as `cycle_for` (ADR 0065, D10), so that it judges a card without naming Board."""
-        return cycles(self._active(board)[1])
+        return self._active(board)[1].cycles
 
     def artifacts_first(self, board: str) -> builtins.list[str]:
         """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556): its own list, then the instance's for
@@ -2006,11 +2006,7 @@ class Boards:
         declared = {a.id for t in view.types for a in t.artifacts}
         view.with_lots(lots)
         view.artifacts_first = [ArtifactRank(type=t, origin=o) for t, o in ranked(_parsed(b.definition).artifacts_first, first, declared)]
-        posts = view.posts()
-        known = self._agents.agent_names({p.agent for p in posts})
-        for p in posts:
-            p.named(known)
-        return view
+        return view.named(self._agents.agent_names({p.agent for p in view.posts()}))
 
     def _places(self) -> Callable[[str], tuple[str, int]]:
         """Where each board stands among the instance's groups, read once: its group's name ("" for none) and its rank. A board no group

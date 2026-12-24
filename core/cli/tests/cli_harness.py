@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import pytest
 import typer.main
 import typer.testing
+from typer import _click
 from typer.testing import CliRunner, Result
 
 from debussy.instance import Equipped
@@ -29,26 +30,23 @@ run = CliRunner()
 
 @pytest.fixture(autouse=True, scope="session")
 def _the_cli_built_once():
-    """typer turns the app into its click command at each `CliRunner.invoke`: 40 ms for Debussy's commands, most of a CLI test's
-    time. Built once for the suite: no test changes the commands, and what a test patches (`wiring`, `stack`) is read as one runs."""
+    """A command is built once a worker, whichever test asks for it first (`app.load`), and so is a root, which `CliRunner.invoke` builds
+    at each call: no test changes one, and what a test patches (`wiring`, `stack`) is read as it runs. click keeps on a command the help
+    option its first context names: one made without the root's settings would leave `-h` unknown to every later test, so it fails there."""
+    asked = _click.Command.get_help_option
+
+    def as_the_root_names_it(command, ctx):
+        assert ctx.help_option_names == ["-h", "--help"], f"{command.name}: a context without the root's settings (`context_settings`)"
+        return asked(command, ctx)
+
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(typer.testing, "_get_command", functools.cache(typer.main.get_command))
-        # `commands()` builds it too, with every noun loaded, at each pull or check of an agent: 0.1 s, some seventy times in the suite
-        patch.setattr("debussy_cli.instance_agents.get_command", functools.cache(typer.main.get_command))
+        patch.setattr(_click.Command, "get_help_option", as_the_root_names_it)
         yield
 
 
 if TYPE_CHECKING:
     from conftest import World
-
-
-@pytest.fixture(autouse=True)
-def _commands_built_afresh() -> None:
-    """The commands `app.load` builds are kept for the process, and click keeps on each the help option its first context named: a test
-    that reads one under a root of its own would leave `-h` unknown to the next. Each test builds them again."""
-    from debussy_cli import app
-
-    app.load.cache_clear()
 
 
 @pytest.fixture

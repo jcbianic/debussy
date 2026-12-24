@@ -25,6 +25,8 @@ export default defineNuxtConfig({
   // The console layers of the extensions the instance turns on: `debussy start` computes them (core/cli/debussy_cli/stack.py) and hands
   // them over by the environment, never named here (ADR 0057, D10). None: the console is the one of Debussy alone.
   extends: (process.env.DEBUSSY_CONSOLE_LAYERS ?? "").split(delimiter).filter(Boolean),
+  // The gateway's types are imported by name, never by Nuxt: what it writes in .nuxt/ is thus the same before `pnpm gen:gateway` made them (a fresh clone) and after.
+  ignore: ["app/utils/gateway.gen.ts"],
   compatibilityDate: "2026-10-01",
   // No telemetry, so no consent prompt: a build (`debussy update`, `debussy start`) has no terminal, and Nuxt's prompt crashes it.
   telemetry: false,
@@ -68,6 +70,9 @@ export default defineNuxtConfig({
   // The assets are compressed once, at the build (brotli at its best, and gzip), and served so to a browser that accepts it: entry.css
   // weighs 843 KB raw, 86 KB in brotli. Nothing is compressed per answer here, so serving one costs what serving the raw file did.
   nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" }, compressPublicAssets: { gzip: true, brotli: true } },
+  // No source map of the server: nothing reads one (Debussy runs it without `--enable-source-maps`), and writing them takes the build from 3 GB to 4 at its peak,
+  // over what the queue lets a job weigh on a machine of 16.
+  $production: { sourcemap: { server: false } },
   // Tailwind emits the theme of the Nuxt UI components the sources name (`UButton`, `<UPopover>`, every layer's, the extensions' too) and
   // of those they draw, not of all 125: 177 KB of utilities become 60, and every restyle matches fewer rules. A component is thus named
   // whole in the sources, never composed (`U${kind}`): ESLint's `debussy/u-named-whole`.

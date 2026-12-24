@@ -43,6 +43,13 @@ def test_the_workflow_carries_its_posts_by_id_and_one_table_of_their_names(world
     assert all(a.has_face is False for a in w.agents)
 
 
+def test_a_board_says_each_of_its_posts_by_the_name_of_who_holds_it(world):
+    staffed(world)
+    world.define("b", TEXT)
+    posts = world.boards.get("b").board.posts()
+    assert [(p.agent, p.agent_name) for p in posts] == [(n, n.title()) for n in ("ravel", "faure", "satie", "lucie")]
+
+
 def test_the_workflow_lists_the_recruits_with_neither_post_nor_state(world):
     assert staffed(world).unplaced == ["idle"]
 

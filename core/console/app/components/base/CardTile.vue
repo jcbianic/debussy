@@ -73,6 +73,7 @@ const show = (el: HTMLElement, behavior: ScrollBehavior) => el.scrollIntoView({ 
 const landed = (el: HTMLElement) => {
   let at = "", still = 0, tries = 3, frame = 0;
   const tick = () => {
+    if (follow!.lit.value && !isLit.value) return;   // another card is lit: the screen is for it
     const r = el.getBoundingClientRect(), now = `${r.top} ${r.left}`;
     still = now === at ? still + 1 : 0;
     at = now;
@@ -84,19 +85,24 @@ const landed = (el: HTMLElement) => {
     frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(frame);
+  const leave = () => cancelAnimationFrame(frame);
+  for (const own of ["wheel", "touchmove", "pointerdown", "keydown"]) window.addEventListener(own, leave, { once: true, passive: true });   // a reader who scrolls, by the bar or a key too, is left where they go
+  return leave;
 };
+let leave = () => {};   // the watch outlasts the ring: on a slow page it goes out before the scroll is over
+onScopeDispose(() => leave());
 // Not `watch`: a prop of the tile is named so.
-watchPostEffect((onCleanup) => {
+watchPostEffect(() => {
   const on = isLit.value, el = root.value;
   if (!el) return;
   el.removeAttribute("data-flash");
   if (!on) return;
+  leave();
   if (!entire(el)) show(el, window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
   void el.offsetWidth;   // the ring of a tile lit a moment ago starts again
   el.setAttribute("data-flash", "");
   el.querySelector<HTMLElement>(".cardtile__title")?.focus({ preventScroll: true });
-  onCleanup(landed(el));
+  leave = landed(el);
 });
 const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: x.name }) : x.state ? t("shell.tile.agentTalkState", { name: x.name, state: x.state }) : t("shell.tile.agentTalk", { name: x.name }));
 </script>

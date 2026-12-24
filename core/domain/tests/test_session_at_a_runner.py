@@ -3,12 +3,14 @@ results, whether the run is started here or by a runner that takes its order fro
 
 import os
 import stat
-import sys
 import time
+from contextlib import suppress
 
 import pytest
 
+from conftest import SHEBANG
 from debussy.kernel.caller import DIRECTOR, director
+from debussy.kernel.process import runs
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.runners import HubInMemory, Runners, serve
@@ -18,11 +20,11 @@ from debussy.session.claude import READER, ClaudeLocal
 from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
 
-# A stand-in for `claude -p`: it says its pid in `<prompt>.pid`, says one step, waits for a file named after its prompt, then ends as that file says (`fail`: in error, exit 1).
+# A stand-in for `claude -p`: it says its group in `<prompt>.group`, says one step, waits for a file named after its prompt, then ends as that file says (`fail`: in error, exit 1).
 STUB = """import json, os, sys, time
 name = sys.stdin.read().split()[0]
 gate = os.path.join(os.environ["GATES"], name)
-open(gate + ".pid", "w").write(str(os.getpid()))
+open(gate + ".group", "w").write(str(os.getpgrp()))
 def out(event):
     print(json.dumps(event), flush=True)
 out({"type": "assistant", "message": {"content": [{"type": "text", "text": "je travaille"}]}})
@@ -37,7 +39,7 @@ sys.exit(1 if failed else 0)
 class World:
     def __init__(self, where, tmp_path, monkeypatch):
         stub = tmp_path / "claude"
-        stub.write_text(f"#!{sys.executable}\n{STUB}")
+        stub.write_text(f"{SHEBANG}{STUB}")
         stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
         self.gates = tmp_path / "gates"
         self.gates.mkdir()
@@ -89,13 +91,12 @@ class World:
         (self.gates / f".{name}").rename(self.gates / f"go-{name}")
 
     def alive(self, name):
-        """Whether the process of the run is there (it said its pid when it started)."""
-        pid = int((self.gates / f"go-{name}.pid").read_text())
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        return True
+        """Whether the run's group still runs (it said it when it started), zombies aside: ours is reaped first, since without /proc (macOS)
+        a group of zombies is one that runs."""
+        group = int((self.gates / f"go-{name}.group").read_text())
+        with suppress(ChildProcessError):
+            os.waitpid(group, os.WNOHANG)
+        return runs(group)
 
     def settled(self, name):
         for _ in range(500):

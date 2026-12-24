@@ -7,6 +7,7 @@ tables, which `schema.py` lists), `cli/…/<brick>.py`, `gateway/…/<brick>.py`
 from __future__ import annotations
 
 import ast
+import copy
 import functools
 import importlib
 import importlib.util
@@ -14,12 +15,13 @@ import inspect
 import os
 import re
 import sys
-import textwrap
 import tomllib
 import typing
-from collections.abc import Iterator
+from collections import defaultdict
+from collections.abc import Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType, ModuleType
 from typing import Any
 
 import pytest
@@ -70,6 +72,75 @@ def interfaces() -> list[str]:
 def contract(name_starts: str) -> dict[str, Any]:
     [c] = [c for c in CONTRACTS if c["name"].startswith(name_starts)]
     return dict(c)
+
+
+# What the guards read. Most read every file of production, each by a rule of its own: a file is read once for a worker, and parsed once for all of RULES, but no tree is kept for the next guard. Those of production
+# and of the tests, three million objects, held 420 MB of the worker, and each full garbage collection walked them again. So every rule reads the nodes while they are there, and what it found stays.
+
+
+@functools.cache
+def production() -> Mapping[str, str]:
+    """The Python of the core that runs in production (the domain, the CLI, the gateway), each file by its path from `core/`."""
+    files = [p for root in (DOMAIN, CLI, GATEWAY) for p in sorted(root.rglob("*.py"))]
+    return MappingProxyType({p.relative_to(CORE).as_posix(): p.read_text(encoding="utf-8") for p in files})
+
+
+def code_of(module: str) -> dict[str, str]:
+    """The files of a brick or a module, among those of `production`."""
+    return {path: text for path, text in production().items() if path.startswith(f"domain/debussy/{module}/")}
+
+
+def code_outside(module: str) -> dict[str, str]:
+    """The files of `production` but those of a brick or a module."""
+    return {path: text for path, text in production().items() if not path.startswith(f"domain/debussy/{module}/")}
+
+
+type Nodes = Mapping[type[ast.AST], list[Any]]  # the nodes of a source by their class, each list in the order of `ast.walk`
+RULES: dict[str, Callable[[Nodes], Any]] = {}
+
+
+def rule[T](read: Callable[[Nodes], T]) -> Callable[[str], T]:
+    """Turns `read`, what a guard looks for among the nodes of a source, into a function of that source (`found_in`), which gives each guard a
+    copy: what one does with it, no other sees."""
+    RULES[read.__name__] = read
+
+    @functools.wraps(read)
+    def found(source: str) -> T:
+        answer: T = copy.copy(found_in(source)[read.__name__])
+        return answer
+
+    return found
+
+
+def nodes_of(source: str) -> Nodes:
+    """The nodes of a Python `source`, by class. It parses at each call: what a guard asks of every file goes through `rule`, which parses once."""
+    nodes: dict[type[ast.AST], list[Any]] = defaultdict(list)
+    for n in ast.walk(ast.parse(source)):
+        nodes[type(n)].append(n)
+    return nodes
+
+
+@functools.cache
+def found_in(source: str) -> dict[str, Any]:
+    """What each of RULES finds in a Python `source`, parsed and walked once for a worker."""
+    nodes = nodes_of(source)
+    return {name: read(nodes) for name, read in RULES.items()}
+
+
+def docstrings(nodes: Nodes, *kinds: type[ast.AST]) -> set[int]:
+    """The nodes that are the docstring of one of `kinds`, by `id`."""
+    return {id(n.body[0].value) for kind in kinds for n in nodes[kind] if n.body and isinstance(n.body[0], ast.Expr)}
+
+
+def test_what_the_guards_share_is_read_and_never_changed():
+    source = "from debussy.host import Host\nx == DIRECTOR"
+    director_compared_in(source).append(9)
+    names_used_of_each(source).clear()
+    assert director_compared_in(source) == [2] and names_used("host", source) == {"Host"}
+    assert isinstance(names_used("host", source), frozenset)  # the copy of a dict shares what the dict holds
+    shared: Any = production()
+    with pytest.raises(TypeError):
+        shared["domain/debussy/kernel/caller.py"] = ""
 
 
 def test_there_is_at_least_the_session_brick():
@@ -205,14 +276,10 @@ def test_the_purity_guard_bites():
 
 def outside_the_standard_library(source: str) -> list[str]:
     """The modules `source` imports that are neither the standard library nor the relevé's own."""
-    found: set[str] = set()
-    for n in imports_of(source):
-        if isinstance(n, ast.Import):
-            found |= {a.name for a in n.names}
-        elif n.module and not n.level:
-            found.add(n.module)
     return sorted(
-        m for m in found if m.split(".")[0] not in sys.stdlib_module_names and m != "debussy.timing" and not m.startswith("debussy.timing.")
+        m
+        for m in imported_by(source)
+        if m.split(".")[0] not in sys.stdlib_module_names and m != "debussy.timing" and not m.startswith("debussy.timing.")
     )
 
 
@@ -229,25 +296,21 @@ def test_the_timing_guard_bites():
     assert outside_the_standard_library("from debussy.kernel import clock") == ["debussy.kernel"]
 
 
-def _imports(path: Path) -> set[str]:
-    """The modules a file imports, as written (`from debussy import git` gives `debussy.git`)."""
-    found: set[str] = set()
-    for node in ast.walk(ast.parse(path.read_text())):
-        if isinstance(node, ast.Import):
-            found |= {a.name for a in node.names}
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found |= {node.module, *(f"{node.module}.{a.name}" for a in node.names)}
+@rule
+def imported_as_written(nodes: Nodes) -> set[str]:
+    """The modules a source imports, as written (`from debussy import git` gives `debussy.git`)."""
+    found = {a.name for n in nodes[ast.Import] for a in n.names}
+    for n in nodes[ast.ImportFrom]:
+        found |= {n.module, *(f"{n.module}.{a.name}" for a in n.names)} if n.module else set()
     return found
 
 
 def test_the_library_leaves_git_and_the_copies_to_the_upstream():
     # ADR 0088, ADR 0093: what is pulled from a repository (git, the copies in the runtime, the lockfile) is the module library's; the
     # skills' library only reads skills from what it hands back, and no file of Agent runs git.
-    imported = _imports(DOMAIN / "agent" / "installed.py")
-    assert not {m for m in imported if m == "debussy.git" or m.startswith("debussy.git.")}
-    assert "debussy.library" in imported
-    for path in (DOMAIN / "agent").glob("*.py"):
-        assert not {m for m in _imports(path) if m == "debussy.git" or m.startswith("debussy.git.")}, path.name
+    assert "debussy.library" in imported_as_written(production()["domain/debussy/agent/installed.py"])
+    for path, text in code_of("agent").items():
+        assert not {m for m in imported_as_written(text) if m == "debussy.git" or m.startswith("debussy.git.")}, path
 
 
 # A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
@@ -295,28 +358,21 @@ def test_the_party_guard_bites():
 # polls is cheap"), a cost a brick above pays for nothing, on every poll of its own page.
 
 
-@functools.cache
-def walked(source: str) -> tuple[ast.AST, ...]:
-    """Every node of a Python `source`, its module first: parsed and walked once for a worker, since the guards read every file of
-    production, each by its own rule."""
-    return tuple(ast.walk(ast.parse(source)))
-
-
-def pages_read(source: str) -> list[int]:
-    """The lines of `source` that call `list` on the Session brick (`self._sessions.list(…)`, `sessions.list(…)`)."""
+@rule
+def pages_read(nodes: Nodes) -> list[int]:
+    """The lines of a source that call `list` on the Session brick (`self._sessions.list(…)`, `sessions.list(…)`)."""
     return [
         n.lineno
-        for n in walked(source)
-        if isinstance(n, ast.Call)
-        and isinstance(n.func, ast.Attribute)
+        for n in nodes[ast.Call]
+        if isinstance(n.func, ast.Attribute)
         and n.func.attr == "list"
         and (getattr(n.func.value, "attr", None) or getattr(n.func.value, "id", None)) in ("_sessions", "sessions")
     ]
 
 
 def test_a_brick_above_session_never_reads_the_consoles_page_of_sessions():
-    above = [p for b in [*bricks(), *MODULES] if b != "session" for p in sorted((DOMAIN / b).rglob("*.py"))]
-    found = [f"{p.relative_to(CORE)}:{n}" for p in above for n in pages_read(p.read_text(encoding="utf-8"))]
+    above = [file for b in [*bricks(), *MODULES] if b != "session" for file in code_of(b).items()]
+    found = [f"{path}:{n}" for path, text in above for n in pages_read(text)]
     assert not found, "Sessions.list read by a brick above (use find, capacity or names):\n" + "\n".join(found)
 
 
@@ -348,24 +404,29 @@ def commands_named(brick: str, source: str) -> list[str]:
 CARD_READS_STEWARDS = {"steward_runs"}
 
 
+THE_STEWARDS = {"post_of", "relief_rank", "reliefs", "Keeper", "Relief", "WatchedCard"}  # what stewards are made of, Board's since ADR 0065
+
+
+@rule
+def defined_in(nodes: Nodes) -> list[str]:
+    """The names of the functions and of the classes a source defines."""
+    return [n.name for n in [*nodes[ast.FunctionDef], *nodes[ast.ClassDef]]]
+
+
 @pytest.mark.proves("410:C1")
 def test_card_has_no_steward_verb_view_or_naming_rule():
-    found = []
-    for path in sorted((DOMAIN / "card").glob("*.py")):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(node, (ast.FunctionDef, ast.ClassDef)):
-                continue
-            named = node.name.lower()
-            if (not node.name.startswith("_") and "steward" in named and node.name not in CARD_READS_STEWARDS) or node.name in {
-                "post_of",
-                "relief_rank",
-                "reliefs",
-                "Keeper",
-                "Relief",
-                "WatchedCard",
-            }:
-                found.append(f"card/{path.name}: {node.name}")
+    found = [
+        f"{path}: {name}"
+        for path, text in code_of("card").items()
+        for name in defined_in(text)
+        if (not name.startswith("_") and "steward" in name.lower() and name not in CARD_READS_STEWARDS) or name in THE_STEWARDS
+    ]
     assert not found, "\n".join(found)
+
+
+def test_the_guard_of_card_s_stewards_reads_every_function_and_class():
+    source = "class Relief: ...\nclass Cards:\n    def relieve_steward(self):\n        def post_of(): ...\n"
+    assert sorted(defined_in(source)) == ["Cards", "Relief", "post_of", "relieve_steward"]
 
 
 @pytest.mark.proves("410:C2")
@@ -376,12 +437,7 @@ def test_the_port_of_card_asks_board_no_steward_verb_of_the_past():
 
 
 def test_a_brick_names_no_command_of_a_brick_above_it():
-    found = [
-        f"{p.relative_to(CORE)}: {c}"
-        for b in [*bricks(), *MODULES]
-        for p in sorted((DOMAIN / b).rglob("*.py"))
-        for c in commands_named(b, p.read_text(encoding="utf-8"))
-    ]
+    found = [f"{path}: {c}" for b in [*bricks(), *MODULES] for path, text in code_of(b).items() for c in commands_named(b, text)]
     assert not found, "a brick names a command of a brick above it (let the brick above write it):\n" + "\n".join(found)
 
 
@@ -438,8 +494,7 @@ def test_a_brick_names_no_option_that_only_a_brick_above_it_takes():
     found = set()
     for b in every:
         theirs = set().union(*(taken[a] for a in above(b))) - set().union(*(taken[x] for x in every if x not in above(b)))
-        for p in sorted((DOMAIN / b).rglob("*.py")):
-            found |= {(str(p.relative_to(CORE)), o) for o in options_named(p.read_text(encoding="utf-8"), theirs)}
+        found |= {(path, o) for path, text in code_of(b).items() for o in options_named(text, theirs)}
     assert found - NAMED_ABOVE == set(), "a brick names an option of a brick above it (let the brick above write it)"
     assert NAMED_ABOVE - found == set(), "no longer named: remove it from NAMED_ABOVE"
 
@@ -537,62 +592,62 @@ def exported(module: str) -> list[str]:
     return [e.value for e in ast.walk(names) if isinstance(e, ast.Constant) and isinstance(e.value, str)]
 
 
-@functools.cache
-def imports_and_reads(source: str) -> tuple[list[ast.ImportFrom], list[tuple[str, str]]]:
-    """What `source` imports from a module, and the names it reads on something (`account.wire`: `("account", "wire")`), walked once:
-    every module's guard reads every file of production."""
-    nodes = walked(source)
-    reads = [(ast.unparse(n.value), n.attr) for n in nodes if isinstance(n, ast.Attribute)]
-    return [n for n in nodes if isinstance(n, ast.ImportFrom)], reads
+@rule
+def names_used_of_each(nodes: Nodes) -> dict[str, frozenset[str]]:
+    """The names a source uses of each `debussy.<module>`: imported from its package, or read on it (`account.wire`)."""
+    used, read = defaultdict[str, set[str]](set), defaultdict[str, set[str]](set)
+    for n in nodes[ast.Attribute]:
+        if isinstance(n.value, ast.Name):
+            read[n.value.id].add(n.attr)
+        elif isinstance(n.value, ast.Attribute) and isinstance(n.value.value, ast.Name) and n.value.value.id == "debussy":
+            used[n.value.attr].add(n.attr)
+    for n in nodes[ast.ImportFrom]:
+        for a in n.names:
+            if n.module == "debussy":
+                used[a.name] |= read[a.asname or a.name]
+            elif n.module and n.module.startswith("debussy."):
+                used[n.module.removeprefix("debussy.")].add(a.name)
+    return {module: frozenset(names) for module, names in used.items()}
 
 
-def names_used(module: str, source: str) -> set[str]:
-    """The names of `debussy.<module>` that `source` uses: imported from its package, or read on it (`account.wire`)."""
-    imports, reads = imports_and_reads(source)
-    used, bound = set(), {f"debussy.{module}"}
-    for n in imports:
-        if n.module == f"debussy.{module}":
-            used |= {a.name for a in n.names}
-        if n.module == "debussy":
-            bound |= {a.asname or a.name for a in n.names if a.name == module}
-    return used | {name for on, name in reads if on in bound}
+def names_used(module: str, source: str) -> frozenset[str]:
+    return names_used_of_each(source).get(module, frozenset())
 
 
-def production_outside(module: str) -> list[str]:
-    files = [*DOMAIN.rglob("*.py"), *CLI.rglob("*.py"), *GATEWAY.rglob("*.py")]
-    return [p.read_text(encoding="utf-8") for p in files if (DOMAIN / module) not in p.parents and "__pycache__" not in p.parts]
+def done_in(source: str) -> set[str]:
+    """What `source` does with anything, each once: `.verb(` what it calls, `.verb` what it reads."""
+    return set(re.findall(r"\.\w+\(?", source))
 
 
 def interface_unused(
     exports: list[str],
     used: set[str],
     verbs: list[str],
-    called: str,
+    done: Collection[str],
     kept: set[str],
     kept_verbs: set[str],
     properties: frozenset[str] = frozenset(),
 ) -> list[str]:
-    """What an interface offers that nothing outside uses (`exports` against `used`, `verbs` against what `called` does with them: a
-    method is called, `.verb(`, a property is read, `.verb`), but what is `kept` for the tests; and what is kept but used, or no longer offered."""
+    """What an interface offers that nothing outside uses (`exports` against `used`, `verbs` against what is `done` outside: a method is
+    called, `.verb(`, a property is read, `.verb`), but what is `kept` for the tests; and what is kept but used, or no longer offered."""
     names = [x for x in exports if not x.startswith("SCHEMA_") and x != "wire"]
     found = [f"{x}: exported, used by nothing outside" for x in names if x not in used and x not in kept]
     found += [f"{x}: kept for the tests, but used outside or not exported" for x in sorted(kept) if x in used or x not in names]
-    calls, reads = set(re.findall(r"\.(\w+)\(", called)), set(re.findall(r"\.(\w+)", called))  # `\.v\(` and `\.v\b`, each once
-    idle = {v for v in verbs if v not in (reads if v in properties else calls)}
+    idle = {v for v in verbs if f".{v}(" not in done and not (v in properties and f".{v}" in done)}
     found += [f"{v}(): a verb nothing outside calls" for v in sorted(idle - kept_verbs)]
     return found + [f"{v}(): kept for the tests, but called outside or gone" for v in sorted(kept_verbs - idle)]
 
 
 def test_every_name_and_verb_of_an_interface_has_a_user_outside():
+    done = {path: done_in(text) for path, text in production().items()}
     found = []
     for module in interfaces():
-        sources = production_outside(module)
-        used = set().union(*(names_used(module, s) for s in sources))
+        outside = code_outside(module)
         unused = interface_unused(
             exported(module),
-            used,
+            set().union(*(names_used(module, text) for text in outside.values())),
             sorted({v.partition(".")[2] for v in verbs(module)}),
-            "\n".join(sources),
+            set().union(*(done[path] for path in outside)),
             FOR_TESTS[module],
             VERBS_FOR_TESTS.get(module, set()),
             properties(module),
@@ -610,7 +665,7 @@ def test_the_usage_guard_reads_every_verb_the_pin_counts(monkeypatch):
     try:
         assert "Personas.invented" in verbs("library")
         unused = interface_unused(
-            exported("library"), set(exported("library")), [v.partition(".")[2] for v in verbs("library")], "", set(), set()
+            exported("library"), set(exported("library")), [v.partition(".")[2] for v in verbs("library")], set(), set(), set()
         )
         assert "invented(): a verb nothing outside calls" in unused
     finally:
@@ -621,18 +676,21 @@ def test_the_usage_guard_reads_every_verb_the_pin_counts(monkeypatch):
 def test_the_interface_guard_bites():
     assert names_used("host", "from debussy.host import Host, wire\nfrom debussy import account\naccount.wire(x)") == {"Host", "wire"}
     assert names_used("account", "from debussy import account as a\na.wire(x)\nb.quota") == {"wire"}
-    assert interface_unused(["Host", "Probe", "SCHEMA_V1", "wire"], {"Host"}, ["now"], "h.now()", set(), set()) == [
+    done = done_in("h.now()")
+    assert interface_unused(["Host", "Probe", "SCHEMA_V1", "wire"], {"Host"}, ["now"], done, set(), set()) == [
         "Probe: exported, used by nothing outside"
     ]
-    assert interface_unused(["Host", "Reading"], {"Host"}, ["now", "sample"], "h.now()", {"Reading"}, set()) == [
+    assert interface_unused(["Host", "Reading"], {"Host"}, ["now", "sample"], done, {"Reading"}, set()) == [
         "sample(): a verb nothing outside calls"
     ]
     # a property is used by its read, a method by its call; a verb nobody touches fails, `Personas` is not exempt
-    assert interface_unused(["Host"], {"Host"}, ["now", "weighed"], "h.now()\nx = h.weighed", set(), set(), frozenset({"weighed"})) == []
-    assert interface_unused(["Host"], {"Host"}, ["now", "weighed"], "h.now()", set(), set(), frozenset({"weighed"})) == [
+    read = done_in("h.now()\nx = h.weighed")
+    assert interface_unused(["Host"], {"Host"}, ["now", "weighed"], read, set(), set(), frozenset({"weighed"})) == []
+    assert interface_unused(["Host"], {"Host"}, ["now", "weighed"], read, set(), set()) == ["weighed(): a verb nothing outside calls"]
+    assert interface_unused(["Host"], {"Host"}, ["now", "weighed"], done, set(), set(), frozenset({"weighed"})) == [
         "weighed(): a verb nothing outside calls"
     ]
-    assert interface_unused(["Host"], {"Host"}, ["now"], "h.now()", {"Gone"}, {"now"}) == [
+    assert interface_unused(["Host"], {"Host"}, ["now"], done, {"Gone"}, {"now"}) == [
         "Gone: kept for the tests, but used outside or not exported",
         "now(): kept for the tests, but called outside or gone",
     ]
@@ -728,7 +786,7 @@ INTERFACE = {
 # Each file of `core/cli/tests/` and `core/gateway/tests/` has its line count pinned, one pin a file so that two changes rarely meet on a line.
 # A count that moves fails: lower the pin when a file shrinks; raise it only in a commit that says why the file must grow.
 EDGE_TESTS: dict[str, int] = {
-    "cli/tests/cli_harness.py": 213,
+    "cli/tests/cli_harness.py": 211,
     "cli/tests/test_account_cli.py": 170,
     "cli/tests/test_account_vibe_cli.py": 120,
     "cli/tests/test_account_vibe_quota_cli.py": 52,
@@ -744,9 +802,9 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_recipe_cli.py": 109,
     "cli/tests/test_card_request_cli.py": 27,
     "cli/tests/test_card_split_cli.py": 88,
-    "cli/tests/test_checkout.py": 695,  # the full track's third lane, and the two parts of its e2e
-    "cli/tests/test_cli.py": 1462,  # one line more: `start` is loaded before `init_ledger` is patched, or a later test of the worker meets the patch
-    "cli/tests/test_cli_root.py": 161,  # the exit freezes the heap; a command's tree is built once, the relevé naming it too
+    "cli/tests/test_checkout.py": 685,  # the full track's third lane
+    "cli/tests/test_cli.py": 1480,  # + a start keeps the console to itself while it prepares it, and no longer once it serves ; one line more: `start` is loaded before `init_ledger` is patched, or a later test of the worker meets the patch
+    "cli/tests/test_cli_root.py": 183,  # a command's tree is built once, the relevé naming it too, kept by what it is built from, its help option by the root's names
     "cli/tests/test_contract_cli.py": 267,  # card 642: + the contract case of `card parent` ; card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 389,  # card 642: the topic `questions` says a written question holds nothing
@@ -770,11 +828,11 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_site_commands.py": 103,
     "cli/tests/test_skill_cli.py": 196,
     "cli/tests/test_start_waiter.py": 352,
-    "cli/tests/test_stack.py": 1196,
+    "cli/tests/test_stack.py": 1234,
     "cli/tests/test_timing_cli.py": 214,
     "cli/tests/test_update_installed.py": 248,
     "cli/tests/test_update_notes_cli.py": 25,
-    "gateway/tests/gateway_harness.py": 118,
+    "gateway/tests/gateway_harness.py": 150,  # `Asked`: a gateway without a door is asked in the test's own thread; the contract drawn once a run, a warning an error
     "gateway/tests/test_account_gateway.py": 108,
     "gateway/tests/test_account_vibe_gateway.py": 59,
     "gateway/tests/test_account_vibe_quota_gateway.py": 55,
@@ -783,17 +841,17 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_board_gateway.py": 595,  # card 647 (T1): the lots contract case also says the third state and refuses an unknown one; card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
     "gateway/tests/test_card_gateway.py": 1171,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 112,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop while the ledger's lock is free, in a thread while held
-    "gateway/tests/test_cli_gateway.py": 220,
+    "gateway/tests/test_cli_gateway.py": 222,  # the folder of the files a run sent is thrown away once its command is over
     "gateway/tests/test_cli_launcher.py": 372,
     "gateway/tests/test_contract_gateway.py": 402,  # card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
     "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
-    "gateway/tests/test_gateway.py": 732,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log
+    "gateway/tests/test_gateway.py": 728,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log
     "gateway/tests/test_host_gateway.py": 20,
     "gateway/tests/test_hub_http.py": 151,
     "gateway/tests/test_instance_draft_gateway.py": 82,
     "gateway/tests/test_journal_gateway.py": 70,
-    "gateway/tests/test_lanes_gateway.py": 148,  # the readers' lane (ADR 0095 D4, amended): its turns, its lease, what goes beside, its guard
+    "gateway/tests/test_lanes_gateway.py": 199,  # the readers' lane (ADR 0095 D4, amended): its turns, its lease, what goes beside, its guard; a route drawn once, when it is first read, whichever threads read it; one FastAPI refuses to draw says why to each
     "gateway/tests/test_logins_gateway.py": 148,
     "gateway/tests/test_palette_gateway.py": 53,
     "gateway/tests/test_plan_gateway.py": 129,
@@ -873,21 +931,20 @@ def public_methods(cls: type) -> dict[str, Any]:
     found: dict[str, Any] = {}
     for c in cls.__mro__:
         if c.__module__.partition(".")[0] not in sys.stdlib_module_names:
-            for name, v in list(vars(c).items()):
+            for name, v in vars(c).items():
+                if name.startswith("_"):
+                    continue  # not even looked at: pydantic builds a whole model when one of its own is read
                 function = getattr(v, "__func__", None) or getattr(v, "fget", None) or getattr(v, "func", None) or v
-                if not name.startswith("_") and inspect.isfunction(function):
+                if inspect.isfunction(function):
                     found.setdefault(name, function)
     return found
 
 
-@functools.cache
-def held(cls: type) -> list[type]:
-    """The classes a class holds in its public attributes: those its body annotates, and for each `self.x = …` of its methods, those the
-    value names, those the annotations of the parameters it reads name, and those its own annotation names."""
-    [body] = ast.parse(textwrap.dedent(inspect.getsource(cls))).body
-    assert isinstance(body, ast.ClassDef)
-    texts = [ast.unparse(n.annotation) for n in body.body if isinstance(n, ast.AnnAssign) and not ast.unparse(n.target).startswith("_")]
-    for method in (n for n in body.body if isinstance(n, ast.FunctionDef)):
+def attributes_of(cls: ast.ClassDef) -> list[str]:
+    """What says the classes a class holds in its public attributes: the annotations of its body, and for each `self.x = …` of its
+    methods, the value, the annotations of the parameters it reads, and its own annotation."""
+    texts = [ast.unparse(n.annotation) for n in cls.body if isinstance(n, ast.AnnAssign) and not ast.unparse(n.target).startswith("_")]
+    for method in (n for n in cls.body if isinstance(n, ast.FunctionDef)):
         given = {a.arg: ast.unparse(a.annotation) for a in [*method.args.args, *method.args.kwonlyargs] if a.annotation}
         for n in ast.walk(method):
             if not isinstance(n, (ast.Assign, ast.AnnAssign)) or n.value is None:
@@ -900,7 +957,22 @@ def held(cls: type) -> list[type]:
                     if isinstance(target, ast.Attribute) and ast.unparse(target.value) == "self" and not target.attr.startswith("_"):
                         texts += [ast.unparse(value), *(given[x.id] for x in ast.walk(value) if isinstance(x, ast.Name) and x.id in given)]
                         texts += [ast.unparse(n.annotation)] if isinstance(n, ast.AnnAssign) else []
-    return [c for text in texts for c in classes_named(text, vars(sys.modules[cls.__module__]))]
+    return texts
+
+
+@functools.cache
+def attributes(module: ModuleType) -> dict[int, list[str]]:
+    """The `attributes_of` each class of `module`, wherever it is defined, by its first line, a decorator's when it has one. No `rule`: the
+    report's step asks this of each tree, and none of the rules."""
+    classes = [n for n in ast.walk(ast.parse(inspect.getsource(module))) if isinstance(n, ast.ClassDef)]
+    return {min([n.lineno, *(d.lineno for d in n.decorator_list)]): attributes_of(n) for n in classes}
+
+
+@functools.cache
+def held(cls: type) -> list[type]:
+    """The classes a class holds in its public attributes: those its `attributes` name, among the names of its module."""
+    module = sys.modules[cls.__module__]
+    return [c for text in attributes(module)[vars(cls)["__firstlineno__"]] for c in classes_named(text, vars(module))]
 
 
 def counted_classes(start: list[Any], package: str) -> list[type]:
@@ -946,8 +1018,8 @@ def test_the_size_guard_bites():
     ]
     assert size_moved({"host": (8, 2)}, {"host": (8, 3)}) == ["debussy.host: 8 names and 2 verbs, (8, 3) pinned: it shrank, lower its pin"]
     assert size_moved({"new": (1, 1)}, {}) == ["debussy.new: its interface's size is not pinned (INTERFACE)"]
-    # a verb counts wherever it lives: on what a service holds, on what a verb returns; not on a view, a port or a private attribute
-    assert verbs_from([_Service, _Port, len], __name__) == ["_Service.find", "_Sub.read", "_Sub.size", "_Handle.close"]
+    # a verb counts wherever it lives: on what a service holds, on what a verb returns, a class inside another too; not on a view, a port or a private attribute
+    assert verbs_from([_Service, _Port, len], __name__) == ["_Service.find", "_Sub.read", "_Sub.size", "_Handle.close", "Grip.turn"]
 
 
 def test_the_edges_tests_grow_only_by_decision():
@@ -977,7 +1049,11 @@ class _Sub:
 
 
 class _Handle:
-    def close(self) -> None: ...
+    class Grip:
+        def turn(self) -> None: ...
+
+    def close(self) -> _Handle.Grip | None:
+        return None
 
 
 class _Shown(BaseModel):
@@ -1021,22 +1097,26 @@ WRITTEN_TWICE: dict[tuple[str, ...], str] = {
 }
 
 
-def written_twice(sources: dict[str, str], floor: int = TWICE_FROM) -> list[tuple[str, ...]]:
+@rule
+def bodies(nodes: Nodes) -> list[tuple[str, tuple[int, int]]]:
+    """The functions of a source, by name, each with the number of nodes of its body and the hash of what it says, its docstring aside."""
+    functions = [*nodes[ast.FunctionDef], *nodes[ast.AsyncFunctionDef]]
+    texts = [(n.name, n.body[1:] if ast.get_docstring(n) is not None else n.body) for n in functions]
+    return [(name, (sum(1 for s in body for _ in ast.walk(s)), hash("\n".join(map(ast.dump, body))))) for name, body in texts]
+
+
+def written_twice(sources: Mapping[str, str], floor: int = TWICE_FROM) -> list[tuple[str, ...]]:
     """The functions of `sources` (path: text) that share a body of `floor` nodes or more, each group as its sorted `path:name`s."""
-    seen: dict[str, list[str]] = {}
+    seen: dict[tuple[int, int], list[str]] = {}
     for path, source in sources.items():
-        for n in walked(source):
-            if not isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef):
-                continue
-            body = n.body[1:] if ast.get_docstring(n) is not None else n.body
-            if sum(1 for statement in body for _ in ast.walk(statement)) >= floor:
-                seen.setdefault("\n".join(ast.dump(statement) for statement in body), []).append(f"{path}:{n.name}")
+        for name, said in bodies(source):
+            if said[0] >= floor:
+                seen.setdefault(said, []).append(f"{path}:{name}")
     return sorted(tuple(sorted(group)) for group in seen.values() if len(group) > 1)
 
 
 def test_no_rule_is_written_twice():
-    files = [p for root in (DOMAIN, CLI, GATEWAY) for p in root.rglob("*.py") if "__pycache__" not in p.parts]
-    found = written_twice({str(p.relative_to(CORE)): p.read_text(encoding="utf-8") for p in files})
+    found = written_twice(production())
     new = [" = ".join(group) for group in found if group not in WRITTEN_TWICE]
     assert not new, "one rule in two places: keep one, below both (AGENTS.md, a rule is written once):\n" + "\n".join(new)
     gone = [" = ".join(group) for group in WRITTEN_TWICE if group not in found]
@@ -1130,8 +1210,11 @@ def test_sources() -> dict[str, str]:
 
 @functools.cache
 def imports_of(source: str) -> tuple[ast.Import | ast.ImportFrom, ...]:
-    """The imports of `source`, parsed once for every module the guard asks about."""
-    return tuple(n for n in walked(source) if isinstance(n, ast.Import | ast.ImportFrom))
+    """The imports of `source`, read once for every module the guard asks about. An import is a statement: only the blocks are walked."""
+    found: list[Any] = [ast.parse(source)]
+    for n in found:
+        found += [s for block in ("body", "orelse", "finalbody", "handlers", "cases") for s in getattr(n, block, ())]
+    return tuple(n for n in found if isinstance(n, ast.Import | ast.ImportFrom))
 
 
 def reached(module: str, source: str, files: set[str]) -> set[str]:
@@ -1195,8 +1278,7 @@ def command_line_in(files: dict[str, str]) -> set[tuple[str, str]]:
 
 
 def test_agent_composes_no_command_line():
-    files = {str(p.relative_to(CORE)): p.read_text(encoding="utf-8") for p in sorted((DOMAIN / "agent").rglob("*.py"))}
-    found = command_line_in(files)
+    found = command_line_in(code_of("agent"))
     assert found - READS_OLD_ROWS == set(), "Agent composes a command line (ADR 0090): hand the kit, let the adapter write the flags"
     assert READS_OLD_ROWS - found == set(), "no longer spelled: remove it from READS_OLD_ROWS"
 
@@ -1453,9 +1535,7 @@ def stamped_outside_the_clock(sources: dict[str, str]) -> list[str]:
 
 
 def test_a_stamp_is_read_and_written_by_the_clock_alone():
-    clock = DOMAIN / "kernel" / "clock.py"
-    sources = {str(p.relative_to(CORE)): p.read_text() for root in (DOMAIN, CLI, GATEWAY) for p in root.rglob("*.py") if p != clock}
-    found = stamped_outside_the_clock(sources)
+    found = stamped_outside_the_clock({path: text for path, text in production().items() if path != "domain/debussy/kernel/clock.py"})
     assert not found, "\n".join(found)
 
 
@@ -1479,21 +1559,17 @@ def _names_the_director(node: ast.AST) -> bool:
     return False
 
 
-def director_compared_in(source: str) -> list[int]:
-    """The lines of a Python `source` that compare something with the Director: `x == DIRECTOR`, `x.kind != "director"`, `x in ("director", …)`."""
-    return sorted(
-        n.lineno for n in walked(source) if isinstance(n, ast.Compare) and any(_names_the_director(x) for x in (n.left, *n.comparators))
-    )
+@rule
+def director_compared_in(nodes: Nodes) -> list[int]:
+    """The lines of a source that compare something with the Director: `x == DIRECTOR`, `x.kind != "director"`, `x in ("director", …)`."""
+    return sorted(n.lineno for n in nodes[ast.Compare] if any(_names_the_director(x) for x in (n.left, *n.comparators)))
 
 
 def test_the_director_is_compared_only_through_its_predicate():
     found = {
-        str(p.relative_to(CORE)): lines
-        for root in (DOMAIN, CLI, GATEWAY)
-        for p in root.rglob("*.py")
-        if "tests" not in p.relative_to(root).parts
-        and p.name != "caller.py"
-        and (lines := director_compared_in(p.read_text(encoding="utf-8")))
+        path: lines
+        for path, text in production().items()
+        if path != "domain/debussy/kernel/caller.py" and (lines := director_compared_in(text))
     }
     assert not found, "the Director is compared, not asked (use `is_director`, ADR 0102): " + str(found)
 
@@ -1535,7 +1611,7 @@ def verbs_without_who(source: str, debussy: object) -> list[int]:
     import inspect
 
     found: list[int] = []
-    for fn in (n for n in walked(source) if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)):
+    for fn in (n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)):
         aliases: dict[str, list[str]] = {}
         for n in ast.walk(fn):
             if (
@@ -1610,13 +1686,10 @@ def test_the_gateway_caller_guard_bites_in_an_extension_service(world):
     assert verbs_without_who(source, world.debussy) == [5, 7]
 
 
-def anonymous_director_in(source: str) -> list[int]:
-    """The lines of `source` that import or name `DIRECTOR`, the anonymous Director."""
-    return sorted(
-        n.lineno
-        for n in walked(source)
-        if (isinstance(n, ast.Name) and n.id == "DIRECTOR") or (isinstance(n, ast.alias) and n.name == "DIRECTOR")
-    )
+@rule
+def anonymous_director_in(nodes: Nodes) -> list[int]:
+    """The lines of a source that import or name `DIRECTOR`, the anonymous Director."""
+    return sorted([n.lineno for n in nodes[ast.Name] if n.id == "DIRECTOR"] + [n.lineno for n in nodes[ast.alias] if n.name == "DIRECTOR"])
 
 
 @pytest.mark.proves("446:C2")
@@ -1646,26 +1719,23 @@ def _is_a_name(node: ast.AST) -> bool:
     return isinstance(node, ast.Attribute) and node.attr == "name"
 
 
-def names_read_in(source: str) -> list[int]:
-    """The lines of a Python `source` that split or prefix-test a `.name`, or compare one with an f-string."""
-    found = []
-    for n in walked(source):
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in NAME_SPLITTERS and _is_a_name(n.func.value):
+@rule
+def names_read_in(nodes: Nodes) -> list[int]:
+    """The lines of a source that split or prefix-test a `.name`, or compare one with an f-string."""
+    found = [
+        n.lineno
+        for n in nodes[ast.Call]
+        if isinstance(n.func, ast.Attribute) and n.func.attr in NAME_SPLITTERS and _is_a_name(n.func.value)
+    ]
+    for n in nodes[ast.Compare]:
+        sides = (n.left, *n.comparators)
+        if any(_is_a_name(x) for x in sides) and any(isinstance(x, ast.JoinedStr) for x in sides):
             found.append(n.lineno)
-        elif isinstance(n, ast.Compare):
-            sides = (n.left, *n.comparators)
-            if any(_is_a_name(x) for x in sides) and any(isinstance(x, ast.JoinedStr) for x in sides):
-                found.append(n.lineno)
     return sorted(found)
 
 
 def test_the_core_reads_no_name_it_made():
-    read = {
-        str(p.relative_to(CORE)): lines
-        for root in (DOMAIN, CLI, GATEWAY)
-        for p in root.rglob("*.py")
-        if (lines := names_read_in(p.read_text(encoding="utf-8")))
-    }
+    read = {path: lines for path, text in production().items() if (lines := names_read_in(text))}
     assert not read, "the core reads a name back (card 58: record what a name is made of where it is born, and read that): " + str(read)
 
 
@@ -1719,30 +1789,12 @@ def runs_git(sources: dict[str, str], pattern: re.Pattern[str] = GIT) -> list[st
     ]
 
 
-def git_told_in(source: str) -> set[str]:
-    """The git and gh commands the strings of a Python `source` name, but its docstrings (a refusal's words included: they are read)."""
-    docs = {
-        id(n.body[0].value)
-        for n in walked(source)
-        if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)
-    }
-    return {
-        m.group(0)
-        for n in walked(source)
-        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs
-        for m in GIT_TOLD.finditer(n.value)
-    }
-
-
-def outside_the_git_module() -> dict[str, str]:
-    """The Python sources of the domain, the CLI and the gateway, but the module Git's, by path."""
-    module = DOMAIN / "git"
-    return {
-        str(p.relative_to(CORE)): p.read_text(encoding="utf-8")
-        for root in (DOMAIN, CLI, GATEWAY)
-        for p in root.rglob("*.py")
-        if module not in p.parents
-    }
+@rule
+def git_told_in(nodes: Nodes) -> set[str]:
+    """The git and gh commands the strings of a source name, but its docstrings (a refusal's words included: they are read)."""
+    docs = docstrings(nodes, ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    told = [n.value for n in nodes[ast.Constant] if isinstance(n.value, str) and id(n) not in docs]
+    return {m.group(0) for text in told for m in GIT_TOLD.finditer(text)}
 
 
 def test_the_core_runs_git_only_in_its_module():
@@ -1753,9 +1805,9 @@ def test_the_core_runs_git_only_in_its_module():
         if p.suffix in {".ts", ".vue", ".mjs"} and not p.name.endswith(".gen.ts") and "node_modules" not in p.parts
     }
     assert console, "the console's sources are read"
-    leaks = runs_git(outside_the_git_module()) + runs_git(console, CONSOLE_GIT)
+    leaks = runs_git(code_outside("git")) + runs_git(console, CONSOLE_GIT)
     assert not leaks, "git or gh run outside the module Git (ADR 0063: the core does not know git):\n" + "\n".join(leaks)
-    assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")})
+    assert runs_git(code_of("git"))
 
 
 GIT_WRITES = {
@@ -1780,14 +1832,9 @@ def writes_git_outside(sources: dict[str, str]) -> list[str]:
 def test_debussy_writes_git_in_the_instance_repository_alone():
     """ADR 0063 D3, amended (card 331): the verbs of Git that write (the root's fast-forward, the draft's commits and its publication) have one
     caller, the instance's module; Debussy writes nowhere else, and in the Product only the retirement of a worktree (card 554), by `Worksites`."""
-    module = DOMAIN / "instance"
-    sources = {
-        str(p.relative_to(CORE)): p.read_text(encoding="utf-8")
-        for root in (DOMAIN, CLI, GATEWAY)
-        for p in root.rglob("*.py")
-        if module not in p.parents and (DOMAIN / "git") not in p.parents and "__pycache__" not in p.parts
-    }
-    assert not writes_git_outside(sources), "Debussy writes git outside the instance's module:\n" + "\n".join(writes_git_outside(sources))
+    writers = code_of("git") | code_of("instance")
+    found = writes_git_outside({path: text for path, text in production().items() if path not in writers})
+    assert not found, "Debussy writes git outside the instance's module:\n" + "\n".join(found)
 
 
 def test_the_instance_write_guard_bites():
@@ -1812,7 +1859,7 @@ def test_the_retirement_of_a_worktree_has_one_verb_and_one_caller():
 
 
 def test_the_core_composes_no_argument_of_a_verb_the_module_git_has():
-    leaks = runs_git(outside_the_git_module(), GIT_ARGS)
+    leaks = runs_git(code_outside("git"), GIT_ARGS)
     assert not leaks, "a git argument composed outside the module Git, which has a verb for it (`head`, `tags`):\n" + "\n".join(leaks)
 
 
@@ -1847,7 +1894,7 @@ def test_the_git_arguments_guard_bites():
         'a.py:7: git(c, "diff", "--numstat", base)',
     ]
     assert runs_git({"a.py": 'git(c, "fetch", "--quiet")\n# a rev-parse, an ls-remote in a comment\nhead(checkout)'}, GIT_ARGS) == []
-    assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")}, GIT_ARGS)
+    assert runs_git(code_of("git"), GIT_ARGS)
 
 
 def told_by_data() -> dict[str, str]:
@@ -1856,7 +1903,7 @@ def told_by_data() -> dict[str, str]:
 
 
 def test_the_core_tells_no_agent_a_git_command():
-    told = {f: sorted(c) for f, text in outside_the_git_module().items() if (c := git_told_in(text))}
+    told = {f: sorted(c) for f, text in code_outside("git").items() if (c := git_told_in(text))}
     told |= {f: sorted(c) for f, text in told_by_data().items() if (c := set(GIT_TOLD.findall(text)))}
     assert not told, "the core names a git command (ADR 0063: git is the agents', who know it; an instruction goes in a template): " + str(
         told
@@ -1916,13 +1963,14 @@ def names_of_instances_in(text: str, names: list[str]) -> list[str]:
     return [n for n in names if n.lower() in low and re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE)]
 
 
-def files_of_the_core() -> list[Path]:
-    """Every file of the core but SKIPPED_FILES, those of SKIPPED_FOLDERS never entered (node_modules and .venv hold tens of thousands)."""
+@functools.cache
+def files_under(root: Path) -> tuple[Path, ...]:
+    """Every file under `root` but SKIPPED_FILES, those of SKIPPED_FOLDERS never entered (node_modules and .venv hold tens of thousands)."""
     found = []
-    for folder, folders, files in CORE.walk():
+    for folder, folders, files in root.walk():
         folders[:] = [f for f in folders if f not in SKIPPED_FOLDERS]
         found += [folder / f for f in files if f not in SKIPPED_FILES and (folder / f).is_file()]
-    return found
+    return tuple(found)
 
 
 def test_the_core_names_no_instance():
@@ -1930,7 +1978,7 @@ def test_the_core_names_no_instance():
     instances = sorted(p.name for p in (ROOT / "instance").iterdir() if p.is_dir())
     assert instances, "instance/ holds no instance: the guard would hold nothing"
     found = []
-    for path in files_of_the_core():
+    for path in files_under(CORE):
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
@@ -1964,23 +2012,25 @@ def harness_keys() -> set[str]:
     return {t.harness for t in FakeAgent().traits()}
 
 
+def may_write(source: str, keys: set[str]) -> bool:
+    """Whether a text of `source` may be one of `keys`: between quotes, or alone in a part of an f-string, on lines a backslash carries over
+    or not. What cannot is not parsed. Not seen: a key written in two texts side by side (`"vi" "be"`), or with an escape."""
+    return re.search(rf"""["'}}:](?:{"|".join(map(re.escape, keys))})["'{{}}]""", source.replace("\\\n", "")) is not None
+
+
 def harnesses_named_in(source: str, keys: set[str]) -> list[int]:
     """The lines of `source` that write a harness's key as a text of its own (a docstring aside)."""
-    if not any(k in source for k in keys):
+    if not may_write(source, keys):
         return []
-    nodes = walked(source)
-    docs = {id(n.value) for n in nodes if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
-    return sorted(n.lineno for n in nodes if isinstance(n, ast.Constant) and n.value in keys and id(n) not in docs)
+    nodes = nodes_of(source)
+    docs = {id(n.value) for n in nodes[ast.Expr]}
+    return sorted(n.lineno for n in nodes[ast.Constant] if n.value in keys and id(n) not in docs)
 
 
 def test_a_harness_is_named_by_its_adapters_alone():
     keys = harness_keys()
     assert len(keys) >= 2, "one harness or none: the guard would hold nothing"
-    found = {}
-    for package in ("domain/debussy", "cli/debussy_cli", "gateway/debussy_gateway"):
-        for path in sorted((CORE / package).rglob("*.py")):
-            if lines := harnesses_named_in(path.read_text(), keys):
-                found[str(path.relative_to(CORE))] = lines
+    found = {path: lines for path, text in production().items() if (lines := harnesses_named_in(text, keys))}
     named = {f: lines for f, lines in found.items() if f not in HARNESS_NAMED}
     assert not named, f"a harness is named outside its adapters (ask its traits, `Sessions.harnesses`, instead of its name): {named}"
     assert set(HARNESS_NAMED) <= set(found), (
@@ -1990,6 +2040,8 @@ def test_a_harness_is_named_by_its_adapters_alone():
 
 def test_the_harness_guard_bites():
     assert harnesses_named_in('"""vibe"""\nif harness == "vibe":\n    x = {"claude": 1}\ny = "claude code"\n', {"claude", "vibe"}) == [2, 3]
+    for text in ('r"vibe"', '"""\\\nvibe"""', '"vi\\\nbe"', 'f"{y}vibe"', 'f"vibe{y}"', 'f"{y:vibe}"'):
+        assert harnesses_named_in(f"x = {text}\n", {"claude", "vibe"}) == [1], text
 
 
 # What a form allows is what its entry of `artifact.FORMS` says, and a rule outside Artefact asks that, never the form's name: a rule that compares a name is one another form cannot have.
@@ -2001,11 +2053,9 @@ FORM_NAMED = {
 
 def forms_named_in(source: str, keys: set[str]) -> list[int]:
     """The lines of `source` that name a form as a text of its own, by a comparison, `form=`, a dict of forms or a tuple, list or set of them (a docstring aside)."""
-    if not any(k in source for k in keys):
+    if not may_write(source, keys):
         return []
-    tree = ast.parse(source)
     named = lambda n: isinstance(n, ast.Constant) and n.value in keys  # noqa: E731
-    found: set[int] = set()
 
     def operands(n: ast.expr) -> Iterator[ast.expr]:
         if isinstance(n, (ast.Tuple, ast.List, ast.Set)):
@@ -2017,15 +2067,12 @@ def forms_named_in(source: str, keys: set[str]) -> list[int]:
         else:
             yield n
 
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Compare):
-            found |= {o.lineno for x in (n.left, *n.comparators) for o in operands(x) if named(o)}
-        elif isinstance(n, ast.keyword) and n.arg == "form":
-            found |= {o.lineno for o in operands(n.value) if named(o)}
-        elif isinstance(n, ast.Dict) and sum(named(k) for k in n.keys if k) >= 2:
-            found |= {k.lineno for k in n.keys if k and named(k)}
-        elif isinstance(n, (ast.Tuple, ast.List, ast.Set)) and sum(named(e) for e in n.elts) >= 2:
-            found |= {e.lineno for e in n.elts if named(e)}
+    nodes = nodes_of(source)
+    alone = [x for n in nodes[ast.Compare] for x in (n.left, *n.comparators)] + [n.value for n in nodes[ast.keyword] if n.arg == "form"]
+    listed = [n.keys for n in nodes[ast.Dict]] + [n.elts for kind in (ast.Tuple, ast.List, ast.Set) for n in nodes[kind]]
+    found = {o.lineno for x in alone for o in operands(x) if named(o)}
+    for these in ([x for x in group if named(x)] for group in listed):
+        found |= {x.lineno for x in these} if len(these) >= 2 else set()
     return sorted(found)
 
 
@@ -2035,13 +2082,7 @@ def test_no_form_is_named_outside_artifact():
 
     keys = set(FORMS)
     assert len(keys) >= 2, "one form or none: the guard would hold nothing"
-    found = {}
-    for package in ("domain/debussy", "cli/debussy_cli", "gateway/debussy_gateway"):
-        for path in sorted((CORE / package).rglob("*.py")):
-            if "domain/debussy/artifact" in path.as_posix():
-                continue
-            if lines := forms_named_in(path.read_text(), keys):
-                found[str(path.relative_to(CORE))] = lines
+    found = {path: lines for path, text in code_outside("artifact").items() if (lines := forms_named_in(text, keys))}
     named = {f: lines for f, lines in found.items() if f not in FORM_NAMED}
     assert not named, f"a form is named outside Artefact (ask its entry of `FORMS`, a trait, instead of its name): {named}"
     assert set(FORM_NAMED) <= set(found), f"no longer names a form, to remove from FORM_NAMED: {sorted(set(FORM_NAMED) - set(found))}"
@@ -2081,7 +2122,7 @@ def test_the_core_names_no_extension_and_holds_none_of_their_code():
     names = extension_names()
     assert {"vpn", "schedule"} <= set(names), "the intents of extensions/README.md are not read: the guard would hold nothing"
     found = []
-    for path in files_of_the_core():
+    for path in files_under(CORE):
         if path == Path(__file__).resolve():
             continue
         try:
@@ -2154,10 +2195,10 @@ EDGE = "gateway"  # the module of an extension that may speak HTTP: `debussy_<na
 def imported_by(source: str) -> set[str]:
     """The modules `source` imports, whole dotted names."""
     found: set[str] = set()
-    for node in walked(source):
+    for node in imports_of(source):
         if isinstance(node, ast.Import):
             found |= {a.name for a in node.names}
-        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+        elif node.module and not node.level:
             found.add(node.module)
     return found
 
@@ -2233,7 +2274,7 @@ def taken_by(source: str) -> set[str]:
     shortcut: a verb called on an imported class (`Sessions`, offered whole) or through a local alias is not traced: what is pinned is the
     class, or the member reached. To refine when a second extension takes the class of a whole brick."""
     taken: set[str] = set()
-    nodes = walked(source)
+    nodes = tuple(ast.walk(ast.parse(source)))
     inner = {id(n.value) for n in nodes if isinstance(n, ast.Attribute)}
     for n in nodes:
         if isinstance(n, ast.ImportFrom) and n.level == 0 and n.module and n.module.split(".")[0] in ("debussy", "debussy_gateway"):
@@ -2319,18 +2360,15 @@ def code_of_the_core() -> list[Path]:
     """The Python of the core that runs in production: no tests, no conftest."""
     return [
         p
-        for p in files_of_the_core()
+        for p in files_under(CORE)
         if p.suffix == ".py" and "tests" not in p.relative_to(CORE).parts and not p.name.startswith(("test_", "conftest"))
     ]
 
 
-def agents_declared_in(source: str) -> list[int]:
-    """The lines of `source` that call `Agent(...)` with anything but its id."""
-    return [
-        n.lineno
-        for n in walked(source)
-        if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Agent" and (n.keywords or len(n.args) > 1)
-    ]
+@rule
+def agents_declared_in(nodes: Nodes) -> list[int]:
+    """The lines of a source that call `Agent(...)` with anything but its id."""
+    return [n.lineno for n in nodes[ast.Call] if getattr(n.func, "id", "") == "Agent" and (n.keywords or len(n.args) > 1)]
 
 
 def test_the_core_declares_no_agent():
@@ -2358,21 +2396,20 @@ MIGRATES = {
 }
 
 
-def migrations_in(source: str) -> list[int]:
-    """The lines of `source` that define a `migrate*` function or declare a `migrate*` command."""
-    return [
-        n.lineno
-        for n in walked(source)
-        if (isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and MIGRATION.fullmatch(n.name))
-        or (
-            isinstance(n, ast.Call)
-            and getattr(n.func, "attr", "") == "command"
-            and any(
-                isinstance(a, ast.Constant) and isinstance(a.value, str) and a.value.startswith("migrate")
-                for a in [*n.args[:1], *(k.value for k in n.keywords if k.arg == "name")]
-            )
+@rule
+def migrations_in(nodes: Nodes) -> list[int]:
+    """The lines of a source that define a `migrate*` function or declare a `migrate*` command."""
+    functions = [n for n in [*nodes[ast.FunctionDef], *nodes[ast.AsyncFunctionDef]] if MIGRATION.fullmatch(n.name)]
+    commands = [
+        n
+        for n in nodes[ast.Call]
+        if getattr(n.func, "attr", "") == "command"
+        and any(
+            isinstance(a, ast.Constant) and isinstance(a.value, str) and a.value.startswith("migrate")
+            for a in [*n.args[:1], *(k.value for k in n.keywords if k.arg == "name")]
         )
     ]
+    return sorted(n.lineno for n in [*functions, *commands])
 
 
 @pytest.mark.proves("456:C4")
@@ -2446,35 +2483,19 @@ PERMISSIONS = {
 }
 
 
-def commands_told_in(source: str) -> set[str]:
-    """The `debussy <noun> <verb>` the strings of `source` name, but its docstrings and what its refusals say."""
-    tree, *_ = nodes = walked(source)
-    docs = {
-        id(n.body[0].value)
-        for n in nodes
-        if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)
-    }
-    found: set[str] = set()
-
-    def walk(node: ast.AST) -> None:
-        for n in ast.iter_child_nodes(node):
-            if isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) in REFUSALS:
-                continue
-            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
-                found.update(m.group(0) for m in COMMAND.finditer(n.value))
-            walk(n)
-
-    walk(tree)
-    return found
+@rule
+def commands_told_in(nodes: Nodes) -> set[str]:
+    """The `debussy <noun> <verb>` the strings of a source name, but its docstrings and what its refusals say."""
+    refusals = [n for n in nodes[ast.Call] if getattr(n.func, "id", getattr(n.func, "attr", "")) in REFUSALS]
+    aside = docstrings(nodes, ast.Module, ast.FunctionDef, ast.ClassDef) | {id(x) for n in refusals for x in ast.walk(n)}
+    told = [n.value for n in nodes[ast.Constant] if isinstance(n.value, str) and id(n) not in aside]
+    return {m.group(0) for text in told for m in COMMAND.finditer(text)}
 
 
 @pytest.mark.proves("456:C5")
 def test_the_core_names_no_command_to_an_agent():
-    told = {
-        str(p.relative_to(DOMAIN)): found
-        for p in sorted(DOMAIN.rglob("*.py"))
-        if (found := commands_told_in(p.read_text(encoding="utf-8")))
-    }
+    domain = {path.removeprefix("domain/debussy/"): text for path, text in production().items() if path.startswith("domain/debussy/")}
+    told = {path: found for path, text in domain.items() if (found := commands_told_in(text))}
     kept = {f: IN_RUN.get(f, set()) | PERMISSIONS.get(f, set()) for f in {*IN_RUN, *PERMISSIONS}}
     new = {f: sorted(c - kept.get(f, set())) for f, c in told.items() if c - kept.get(f, set())}
     gone = {f: sorted(c - told.get(f, set())) for f, c in kept.items() if c - told.get(f, set())}
@@ -2516,7 +2537,7 @@ SAYS_ORCHESTRATOR: dict[str, str] = {
 
 def the_former_word_in(path: str, text: str) -> list[str]:
     """The lines of `path` (relative to the repository root) that say the former word where nothing allows it."""
-    if path.startswith(TOLD_ELSEWHERE) or path in SAYS_ORCHESTRATOR or not FORMER_WORD.search(text):
+    if path.startswith(TOLD_ELSEWHERE) or path in SAYS_ORCHESTRATOR or "orchestrat" not in text.lower():
         return []
     return [
         f"{path}:{n}: {line.strip()[:120]}"
@@ -2551,7 +2572,7 @@ SAYS_MASTER: dict[str, str] = {
 
 def the_master_word_in(path: str, text: str) -> list[str]:
     """The lines of `path` that say `master` where nothing allows it: the stored id of a post's board is not the word."""
-    if path.startswith(TOLD_ELSEWHERE) or path in SAYS_MASTER or not MASTER_WORD.search(text.replace("\\n", " ")):
+    if path.startswith(TOLD_ELSEWHERE) or path in SAYS_MASTER or "master" not in text.lower():
         return []  # the stored id says the word itself: a file that says it is read line by line
     return [
         f"{path}:{n}: {line.strip()[:120]}"
@@ -2750,15 +2771,11 @@ def hampel_copies(sources: dict[str, str]) -> list[str]:
 
 
 def test_the_usual_range_is_computed_in_the_kernel_alone():
-    roots = (DOMAIN, CORE / "console", CORE.parent / "extensions")
     sources = {
-        str(p.relative_to(CORE.parent if root.name == "extensions" else CORE)): p.read_text(encoding="utf-8")
-        for root in roots
-        for p in root.rglob("*")
+        p.relative_to(ROOT if root == EXTENSIONS else CORE).as_posix(): p.read_text(encoding="utf-8")
+        for root in (DOMAIN, CONSOLE, EXTENSIONS)
+        for p in files_under(root)
         if p.suffix in {".py", ".ts", ".vue", ".mjs"}
-        and "node_modules" not in p.parts
-        and ".nuxt" not in p.parts
-        and ".output" not in p.parts
     }
     assert "domain/debussy/kernel/usual.py" in sources and HAMPEL_CONSTANT in sources["domain/debussy/kernel/usual.py"]
     assert not hampel_copies(sources), "a Hampel computed outside kernel/usual.py (ADR 0078, D12): call `usual_range`"

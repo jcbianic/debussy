@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { effortSource, handWritten, headCount, modelSource, pressed, publicationOf, type AgentSettings } from "./agentSettings.ts";
+import { agentPressed, effortSource, handWritten, headCount, modelSource, publicationOf, type AgentSettings } from "./agentSettings.ts";
 
 const s = (o: Partial<AgentSettings>): AgentSettings => ({ model: "sonnet", model_from: "instance", effort: "", effort_from: "harness", ...o });
 
@@ -18,8 +18,8 @@ test("an agent on Vibe says nothing of a model in the head (the component says �
 });
 
 test("a segment is pressed only for what the file writes: « Default » (empty) when the value comes from the instance or the harness", () => {
-  assert.deepEqual(pressed(s({})), { model: "", effort: "" });
-  assert.deepEqual(pressed(s({ model: "opus", model_from: "agent", effort: "max", effort_from: "agent" })), { model: "opus", effort: "max" });
+  assert.deepEqual(agentPressed(s({})), { model: "", effort: "" });
+  assert.deepEqual(agentPressed(s({ model: "opus", model_from: "agent", effort: "max", effort_from: "agent" })), { model: "opus", effort: "max" });
 });
 
 test("a model the list does not hold is the sixth segment, its id; one the list holds, or none, is not", () => {

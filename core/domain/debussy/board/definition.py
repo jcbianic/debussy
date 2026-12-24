@@ -7,11 +7,12 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 
 from debussy.artifact import ArtifactType
 from debussy.board import poste
 from debussy.board.model import DEFAULT_ICON, STEWARD_POST
-from debussy.cycle import Activity, Column, Cycle, Post, Targets, Watch
+from debussy.cycle import Activity, Column, Cycle, Cycles, Post, Targets, Watch
 
 
 @dataclass(frozen=True)
@@ -142,6 +143,12 @@ class Definition:
     lots: Post | None = (
         None  # its lot steward's post (`[lots] steward`, card 598, ADR 0123 D7): conversations of their own per lot; None: no steward of lots
     )
+
+    @cached_property
+    def cycles(self) -> Cycles:
+        """What it gives of its cycles (`Boards.cycles`): the cycle of its cards, the columns of its cards' states, weighed by its
+        `[activity]` and its `[watch]`. Made once for whoever asks: they judge a card on the facts they are given and keep nothing of it."""
+        return Cycles.of(self.cards, self.columns, self.activity, self.watch, self.targets)
 
     @property
     def addressee(self) -> tuple[str, str] | None:

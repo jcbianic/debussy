@@ -1,5 +1,6 @@
 """The turns the gateway's reads take (lanes.py, ADR 0095 D4): a GET of the ledger one at a time in the readers' lane, one held a lease
-beside it, a read outside the ledger and a write beside them; every sync route in one hop; the default limiter bounded."""
+beside it, a read outside the ledger and a write beside them; every sync route in one hop, drawn by FastAPI when it is first read; the
+default limiter bounded."""
 
 import asyncio
 import inspect
@@ -7,11 +8,15 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor, wait
+from typing import cast
 
 import anyio.to_thread
 import httpx
 import pytest
 from fastapi import APIRouter, FastAPI
+from fastapi.dependencies.utils import get_dependant
+from fastapi.exceptions import FastAPIError
 from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
@@ -146,3 +151,49 @@ def test_the_default_limiter_is_bounded_while_the_gateway_serves(world):
     with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0, found=dict)) as c:
         assert c.portal is not None
         assert c.portal.call(anyio.to_thread.current_default_thread_limiter).total_tokens == lanes.THREADS
+
+
+def drawn(monkeypatch: pytest.MonkeyPatch, meanwhile: Callable[[], object] = lambda: None) -> list[str]:
+    """The path of each route FastAPI draws from its signature from now on, one entry a time; `meanwhile` runs within each drawing."""
+    paths: list[str] = []
+
+    def counted(*, path: str, **kwargs):
+        paths.append(path)
+        meanwhile()
+        return get_dependant(path=path, **kwargs)
+
+    monkeypatch.setattr("fastapi.routing.get_dependant", counted)
+    return paths
+
+
+def test_a_route_is_drawn_once_when_it_is_first_read(world, monkeypatch):
+    paths = drawn(monkeypatch)
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0, found=dict)) as c:
+        assert not {"/boards", "/cards/{id}"} & set(paths)
+        assert [c.get("/boards").status_code for _ in range(2)] == [200, 200]
+    assert paths.count("/boards") == 1 and "/cards/{id}" not in paths
+
+
+def test_a_route_read_while_it_is_drawn_waits_for_its_drawing(monkeypatch):
+    r = APIRouter(route_class=lanes.Route)
+    r.get("/met/{n}")(lambda n: n)
+    route, met = cast(lanes.Route, r.routes[0]), list[Future[object]]()
+    with ThreadPoolExecutor(1) as pool:
+
+        def another_thread_reads_it() -> None:
+            met.append(pool.submit(getattr, route, "app"))
+            wait(met, 0.05)  # time to fail, were it not to wait
+
+        paths = drawn(monkeypatch, another_thread_reads_it)
+        assert route.app is met[0].result(5)
+    assert paths == ["/met/{n}"]
+
+
+def test_a_route_that_cannot_be_drawn_says_why_to_each_who_reads_it():
+    def odd(x: Visits) -> None: ...
+
+    r = APIRouter(route_class=lanes.Route)
+    r.get("/odd")(odd)
+    for _ in range(2):
+        with pytest.raises(FastAPIError, match="Invalid args for response field"):
+            _ = cast(lanes.Route, r.routes[0]).app

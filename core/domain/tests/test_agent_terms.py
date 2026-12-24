@@ -3,6 +3,7 @@ tools this instance never gives (ADR 0042, D9). Through `Assignments`, the ledge
 
 import pytest
 
+from conftest import stamped
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.session import LaunchTerms
 
@@ -111,6 +112,7 @@ def test_a_launch_takes_the_persona_of_the_day_even_for_a_resumed_assignment(wor
     kit = a.terms("assignment:1", "lead").kit
     assert (kit.persona, kit.instructions) == ("Tu t'appelles Alma.\nCalme.", "Tu mènes.")
     (root / "cast.toml").write_text('lead = "b"\n')
+    stamped(root / "cast.toml")
     kit = a.terms("assignment:1", "lead").kit
     assert (kit.persona, kit.instructions) == ("Tu t'appelles Bruno.\nVif.", "Tu mènes.")
     (root / "cast.toml").write_text("")

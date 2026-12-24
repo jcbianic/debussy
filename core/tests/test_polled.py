@@ -7,6 +7,7 @@ amended); one that touches what nothing stamps (`TOUCHING`) keeps its period."""
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 import subprocess
@@ -33,7 +34,7 @@ TOUCHING = {
     "/cards/{}/servers/{}": "l'état d'un serveur : son fichier lu, son processus et son port sondés, et ce que git dit du dossier ; toutes les 2 s tant qu'il démarre, toutes les 15 s tant qu'il tourne",
     "/cards/{}/delegations": "le dernier pas de chaque délégation en run, lu de son flux (reparsé seulement s'il a bougé) : toutes les 2 s tant qu'une délégation de la carte travaille, jamais au repos",
     "/agents/{}/instructions": "the agent's file read, and what git says of it (clean or not, its last commit): every 2 s while the Instance Steward commits it, then no more",
-    "/cards/board/{}/clone": "the shape of a board's clone: git read from its refs, without a fetch, 3 + D processes (D: the branches drawn, at most 16): every 60 s while the page is shown",
+    "/cards/board/{}/clone": "the shape of a board's clone: git read from its refs, without a fetch, 2 + D processes (D: the branches drawn, at most 16): every 60 s while the page is shown",
     "/cards/board/{}/releases": "the first tag of each delivered card: GitHub's merged pull requests (one `gh pr list`) and the clone's tags (a process a tag), read on demand once the lens opens, then every 5 minutes while it stays open",
     "/runners": "each runner's last beat, read from its small file under <runtime>/runners (a beat is kept in a file and moves no mark: ADR 0106): every 10 s while the Observabilité page is shown",
     "/instance/repository": "the instance's folder read by git, no fetch and no lock (one status, a log when behind): every 60 s while a page is shown",
@@ -43,8 +44,7 @@ TOUCHING = {
 # The polled reads of files the gateway's mark stamps (`Keeper.stamp`, held by the test below it): read again when the mark moves, not on
 # a period, and why; what a read touches that the stamp does not hold is read again at the latest every 30 s (ADR 0087, D3).
 MARKED = {
-    "/boards": "the boards' folder (`unloaded`, its entries stamped), its teams' agents and their names: `agents/` (its entries), `cast.toml` and the personas (`Personas.stamp`), stamped; `library.toml`, `debussy.toml` (root files, stamped) and the core's templates (fixed while it runs)",
-    "/boards/{}/lots/{}/conversations": "a lot's conversations (card 635), from the ledger; the post's agent is named from `agents/` (its entries), the personas and the board's file, stamped, and the core's templates (fixed while it runs)",
+    "/boards": "the boards' folder (`unloaded`, its entries stamped), its teams' agents and their names: `agents/` (its entries), `cast.toml` and the personas (`Personas.stamp`), stamped; `library.toml`, `debussy.toml` (root files, stamped)",
     "/instance/upkeep": "the root's files (`debussy.toml`, `library.toml`, `cast.toml`, `mcp.toml`), `agents/`, the personas, the restart's and the update's files, the pause, the draft's worktree (its refs and its base's), all stamped; not stamped, read again within 30 s (2 s before): what the gateway's loops keep in memory (the last update check, the repository's watch), the library's copies under <runtime> the personas and avatars are compared to (moved by their update), the draft's files written and not yet committed (a gesture under way)",
     "/instance/draft": "the draft's two files under <runtime> and its gestures, a git log of its worktree only once the mark moved (its HEAD, its branch's ref and the remote's default branch, `pending`'s base, stamped by the module Git)",
 }
@@ -102,20 +102,21 @@ def polled_reads(text: str) -> list[tuple[str, set[tuple[str, str]]]]:
     return reads
 
 
-def polled_calls(text: str) -> set[tuple[str, str]]:
-    """The api methods a polling composable reads again and again, as (its `use…Api`, the method), whichever of its polled reads."""
-    return {c for _, calls in polled_reads(text) for c in calls}
-
-
-def polled_routes() -> set[str]:
-    """Every route the console reads again and again, from its source; a polled read whose route cannot be read fails."""
+@functools.cache
+def console_reads() -> tuple[tuple[str, str, frozenset[str]], ...]:
+    """Each polled read of the console's layers (its file, its call, the routes it reads again and again), from their source, read once for a
+    worker; one whose route cannot be read fails."""
     layers = CONSOLE / "layers"
     routes = api_routes({f.stem: f.read_text() for f in layers.glob("*/app/composables/use*Api.ts")})
     files = [f for f in [*layers.rglob("*.ts"), *layers.rglob("*.vue")] if ".test." not in f.name and "node_modules" not in f.parts]
-    calls = {c for f in files for c in polled_calls(f.read_text())}
-    unread = sorted(f"{api}.{method}" for api, method in calls if method not in routes.get(api, {}))
+    reads = [(str(f.relative_to(CONSOLE)), *read) for f in files for read in polled_reads(f.read_text())]
+    unread = sorted({f"{api}.{method}" for *_, calls in reads for api, method in calls if method not in routes.get(api, {})})
     assert not unread, f"polled, but no GET route read for: {unread}"
-    return {routes[api][method] for api, method in calls}
+    return tuple((file, call, frozenset(routes[api][method] for api, method in calls)) for file, call, calls in reads)
+
+
+def polled_routes() -> set[str]:
+    return set().union(*(routes for *_, routes in console_reads()))
 
 
 def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, demo_folder, tmp_path):
@@ -194,8 +195,8 @@ def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_n
         "x", BOARD.format(name="Deux"), Caller(kind="session", ref="s")
     )  # a gesture makes the draft's worktree: a read does not
     d = r.world.debussy_for(r.settings)
-    r.world.boards.lot("x", SetLot(name="1.0"))  # a lot, so that its conversations can be asked
-    marked = [url.format("x", "1.0") for url in MARKED]
+    r.world.boards.lot("x", SetLot(name="1.0"))
+    marked = [*MARKED, "/boards/x/lots/1.0/conversations"]  # a lot's conversations name the post's agent from the same files
     with TestClient(create_app(d, sweep_every=0, update_every=0, watch_every=0)) as client:
         assert all(client.get(url).status_code == 200 for url in marked)
         settled = d.mark(True)
@@ -253,24 +254,23 @@ export const useThingsApi = (gateway = useGateway()) => ({
   }
 }
 """
-    assert polled_calls(composable) == {("useThingsApi", "list"), ("useThingsApi", "detail"), ("useThingsApi", "file")}
-    assert polled_calls(composable.replace("refresh(), ", "")) == {("useThingsApi", "detail"), ("useThingsApi", "file")}
+
+    def calls(text: str) -> list[set[tuple[str, str]]]:
+        return [read for _, read in polled_reads(text)]
+
+    assert calls(composable) == [{("useThingsApi", "list"), ("useThingsApi", "detail")}, {("useThingsApi", "file")}]
+    assert calls(composable.replace("refresh(), ", "")) == [{("useThingsApi", "detail")}, {("useThingsApi", "file")}]
 
 
 def test_a_polled_read_outside_the_ledger_says_so_and_only_it_does():
     """A read of the ledger, or of the files the gateway's mark stamps (`MARKED`), is read again when the gateway says the mark moved
     (ADR 0087, amended); nothing says another file, a stream or the machine moved: a read of a route `TOUCHING` names keeps its period,
     `outside: true`, and no other read says it."""
-    layers = CONSOLE / "layers"
-    routes = api_routes({f.stem: f.read_text() for f in layers.glob("*/app/composables/use*Api.ts")})
-    files = [f for f in [*layers.rglob("*.ts"), *layers.rglob("*.vue")] if ".test." not in f.name and "node_modules" not in f.parts]
     wrong = []
-    for f in files:
-        for call, calls in polled_reads(f.read_text()):
-            touching = {routes[api][method] for api, method in calls} & set(TOUCHING)
-            says = re.search(r"\boutside: true\b", call) is not None
-            if bool(touching) != says:
-                wrong.append(f"{f.relative_to(CONSOLE)}: {sorted(touching) or 'the ledger alone'}, outside: {says}")
+    for file, call, routes in console_reads():
+        touching, says = routes & set(TOUCHING), re.search(r"\boutside: true\b", call) is not None
+        if bool(touching) != says:
+            wrong.append(f"{file}: {sorted(touching) or 'the ledger alone'}, outside: {says}")
     assert not wrong, "\n".join(sorted(wrong))
 
 

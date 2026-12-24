@@ -1,21 +1,30 @@
 // interface.json lists what at least one other layer uses; `debussy/layer-calls` refuses the rest, and this proves the lists true.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { ESLint } from "eslint";
-import { BRICKS, ROOT } from "./debussy.mjs";
+import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve, sep } from "node:path";
+import { ESLint, Linter } from "eslint";
+import { BRICKS, ROOT, eager, plugin } from "./debussy.mjs";
+import { said } from "./names.mjs";
 import { declaredInterface, owners, shellInterface } from "./nuxt-maps.mjs";
 
-/* `UPDATE_INTERFACES=1 node --test lint/interface.test.mjs` writes the measured uses into the interface.json files (then pin the counts below). */
+/* `UPDATE_INTERFACES=1 node --test lint/interface.test.mjs` writes the measured uses into the interface.json files (then pin the counts below).
+   The rule runs alone, with the parsers of the console's configuration, on the files that say a name of another layer not found used yet: no other can add one. */
 async function crossUses() {
-  const eslint = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => ruleId === "debussy/layer-calls",
-    overrideConfig: [{ files: ["layers/**/*.{ts,vue}"], rules: { "debussy/layer-calls": ["error", { interfaces: Object.fromEntries(BRICKS.map((b) => [b, []])) }] } }] });
-  const uses = new Map();
-  for (const { messages } of await eslint.lintFiles(["layers/**/*.{ts,vue}"])) {
-    for (const { message } of messages) {
+  const { values, components } = owners();
+  const { languageOptions: { parser, parserOptions } } = await new ESLint({ cwd: ROOT }).calculateConfigForFile("layers/board/any.vue");
+  const interfaces = Object.fromEntries(BRICKS.map((b) => [b, []]));
+  const config = [{ files: ["**/*.{ts,vue}"], languageOptions: { parser, parserOptions }, plugins: { debussy: plugin }, rules: { "debussy/layer-calls": ["error", { interfaces }] } }];
+  const linter = new Linter({ cwd: ROOT });
+  const uses = new Map(BRICKS.map((b) => [b, new Set()]));
+  for (const file of globSync("layers/**/*.{ts,vue}", { cwd: ROOT }).sort()) {
+    const filename = resolve(ROOT, file), text = readFileSync(filename, "utf8"), mine = file.split(sep)[1];
+    const open = (name, to) => to !== mine && uses.has(to) && !uses.get(to).has(name);
+    if (![...said([text])].some((name) => open(name, values.get(name)) || open(name, components.get(name)))) continue;
+    for (const { message, fatal } of linter.verify(text, config, { filename })) {
+      assert.ok(!fatal, `${file}: ${message}`);
       const [, name, to] = /« <?([\w$]+)>? » is the layer « (\w+) »'s and/.exec(message) ?? [];
-      if (to) uses.set(to, (uses.get(to) ?? new Set()).add(name.replace(/^Lazy(?=[A-Z])/, (l) => (owners().components.has(name) ? "" : l))));
+      if (to) uses.get(to).add(components.has(eager(name)) ? eager(name) : name);
     }
   }
   return uses;
@@ -44,8 +53,8 @@ test("every name an interface lists is its layer's, according to Nuxt's maps", (
 
 test("every name an interface lists has a user in another layer: a name nobody takes leaves", async () => {
   const uses = await crossUses();
-  if (process.env.UPDATE_INTERFACES) for (const layer of BRICKS) writeFileSync(resolve(ROOT, "layers", layer, "interface.json"), `${JSON.stringify([...(uses.get(layer) ?? [])].sort(), null, 2)}\n`);
-  for (const layer of BRICKS) assert.deepEqual(declaredInterface(layer), [...(uses.get(layer) ?? [])].sort(), layer);
+  if (process.env.UPDATE_INTERFACES) for (const layer of BRICKS) writeFileSync(resolve(ROOT, "layers", layer, "interface.json"), `${JSON.stringify([...uses.get(layer)].sort(), null, 2)}\n`);
+  for (const layer of BRICKS) assert.deepEqual(declaredInterface(layer), [...uses.get(layer)].sort(), layer);
 });
 
 // app/interface.json, the shell's part offered to the extensions' console layers (ADR 0104 D1): a name added, dropped or renamed amends the ADR and

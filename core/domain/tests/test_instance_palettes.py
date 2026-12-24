@@ -4,13 +4,12 @@ interface, on a local repository that plays the source. The grammar is tried on 
 `TOKENS` and `DERIVED` to the tokens the console's reference palette (`orbite.css`) sets."""
 
 import re
-import subprocess
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from debussy import git
+from conftest import cloned, committed
 from debussy.instance import palette
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -109,21 +108,15 @@ def test_a_missing_table_an_unknown_table_and_a_text_that_is_no_toml_are_refused
     assert refusal(lambda: palette.parse("[[["))[:2] == (Kind.INVALID, "BAD_PALETTE")
 
 
-def commit_all(root: Path) -> None:
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "palettes"], check=True)
-
-
 @pytest.fixture
 def remote(tmp_path):
     root = tmp_path / "remote"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "palettes").mkdir(parents=True)
     (root / "palettes" / "aurore.toml").write_text(made())
     (root / "palettes" / "bad.toml").write_text(made(ink="url(x.png)"))
     (root / "palettes" / "aurore.css").write_text("html { color: red }")
     (root / "palettes" / "Not A Word.toml").write_text(made())
-    commit_all(root)
+    committed(root)
     return root
 
 
@@ -133,7 +126,7 @@ def lab(world, tmp_path, remote):
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
-    up = Upstream(folder / "library.toml", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{remote}", here))
+    up = Upstream(folder / "library.toml", tmp_path / "rt", fetch=lambda url, here: cloned(remote, here))
     keeper = world.keeper(Settings(home=None, runtime=tmp_path / "state", instance=read(folder)), upstream=up)
     up.declare("palette", check=lambda name: name, only="Director").plug(parse_source("acme/looks"), DIRECTOR)
     keeper.folder, keeper.up, keeper.remote = folder, up, remote
@@ -183,11 +176,11 @@ def test_a_pull_is_refused_for_a_session_a_moved_source_and_a_palette_already_th
 def test_a_pulled_palette_says_its_update_only_when_its_file_moved_in_the_source(lab):
     lab.pull_palette("aurore", "acme/looks")
     (lab.remote / "palettes" / "bad.toml").write_text(made(ink="#000000"))
-    commit_all(lab.remote)
+    committed(lab.remote)
     lab.up.declare("palette", check=lambda name: name, only="Director").refresh("acme/looks", DIRECTOR)
     assert [p.update for p in lab.palettes() if p.word == "aurore"] == [""]
     (lab.remote / "palettes" / "aurore.toml").write_text(made(ink="#010101"))
-    commit_all(lab.remote)
+    committed(lab.remote)
     lab.up.declare("palette", check=lambda name: name, only="Director").refresh("acme/looks", DIRECTOR)
     (moved,) = [p for p in lab.palettes() if p.word == "aurore"]
     assert len(moved.update) == 7 and moved.light["ink"] == "#336699"

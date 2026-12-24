@@ -93,15 +93,10 @@ def test_the_reads_of_the_board_s_stats_depend_on_neither_the_missions_nor_the_s
     assert many == few
 
 
-# Counted on `next` before the reads were batched (the same fixtures, `queries`): the board 43 whole, 38 by search, 53 by agent; a card's page 73 when its
-# handler works, 46 when it waits. A reach is what one `Assignments.reach` costs, measured here.
-BOARD_WHOLE, BOARD_BY_SEARCH, BOARD_BY_AGENT, PAGE_AT_WORK, PAGE_IN_LINE = (
-    43,
-    38,
-    53,
-    74,
-    47,
-)  # the page + 1, the board's lots, one read of the ledger the rail offers
+# Counted on `next` before the reads were batched (the same fixtures, `queries`): the board 43 whole, 38 by search, 53 by agent; a card's page 46 when it
+# waits, and one more since, the board's lots, that the rail offers. A reach is what one `Assignments.reach` costs, measured here.
+BOARD_WHOLE, BOARD_BY_SEARCH, BOARD_BY_AGENT, PAGE_IN_LINE = 43, 38, 53, 47
+PAGE_AT_WORK = 66  # counted since its reach is read once, for what works and for who intervened, and the trees of its sessions together
 RE_READ = 3  # what the page reads of a card's own journal twice: the weighed lines, its deposits and where it says it is
 LISTING = 1  # the board's line, listed once more under a filter
 
@@ -131,13 +126,25 @@ def test_a_filtered_board_reads_the_whole_line_for_the_price_of_one_reach_even_w
     assert len(queries(world, lambda: world.cards.reads.on_board("col", query="Deux"))) <= with_split + reach + LISTING
 
 
-def test_the_page_of_a_card_reads_one_reach_more_than_before_card_234(world):
+def test_the_page_of_a_card_in_line_reads_one_reach_more_than_before_card_234(world):
     world.boards.set_capacity("col", SetCapacity(value=1))
     working = world.cards.create(NewCard(title="Au travail", board="col")).id
     waiting = world.cards.create(NewCard(title="En file", board="col")).id
-    reach = one_reach(world, working)
-    assert len(queries(world, lambda: world.cards.get(str(working)))) <= PAGE_AT_WORK + reach + RE_READ
-    assert len(queries(world, lambda: world.cards.get(str(waiting)))) <= PAGE_IN_LINE + reach + RE_READ
+    assert len(queries(world, lambda: world.cards.get(str(waiting)))) <= PAGE_IN_LINE + one_reach(world, working) + RE_READ
+
+
+def test_the_page_of_a_card_at_work_reads_its_reach_once_and_one_line_more_for_each_delegation(world):
+    card = world.cards.create(NewCard(title="Au travail", board="col")).id
+
+    def page() -> int:
+        return len(queries(world, lambda: world.cards.get(str(card))))
+
+    assert page() <= PAGE_AT_WORK
+    delegate(world, card, depth=1, n=0)
+    one = page()
+    for n in range(1, 4):
+        delegate(world, card, depth=1, n=n)
+    assert page() == one + 3  # whose agent it is; its session's tree comes with the others'
 
 
 def asked_labels(world, monkeypatch) -> list[str]:

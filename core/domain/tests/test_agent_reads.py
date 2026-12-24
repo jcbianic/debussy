@@ -6,7 +6,7 @@ never raised: a ticket that moves a source of these reads (the fund, the persona
 
 import pytest
 
-from conftest import statted, touching, write_agent
+from conftest import stamped, statted, touching, write_agent
 from debussy.agent import AgentEdit, AssignmentTell, Birth, NewAgent
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Start, Tell
@@ -138,6 +138,7 @@ def test_a_launch_of_an_agent_that_names_a_hook_adds_hooks_toml_and_its_script_t
 def test_listing_the_personas_names_their_holders_without_reading_back_the_cast(world):
     ids = [world.assignments.create(NewAgent(name=who), DIRECTOR).id for who in ("Verdi", "Satie", "Fauré")]
     root = world.folder.parent
+    stamped(root / "personas")  # else listed again, were the last one born in the same tick as a listing
     world.library.personas.list()
     with statted(root) as seen:
         views = world.library.personas.list()  # personas.list -> names -> agent_names -> of: ends, on the names kept

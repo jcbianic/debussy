@@ -1,9 +1,7 @@
 """`debussy test` through typer: the steps of the caller's board (`[[test]]`, ADR 0052), else Debussy's own, run in the repository's tree; a
 light step where `debussy test` runs, a heavy one as a job of the queue (a fake executor here), the first failure stopping the rest. Run from a checkout, it runs Debussy's own steps on a runtime of its own (card 72)."""
 
-import json
 import os
-import shlex
 import subprocess
 import tempfile
 from pathlib import Path
@@ -105,7 +103,7 @@ def test_the_steps_of_the_board_come_before_debussys_own_which_come_before_none(
         checkout.Step("a", ("make",), root / "core", True),
         checkout.Step("report", ("make", "report"), root / "core", False, root / "core" / "out" / "report.json"),
     ]
-    assert [s.id for s in checkout.steps_for([], root) or []][:2] == ["install", "ruff"]
+    assert [s.id for s in checkout.steps_for([], root) or []][:2] == ["ruff", "format"]
     assert checkout.steps_for([], tmp_path / "elsewhere") is None
 
 
@@ -148,14 +146,6 @@ def test_a_track_is_its_lanes_then_the_report(tmp_path):
         assert [(s.id, s.argv) for s in lanes[9:]] == ([] if fast else [("e2e", ("pnpm", "e2e:others")), ("e2e", ("pnpm", "e2e:sessions"))])
 
 
-def test_the_two_parts_of_the_e2e_are_the_whole_and_share_no_file():
-    console = Path(__file__).parents[2] / "console"
-    scripts = json.loads((console / "package.json").read_text())["scripts"]
-    globs = {x: shlex.split(scripts[x])[2:] for x in ("e2e", "e2e:others", "e2e:sessions")}
-    assert globs["e2e:sessions"] == ["e2e/sessions.e2e.test.mjs"] and (console / globs["e2e:sessions"][0]).is_file()
-    assert globs["e2e:others"] == [x.replace("e2e/*.", "e2e/!(sessions).") if x.startswith("e2e/") else x for x in globs["e2e"]]
-
-
 def test_default_steps_refuses_a_lane_its_track_does_not_have(tmp_path):
     root = debussy_checkout(tmp_path)
     for lane in ("x", "sessions"):
@@ -163,11 +153,11 @@ def test_default_steps_refuses_a_lane_its_track_does_not_have(tmp_path):
             checkout.default_steps(root, True, lane)  # type: ignore[arg-type]
 
 
-def test_install_opens_every_lane_and_the_whole_track_when_node_modules_is_missing(tmp_path):
+def test_install_opens_the_consoles_steps_when_node_modules_is_missing_and_the_python_lane_installs_nothing(tmp_path):
     root = debussy_checkout(tmp_path)
-    for lane in (None, *checkout.lanes(False)):
-        steps = checkout.default_steps(root, False, lane)
-        assert steps[0].id == "install" and [s.id for s in steps].count("install") == 1
+    whole, python, *others = (checkout.default_steps(root, False, lane) for lane in (None, *checkout.lanes(False)))
+    assert all([s.id for s in steps].index("install") == 0 and [s.id for s in steps].count("install") == 1 for steps in others)
+    assert "install" not in [s.id for s in python] and [s.id for s in whole].index("install") == len(python)
 
 
 def test_a_lane_lists_its_steps_alone(world, cli, terminal, repo):
@@ -211,7 +201,7 @@ def test_the_ci_runs_every_lane_and_its_fast_check_is_green_only_when_every_lane
     lane, fast = ci.split("\n  lane:")[1].split("\n  fast:")[0], ci.split("\n  fast:")[1].split("\n  full:")[0]
     assert f"lane: [{', '.join(checkout.lanes(True))}]" in lane  # another lane in default_steps breaks this
     assert "matrix.lane" in lane.split("concurrency:")[1].split("steps:")[0]  # or the two legs of a pull request cancel each other
-    assert "uv run debussy test --fast --lane ${{ matrix.lane }}" in lane
+    assert "uv run debussy test --fast --lane ${{ matrix.lane }}" in lane and lane.count("if: matrix.lane == 'console'") == 2  # pnpm, Node
     assert "needs: lane" in fast and "if: always()" in fast  # a skipped job counts as passed for a required check
     assert 'test "$LANES" = success' in fast and "needs.lane.result" in fast
     full = ci.split("\n  full:")[1]

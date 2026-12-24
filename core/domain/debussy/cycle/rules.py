@@ -65,7 +65,7 @@ class CycleRules:
         return self._cycle.start
 
     @cached_property
-    def states(self) -> list[StateView]:
+    def states(self) -> Sequence[StateView]:
         """The board's states, in order: where a card is born, whence it enters each, what it takes, and its end states (`end`)."""
         return [StateView.of(s, self._cycle) for s in self._cycle.states]
 
@@ -415,7 +415,7 @@ class Cycles:
     """What a board's file gives of its cycles, read once: `cards` judges a card on its facts, and weighs its activity by the board's
     `[activity]` (`cards.doing`); `columns` groups its cards' states for the console."""
 
-    columns: list[ColumnView]
+    columns: Sequence[ColumnView]
     cards: CycleRules
 
     @classmethod

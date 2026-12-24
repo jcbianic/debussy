@@ -1,13 +1,24 @@
 // Nuxt's recommended rules (Vue, TypeScript) without formatting, and the project's architecture rules (lint/debussy.mjs). lint/rules.test.mjs proves
 // that each rule bites.
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, RAW_TEXT, READ_HOME, TOAST_HOME, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, regionSyntax, shellSyntax } from "./lint/debussy.mjs";
-import { declaredInterface } from "./lint/nuxt-maps.mjs";
+import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, RAW_TEXT, READ_HOME, ROOT, TOAST_HOME, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, regionSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { digest } from "./lint/cache.mjs";
+import { foreign } from "./lint/names.mjs";
+import { declaredInterface, importLines, owners, shellInterface } from "./lint/nuxt-maps.mjs";
 
 const CATALOGUES = ["i18n/locales/*.json", "layers/*/i18n/locales/*.json", "e2e/probe/*/console/i18n/locales/*.json"];
+
+/* What the type check reads (.nuxt/tsconfig.json), and the names it gives there: Vue's are those that eslint-plugin-vue looks up. */
+const TYPED = ["app/**", "layers/*/app/**"];
+const VUE = Object.fromEntries(importLines().filter(([, source]) => source === "vue").flatMap(([names]) => names.map((name) => [name, "readonly"])));
+
+/* What `layer-calls` reads outside the file it judges (cf. debussy/cache): it refuses to a layer no name but those of another that it says. */
+const NAMES = [...owners().values, ...owners().components];
+const TEXTS = BRICKS.map((b) => [b, globSync(`layers/${b}/**/*.{ts,vue}`, { cwd: ROOT }).map((file) => readFileSync(resolve(ROOT, file), "utf8"))]);
+const FOREIGN = [foreign(NAMES.filter(([, owner]) => owner !== "shell"), TEXTS), BRICKS.map((b) => [b, declaredInterface(b)])];
 
 export default withNuxt(
   ...vueI18n.configs["flat/base"],
@@ -48,6 +59,7 @@ export default withNuxt(
     files: ["layers/**/*.{ts,vue}"],
     plugins: { debussy: plugin },
     rules: { "debussy/layer-calls": "error" },
+    settings: { debussyNames: FOREIGN },
   },
   {
     // What an extension's console layer takes of the console: its offered part only (ADR 0104 D1). The probe is the layer the core lints so; an
@@ -56,6 +68,14 @@ export default withNuxt(
     files: ["e2e/probe/*/console/**/*.{ts,vue}"],
     plugins: { debussy: plugin },
     rules: { "debussy/layer-calls": ["error", { extension: true }] },
+    settings: { debussyNames: [NAMES, BRICKS, shellInterface()] },
+  },
+  {
+    name: "debussy/plain-export",
+    files: ["app/**/*.ts", "layers/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    plugins: { debussy: plugin },
+    rules: { "debussy/plain-export": "error" },
   },
   {
     name: "debussy/session-link",
@@ -140,17 +160,23 @@ export default withNuxt(
     rules: { "vue/no-restricted-syntax": ["error", ...pageSyntax] },
   },
   {
-    // `pnpm lint` keeps each file's result in a cache (node_modules/.cache/eslint/), which ESLint drops when the config changes, never when
-    // a rule's code does: the rules' fingerprint is in the config, so a rule edited in lint/debussy.mjs lints every file again; so does a layer's
-    // interface.json, which `layer-calls` reads (a name taken out of one is a file to lint again).
+    // `pnpm lint` keeps each file's result in a cache (node_modules/.cache/eslint/), which ESLint drops when the file or its config changes, never when a rule's code changes or what it
+    // reads elsewhere: the config holds them, or their fingerprint. A rule edited in lint/debussy.mjs or a package installed lints every file again; a name that another layer says and that
+    // moves, comes or goes (NAMES, or an interface.json) lints the layers again.
     name: "debussy/cache",
-    settings: { debussyRules: createHash("sha256").update(readFileSync(new URL("./lint/debussy.mjs", import.meta.url)))
-      .update(readFileSync(new URL("./lint/nuxt-maps.mjs", import.meta.url)))
-      .update(JSON.stringify(BRICKS.map((b) => declaredInterface(b)))).digest("hex") },
+    settings: { debussyRules: digest(new URL("./lint/debussy.mjs", import.meta.url), new URL("./lint/nuxt-maps.mjs", import.meta.url)) },
   },
   {
     name: "debussy/no-layout-rules",
     // Formatting: the templates' dense style stays (no stylistic rule, cf. nuxt.config.ts `eslint.config.stylistic`).
     rules: { "vue/first-attribute-linebreak": "off" },
   },
-);
+  {
+    // ESLint makes a variable of every global for each file, and `no-unused-vars` asks each if it is used: the 2780 names that Nuxt imports, and the types of TypeScript's libraries. Where the
+    // type check reads, it knows the first and refuses to assign one, as `no-global-assign` does; no rule reads the second.
+    name: "debussy/few-globals",
+    files: TYPED,
+    languageOptions: { globals: VUE, parserOptions: { lib: [] } },
+  },
+  // Nuxt imports nothing by itself in a script run by node: `no-undef` says such a name there.
+).override("nuxt/import-globals", (config) => ({ ...config, files: ["**/*.{ts,vue}"], ignores: TYPED }));

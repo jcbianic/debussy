@@ -2,12 +2,12 @@
 it) that offers images in `avatars/`, each pulled at the same path of the instance, its line `[[avatar]]` written in `library.toml`; nothing
 that is no image, nothing too big, and nothing already there is ever written over."""
 
-import subprocess
 import tomllib
 from pathlib import Path
 
 import pytest
 
+from conftest import cloned, committed
 from debussy import git
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -22,20 +22,13 @@ def refusal(fn):
     return e.value.kind, e.value.code
 
 
-def commit(root: Path) -> str:
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "avatars"], check=True)
-    return subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-
-
 @pytest.fixture
 def remote(tmp_path):
     root = tmp_path / "remote"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "avatars").mkdir(parents=True)
     (root / "avatars" / "bach.png").write_bytes(PNG)
     (root / "avatars" / "liszt.jpg").write_bytes(b"jpeg")
-    commit(root)
+    committed(root)
     return root
 
 
@@ -44,7 +37,7 @@ def instance(world, tmp_path, remote):
     """The instance's repository, its libraries and its avatars on one runtime, every source played by the local repository."""
 
     def fetch(url, here):
-        git.clone(f"file://{remote}", here)
+        cloned(remote, here)
 
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     world.fonds(tmp_path / "rt", fetch)
@@ -77,7 +70,7 @@ def test_an_avatar_is_offered_by_a_source_that_holds_no_skill_and_pulled_at_the_
 def test_a_source_that_offers_a_skill_and_an_avatar_keeps_both_lines_in_the_lockfile(instance, remote):
     (remote / "tdd").mkdir()
     (remote / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
-    commit(remote)
+    committed(remote)
     assert (instance.library.skills.add("acme/templates", DIRECTOR).available, instance.library.skills.sources()[0].offers["avatar"]) == (
         1,
         2,
@@ -93,7 +86,7 @@ def test_a_source_that_offers_a_skill_and_an_avatar_keeps_both_lines_in_the_lock
 def test_an_avatar_that_is_no_raster_image_or_too_big_or_already_there_is_refused_and_nothing_is_written(instance, remote):
     (remote / "avatars" / "logo.svg").write_text("<svg onload='alert(1)'/>")
     (remote / "avatars" / "huge.png").write_bytes(b"x" * (2 * 1024 * 1024 + 1))
-    commit(remote)
+    committed(remote)
     instance.library.skills.add("acme/templates", DIRECTOR)
     here = instance.folder.parent / "avatars"
     assert refusal(lambda: instance.library.avatars.pull(["bach.png", "logo.svg"], DIRECTOR)) == (Kind.INVALID, "BAD_AVATAR")
@@ -117,7 +110,7 @@ PNG2 = b"\x89PNG\r\n\x1a\n" + b"new portrait"
 
 def moved_upstream(remote: Path, data: bytes = PNG2, name: str = "bach.png") -> None:
     (remote / "avatars" / name).write_bytes(data)
-    commit(remote)
+    committed(remote)
 
 
 def pulled(instance, *names):
@@ -196,7 +189,7 @@ def ranged(remote: Path, **collections: dict[str, bytes]) -> None:
         (remote / "avatars" / collection).mkdir(parents=True, exist_ok=True)
         for name, data in files.items():
             (remote / "avatars" / collection / name).write_bytes(data)
-    commit(remote)
+    committed(remote)
 
 
 def test_a_source_offers_its_avatars_grouped_by_collection_one_level_deep(instance, remote):
@@ -204,7 +197,7 @@ def test_a_source_offers_its_avatars_grouped_by_collection_one_level_deep(instan
     ranged(remote, musiciens={"bach.png": PNG, "chopin.png": PNG}, peintres={"monet.png": PNG})
     (remote / "avatars" / "peintres" / "deep").mkdir()
     (remote / "avatars" / "peintres" / "deep" / "too-far.png").write_bytes(PNG)
-    commit(remote)
+    committed(remote)
     assert instance.library.skills.add("acme/templates", DIRECTOR).offers["avatar"] == 4
     assert [(v.collection, v.name) for v in instance.library.avatars.list()] == [
         ("", "liszt.jpg"),

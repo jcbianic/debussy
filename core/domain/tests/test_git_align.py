@@ -1,28 +1,30 @@
 """What the module Git says of the instance's root before it is aligned, and the one write it does there: a fast-forward (card 331, T2)."""
 
-import subprocess
-
 import pytest
 
+from conftest import built
 from conftest import git as run
 from debussy.git import forward, standing
 from debussy.kernel.errors import DomainError, Kind
 
 
-@pytest.fixture
-def pair(tmp_path):
-    """A bare remote and a clone of it, the root: `main` with one commit, `boards/x.toml`."""
-    remote, root = tmp_path / "remote.git", tmp_path / "root"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
-    seed = tmp_path / "seed"
-    subprocess.run(["git", "clone", "-q", str(remote), str(seed)], check=True, capture_output=True)
+def cloned_twice(at):
+    """A bare remote and two clones of it, the root and what plays the others: `main` with one commit, `boards/x.toml`."""
+    remote, seed = at / "remote.git", at / "seed"
+    run(at, "init", "-q", "--bare", "-b", "main", str(remote))
+    run(at, "clone", "-q", str(remote), str(seed))
     (seed / "boards").mkdir()
     (seed / "boards" / "x.toml").write_text("one\n")
     run(seed, "add", "-A")
     run(seed, "commit", "-qm", "one")
     run(seed, "push", "-q", "origin", "HEAD:main")
-    subprocess.run(["git", "clone", "-q", str(remote), str(root)], check=True, capture_output=True)
-    return root, seed
+    run(at, "clone", "-q", str(remote), str(at / "root"))
+
+
+@pytest.fixture
+def pair(tmp_path):
+    built(tmp_path, cloned_twice)
+    return tmp_path / "root", tmp_path / "seed"
 
 
 def test_a_clean_root_on_the_default_branch_is_standing_even_with_the_remote_ahead(pair):

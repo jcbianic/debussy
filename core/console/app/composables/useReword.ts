@@ -1,3 +1,5 @@
+import type { Schemas } from "~/utils/gateway.gen";
+
 export function useReword(): RewordService {
   const gateway = useGateway();
   const seen = reactive<Record<string, Reworded>>({});

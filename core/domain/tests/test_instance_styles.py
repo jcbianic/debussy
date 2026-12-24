@@ -4,13 +4,12 @@ shown, with its line `[[style]]`. Through the interface, on a local repository t
 the console's text (`nuxt.config.ts`, `appearance.ts`)."""
 
 import re
-import subprocess
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from debussy import git
+from conftest import cloned, committed
 from debussy.instance import style
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -153,20 +152,14 @@ def test_the_base_is_named_when_it_is_refused():
     assert refusal(lambda: style.parse('base = "autre"'))[2].startswith("base ")
 
 
-def commit_all(root: Path) -> None:
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "styles"], check=True)
-
-
 @pytest.fixture
 def remote(tmp_path):
     root = tmp_path / "remote"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "styles").mkdir(parents=True)
     (root / "styles" / "atelier.toml").write_text(VALID)
     (root / "styles" / "hostile.toml").write_text('base = "orbite"\nradius = "4px; background: url(x)"\n')
     (root / "styles" / "atelier.css").write_text("html { color: red }")
-    commit_all(root)
+    committed(root)
     return root
 
 
@@ -176,7 +169,7 @@ def lab(world, tmp_path, remote):
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
-    up = Upstream(folder / "library.toml", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{remote}", here))
+    up = Upstream(folder / "library.toml", tmp_path / "rt", fetch=lambda url, here: cloned(remote, here))
     keeper = world.keeper(Settings(home=None, runtime=tmp_path / "state", instance=read(folder)), upstream=up)
     up.declare("style", check=lambda name: name, only="Director").plug(parse_source("acme/looks"), DIRECTOR)
     keeper.folder, keeper.up, keeper.remote = folder, up, remote
@@ -225,7 +218,7 @@ def test_a_pull_is_refused_for_a_session_a_moved_source_a_hostile_file_and_a_sty
 def test_a_pulled_style_says_its_update_when_its_file_moved_and_its_problem_when_it_no_longer_reads(lab):
     lab.pull_style("atelier", "acme/looks")
     (lab.remote / "styles" / "atelier.toml").write_text(VALID.replace("radius = 4", "radius = 6"))
-    commit_all(lab.remote)
+    committed(lab.remote)
     lab.up.declare("style", check=lambda name: name, only="Director").refresh("acme/looks", DIRECTOR)
     (moved,) = [s for s in lab.styles() if s.word == "atelier"]
     assert len(moved.update) == 7 and moved.values["radius"] == 4
@@ -237,7 +230,7 @@ def test_a_pulled_style_says_its_update_when_its_file_moved_and_its_problem_when
 def test_a_palette_and_a_style_of_the_same_source_keep_their_own_lines(lab, remote):
     (remote / "palettes").mkdir()
     (remote / "palettes" / "atelier.toml").write_text("[light]\n")  # not a palette: it does not stop a style of the same word
-    commit_all(remote)
+    committed(remote)
     lab.up.declare("style", check=lambda name: name, only="Director").refresh("acme/looks", DIRECTOR)
     lab.pull_style("atelier", "acme/looks")
     assert lab.palettes() == [] and [s.word for s in lab.styles()] == ["atelier"]

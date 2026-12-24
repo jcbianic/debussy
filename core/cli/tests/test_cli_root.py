@@ -1,5 +1,7 @@
 """The CLI's root: what importing its first modules costs."""
 
+import copy
+import functools
 import importlib
 import inspect
 import subprocess
@@ -42,6 +44,7 @@ def test_every_entry_of_the_table_loads_under_its_name(name):
     assert inspect.cleandoc(command.help or "").split("\n\n")[0].strip() == TABLE[name].help
 
 
+@functools.cache
 def _reference() -> typer.Typer:
     """The root as it was built eagerly: every command registered, whoami among the verbs."""
     from debussy_cli import app as root_module
@@ -143,7 +146,7 @@ def test_the_exit_leaves_the_heap_frozen_however_often_main_runs():
 
 def test_a_command_s_tree_is_built_once_however_many_ask_for_it(monkeypatch):
     """The root and the relevé (`timing.resolve`, which names the command run) are handed the same command: its tree is built once."""
-    from debussy_cli import app, timing
+    from debussy_cli import app, journal, timing
 
     built: list[object] = []
     real = typer.main.get_command
@@ -153,9 +156,28 @@ def test_a_command_s_tree_is_built_once_however_many_ask_for_it(monkeypatch):
         return real(t)
 
     monkeypatch.setattr(typer.main, "get_command", counted)
-    app.load.cache_clear()
+    monkeypatch.setattr(journal, "app", copy.copy(journal.app))  # one no test has asked for
     group = typer.main.get_command(app.app)
     assert isinstance(group, TyperGroup)
     assert group.get_command(typer.Context(group), "journal") is app.load("journal")
     assert timing.resolve(["journal", "--scope", "card:5"]) == "journal"
     assert len(built) == 2  # the root's, and the noun's once
+
+
+def test_a_command_is_kept_by_what_it_is_built_from(monkeypatch):
+    """What replaces a command's function is run, and what it replaced comes back as it was: nothing a test patches stays for the next."""
+    from debussy_cli import app, start
+
+    real = app.load("stop")
+    with monkeypatch.context() as patch:
+        patch.setattr(start, "stop", lambda: typer.echo("replaced"))
+        assert CliRunner().invoke(app.app, ["stop"]).output == "replaced\n"
+    assert app.load("stop") is real
+
+
+def test_a_command_is_asked_for_its_help_option_under_the_root_s_names_alone():
+    """The names click keeps on it (`cli_harness`): `-h` stays known to every test, whichever reads the command first."""
+    from debussy_cli.app import load
+
+    with pytest.raises(AssertionError, match="without the root's settings"):
+        load("stop").make_context("stop", [])

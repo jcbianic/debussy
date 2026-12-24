@@ -9,14 +9,12 @@ from pathlib import Path
 
 import pytest
 
+from conftest import built, git
 from debussy.git import position, refresh
 
 
 def run(where, *args):
-    r = subprocess.run(
-        ["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True
-    )
-    return r.stdout.strip()
+    return git(where, *args).strip()
 
 
 def commits(where, n, tag):
@@ -26,18 +24,21 @@ def commits(where, n, tag):
         run(where, "commit", "-qm", f"{tag} {i}")
 
 
-@pytest.fixture
-def pair(tmp_path):
+def cloned_twice(at):
     """A bare origin on `main` with one commit, `here` and `other` cloned from it."""
-    origin = tmp_path / "origin.git"
-    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
-    run(tmp_path, "clone", "-q", str(origin), str(tmp_path / "here"))
-    here = tmp_path / "here"
+    origin, here = at / "origin.git", at / "here"
+    run(at, "init", "-q", "--bare", "-b", "main", str(origin))
+    run(at, "clone", "-q", str(origin), str(here))
     run(here, "checkout", "-q", "-b", "main")
     commits(here, 1, "a")
     run(here, "push", "-q", "-u", "origin", "main")
-    run(tmp_path, "clone", "-q", str(origin), str(tmp_path / "other"))
-    return here, tmp_path / "other", origin
+    run(at, "clone", "-q", str(origin), str(at / "other"))
+
+
+@pytest.fixture
+def pair(tmp_path):
+    built(tmp_path, cloned_twice)
+    return tmp_path / "here", tmp_path / "other", tmp_path / "origin.git"
 
 
 def state(where):

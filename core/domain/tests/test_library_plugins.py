@@ -64,11 +64,7 @@ def remote(tmp_path):
 @pytest.fixture
 def library(world, tmp_path, remote):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-
-    def fetch(url, here):
-        git.clone(f"file://{remote.root}", here)
-
-    lib = world.fonds(tmp_path / "rt", fetch)
+    lib = world.fonds(tmp_path / "rt", remote.fetch)
     lib.add("acme/impeccable", DIRECTOR)
     return lib
 

@@ -2,12 +2,11 @@
 Git repository plays it) that offers `personas/<word>.toml`; one is pulled with its avatar at the same version, a line `[[persona]]` and a
 line `[[avatar]]` written in `library.toml`, and `cast.toml` never opened: what a persona plays is the instance's choice."""
 
-import subprocess
 import tomllib
-from pathlib import Path
 
 import pytest
 
+from conftest import cloned, committed
 from debussy import git
 from debussy.agent import AgentEdit, NewAgent
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -25,27 +24,21 @@ def refusal(fn):
     return e.value.kind, e.value.code
 
 
-def commit(root: Path) -> None:
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "personas"], check=True)
-
-
 @pytest.fixture
 def remote(tmp_path):
     root = tmp_path / "remote"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "avatars").mkdir(parents=True)
     (root / "personas").mkdir()
     (root / "avatars" / "farrenc.png").write_bytes(PNG)
     (root / "personas" / "farrenc.toml").write_text(FARRENC)
-    commit(root)
+    committed(root)
     return root
 
 
 @pytest.fixture
 def instance(world, tmp_path, remote):
     def fetch(url, here):
-        git.clone(f"file://{remote}", here)
+        cloned(remote, here)
 
     root = world.folder.parent
     (root / "agents").mkdir(exist_ok=True)
@@ -76,7 +69,7 @@ def pulled(world):
 def moved(remote, text=""):
     text = text or FARRENC.replace("Farrenc", "Farrenc II")
     (remote / "personas" / "farrenc.toml").write_text(text)
-    commit(remote)
+    committed(remote)
 
 
 def test_a_persona_is_pulled_with_its_avatar_at_the_same_version(instance, remote):
@@ -100,7 +93,7 @@ def test_a_face_the_source_keeps_in_a_subfolder_is_found_where_the_pull_writes_i
     (remote / "avatars" / "musiciens").mkdir()
     (remote / "avatars" / "musiciens" / "chopin.png").write_bytes(PNG + b"2")
     (remote / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/musiciens/chopin.png"\n')
-    commit(remote)
+    committed(remote)
     a = instance.assignments
     instance.library.skills.add("acme/templates", DIRECTOR)
     instance.library.personas.pull(["chopin"], DIRECTOR)
@@ -115,7 +108,7 @@ def test_a_face_the_source_keeps_in_a_subfolder_is_found_where_the_pull_writes_i
 
 def test_a_persona_whose_face_the_source_lacks_is_refused_and_nothing_is_written(instance, remote):
     (remote / "avatars" / "farrenc.png").unlink()
-    commit(remote)
+    committed(remote)
     instance.library.skills.add("acme/templates", DIRECTOR)
     assert refusal(lambda: instance.library.personas.pull(["farrenc"], DIRECTOR)) == (Kind.INVALID, "BAD_PERSONA")
     assert not (root(instance) / "personas").exists() and not (root(instance) / "avatars").exists()
@@ -230,7 +223,7 @@ def test_a_persona_s_view_gives_its_avatar_as_the_instance_holds_it_whatever_fol
     (remote / "avatars" / "musiciens" / "clara.png").write_bytes(PNG)
     (remote / "personas" / "clara.toml").write_text('name = "Clara"\nface = "avatars/musiciens/clara.png"\n')
     (remote / "personas" / "bare.toml").write_text('name = "Bare"\n')
-    commit(remote)
+    committed(remote)
     world.library.skills.add("acme/personas", DIRECTOR)
     offered = {p.word: (p.face, p.avatar) for p in world.library.personas.offered()}
     assert offered["clara"] == ("avatars/musiciens/clara.png", "clara.png")

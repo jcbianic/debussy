@@ -2,11 +2,11 @@
 // the probe's). Tests do not count. Held here, not by a rule of one file: it reads them all.
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import ts from "typescript";
 import { ROOT } from "./debussy.mjs";
+import { exportsIn } from "./nuxt-maps.mjs";
 
-const HELD = /^(app\/.+\.ts|layers\/[^/]+\/app\/(utils|composables)\/.+\.ts)$/;
 const TEST = /\.test\.(ts|mjs)$/;
+const held = (file) => /^(app\/.+\.ts|layers\/[^/]+\/app\/(utils|composables)\/.+\.ts)$/.test(file) && !TEST.test(file);
 
 /* A debt, which only shrinks: exports with no user yet, each with why it is here. Take a name out when it gains a user or loses its `export`; add none. */
 export const UNUSED = {
@@ -63,19 +63,6 @@ export const UNUSED = {
   "layers/session/app/utils/sessionTree.ts": { "countsText": "only tests name it", "GEOMETRY": "only tests name it", "messageId": "only tests name it", "pairCounts": "only tests name it", "pairItems": "only tests name it", "partiesOf": "only tests name it", "treeHues": "only tests name it", "waitText": "only tests name it" },
 };
 
-function exported(file, code) {
-  const names = [];
-  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, false);
-  const has = (node) => ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
-  for (const node of source.statements) {
-    if (ts.isVariableStatement(node) && has(node)) names.push(...node.declarationList.declarations.map((d) => d.name.getText(source)));
-    else if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isEnumDeclaration(node)) && has(node) && node.name) names.push(node.name.text);
-    else if (ts.isExportDeclaration(node) && !node.isTypeOnly && !node.moduleSpecifier && node.exportClause && ts.isNamedExports(node.exportClause))
-      names.push(...node.exportClause.elements.filter((e) => !e.isTypeOnly).map((e) => e.name.text));
-  }
-  return names;
-}
-
 /* Strips block comments, `<!-- -->` and a `//` that starts a line or follows a space (never a URL's): a name said only in a comment has no user. */
 export const uncommented = (code) => code.replace(/(^|[\s;{(])\/\*[\s\S]*?\*\//g, "$1 ").replace(/<!--[\s\S]*?-->/g, " ").replace(/(^|\s)\/\/.*$/gm, "$1");
 
@@ -83,8 +70,8 @@ export function deadExports(sources) {
   const words = new Map(Object.entries(sources).filter(([f]) => !TEST.test(f)).map(([f, code]) => [f, new Set(uncommented(code).match(/[A-Za-z_$][\w$]*/g))]));
   const dead = [];
   for (const [file, code] of Object.entries(sources)) {
-    if (!HELD.test(file) || TEST.test(file)) continue;
-    for (const name of exported(file, code)) {
+    if (!held(file)) continue;
+    for (const name of exportsIn(code)) {
       if (![...words].some(([other, set]) => other !== file && set.has(name))) dead.push({ file, name });
     }
   }

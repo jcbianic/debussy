@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deliveredShape, deliveredShapeQuery, deliveredTiles, deliveredFilter, deliveredQuery, passes, counts, deliveredDays, deliveredOptions, narrowDelivered, withReleases, releaseAxis, deliveredAxis, deliveredAxisQuery, deliveredLens, type BoardDelivered, type DeliveredCard } from "./boardDelivered.ts";
+import { deliveredShape, deliveredShapeQuery, deliveredTiles, deliveredFilter, deliveredQuery, passes, deliveredDays, deliveredOptions, narrowDelivered, withReleases, releaseAxis, deliveredAxis, deliveredAxisQuery, deliveredLens, type BoardDelivered, type DeliveredCard, type DeliveredFilter } from "./boardDelivered.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -62,12 +62,13 @@ test("choices of one filter are OR, filters among themselves are AND", () => {
   assert.deepEqual(v.cards.filter((c) => passes(c, v, f, "UTC")).map((c) => c.id), [1, 2]);
 });
 
+const count = (v: BoardDelivered, f: DeliveredFilter, key: "theme" | "type" | "release", value: string) => deliveredOptions(v, f, "UTC", FR_TONGUE)[key].find((o) => o.value === value)?.count;
 test("an option counts the cards that pass the other filters and that option", () => {
-  const v = board([mk(1, { theme: "A", type: "work" }), mk(2, { theme: "B", type: "work" }), mk(3, { theme: "A", type: "fix" })]);
+  const v = { ...board([mk(1, { theme: "A", type: "work" }), mk(2, { theme: "B", type: "work" }), mk(3, { theme: "A", type: "fix" })]), themes: [{ theme: "A", cards: 2 }, { theme: "B", cards: 1 }] };
   const f = { ...NONE, themes: ["A"], types: ["work"] };
-  assert.equal(counts(v, f, "theme", "B", "UTC"), 1);
-  assert.equal(counts(v, f, "type", "fix", "UTC"), 1);
-  assert.equal(counts(v, f, "type", "work", "UTC"), 1);
+  assert.equal(count(v, f, "theme", "B"), 1);
+  assert.equal(count(v, f, "type", "fix"), 1);
+  assert.equal(count(v, f, "type", "work"), 1);
 });
 
 test("a range typed backwards is put in order", () => {
@@ -119,8 +120,8 @@ test("the release filter narrows the cards (choices OR), and each option counts 
   const v = withReleases(four(), READ);
   const f = { ...NONE, releases: ["v1", "unreleased"] };
   assert.deepEqual(narrowDelivered(v, f, "UTC").cards.map((c) => c.id), [1, 3]);
-  assert.equal(counts(v, f, "release", "v2", "UTC"), 1);
-  assert.equal(counts(v, { ...f, themes: ["A"] }, "release", "unreleased", "UTC"), 0);
+  assert.equal(count(v, f, "release", "v2"), 1);
+  assert.equal(count(v, { ...f, themes: ["A"] }, "release", "unreleased"), 0);
 });
 
 test("the options are the tags oldest first, then « pas encore publiée », then « sans release »; none while nothing was read", () => {

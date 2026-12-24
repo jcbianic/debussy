@@ -172,7 +172,7 @@ def test_a_root_verb_and_a_command_that_resolves_to_nothing(served):
 
 
 def test_start_is_never_recorded(served):
-    served("start", "--help")  # the command as it is: a command is built once a process (`app.load`), a patched one would stay
+    served("start", "--help")
     assert "start" not in commands(served.runtime)
 
 

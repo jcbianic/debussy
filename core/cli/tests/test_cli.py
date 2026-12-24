@@ -976,6 +976,24 @@ def test_installed_start_lays_the_console_out_in_the_state_then_builds_it(monkey
     assert fake.calls[0] == ("run", ["install", "build"]) and (tmp_path / "state" / "console" / "package.json").is_file()
 
 
+def test_a_start_keeps_the_console_to_itself_while_it_prepares_it_and_no_longer_once_it_serves(start_cmd, FakeStack):
+    fake, met = FakeStack(), []
+
+    def waits(text):
+        raise TimeoutError(text)
+
+    def another_start(act):
+        try:
+            with stack.preparing(stack.Site.of(wiring.settings()), waits):
+                met.append((act, "goes on"))
+        except TimeoutError:
+            met.append((act, "waits"))
+
+    fake.run = lambda steps, logged=True: another_start("prepares")
+    fake.up = lambda services: another_start("serves")
+    assert start_cmd(fake).exit_code == 0 and met == [("prepares", "waits"), ("serves", "goes on")]
+
+
 def test_start_puts_back_the_build_of_its_sources_set_aside_and_builds_nothing(monkeypatch, tmp_path, installed_verb, FakeStack):
     src = tmp_path / "wheel"
     (src / "app").mkdir(parents=True)

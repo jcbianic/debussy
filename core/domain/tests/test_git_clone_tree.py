@@ -9,14 +9,12 @@ from pathlib import Path
 
 import pytest
 
+from conftest import built, git
 from debussy.git import clone_tree, retire
 
 
 def run(where, *args):
-    r = subprocess.run(
-        ["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True
-    )
-    return r.stdout.strip()
+    return git(where, *args).strip()
 
 
 def commits(where, n, tag):
@@ -26,13 +24,12 @@ def commits(where, n, tag):
         run(where, "commit", "-qm", f"{tag} {i}")
 
 
-@pytest.fixture
-def clone(tmp_path):
+def cloned(at):
     """`main` of 6 commits, pushed; `a` forked 2 behind with 3 commits of its own, 1 not pushed, a worktree on it; `b` with no upstream;
     `c` whose upstream was deleted."""
-    origin, root = tmp_path / "origin.git", tmp_path / "root"
-    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
-    run(tmp_path, "clone", "-q", str(origin), str(root))
+    origin, root = at / "origin.git", at / "root"
+    run(at, "init", "-q", "--bare", "-b", "main", str(origin))
+    run(at, "clone", "-q", str(origin), str(root))
     run(root, "checkout", "-q", "-b", "main")
     commits(root, 4, "m")
     run(root, "checkout", "-q", "-b", "a")
@@ -48,8 +45,12 @@ def clone(tmp_path):
     run(root, "push", "-q", "-u", "origin", "c")
     run(root, "push", "-q", "origin", "--delete", "c")
     run(root, "fetch", "-q", "--prune")
-    run(root, "worktree", "add", "-q", str(tmp_path / "wt-a"), "a")
-    return root
+    run(root, "worktree", "add", "-q", str(at / "wt-a"), "a")
+
+
+@pytest.fixture
+def clone(tmp_path):
+    return built(tmp_path, cloned) / "root"
 
 
 def counts(root, branch):
@@ -184,7 +185,7 @@ def test_reading_takes_no_lock_and_touches_no_index(clone, tmp_path):
     assert index.stat().st_mtime != 2_000_000
 
 
-def test_the_cost_is_three_reads_and_one_per_worktree_read_with_no_lock_and_no_fetch(clone, tmp_path, monkeypatch):
+def test_the_cost_is_two_processes_and_one_per_worktree_read_with_no_lock_and_no_fetch(clone, tmp_path, monkeypatch):
     for i in range(30):
         run(clone, "branch", f"b{i:02d}", "main")
     for i in range(20):
@@ -194,7 +195,7 @@ def test_the_cost_is_three_reads_and_one_per_worktree_read_with_no_lock_and_no_f
     t = clone_tree(clone, lambda _: drawn)
     argv = read(log)
     assert sum(b.state is not None for b in t.branches) == 10
-    assert len(argv) == 3 + 10 + 1  # for-each-ref, worktree list, the last fetch; each worktree drawn, and the root
+    assert len(argv) == 2 + 10 + 1  # for-each-ref, worktree list (the last fetch starts no process); each worktree drawn, and the root
     assert all("--no-optional-locks" in a.split() for a in argv) and not any(" fetch" in a for a in argv)
     assert sum(" status " in f" {a} " for a in argv) == 11
 

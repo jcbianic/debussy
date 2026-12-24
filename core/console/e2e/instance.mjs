@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv, freePort } from "./env.mjs";
+import { cleanEnv, freePort, up } from "./env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const OWN_CORE = resolve(here, "..", "..");
@@ -29,20 +29,13 @@ export function debussyCommand(core = OWN_CORE, args = []) {
   return { command: "uv", args: ["run", "debussy", ...args], cwd: core };
 }
 
-const until = async (url, what) => {
-  for (let i = 0; i < 1500; i++) {   // the first time, `debussy start` builds the console
-    try { if ((await fetch(url)).ok) return; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error(`${what} does not answer (${url})`);
-};
-
 /** Resolves once the instance answers: `{ url, gatewayUrl, instance, key(), exited, debussy(...args), adopt(kind, ...ids), invite(login, name), signIn(context), stop() }`. `founded: false` leaves the hub with no login, for the console's door to found (`signIn` then has no login to give). */
 export async function throwaway({ core = OWN_CORE, consolePort, founded = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), "debussy-apercu-"));
   mkdirSync(join(root, "instance"));
   writeFileSync(join(root, "instance", "debussy.toml"), instanceToml());
   const env = instanceEnv(process.env, root, here);
+  if (core !== OWN_CORE) delete env.DEBUSSY_QUEUE_HOLD_AT;   // an older version of Debussy refuses `never`, and would not start
   const run = (args, options = {}) => {
     const { command, args: argv, cwd } = debussyCommand(core, args);
     return spawnSync(command, argv, { cwd, env, encoding: "utf8", ...options });
@@ -68,8 +61,7 @@ export async function throwaway({ core = OWN_CORE, consolePort, founded = true }
     const port = consolePort ?? await freePort();
     const { command, args, cwd } = debussyCommand(core, ["start", "--gateway-port", String(gateway), "--console-port", String(port)]);
     start = spawn(command, args, { cwd, env, stdio: "inherit" });
-    await until(`http://127.0.0.1:${gateway}/health`, "the gateway");
-    await until(`http://127.0.0.1:${port}`, "the console");
+    await up(start, `http://127.0.0.1:${gateway}/health`, `http://127.0.0.1:${port}`);
     const url = `http://127.0.0.1:${port}`;
     return {
       url, gatewayUrl: `http://127.0.0.1:${gateway}`, instance: join(root, "instance"), key: () => readFileSync(join(root, "runtime", "director.key"), "utf8").trim(),

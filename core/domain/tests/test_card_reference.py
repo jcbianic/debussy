@@ -3,17 +3,16 @@ last measure of the last card of its board that ended in success (the card measu
 cards are weighed. What is computed is kept in the line, frozen: it says `next` as it was then. Through the interface, on an in-memory
 ledger and a real repository."""
 
-import functools
 import json
-import subprocess
 from typing import Literal
 
 import pytest
 
-from conftest import tree_of
+from conftest import built, git, tree_of
 from debussy.card import Change, Measure, NewCard
 from debussy.card import journal as j
 from debussy.cycle import USUAL_MIN
+from debussy.git import Tree
 from debussy.journal import Entry, Journal
 
 BOARD = """
@@ -36,20 +35,14 @@ id = "dropped"
 end = "failure"
 """
 
-IDENT = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
 SIZES = {"a": 10, "b": 8, "c": 6, "d": 5, "e": 4, "f": 3, "g": 2}
 
 
-def git(repo, *args):
-    subprocess.run(["git", "-C", str(repo), *IDENT, *args], check=True, capture_output=True)
-
-
-@pytest.fixture
-def repo(tmp_path):
+def sources(at):
     """A clone of `main` holding seven source files `src/a.py`…`src/g.py` of the sizes of SIZES, and an `old.py`."""
-    origin, clone = tmp_path / "origin", tmp_path / "clone"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
-    subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True, capture_output=True)
+    origin, clone = at / "origin", at / "clone"
+    git(at, "init", "-q", "-b", "main", str(origin))
+    git(at, "clone", "-q", str(origin), str(clone))
     (clone / "src").mkdir()
     for name, n in {**SIZES, "old": 4, "hot": 4}.items():
         (clone / "src" / f"{name}.py").write_text("x\n" * n)
@@ -57,7 +50,11 @@ def repo(tmp_path):
     git(clone, "commit", "-q", "-m", "base")
     git(clone, "update-ref", "refs/remotes/origin/main", "HEAD")
     git(clone, "remote", "set-head", "origin", "main")
-    return clone
+
+
+@pytest.fixture
+def repo(tmp_path):
+    return built(tmp_path, sources) / "clone"
 
 
 @pytest.fixture
@@ -70,20 +67,20 @@ def card(w, title="Une") -> str:
     return str(w.cards.create(NewCard(title=title, board="reference")).id)
 
 
-def touch(repo, *names):
-    """The card's work: a line more in each of these files, the others as the base has them."""
-    git(repo, "checkout", "--", ".")
-    for n in names:
-        with (repo / "src" / f"{n}.py").open("a") as f:
-            f.write("x\n")
+TREES: dict[tuple[str, ...], Tree] = {}
 
 
-@functools.cache
 def touched_tree(repo, *names):
-    """The tree of `repo` once the card's work touched `names` (`touch`), read once for a test: the same names on the same commit give the
-    same tree, and a history of fifty cards read it fifty times, each a handful of git processes."""
-    touch(repo, *names)
-    return tree_of(repo)
+    """The tree of `repo` once the card's work added a line to each of the files `names`, the others as the base has them. The same names on
+    the same commit give the same tree: git reads it once, a history of fifty cards asks it fifty times."""
+    key = ((repo / ".git" / "refs" / "heads" / "main").read_text(), *names)
+    if key not in TREES:
+        git(repo, "checkout", "--", ".")
+        for n in names:
+            with (repo / "src" / f"{n}.py").open("a") as f:
+                f.write("x\n")
+        TREES[key] = tree_of(repo)
+    return TREES[key]
 
 
 def finish(w, n, at, to="done"):
@@ -164,7 +161,7 @@ def test_the_reference_is_the_last_measure_of_a_card_and_never_the_card_measured
 def test_a_card_of_another_board_is_not_a_reference(board, repo):
     board.define("autre", BOARD.replace("Reference", "Autre"))
     other = board.cards.create(NewCard(title="Ailleurs", board="autre")).id
-    board.cards.write(str(other), Measure(tree_of(repo), report=report(1)))
+    board.cards.write(str(other), Measure(touched_tree(repo), report=report(1)))
     finish(board, str(other), "2026-11-01T12:00:00Z")
     current = card(board)
     take(board, repo, current, report(2))
@@ -347,7 +344,7 @@ def history(w, repo, fast=0, full=0, bare=0, size=2, other=3):
         c = card(w)
         w.cards.write(c, Measure(touched_tree(repo, *"abcdefg"[:files]), suite=suite))
         finish(w, c, f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:00:00Z")
-    tree = tree_of(repo)
+    tree = touched_tree(repo)
     for i in range(bare):  # a line written before suites were kept: no `suite` key
         c = card(w)
         w.cards.write(c, Measure(tree, suite="fast"))
@@ -469,8 +466,7 @@ def test_a_fixed_target_is_the_band_with_no_history_behind_it(board, repo):
     assert (t.range.low, t.range.high, t.range.n) == (None, 5, 0)
     assert len(t.points) == 10 and all(p.counted for p in t.points)
     c = card(board)
-    touch(repo, "a")
-    board.cards.write(c, Measure(tree_of(repo), suite="full"))
+    board.cards.write(c, Measure(touched_tree(repo, "a"), suite="full"))
     finish(board, c, "2026-12-05T00:00:00Z")
     assert [p.counted for p in tracked_of(board).points].count(False) == 10
 

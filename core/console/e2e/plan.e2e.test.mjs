@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, onKilled } from "./env.mjs";
+import { cleanEnv, e2ePorts, onKilled, up } from "./env.mjs";
 
 const EACH = { timeout: 120_000 };
 const here = dirname(fileURLToPath(import.meta.url));
@@ -20,13 +20,6 @@ const json = { "content-type": "application/json" };
 let tmp, instance, env, browser, page, cookie, errors;
 const procs = [];
 
-async function until(url, what) {
-  for (let i = 0; i < 600; i++) {   // the first time, `debussy start` builds the console
-    try { if ((await fetch(url)).ok) return; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error(`${what} does not answer (${url})`);
-}
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
 const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 
@@ -46,8 +39,7 @@ before(async () => {
   const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
-  await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
-  await until(BASE, "the console");
+  await up(procs[0], `http://127.0.0.1:${GATEWAY}/health`, BASE);
   const adopted = spawnSync("uv", ["run", "python", "-c", "import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
     + "Ids(open_ledger(Settings.from_env().ledger)).adopt([sys.argv[1]], 'board')", BOARD], { cwd: core, env, encoding: "utf8" });
   assert.equal(adopted.status, 0, adopted.stderr);

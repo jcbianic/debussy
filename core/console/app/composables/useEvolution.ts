@@ -1,5 +1,7 @@
 // The board the instance evolves by, its own: the shell reads the boards on every page and says which it is (`provideEvolution`, app/layouts/default.vue), so no
 // page reads them again to know whether the gesture is there. Said once mounted: the server draws no gesture, and the browser hydrates onto the same.
+import type { Schemas } from "~/utils/gateway.gen";
+
 const ownBoard = () => useState<string | null>("evolution-board", () => null);
 
 /** Said by the shell: the boards it reads, as they are read. */

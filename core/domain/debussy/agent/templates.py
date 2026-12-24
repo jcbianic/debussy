@@ -8,6 +8,7 @@ no version).
                                   instance), the registry of ids, the folder of templates, the instance's files as read (`Folder`, shared with the
                                   brick's service), the runtime that keeps the sources' copies, the skills' catalogue (`skills`: `needs` and `pin`, the port `Catalogue`) and the avatars
                                   a library offers (`faces`)
+    .ids()                        the words of the package's templates, sorted
     .list()                       each template and whether the instance has pulled it, with the agent that comes from it (`TemplateView`), the
                                   package's, then each plugged source's (`source` set; `update`: the version its file moved to there, when it did)
     .pull(word, caller, source=, version=, pins=)  the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it.
@@ -97,6 +98,7 @@ class Templates:
         draft: Draft | None = None,
     ):
         self._agents, self._ids, self._source = agents, ids, source or PACKAGE
+        self.ids = Folder(self._source).stems
         self._w = Gestures(draft, agents.parent if agents is not None else None)
         self._runtime = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         self._folder = folder or Folder(agents)
@@ -105,11 +107,11 @@ class Templates:
             agents.parent / FILE if agents is not None else None, self._runtime / "library", fetch=fetch, refresh=refresh
         )
         self._up = declared(shared)
-        self.referents = Referents(agents, self._folder, ids, self._ids_of_templates, self._up.lines)
+        self.referents = Referents(agents, self._folder, ids, self.ids, self._up.lines)
 
     def list(self) -> builtins.list[TemplateView]:
         origins = self.referents.origins()  # the instance's files read once, not once per template
-        return [*(self._view(id, origins) for id in self._ids_of_templates()), *self._offered(origins)]
+        return [*(self._view(id, origins) for id in self.ids()), *self._offered(origins)]
 
     def know(self, known: Mapping[str, Sequence[str]]) -> None:
         """The commands the CLI has, written in the runtime (`remember`): what a command cited is checked against."""
@@ -194,7 +196,7 @@ class Templates:
         held: dict[str, list[AgentPost]] = {}
         for p in posts:
             held.setdefault(p.agent, []).append(p)
-        ids: set[str] = set(self._ids_of_templates())
+        ids = set(self.ids())
         origins = self.referents.origins() if held else {}  # the files read once, not once a post
         return [
             Unfilled(agent=a, posts=names)
@@ -310,13 +312,10 @@ class Templates:
             return False
         return (self._agents.parent / face).is_file() or (self._agents.parent / flat(face)).is_file()
 
-    def _ids_of_templates(self) -> builtins.list[str]:
-        return sorted(f.stem for f in self._source.glob("*.toml"))
-
     def _text(self, id: str) -> str:
         path = self._source / f"{id}.toml"
         if not path.is_file():
-            raise not_found("NO_TEMPLATE", f"pas de template {id!r} ; ceux que Debussy porte : {', '.join(self._ids_of_templates())}")
+            raise not_found("NO_TEMPLATE", f"pas de template {id!r} ; ceux que Debussy porte : {', '.join(self.ids())}")
         return path.read_text()
 
     def _file(self, id: str) -> Path | None:

@@ -54,6 +54,7 @@ import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -153,9 +154,11 @@ type TermsFor = Callable[[str, str], LaunchTerms | None]
 run, the lock released: when they give way to a new one, the tools they must have (None: nothing to say)."""
 
 
-def _launcher() -> str:
-    """The Debussy launching a run, `version` or `version@commit`: what the run keeps of it."""
-    version, commit = debussy_build()
+@cache
+def _launcher(build: Callable[[], tuple[str, str]]) -> str:
+    """The Debussy launching a run, `version` or `version@commit`: what the run keeps of it. Read once from `build` (`debussy_build`): this
+    process runs the code that was installed when it started, whatever an update has installed since."""
+    version, commit = build()
     return f"{version}@{commit}" if commit else version
 
 
@@ -1086,7 +1089,7 @@ class Sessions:
             started_at=at,
             requested_by=caller,
             expects=expects,
-            debussy=_launcher(),
+            debussy=_launcher(debussy_build),
             servers="" if kit is None or kit.mcp is None else json.dumps(list(kit.mcp)),
         )
         cwd = self._keyed(s.cwd)

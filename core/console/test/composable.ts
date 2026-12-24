@@ -6,6 +6,7 @@ import { createApp, defineComponent, nextTick, shallowRef, type App } from "vue"
 import { LEDGER } from "../app/utils/polling.ts";
 import { assertNoMissingKey, forgetMissingKeys, i18n } from "./i18n.ts";
 import { gateway, nuxt, reset } from "./nuxt.ts";
+import "./mount.ts";   // its hook before the ones below: what a test left mounted goes while the clock it was mounted under still stands
 
 export { gateway, nuxt, shallowRef };   // shallowRef: for a layer outside the console, which cannot import vue itself
 
@@ -26,12 +27,13 @@ export function stop() {
   if (left.length) throw new Error(`${left.length} composable(s) left mounted: await the unmount() of what mountComposable mounts`);
 }
 
-/* Per file: every file's tests run in one process (`pnpm test`), where a hook at the head of a file would run for them all. */
-export function startEach(url: string) {
-  const mine = (t: { filePath?: string }) => t.filePath === fileURLToPath(url);
-  beforeEach((t) => { if (mine(t)) start(); });
-  afterEach((t) => { if (mine(t)) stop(); });
-}
+/* One pair of hooks for all the files that ask: every file's tests run in one process (`pnpm test`), where each file's own pair would run at every test of them all. */
+const asking = new Set<string | undefined>();
+const mine = (t: { filePath?: string }) => asking.has(t.filePath);
+beforeEach((t) => { if (mine(t)) start(); });
+afterEach((t) => { if (mine(t)) stop(); });
+
+export function startEach(url: string) { asking.add(fileURLToPath(url)); }
 
 export async function settle() {
   for (let i = 0; i < 5; i++) { await new Promise((r) => process.nextTick(r)); await nextTick(); }

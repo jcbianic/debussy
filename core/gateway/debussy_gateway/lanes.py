@@ -8,7 +8,7 @@ untouched (ADR 0095 D2, D3).
 
     Route        the class of every route of the gateway's routers: a sync endpoint made a coroutine that runs it in ONE hop of the
                  threadpool (FastAPI then checks and writes the answer on the loop, where it took a second hop), in its turn for a GET
-                 of the ledger
+                 of the ledger; drawn by FastAPI when it is first read, not when the app is made
     OUTSIDE      the GETs read beside the lane, each with its why: a list that only shrinks
     in_lane      the path of the GET that runs in the lane, in its thread ("" elsewhere): the suite's guard faults a process started or
                  a connection made under it
@@ -21,7 +21,8 @@ from __future__ import annotations
 import asyncio
 import functools
 import inspect
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Collection
 from contextvars import ContextVar
 from typing import Any
 
@@ -29,6 +30,7 @@ import anyio
 import anyio.to_thread
 from anyio.lowlevel import RunVar
 from fastapi.routing import APIRoute
+from starlette.routing import compile_path
 
 LEASE = 0.1  # s: a read that held the lane this long moves beside it; no read of a page's 27 takes it, a digest of 250 ms does
 # The default limiter's threads: the reads OUTSIDE, the writes, the extensions' routes and FastAPI's own hops. Each thread keeps its
@@ -74,6 +76,7 @@ class _Lanes:
         self.threads = anyio.CapacityLimiter(2)  # the lane's and the slot beside's: never the default limiter's, which a write needs
 
 
+_DRAWING = threading.RLock()
 _LANES: RunVar[_Lanes] = RunVar("the readers' lane")
 
 
@@ -120,13 +123,28 @@ def _hop(sync: Callable[..., Any], lane: str) -> Callable[..., Any]:
 
 
 class Route(APIRoute):
-    """A route of the gateway: its sync endpoint runs in one hop, in the readers' lane for a GET not `OUTSIDE`, decided once, here."""
+    """A route of the gateway: its sync endpoint runs in one hop, in the readers' lane for a GET not `OUTSIDE`, decided once, here. What
+    FastAPI draws from its signature (a field for each parameter, one for the answer) waits for the first who reads it, a request or the
+    contract (`openapi`): drawn with the app, some 270 routes cost it 0.2 s of CPU and 6 MB before its first answer."""
 
-    def __init__(self, path: str, endpoint: Callable[..., Any], **kwargs: Any) -> None:
+    def __init__(self, path: str, endpoint: Callable[..., Any], *, methods: Collection[str], **kwargs: Any) -> None:
+        verbs = {m.upper() for m in methods}
         if not inspect.iscoroutinefunction(endpoint):
-            read = set(kwargs.get("methods") or ()) == {"GET"} and path not in OUTSIDE
-            endpoint = _hop(endpoint, path if read else "")
-        super().__init__(path, endpoint, **kwargs)
+            endpoint = _hop(endpoint, path if verbs == {"GET"} and path not in OUTSIDE else "")
+        self.path, self.endpoint, self.methods = path, endpoint, verbs  # and the next line's: all that a request is matched on
+        self.path_regex, self.path_format, self.param_convertors = compile_path(path)
+        self._undrawn: dict[str, Any] | None = kwargs
+
+    def __getattr__(self, name: str) -> Any:
+        """Asked for what `__init__` left out: the route is drawn, once, whichever threads read it."""
+        with _DRAWING:
+            if (undrawn := vars(self).pop("_undrawn", None)) is not None:
+                try:
+                    super().__init__(self.path, self.endpoint, methods=self.methods, **undrawn)
+                except Exception:  # a signature FastAPI refuses: the next who reads the route is told so too
+                    self._undrawn = undrawn
+                    raise
+        return object.__getattribute__(self, name)
 
 
 def bounded() -> None:

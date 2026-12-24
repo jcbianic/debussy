@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AgentDetail, AgentView } from "../../utils/assignments";
 import SettingsHarness from "./SettingsHarness.vue";
-import { effortSource, handWritten, headCount, modelSource, pressed, type AgentSettings, type Source } from "../../utils/agentSettings.ts";
+import { agentPressed, effortSource, handWritten, headCount, modelSource, type AgentSettings, type Source } from "../../utils/agentSettings.ts";
 import type { FieldState, SettingsField } from "../../composables/useAgentSettings.ts";
 import { harnessShown } from "../../../../../app/utils/provider.ts";
 import { MODELS, effortSegments, modelName } from "../../../../../app/utils/models.ts";
@@ -20,7 +20,7 @@ const readonly = computed(() => {
 const head = computed(() => headCount(props.settings, props.agent.harness ?? "claude") ?? t("agent.settings.vibeCount"));
 
 const saving = (field: "model" | "effort") => props.fields?.[field]?.state === "saving";
-const shown = (field: "model" | "effort") => (saving(field) ? props.fields![field]!.value : pressed(props.settings)[field]);
+const shown = (field: "model" | "effort") => (saving(field) ? props.fields![field]!.value : agentPressed(props.settings)[field]);
 const leftOf = (): string => {
   if (props.publication === "pending") return t("agent.settings.status.leftPending");
   if (props.publication === "publishing") return t("agent.settings.status.leftPublishing");

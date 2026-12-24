@@ -25,6 +25,8 @@ from pathlib import Path
 
 from debussy.git._process import git
 from debussy.git.github import Gh, merge_pull, open_pull
+from debussy.git.repository import kept, text
+from debussy.git.tree import operation
 from debussy.kernel.errors import refused
 from debussy.kernel.stamp import stat_stamp
 
@@ -38,6 +40,7 @@ class Published:
 
 
 def _default(root: Path) -> str:
+    """The remote's default branch as git says it for short: `origin/main`, but `remotes/origin/main` when a local branch or a tag is named so."""
     r = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD", folder=root)
     if not r.ok:
         raise refused("DRAFT_UNREAD", f"git ne répond pas sur la racine de l'instance : {r.said or 'sans un mot'}")
@@ -79,12 +82,7 @@ def published(folder: Path, path: str) -> str | None:
 
 
 def busy(folder: Path) -> bool:
-    for name in ("rebase-merge", "rebase-apply", "MERGE_HEAD"):
-        r = git("rev-parse", "--git-path", name, folder=folder)
-        path = Path(r.out.strip())
-        if r.ok and (path if path.is_absolute() else folder / path).exists():
-            return True
-    return False
+    return bool(operation(folder))
 
 
 def stamp(folder: Path) -> str:
@@ -92,25 +90,15 @@ def stamp(folder: Path) -> str:
     which `refs/remotes/origin/HEAD` names) and the packed refs, each by its inode, time and size (a ref's file, never its folder, which a
     lock moves). A commit, a reset that moves the branch, a checkout, a rebase's step, a fetch that moves the remote's default move it; a
     reset to where it already is, a `status`, a `log` or a fetch that brings nothing move nothing. '' when `folder` is no worktree."""
-    gitdir = folder / pointer.removeprefix("gitdir:").strip() if (pointer := _text(folder / ".git")) else folder / ".git"
-    if (head := _text(gitdir / "HEAD")) is None:
+    own, repository = kept(folder)
+    if (head := text(own / "HEAD")) is None:
         return ""
-    common = gitdir / shared if (shared := _text(gitdir / "commondir")) else gitdir  # a linked worktree's refs are its repository's
-    refs = [gitdir / "HEAD", common / "packed-refs"]
+    refs = [own / "HEAD", repository / "packed-refs"]
     if head.startswith("ref:"):  # on a branch; detached (a rebase's steps), HEAD itself holds the commit
-        refs.append(common / head.removeprefix("ref:").strip())
-    if (base := _text(common / "refs" / "remotes" / "origin" / "HEAD") or "").startswith("ref:"):
-        refs.append(common / base.removeprefix("ref:").strip())
+        refs.append(repository / head.removeprefix("ref:").strip())
+    if (base := text(repository / "refs" / "remotes" / "origin" / "HEAD") or "").startswith("ref:"):
+        refs.append(repository / base.removeprefix("ref:").strip())
     return stat_stamp(refs)
-
-
-def _text(path: Path) -> str | None:
-    """A small file of git's, read as bytes (cheaper than a text file's open): None when it is not there, or is a folder."""
-    try:
-        with open(path, "rb") as f:
-            return f.read().decode().strip()
-    except OSError:
-        return None
 
 
 def dirty(folder: Path) -> list[str]:

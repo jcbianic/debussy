@@ -154,7 +154,12 @@ def complexity_python(runner: Runner, core: Path) -> dict[str, int]:
 
 
 def complexity_console(runner: Runner, console: Path) -> dict[str, int]:
-    out = runner(["pnpm", "exec", "eslint", ".", "--format", "json", "--rule", f"complexity: [error, {MAX_COMPLEXITY}]"], console)
+    """Read with that rule alone (eslint.complexity.config.mjs), a file unchanged since the last report from the cache."""
+    rule = f"complexity: [error, {MAX_COMPLEXITY}]"
+    cached = ["--cache", "--cache-strategy", "content", "--cache-location", "node_modules/.cache/eslint-complexity/"]
+    out = runner(
+        ["pnpm", "exec", "eslint", ".", "-c", "eslint.complexity.config.mjs", "--rule", rule, "--format", "json", *cached], console
+    )
     return {"complexity.console": sum(1 for f in json.loads(out) for m in f["messages"] if m.get("ruleId") == "complexity")}
 
 
@@ -221,12 +226,11 @@ def junit_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] 
 
 
 CRITERION = r"(\d+):C(\d+)"
-SOURCES = {  # the test sources of each suite, from `core/` (a glob each; the tool folders left out)
+SOURCES = {  # the test sources of each suite, from `core/`; the console's in any folder but the hidden ones and those in n (node_modules: tens of thousands of files)
     "pytest": ("tests/**/test_*.py", "*/tests/**/test_*.py", "../extensions/*/tests/**/test_*.py"),
-    "console": ("console/**/*.test.ts",),
+    "console": ("console/[!.n]*/**/*.test.ts",),
     "e2e": ("console/e2e/*.e2e.test.mjs",),
 }
-LEFT_OUT = ("/.venv/", "/node_modules/")
 PYTEST_DECLARED = re.compile(
     r"@pytest\.mark\.proves\(([^)]*)\)(?:\s*@[\w.]+(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?)*\s*(?:async\s+)?def\s+(\w+)"
 )
@@ -246,17 +250,26 @@ def proof_name(card: str, n: str, suite: str, test: str) -> str:
     return f"proof:{card}:C{n}:{suite}:{test}"
 
 
-def junit_proofs(text: str, suite: str) -> tuple[dict[str, int], set[str]]:
-    """The proofs a JUnit file gives (1 each) and the names of the tests it ran. pytest: the `proves` properties of a case, the test being
-    `classname.name`; node: the criteria its title opens with, the test being the title."""
+def known_as(test: str, suite: str) -> set[tuple[str, str]]:
+    """What a declaration may call the JUnit test `test`, as (module, test): node, its title; pytest, its function (a parametrized case) and
+    the module before it, or before its class when it is a method, so that a namesake of another file is not taken for it."""
+    if suite != "pytest":
+        return {("", test)}
+    *before, function = test.split("[")[0].split(".")
+    return {(module, function) for module in before[-2:]}
+
+
+def junit_proofs(text: str, suite: str) -> tuple[dict[str, int], set[tuple[str, str]]]:
+    """The proofs a JUnit file gives (1 each) and the tests it ran, as they are `known_as`. pytest: the `proves` properties of a case, the
+    test being `classname.name`; node: the criteria its title opens with, the test being the title."""
     found: dict[str, int] = {}
-    ran: set[str] = set()
+    ran: set[tuple[str, str]] = set()
     for case in ET.fromstring(text).iter("testcase"):
         if case.find("skipped") is not None:
             continue
         name = case.get("name") or ""
         test = f"{case.get('classname')}.{name}" if suite == "pytest" else name
-        ran.add(test)
+        ran |= known_as(test, suite)
         declared = [p.get("value") or "" for p in case.iter("property") if p.get("name") == "proves"] if suite == "pytest" else [name]
         for value in declared:
             for card, n in re.findall(CRITERION, value if suite == "pytest" else opening(value)):
@@ -271,20 +284,12 @@ def declarations(text: str, suite: str) -> list[tuple[str, str, str]]:
     return [(c, n, t) for _, t in NODE_DECLARED.findall(text) for c, n in re.findall(CRITERION, opening(t))]
 
 
-def _ran(ran: str, test: str, path: Path, suite: str) -> bool:
-    """Whether the JUnit test `ran` is the declared `test` of the file `path`: node, the same title; pytest, the same function (a method of
-    a class, a parametrized case) under the module of that file, never a namesake of another."""
-    if suite != "pytest":
-        return ran == test
-    return re.search(rf"(?:^|\.){re.escape(path.stem)}\.(?:\w+\.)?{re.escape(test)}$", ran.split("[")[0]) is not None
-
-
 def proof_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] | None = None) -> dict[str, int]:
     """The proofs of each of `suites`: 1 for each test its JUnit file says ran, and 0 for each declaration of its sources that no test ran
     (in the fast track, the JUnit of a suite it does not run is not read). The test of a 0 is the file."""
     found: dict[str, int] = {}
     for suite in SOURCES:
-        ran: set[str] = set()
+        ran: set[tuple[str, str]] = set()
         if suite in (suites or tuple(JUNIT)):
             try:
                 proved, ran = junit_proofs((core / JUNIT[suite]).read_text(), suite)
@@ -293,12 +298,9 @@ def proof_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] 
                 say(f"report: proofs.{suite} not read: {e!r}")
         for glob in SOURCES[suite]:
             for path in sorted(core.glob(glob)):
-                rel = path.relative_to(core).as_posix()
-                if any(part in f"/{rel}" for part in LEFT_OUT):
-                    continue
                 for card, n, test in declarations(path.read_text(errors="replace"), suite):
-                    if not any(_ran(r, test, path, suite) for r in ran):
-                        found.setdefault(proof_name(card, n, suite, rel), 0)
+                    if (path.stem if suite == "pytest" else "", test) not in ran:
+                        found.setdefault(proof_name(card, n, suite, path.relative_to(core).as_posix()), 0)
     return found
 
 

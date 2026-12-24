@@ -134,25 +134,26 @@ def test_a_closed_pull_request_is_refused(world, tmp_path):
 @pytest.mark.proves("471:C6")
 def test_a_command_past_its_delay_is_ended_and_the_pull_request_read_again(world, tmp_path, monkeypatch):
     c, a = card_to_merge(world, tmp_path, "sleep 5")
-    monkeypatch.setattr(d, "MERGE_WITHIN", 0.5)
+    monkeypatch.setattr(d, "MERGE_WITHIN", 0.05)
     run = world.cards.merges.merge(c, a, DIRECTOR)
     assert (run.outcome, run.state) == ("timeout", "failed") and lines(world, c)[-1].data["outcome"] == "timeout"
 
 
-@pytest.mark.slow
 @pytest.mark.proves("471:C9")
-def test_while_it_runs_the_state_is_running_and_a_second_launch_is_refused(world, tmp_path):
-    c, a = card_to_merge(world, tmp_path, "sleep 1.5")
+def test_while_it_runs_the_state_is_running_and_a_second_launch_is_refused(world, tmp_path, monkeypatch):
+    c, a = card_to_merge(world, tmp_path, "until [ -e GO ]; do sleep 0.02; done")
+    monkeypatch.setattr(d, "MERGE_WITHIN", 5)  # a second one let through would wait for GO as well
     done = []
     t = threading.Thread(target=lambda: done.append(world.cards.merges.merge(c, a, DIRECTOR)))
     t.start()
     try:
         deadline = time.monotonic() + 5
         while len(lines(world, c)) < 1 and time.monotonic() < deadline:
-            time.sleep(0.05)
+            time.sleep(0.01)
         assert d.merge_state(world.cards._journals.of(d.owner(int(c))), a, instant(world.cards._clock()).timestamp()) == "running"
         assert refused_with(lambda: world.cards.merges.merge(c, a, DIRECTOR)) == ("REFUSED", "MERGING")
     finally:
+        (tmp_path / "benches" / "1" / "GO").touch()
         t.join()
     assert done and len(lines(world, c)) == 2
 

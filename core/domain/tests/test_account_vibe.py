@@ -215,7 +215,7 @@ def test_a_vibe_too_slow_is_not_found(world, tmp_path):
     world.vibe_dir.mkdir(parents=True)
     (world.vibe_dir / ".env").write_text(f"MISTRAL_API_KEY={KEY}\n")
     with pytest.raises(DomainError) as e:
-        Vibe(str(world.vibe_exe), world.vibe_dir, timeout=0.3).probe(tmp_path)
+        Vibe(str(world.vibe_exe), world.vibe_dir, timeout=0.05).probe(tmp_path)
     assert kind(e) == (Kind.NOT_FOUND, "VIBE")
 
 

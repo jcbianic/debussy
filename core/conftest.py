@@ -1,35 +1,41 @@
 import atexit
 import contextlib
 import dataclasses
+import functools
+import gc
 import itertools
 import json
 import os
-import re
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator
+import warnings
+from collections.abc import Callable, Container, Iterator
 from contextlib import AbstractContextManager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.util import source_hash
 from pathlib import Path
 from types import FrameType
 from typing import Any, cast
 
 import pytest
+from _pytest.assertion import rewrite
 
 from debussy import account, build, instance, runtime
 from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
-from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, confined, post_of
+from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, confined, grammar, post_of
 from debussy.build import Debussy, card_history, card_jobs, marking, named_stages, waking
 from debussy.card import Cards, NewCard
 from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
+from debussy.git import clone as git_clone
 from debussy.git import pulled as pulled_at
 from debussy.git import tree as git_tree
 from debussy.host import Host, Reading
@@ -54,6 +60,9 @@ from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
 from debussy.worksite import Worksites
 from debussy_gateway.lanes import in_lane
+
+# What stands at the exit goes with the process, as in `debussy` (`debussy_cli.app.main`): the interpreter would walk it once more first.
+atexit.register(gc.freeze)
 
 # The Director's password is hashed 32 times lighter in the tests (about 3 ms, not 100): a hash keeps its cost, which `opens` reads back.
 director.SCRYPT = (2**10, 8, 1)
@@ -85,6 +94,9 @@ for _tests in ("cli", "gateway", "tools"):
 pytest_plugins = ["cli_harness", "gateway_harness", "proves_plugin", "pytester"]
 
 
+WORDS = {f.stem for f in TEMPLATES.glob("*.toml")}
+
+
 class FixtureIds(Ids):
     """The registry of the suite's World. A fixture names its boards and agents by readable words (`ravel`, `lead`) that nothing emitted:
     the first time one is asked about, it is inscribed (`adopt`, ADR 0076) as the kind asked, as `define` does for a board. An id at the
@@ -98,21 +110,22 @@ class FixtureIds(Ids):
         self.lenient = True  # a test of the refusal or of the migration of words turns it off
 
     def known(self, id: str, kind: str) -> bool:
-        self._preadopt(id, kind)
-        return super().known(id, kind)
+        return super().known(id, kind) or self._inscribes(id, kind)
 
     def admits(self, id: str, kind: str) -> bool:
-        self._preadopt(id, kind)
-        return super().admits(id, kind)
+        return self.known(id, kind) or super().admits(id, kind)
 
-    def _preadopt(self, id: str, kind: str) -> None:
-        """The fixture's word inscribed as `kind` when it is one (see the class)."""
+    def _inscribes(self, id: str, kind: str) -> bool:
+        """Whether `id`, that the registry has not said of `kind`, is a fixture's word (see the class): inscribed now."""
         with self._lock:
-            if not self.lenient:
-                return
-            word = (TEMPLATES / f"{id}.toml").is_file() and not (self._agents is not None and (self._agents / f"{id}.toml").is_file())
-            if self._store.has(id) is None and not (is_issued(id) and any(c.isdigit() for c in id)) and not word:
-                self.adopt([id], kind)
+            if not self.lenient or (is_issued(id) and any(c.isdigit() for c in id)):
+                return False
+            if id in WORDS and not (self._agents is not None and (self._agents / f"{id}.toml").is_file()):
+                return False
+            if self._store.has(id) is not None:
+                return False
+            self.adopt([id], kind)
+            return True
 
 
 # The ledger's lock guards its connection (kernel/sqlite.py): production code reads or writes the ledger only with it held, and calls
@@ -166,7 +179,7 @@ def _where(frame: FrameType | None) -> str:
 def _fixture_adopts(frame: FrameType | None) -> bool:
     """Whether a transaction is `FixtureIds` inscribing a fixture's word: the suite's doing, which production's `Ids.known` never does."""
     while frame is not None:
-        if frame.f_code.co_qualname == "FixtureIds._preadopt":
+        if frame.f_code is FixtureIds._inscribes.__code__:
             return True
         frame = frame.f_back
     return False
@@ -281,16 +294,137 @@ def git(repo, *args) -> str:
     return done.stdout
 
 
+# The repositories the tests start from are the same in each: git makes one once a worker (some twenty processes, 25 ms of CPU, for a clone
+# and two commits), and every test, the first one too, is given its own, written from memory (half a millisecond). What is kept is bytes, which
+# no test can change, under all it depends on: who makes it, from what, and what git reads of the environment.
+Kept = tuple[tuple[str, int, tuple[bytes, ...]], ...]  # a folder's paths, each with its mode and its content
+_KEPT: dict[Any, Kept] = {}
+# Of a repository's folder, what need not be asked: its objects, which all the rest of it names (its refs, its index, its logs).
+_BUT_OBJECTS = {"objects"}
+
+
+def _held(folder: Path, named: Path, but: Container[str] = ()) -> Kept:
+    """What `folder` holds (nothing when it is none), less its entries `but`, each content cut wherever it names `named`: a clone names its
+    origin, a worktree its repository."""
+    found, left = [], [""] if folder.is_dir() else []
+    while left:
+        under = left.pop()
+        for e in os.scandir(f"{folder}/{under}"):
+            if under or e.name not in but:
+                path, mode, content = f"{under}{e.name}", e.stat(follow_symlinks=False).st_mode, b""
+                if stat.S_ISDIR(mode):
+                    left.append(f"{path}/")
+                else:
+                    content = os.fsencode(os.readlink(e.path)) if stat.S_ISLNK(mode) else Path(e.path).read_bytes()
+                found.append((path, mode, tuple(content.split(os.fsencode(named)))))
+    return tuple(sorted(found))
+
+
+def _written(kept: Kept, at: Path, named: Path) -> None:
+    """What was held, over what `at` has, `named` in place of the path it was cut at."""
+    at.mkdir(parents=True, exist_ok=True)
+    for path, mode, cut in kept:
+        to, content = f"{at}/{path}", os.fsencode(named).join(cut)
+        if stat.S_ISDIR(mode):
+            os.makedirs(to, exist_ok=True)
+            continue
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(to)
+        if stat.S_ISLNK(mode):
+            os.symlink(content, to)
+        else:
+            fd = os.open(to, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IMODE(mode))
+            os.write(fd, content)
+            os.close(fd)
+
+
+def _once(what: Any, make: Callable[[], Kept]) -> Kept:
+    """What `make` gives, asked once a worker for `what` and what git reads of the environment: which git, its configuration, a date."""
+    key = (what, *((k, v) for k, v in os.environ.items() if k == "PATH" or k.startswith("GIT_")))
+    if key not in _KEPT:
+        kept = make()
+        assert kept, f"nothing was made for {what[0].__name__}"  # a git some test patched says it is done and has written nothing
+        _KEPT[key] = kept
+    return _KEPT[key]
+
+
+def built(at: Path, build: Callable[..., object], *args: Any) -> Path:
+    """`at`, given what `build(folder, *args)`, a function of a module, makes in an empty folder: the repositories a test starts from."""
+
+    def make() -> Kept:
+        with tempfile.TemporaryDirectory() as folder:
+            build(here := Path(folder).resolve(), *args)
+            held = _held(here, here)
+        named = [path for path, _, cut in held if len(cut) > 1 and ".git/" not in f"{path}/"]
+        assert not named, f"`{build.__name__}` names its folder in {named}: committed, each test's would name the folder it was made in"
+        return held
+
+    kept = _once((build, args), make)
+    assert not any((at / path).exists() for path, _, _ in kept if "/" not in path), f"{at} has some of what `{build.__name__}` makes"
+    _written(kept, at, at)
+    return at
+
+
+def committed(root: Path, message: str = "all") -> str:
+    """All `root` holds committed, on its `main` (its repository begun when it has none); that commit."""
+    repository = root / ".git"
+
+    def make() -> Kept:
+        if not repository.is_dir():
+            git(root, "init", "-q", "-b", "main")
+        git(root, "add", "-A"), git(root, "commit", "-q", "-m", message)
+        return _held(repository, root)
+
+    files = _held(root, root, {".git"})
+    # git's objects hold a file whole: one that names its folder is another file in another folder
+    whose = root if any(len(cut) > 1 for *_, cut in files) else None
+    before = _held(repository, root, _BUT_OBJECTS)
+    after = _once((committed, message, before, files, whose), make)
+    _written(after, repository, root)
+    for path in {path for path, *_ in before} - {path for path, *_ in after}:  # what git took away: the head of a merge it ended
+        (repository / path).unlink(missing_ok=True)
+    return (repository / "refs" / "heads" / "main").read_text().strip()
+
+
+def _shallow(origin: Path, at: Path) -> None:
+    git_clone(f"file://{origin}", at)
+
+
+def _whole(origin: Path, at: Path) -> None:
+    git(origin, "clone", "-q", str(origin), str(at))
+
+
+def cloned(origin: Path, at: Path, clone: Callable[[Path, Path], None] = _shallow) -> None:
+    """`at` as `clone` makes it of the repository `origin`: a library's copy, as Debussy takes it, or `_whole`."""
+
+    def make() -> Kept:
+        clone(origin, at)
+        return _held(at, origin)
+
+    if at.is_dir() and any(at.iterdir()):
+        clone(origin, at)  # git refuses a folder in use, and says so: what is kept would be written over it
+    repository = origin / ".git" if (origin / ".git").is_dir() else origin
+    _written(_once((clone, _held(repository, origin, _BUT_OBJECTS)), make), at, origin)
+
+
+def landed(repo: Path, files: dict[str, str], message: str, branch: str = "main") -> None:
+    """A commit of `files` on the branch `branch` of `repo`, bare or on another branch: neither a clone nor a push."""
+    said = f"commit refs/heads/{branch}\ncommitter t <t@t> now\ndata {len(message.encode())}\n{message}\n"
+    said += f"from refs/heads/{branch}^0\n" if (repo / "refs" / "heads" / branch).exists() else ""
+    said += "".join(f"M 100644 inline {name}\ndata {len(text.encode())}\n{text}\n" for name, text in files.items())
+    run = ["git", "-C", str(repo), "fast-import", "--quiet", "--date-format=now"]
+    subprocess.run(run, input=said.encode(), check=True, capture_output=True)
+
+
 def seen_of(cards, card) -> int:
     """The last place of the card's journal, what a Director who has just read the card has seen (`Decide.seen`, ADR 0102)."""
     return int(cards.get(str(card)).seen)
 
 
-def card_branch(world, card):
-    """Gives card `card` a branch in its board's clone (the world's folder, a repository): `a.py` kept, `two` replaced by `deux` (line 2
-    of each side), and `b.py` added with `x` and `y`. Returns the repository."""
-    repo = world.folder.parent
+def _card_branch(repo, card):
     git(repo, "init", "-q", "-b", "main")
+    (repo / ".git" / "info").mkdir(exist_ok=True)
+    (repo / ".git" / "info" / "exclude").write_text("boards/\nruntime/\n")  # the world's, which are in the same folder
     (repo / "a.py").write_text("one\ntwo\nthree\n")
     git(repo, "add", "."), git(repo, "commit", "-qm", "base")
     git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -299,7 +433,12 @@ def card_branch(world, card):
     (repo / "a.py").write_text("one\ndeux\nthree\n")
     (repo / "b.py").write_text("x\ny\n")
     git(repo, "add", "-A"), git(repo, "commit", "-qm", "work")
-    return repo
+
+
+def card_branch(world, card):
+    """Gives card `card` a branch in its board's clone (the world's folder, a repository): `a.py` kept, `two` replaced by `deux` (line 2
+    of each side), and `b.py` added with `x` and `y`. Returns the repository."""
+    return built(world.folder.parent, _card_branch, str(card))
 
 
 def tree_of(root: Path) -> Tree:
@@ -334,6 +473,39 @@ def touching() -> Iterator[list[str]]:
         yield TOUCHED[-1]
     finally:
         TOUCHED.pop()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_collection() -> Iterator[None]:
+    """The tests collected are half a million objects that live as long as the process: the collector, which would walk them again and again
+    while they are made, then at each of its full rounds, is off until they stand and never sees them after."""
+    gc.freeze()
+    gc.disable()
+    collected = yield
+    gc.collect()  # what pytest let go: 200 000 objects more
+    gc.freeze()
+    gc.enable()
+    return collected
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Pytest rewrites the asserts of each test module once and keeps the result in `__pycache__`: 16 s of CPU for the suite's 460 on a
+    fresh checkout (the CI, a new worktree), which each worker spent at the same moment as the others, on the same modules. Each rewrites
+    its share first, then collects them all, the others' share by then written."""
+    config = session.config
+    worker, state = getattr(config, "workerinput", None), config.stash.get(rewrite.assertstate_key, None)
+    if worker is None or state is None or sys.dont_write_bytecode:
+        return
+    asked = [Path(arg.split("::")[0]) for arg in config.args]
+    modules = {file.resolve() for at in asked for file in (at.rglob("test_*.py") if at.is_dir() else [at]) if file.is_file()}
+    for file in sorted(modules, key=lambda f: (f.stat().st_size, f))[int(worker["workerid"][2:]) :: worker["workercount"]]:
+        kept = rewrite.get_cache_dir(file) / f"{file.stem}{rewrite.PYC_TAIL}"
+        if not kept.exists() or kept.read_bytes()[8:16] != source_hash(file.read_bytes()):  # the hash of the source it was made from
+            rewrite.try_makedirs(kept.parent)
+            # One that does not compile, or warns, is left to its collection: it says so there, of that module, and the others' tests run.
+            with contextlib.suppress(SyntaxError, Warning), warnings.catch_warnings(action="error"):
+                made_from, code = rewrite._rewrite_test(file, config)
+                rewrite._write_pyc(state, code, made_from, kept)
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -524,8 +696,14 @@ def _mistral_is_played():
 
 
 UPSTREAM = "https://example.org/debussy.git"
+# The first line of a stand-in written in Python for a CLI: `-IS`, no `site` nor its paths, half the CPU of a bare start; it has the
+# standard library, which is all it needs.
+SHEBANG = f"#!{sys.executable} -IS\n"
 FAKE_VIBE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-vibe-account.py"
 FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"
+# What `python3 -ISc` is given to be a server that lets in whoever connects, all that a card's server is asked by the tests: no file, whose path
+# could pass the 120 characters of a board's command, and the C module, for `socket` imports enum and selectors.
+ANSWERS = "import _socket, signal; s = _socket.socket(); s.bind(('127.0.0.1', {port})); s.listen(); signal.pause()"
 LOGGED_IN = {
     "loggedIn": True,
     "authMethod": "claude.ai",
@@ -640,6 +818,20 @@ from = ["todo"]
 }
 
 
+@functools.cache
+def agents_named(text: str) -> tuple[str, ...]:
+    """The agents a board's text names, in its order, read once for the tests that define the same board; none when it does not read (its
+    adoption says so)."""
+    try:
+        return tuple(dict.fromkeys(id for _, id in grammar.named(grammar.parse(text))))
+    except DomainError:
+        return ()
+
+
+def _one_commit(at: Path) -> None:
+    git(at, "init", "-q"), git(at, "commit", "-q", "--allow-empty", "-m", "un")
+
+
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.assignments`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
@@ -674,8 +866,9 @@ class World:
         if folder is None:
             atexit.register(shutil.rmtree, made := tempfile.mkdtemp(prefix="debussy-world-"), True)
             folder = Path(made) / "boards"
-        self.folder = folder
-        self.runners = Runners(ledger, self.folder.parent / "runtime" / "runners", clock=clock)
+        self.folder, home = folder, folder.parent
+        state = home / "runtime"
+        self.runners = Runners(ledger, state / "runners", clock=clock)
         self.sessions = Sessions(
             ledger,
             Harnesses([self.agent], remote=Remote(self.runners, {"claude": READER}))
@@ -685,8 +878,8 @@ class World:
             terms=lambda owner, role: self.terms_of(owner, role),
             labels=lambda owners: self.assignments.labels(owners),
             directors=lambda: {f"director:{x.login}": x.name for x in self.logins},
-            media=self.folder.parent / "runtime" / "media" / "sessions",
-            roots={"runtime": self.folder.parent / "runtime"},
+            media=state / "media" / "sessions",
+            roots={"runtime": state},
             cap=cap,
             paused=lambda: self.paused,
             pace=lambda runner: self._made[-1].holds() if self._made and runner == "" else "",
@@ -695,11 +888,11 @@ class World:
         )
         labels = {**FUNCTIONS, **instance.FUNCTIONS}
         self.registry = FixtureIds(
-            ledger, self.folder.parent / "agents"
+            ledger, home / "agents"
         )  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
         self.library = Upstream(
-            self.folder.parent / FILE,
-            self.folder.parent / "runtime" / "skills",
+            home / FILE,
+            state / "skills",
             draft=self.draft,
             names=lambda ids: self.assignments.agent_names(ids),
             files=lambda: self.assignments.installs(),
@@ -709,7 +902,7 @@ class World:
         self.assignments = Assignments(
             ledger,
             self.sessions,
-            agents=self.folder.parent / "agents",
+            agents=home / "agents",
             upstream=self.library,
             ids=self.registry,
             labels=labels,
@@ -732,8 +925,8 @@ class World:
             draft=self.draft,
         )
         self.documents = Documents(
-            self.folder.parent,
-            self.folder.parent / "runtime",
+            home,
+            state,
             lambda id: self.assignments.kept(id),
             clock=clock,
             draft=self.draft,
@@ -743,7 +936,7 @@ class World:
         self.team: Callable[[str], Any] = lambda owner: None
         self.members: Callable[[str], Any] = lambda owner: None
         self.instance_subjects: list[str] = []
-        self.remotes = self.folder.parent / "remotes"
+        self.remotes = home / "remotes"
         self.logins: list[director.Login] = []
         self.on_github: dict[str, list[Issue]] = {}
         self.github_asked: list[tuple[str, str, str, str]] = []
@@ -767,24 +960,24 @@ class World:
             ledger,
             self.assignments,
             files,
-            cwd=str(self.folder.parent),
+            cwd=str(home),
             instance="Test",
             product=product,
             archive=lambda: self.archive,
-            clones_at=self.folder.parent / "runtime" / "clones",
-            folders_at=self.folder.parent / "runtime" / "boards",
+            clones_at=state / "clones",
+            folders_at=state / "boards",
             groups=lambda: self.groups,
             first=outside(ledger, "the instance's artifacts list", lambda: self.first),
             cards=lambda: self.cards,
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
             clock=clock,
-            stamp=outside(ledger, "the instance's files (stamp)", lambda: stat_stamp(folders=[self.folder, self.folder.parent / "agents"])),
+            stamp=outside(ledger, "the instance's files (stamp)", lambda: stat_stamp(folders=[self.folder, home / "agents"])),
             ids=self.registry,
             draft=self.draft,
         )
         self.confining = confined  # the rule Card is handed for the threads that write on a card's lot and message alone
-        self.media = self.folder.parent / "runtime" / "media" / "cards"
+        self.media = state / "media" / "cards"
         self.cards = Cards(
             ledger,
             self.sessions,
@@ -799,10 +992,10 @@ class World:
             jobs=outside(ledger, "the queue's jobs", lambda: card_jobs(self.queue)(), noted=False),
             history=outside(ledger, "the queue's history", lambda owners: card_history(self.queue)(owners), noted=False),
             gh=Played(ledger, self),
-            copies=self.folder.parent / "runtime" / "copies",
+            copies=state / "copies",
             where=lambda key: self.atelier.get(key, ""),
             runners=self.runners,
-            copy_url=lambda name: f"file://{self.copy_of.get(name, self.folder.parent / 'absent')}",
+            copy_url=lambda name: f"file://{self.copy_of.get(name, home / 'absent')}",
         )
         self.journal = Journal(ledger, readers=(self.cards.reader(), self.boards.reader()), clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)
@@ -810,7 +1003,7 @@ class World:
         self.plans = Plan(
             ledger,
             clock=clock,
-            file=self.folder.parent / "plans" / "plan.toml",
+            file=home / "plans" / "plan.toml",
             boards=self.boards,
             cards=self.cards,
             agents=self.assignments,
@@ -841,7 +1034,7 @@ class World:
         self.start_alive = True
         self.running = "0.0.0"
         self.clock = clock
-        bare = Settings(home=None, runtime=self.folder.parent / "runtime")
+        bare = Settings(home=None, runtime=state)
         self.instance = self.keeper(bare)
         self.ledger = ledger
         self._made: list[account.Accounts] = []
@@ -860,7 +1053,7 @@ class World:
             queue=self.queue,
             instance=self.instance,
             runtime=self.runtime_for(bare),
-            runners=Runners(ledger, self.folder.parent / "runtime" / "runners"),
+            runners=Runners(ledger, state / "runners"),
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
             mark=marking(ledger.mark, self.instance.stamp),  # as `build.py` hands it: the instance's files with the ledger
@@ -886,13 +1079,13 @@ class World:
         if not self._claude_state.exists():
             self._claude_state.write_text(json.dumps({"account": LOGGED_IN, "next": LOGGED_IN}))
         claude = at / "claude"
-        claude.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_CLAUDE}" "{self._claude_state}" "$@"\n')
+        claude.write_text(f'#!/bin/sh\nexec "{sys.executable}" -IS "{FAKE_CLAUDE}" "{self._claude_state}" "$@"\n')
         claude.chmod(0o755)
         self._vibe_state = at / "vibe-state.json"
         if not self._vibe_state.exists():
             self._vibe_state.write_text(json.dumps({"good": ["sk-good-1234abcd"]}))
         vibe = at / "vibe"
-        vibe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_VIBE}" "{self._vibe_state}" "$@"\n')
+        vibe.write_text(f'#!/bin/sh\nexec "{sys.executable}" -IS "{FAKE_VIBE}" "{self._vibe_state}" "$@"\n')
         vibe.chmod(0o755)
         self.vibe_exe = vibe
         self.machine_home = at / "machine-home"  # this machine's HOME, where `found` looks for a Vibe key (`.vibe/.env`)
@@ -1095,52 +1288,29 @@ class World:
 
     def remote(self, repo):
         """A repository `repo` (owner/name) the boards' clones are made from: a git repository with one commit, in `world.remotes`."""
-        path = self.remotes / repo
-        path.mkdir(parents=True)
-        git = ["git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=t@example.org"]
-        subprocess.run([*git, "init", "-q"], check=True)
-        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "un"], check=True)
-        return path
+        return built(self.remotes / repo, _one_commit)
 
     def clone(self, board, repository=""):
         """What the agent that works on a board's cards does, Debussy no longer: `git clone` of one of its repositories (its id; "": the
         default one) from `world.remotes` into the folder the board says its clone is in; the clone as the board then shows it."""
         r = next(x for x in self.boards.repositories(board) if (x.id == repository if repository else x.default))
         if not Path(r.path).is_dir():
-            subprocess.run(["git", "clone", "-q", str(self.remotes / r.repository), r.path], check=True)
+            cloned(self.remotes / r.repository, Path(r.path), _whole)
         return next(c for c in self.boards.get(board).clones if c.repository == r.id)
-
-    def commit(self, message="work", card=1):
-        """A commit on the branch of card `card` (`card-<n>-work`) in the instance's repository, which it makes (with a `main` and its
-        branch) at the first call; the commit's hash."""
-        repo = self.folder.parent
-        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org"]
-        if not (repo / ".git").exists():
-            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
-            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
-            subprocess.run([*git, "checkout", "-q", "-b", f"card-{card}-work"], check=True)
-        (repo / "work.txt").write_text(message)
-        subprocess.run([*git, "add", "-A"], check=True)
-        subprocess.run([*git, "commit", "-qm", message], check=True)
-        return subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     def define(self, id, text):
         """The board `id` defined by `text`, as its Board Steward would: its file written in the instance's folder, then the pass."""
-        self.folder.mkdir(parents=True, exist_ok=True)
-        (self.folder / f"{id}.toml").write_text(text)
         self.registry.adopt([id], "board")  # a fixture's id is readable (`ravel`), so the registry adopts it: nothing emitted it
-        self.declare_agents(text)
-        self.boards.sync()
-        return self.boards.get(id).board
+        self.written(id, text)
 
     def written(self, id, text):
         """The file of a board whose id was emitted (`boards.create`), as its Board Steward writes it: at that id, then the pass. Its id is the
-        registry's already, so it is not adopted."""
+        registry's already, so it is not adopted. The board is there, or it fails here; a test that reads it asks `boards.get`, few do."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
         self.declare_agents(text)
         self.boards.sync()
-        return self.boards.get(id).board
+        self.boards.cycles(id)
 
     def post_of(self, board=None):
         """The id of the board of post that holds the requests of `board`'s Board Steward (None: the Instance Steward's): emitted, so found by its `for`."""
@@ -1150,20 +1320,12 @@ class World:
 
     def declare_agents(self, text):
         """An empty file for each agent the posts of `text` name that the instance does not declare yet (a post takes declared agents)."""
-        agents = self.folder.parent / "agents"
-        for _ in range(20):
-            try:
-                self.boards.check(text)
-                return
-            except DomainError as e:
-                named = re.search(r"l'agent '([\w-]+)' n'est déclaré", e.why)
-                if named is None:
-                    return
-                agents.mkdir(parents=True, exist_ok=True)
-                (agents / f"{named[1]}.toml").write_text("")
-                self.registry.adopt(
-                    [named[1]], "agent"
-                )  # a fixture's agent is readable (`lead`): the registry adopts it, nothing emitted it
+        declared, agents = set(self.assignments.declared()), self.folder.parent / "agents"
+        if missing := [id for id in agents_named(text) if id not in declared]:
+            agents.mkdir(parents=True, exist_ok=True)
+            for id in missing:
+                (agents / f"{id}.toml").write_text("")
+            self.registry.adopt(missing, "agent")  # a fixture's agent is readable (`lead`): the registry adopts it, nothing emitted it
 
     def outdate(self, id, text):
         """The board `id` left on `text`, its file and its active definition, as one adopted under a grammar Debussy no longer reads
@@ -1175,7 +1337,7 @@ class World:
         """A board whose states are `states`, in order, free to enter from anywhere, and one card type (`card`) through them all: the
         first is where its cards are born."""
         text = f'[board]\nname = "{name or id}"\n' + "".join(f'[[states]]\nid = "{s}"\n' for s in states)
-        return self.define(id, text + '[[types]]\nid = "card"\nlabel = "Carte"\n')
+        self.define(id, text + '[[types]]\nid = "card"\nlabel = "Carte"\n')
 
     def board(self, kind, id=None, *, keys="", extra=""):
         """The catalogue's board `kind` (`BOARDS`), defined as `id` (`kind` by default). `keys` are lines added to its `[board]` table and `extra`
@@ -1183,7 +1345,7 @@ class World:
         text = BOARDS[kind]
         cut = text.index("[[")
         keys = keys + "\n" if keys and not keys.endswith("\n") else keys
-        return self.define(id or kind, text[:cut] + keys + text[cut:] + extra)
+        self.define(id or kind, text[:cut] + keys + text[cut:] + extra)
 
     @property
     def store(self):
@@ -1217,12 +1379,16 @@ def ask():
     return build
 
 
+def world_in(home: Path) -> World:
+    """A World in the folder `home`, on `:memory:`; on a ledger in a file when `DEBUSSY_TEST_LEDGER=file`, where a GET reads apart (the
+    suite runs both ways, ADR 0095). `DEBUSSY_TEST_CENSUS=<file>` also lists there what a read apart did that a read does not (`CENSUS`)."""
+    at = home / "runtime" / "debussy.sqlite" if os.environ.get("DEBUSSY_TEST_LEDGER") == "file" else None
+    return World(folder=home / "boards", ledger_at=at)
+
+
 @pytest.fixture
 def world(tmp_path):
-    """The World on `:memory:`; on a ledger in a file when `DEBUSSY_TEST_LEDGER=file`, where a GET reads apart (the suite runs both ways,
-    ADR 0095). `DEBUSSY_TEST_CENSUS=<file>` also lists there what a read apart did that a read does not (`CENSUS`)."""
-    at = tmp_path / "runtime" / "debussy.sqlite" if os.environ.get("DEBUSSY_TEST_LEDGER") == "file" else None
-    w = World(folder=tmp_path / "boards", ledger_at=at)
+    w = world_in(tmp_path)
     yield w
     w.close()
 
@@ -1240,7 +1406,7 @@ class LocalLibrary:
 
     def __init__(self, root: Path):
         self.root = root
-        subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+        root.mkdir(parents=True)
 
     def skill(self, name: str, description: str = "", folder: str | None = None, body: str = "") -> None:
         where = self.root / (folder or name)
@@ -1250,10 +1416,30 @@ class LocalLibrary:
         )
 
     def commit(self, message: str = "skills") -> str:
-        ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
-        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
-        subprocess.run(["git", "-C", str(self.root), *ident, "commit", "-q", "-m", message], check=True)
-        return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+        return committed(self.root, message)
+
+    def fetch(self, url: str, here: Path) -> None:
+        """Whatever the address says, a copy of this library: what a test gives in place of the network."""
+        cloned(self.root, here)
+
+
+_TIMES = itertools.count(1)
+
+
+def stamped(path: Path) -> None:
+    """Gives `path`, a file or a folder just written, a time of its own: two writes in one tick of the file system have the same."""
+    os.utime(path, (0, next(_TIMES)))
+
+
+def write_persona(root: Path, word: str, text: str) -> None:
+    """The persona's file `personas/<word>.toml` of the instance at `root`."""
+    (root / "personas").mkdir(exist_ok=True)
+    file = root / "personas" / f"{word}.toml"
+    born = not file.exists()
+    file.write_text(text)
+    stamped(file)
+    if born:  # a file written again leaves its folder as it was
+        stamped(root / "personas")
 
 
 def write_agent(folder: Path, id: str, text: str = "", persona: str | None = None) -> None:
@@ -1264,8 +1450,7 @@ def write_agent(folder: Path, id: str, text: str = "", persona: str | None = Non
     if persona is None:
         return
     root = folder.parent
-    (root / "personas").mkdir(exist_ok=True)
-    (root / "personas" / f"{id}.toml").write_text(persona)
+    write_persona(root, id, persona)
     cast = root / "cast.toml"
     lines = [x for x in (cast.read_text().splitlines(True) if cast.exists() else []) if not x.startswith(f'{id} = "')]
     cast.write_text("".join(lines) + f'{id} = "{id}"\n')
@@ -1276,30 +1461,39 @@ BOARD = '[board]\nname = "{name}"\n[[states]]\nid = "todo"\n[[types]]\nid = "car
 PYPROJECT = 'debussy-cli = {{ git = "https://x/d.git", tag = "v{pin}" }}\n'
 
 
+def _world_of(root: Path, draft: Any = None) -> World:
+    """The world of the instance at `root`, its board `x` adopted and its first pass made."""
+    world = World(folder=root / "boards", draft=draft)
+    world.registry.adopt(["x"], "board")
+    world.boards.sync()
+    return world
+
+
+def _an_instance(at: Path, pin: str) -> None:
+    """The remote and the root of an `InstanceRepo`, once the instance's first pass has written the boards of its posts."""
+    remote, root = at / "remote.git", at / "root"
+    git(at, "init", "-q", "--bare", "-b", "main", str(remote))
+    landed(remote, {"debussy.toml": TOML, "pyproject.toml": PYPROJECT.format(pin=pin), "boards/x.toml": BOARD.format(name="Un")}, "one")
+    git(at, "clone", "-q", str(remote), str(root))
+    (root / ".git" / "info").mkdir(exist_ok=True)
+    # The world's bricks keep their locks there; a real instance has its runtime elsewhere.
+    (root / ".git" / "info" / "exclude").write_text("runtime/\n")
+    _world_of(root).close()
+    git(root, "add", "--all", "boards")
+    git(root, "commit", "-qm", "posts", "--allow-empty")
+    git(root, "push", "-q", "origin", "HEAD:main")
+
+
 class InstanceRepo:
     """An instance that is a repository of its own (card 331): `remote` a bare repository with `main`, `root` a clone of it (the instance's
-    folder: `debussy.toml`, `pyproject.toml`, `boards/x.toml`), `seed` another clone that plays what lands on the remote (`land`). `world` runs
-    on the root's `boards/`, and its board `x` is adopted."""
+    folder: `debussy.toml`, `pyproject.toml`, `boards/x.toml`, the boards of its posts), and `land`, what lands on the remote from elsewhere.
+    `world` runs on the root's `boards/`, and its board `x` is adopted."""
 
     def __init__(self, tmp_path: Path, pin: str = "0.0.1", drafted: bool = False):
-        self.remote, self.root, self.seed, self.state = tmp_path / "remote.git", tmp_path / "root", tmp_path / "seed", tmp_path / "state"
-        self.draft = self.state / "draft"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)
-        subprocess.run(["git", "clone", "-q", str(self.remote), str(self.seed)], check=True, capture_output=True)
-        self.land({"debussy.toml": TOML, "pyproject.toml": PYPROJECT.format(pin=pin), "boards/x.toml": BOARD.format(name="Un")}, "one")
-        subprocess.run(["git", "clone", "-q", str(self.remote), str(self.root)], check=True, capture_output=True)
-        (self.root / ".git" / "info").mkdir(exist_ok=True)
-        (self.root / ".git" / "info" / "exclude").write_text(
-            "runtime/\n"
-        )  # the world's bricks keep their locks there; a real instance has its runtime elsewhere
-        self.world = World(folder=self.root / "boards", ledger_at=None)
-        self.world.registry.adopt(["x"], "board")
-        self.world.boards.sync()
-        git(self.root, "add", "--all", "boards")
-        git(self.root, "commit", "-qm", "posts", "--allow-empty")
-        git(self.root, "push", "-q", "origin", "HEAD:main")
+        self.remote, self.root, self.state = tmp_path / "remote.git", tmp_path / "root", tmp_path / "state"
+        self.draft, self.drafting = self.state / "draft", None
+        built(tmp_path, _an_instance, pin)
         if drafted:  # the remote refuses a direct push to `main` (a ruleset); the draft is armed on the root
-            self.world.close()
             hook = self.remote / "hooks" / "pre-receive"
             hook.parent.mkdir(exist_ok=True)
             hook.write_text(
@@ -1309,12 +1503,10 @@ class InstanceRepo:
             hook.chmod(0o755)
             self.gh = tmp_path / "gh"
             fake = Path(__file__).parent / "domain" / "tests" / "fixtures" / "fake-gh.py"
-            self.gh.write_text(f'#!/bin/sh\nexec {sys.executable} {fake} {tmp_path / "gh-state"} {self.remote} "$@"\n')
+            self.gh.write_text(f'#!/bin/sh\nexec {sys.executable} -IS {fake} {tmp_path / "gh-state"} {self.remote} "$@"\n')
             self.gh.chmod(0o755)
             self.drafting = instance.drafting(self.settings)
-            self.world = World(folder=self.root / "boards", ledger_at=None, draft=self.drafting)
-            self.world.registry.adopt(["x"], "board")
-            self.world.boards.sync()
+        self.world = _world_of(self.root, self.drafting)
 
     def drafted(self) -> list[str]:
         """The subjects of the commits the draft holds beyond `origin/main`, oldest first."""
@@ -1324,18 +1516,7 @@ class InstanceRepo:
 
     def land(self, files: dict[str, str], message: str) -> None:
         """A commit of `files` on the remote's `main`, from somewhere else."""
-        if (self.seed / ".git" / "refs" / "heads" / "main").exists():
-            git(self.seed, "pull", "-q", "--ff-only", "origin", "main")
-        for name, text in files.items():
-            (self.seed / name).parent.mkdir(parents=True, exist_ok=True)
-            (self.seed / name).write_text(text)
-        git(self.seed, "add", "-A")
-        git(self.seed, "commit", "-qm", message)
-        os.environ["FAKE_GH_MERGE"] = "1"  # what lands on the remote lands as a merged pull request does: the hook lets it through
-        try:
-            git(self.seed, "push", "-q", "origin", "HEAD:main")
-        finally:
-            del os.environ["FAKE_GH_MERGE"]
+        landed(self.remote, files, message)
 
     @property
     def settings(self) -> Settings:

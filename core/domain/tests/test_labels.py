@@ -1,6 +1,7 @@
 """How a person reads a session (card 87, 87b-1): `<agent> · <what it holds> · <where>`, worked out by Agent from what its assignment
 kept (its agent, its thread, its owner), served by Session in `names` and `SessionView.label`. The name stays the address."""
 
+from conftest import stamped
 from debussy.agent import AgentEdit, AssignmentTell, Birth, NewAgent
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Called
@@ -25,7 +26,8 @@ def said(world, owners):
 
 
 def test_a_stage_steward_reads_its_agent_what_it_holds_and_its_board(world):
-    board = world.add_board("landing-board", "landing", "done", name="Debussy")
+    world.add_board("landing-board", "landing", "done", name="Debussy")
+    board = world.boards.get("landing-board").board
     verdi = agent(world, "Verdi")
     s = born(world, verdi, f"board:{board.id}", "stage:landing", "stage-x-landing")
     expected = "Verdi · steward d'étape landing · Debussy"
@@ -35,10 +37,12 @@ def test_a_stage_steward_reads_its_agent_what_it_holds_and_its_board(world):
 
 
 def test_the_label_follows_a_rename_of_the_board_or_the_persona_and_the_name_does_not_move(world):
-    board = world.add_board("lb", "landing", "done", name="Debussy")
+    world.add_board("lb", "landing", "done", name="Debussy")
+    board = world.boards.get("lb").board
     verdi = agent(world, "Verdi")
     s = born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lb-landing")
     world.library.personas.write("verdi", "Satie", "", "", DIRECTOR)
+    stamped(world.folder.parent / "personas")
     world.define(
         "lb",
         '[board]\nname = "Atelier"\n' + '[[states]]\nid = "landing"\n[[states]]\nid = "done"\n[[types]]\nid = "card"\nlabel = "Carte"\n',
@@ -71,7 +75,8 @@ def test_a_session_of_the_director_keeps_its_name(world):
 
 def test_an_assignment_is_shown_by_its_label_and_keeps_its_key(world):
     """Agent: `AssignmentView.label` is its sessions' label; key and name stay the address (87b-2)."""
-    board = world.add_board("lc", "landing", "done", name="Debussy")
+    world.add_board("lc", "landing", "done", name="Debussy")
+    board = world.boards.get("lc").board
     verdi = agent(world, "Verdi")
     born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lc-landing")
     a = world.assignments.get("stage-lc-landing").assignment
@@ -80,7 +85,8 @@ def test_an_assignment_is_shown_by_its_label_and_keeps_its_key(world):
 
 def test_a_node_of_a_tree_carries_its_label_and_keeps_its_name(world):
     """Session: `TreeNode.label` is what a person reads, `name` the address (87b-3)."""
-    board = world.add_board("lt", "landing", "done", name="Debussy")
+    world.add_board("lt", "landing", "done", name="Debussy")
+    board = world.boards.get("lt").board
     verdi = agent(world, "Verdi")
     s = born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lt-landing")
     node = world.sessions.tree(s.id).sessions[0]
@@ -141,7 +147,8 @@ def test_labels_leaves_out_what_is_not_a_known_mission(world):
 
 
 def test_labels_gives_one_entry_for_a_repeated_owner_and_says_where_a_mission_sits_asking_places_once(world, monkeypatch):
-    board = world.add_board("lp", "landing", "done", name="Debussy")
+    world.add_board("lp", "landing", "done", name="Debussy")
+    board = world.boards.get("lp").board
     verdi = agent(world, "Verdi")
     born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lp-landing")
     born(world, verdi, f"board:{board.id}", "steward", "steward-lp")
@@ -190,7 +197,8 @@ def test_labels_names_the_agent_a_talk_is_about(world):
 
 
 def test_labels_asked_from_within_its_own_calculation_answers_nothing(world, monkeypatch):
-    board = world.add_board("lr", "landing", "done", name="Debussy")
+    world.add_board("lr", "landing", "done", name="Debussy")
+    board = world.boards.get("lr").board
     verdi = agent(world, "Verdi")
     born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lr-landing")
     key = world.assignments.get("stage-lr-landing").assignment.key

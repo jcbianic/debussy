@@ -10,7 +10,6 @@ import pytest
 
 from conftest import LocalLibrary as Remote
 from conftest import write_agent
-from debussy import git
 from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, parse_agent
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -42,7 +41,7 @@ def library(world, tmp_path, remote):
 
     def fetch(url, here):  # every library is the local one: what an address says, a test does not reach
         world.fetched.append(url)
-        git.clone(f"file://{remote.root}", here)
+        remote.fetch(url, here)
 
     return world.fonds(tmp_path / "rt", fetch)
 
