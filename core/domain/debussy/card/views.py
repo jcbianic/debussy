@@ -139,6 +139,7 @@ class Arm(BaseModel, Born["CardView"]):
     type: str = ""
     director: str = ""
     brief: str = ""  # written after the issue's text: what the one who arms adds (the handoffs it receives)
+    why: str = ""  # why this issue, one line: asked of a routine's card, which arms one (card 670); not read of anyone else
 
 
 class Pulled(BaseModel, Born["CardView"]):
@@ -190,6 +191,7 @@ class CardHead(View):
     pull: str = ""
     pull_url: str = ""
     routine: str = ""
+    picked_by: int = 0  # the routine's card that armed it (card 670); 0: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
     learns: str = ""
     learns_name: str = ""
@@ -232,6 +234,7 @@ class CardHead(View):
             pull=c.pull,
             pull_url=pull_url(c.pull),
             routine=c.routine,
+            picked_by=c.picked_by,
             parent=c.parent,
             learns=c.learns,
             learns_name=(agents or {}).get(c.learns) or c.learns,
@@ -430,10 +433,12 @@ class IssueView(View):
 
 
 class ArmableIssue(View):
-    """An issue of a board's group, and the card not archived armed from it (None: none yet, it may be armed)."""
+    """An issue of a board's group, and the card not archived armed from it (None: none, it may be armed by hand); `past`, when
+    there is none, the archived card armed from it: a routine takes it no more (card 670)."""
 
     issue: IssueView
     card: int | None = None
+    past: int | None = None
 
 
 class ArmablePull(View):
@@ -478,6 +483,7 @@ class ArmableIssues(View):
     repository: str
     statuses: list[str]
     issues: list[ArmableIssue]
+    left: int = 0  # the issues that never had a card: those a routine may still take
 
 
 class JournalLine(View):
@@ -1336,6 +1342,16 @@ class LinkedCard(View):
     by_director: bool
 
 
+class Picked(View):
+    """How a card a routine's card armed was chosen (card 670): that card, its routine and the routine's label (its id when the board
+    declares it no more), and the reason it gave."""
+
+    card: int
+    routine: str
+    routine_label: str
+    why: str = ""
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     handler's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -1346,6 +1362,7 @@ class CardDetail(View):
 
     card: CardView
     for_reader: bool = True  # as `PlacedCard.for_reader`
+    picked: Picked | None = None  # set: a routine's card armed it
     lot: CardLot | None = None
     lots: list[str] = []
     title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
@@ -2111,7 +2128,7 @@ class OpenedCard(View):
 class RoutineCards(View):
     """What a board's routines read of its cards (`Cards.routined`): the places its cards hold or wait for, how many cards live on it
     (`live`: neither at an end state nor archived, those at rest or set aside and sub-cards included), how many of those each routine
-    opened (`opened`), and each routine's newest card."""
+    opened itself (`opened`, the cards its cards armed apart), and the newest card each routine opened."""
 
     board: str
     taken: int = 0

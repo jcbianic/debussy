@@ -1077,12 +1077,15 @@ class Boards:
     def switch_routine(self, key: str, id: str, on: bool, caller: Caller = DIRECTOR, why: str = "") -> RoutineState:
         """The routine switched on or off on this machine: off, the pass opens none of its cards (the Director may still run it). The
         board's file is not touched: a change of interval is a decision of design, this is for stopping one for a while. A switch off
-        keeps who and `why` (one line, `LINE_MAX` at most); one already off keeps the first unless a reason is given."""
+        keeps who and `why` (one line, `LINE_MAX` at most); one already off keeps the first unless a reason is given. A routine that
+        arms is switched on by the Director alone (card 670): the card that chooses would pass its bound by starting itself again."""
         why = "" if on else why.strip()
         if len(why.splitlines()) > 1 or len(why) > LINE_MAX:
             raise invalid("WHY", f"une raison de coupure : une ligne, {LINE_MAX} caractères au plus")
         b = self._need_read(key)
         r = self._declared_routine(b.id, id)
+        if on and r.arms and caller.kind == "session":
+            raise refused("DIRECTOR", f"la routine {r.id} arme des issues : seul le Directeur l'allume")
         with self._lock, self._store.transaction():
             found = self._store.routine_switches(b.id).get(r.id)
             if on or why or found is None or found.on:

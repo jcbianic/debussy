@@ -5,9 +5,10 @@ the interface, on an in-memory ledger and a clock a test sets (`world.at`)."""
 import pytest
 
 from debussy.board import GroupIssues, SetCapacity, SetPause
-from debussy.card import Change, NewCard, RoutineRun
+from debussy.card import Arm, Change, NewCard, RoutineRun
 from debussy.card.store import CardStore
-from debussy.kernel.caller import director
+from debussy.git import Issue
+from debussy.kernel.caller import Caller, director
 from debussy.kernel.errors import DomainError, Kind, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
@@ -554,3 +555,37 @@ def test_the_pass_does_not_ask_the_quota_of_a_routine_the_bound_holds(relance, m
     monkeypatch.setattr(relance.boards, "_quota", asked.append)
     fill(relance, 20)
     assert opened(relance) == [] and asked == []
+
+
+PICKING = HYGIENE.replace('brief = "Cherche la dette."', 'brief = "Cherche la dette."\narms = { group = "framed", type = "work" }')
+
+
+def test_the_card_a_routine_armed_is_not_the_routine_s_last_card_and_counts_among_the_live_ones(hyg):
+    hyg.define("hyg", PICKING)
+    hyg.boards.group("hyg", GroupIssues(id="framed", assignee=""))
+    hyg.on_github["acme/produit"] = [Issue(12, "Marquée")]
+    bound(hyg, "[routines]\nlive = 1\n")
+    (chooser,) = opened(hyg)
+    session = Caller("session", hyg.cards.get(str(chooser)).handler.id)
+    hyg.cards.create(Arm(board="hyg", issue=12, why="La seule."), session)
+    finish(hyg, chooser)
+    hyg.at = at(31)
+    s = state(hyg)
+    assert (s.card, s.held, s.why) == (chooser, "live", "1 / 1 cartes vivantes")
+    bound(hyg, "[routines]\nlive = 2\n")
+    (second,) = opened(hyg)  # the card it armed still works, and the routine opens again
+    assert state(hyg).card == second
+
+
+def test_a_session_neither_switches_on_nor_runs_a_routine_that_arms_and_may_switch_it_off(hyg):
+    hyg.define("hyg", PICKING)
+    session = Caller("session", "id-0001")
+    assert hyg.boards.switch_routine("hyg", "architecture", False, session).on is False
+    for act in (
+        lambda: hyg.boards.switch_routine("hyg", "architecture", True, session),
+        lambda: hyg.cards.create(RoutineRun("hyg", "architecture"), session),
+    ):
+        with pytest.raises(DomainError) as e:
+            act()
+        assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR")
+    assert hyg.boards.switch_routine("hyg", "architecture", True, director("alice")).on is True

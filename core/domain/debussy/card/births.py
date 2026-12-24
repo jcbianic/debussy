@@ -53,6 +53,17 @@ class RoutineRun(Born[CardView]):
 
 
 @dataclass(frozen=True)
+class Chooser:
+    """A card a routine opened, whose session arms (card 670): its number, its board, its routine's id, and that routine as the
+    board declares it now (None: it does no more)."""
+
+    card: int
+    board: str
+    routine: str
+    declared: Routine | None
+
+
+@dataclass(frozen=True)
 class Newborn:
     """A card about to be born, what every birth comes to: its entry (no number yet), the type asked of its board (empty: its
     first), what the Director asks for its next step, whether its title is derived from its brief, the files kept with its brief."""
@@ -67,6 +78,24 @@ class Newborn:
     warning: str = ""
     blocked_by: Sequence[int] = ()
     parent: int = 0
+    why: str = ""
+
+
+def picking(req: Arm, by: Chooser) -> Arm:
+    """What the card of a routine may arm: an issue of the group its routine's `arms` names, into its type, on its board, its reason
+    said in one line. The group and type left unsaid are the routine's. ROUTINE_ARMS for anything else, WHY for the reason."""
+    arms = by.declared.arms if by.declared else None
+    if arms is None:
+        raise refused("ROUTINE_ARMS", f"la routine {by.routine} n'arme rien : son board ne lui donne pas `arms`")
+    group, type, why = req.group.strip() or arms.group, req.type.strip() or arms.type, req.why.strip()
+    if (req.board.strip(), group, type) != (by.board, arms.group, arms.type):
+        raise refused(
+            "ROUTINE_ARMS",
+            f"la routine {by.routine} arme une issue du groupe « {arms.group} » du board {by.board}, en carte « {arms.type} »",
+        )
+    if not why or len(why.splitlines()) > 1 or len(why) > d.LINE_MAX:
+        raise invalid("WHY", f"une carte de routine dit pourquoi elle arme une issue : une ligne, {d.LINE_MAX} caractères au plus")
+    return req.model_copy(update={"group": group, "type": type, "why": why})
 
 
 def permitted(birth: Born[object], caller: Caller) -> None:
@@ -124,9 +153,10 @@ def _joined(text: str, added: str) -> str:
     return "\n\n".join(x for x in (text, added) if x)
 
 
-def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], caller: Caller) -> Newborn:
+def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], caller: Caller, by: Chooser | None = None) -> Newborn:
     """A card armed from an issue: the issue must be in its group now (`issues`, just read on GitHub); its title (one line, clipped)
-    and its text, followed by the `brief` the arming adds, become the card's, which keeps the issue it comes from."""
+    and its text, followed by the `brief` the arming adds, become the card's, which keeps the issue it comes from. Armed by a
+    routine's card (`by`, `req` held by `picking`), it keeps that card, its routine and the reason."""
     found = next((i for i in issues if i.number == req.issue), None)
     if found is None:
         g = source.group
@@ -145,8 +175,11 @@ def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], ca
             requester=caller,
             issue=ref,
             director=req.director.strip(),
+            routine=by.routine if by else "",
+            picked_by=by.card if by else 0,
         ),
         req.type,
+        why=req.why if by else "",
     )
 
 
