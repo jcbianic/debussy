@@ -1,20 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { browserReads, readAnswered, readReady, readRedrawn, readRule, useRead } from "./useRead.ts";
+import { browserReads, hydrates, readAnswered, readReady, readRedrawn, readRule, readSoon, useRead } from "./useRead.ts";
 import { ledgerFeed } from "../utils/polling.ts";
 import { sayingMark } from "../utils/serverRead.ts";
+import { soon } from "../utils/soon.ts";
 import { gateway, nuxt, mountComposable, settle, shallowRef, startEach, tick } from "../../test/composable.ts";
 
 startEach(import.meta.url);
 
 // A request's payload, as Nuxt holds it: the answers read so far, by key, and the reads that failed; and its reads (`reads`), each with
-// the count of its readers, which counts the times it is read again (`executed`).
+// the count of its readers, which counts the times it is read again (`executed`). `rendered()`: the page is drawn.
 type Rule = ReturnType<typeof readRule>;
 type App = Parameters<Rule["left"]>[0];
 const app = (o: { hydrating?: boolean; data?: Record<string, unknown>; errors?: Record<string, unknown>; fixed?: Record<string, unknown>; reads?: Record<string, number> } = {}) => {
-  const executed: string[] = [];
+  const executed: string[] = [], drawn: (() => void)[] = [];
   const reads = Object.entries(o.reads ?? {}).map(([k, deps]) => [k, { _deps: deps, execute: async () => { executed.push(k); } }]);
-  return Object.assign({ isHydrating: o.hydrating ?? false, payload: { data: o.data ?? {}, _errors: o.errors ?? {} }, static: { data: o.fixed ?? {} }, _asyncData: Object.fromEntries(reads) } as unknown as App, { executed });
+  return Object.assign({ isHydrating: o.hydrating ?? false, payload: { serverRendered: true, data: o.data ?? {}, _errors: o.errors ?? {} }, static: { data: o.fixed ?? {} }, _asyncData: Object.fromEntries(reads), hook: (_: string, f: () => void) => { drawn.push(f); } } as unknown as App, { executed, rendered: () => { for (const f of drawn) f(); } });
 };
 const behind = () => tick(1);   // the read behind is asked once Nuxt holds the key's read
 const initial = { cause: "initial" } as const;
@@ -66,6 +67,14 @@ test("on the server, the page's reads are asked before it is set up, once each: 
   assert.equal(board.times, 2, "another request is another page: it reads for itself");
 });
 
+test("on the server, a key whose answer the render did not wait for is not asked again in it: the page draws the header's answer, that there is none yet; another request asks", async () => {
+  const rule = readRule(true), request = app(), late = asked("connectors");
+  const header = rule.noted(request, late.key, () => soon(late.fetch(), true));
+  await tick(80);
+  assert.deepEqual([await header, await rule.noted(request, late.key, async () => "at hand by now")], [undefined, undefined]);
+  assert.equal(await rule.noted(app(), late.key, async () => "at hand"), "at hand");
+});
+
 test("on the server, the keys drawn on an answer not known to have been read for this render are said, for the page to read them again", async () => {
   const said = (mark: string, answer: unknown) => sayingMark((async (_: string, o: { onResponse: ((ctx: unknown) => void)[] }) => {
     for (const hear of o.onResponse) hear({ response: { headers: new Headers(mark ? { "x-debussy-mark": mark } : {}), _data: answer } });
@@ -81,6 +90,109 @@ test("on the server, the keys drawn on an answer not known to have been read for
   assert.deepEqual(past, ["cards", "both"], "one asked ahead that no reader draws is not said");
   await rule.noted(request, "team", async () => []);
   assert.deepEqual([past, rule.past(app())], [["cards", "both", "team"], []], "each request its own");
+});
+
+test("on the server, a read whose key another one tells is asked once that one has answered, once whoever asks, and is found under its key in the payload", async () => {
+  const rule = readRule(true), request = app(), texts = asked("texts");
+  let shown = "", card!: () => void;
+  const read = new Promise<void>((r) => { card = r; });
+  const two = [0, 1].map(() => rule.later(request, read, () => `texts-${shown}`, texts.fetch));
+  const drawn = Promise.all(two.map(async ([name, ask]) => { request.payload.data[name] = await ask(); }));   // what Nuxt does of each
+  assert.equal(new Set(two.map(([name]) => name)).size, 2);
+  await behind();
+  assert.equal(texts.times, 0, "what the card shows is not known");
+  shown = "5";
+  card();
+  await behind();
+  assert.equal(texts.times, 1);
+  await texts.says("# Cadrage");
+  await drawn;
+  request.rendered();
+  assert.deepEqual(request.payload.data, { "texts-5": "# Cadrage" });
+});
+
+test("on the server, of a key another read tells: what the request holds already is drawn, a failure is said under it, and what was not waited for is no answer", async () => {
+  const rule = readRule(true), request = app({ data: { "persona-ravel": "Ravel" } }), read = Promise.resolve();
+  const [, ask] = rule.later(request, read, () => "persona-ravel", () => assert.fail("asked twice"));
+  assert.equal(await ask(), "Ravel");
+  const [failed] = rule.later(request, read, () => "recap", async () => 1), [late] = rule.later(request, read, () => "diff", async () => undefined);
+  Object.assign(request.payload, { _errors: { [failed]: "502" }, data: { ...request.payload.data, [late]: undefined } });
+  request.rendered();
+  assert.deepEqual([request.payload.data, request.payload._errors], [{ "persona-ravel": "Ravel" }, { recap: "502" }]);
+  const said = rule.past(request);
+  assert.equal(await rule.noted(request, "diff", async () => undefined), undefined);
+  assert.deepEqual(said, [], "the browser asks it as it mounts: there is nothing to read again");
+});
+
+test("while the page hydrates, what the server gave no answer to is asked once the page is there, which waits for none of it", async () => {
+  nuxt.hydrating = true;
+  const never = new Promise<void>(() => {});
+  const { result, unmount } = await mountComposable(() => { useRead("late", async () => 1); return { ready: readSoon(never) }; });
+  assert.equal(nuxt.options.get("late")?.lazy, true, "asked in its setup, it would hydrate onto « reading… »");
+  await result.ready;
+  await unmount();
+});
+
+test("a page no server drew waits for its reads, as one reached from the console: Nuxt says it hydrates too, and its curtain would leave it half drawn", async () => {
+  Object.assign(nuxt, { hydrating: true, drawn: false });
+  let answer!: (v: string) => void;
+  const { result, unmount } = await mountComposable(() => ({ ready: readReady(useRead("home", () => new Promise<string>((r) => { answer = r; }))), text: readSoon(new Promise(() => {})) }));
+  assert.equal(nuxt.options.get("home")?.lazy, undefined, "asked in its setup");
+  const drawn: string[] = [];
+  for (const [name, ready] of Object.entries(result)) void ready.then(() => drawn.push(name));
+  await settle();
+  assert.deepEqual(drawn, []);
+  answer("home");
+  await settle();
+  assert.deepEqual(drawn, ["ready"]);
+  await tick(80);
+  assert.deepEqual(drawn, ["ready", "text"]);
+  await unmount();
+  assert.deepEqual([hydrates(app({ hydrating: true })), hydrates(app())], [true, false]);
+});
+
+test("a page seen again waits for nothing of what it draws at once, read again behind it; it does for what another key answered, or for an answer that says nothing", async () => {
+  Object.assign(nuxt, { kept: true });
+  const never = () => new Promise<never>(() => {}), id = shallowRef("");
+  let told!: () => void;
+  for (const [key, answer] of Object.entries({ "text-1": "a text", "face-1": null })) nuxt.data.set(key, { data: shallowRef(answer), error: shallowRef(undefined) });
+  const { result, unmount } = await mountComposable(() => ({
+    text: readSoon(readReady(useRead("text-1", never))),
+    face: readSoon(readReady(useRead("face-1", never))),
+    other: readSoon(readReady(useRead(() => `text-${id.value}`, () => (id.value ? never() : Promise.resolve("none yet")))), new Promise<void>((r) => { told = r; })),
+  }));
+  const drawn: string[] = [];
+  for (const [name, ready] of Object.entries(result)) void ready.then(() => drawn.push(name));
+  await settle();
+  id.value = "2";
+  await settle();
+  told();
+  await settle();
+  assert.deepEqual(drawn, ["text"]);
+  await tick(80);
+  assert.deepEqual(drawn.sort(), ["face", "other", "text"]);
+  await unmount();
+});
+
+test("a page reached from the console waits a moment for what it can be shown without, once it knows what that is", async () => {
+  let card!: () => void, text!: () => void;
+  const { result, unmount } = await mountComposable(() => {
+    useRead("text", async () => 1);
+    return { soon: readSoon(new Promise<void>((r) => { text = r; }), new Promise<void>((r) => { card = r; })), late: readSoon(new Promise(() => {})) };
+  });
+  assert.equal(nuxt.options.get("text")?.lazy, undefined, "asked at once");
+  const drawn: string[] = [];
+  for (const [name, ready] of Object.entries(result)) void ready.then(() => drawn.push(name));
+  await tick(79);
+  assert.deepEqual(drawn, []);
+  await tick(1);
+  assert.deepEqual(drawn, ["late"]);
+  card();
+  await settle();
+  text();
+  await settle();
+  assert.deepEqual(drawn, ["late", "soon"]);
+  await unmount();
 });
 
 test("in the browser, the payload while it hydrates; then a new reader that reads at once draws the key's last answer, and the key is read again behind it", async () => {
@@ -322,13 +434,17 @@ test("in the browser, what a reader read of a key asked ahead holds as well; ano
 
 test("in the browser, a key is asked ahead only when it would be read: not one held, nor one whose answer holds, nor while the page hydrates", async () => {
   const { rule, feed } = open();
-  const tab = app({ data: { held: 1 }, reads: { held: 1 } }), held = asked("held"), board = asked("board"), loading = asked("loading");
+  const tab = app({ data: { held: 1 }, reads: { held: 1 } }), held = asked("held"), board = asked("board"), loading = asked("loading"), cold = asked("cold");
   rule.ahead(tab, held);
   rule.ahead(tab, board);
   await board.says({ at: 1 });
   rule.ahead(tab, board);
   rule.ahead(app({ hydrating: true }), loading);
   assert.deepEqual([held.times, board.times, loading.times], [0, 1, 0]);
+  const started = app({ hydrating: true });
+  started.payload.serverRendered = false;
+  rule.ahead(started, cold);
+  assert.equal(cold.times, 1, "a page no server drew hydrates onto nothing");
   feed.said("2");
   rule.ahead(tab, board);
   assert.equal(board.times, 2, "the ledger moved: the page would read it");

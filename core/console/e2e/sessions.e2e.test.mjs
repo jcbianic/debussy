@@ -4558,13 +4558,14 @@ test("cold start: the curtain stands from the first byte until the Accueil is dr
     let answer;
     const looked = new Promise((r) => { answer = r; });
     await cold.route("**/api/**", async (route) => { await looked; await route.continue().catch(() => {}); });   // the page may have left in the meantime
-    // Watch each frame: is the curtain there, is the title there? Neither at once would be a bare page.
+    // Watch each frame: is the curtain there, is the title there? Neither at once would be a bare page. Is a list still being read? Without the curtain, half a page.
     await cold.addInitScript(() => {
       window.__frames = [];
       const look = () => {
         const curtain = !!document.querySelector("[data-test=curtain]"), title = /^Accueil$/.test(document.querySelector("h1.page-title")?.textContent?.trim() ?? "");
+        const reading = document.querySelector("#main")?.textContent.includes("Lecture en cours…") ?? false;
         const last = window.__frames.at(-1);
-        if (!last || last.curtain !== curtain || last.title !== title) window.__frames.push({ curtain, title, at: Math.round(performance.now()) });
+        if (!last || last.curtain !== curtain || last.title !== title || last.reading !== reading) window.__frames.push({ curtain, title, reading, at: Math.round(performance.now()) });
         requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
@@ -4580,6 +4581,7 @@ test("cold start: the curtain stands from the first byte until the Accueil is dr
     const frames = await cold.evaluate(() => window.__frames);
     assert.ok(frames.every((f) => f.curtain || f.title), `a frame had neither the curtain nor the title: ${JSON.stringify(frames)}`);
     assert.ok(frames.some((f) => f.curtain && !f.title), "the curtain was seen alone");
+    assert.ok(frames.every((f) => f.curtain || !f.reading), `the curtain left a page whose lists were still being read: ${JSON.stringify(frames)}`);
     assert.equal(await cold.locator("body > [data-test=curtain]").count() + await cold.locator("#__nuxt [data-test=curtain]").count(), 0, "and it is gone, template included");
   } finally {
     await context.close();

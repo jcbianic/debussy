@@ -229,7 +229,9 @@ test("an answered ask stays in the tail until a run of the thread has begun afte
   const answered = detail({ journal: [journalLine(14, { kind: "question", label: "Question au Directeur", text: "Une page ou deux ?", at: "2026-11-09T10:05:00Z" }), journalLine(17, { kind: "answer", label: "Réponse du Directeur", actor: "director", actor_name: "Directeur", text: "Une seule.", to: 14, at: "2026-11-09T10:09:00Z" })], handler });
   const run = (start: string) => ({ ...IDLE, runs: [{ id: 1, started_at: start, ended_at: start, result: "ok", cost_usd: 0.1, models: [], input_tokens: 1, output_tokens: 1 }] });
   session = run("2026-11-09T10:07:00Z");
-  assert.ok((await mount(TalkAsks, props({ detail: answered }))).find("[data-test=thread] [data-test=card-ask-14]"));
+  const before = await mount(TalkAsks, props({ detail: answered }));
+  assert.ok(before.find("[data-test=thread] [data-test=card-ask-14]"));
+  before.unmount();
   session = run("2026-11-09T10:12:00Z");
   assert.equal((await mount(TalkAsks, props({ detail: answered }))).find("[data-test=card-ask-14]"), null);
 });

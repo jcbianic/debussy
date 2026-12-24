@@ -14,8 +14,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   if (import.meta.client) useAskedPage().value = to.fullPath;
   if (from.name && to.hash !== from.hash && to.path === from.path && JSON.stringify(to.query) === JSON.stringify(from.query)) return;
   if (import.meta.server && !useRequestEvent()?.node.req.socket?.remoteAddress) return;   // the console draws a page for itself, to be warm (server/utils/warm.ts): it has no badge, and nobody reads the page
-  const nuxtApp = useNuxtApp();
-  if (import.meta.client && nuxtApp.isHydrating && nuxtApp.payload.serverRendered) return;   // the server asked already: hydrate at once
+  if (import.meta.client && hydrates(useNuxtApp())) return;   // the server asked already: hydrate at once
   const known = asked.value && (import.meta.server || asked.value.director) ? asked.value : await useRequestFetch()<Schemas["Director"]>("/api/director").catch(() => null);
   if (import.meta.client) asked.value = known;
   if (known && !known.director) return navigateTo({ path: "/login", query: to.fullPath === "/" ? {} : { then: to.fullPath } });

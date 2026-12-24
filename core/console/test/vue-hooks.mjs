@@ -110,7 +110,7 @@ function compile(raw, filename, names) {
 
 function composable(raw, { values, composables, nuxt }) {
   const declared = new Set([...raw.matchAll(/^(?:export )?(?:async )?(?:function|const|let|type|interface) (\w+)/gm)].map((m) => m[1]));
-  for (const [, names] of raw.matchAll(/^import \{([^}]+)\}/gm)) for (const name of names.split(",")) declared.add(name.trim().split(" ").pop());
+  for (const [, names] of raw.matchAll(/^import (?:type )?\{([^}]+)\}/gm)) for (const name of names.split(",")) declared.add(name.trim().split(" ").pop());
   const named = new Map();
   for (const word of new Set(raw.match(/[A-Za-z_$][\w$]*/g))) {
     if (declared.has(word)) continue;

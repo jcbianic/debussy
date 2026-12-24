@@ -207,10 +207,12 @@ test("463:C8 a refused key puts its notice under step 2, the page keeps no key, 
 
 test("463:C10 a key given is never drawn back: only its last four characters and where it is read from; the plan is said in words", async () => {
   const text = async (plan: string) => {
-    const { find } = await vshown({ ...VIN, plan });
+    const { find, unmount } = await vshown({ ...VIN, plan });
     assert.match(find("[data-test=provider-who]")!.textContent!, /…abcd/);
     await click(find(".disclosure__head"));
-    return find("[data-test=provider-region]")!.textContent!;
+    const said = find("[data-test=provider-region]")!.textContent!;
+    unmount();
+    return said;
   };
   const chat = await text("chat");
   assert.match(chat, /…abcd/);
@@ -381,7 +383,12 @@ test("463:C14 Mistral not connected speaks of the plan; « Utiliser une clé API
 });
 
 test("463:C14 the title of a connected Mistral comes from the type Vibe read: forfait, clé API, or the other type as said", async () => {
-  const who = async (plan: string) => (await vshown({ ...VIN, plan })).find("[data-test=provider-who] .who__name")!.textContent!.trim();
+  const who = async (plan: string) => {
+    const { find, unmount } = await vshown({ ...VIN, plan });
+    const name = find("[data-test=provider-who] .who__name")!.textContent!.trim();
+    unmount();
+    return name;
+  };
   assert.equal(await who("chat"), "Forfait Mistral");
   assert.equal(await who("api"), "Clé API Mistral");
   assert.equal(await who("team"), "team");

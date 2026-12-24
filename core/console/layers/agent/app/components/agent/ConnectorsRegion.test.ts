@@ -55,7 +55,7 @@ test("with no key, attaching opens the dialog and sends no PATCH; Annuler sends 
 
 test("the toast's Annuler of a passage to strict sends account; a detach sends disconnect and has no Annuler", async () => {
   serve(NO_KEY);
-  const { find } = await mount(Region, props);
+  const { find, unmount } = await mount(Region, props);
   await settle();
   await click(find("[data-test=attach-pop] input"));
   await click(find("[data-test=attach-go]"));
@@ -63,6 +63,7 @@ test("the toast's Annuler of a passage to strict sends account; a detach sends d
   assert.deepEqual(patches(), [{ connect: ["github"], strict: true }]);
   await nuxt.toasts[0]!.actions![0]!.onClick!();
   assert.deepEqual(patches()[1], { account: true });
+  unmount();
   gateway.routes.clear();
   serve(KEY);
   gateway.calls.length = 0;
