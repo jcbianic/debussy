@@ -12,9 +12,9 @@ name: ci
 # Nothing is cancelled on `next`: each commit keeps its own `fast`, since `main` may only advance to a commit whose `fast` is green.
 # `full` runs the full track (e2e included) on every push to `next` and by hand, never on a pull request, where it shows as skipped. It takes
 # its three lanes, one runner each: `sessions` is the longest file of the e2e (about 23 min), so the track lasts as long as that file, not as all.
-# It is not required: `fast` keeps the gate. Each lane's run summary (tab Summary) reads the JUnit files it wrote, red or green, and each
-# publishes them (`full-reports-<lane>`) every time. The report runs in the lane `python`, whose coverage it reads, when that lane is green:
-# its figures are in that lane's summary, where `tests.*` counts pytest alone.
+# It is not required: `fast` keeps the gate. Each lane's run summary (tab Summary) reads the JUnit files of its `suites`, red or green, and
+# each lane publishes them (`full-reports-<lane>`) every time. The report runs in the lane `python`, whose coverage it reads, when that lane is
+# green: its figures are in that lane's summary, where `tests.*` counts pytest alone.
 # `full` sets DEBUSSY_QUEUE_TIMEOUT to 38m: an e2e step (a heavy queue job) would otherwise be killed at the queue's 30 min default (exit 124,
 # no failure named) on a slow runner; 38 min, the 2 min of the steps before it and a setup of up to 22 min (under one as a rule, more when the
 # mirror the browsers' system packages come from is slow) stay under `timeout-minutes: 70`, so the queue cuts, never GitHub.
@@ -84,6 +84,13 @@ jobs:
       fail-fast: false # every lane says its faults on the same push
       matrix:
         lane: [python, console, sessions] # = checkout.lanes(False) (guarded by test_checkout)
+        include: # what each lane's summary reads
+          - lane: python
+            suites: pytest=core/.venv/junit-pytest.xml
+          - lane: console
+            suites: console=core/console/node_modules/.junit-test.xml e2e=core/console/node_modules/.junit-e2e.xml
+          - lane: sessions
+            suites: e2e=core/console/node_modules/.junit-e2e.xml
     env:
       DEBUSSY_QUEUE_MEM: "0"
       DEBUSSY_QUEUE_TIMEOUT: "38m"
@@ -118,10 +125,7 @@ jobs:
         run: uv run python tools/report.py .venv/debussy-report.json
       - name: Summary
         if: always()
-        run: >
-          python3 core/tools/ci_summary.py --report core/.venv/debussy-report.json
-          pytest=core/.venv/junit-pytest.xml console=core/console/node_modules/.junit-test.xml
-          e2e=core/console/node_modules/.junit-e2e.xml >> "$GITHUB_STEP_SUMMARY"
+        run: python3 core/tools/ci_summary.py --report core/.venv/debussy-report.json ${{ matrix.suites }} >> "$GITHUB_STEP_SUMMARY"
       - name: Reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

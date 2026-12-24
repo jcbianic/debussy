@@ -1,5 +1,6 @@
-"""The run summary of the `full` job (card 396): per suite the tests passed, failed and skipped and the time, then the failing tests with
-the first line of their message, then the figures of `debussy-report.json` when the run was green and wrote it.
+"""The run summary of a lane of the `full` job (card 396): per suite the tests passed, failed and skipped and the time, then the failing tests
+with the first line of their message, then the figures of `debussy-report.json` when the lane wrote it, less its `proof:*`: a line per criterion,
+at 0 for the suites the other lanes run.
 `python tools/ci_summary.py [--report FILE] NAME=JUNIT...` prints Markdown, for `$GITHUB_STEP_SUMMARY`; a file missing is said, not an error."""
 
 from __future__ import annotations
@@ -52,7 +53,7 @@ def summary(suites: dict[str, Path], report: Path | None) -> str:
         failing += [f"- {name} {line}" for line in fails]
     out = rows + (["", "## Failing tests", "", *failing] if failing else [])
     if report and report.is_file():
-        figures = {k: v for k, v in json.loads(report.read_text()).items() if isinstance(v, int | float)}
+        figures = {k: v for k, v in json.loads(report.read_text()).items() if isinstance(v, int | float) and not k.startswith("proof:")}
         out += ["", "## Measures", "", *(f"- `{k}`: {v}" for k, v in sorted(figures.items()))]
     return "\n".join(out) + "\n"
 
