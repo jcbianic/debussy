@@ -602,7 +602,48 @@ test("631:C8 two closings within 600 ms send one and open nothing", async () => 
   assert.equal(gateway.calls.filter((c) => c.path.endsWith("/close")).length, 1);
   await tick(600);
   assert.equal(result.openThread(hthread()), true);
+  await tick(600);
   assert.equal(await result.close(hthread({ key: "assignment:a2" }), "done"), true);
+  await unmount();
+});
+
+test("a conversation just opened is closed by no second click, wherever it lands; one opened after another opens; 600 ms later it closes", async () => {
+  gateway.on("POST /api/assignments/assignment%3Aa1/close", {});
+  const { result, unmount } = await open(reads());
+  assert.equal(result.openThread(hthread()), true);
+  assert.equal(await result.close(hthread(), "done"), false);
+  assert.equal(await result.act({ act: "close", thread: hthread({ key: "assignment:a2" }), outcome: "dropped" }), false);
+  assert.equal(gateway.calls.filter((c) => c.path.endsWith("/close")).length, 0);
+  assert.equal(result.openThread(hthread({ key: "assignment:a2" })), true);
+  await tick(600);
+  assert.equal(await result.close(hthread(), "done"), true);
+  await unmount();
+});
+
+test("a page that moved under the pointer closes nothing for 600 ms: another conversation stepped to, or one answered; it opens", async () => {
+  gateway.on("POST /api/assignments/a/close", {});
+  gateway.on("POST /api/agents/builder/conversations", { outcome: "started", why: "" });
+  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director"), thread("b", "director")]) }));
+  const [a] = result.threads.value;
+  for (const move of [async () => result.moved(), () => result.reply(hthread({ key: a!.key, door: { kind: "talk", agent: "builder", board: "", name: "assignment:a1", about: "" } }), "ok")]) {
+    await tick(600);
+    await move();
+    assert.equal(await result.close(a!, "done"), false);
+    assert.equal(result.openThread(a!), true);
+  }
+  assert.equal(gateway.calls.filter((c) => c.path.endsWith("/close")).length, 0);
+  await tick(600);
+  assert.equal(await result.close(a!, "done"), true);
+  await unmount();
+});
+
+test("a clock set back after an opening does not hold the closings until it catches up", async (t) => {
+  gateway.on("POST /api/assignments/assignment%3Aa1/close", {});
+  const { result, unmount } = await open(reads());
+  const now = Date.now();
+  assert.equal(result.openThread(hthread()), true);
+  t.mock.method(Date, "now", () => now - 3_600_000);
+  assert.equal(await result.close(hthread(), "done"), true);
   await unmount();
 });
 

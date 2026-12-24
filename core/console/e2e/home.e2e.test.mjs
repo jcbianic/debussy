@@ -180,7 +180,7 @@ async function reading(run, hands) {
       await tab.evaluate(() => Promise.all(document.querySelector(".page-head").getAnimations().map((a) => a.finished.catch(() => undefined))));
     };
     const open = async (i) => { await row(made.titles[i]).locator("[data-test=thread-open]").click(); await title(made.titles[i]).waitFor(); await atRest(); };
-    await run({ ...made, tab, row, read, title, at, open });
+    await run({ ...made, tab, row, read, title, at, atRest, open });
   } finally { await mine.close(); }
 }
 
@@ -223,10 +223,11 @@ test("631:C5 next and j go to the conversation drawn just after; on the last, ne
 test("631:C7 « Terminer » in the reading shows the next conversation; the last stays with its outcome, and « Relire » goes back", { timeout: 180_000 }, async () => {
   await reading(async ({ tab, read, titles, title, open, closed }) => {
     await open(1);
+    await tab.waitForTimeout(600);   // a closing within 600 ms of an opening, or of another closing, is taken for the second click of a double-click
     await read.locator("[data-act=close-done]").click();
     await title(titles[2]).waitFor();
     assert.match(await read.locator("[data-test=read-last]").innerText(), /fait/);
-    await tab.waitForTimeout(600);   // a second closing within 600 ms is taken for a double-click
+    await tab.waitForTimeout(600);
     await read.locator("[data-act=close-dropped]").click();
     await read.locator("[data-test=read-state]", { hasText: "abandonné" }).waitFor();
     await title(titles[2]).waitFor();
@@ -236,11 +237,61 @@ test("631:C7 « Terminer » in the reading shows the next conversation; the last
 });
 
 test("631:C8 a double-click on « Terminer » in the reading closes one conversation", { timeout: 180_000 }, async () => {
-  await reading(async ({ read, titles, title, open, closed }) => {
+  await reading(async ({ tab, read, titles, title, open, closed }) => {
     await open(0);
+    await tab.waitForTimeout(600);
     await read.locator("[data-act=close-done]").dblclick();
     await title(titles[1]).waitFor();
     assert.deepEqual(closed, [{ key: "a", outcome: "done" }]);
+  });
+});
+
+test("a double-click on a conversation opens it and closes none, though the page slides and puts « Terminer » under the pointer", { timeout: 180_000 }, async () => {
+  await reading(async ({ tab, row, read, titles, title, atRest, open, closed }) => {
+    // Where the first conversation's ✓ comes, once it is read; then the page anew, nothing read.
+    await open(0);
+    const done = await row(titles[0]).locator("[data-act=close-done]").boundingBox();
+    await tab.reload();
+    await tab.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À vous/ }).click();
+    const name = await row(titles[0]).locator("[data-test=thread-open]").boundingBox();
+    const [x, y] = [done.x + done.width / 2, name.y + name.height / 2];
+    const under = () => tab.evaluate(([x, y]) => { const b = document.elementFromPoint(x, y)?.closest("button"); return b?.dataset.act ?? b?.dataset.test; }, [x, y]);
+    assert.equal(await under(), "thread-open");
+    await tab.clock.setFixedTime(new Date());   // the two clicks are one double-click, however long the machine takes between them
+    await tab.mouse.click(x, y);
+    await title(titles[0]).waitFor();
+    await atRest();
+    assert.equal(await under(), "close-done", "the page slid: without that, the second click proves nothing");
+    await tab.mouse.click(x, y);
+    await tab.clock.setFixedTime(new Date(Date.now() + 60_000));
+    await read.locator("[data-act=close-dropped]").click();
+    await title(titles[1]).waitFor();
+    assert.deepEqual(closed, [{ key: "a", outcome: "dropped" }], "closed by the button pressed for it, not by the second click");
+  });
+});
+
+test("a double-click on « Fil suivant » closes nothing, though the page slides to show the next row and puts « Abandonner » under the pointer", { timeout: 180_000 }, async () => {
+  await reading(async ({ tab, row, read, titles, title, atRest, open, closed }) => {
+    await open(0);
+    await tab.waitForTimeout(600);   // the opening's own 600 ms are over
+    const [next, drop] = await Promise.all([read.locator("[data-act=pile-next]").boundingBox(), read.locator("[data-act=close-dropped]").boundingBox()]);
+    const [x, y] = [next.x + next.width / 2, next.y + next.height / 2];
+    // The window's foot cuts the next row by what lies between the two buttons: the page scrolls that far to show it whole.
+    const second = await row(titles[1]).boundingBox();
+    await tab.setViewportSize({ width: 1440, height: Math.round(second.y + second.height - (drop.y + drop.height / 2 - y)) });
+    await atRest();
+    const under = () => tab.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.dataset.act, [x, y]);
+    assert.equal(await under(), "pile-next");
+    await tab.clock.setFixedTime(new Date());
+    await tab.mouse.click(x, y);
+    await title(titles[1]).waitFor();
+    await atRest();
+    assert.equal(await under(), "close-dropped", "the page slid: without that, the second click proves nothing");
+    await tab.mouse.click(x, y);
+    await tab.clock.setFixedTime(new Date(Date.now() + 60_000));
+    await read.locator("[data-act=close-done]").click();
+    await title(titles[2]).waitFor();
+    assert.deepEqual(closed, [{ key: "b", outcome: "done" }], "closed by the button pressed for it, not by the second click");
   });
 });
 

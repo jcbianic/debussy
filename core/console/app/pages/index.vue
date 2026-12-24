@@ -21,6 +21,7 @@ const open = (thread: HomeThread) => {
   else void openInPlace(thread.key, show, env);
 };
 const step = (by: 1 | -1) => void stepInView(() => pile.at.value, () => pile.step(by), env);
+const pressStep = (by: 1 | -1) => { home.moved(); step(by); };   // from the pane, the pointer on its button
 const hide = () => {
   const key = pile.at.value;
   if (!key) return;
@@ -66,7 +67,7 @@ const welcome = useWelcomeNote();
             <HomeBoards :lines="home.boardLines.value" :read="home.boardsRead.value" :unfolded="home.unfolded.value" :now="now" :answering="home.answering.value" @unfold="home.unfold" @reply="home.answer" @resume="home.resumeBoard" />
           </div>
           <HomeThreadPane v-if="pile.current.value && pile.place.value && home.conversation" class="home__read" :thread="pile.current.value" :place="pile.place.value" :region="home.conversation" :board="board" :keys="keys" :last="pile.last.value" :draft="home.drafts.value[pile.current.value.key]" :busy="home.answering.value" :failed="home.failed.value"
-                          @step="step" @hide="hide" @review="review" @close="(outcome) => close(pile.current.value!, outcome)" @draft="(text) => act({ act: 'draft', thread: pile.current.value!, text })" @send="(text) => act({ act: 'send', thread: pile.current.value!, text })" />
+                          @step="pressStep" @hide="hide" @review="review" @close="(outcome) => close(pile.current.value!, outcome)" @draft="(text) => act({ act: 'draft', thread: pile.current.value!, text })" @send="(text) => act({ act: 'send', thread: pile.current.value!, text })" />
         </div>
         <HomeAwaiting v-if="!home.calm.value || home.answered.value.length" :groups="home.groups.value" :items="home.items.value" :cards="home.cards.value" :attention="home.attention.value" :now="now" :relaunching="home.relaunching.value" :refused-at="home.refusedAt.value" :answered="home.answered.value" :answering="home.answering.value" @relaunch="home.relaunch()" @reply="home.answer" @retell="home.retell" />
       </template>
