@@ -3245,6 +3245,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await openFold("Réglages");
   await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
   await page.click("button[type=submit][aria-label='Écrire : Réponse']");
+  await page.waitForFunction(() => document.querySelector("[data-test=card-line]").value === "");   // it empties once the handler is told, which the journal does not wait for
   await goTab("journal");
   await page.locator("[data-test=journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();
   await openPiece("demo");
@@ -3865,7 +3866,7 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
     await page.goto(`${BASE}/`);
     await page.locator("[data-test=home-band]:not([aria-busy])").waitFor();
     assert.equal((await page.locator("[data-test=nav-home]").innerText()).trim(), home, "the Accueil's badge does not move");
-    assert.ok((await (await page.request.get(`${BASE}/api/cards/awaiting`)).json()).cards.some((c) => c.card.id === card), "its card still waits for jc");
+    assert.ok((await (await gateway("/cards/awaiting")).json()).cards.some((c) => c.card.id === card), "its card still waits for jc");
 
     assert.deepEqual(faults.filter((e) => /Hydration/.test(e)), [], "no hydration mismatch in the other browsers");
     assert.deepEqual(errors.slice(before).filter((e) => /Hydration/.test(e)), [], "nor in jc's");
@@ -4310,7 +4311,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   let answer; const held = new Promise((r) => { answer = r; });
   await page.route("**/api/instance/shortcuts", async (r) => {
     await held;
-    const real = await r.fetch(), said = await real.json();
+    const real = await r.fetch({ maxRetries: 1 }), said = await real.json();
     await r.fulfill({ response: real, json: { ...said, chosen: { ...said.chosen, "go.instance": ["g e"] } } });
   });
   try {
@@ -7373,7 +7374,7 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     await waiting.waitFor();
     assert.match(await waiting.innerText(), /file en pause/);
     // The light says the worst part, here the line: a machine that is loaded (it is, when the suite runs beside others) would say itself, so it reads fine here.
-    await page.route("**/api/host", async (route) => { const real = await route.fetch(); await route.fulfill({ response: real, json: { ...(await real.json()), level: "ok" } }); });
+    await page.route("**/api/host", async (route) => { const real = await route.fetch({ maxRetries: 1 }); await route.fulfill({ response: real, json: { ...(await real.json()), level: "ok" } }); });
     await page.goto(BASE);
     await page.locator("[data-test=home-health-said]").getByText("file en pause").waitFor();
     await page.goto(`${BASE}/observability/queue`);
@@ -7692,7 +7693,7 @@ async function sendIn(field, text) {
 async function sendSix(field, thread, what) {
   let answer;
   const drawn = new Promise((r) => { answer = r; });
-  const late = async (route) => { if (route.request().method() !== "POST") return route.fallback(); const response = await route.fetch(); await drawn; await route.fulfill({ response }); };
+  const late = async (route) => { if (route.request().method() !== "POST") return route.fallback(); const response = await route.fetch({ maxRetries: 1 }); await drawn; await route.fulfill({ response }); };
   await page.route("**/api/**", late);
   try {
     for (let i = 1; i <= 6; i++) {

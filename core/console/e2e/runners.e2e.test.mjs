@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,14 +36,8 @@ async function until(what, ask, { tries = 300, pause = 200 } = {}) {
   throw new Error(`${what}: never`);
 }
 
-function leftBy(name, folder = runnerFolder) {
-  for (const entry of existsSync(folder) ? readdirSync(folder) : []) {
-    const path = join(folder, entry);
-    if (entry === name) return path;
-    if (statSync(path).isDirectory()) { const deeper = leftBy(name, path); if (deeper) return deeper; }
-  }
-  return undefined;
-}
+/** The file `name` a run left at the runner, once it is written: it is born empty, in a folder whose files are renamed while it is looked for. */
+const leftBy = (name) => globSync(`**/${name}`, { cwd: runnerFolder }).map((path) => join(runnerFolder, path)).find((path) => readFileSync(path, "utf8").trim());
 
 before(async () => {
   root = mkdtempSync(join(tmpdir(), "debussy-e2e-runners-"));
@@ -110,7 +104,7 @@ test("a session told --runner runs at the runner: its steps show in the console,
   const work = page.locator("[data-test=work]").first();   // the run told here: the end of `fille` may wake `aleph` for another one
   await work.waitFor();
   await work.getByRole("button", { name: /Travail/ }).click();
-  await until("its five steps", async () => (await work.locator("[data-test=tool]").count()) === 5, { tries: 150 });   // streamed from the runner, parsed at the Hub
+  await until("its five steps", async () => (await work.locator("[data-test=tool]").count()) === 5);   // streamed from the runner, parsed at the Hub
   await page.locator("[data-test=chat]").getByText(/^Réponse à : WHOAMI/).waitFor();
   const whoami = await until("whoami.out", () => leftBy("whoami.out"));
   const [code, ...said] = readFileSync(whoami, "utf8").split("\n");
@@ -125,7 +119,7 @@ test("a session told --runner runs at the runner: its steps show in the console,
 test("stop kills the run at the runner", EACH, async () => {
   const told = hub("session", "tell", "--name", "aleph", `encore [tenu:${join(runnerFolder, "jamais")}]`);   // held at work (fake-claude.py): the stop alone ends it
   assert.equal(told.status, 0, told.stderr + told.stdout);
-  const pidFile = await until("pid.out", () => { const f = leftBy("pid.out"); return f && readFileSync(f, "utf8").trim() ? f : undefined; });
+  const pidFile = await until("pid.out", () => leftBy("pid.out"));
   const pid = Number(readFileSync(pidFile, "utf8"));
   assert.doesNotThrow(() => process.kill(pid, 0), "the run lives at the runner");
   const stopped = hub("session", "stop", "--name", "aleph", "--reason", "e2e");

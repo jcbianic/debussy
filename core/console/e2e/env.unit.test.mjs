@@ -70,7 +70,7 @@ test("a load returns once the console listens, or as soon as what it says it wai
   assert.deepEqual([listens({}), listens({}, () => ({ isHydrating: true })), listens({}, () => ({ isHydrating: false })), listens(null)], [false, false, true, true], "drawn by the server, being taken over, live, and a page that is not the console's");
 });
 
-// The limits a wait on a page gives itself, where and how many: each proves something. Any other is a guess at the machine's pace.
+// The limits a wait on a page gives itself, where and how many, each with its reason. Any other is a guess at the machine's pace.
 const LIMITS = {
   "ssr-reads.e2e.test.mjs 8_000": 1,   // the sidebar's counts come before they are read again (10 s)
   "sessions.e2e.test.mjs 20_000": 5,   // a change was heard: a page reads again by itself after 30 s only
@@ -78,7 +78,7 @@ const LIMITS = {
   "sessions.e2e.test.mjs 3000": 1,   // a click tried again (`showTab`)
 };
 
-test("a wait on a page gives no limit of its own, but those that prove something", () => {
+test("a wait on a page gives no limit of its own, but those of `LIMITS`, each with its reason", () => {
   const given = {};
   for (const [file, source] of E2E) for (const line of source.split("\n").filter((l) => !/\bspawnSync\(/.test(l))) {   // the stop of an instance, bounded
     for (const [, ms] of line.matchAll(/\btimeout: ?([\d_]+)/g)) {
@@ -103,9 +103,11 @@ test("the meta key of the shortcuts is ⌘ on macOS and Ctrl elsewhere", () => {
   assert.equal(metaKey("linux"), "Control");
 });
 
-test("a route whose handler asks the gateway first is taken back once it has answered: before, its answer is an error outside any test", () => {
-  const taken = E2E.flatMap(([file, source]) => [...source.matchAll(/\.fetch\(\)[^]*?\.(unroute\w*\([^)]*\))/g)].map(([, how]) => [file, how]));
-  assert.ok(taken.length > 0);
+test("a route whose handler asks the gateway first asks again when its connection closes under it, and is taken back once it has answered: either, else, is an error outside any test", () => {
+  const found = (what) => E2E.flatMap(([file, source]) => [...source.matchAll(what)].map(([, how]) => [file, how]));
+  const asks = found(/\.fetch\(([^)]*)\)/g), taken = found(/\.fetch\([^)]*\)[^]*?\.(unroute\w*\([^)]*\))/g);
+  assert.ok(asks.length > 0 && taken.length > 0);
+  assert.deepEqual(asks.filter(([, how]) => how !== "{ maxRetries: 1 }"), []);
   assert.deepEqual(taken.filter(([, how]) => how !== 'unrouteAll({ behavior: "wait" })'), []);
 });
 

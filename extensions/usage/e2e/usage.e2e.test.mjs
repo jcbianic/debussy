@@ -112,10 +112,11 @@ test("the Director's gestures leave a trace of words of the code: no text they w
   await page.waitForURL(`${BASE}/boards/${BOARD}`);
   await page.goto("about:blank");   // the page ends: pagehide sends what waits
   let lines = [];
-  for (let i = 0; i < 100 && !lines.some((l) => l.type === "visit"); i++) {
+  const whole = () => lines.some((l) => l.type === "visit" && l.page === "cards-id") && lines.some((l) => l.id === "go.boards-id");   // a page that lives over 30 s sends its trace in two
+  for (let i = 0; i < 100 && !whole(); i++) {
     const day = join(usageDir(), `${new Date().toISOString().slice(0, 10)}.jsonl`);
     lines = existsSync(day) ? readFileSync(day, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
-    if (!lines.some((l) => l.type === "visit")) await new Promise((r) => setTimeout(r, 200));
+    if (!whole()) await new Promise((r) => setTimeout(r, 200));
   }
   assert.ok(lines.length > 0, "the day's file has lines");
   const ids = [
@@ -226,7 +227,7 @@ test("« Analyser » previews the digest, creates nothing before the confirmatio
 
 test("without a board, « Analyser » is disabled and the page says why before the click", EACH, async () => {
   await page.route("**/api/usage/digest*", async (route) => {
-    const real = await (await route.fetch()).json();
+    const real = await (await route.fetch({ maxRetries: 1 })).json();
     await route.fulfill({ json: { ...real, board: "", why: 'aucun board configuré : `[extensions.usage] board = "…"`' } });
   });
   await page.goto(`${BASE}/`);   // the page is reached in the browser, where the route can answer: the server's rendering is not intercepted

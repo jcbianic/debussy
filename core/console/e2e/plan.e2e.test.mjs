@@ -249,8 +249,10 @@ test("a feature is made while ranking, a second intake joins it, the road drags 
   await page.locator("[data-test=plan-intake]", { hasText: "Lire la feuille de route" }).click();
   await page.locator("[data-test=plan-feature-pick]").selectOption({ label: "Planifier" });
   await choose();
+  const attached = page.waitForResponse((r) => r.request().postData()?.includes('"attached"'));   // the intake leaves the list once ranked, and joins its feature after
   await page.locator("[data-test=plan-rank]").click();
   await page.locator("[data-test=plan-intake]", { hasText: "Lire la feuille de route" }).waitFor({ state: "detached" });
+  await attached;
   const features = (await plan()).columns.flatMap((c) => c.tiles).filter((t) => t.kind === "feature").map((t) => t.feature);
   assert.deepEqual(features.map((f) => [f.title, f.destination, f.progress.total, f.progress.to_arm]), [["Planifier", "Le Directeur trie sans créer de carte.", 2, 2]]);
   assert.equal(await cards(), before, "attaching makes no card");

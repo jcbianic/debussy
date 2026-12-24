@@ -31,15 +31,16 @@ export async function homeCase(instance, context) {
     const made = await until("the card", () => instance.debussy("card", "create", "--board", POST, "--title", title, "--json"));
     cards.push(JSON.parse(made.stdout).id);
   }
+  // The console closes a connection 6 s after its last answer, and these two are read seconds apart: one that leaves as it closes is asked again, as a browser does by itself.
   await context.route("**/api/cards/stats", async (route) => {
-    const real = await route.fetch();
+    const real = await route.fetch({ maxRetries: 1 });
     const body = await real.json();
     const lines = Array.isArray(body) ? body : body.boards ?? body.lines;
     for (const line of lines) if (line.board === WORK) Object.assign(line, ALL);
     await route.fulfill({ response: real, json: body });
   });
   await context.route("**/api/host", async (route) => {
-    const real = await route.fetch();
+    const real = await route.fetch({ maxRetries: 1 });
     await route.fulfill({ response: real, json: { ...(await real.json()), level: "warn" } });
   });
   return { work: WORK, post: POST, cards };

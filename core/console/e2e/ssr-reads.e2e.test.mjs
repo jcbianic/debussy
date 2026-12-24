@@ -39,14 +39,14 @@ const after3s = () => new Promise((done) => setTimeout(done, 3000));
 /** What waits for `held` waits until `release` is called: an order the test decides, whatever the machine's pace. */
 const gate = () => { let release; const held = new Promise((done) => { release = done; }); return { held, release }; };
 
-/** A console of its own, the build `debussy start` made, behind a proxy to the gateway that records what it is asked (`asked`) and holds each answer of `late` until what `held` gives then resolves.
+/** A console of its own, the build `debussy start` made, behind a proxy to the gateway that records what it is asked (`asked`) and when (`at`), and holds each answer of `late` until what `held` gives then resolves.
  *  Nothing checks its `Host` (no DEBUSSY_CONSOLE_HOSTS): it answers where it listens. The gateway writes no access log: the proxy is the count. */
 async function consoleBehind(late = [], held) {
-  const asked = [];
+  const asked = [], at = [];
   const port = await freePort();
   const target = new URL(instance.gatewayUrl);
   const proxy = createServer((req, res) => {
-    if (req.method === "GET") asked.push(req.url);
+    if (req.method === "GET") { asked.push(req.url); at.push(Date.now()); }
     const forward = () => {
       const out = httpRequest({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
       out.on("error", () => res.destroy());
@@ -61,7 +61,7 @@ async function consoleBehind(late = [], held) {
   consoles.push({ child, proxy });
   const url = `http://127.0.0.1:${own}`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).status) break; } catch { await new Promise((done) => setTimeout(done, 200)); } }
-  return { url, asked };
+  return { url, asked, at };
 }
 
 /** The routes the gateway was asked while the console drew `path` (the HTML, by `fetch`). */
@@ -230,8 +230,8 @@ test("656:C1 opening a card from its board reads it once", { timeout: 120_000 },
   await link.click();
   await page.locator("[data-test=card-title]").waitFor();
   await page.waitForTimeout(1500);   // a late second read counts too
-  const reads = counted.asked.slice(from);
-  assert.equal(reads.filter((r) => r === `/cards/${second}`).length, 1, `the card is not read exactly once: ${reads.join(" ")}`);
+  const reads = counted.asked.slice(from), at = counted.at.slice(from).filter((_, i) => reads[i] === `/cards/${second}`);
+  assert.equal(at.filter((t) => t - at[0] < 2000).length, 1, `the card is not read exactly once: ${reads.join(" ")}`);   // from its first tick on (2 s), the page may read it again because the ledger moved
   await context.close();
 });
 

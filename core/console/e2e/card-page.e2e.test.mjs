@@ -93,6 +93,7 @@ for (const height of [900, 620]) {
   test(`at 1440 × ${height} the field of a capture is not under the bar docked at its foot (UX 44)`, EACH, async () => {
     const { page, close } = await open(`/cards/${ids.card}?vue=demo`, 1440, height);
     await page.locator("[data-test=capture-tile]").first().click();   // the captures open on their sheet
+    await page.waitForFunction(() => { const shots = [...document.querySelectorAll("[data-test=card-shots] img")]; return shots.length && shots.every((i) => i.naturalWidth); });   // a picture pushes the field down when it comes
     const field = page.locator("[data-test=card-feedback] textarea");
     await field.click();
     const seen = await field.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top + 4, r.bottom - 4].map((y) => document.elementFromPoint(r.left + r.width / 2, y)?.className ?? null); });
@@ -104,13 +105,14 @@ for (const height of [900, 620]) {
 
 test("at 1440 px a table of four columns shows its last one, past the measure of the prose; on a phone it fades at its edge until it is scrolled (UX 54)", EACH, async () => {
   const path = `/cards/${ids.card}/artifacts/handover/1`;
+  const stays = ".source__table--md .md__table";   // the text is drawn once before its lines are read, and its table goes with it
   const wide = await open(path, 1440, 900);
-  const measured = await wide.page.locator(".md__table").evaluate((t) => ({ over: t.scrollWidth - t.clientWidth, table: t.getBoundingClientRect().width, prose: document.querySelector(".md--page p").getBoundingClientRect().width }));
+  const measured = await wide.page.locator(stays).evaluate((t) => ({ over: t.scrollWidth - t.clientWidth, table: t.getBoundingClientRect().width, prose: document.querySelector(".md--page p").getBoundingClientRect().width }));
   assert.ok(measured.over <= 1 && measured.table > measured.prose, JSON.stringify(measured));
   assert.ok(await wide.page.getByRole("columnheader", { name: "Action principale" }).isVisible());
   await wide.close();
   const narrow = await open(path, 390, 844);
-  const table = narrow.page.locator(".source__table--md .md__table");   // the one that stays: the text is drawn once before its lines are read, and its table goes with it
+  const table = narrow.page.locator(stays);
   const fades = (to) => narrow.page.waitForFunction((at) => getComputedStyle(document.querySelector(".source__table--md .md__table")).getPropertyValue("--sk-fade") === at, to);   // how far it is scrolled is heard from the next frame on
   assert.ok(await table.evaluate((t) => t.scrollWidth > t.clientWidth + 1), "it overflows here");
   await fades("40px");
@@ -121,7 +123,7 @@ test("at 1440 px a table of four columns shows its last one, past the measure of
 
 test("on a phone an artifact takes the screen: 12 px of margin, a header that leaves with the scroll, and the hint of a finger (UX 59)", EACH, async () => {
   const { page, close } = await open(`/cards/${ids.card}/artifacts/framing/2`, 390, 844, { hasTouch: true, isMobile: true });
-  const text = await page.locator(".md--page p").first().boundingBox();
+  const text = await page.locator(".source__table--md .md--page p").first().boundingBox();   // the text that stays, as above
   assert.deepEqual([Math.round(text.x), Math.round(390 - text.x - text.width)], [12, 12]);
   assert.equal(await page.locator("[data-test=source-hint-touch]").innerText(), "Touchez une ligne pour la commenter");
   await page.evaluate(() => scrollTo(0, 600));

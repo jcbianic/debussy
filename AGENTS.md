@@ -292,7 +292,7 @@ e2e. From a checkout it runs on a temporary runtime of its own and measures noth
   instance, set it to the worktree under test. It runs several files at once, an instance each (`scripts/e2e.mjs`, `E2E_PROCESSES`), and `sessions.e2e.test.mjs` in parts: a test there builds on its own part alone.
   Neither its browsers (`launched`) nor its gateways (`cleanEnv`, both in `e2e/env.mjs`) ask anything outside the machine: a service that fails now and then would fail a test with it. And a test never counts
   on the machine's pace: a load returns once the console listens (`launched`), a run is held until the test has seen what it looks for (`[tenu:<path>]`, `e2e/fake-claude.py`), and a wait on a page gives no limit
-  of its own but those that prove something (`LIMITS`, `e2e/env.unit.test.mjs`).
+  of its own but those of `LIMITS`, each with its reason (`e2e/env.unit.test.mjs`).
 - `pnpm test` needs Node 22.15 or later: `core/console/test/vue-hooks.mjs` loads the components through `module.registerHooks`. On a fresh clone, run `pnpm gen:gateway` first: `lint/icons.test.mjs` reads what it writes.
 - To run Debussy by hand, start a dev instance outside the checkout: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project
   ../debussy/core debussy instance init --dev`, then `uv sync && uv run debussy start`, and `uv run debussy stop` from the same folder.
