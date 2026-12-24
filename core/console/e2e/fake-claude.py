@@ -100,6 +100,7 @@ emit({"type": "assistant", "message": {"usage": usage(60_000), "content": [
 emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "contenu de notes.md"}]}})
 hold = re.search(r"\[tenu:(\S+?)\]", prompt)
 if hold:  # held until the test puts the file; at most two minutes, so that a test that forgot to does not hang the instance
+    Path("pid.out").write_text(str(os.getpid()))  # for whoever proves a stop reached it (the runner e2e)
     gate = Path(hold.group(1) + (".handler" if re.search(r"^ASSIGN ", prompt, re.M) else ""))
     for _ in range(600):
         if gate.exists():
@@ -111,9 +112,7 @@ emit({"type": "assistant", "message": {"usage": usage(100_000), "content": [
     {"type": "tool_use", "id": "t5", "name": "Bash", "input": {"command": "false"}},
 ]}})
 emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t5", "content": "boom", "is_error": True}]}})
-if "[lent]" in prompt:  # its pid, for whoever proves a stop reached it (the runner e2e)
-    Path("pid.out").write_text(str(os.getpid()))
-time.sleep(6 if "[lent]" in prompt else 1.5)
+time.sleep(1.5)
 emit({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "seven_day", "utilization": 0.42,
       "resetsAt": time.time() + 3 * 86400, "unifiedWindows": {"five_hour": {"utilization": 0.12, "resetsAt": time.time() + 3600, "status": "allowed"},
       "seven_day": {"utilization": 0.42, "resetsAt": time.time() + 3 * 86400, "status": "allowed"}}}})

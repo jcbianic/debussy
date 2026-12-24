@@ -121,7 +121,7 @@ test("a session told --runner runs at the runner: its steps show in the console,
 });
 
 test("stop kills the run at the runner", EACH, async () => {
-  const told = hub("session", "tell", "--name", "aleph", "encore [lent]");
+  const told = hub("session", "tell", "--name", "aleph", `encore [tenu:${join(runnerFolder, "jamais")}]`);   // held at work (fake-claude.py): the stop alone ends it
   assert.equal(told.status, 0, told.stderr + told.stdout);
   const pidFile = await until("pid.out", () => { const f = leftBy("pid.out"); return f && readFileSync(f, "utf8").trim() ? f : undefined; });
   const pid = Number(readFileSync(pidFile, "utf8"));

@@ -290,7 +290,8 @@ e2e. From a checkout it runs on a temporary runtime of its own and measures noth
   a file outside its `sources` adds it there: the review.
 - `pnpm e2e` needs `uv sync`, `pnpm install` and Playwright's Chromium and WebKit (`pnpm exec playwright install chromium webkit`), and runs `debussy start` of the checkout `DEBUSSY_HOME` names: in a session of an
   instance, set it to the worktree under test. It runs several files at once, an instance each (`scripts/e2e.mjs`, `E2E_PROCESSES`), and `sessions.e2e.test.mjs` in parts: a test there builds on its own part alone.
-  Neither its browsers (`ALONE`) nor its gateways (`cleanEnv`, both in `e2e/env.mjs`) ask anything outside the machine: a service that fails now and then would fail a test with it.
+  Neither its browsers (`ALONE`) nor its gateways (`cleanEnv`, both in `e2e/env.mjs`) ask anything outside the machine: a service that fails now and then would fail a test with it. And a test never counts
+  on how long a run lasts: it holds the run, and releases it once it has seen what it looks for (`[tenu:<path>]`, `e2e/fake-claude.py`).
 - `pnpm test` needs Node 22.15 or later: `core/console/test/vue-hooks.mjs` loads the components through `module.registerHooks`. On a fresh clone, run `pnpm gen:gateway` first: `lint/icons.test.mjs` reads what it writes.
 - To run Debussy by hand, start a dev instance outside the checkout: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project
   ../debussy/core debussy instance init --dev`, then `uv sync && uv run debussy start`, and `uv run debussy stop` from the same folder.

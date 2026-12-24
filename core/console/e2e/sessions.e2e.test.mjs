@@ -149,6 +149,8 @@ after(teardown);
 
 const unfold = async () => { await page.locator("[data-test=preamble] summary").first().click(); };   // what a start told before the text is folded above it
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
+/** A run held at work until the test releases it (`[tenu:<path>]`, fake-claude.py), whatever the machine's pace: `words` stand in what it is told. */
+const heldRun = (name) => { const gate = join(tmp, `tenue-${name}`); return { words: `[tenu:${gate}]`, release: () => writeFileSync(gate, "") }; };
 /** Wait for the page of the session named `name`: its link follows its id, never its name (sessionPath), and it is read by its name. */
 async function atSession(name) {
   let session;
@@ -1252,7 +1254,8 @@ test("the rail folds as a whole and section by section", EACH, async () => {
 test("a page opened while a run is live hydrates without error and shows the run going", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   await hydrated();
-  await page.fill("[data-test=message]", "un run un peu long [lent]");
+  const run = heldRun("live");
+  await page.fill("[data-test=message]", `un run un peu long ${run.words}`);
   await page.click("button[type=submit][aria-label='Envoyer']");
   await page.locator(".bubble__typing").waitFor();
   const before = errors.length;
@@ -1276,9 +1279,10 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.goto(`${BASE}/observability/host`);
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").innerText(), "1");
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").getAttribute("title"), "1 session en cours");
+  run.release();
   await page.locator("[data-test=tab-count-Sessions]").waitFor({ state: "detached", timeout: 20000 });
   await page.goto(`${BASE}/observability/sessions/demo`);
-  await said("Réponse à : un run un peu long [lent]").waitFor({ timeout: 20000 });
+  await said("Réponse à : un run un peu long").waitFor({ timeout: 20000 });
   await page.locator(".bubble__typing").waitFor({ state: "hidden" });
   assert.deepEqual(await dots(), []);   // the answer is in: the dots are gone, and their animations with them
 });
@@ -1286,7 +1290,7 @@ test("a page opened while a run is live hydrates without error and shows the run
 test("stopping interrupts the run and keeps the session; archiving takes it off the index", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   await hydrated();
-  await page.fill("[data-test=message]", "encore un [lent]");
+  await page.fill("[data-test=message]", `encore un ${heldRun("stopped").words}`);
   await page.click("button[type=submit][aria-label='Envoyer']");
   await page.click("button:has-text('Arrêter')");
   await page.waitForSelector("[data-test=status]:has-text('arrêtée')");
@@ -5055,9 +5059,9 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
   await page.locator("[data-test=ceilings-less]").waitFor({ state: "attached" });
   assert.equal(await page.locator("[data-test=ceilings-less]").isDisabled(), true, "the minus stops at the bound the gateway gives");
   assert.equal((await (await gateway("/sessions/ceilings")).json()).cap, 1, "the ledger has it");
-  // "[lent]" keeps a run going for 6 s: it holds the one place, so the second session's message waits.
+  const run = heldRun("cap");   // it holds the one place, so the second session's message waits
   const create = (name, text) => gateway("/sessions", { method: "POST", headers: json, body: JSON.stringify({ name, text, start: { cwd: tmp, owner: "director" } }) }).then((r) => r.json());
-  assert.equal((await create("plafond-un", "tiens la place [lent]")).outcome, "started");
+  assert.equal((await create("plafond-un", `tiens la place ${run.words}`)).outcome, "started");
   const second = await create("plafond-deux", "attends ton tour");
   assert.equal(second.outcome, "held");
   assert.match(second.why, /en attente d.une place/);
@@ -5065,6 +5069,7 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
   await page.click("[data-test=ceilings-more]");
   await cap.getByText("2", { exact: true }).waitFor();
   await page.locator("[data-test=capacity]", { hasText: "0 message en attente" }).waitFor({ timeout: 20000 });
+  run.release();
   await page.getByRole("button", { name: "Remettre la valeur de l'environnement" }).click();   // the instance's own value again, for the tests that follow
   await page.locator("[data-test=ceilings-source]", { hasText: "valeur par défaut" }).waitFor();
   assert.equal((await cap.innerText()).trim(), "4");
@@ -5103,8 +5108,9 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   assert.equal(await page.locator("[data-test=board-line]").count(), 0);
   await page.click("[data-test=board-capacity-more]");
   await text("0 / 1 actives").waitFor();
-  // A card holds a place only while its handler works (ADR 0034): "[lent]" in its brief keeps each run going for 6 s, long enough to see the place held, then given.
-  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, brief: "[lent]", board: "capacite" }) }).then((r) => r.json());
+  // A card holds a place only while its handler works (ADR 0034): each run is held, to see the place taken, then given.
+  const run = heldRun("capacity");
+  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, brief: run.words, board: "capacite" }) }).then((r) => r.json());
   const first = await put("Première");
   await put("Seconde");
   await text("1 / 1 actives · 1 en file").waitFor();
@@ -5117,6 +5123,7 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   await page.locator("[data-test=board-awaiting-none]").waitFor();
   await page.locator("[data-test=board-line]").waitFor({ state: "detached" });
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]", { hasText: "En file" }).count(), 0);
+  run.release();
 });
 
 test("a board is paused from the button beside its pill: a card put on it waits in the rail's line with no session, and starts when it is resumed, its capacity as it was", EACH, async () => {
@@ -5132,8 +5139,8 @@ test("a board is paused from the button beside its pill: a card put on it waits 
   await page.click("[data-test=board-capacity-pause]");
   await text("En pause · 0 / 2 actives").waitFor();
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Reprendre le board");
-  // "[lent]": its run lasts 6 s, not the 1.5 s that a page read every 2 s may never see.
-  const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Retenue", brief: "[lent]", board: "pause" }) }).then((r) => r.json());
+  const run = heldRun("pause");
+  const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Retenue", brief: run.words, board: "pause" }) }).then((r) => r.json());
   await text("En pause · 0 / 2 actives · 1 en file").waitFor();
   await page.locator("[data-test=board-awaiting-paused]").waitFor();   // what waits for him is not counted on a paused board: it never says « Rien ne vous attend. » then
   assert.equal(await page.locator("[data-test=board-awaiting-none]").count(), 0);
@@ -5146,6 +5153,7 @@ test("a board is paused from the button beside its pill: a card put on it waits 
   await page.locator("[data-test=board-awaiting-none]").waitFor();
   await page.locator("[data-test=board-line]").waitFor({ state: "detached" });
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Mettre le board en pause");
+  run.release();
 });
 
 test("a paused board is folded in the sidebar, dimmed and with no pipeline, and its « Reprendre » button resumes it", EACH, async () => {
@@ -7141,7 +7149,8 @@ test("a board of seven agents: five faces and « +1 », a peek with the card, «
   mkdirSync(join(instance, "agents"), { recursive: true });
   const lucie = agentNamed("Lucie"), others = ["Ravel", "Satie", "Bizet", "Faure", "Debussy"].map((n) => agentNamed(`${n}-7`));
   const sept = await boardNamed("Sept", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Sept"\nrecruits = ${JSON.stringify(others)}\n`).replace('handler = "card-handler"', `handler = "${lucie}"`));
-  const { id: n } = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui travaille", board: sept, brief: "tiens le run [lent]" }) })).json();
+  const run = heldRun("seven");
+  const { id: n } = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui travaille", board: sept, brief: `tiens le run ${run.words}` }) })).json();
   await page.goto(`${BASE}/boards/${sept}`);
   await hydrated();
   const pills = page.locator(".page-head [data-test=board-recruit-pills]");
@@ -7164,6 +7173,7 @@ test("a board of seven agents: five faces and « +1 », a peek with the card, «
   assert.match(await line.innerText(), /Une carte qui travaille/);
   await line.locator("[data-test=work-session]").click();
   await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
+  run.release();
   await page.goBack();
   await hydrated();
   const satie = pills.locator("[data-test=board-recruit-pill][aria-label^='Parler à Satie-7']");
@@ -7187,7 +7197,8 @@ test("demo: the header of a board of seven agents, a face's peek and its panel",
   const sept = await boardNamed("Sept", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Sept"\nrecruits = ${JSON.stringify(others)}\n`).replace('handler = "card-handler"', `handler = "${lucie}"`));
   for (const mode of ["light", "dark"]) {
     const shot = (view) => page.screenshot({ path: join(process.env.E2E_SHOTS, `${process.env.E2E_SHOT_PREFIX}-${view}-${mode}.png`) });
-    await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui travaille", board: sept, brief: "tiens le run [lent]" }) });
+    const run = heldRun(`seven-${mode}`);
+    await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui travaille", board: sept, brief: `tiens le run ${run.words}` }) });
     await page.goto(`${BASE}/boards/${sept}`);
     await hydrated();
     await page.evaluate((m) => { document.documentElement.classList.toggle("dark", m === "dark"); document.documentElement.classList.toggle("light", m === "light"); }, mode);
@@ -7203,6 +7214,7 @@ test("demo: the header of a board of seven agents, a face's peek and its panel",
     await page.locator("[role=dialog][data-state=open]").waitFor();
     await page.waitForTimeout(1500);
     await shot("panneau");
+    run.release();
     await page.keyboard.press("Escape");
     await page.locator("[role=dialog][data-state=open]").waitFor({ state: "detached" });
   }
@@ -9771,10 +9783,12 @@ test("a reply written in place under a conversation at the Director's hand sends
   const row = page.locator("[data-test=thread][data-state=director]", { hasText: "Ouvre le fil de réponse." });
   await row.waitFor({ timeout: 30000 });
   assert.ok((await row.locator("[data-test=thread-said]").innerText()).length > 0, "what the agent said is shown above the composer");
-  await row.locator("textarea").fill("Continue. [lent]");   // "[lent]" keeps the run going long enough to see it
+  const run = heldRun("thread");
+  await row.locator("textarea").fill(`Continue. ${run.words}`);
   await row.locator("textarea").press("Control+Enter");
   await page.locator("[data-test=thread][data-state=agent]", { hasText: "Ouvre le fil de réponse." }).waitFor({ timeout: 30000 });
   assert.equal(await page.locator("[data-test=thread][data-state=director]", { hasText: "Ouvre le fil de réponse." }).count(), 0, "it is no longer at the Director's hand");
+  run.release();
 });
 
 test("631:C6 ✓ on the row of a thread closes a conversation as done: it says « Clos, fait » where it was", EACH, async () => {
