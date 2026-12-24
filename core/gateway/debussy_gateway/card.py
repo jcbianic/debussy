@@ -14,9 +14,10 @@ POST   /cards/requests                          {text, files?, asked_from?}  a r
                                                  empty while the board's capacity holds it back): a card of the instance's own board, asked from `board:<id>`,
                                                  `agent:<id>`, `card:<n>` or `instance` (the default); 409 NO_SELF_BOARD, 404 ORIGIN (an unknown place),
                                                  422 ORIGIN (a wrong form), 422 TEXT
-POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups;
+POST   /cards/arm                               {board, group?, issue, type?, why?}  a card armed from an issue of one of its board's groups;
                                                  {board, pull, type?, brief?}  or from a pull request that exists (card 442), not both
-                                                 (201); 409 ARMED, HELD, NOT_IN_GROUP, GITHUB
+                                                 (201); 409 ARMED, HELD, NOT_IN_GROUP, GITHUB, and of a routine's card (card 670:
+                                                 `why` required, 422 WHY) ROUTINE_ARMS, ARMED_ONCE, ALREADY_CARDED
 POST   /agents/{id}/learn                       {among?, last?}  a card of the instance's own board that makes the agent learn (201, `learning_router`);
                                                  404 UNKNOWN; 409 NOTHING, NO_SELF_BOARD, LEARNING
 GET    /cards/board/{board}?query=&agent=&lot=  a board's cards not archived (those that match `query`, those `agent` serves, those `lot` carries) in its columns, each with its activity;
