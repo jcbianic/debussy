@@ -270,6 +270,31 @@ test("a double-click on a conversation opens it and closes none, though the page
   });
 });
 
+test("a double-click on « Fil suivant » closes nothing, though the page slides to show the next row and puts « Abandonner » under the pointer", { timeout: 180_000 }, async () => {
+  await reading(async ({ tab, row, read, titles, title, atRest, open, closed }) => {
+    await open(0);
+    await tab.waitForTimeout(600);   // the opening's own 600 ms are over
+    const [next, drop] = await Promise.all([read.locator("[data-act=pile-next]").boundingBox(), read.locator("[data-act=close-dropped]").boundingBox()]);
+    const [x, y] = [next.x + next.width / 2, next.y + next.height / 2];
+    // The window's foot cuts the next row by what lies between the two buttons: the page scrolls that far to show it whole.
+    const second = await row(titles[1]).boundingBox();
+    await tab.setViewportSize({ width: 1440, height: Math.round(second.y + second.height - (drop.y + drop.height / 2 - y)) });
+    await atRest();
+    const under = () => tab.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.dataset.act, [x, y]);
+    assert.equal(await under(), "pile-next");
+    await tab.clock.setFixedTime(new Date());
+    await tab.mouse.click(x, y);
+    await title(titles[1]).waitFor();
+    await atRest();
+    assert.equal(await under(), "close-dropped", "the page slid: without that, the second click proves nothing");
+    await tab.mouse.click(x, y);
+    await tab.clock.setFixedTime(new Date(Date.now() + 60_000));
+    await read.locator("[data-act=close-done]").click();
+    await title(titles[2]).waitFor();
+    assert.deepEqual(closed, [{ key: "b", outcome: "done" }], "closed by the button pressed for it, not by the second click");
+  });
+});
+
 test("631:C11 one draft for the row and the reading, found again after a detour", { timeout: 180_000 }, async () => {
   await reading(async ({ row, read, titles, title, open }) => {
     await row(titles[0]).locator("textarea").fill("Commencé sur la ligne");

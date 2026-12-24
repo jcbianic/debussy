@@ -69,10 +69,11 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   };
   const hold = (at: ReturnType<typeof drawn>, row: HomeThread) => { if (at.scope === scope.value && at.types === types.value) held.take(at.order, row); };
   const said = (row: HomeThread): HomeThread => ({ ...row, state: "agent", trace: "said", said: "", door: undefined, waiting: undefined, why: undefined });
-  // The second click of a double-click lands on what the first put under the pointer: for 600 ms a closing closes and opens nothing more, and an opening closes nothing (the page
-  // slides as it opens the reading: a button that closes comes where the title was).
-  let shut = -Infinity, shown = -Infinity;
-  const just = (at: number) => Date.now() - at < 600;
+  // The second click of a double-click lands on what the first put under the pointer. A conversation opened, stepped to, answered or closed moves the page, and a button that closes
+  // another may come there: for 600 ms nothing closes. After a closing nothing opens either.
+  let shut = -Infinity, slid = -Infinity;
+  const just = (at: number) => Math.abs(Date.now() - at) < 600;   // a clock set back holds nothing
+  const moved = () => { slid = Date.now(); };
   const folded = ref<string[]>([]);
   const fold = (key: string) => { folded.value = folded.value.includes(key) ? folded.value.filter((k) => k !== key) : [...folded.value, key]; };
   // Where cards are listed (« Tout », « À vous ») the list is reading until they are, and a card read that failed is a notice: it is never taken for « nothing ».
@@ -83,7 +84,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   /** Whether the page reads it: a card opens on its own page. */
   const openThread = (thread: HomeThread): boolean => {
     if (just(shut)) return false;
-    if (homeOpensInPanel(thread)) { shown = Date.now(); return true; }
+    if (homeOpensInPanel(thread)) { moved(); return true; }
     void navigateTo(`/cards/${thread.card}`);
     return false;
   };
@@ -120,7 +121,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
       failed.value = { key, act: "send", why: acting.failure.value };
       return refused();
     }
-    if (at.row) hold(at, said(at.row));
+    if (at.row) { moved(); hold(at, said(at.row)); }
     if (got.told === "held" || (!got.told && got.why)) notify.held(t("shell.home.answers.notTold"), got.why);
     else if (!at.row) notify.said(t("shell.home.answers.sent"));
     await held.during(Promise.resolve(reads.refresh?.()));
@@ -156,15 +157,16 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (got.outcome === "held") notify.held(t("shell.home.answers.notTold"), got.why);
     draft(th.key, "");
     if (composing.value === th.key) composing.value = "";
-    if (at.row) hold(at, said(at.row));
+    if (at.row) { moved(); hold(at, said(at.row)); }
     await held.during(Promise.resolve(reads.refreshThreads?.()));
     return true;
   };
   const canClose = homeCanClose;
   /** `taken` is told as soon as the server took it, before the lists are read again. */
   const close = async (th: HomeThread, outcome: "done" | "dropped", taken?: () => void): Promise<boolean> => {
-    if (just(shut) || just(shown)) return false;
-    shut = Date.now();
+    if (just(slid)) return false;
+    moved();
+    shut = slid;
     const at = drawn(th.key);
     if (!(await acting.run(() => gateway(`/api/assignments/${encodeURIComponent(th.key)}/close`, { method: "POST", body: { outcome } })))) {
       failed.value = { key: th.key, act: "close", why: acting.failure.value };
@@ -210,7 +212,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (a.act === "pull") return openPull(a.thread.card ?? 0);
     if (a.thread.type === "learning" && a.thread.card) return readPull(a.thread.card);
   };
-  return { setup: reads.setup, conversation: reads.conversation, failed, drafts, pointer: held.pointer, hold: held.hold, reading, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, title, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, folded, fold, listRead, listNotices };
+  return { setup: reads.setup, conversation: reads.conversation, failed, drafts, pointer: held.pointer, hold: held.hold, reading, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, title, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, moved, pageThread, folded, fold, listRead, listNotices };
 }
 
 const heldWhy = (a: { why?: string } | undefined): string => a?.why ?? "";
