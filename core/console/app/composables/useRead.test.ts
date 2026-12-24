@@ -301,8 +301,8 @@ test("in the browser, a failure asked ahead is the page's to ask again; an answe
   assert.deepEqual([tab.payload.data, Object.keys(tab.payload._errors)], [{ failed: 1, cards: { at: 1 } }, ["failed"]], "and the failure before it with it");
 });
 
-test("in the browser, that there is nothing there (404) is an answer: asked ahead, the page that arrives says it and does not ask twice; pointed at long before, it is asked again", async () => {
-  const { rule, later } = open();
+test("in the browser, that there is nothing there (404) is an answer: asked ahead, the page that arrives says it and does not ask twice; pointed at long before, or before the ledger moved, it is asked again", async () => {
+  const { feed, rule, later } = open();
   const none = Object.assign(new Error("404"), { statusCode: 404 });
   let times = 0;
   const agent = { key: "agent", fetch: () => { times += 1; return Promise.reject(none); } };
@@ -318,6 +318,11 @@ test("in the browser, that there is nothing there (404) is an answer: asked ahea
   later(2_000);
   await assert.rejects(async () => arrives(rule, tab, { ...agent, key: "card" }), none);
   assert.equal(times, 4);
+  rule.ahead(tab, { ...agent, key: "session" });
+  await behind();
+  feed.said("2");
+  await assert.rejects(async () => arrives(rule, tab, { ...agent, key: "session" }), none);
+  assert.equal(times, 6, "it may be there now");
 });
 
 const read = (key: string) => useRead(key, async () => 1);

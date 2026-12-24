@@ -126,8 +126,10 @@ export function ledgerFeed() {
       if (moved) wake(true);
     },
     /** This tab wrote, and left the ledger `at` that mark ("" when the gateway could not say it): what it moved is read at once, whatever
-     *  the period of who hears (`changing`), before or after the stream says it. */
+     *  the period of who hears (`changing`), before or after the stream says it. A write that no act asked (`acting`) and that moved nothing
+     *  is none (the quota the shell looks at, at each load): nothing read before it is older for it. */
     acted(at = "") {
+      if (!going && at && at === mark) return;
       acts += 1;
       const moved = !!at && at !== mark;
       if (moved) mark = at;

@@ -958,10 +958,12 @@ test("the old address of the agents, /organisation, is permanent: its query and 
   await page.waitForURL(`${BASE}/agents?view=list#bas`);
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
+  const before = errors.length;
   await page.evaluate(() => window.useNuxtApp().$router.push("/organisation/card-handler?view=costs#x"));
   await page.waitForURL(`${BASE}/agents/card-handler?view=costs#x`);
-  await expected(404, "/api/agents/card-handler");   // no agent has that id yet: its page reads it and is told so, which may land after the address
+  await page.getByText("Agent introuvable : card-handler").waitFor();   // no agent has that id yet: asked ahead of its page, and once more by it if the ledger moved meanwhile
   await expected(404, "/api/agents/card-handler/costs");
+  errors.splice(before).forEach((e) => assert.match(e, /404.*\/api\/agents\/card-handler\)$/));
 });
 
 test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", EACH, async () => {

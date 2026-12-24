@@ -221,7 +221,6 @@ async function tabAt(path) {
   const context = await browser.newContext();
   const [name, ...value] = cookie.split("=");
   await context.addCookies([{ name, value: value.join("="), url: counted.url }]);
-  await context.route("**/api/account/quota/probe", (r) => r.abort());   // its answer is an act: the tab reads everything again, maybe while a page opens
   const page = await context.newPage();
   await page.goto(`${counted.url}${path}`);
   return { page, close: () => context.close() };
@@ -301,7 +300,6 @@ test("656:C1 opening a card from its board reads it once", { timeout: 120_000 },
   const context = await browser.newContext();
   const [name, ...value] = cookie.split("=");
   await context.addCookies([{ name, value: value.join("="), url: counted.url }]);
-  await context.route("**/api/account/quota/probe", (r) => r.abort());   // its answer is an act: the tab reads everything again, maybe while the card opens
   const page = await context.newPage();
   await page.goto(`${counted.url}/boards/${BOARD}`);
   await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);   // before it, the click would load the page again

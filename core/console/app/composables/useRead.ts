@@ -46,10 +46,11 @@ export function readRule(server: boolean = import.meta.server, kept: number = KE
   const asks = new WeakMap<object, Asked>();   // how the browser asked each answer of theirs: by the answer, since a read may be superseded and its answer never held
   const last = new Map<string, Asked>();   // how what each key's readers draw was asked
   const underWay = (app: NuxtApp) => under.get(app) ?? under.set(app, new Map()).get(app)!;
-  /** The read of `key` one who asks it now joins: under way since the tab's last act or, for the arrival it was asked for, answered that there is nothing there. */
+  /** The read of `key` one who asks it now joins: under way since the tab's last act or, for the arrival it was asked for and while the ledger stands,
+   *  answered that there is nothing there. */
   const joined = (app: NuxtApp, key: string) => {
     const begun = underWay(app).get(key);
-    return begun?.asked.acts === feed.acts && (!begun.none || now() - begun.asked.at < ARRIVAL_MS) ? begun : undefined;
+    return begun?.asked.acts === feed.acts && (!begun.none || (begun.asked.mark === feed.mark && now() - begun.asked.at < ARRIVAL_MS)) ? begun : undefined;
   };
   const askedNow = (key: string): Asked => ({ key, at: now(), mark: feed.mark, acts: feed.acts });
   const noting = <T>(answer: T, asked: Asked): T => { if (declared.has(asked.key) && Object(answer) === answer) asks.set(answer as object, asked); return answer; };

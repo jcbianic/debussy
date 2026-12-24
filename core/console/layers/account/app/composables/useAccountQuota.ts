@@ -1,4 +1,4 @@
-// `look` asks the probe to read when stale (at most once per 30 min, the gateway decides)
+// `look` asks the probe to read a quota that is not fresh (at most once per 30 min, the gateway decides)
 import type { AccountPaceKind, AccountPaceMode, AccountTried } from "../utils/account";
 
 // `read`: the gateway answered, or failed to; until then a quota that is null is not one that cannot be read.
@@ -6,10 +6,10 @@ import type { AccountPaceKind, AccountPaceMode, AccountTried } from "../utils/ac
 export function useAccountQuota(o: { look?: boolean; queued?: Readonly<Ref<number>>; harness?: "claude" | "vibe" } = {}) {
   const api = useAccountApi();
   const harness = o.harness === "claude" ? "" : o.harness ?? "";
-  const { data, refresh } = usePolledRead(harness ? `account-quota-${harness}` : "account-quota", () => api.quota(harness).catch(() => null), { ms: 60_000 });
+  const { data, ready, refresh } = usePolledRead(harness ? `account-quota-${harness}` : "account-quota", () => api.quota(harness).catch(() => null), { ms: 60_000 });
   const quota = computed({ get: () => data.value ?? null, set: (q) => { data.value = q; } });
   const read = computed(() => data.value !== undefined);
-  if (o.look) onMounted(() => { api.probe(false, harness).then((q) => { quota.value = q; }).catch(() => {}); });
+  if (o.look) onMounted(() => { ready.then(async () => { if (!quota.value?.fresh) quota.value = await api.probe(false, harness); }).catch(() => {}); });
 
   const act = useAct();
   const measure = () => act.run(async () => { quota.value = await api.probe(true, harness); });

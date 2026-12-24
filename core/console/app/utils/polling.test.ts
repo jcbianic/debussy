@@ -424,6 +424,20 @@ test("a slow read of a ledger that never rests keeps its period, but what this t
   assert.equal(reads, 3, "the stream said the move before the act answered");
 });
 
+test("a write that no act asked and that moved nothing is no act of the tab", () => {
+  const feed = ledgerFeed();
+  feed.said("a:0");
+  feed.acted("a:0");
+  assert.equal(feed.acts, 0, "the shell looked at the quota");
+  const end = feed.acting();
+  feed.acted("a:0");
+  end();
+  assert.equal(feed.acts, 1, "a gesture may have changed what the mark does not say");
+  feed.acted("a:1");
+  feed.acted();
+  assert.equal(feed.acts, 3, "the ledger moved, or may have");
+});
+
 test("what an act of the tab wakes waits for that act to end, then comes once, the page's reads before the shell's", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const feed = ledgerFeed();
