@@ -4,12 +4,12 @@ import type { JournalAttachment, JournalFilter, JournalLine } from "~/utils/jour
 
 definePageMeta({
   crumbs: [{ label: tk("shell.crumbs.instance") }],
-  reads: () => { const read = instanceReads(); return [read.upkeep(), read.setup(), read.shortcuts(), read.persona(), read.draft(), read.logins(), read.artifacts()]; },
+  reads: () => { const read = instanceReads(); return [read.upkeep(), read.setup(), read.shortcuts(), read.persona(), read.draft(), read.logins(), read.artifacts(), read.update(), read.repository()]; },
 });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
 const evolution = useEvolutionDialog(() => "instance");
-const { repository } = browserReads(useInstanceRepository);
+const { repository } = useInstanceRepository();
 const avatar = useInstanceAvatar();
 const keys = useInstanceShortcuts();
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;

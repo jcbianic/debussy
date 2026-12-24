@@ -11,6 +11,8 @@ export const instanceReads = (api = useInstanceApi()) => ({
   draft: () => ({ key: "instance-draft", fetch: () => api.draft() }),
   logins: () => ({ key: "instance-logins", fetch: () => api.logins(), outside: true }),
   artifacts: () => ({ key: "instance-artifacts", fetch: () => api.artifactsFirst(), outside: true }),
+  update: () => ({ key: "instance-update", fetch: () => soon(api.update().catch(() => null)), outside: true }),
+  repository: () => ({ key: "instance-repository", fetch: () => soon(api.repository().catch(() => null)), outside: true }),
   /** The Library's skins (useLibraryRead). */
   palettes: () => ({ key: copiedKey("palettes"), fetch: () => soon(api.palettes()), outside: true }),
   styles: () => ({ key: copiedKey("styles"), fetch: () => soon(api.styles()), outside: true }),

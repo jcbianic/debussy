@@ -180,7 +180,7 @@ class Directors:
     def logins(self) -> list[Login]:
         accounts = self._read()["logins"]
         sole = _sole(accounts)
-        return [Login(login, a["name"], a["state"], self.avatar(login) is not None, login == sole) for login, a in accounts.items()]
+        return [Login(login, a["name"], a["state"], self._pictured(login), login == sole) for login, a in accounts.items()]
 
     def names(self) -> dict[str, str]:
         """How a person reads each Director, by its key (`caller.key`): one `stat`, no image looked for. A revoked login keeps its name on what it signed."""
@@ -204,6 +204,10 @@ class Directors:
             except OSError:
                 continue
         return None
+
+    def _pictured(self, login: str) -> bool:
+        """Whether a login has an image, which is not read."""
+        return any((self.runtime / f"directors.avatar.{login}.{extension}").is_file() for extension in AVATAR_TYPES.values())
 
     def set_avatar(self, login: str, data: bytes, content_type: str) -> None:
         """A login's image: a PNG, a JPEG or a WebP (its content type is given, and its bytes must be of that kind) of `AVATAR_MAX`

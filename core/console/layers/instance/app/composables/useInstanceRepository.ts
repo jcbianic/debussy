@@ -1,9 +1,9 @@
-// The read starts git: it is outside the ledger (`outside`), and a page reads it in the browser, which holds no server's render (`browserReads`).
+// The read starts git: it is outside the ledger (`outside`), and a server's render waits for it a moment only (`soon`).
 // `repository`: nothing until it is read, null when the gateway does not say it.
 import type { InstanceAligned } from "../utils/instance";
 export function useInstanceRepository() {
   const api = useInstanceApi();
-  const { data: repository, refresh } = useRead("instance-repository", () => api.repository().catch(() => null));
+  const { data: repository, refresh } = useRead(...readOf(instanceReads(api).repository()));
   usePolling(refresh, { key: "instance-repository", ms: 60_000, outside: true });
 
   const act = useAct();
