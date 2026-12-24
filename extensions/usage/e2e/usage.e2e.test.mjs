@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanEnv, e2ePorts, ended, launched, metaKey, onKilled, pressed, up } from "../../../core/console/e2e/env.mjs";
+import { warm } from "../../../core/console/e2e/warm.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const core = join(here, "..", "..", "..", "core");
@@ -24,7 +25,7 @@ const procs = [];
 let tmp, aside, instance, env, browser, page, cookie, card;
 const requests = [];
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
-const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
+let debussy, python;
 const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 const usageDir = () => join(tmp, "runtime", "extensions", "usage");
 
@@ -42,12 +43,13 @@ before(async () => {
     DEBUSSY_GH: join(core, "console", "e2e", "fake-gh.py"), DEBUSSY_INSTANCE: instance,
     PYTHONPATH: [join(here, ".."), join(here, "installed"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
   };
-  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
+  ({ debussy, python } = warm(core, env));
+  const login = python("from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')");
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await up(procs[0], `http://127.0.0.1:${GATEWAY}/health`, BASE);
-  const adopted = spawnSync("uv", ["run", "python", "-c", "import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
-    + "Ids(open_ledger(Settings.from_env().ledger)).adopt([sys.argv[1]], 'board')", BOARD], { cwd: core, env, encoding: "utf8" });
+  const adopted = python("import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
+    + "Ids(open_ledger(Settings.from_env().ledger)).adopt([sys.argv[1]], 'board')", BOARD);
   assert.equal(adopted.status, 0, adopted.stderr);
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: "jc", password: "un mot de passe" }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];

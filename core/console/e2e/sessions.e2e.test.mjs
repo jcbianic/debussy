@@ -13,6 +13,7 @@ import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { answered, cleanEnv, e2ePorts, ended, freePort, launched, metaKey, onKilled, pressed, up } from "./env.mjs";
+import { warm } from "./warm.mjs";
 
 // Each test's own limit, given in place so that node keeps its line: `scripts/e2e.mjs` bounds a whole file, or a whole part of this one; `before` has its own.
 const EACH = { timeout: 300_000 };   // for a test that hangs, not for a slow machine: the longest takes half a minute on the CI, a minute on a slow runner
@@ -45,8 +46,9 @@ let tmp, aside, instance, env, browser, page, errors, key, cookie, running = "",
 // The boards the instance holds from the start: files at ids of the emitted form, which a new ledger adopts (ADR 0076); a word would be left aside.
 const SELF = "sefbrd", DRAFT = "brw1nn";
 let fluxId;
+let debussy, python;   // what a test types (warm.mjs)
 // The gateway answers only whoever presents the Director's session (ADR 0027): the tests that speak to it directly carry its cookie.
-// A synchronous `debussy` (spawnSync) holds the event loop: a kept-alive socket may outlive the gateway's keep-alive meanwhile, and the next request
+// A synchronous `debussy` holds the event loop: a kept-alive socket may outlive the gateway's keep-alive meanwhile, and the next request
 // finds it closed before any answer (UND_ERR_SOCKET), which nothing retries for a POST. That one request is asked again, on a new socket.
 const gateway = async (path, init = {}) => {
   const ask = () => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
@@ -92,8 +94,9 @@ before(async () => {
     DEBUSSY_MISTRAL_API: `http://127.0.0.1:${mistralPort}/v1`, DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream, PYTHONPATH: [join(here, "probe"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
+  ({ debussy, python } = warm(core, env));
   // `debussy start` refuses without the Director's login (typed on a terminal): here, the same login set through the domain
-  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
+  const login = python("from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')");
   assert.equal(login.status, 0, login.stderr);
   const started = spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: ["ignore", "pipe", "pipe"] });
   for (const [stream, out] of [[started.stdout, process.stdout], [started.stderr, process.stderr]]) stream.on("data", (chunk) => { serviceOutput += chunk; out.write(chunk); });   // seen, and kept: a test reads what the services said
@@ -104,8 +107,8 @@ before(async () => {
   // `boardNamed` and `agentNamed` ask the system for an id.
   const source = readFileSync(fileURLToPath(import.meta.url), "utf8");
   const written = (kind) => [...new Set([...source.matchAll(new RegExp(`"${kind}", "([a-z0-9-]+)\\.toml"`, "g"))].map((m) => m[1]))].join(",");
-  const adopted = spawnSync("uv", ["run", "python", "-c", "import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
-    + "ids = Ids(open_ledger(Settings.from_env().ledger)); [ids.adopt([x for x in a.split(',') if x], k) for a, k in zip(sys.argv[1:], ('board', 'agent'))]", written("boards"), written("agents")], { cwd: core, env, encoding: "utf8" });
+  const adopted = python("import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
+    + "ids = Ids(open_ledger(Settings.from_env().ledger)); [ids.adopt([x for x in a.split(',') if x], k) for a, k in zip(sys.argv[1:], ('board', 'agent'))]", written("boards"), written("agents"));
   assert.equal(adopted.status, 0, adopted.stderr);
   key = readFileSync(join(tmp, "runtime", "director.key"), "utf8").trim();   // made by `debussy start`, before the gateway
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: "jc", password: "un mot de passe" }) });
@@ -318,7 +321,7 @@ test("413:C7, 651:C9 the door asks the Director's login, and the key founds noth
 
 test("651:C3 an invitation: the Director chooses their password at /welcome, and the console opens under their login, name and image", EACH, async () => {
   // `debussy director invite` needs the hub's terminal (3 without one): the same verb, through the domain
-  const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('bob', 'Bob'))"], { cwd: core, env, encoding: "utf8" });
+  const invited = python("from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('bob', 'Bob'))");
   assert.equal(invited.status, 0, invited.stderr);
   const secret = invited.stdout.trim();
   const context = await browser.newContext();
@@ -338,12 +341,12 @@ test("651:C3 an invitation: the Director chooses their password at /welcome, and
   assert.equal(again.status, 401);
   await context.close();
   // bob goes: with jc alone active, the terminal's `debussy` signs as jc, as the tests after this one expect (cli/common.py)
-  const revoked = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.revoke('bob')"], { cwd: core, env, encoding: "utf8" });
+  const revoked = python("from debussy.kernel.settings import Settings; Settings.from_env().directors.revoke('bob')");
   assert.equal(revoked.status, 0, revoked.stderr);
 });
 
 test("449:C1 the Logins region lists the logins as the terminal does, and the console says the browser is at the hub", EACH, async () => {
-  const listed = spawnSync("uv", ["run", "python", "-c", "import json; from debussy.kernel.settings import Settings; print(json.dumps([[x.login, x.name, x.state] for x in Settings.from_env().directors.logins()]))"], { cwd: core, env, encoding: "utf8" });
+  const listed = python("import json; from debussy.kernel.settings import Settings; print(json.dumps([[x.login, x.name, x.state] for x in Settings.from_env().directors.logins()]))");
   assert.equal(listed.status, 0, listed.stderr);
   const terminal = JSON.parse(listed.stdout);
   assert.ok(terminal.some(([login, , state]) => login === "jc" && state === "active"));
@@ -390,13 +393,13 @@ test("449:C2 the Logins region invites erin; her link, opened in another browser
   assert.equal(again.status, 401);
   await context.close();
   // erin goes: with jc alone active, the terminal's `debussy` signs as jc, as the tests after this one expect (cli/common.py)
-  const revoked = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.revoke('erin')"], { cwd: core, env, encoding: "utf8" });
+  const revoked = python("from debussy.kernel.settings import Settings; Settings.from_env().directors.revoke('erin')");
   assert.equal(revoked.status, 0, revoked.stderr);
 });
 
 test("449:C3/C4 the Logins region revokes carl, whose next request leads back to the door; jc, the only active login, is refused", EACH, async () => {
   const py = (code) => {
-    const r = spawnSync("uv", ["run", "python", "-c", `from debussy.kernel.settings import Settings; d = Settings.from_env().directors; ${code}`], { cwd: core, env, encoding: "utf8" });
+    const r = python(`from debussy.kernel.settings import Settings; d = Settings.from_env().directors; ${code}`);
     assert.equal(r.status, 0, r.stderr);
     return r.stdout.trim();
   };
@@ -3098,7 +3101,6 @@ async function blackout(ms) {
   await page.route("**/api/**", refuse);
   setTimeout(() => page.unroute("**/api/**", refuse).catch(() => {}), ms);
 }
-const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
 /** An agent asked for by its name, as ADR 0076 wants: the system emits its id, and its file carries the name (`extra` is added to it). */
 const agentNamed = (name, extra = "") => {
   const made = debussy("agent", "create", "--name", name, "--json");
@@ -3755,7 +3757,7 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
   const card = (await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Attend jc sur un board masqué", board: X }) })).json()).id;
   assert.equal(debussy("card", "artifact", "--id", String(card), "--type", "demo", "--file", demo).status, 0);
   for (let i = 0; i < 300 && !(await (await gateway("/cards/awaiting")).json()).cards.some((c) => c.card.id === card); i++) await new Promise((r) => setTimeout(r, 200));
-  const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('clara', 'Clara'))"], { cwd: core, env, encoding: "utf8" });
+  const invited = python("from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('clara', 'Clara'))");
   assert.equal(invited.status, 0, invited.stderr);
   const secret = invited.stdout.trim();
   const opened = [];   // every context this test opens, closed whatever happens
@@ -7278,7 +7280,7 @@ test("the number of a recruit filters the board to its cards: the chip says how 
 });
 
 test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", EACH, async () => {
-  const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
+  const run = (...args) => debussy("run", "--detach", "--", ...args);
   try {
     assert.equal(run("sleep", "120").status, 0);
     assert.equal(run("sleep", "121").status, 0);
@@ -7312,7 +7314,7 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
 });
 
 test("the File tab's panel follows a job: « un » is there, « deux » arrives with no reload, a failure says its code, and ?job= reopens the panel", EACH, async () => {
-  const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
+  const run = (...args) => debussy("run", "--detach", "--", ...args);
   try {
     const first = run("sh", "-c", "echo un; sleep 3; echo deux; sleep 60");   // its id is printed: the jobs of the tests before took the first ones
     assert.equal(first.status, 0);
@@ -7350,7 +7352,7 @@ test("the File tab's panel follows a job: « un » is there, « deux » arrives 
 });
 
 test("the File tab pauses the line: a job asked then waits with « file en pause », the Home says it, and « Relancer la file » starts it", EACH, async () => {
-  const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
+  const run = (...args) => debussy("run", "--detach", "--", ...args);
   try {
     await page.goto(`${BASE}/observability`);
     await hydrated();   // a click on what the server drew, before the page is hydrated, does nothing
@@ -7940,7 +7942,7 @@ test("a video deposited on a card is played in the console, in its versions and 
   });
   const file = join(tmp, "parcours.webm");
   writeFileSync(file, Buffer.from(b64, "base64"));
-  execFileSync("uv", ["run", "debussy", "card", "artifact", "--id", String(card), "--type", "demo", "--file", file], { cwd: core, env });
+  assert.equal(debussy("card", "artifact", "--id", String(card), "--type", "demo", "--file", file).status, 0);
   await page.goto(`${BASE}/boards/video/cards/${card}?tab=demo`);
   const video = page.locator("video[data-test=card-video]");
   await video.waitFor();
@@ -9576,7 +9578,7 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
   // A source acme/templates, a repository git finds in place of github.com/acme/ (as acme/demo), offering a palette and a style, plugged as the
   // Director does it. The palette gives the colours of Contraste (every token, both modes); the style is Orbite's, its corners and its depth changed.
   const templates = join(aside, "github", "acme", "templates");
-  const TOKENS = JSON.parse(execFileSync("uv", ["run", "python", "-c", "import json; from debussy.instance.palette import TOKENS; print(json.dumps(TOKENS))"], { cwd: core, encoding: "utf8" }));
+  const TOKENS = JSON.parse(python("import json; from debussy.instance.palette import TOKENS; print(json.dumps(TOKENS))").stdout);
   const contraste = readFileSync(join(consoleDir, "app/assets/css/theme/palettes/contraste.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const tokens = (dark) => Object.fromEntries([...(new RegExp(`^html${dark ? "\\.dark" : ""}\\[data-palette="contraste"\\]\\s*\\{([^}]*)\\}`, "m").exec(contraste)?.[1] ?? "").matchAll(/--sk-([a-z0-9-]+)\s*:\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]));
   const light = tokens(false), dark = { ...light, ...tokens(true) };
@@ -10016,8 +10018,8 @@ test("a board whose definition no longer reads says why and keeps what the ledge
   assert.equal((await gateway(`/boards/${broken}/capacity`, { method: "PUT", headers: json, body: JSON.stringify({ value: 2 }) })).status, 200);
   const old = '[board]\nname = "Cassé"\n[[states]]\nid = "todo"\n[[decisions]]\nid = "go"\noptions = [{ id = "ok", green = true }]\n';   // ADR 0021's decisions: a card type's since 0022
   writeFileSync(join(instance, "boards", `${broken}.toml`), old);
-  const wrote = spawnSync("uv", ["run", "python", "-c", "import sys; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
-    + "db = open_ledger(Settings.from_env().ledger).db; db.execute('UPDATE boards SET definition=? WHERE id=?', (sys.argv[1], sys.argv[2])); db.commit()", old, broken], { cwd: core, env, encoding: "utf8" });   // as a grammar that changed since the board was adopted leaves it (the pass adopts only what reads)
+  const wrote = python("import sys; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
+    + "db = open_ledger(Settings.from_env().ledger).db; db.execute('UPDATE boards SET definition=? WHERE id=?', (sys.argv[1], sys.argv[2])); db.commit()", old, broken);   // as a grammar that changed since the board was adopted leaves it (the pass adopts only what reads)
   assert.equal(wrote.status, 0, wrote.stderr);
   await page.goto(`${BASE}/instance/boards/${broken}`);
   await hydrated();
@@ -10290,7 +10292,7 @@ test("a questionnaire is a bubble in the conversation: an option is chosen there
 });
 
 test("two Directors act on one card: the journal signs each by their name (a login without one), and /director says who asks", EACH, async () => {
-  const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('carol', 'Carol'))"], { cwd: core, env, encoding: "utf8" });
+  const invited = python("from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('carol', 'Carol'))");
   assert.equal(invited.status, 0, invited.stderr);
   const welcome = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret: invited.stdout.trim(), password: "le mot de passe de carol" }) });
   assert.equal(welcome.status, 204);
@@ -10328,7 +10330,7 @@ test("the trend of a board is read: the band of a tracked figure, a far value at
     ids.push((await made.json()).id);
   }
   const measures = TREND_LINES.map(([suite, lines], i) => [String(ids[i]), `2026-11-${String(10 + i).padStart(2, "0")}T10:00:00Z`, suite, String(lines), String(49_000 + i * 40)]);
-  const written = spawnSync("uv", ["run", "python", "-c", [
+  const written = python([
     "import json, sys",
     "from debussy.journal import Entry, Journal",
     "from debussy.kernel.caller import DIRECTOR",
@@ -10339,7 +10341,7 @@ test("the trend of a board is read: the band of a tracked figure, a far value at
     "    for card, at, suite, added, lines in json.loads(sys.argv[1]):",
     "        data = {'commit': 'c' + card, 'suite': suite, 'source_added': added, 'source_removed': '0', 'source_lines': lines, 'reference': ''}",
     "        Journal(ledger).write(Entry('card:' + card, at, DIRECTOR, 'measured', 'mesure', data=data, state='build'))",
-  ].join("\n"), JSON.stringify(measures)], { cwd: core, env, encoding: "utf8" });
+  ].join("\n"), JSON.stringify(measures));
   assert.equal(written.status, 0, written.stderr);
   for (const id of ids) assert.equal(debussy("card", "state", "--id", String(id), "--to", "done").status, 0);
   const before = errors.length;
@@ -10373,8 +10375,8 @@ test("the trend of a board is read: the band of a tracked figure, a far value at
     assert.match(await english.innerText(), /usual range 7\.6 – 16\.4 \(n 9\)/);
     assert.match(await english.locator(".line-chart__point title").last().textContent(), /^#\d+ · 400$/);
     assert.match(await page.locator("[data-test=quality-table] caption").first().textContent(), /value of each card/);
-    await english.locator(".line-chart__point").nth(2).click();
-    await page.waitForURL(`**/cards/${ids[2]}`);
+    await english.locator(".line-chart__point").nth(4).click();   // 13, which no other card has: those that end in the same second stand on one another where their figures are the same
+    await page.waitForURL(`**/cards/${ids[4]}`);
   } finally {
     await page.context().addCookies([{ name: "debussy-lang-demo", value: "fr", url: BASE }]);
     await page.evaluate(() => document.documentElement.classList.add("dark"));

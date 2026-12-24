@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { cleanEnv, e2ePorts, ended, launched, onKilled, up } from "./env.mjs";
+import { warm } from "./warm.mjs";
 
 const EACH = { timeout: 120_000 };
 const here = dirname(fileURLToPath(import.meta.url));
@@ -17,7 +18,7 @@ const BASE = `http://127.0.0.1:${CONSOLE}`;
 const BOARD = "pl4nbd";   // a board's file at an id of the emitted form, which a new ledger adopts (ADR 0076)
 const json = { "content-type": "application/json" };
 
-let tmp, instance, env, browser, page, cookie, errors;
+let tmp, instance, env, debussy, python, browser, page, cookie, errors;
 const procs = [];
 
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
@@ -36,12 +37,13 @@ before(async () => {
     ...cleanEnv(process.env), TZ: "UTC", DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_INSTANCE: instance,
     DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_VIBE: join(here, "fake-vibe.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
   };
-  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
+  ({ debussy, python } = warm(core, env));
+  const login = python("from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')");
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await up(procs[0], `http://127.0.0.1:${GATEWAY}/health`, BASE);
-  const adopted = spawnSync("uv", ["run", "python", "-c", "import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
-    + "Ids(open_ledger(Settings.from_env().ledger)).adopt([sys.argv[1]], 'board')", BOARD], { cwd: core, env, encoding: "utf8" });
+  const adopted = python("import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
+    + "Ids(open_ledger(Settings.from_env().ledger)).adopt([sys.argv[1]], 'board')", BOARD);
   assert.equal(adopted.status, 0, adopted.stderr);
   readFileSync(join(tmp, "runtime", "director.key"), "utf8");   // made by `debussy start`, before the gateway
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: "jc", password: "un mot de passe" }) });
@@ -307,7 +309,7 @@ test("a blocked intake offers no « Armer » and says what it waits for; its blo
   assert.match(await tile.locator("[data-test=plan-blocker]").innerText(), /bloquée par Poser le socle/);
 
   const armed = await post(`/plan/intakes/${first.split(":")[1]}/arm`, {});
-  const moved = spawnSync("uv", ["run", "debussy", "card", "state", "--id", String(armed.id), "--to", "done"], { cwd: core, env, encoding: "utf8" });
+  const moved = debussy("card", "state", "--id", String(armed.id), "--to", "done");
   assert.equal(moved.status, 0, moved.stderr + moved.stdout);
   await page.goto(`${BASE}/plan/features/${feature.split(":")[1]}`);
   await hydrated();

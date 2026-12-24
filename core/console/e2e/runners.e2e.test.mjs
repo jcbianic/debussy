@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { cleanEnv, e2ePorts, ended, freePort, launched, onKilled, up } from "./env.mjs";
+import { warm } from "./warm.mjs";
 
 const EACH = { timeout: 120_000 };
 const here = dirname(fileURLToPath(import.meta.url));
@@ -21,7 +22,7 @@ let root, hubEnv, runnerEnv, runnerFolder, door, fingerprint, browser, page, err
 const json = { "content-type": "application/json" };
 
 // `debussy` of the Hub (its instance and runtime) and of the runner (a folder of its own: no instance, no runtime).
-const hub = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env: hubEnv, encoding: "utf8" });
+let hub, python;
 const atRunner = (args, input = "") => spawnSync("uv", ["run", "--project", core, "debussy", ...args], { cwd: runnerFolder, env: runnerEnv, encoding: "utf8", input });
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie, connection: "close" } });   // no socket is kept: the gateway closes an idle one after 5 s, which a synchronous `debussy` may outlast
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -55,7 +56,8 @@ before(async () => {
   hubEnv = { ...cleanEnv(process.env), TZ: "UTC", DEBUSSY_RUNTIME: join(root, "runtime"), DEBUSSY_INSTANCE: instance, DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"), DEBUSSY_VIBE: join(here, "fake-vibe.py") };
   // The runner has no runtime and no instance: only its own harness (the fake) and the folder it works in.
   runnerEnv = { ...cleanEnv(process.env), TZ: "UTC", DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
-  const login = spawnSync("uv", ["run", "python", "-c", `from debussy.kernel.settings import Settings; Settings.from_env().directors.found('${LOGIN}', '${LOGIN}', '${PASSWORD}')`], { cwd: core, env: hubEnv, encoding: "utf8" });
+  ({ debussy: hub, python } = warm(core, hubEnv));
+  const login = python(`from debussy.kernel.settings import Settings; Settings.from_env().directors.found('${LOGIN}', '${LOGIN}', '${PASSWORD}')`);
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env: hubEnv, stdio: "inherit" }));
   await up(procs[0], `http://127.0.0.1:${GATEWAY}/health`, BASE);

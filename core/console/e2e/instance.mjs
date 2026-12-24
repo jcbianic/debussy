@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanEnv, ended, freePort, up } from "./env.mjs";
+import { warm } from "./warm.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const OWN_CORE = resolve(here, "..", "..");
@@ -39,7 +40,7 @@ export async function throwaway({ core = OWN_CORE, consolePort, founded = true }
     const { command, args: argv, cwd } = debussyCommand(core, args);
     return spawnSync(command, argv, { cwd, env, encoding: "utf8", ...options });
   };
-  const python = (code, ...argv) => spawnSync("uv", ["run", "python", "-c", code, ...argv], { cwd: core, env, encoding: "utf8" });
+  const { debussy, python } = warm(core, env);
   let start, stopping;
   const stop = () => (stopping ??= (async () => {
     if (start && start.exitCode === null) {
@@ -64,7 +65,7 @@ export async function throwaway({ core = OWN_CORE, consolePort, founded = true }
     return {
       url, gatewayUrl: `http://127.0.0.1:${gateway}`, instance: join(root, "instance"), key: () => readFileSync(join(root, "runtime", "director.key"), "utf8").trim(),
       exited: new Promise((done) => start.once("exit", (status) => done(status ?? 1))),
-      debussy: (...args) => run(args),
+      debussy,
       // A board's file written by hand is read at an id of the emitted form that the registry knows (ADR 0076): this inscribes `ids` as a fixture would.
       adopt: (kind, ...ids) => python("import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
         + "Ids(open_ledger(Settings.from_env().ledger)).adopt(sys.argv[2:], sys.argv[1])", kind, ...ids),
