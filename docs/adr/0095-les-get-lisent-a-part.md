@@ -1,7 +1,8 @@
 # ADR 0095 — Les GET lisent à part : une connexion d'écriture sous verrou, une connexion de lecture par thread
 
 **Statut** : proposé (2026-11-24), carte 155 de l'instance medicis, « le verrou unique du ledger : les lectures s'attendent ». La
-pile T1a à T3 livre le modèle ; la mesure est dans le relevé de la carte.
+pile T1a à T3 livre le modèle ; la mesure est dans le relevé de la carte. `OUTSIDE` et l'alternative « un cache des lectures »
+amendées par l'ADR 0126 (2026-12-23), voir la fin.
 
 ## Le problème
 
@@ -103,3 +104,20 @@ cesse. Mesuré sur le banc (4 boards, 600 cartes) : la rafale des 27 lectures co
 Mesuré sur le banc (la passerelle seule, les 27 lectures d'une page à la fois, médianes) : à chaud 1,25-1,31 s → 0,33 s, et 1,8 s →
 0,33 s de CPU ; à froid 1,7-2,7 s → 0,46 s, et 2,4-3,8 s → 0,36 s de CPU ; la mémoire après des rafales 191-213 → 127-130 Mo. Le prix :
 une lecture brève qui arrive derrière une lecture lente du ledger (le digest, 250 ms) attend le bail, 88 ms au lieu de 24.
+
+## Amendement du 2026-12-23 (ADR 0126) : ce qui lit des fichiers par milliers lit à côté, et une réponse qui tient ne prend pas de tour
+
+`OUTSIDE` ne tenait que ce qui lance un processus ou atteint le réseau. `GET /skills/sources/usage` y entre sur une mesure : la première fois,
+l'usage des skills se lit dans les flux de tous les runs de l'instance, 19 s sur le banc, qui tenaient la file, puis la place à côté. Cette
+première lecture dure maintenant 1,4 s ; les suivantes ne lisent que les runs finis depuis.
+
+« Un cache des lectures » était écarté parce qu'il « traite le symptôme route par route ». L'ADR 0087 a depuis posé un repère que toute écriture
+bouge. La passerelle garde sous lui, d'une seule façon pour toutes les lectures que la console redemande, ce qu'elle vient de répondre (0126 D4,
+`kept.py`) : aucune route n'a de cache à elle, aucune écriture n'a de réponse à oublier. Ce qui est redonné ne passe pas par la file ; ce qui est
+relu y prend son tour, une fois pour tous ceux qui le demandent.
+
+Une seconde liste naît à côté d'`OUTSIDE`, `AT_ONCE` : les lectures qui coûtent moins que leur tour, que la boucle répond elle-même, sans file ni thread.
+Chacune dit ce qu'elle lit, quelques petits fichiers au plus ; la suite refuse qu'elle lise une ligne du ledger ou lance un processus, ce qui
+retiendrait toutes les autres (`test_lanes_gateway.py`). `/instance` quitte `OUTSIDE` pour elle : son commit se lit une fois, au démarrage.
+
+`mark()`, resté sous le vrai verrou, en sort : le repère se lit sur une troisième connexion, qui n'écrit rien (0087, amendée le même jour).

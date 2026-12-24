@@ -73,3 +73,22 @@ Run the verb for N = 1 and for N = 10 and assert the same bound: an N+1 grows wi
 of the card, in the brick's own tests, through its interface (`world.ledger.metered()` in the suite); no `timing` is involved.
 `statements_per_call` of `top` and `compare` is the same count, averaged per call on the instance. A test holds this example against a
 real verb (`test_the_query_test_of_the_method_holds`).
+
+## 7. Measure what a reader waits for
+
+`timing` counts the gateway's time. A reader also waits for the server's draw, the network and the browser's own work, so the target is set
+there: **200 ms from the gesture to what is read** (ADR 0126). It runs from the click, the key or the reload to the end of the first frame where
+the content asked for can be read, not to the last read nor to the hydration; the median, on a machine at rest. An act runs from its click to
+the frame that shows what it did.
+
+- **Serve the build on a copy of an instance of some size.** A small one hides what grows: boards of hundreds of cards, thousands of sessions.
+- **Time it from inside the page.** With Playwright, take the gesture's `event.timeStamp`, wait until a test of the content holds (a tile of the
+  board, the title of the card), then for that frame to end (a `MessageChannel` message posted from `requestAnimationFrame`). Seen from the
+  script outside, the round trips to the browser count as the page's.
+- **Then measure without a test of the content**: the last frame in which anything visible changed. A page is read from its title on, and what comes
+  after it (a document, a diff, the lines of a tab) moves it: a selector stops where whoever wrote it looked.
+- **Compare two builds turn by turn, on one gateway, in one browser.** A machine at work moves every figure by more than most changes gain.
+- **Prefer what the load does not move**: the statements of a route (section 6), the reads a page asks before its content
+  (`core/console/e2e/ssr-reads.e2e.test.mjs`), the components it makes, the elements a gesture styles again (`UpdateLayoutTree` in a trace), the
+  bytes of its HTML.
+- **Measure an act twice**: on a ledger at rest, and while another process writes every second. What its write wakes is then in its way.

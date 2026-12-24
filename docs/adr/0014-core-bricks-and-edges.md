@@ -1,7 +1,9 @@
 # ADR 0014 — `core/` rangé par ce qu'on y cherche : un domaine fait de briques, et trois bords (CLI, passerelle, console)
 
 **Statut** : accepté (2026-11-08, le Directeur). *Amendé par l'ADR 0060* (D3) : une table appartient à une brique **ou à un module du
-domaine** (l'instance, l'artefact), et seul son store l'écrit. Remplace la disposition de l'ADR 0011 D11 et de l'ADR 0013 (« `core/src/debussy/`
+domaine** (l'instance, l'artefact), et seul son store l'écrit. *Amendé par l'ADR 0126* (2026-12-23) : la coque nomme aussi les premières
+lectures des briques (D6), et la liste des boards ne dit d'un board que ce qu'une liste en dessine ; `GET /boards/{id}` et `debussy board
+show` le disent entier. Remplace la disposition de l'ADR 0011 D11 et de l'ADR 0013 (« `core/src/debussy/`
 domain / service / repository / api ») ; les décisions de fond de 0011 à 0013 (le CLI, le registre, le module de session) restent.
 
 Avant d'ajouter les briques Carte et Board, `core/` est rangé pour qu'on y retrouve ses petits et qu'une brique s'ajoute sans
@@ -64,7 +66,8 @@ La coque (`app/`) porte le layout, la barre latérale, l'en-tête, le cadre de p
 remplissant ses slots, en-tête, contenu et rail, et la coque tient sa largeur et son rail, colonne ou panneau selon l'écran), les composants `base/` réutilisés par toutes les briques, et
 **tout** le CSS (`app/assets/css/` : `theme/` pour les skins et les jetons, `components/` pour les classes) ; aucun `.vue` n'a de
 `<style>`. La coque ne nomme une brique qu'à un endroit : le layout, racine de composition du front, qui liste leurs entrées de
-navigation.
+navigation. *Amendé par l'ADR 0126* (D5) : et leurs lectures, dans la méta de l'Accueil et dans `plugins/first.server.ts`, qui les demandent
+avant toute page.
 
 ## Ajouter une brique (Carte, Board)
 

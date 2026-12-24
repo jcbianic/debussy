@@ -1,7 +1,7 @@
 # ADR 0087 — La console est avertie quand le ledger change, plutôt que de tout relire toutes les 2 s
 
 **Statut** : proposé (2026-11-21). Amende la règle *What the console polls is cheap* d'AGENTS.md : ce que la console relit du ledger, elle
-le relit quand le ledger a changé.
+le relit quand le ledger a changé. D2, D3 et D9 amendées par l'ADR 0126 (2026-12-23), voir le dernier amendement.
 
 ## Le contexte
 
@@ -203,3 +203,36 @@ quand rien n'a bougé ; un refus perdu parce qu'il croise la passe attend au plu
 `test_board_sync_at_rest.py` tient le saut, le réveil par le tampon et par une relève refusée ; `test_settings_build.py` tient le réveil par
 le tampon sur l'assemblage réel. `test_board_pass_at_rest.py` tient le saut, le réveil par l'âge et les refus ;
 `test_a_step_settled_with_a_clock_runs_again_once_it_is_30_s_old_or_the_clock_went_back` tient l'âge.
+
+## Amendement du 2026-12-23 (ADR 0126) : un acte lit d'abord ce qu'il a changé
+
+**D2, précisée.** La réponse d'une écriture réussie dit aussi le repère, celui qu'elle laisse (`Watch.left`) : l'onglet qui a agi sait qu'une lecture
+partie après sa réponse voit ce qu'il a écrit.
+
+**D3 et D9, précisées.** Pendant un acte, ce que le flux réveille attend, une seconde au plus. L'acte relit ce qu'il a changé, puis réveille le reste,
+sans redemander ce qu'il vient de lire. Avant, l'écriture réveillait dix-sept lectures de la coque et de la page, et celle qui montrait son
+résultat prenait son tour parmi elles (`ledgerFeed`, `app/utils/polling.ts` ; `useAct`).
+
+Une réponse demandée d'avance (les `reads` d'une page) compte comme une lecture : si elle tient encore à l'arrivée, un lecteur qui se relit la
+dessine sans la redemander, et ses 30 s partent de l'instant où elle a été demandée. Un lecteur sans minuteur la dessine, puis relit.
+
+Une écriture qu'aucun geste n'a demandée et qui n'a rien déplacé n'est pas un acte de l'onglet : la sonde du quota, que la coque envoyait à chaque
+chargement, faisait relire tout ce qui l'avait été avant elle. Un quota frais n'est d'ailleurs plus sondé.
+
+**D3, étendue à la passerelle.** Tant que le repère n'a pas bougé, une relecture dirait la même chose : la passerelle redonne alors la réponse déjà
+faite (0126 D4). Elle relit pour cela le repère du ledger à chaque demande, sans attendre le tour de la veille, et tient celui des fichiers de
+l'instance de cette dernière.
+
+Un rendu peut n'avoir aucun repère : le ledger a bougé pendant qu'il lisait, ou la porte lui a donné sa dernière réponse sans attendre (0126 D4). Dès
+qu'elle vit, la page relit alors ce que son serveur a dessiné sur une réponse d'avant, ses lectures sans minuteur comprises, et laisse en place ce qui
+dit la même chose ; ce qui a été lu pour elle ne l'est pas deux fois.
+
+**D2, le repère n'attend plus rien.** Il se lisait sur la connexion d'écriture, donc sous le vrai verrou : la passe ou une écriture en cours le
+retenaient. Il se lit maintenant sur une connexion à lui, qui n'écrit rien et pour laquelle tout commit est celui d'un autre : `PRAGMA
+data_version` y suffit, en 3 µs. Une écriture qui ne change aucune ligne ne le bouge plus. Le lire dans l'heure des fichiers du ledger a été
+écarté sur une mesure : elle bouge avant que le commit se voie, et une lecture faite entre les deux restait gardée sous le repère d'après. La
+brique Card garde sous ce même repère, fichiers de l'instance compris, ce qu'elle lit des cartes en cours : un agent, une persona ou un
+Directeur renommé s'y voit aussitôt.
+
+**Le repère des fichiers** dit aussi `directors.json` : le nom d'un Directeur se lit dans des réponses gardées, et changer le sien ne touche ni le
+ledger ni la définition.
