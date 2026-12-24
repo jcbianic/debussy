@@ -26,9 +26,10 @@ route but /health and /director answers 401 (`director.opens`). A refusal (`kern
 is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every` seconds: `DEBUSSY_GATEWAY_PASS`, 2 by default,
 0.5 in the e2e, most of whose waits are for one) settles runs and delivers what waits,
 so the console needs no other tick; a third reads where the ledger stands every `watch_every` seconds, which `/changes` tells
-the console. Another checks Debussy's published versions at start and then every `update_every` seconds
-(6 h), so the console knows at once when the instance lags (`GET /instance/update`); another reads the instance's folder against the branch it follows, fetching after `repository_delay` seconds (60) and then
-every `repository_every` seconds (10 min, `GET /instance/repository`).
+the console, and beside it a fourth reads again what the last pages were drawn on before it is too old (`Kept.refresh`). Another checks
+Debussy's published versions at start and then every `update_every` seconds (6 h), so the console knows at once when the instance lags
+(`GET /instance/update`); another reads the instance's folder against the branch it follows, fetching after `repository_delay` seconds
+(60) and then every `repository_every` seconds (10 min, `GET /instance/repository`).
 
 `main` serves it (`serve`, the door's too) on `Server`, uvicorn's with a main loop that sleeps a second at a time: at rest the
 gateway wakes only for its tasks."""
@@ -251,13 +252,21 @@ def create_app(
                 logging.getLogger("debussy.gateway").warning("the repository check failed", exc_info=True)
             await asyncio.sleep(repository_every)
 
+    async def ready_loop() -> None:
+        while True:
+            await asyncio.sleep(kept.LOOK)
+            try:
+                await answers.refresh(app)
+            except Exception:  # what failed is asked no more; the rest is, at the next look
+                logging.getLogger("debussy.gateway").exception("what a page is drawn on could not be read again")
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         lanes.bounded()
         tasks = [asyncio.create_task(pass_loop())] if sweep_every > 0 else []
         tasks += [asyncio.create_task(update_loop())] if update_every > 0 else []
         tasks += [asyncio.create_task(repository_loop())] if repository_every > 0 else []
-        tasks += [asyncio.create_task(watch.run(watch_every))] if watch_every > 0 else []
+        tasks += [asyncio.create_task(watch.run(watch_every)), asyncio.create_task(ready_loop())] if watch_every > 0 else []
         served = [
             r for r in iter_route_contexts(app.routes) if r.endpoint
         ]  # an included router is lazy: its routes are read through the context

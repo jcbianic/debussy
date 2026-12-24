@@ -1,11 +1,13 @@
 """The answers given again while the ledger's mark stands (kept.py, ADR 0126): read once a mark, apart for each caller of a route that
 takes it, let go when the ledger moves or they are old, never kept of a refusal nor before the mark is known; and the last one, given to
-the console's server that draws a page, whatever moved but by a Director's act."""
+the console's server that draws a page, whatever moved but by a Director's act, and read again by the gateway itself before it is too old."""
 
 import asyncio
 import inspect
 import itertools
+import time
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from fastapi import Request, Response
@@ -50,6 +52,14 @@ def reads(world, monkeypatch):
     return asked
 
 
+@pytest.fixture
+def now(monkeypatch) -> list[float]:
+    """The time the kept answers read, a list of one, and nobody else: the loop's goes on."""
+    at = [0.0]
+    monkeypatch.setattr(kept, "time", SimpleNamespace(monotonic=lambda: at[0]))
+    return at
+
+
 def test_an_answer_is_given_again_while_the_ledger_stands_and_read_again_once_it_moves(world, gateway, reads):
     with gateway(watch_every=60) as client:
         marked(client)
@@ -64,12 +74,12 @@ def test_an_answer_is_given_again_while_the_ledger_stands_and_read_again_once_it
         assert client.get("/cards/counts").json()["boards"] == {"b": {"todo": 2}}, "whoever wrote reads what they wrote"
 
 
-def test_an_answer_is_read_again_once_it_is_old(gateway, reads, monkeypatch):
-    clock = itertools.count(step=kept.AGE)  # each request comes an age after the one before
-    monkeypatch.setattr("debussy_gateway.kept.time.monotonic", lambda: next(clock))
+def test_an_answer_is_read_again_once_it_is_old(gateway, reads, now):
     with gateway(watch_every=60) as client:
         marked(client)
-        assert [client.get("/queue/ceilings").status_code for _ in range(3)] == [200] * 3 and reads == ["ceilings"] * 3
+        for n in range(3):
+            now[0] = n * kept.AGE
+            assert client.get("/queue/ceilings").status_code == 200 and reads == ["ceilings"] * (n + 1)
 
 
 def test_nothing_is_kept_until_the_mark_is_known(client, reads):
@@ -104,9 +114,7 @@ def test_the_last_steps_of_a_run_are_read_anew_from_its_stream_which_moves_no_ma
     assert asked == [1, 0, 1], "the session alone, which the ledger says, is given again"
 
 
-def test_a_page_is_drawn_on_the_last_answer_though_the_ledger_moved_but_by_a_director_s_act(world, gateway, reads, monkeypatch):
-    now = [0.0]
-    monkeypatch.setattr("debussy_gateway.kept.time.monotonic", lambda: now[0])
+def test_a_page_is_drawn_on_the_last_answer_though_the_ledger_moved_but_by_a_director_s_act(world, gateway, reads, now):
     with gateway(watch_every=60) as client:
         marked(client)
 
@@ -125,6 +133,89 @@ def test_a_page_is_drawn_on_the_last_answer_though_the_ledger_moved_but_by_a_dir
         world.cards.create(NewCard(title="Trois", board="b"))
         now[0] = kept.AGE
         assert drawn() == (3, True), "too old: read"
+        now[0] = 9 * kept.AGE
+        assert drawn() == (3, False) and len(reads) == 4, "nothing moved: the last one, read again for what the clock alone says"
+
+
+def test_what_a_page_was_drawn_on_is_read_again_before_it_is_too_old_once_the_ledger_moved(world, gateway, reads, now):
+    with gateway(watch_every=60) as client:
+        marked(client)
+
+        def looked(after: float) -> int:
+            now[0] += after
+            client.portal.call(client.app.state.kept.refresh, client.app)
+            return len(reads)
+
+        assert client.get("/queue/ceilings").status_code == 200 and looked(kept.AGE) == 1, "no page was drawn on it"
+        assert client.get("/cards/counts", headers={kept.RENDER: "1"}).status_code == 200
+        assert looked(9 * kept.AGE) == 2, "nothing moved, however old it is"
+        world.cards.create(NewCard(title="Une carte", board="b"))  # the watch, asleep, sees none
+        assert looked(0) == 3
+        world.cards.create(NewCard(title="Deux", board="b"))
+        assert looked(0) == 3, "read a moment ago: the next look is soon enough"
+        assert looked(kept.AGE - kept.LOOK) == 4
+        now[0] += kept.AGE - 1
+        world.cards.create(NewCard(title="Trois", board="b"))
+        drawn = client.get("/cards/counts", headers={kept.RENDER: "1"})
+        assert drawn.json()["boards"] == {"b": {"todo": 2}} and len(reads) == 4, "no page waits for its reading"
+        assert client.post("/cards", json={"title": "Quatre", "board": "b"}).status_code == 201
+        assert looked(0) == 5, "a Director's act let it go"
+
+
+def test_what_pages_are_drawn_on_is_looked_at_by_the_gateway_itself_and_what_fails_is_said_and_asked_no_more(
+    world, gateway, reads, monkeypatch, caplog
+):
+    monkeypatch.setattr(kept, "LOOK", 0.01)
+    monkeypatch.setattr(kept, "AGE", 0.01)
+
+    def until(holds) -> bool:
+        for _ in range(500):
+            if holds():
+                return True
+            time.sleep(0.01)
+        return False
+
+    with gateway(watch_every=60) as client:
+        marked(client)
+        assert client.get("/cards/counts", headers={kept.RENDER: "1"}).status_code == 200
+        world.cards.create(NewCard(title="Une carte", board="b"))
+        assert until(lambda: len(reads) == 2)
+        monkeypatch.setattr(world.cards.reads, "counts", lambda who: 1 / 0)
+        world.cards.create(NewCard(title="Deux", board="b"))
+        assert until(lambda: "what a page is drawn on could not be read again" in caplog.text)
+        assert client.get("/queue/ceilings", headers={kept.RENDER: "1"}).status_code == 200
+        world.cards.create(NewCard(title="Trois", board="b"))
+        assert until(lambda: reads.count("ceilings") == 2) and caplog.text.count("could not be read again") == 1
+
+
+def test_so_many_answers_are_kept_ready_at_most_those_of_the_last_pages_asked_as_they_were(monkeypatch):
+    monkeypatch.setattr(kept, "READY", 2)
+    monkeypatch.setattr(kept, "LOOK", kept.AGE)
+    marks = itertools.count(1)
+
+    async def run() -> list[tuple[str, bytes, list[tuple[bytes, bytes]]]]:
+        answers, asked = kept.Kept(lambda: str(next(marks))), list[tuple[str, bytes, list[tuple[bytes, bytes]]]]()
+
+        async def read(_: Request) -> Response:
+            return Response(b"read")
+
+        async def app(scope, receive, send) -> None:
+            asked.append((scope["path"], scope["query_string"], scope["headers"]))
+            assert "state" not in scope and await receive() == {"type": "http.request"}
+            await send({"type": "http.response.start", "status": 401 if scope["path"] == "/b" else 200, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+
+        for path in ("/a", "/b", "/c"):
+            page = request(path, b"q=1")
+            page.scope["headers"] = [(b"x-debussy-render", b"1"), (b"cookie", b"badge=1")]
+            page.state.caller = "whoever the door knew"
+            await answers.answer(page, "", read, drawn=True)
+        for _ in range(2):
+            await answers.refresh(app)
+        return asked
+
+    as_it_came = (b"q=1", [(b"cookie", b"badge=1")])
+    assert asyncio.run(run()) == [("/b", *as_it_came), ("/c", *as_it_came), ("/c", *as_it_came)], "refused: asked no more"
 
 
 def test_a_page_is_given_no_last_answer_of_what_it_reads_fresh(world, gateway, reads):
@@ -186,6 +277,9 @@ def test_a_route_that_takes_its_caller_answers_each_director_apart_and_the_other
         assert door.post("/director", json={"login": "bob", "password": password}).status_code == 204
         drawn = door.get("/cards/counts", headers={kept.RENDER: "1"})
         assert "x-debussy-mark" not in drawn.headers, "a write of one the door does not know is no Director's act"
+        monkeypatch.setattr(kept, "LOOK", kept.AGE)
+        door.portal.call(door.app.state.kept.refresh, door.app)
+        assert [who.ref for who in reads[3:]] == ["bob"], "read again as its reader"
 
 
 def request(path: str = "/x", query: bytes = b"") -> Request:

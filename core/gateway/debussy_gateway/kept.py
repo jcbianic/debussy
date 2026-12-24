@@ -9,6 +9,8 @@ read the same.
     RENDER        the header by which the console's server says that it draws a page: it waits for no reading of what was answered a moment
                   ago. It is given the last answer, though the ledger moved since, and no mark with it: the page, drawn at once, reads again
                   what it was given so as soon as it lives (`plugins/changes.client.ts`). Never one from before a Director's act (`acted`)
+    refresh(…)    what the last pages were drawn on, read again by the gateway itself before it is too old, where the ledger moved since: a
+                  console opened after an hour waits no more than one read a moment ago, and is told no older. At rest it reads nothing
     FRESH         the routes whose page fixes something on the first answer (`useRead`'s `fresh`): a page is drawn on no former one of theirs
     Kept          the answers given at the mark all stands at: let go as soon as it moves, and `AGE` seconds after they were read, for what
                   the clock alone says of them (a delay that is over, a window of days)
@@ -26,10 +28,13 @@ from collections.abc import Callable, Coroutine
 from typing import Any
 
 from fastapi import Request, Response
+from starlette.types import ASGIApp, Message, Scope
 
 from debussy.kernel.caller import key
 
 AGE = 25.0  # s: under the 30 s after which a page at rest reads again (ADR 0087, D3), or that read would be given the answer it comes to replace
+LOOK = 10.0  # s: between two `refresh`: what would be past its age at the next one is read again
+READY = 16  # what it keeps ready, the last asked by a page's render: the Home's and two boards', 0.2 s of reading every 20 s
 MOST = 64  # answers at once, some 10 MB of the largest ones: a page asks a dozen; past it, the one read first goes
 KEPT = frozenset(
     {
@@ -73,6 +78,9 @@ LIVE = {"/sessions/{key}": "steps"}  # the last steps of its run, read from its 
 FRESH = frozenset({"/agents/{id}/assignments", "/assignments", "/cards/{id}"})
 RENDER = "X-Debussy-Render"
 
+# What a server says of a request (ASGI), nothing of what the app adds to it on its way to the route.
+CAME = ("type", "asgi", "http_version", "server", "client", "scheme", "method", "root_path", "path", "raw_path", "query_string", "headers")
+
 Read = Callable[[Request], Coroutine[Any, Any, Response]]
 Asked = tuple[str, str, bytes]  # who asks ("": whoever does), the path and the query
 
@@ -83,7 +91,8 @@ class Kept:
     def __init__(self, stands: Callable[[], str]) -> None:
         self._stands, self._at = stands, ""
         self._answers: dict[Asked, tuple[float, asyncio.Future[Response | None]]] = {}
-        self._last: dict[Asked, tuple[float, Response]] = {}  # whatever the mark was, since a Director last acted
+        self._last: dict[Asked, tuple[float, str, Response]] = {}  # and its mark, whatever it was, since a Director last acted
+        self._drawn: dict[Asked, Scope] = {}  # what the last pages drawn asked, as it came
 
     def acted(self) -> None:
         """A Director moved the ledger: what was read before is given again to no one, a reading under way included."""
@@ -92,7 +101,8 @@ class Kept:
     async def answer(self, request: Request, who: str, read: Read, *, drawn: bool = False) -> Response:
         """What `read` answered `request` at this mark, else what it answers now. The mark is taken before the reading: a write meanwhile
         leaves an answer newer than its mark, which the next request lets go, never an older one. `drawn`: for a page the console's server
-        draws (`RENDER`), what it last answered will do: `request.state.past` then says that it is of no mark."""
+        draws (`RENDER`), what it last answered will do, of this mark or of less than `AGE`: `request.state.past` then says that it is of no
+        mark."""
         at, now = self._stands(), time.monotonic()
         if not at:
             return await read(request)
@@ -102,20 +112,39 @@ class Kept:
         since, reading = answers.get(asked) or (now, None)
         if now - since >= AGE:
             reading = None
-        if drawn and not (reading and reading.done()) and (last := self._last.get(asked)) is not None and now - last[0] < AGE:
-            request.state.past = True
-            return last[1]
+        if drawn:
+            _put(self._drawn, asked, {k: request.scope[k] for k in CAME if k in request.scope}, READY)
+            if not (reading and reading.done()) and (last := self._last.get(asked)) and (last[1] == at or now - last[0] < AGE):
+                request.state.past = True
+                return last[2]
         if reading is not None and (kept := await asyncio.shield(reading)) is not None:
             return kept
-        return await self._read(request, read, answers, asked, now)
+        return await self._read(request, read, answers, asked, (now, at))
 
-    async def _read(self, request: Request, read: Read, answers: dict[Asked, Any], asked: Asked, now: float) -> Response:
+    async def refresh(self, app: ASGIApp) -> None:
+        """Asks `app` again, as a console would, what the last pages were drawn on and would be too old at the next look, where the ledger
+        moved since: the door, the lane and the relevé see requests like any others. What is answered no more (a board gone, a badge that
+        ended) is asked no more."""
+        at = self._stands() if self._drawn else ""
+        for asked, came in [*self._drawn.items()]:
+            last = self._last.get(asked)
+            if last and (last[1] == at or time.monotonic() - last[0] < AGE - LOOK):
+                continue
+            status = 0
+            try:
+                status = await _status(app, came)
+            finally:
+                if status != 200:
+                    self._drawn.pop(asked, None)
+
+    async def _read(self, request: Request, read: Read, answers: dict[Asked, Any], asked: Asked, asked_at: tuple[float, str]) -> Response:
         reading: asyncio.Future[Response | None] = asyncio.get_running_loop().create_future()
         last, answer = self._last, None  # those of now: an act meanwhile makes others
-        _put(answers, asked, (now, reading))
+        now, at = asked_at
+        _put(answers, asked, (now, reading), MOST)
         try:
             answer = await read(request)
-            _put(last, asked, (now, answer))
+            _put(last, asked, (now, at, answer), MOST)
             return answer
         finally:
             reading.set_result(answer)  # none: it failed, and whoever waits for it reads by themselves
@@ -123,12 +152,27 @@ class Kept:
                 del answers[asked]
 
 
-def _put(answers: dict[Asked, Any], asked: Asked, answer: object) -> None:
-    """Puts it as the newest, and lets the oldest go beyond `MOST`."""
-    answers.pop(asked, None)
-    answers[asked] = answer
-    if len(answers) > MOST:
-        del answers[next(iter(answers))]
+def _put(kept: dict[Asked, Any], asked: Asked, what: object, most: int) -> None:
+    """Puts it as the newest, and lets the oldest go beyond `most`."""
+    kept.pop(asked, None)
+    kept[asked] = what
+    if len(kept) > most:
+        del kept[next(iter(kept))]
+
+
+async def _status(app: ASGIApp, came: Scope) -> int:
+    """Asks `app` what a render asked of it, as a console would; the status of its answer."""
+    status = 0
+
+    async def no_body() -> Message:
+        return {"type": "http.request"}
+
+    async def heard(message: Message) -> None:
+        nonlocal status
+        status = message.get("status", status)
+
+    await app({**came, "headers": [h for h in came["headers"] if h[0] != RENDER.lower().encode()]}, no_body, heard)
+    return status
 
 
 def keeping(path: str, endpoint: Callable[..., object], read: Read) -> Read:
