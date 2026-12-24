@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ref } from "vue";
 import { gateway, mountComposable, startEach, tick } from "../../../../test/composable.ts";
 import type { QueueJob } from "../utils/queue.ts";
 import { useQueueWaiting } from "./useQueueWaiting.ts";
@@ -19,6 +20,19 @@ test("two jobs waiting give 2, one that runs does not count, read without any hi
   await tick(0);
   assert.deepEqual(result.value, { count: 2, title: "2 jobs en attente" });
   assert.deepEqual(gateway.to("GET /api/queue/jobs")[0]?.query, { history: 0 });
+  await unmount();
+});
+
+test("where its badge is not shown, neither the jobs nor the pause are asked, until it is", async () => {
+  gateway.on("GET /api/queue/jobs", () => [job({ state: "queued", started_at: null })]);
+  gateway.on("GET /api/queue/ceilings", () => ceilings("2026-11-11T10:00:00Z"));
+  const shown = ref(false);
+  const { result, unmount } = await mountComposable(() => useQueueWaiting(() => shown.value));
+  await tick(60_000);
+  assert.deepEqual([result.value, gateway.to("GET /api/queue/jobs").length, gateway.to("GET /api/queue/ceilings").length], [undefined, 0, 0]);
+  shown.value = true;
+  await tick(0);
+  assert.deepEqual(result.value, { count: 1, title: "1 job en attente", mark: "file en pause" });
   await unmount();
 });
 

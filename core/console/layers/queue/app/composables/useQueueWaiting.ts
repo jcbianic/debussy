@@ -4,7 +4,7 @@ export function useQueueWaiting(during?: () => boolean): ComputedRef<{ count?: n
   const { t } = useI18n();
   const api = useQueueApi();
   const { data: jobs } = usePolledRead("queue:running", () => api.jobs(0), { ms: 5_000, during });
-  const { ceilings } = useQueueCeilings();
+  const { ceilings } = useQueueCeilings(during);
   return computed(() => {
     const n = jobs.value?.filter((j) => j.state === "queued").length ?? 0;
     const mark = ceilings.value?.paused_at ? { mark: t("queue.pausedMark") } : undefined;
