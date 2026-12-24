@@ -1,7 +1,7 @@
-// The board's cards are read whole, at a slow pace (`COLUMN_MS`: they place the card in its column, no more; an act of the tab reads them at once), under `card-column-<board>` (not `board-cards-<board>`, which the board reads with its search and its agent). The order is the board's (`columnOrder`).
-// The column and what awaits are read in the browser and awaited by nobody (card 596, ADR 0104 D3): the region draws its place empty until they answer.
+// The board's cards are read at a slow pace (`COLUMN_MS`: they place the card in its column, no more; an act of the tab reads them at once), under `card-column-<board>` (not `board-cards-<board>`, which the board reads with its search and its agent), and their order alone is kept, the board's (`columnOrder`).
+// The server draws the place with the page, unless it is long to come (`soon`); the region then draws it empty until it answers.
 import { cardColumnActs } from "../utils/cardCommands";
-import { cardColumnPlace, cardColumnShown, cardColumnSuite, type CardColumnSuite } from "../utils/cardColumn";
+import { cardColumnPlace, cardColumns, cardColumnShown, cardColumnSuite, type CardColumnSuite } from "../utils/cardColumn";
 
 const COLUMN_MS = 30_000;
 
@@ -12,10 +12,8 @@ export function useCardColumn(id: Ref<string>) {
   const api = useCardsApi();
   const { data: detail } = usePolledRead(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id], fresh: true });
   const board = computed(() => detail.value?.card.board ?? "");
-  const { column, awaiting } = browserReads(() => ({
-    column: usePolledRead(() => `card-column-${board.value}`, async () => (board.value ? api.board(board.value) : null), { ms: COLUMN_MS }),
-    awaiting: useCardsAwaitingOn(() => board.value),
-  }));
+  const column = usePolledRead(() => `card-column-${board.value}`, async () => (board.value ? soon(api.board(board.value).then(cardColumns)) : null), { ms: COLUMN_MS });
+  const awaiting = useCardsAwaitingOn(() => board.value);
   const owed = computed(() => awaiting.cards.value.map((a) => a.card.id));
   const number = computed(() => Number(id.value));
   const known = computed(() => !!awaiting.data.value || !!awaiting.error.value);   // what awaits comes first in the column: no rank before it is known

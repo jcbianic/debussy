@@ -116,13 +116,12 @@ test("596:T1b the server's render reads nothing of another page", { timeout: 120
   assert.deepEqual(among(reads, ELSEWHERE), [], `another page's reads are made by the server: ${reads.join(" ")}`);
 });
 
-// What a card's page may read before its first byte (card 596, criterion 1): the frame, the card and what stands around. Its column and what awaits on its board are read in the browser.
-test("596:T3 beside what stands around it, the server's render of a card reads its frame and the card, at most 8: its journal only on its tab", { timeout: 120_000 }, async () => {
+// What a card's page may read before its first byte (card 596, criterion 1): the frame, the card, its place on its board and what stands around.
+test("596:T3 beside what stands around it, the server's render of a card reads its frame, the card, its column and what awaits there, at most 10: its journal only on its tab", { timeout: 120_000 }, async () => {
   const reads = butTalk(await readsOf(`/cards/${first}`)).filter((r) => !AROUND.includes(r));
-  const allowed = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/, new RegExp(`^/cards/${first}$`)];
+  const allowed = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/, new RegExp(`^/cards/(${first}|board/${BOARD}|awaiting\\?board=${BOARD})$`)];
   assert.deepEqual(reads.filter((r) => !allowed.some((a) => a.test(r))), [], `reads beyond the frame and the card: ${reads.join(" ")}`);
-  assert.deepEqual(reads.filter((r) => /^\/cards\/(board\/|awaiting)/.test(r)), [], "the column and what awaits are read by the server");
-  assert.ok(reads.length <= 8, `${reads.length} reads: ${reads.join(" ")}`);
+  assert.ok(reads.length <= 10, `${reads.length} reads: ${reads.join(" ")}`);
   assert.equal((await readsOf(`/cards/${first}?vue=journal`)).filter((r) => /^\/journal\b/.test(r)).length, 2, "its lines and their digest, on the tab that draws them");
 });
 
@@ -519,7 +518,7 @@ test("a page loaded while the ledger moves is drawn on what was answered a momen
   assert.ok((await html()).includes("Une carte du Directeur"), "drawn on what was answered before the Director's act");
 });
 
-test("a card is drawn by the server with the document it opens on and the font it is read in; a long one comes once the page is there", { timeout: 120_000 }, async () => {
+test("a card is drawn by the server with its place in its column, the document it opens on and the font it is read in; a long one comes once the page is there", { timeout: 120_000 }, async () => {
   const folder = mkdtempSync(join(tmpdir(), "documents-"));
   const opens = async (name, text) => {
     writeFileSync(join(folder, name), text);
@@ -531,12 +530,13 @@ test("a card is drawn by the server with the document it opens on and the font i
     const { page, close } = await tabAt(`/cards/${second}?vue=framing`);
     await page.locator(".page__main").getByText("Ce que veut ce cadrage").first().waitFor();
     await close();
-    return { drawn: html.includes("Ce que veut ce cadrage"), fonts };
+    return { drawn: html.includes("Ce que veut ce cadrage"), fonts, placed: html.includes('data-test="card-column-place"') };
   };
   const short = await opens("court.md", "# Cadrage\n\nCe que veut ce cadrage.\n");
   const long = await opens("long.md", `# Cadrage\n\nCe que veut ce cadrage.\n\n${"Une ligne de plus, pour voir.\n\n".repeat(2000)}`);
   rmSync(folder, { recursive: true });
   assert.deepEqual([short.drawn, long.drawn, short.fonts - long.fonts], [true, false, 1]);
+  assert.deepEqual([short.placed, long.placed], [true, true]);
 });
 
 test("what touches git, files or a session's stream holds a page for a moment only (app/utils/soon.ts): the browser reads it once the page is there", { timeout: 120_000 }, async () => {

@@ -4,7 +4,6 @@ export function useCardPage(id: Ref<string>) {
   const route = useRoute();
   const card = useCard(id);
   const { data } = card;
-  const waiting = browserReads(() => useCardAwaiting(id, () => data.value?.card.board));   // the pill arrives after the page, to the right of the title (card 596)
   // Read once its tab is open (a card never opens on it unless its address says so, `cardOpening`): its lines and their digest are the slowest reads of the page, and no other tab draws them.
   const journal = useJournal(() => `card:${id.value}`, { changed: () => data.value?.journal.length, shown: () => route.query.vue === CARD_JOURNAL_TAB });
   const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
@@ -125,5 +124,5 @@ export function useCardPage(id: Ref<string>) {
     if (done) box.value = "";
     return done;
   };
-  return { ...card, band, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, news, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, band, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, news, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
 }

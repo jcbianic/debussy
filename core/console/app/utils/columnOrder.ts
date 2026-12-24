@@ -32,11 +32,14 @@ export function columnDrawing(board: Drawn, column: string, owed: readonly numbe
     const grouped = halos.reduce((n, g) => n + g.cards.filter((p) => p.card.state === s.state && p.card.id !== g.parent).length, 0);
     return { ...s, cards, grouped: s.grouped ? grouped : 0, total: s.end ? s.lots[lot] ?? 0 : s.total };
   });
-  const isOwed = (p: PlacedCard) => owed.includes(p.card.id);
-  const pinned = [...halos.flatMap((g) => g.cards), ...states.flatMap((s) => s.cards)].filter(isOwed);
-  // A verdict that frees cards is read first: `owed` comes in the brick's order (card 641). Without links, the column's order stays.
-  if (pinned.some((p) => p.unblocks.length)) pinned.sort((a, b) => owed.indexOf(a.card.id) - owed.indexOf(b.card.id));
+  const pinned = pinnedOf([...halos.flatMap((g) => g.cards), ...states.flatMap((s) => s.cards)], owed, (p) => p.card.id, (p) => p.unblocks.length > 0);
   return { pinned, halos, states };
+}
+
+/** Those of a column's `cards` owed to the Director, as they are pinned at its head: in its order, unless one `frees` others. A verdict that frees cards is read first then: `owed` comes in the brick's order (card 641). */
+export function pinnedOf<T>(cards: readonly T[], owed: readonly number[], idOf: (card: T) => number, frees: (card: T) => boolean): T[] {
+  const pinned = cards.filter((c) => owed.includes(idOf(c)));
+  return pinned.some(frees) ? pinned.sort((a, b) => owed.indexOf(idOf(a)) - owed.indexOf(idOf(b))) : pinned;
 }
 
 /** The cards of a cell as they are drawn, from its head down. */

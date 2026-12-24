@@ -10,7 +10,7 @@ export function useCardsAwaiting(during?: () => boolean) {
 /** On one board (`""`: not known yet, nothing is read), under the key the board's page reads it by: a card opened from its board draws what the board read. */
 export function useCardsAwaitingOn(board: () => string) {
   const api = useCardsApi();
-  const { data, error, refresh } = usePolledRead(() => `board-awaiting-${board()}`, async () => (board() ? api.awaiting(board()) : null));
+  const { data, error, refresh } = usePolledRead(() => `board-awaiting-${board()}`, async () => (board() ? soon(api.awaiting(board())) : null));
   const cards = computed(() => data.value?.cards ?? []);
   return { data, cards, error, refresh };
 }

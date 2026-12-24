@@ -3757,9 +3757,8 @@ test("the header leads to the next card that awaits the Director, and so does a 
   const first = await open("Première à décider");
   const second = await open("Seconde à décider");
   await page.goto(`${BASE}/boards/livraison/cards/${second}`);
-  const link = page.locator("[data-test=card-awaiting]");
+  const link = page.locator("[data-test=card-awaiting]", { hasText: "À vous : 2" });   // what the terminal has just done, the page may say a moment after it is drawn (ADR 0126, D4)
   await link.waitFor();
-  assert.match(await link.innerText(), /À vous : 2/);
   assert.equal(await link.getAttribute("href"), `/cards/${first}`);
   await page.click("[data-test=card-option-validation-ok]");
   await page.waitForURL(`**/cards/${first}`);
