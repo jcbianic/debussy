@@ -218,8 +218,10 @@ class Played:
     def __init__(self, ledger: Ledger, world: Any):
         self._ledger, self._world = ledger, world
 
-    def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False) -> tuple[Issue, ...]:
-        return outside(self._ledger, "GitHub", self._world._issues, network=True)(repository, state, assignee, milestone, fresh)  # type: ignore[no-any-return]
+    def issues(
+        self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False, labels: tuple[str, ...] = ()
+    ) -> tuple[Issue, ...]:
+        return outside(self._ledger, "GitHub", self._world._issues, network=True)(repository, state, assignee, milestone, fresh, labels)  # type: ignore[no-any-return]
 
     def pull(self, url: str, fresh: bool = False) -> Pull | None:
         return outside(self._ledger, "GitHub's pull requests", self._world._pull, network=True)(url, fresh)  # type: ignore[no-any-return]
@@ -1180,13 +1182,13 @@ class World:
         assert self._claude_state is not None
         return self._claude_state
 
-    def _issues(self, repository, state, assignee="", milestone="", fresh=False):
+    def _issues(self, repository, state, assignee="", milestone="", fresh=False, labels=()):
         if self.github_down:
             raise refused("GITHUB", self.github_down)
         self.github_asked.append((repository, state, assignee, milestone))
         if fresh:
             self.fresh_asked.append(repository)
-        return tuple(self.on_github.get(repository, []))
+        return tuple(i for i in self.on_github.get(repository, []) if set(labels) <= set(i.labels))
 
     def _pull(self, url, fresh=False):
         self.pulls_read.append(url)

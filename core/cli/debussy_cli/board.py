@@ -69,13 +69,13 @@
         the routine switched on again, or off, on this machine: off, the pass opens none of its cards; kept by the ledger, never in the
         board's file
     debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S]
-                        [--repository RID] [--json]
+                        [--labels A [--labels B …]] [--repository RID] [--json]
     debussy board group --id ID --group G --pulls [--labels A [--labels B …]] [--assignee LOGIN] [--repository RID] [--json]
         a pull request group instead (card 442): the open pull requests that carry all its labels (--labels is repeated; without --labels: every open pull request, 100 at most),
         assigned to anyone unless --assignee says; no milestone, no status, no state (exit 2); `debussy card pulls` lists them
         one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of one of its repositories (--repository:
         its id in the board; default: the default one; exit 2 for one it does not have) by their
-        filters (assignee: @me by default, "" for anyone); this machine's, kept by the ledger, never in the board's file
+        filters (assignee: @me by default, "" for anyone; --labels: the issues carry all of them); this machine's, kept by the ledger, never in the board's file
     debussy board ungroup --id ID --group G [--json]
         one of the board's issue groups removed
     debussy board lot --id ID --name N [--goal TEXT] [--landed | --abandoned | --open] [--json]
@@ -874,7 +874,9 @@ def group(
     pulls: Annotated[
         bool, typer.Option("--pulls", help="A group of open pull requests, read by --labels (without: all of them), instead of issues.")
     ] = False,
-    labels: Annotated[list[str] | None, typer.Option("--labels", help="A label the pull requests all carry (repeat it).")] = None,
+    labels: Annotated[
+        list[str] | None, typer.Option("--labels", help="A label the issues, or the pull requests, all carry (repeat it).")
+    ] = None,
     as_json: Json = False,
 ) -> None:
     """Set one of a board's issue groups, or with --pulls one of its pull request groups (a new one, or its filters): a card may be armed from them."""

@@ -50,7 +50,7 @@ POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of 
 PUT    /boards/{id}/preset          {name}  one of its presets applied at once (ADR 0054; 404 PRESET), the ledger's; answers the board
 PUT    /boards/{id}/clone            {path, repository?}  the path of the clone of its repository (its id; none: the default one) on this
                                      machine, absolute ("": in the runtime); 422 for a repository it does not have
-PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?, repository?, kind?, labels?}  one of its issue groups (or, `kind: pulls`, pull groups by `labels`, none: every open pull request) set (kept by the
+PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?, repository?, kind?, labels?}  one of its issue groups (or, `kind: pulls`, pull groups), by `labels` (all of them; none: no filter) set (kept by the
                                      ledger), on one of the board's repositories (its id; none: the default one; 422 for one it does not have)
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 PUT    /boards/{id}/lots             {name, goal?, state?}   one of its lots set (born open; a name over 40 characters or a goal over 600 is 422), its goal changed, or its
