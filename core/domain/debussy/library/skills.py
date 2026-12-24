@@ -286,15 +286,17 @@ class Skills:
         """What the catalogue holds of each skill of `names`, by the rule a launch applies (`_folder_of`): `here` when it has a folder,
         `to_pin` when a plugged source offers it (with that source and the commit of its copy). Otherwise `to_plug` when a block of
         `requires` (an agent's `[[requires]]`: a block is satisfied when one of its sources is plugged, all must be) is not, with the
-        sources of those blocks; `unknown` when every block is satisfied or there is none. It plugs nothing."""
+        sources of those blocks; `unknown` when every block is satisfied or there is none. It plugs nothing. What the libraries offer is
+        read only for a name that is not here: an agent's page asks for skills it has, the setup for none."""
         plugged = set(self._up.refs())
         to_plug = [s for block in requires if not plugged.intersection(block) for s in block]
         own, pinned = self._own_skills(), {p.name: p for p in self._up.lines() if not p.own}
         plugins = {p.name for p in self._pl.lines()}
-        found = self._found()
+        asked = {n: self._folder_of(n, own, pinned) is not None or n in plugins for n in names}
+        found = self._found() if not all(asked.values()) else {}
         shown = []
-        for n in dict.fromkeys(names):
-            if self._folder_of(n, own, pinned) is not None or n in plugins:
+        for n, here in asked.items():
+            if here:
                 shown.append(SkillNeed(name=n, state="here"))
             elif n in found and found[n].view.state == "library":
                 source = found[n].view.source

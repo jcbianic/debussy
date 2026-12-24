@@ -5,10 +5,12 @@ from __future__ import annotations
 import subprocess
 import sys
 import textwrap
+import tomllib
 from pathlib import Path
 
 import pytest
 
+from conftest import touching
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind, not_found
 from debussy.library import Line, Offer, Upstream
@@ -184,6 +186,44 @@ def _pulled(tmp: Path):
     first = _git(copy, "rev-parse", "HEAD")
     kind.writable().write_text(f'[[source]]\nsource = "o/r"\n[[persona]]\nname = "a"\nsource = "o/r"\npath = "x/a"\nversion = "{first}"\n')
     return kind, copy
+
+
+def test_the_lockfile_is_parsed_once_for_the_text_it_holds_and_what_is_read_of_it_is_the_caller_s(tmp_path: Path, monkeypatch) -> None:
+    parsed, loads = list[str](), tomllib.loads
+
+    def counted(text: str) -> dict[str, object]:
+        parsed.append(text)
+        return loads(text)
+
+    monkeypatch.setattr(tomllib, "loads", counted)
+    kind = _widgets(_up(tmp_path), {"parsed/once": []})
+    lock = kind.writable()
+    for _ in range(3):
+        kind.lines().append(_line("mine"))  # nobody else's list
+        assert (kind.refs(), kind.lines()) == (["parsed/once"], [])
+    assert len(parsed) == 1
+    lock.write_text(lock.read_text().replace("once", "anew"))
+    assert kind.refs() == ["parsed/anew"] and len(parsed) == 2
+
+
+def test_a_copy_is_walked_once_for_the_version_it_holds_and_again_when_it_moves(tmp_path: Path) -> None:
+    kind, copy = _pulled(tmp_path)
+    walked = []
+
+    def found(root: Path) -> dict[str, Path]:
+        walked.append(root)
+        return {f.name: f for f in sorted((root / "x").iterdir())}
+
+    counted = kind._up.declare("walked", check=lambda n: n, only="Directeur", offered=found)
+    for _ in range(3):
+        assert [o.name for o in counted.offered()] == ["a"] and kind._up.offers("o/r")["walked"] == 1
+    assert walked == [copy]
+    (copy / "x" / "b").write_text("2")
+    _git(copy, "add", ".")
+    _git(copy, "commit", "-qm", "two")
+    with touching() as touched:
+        assert [o.name for o in counted.offered()] == ["a", "b"] and kind._up.offers("o/r")["walked"] == 2
+    assert walked == [copy, copy] and not [t for t in touched if t.startswith("subprocess")]  # which version it holds is not asked of git
 
 
 def _refusal(act) -> tuple[Kind, str]:

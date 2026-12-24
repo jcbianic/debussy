@@ -5,8 +5,9 @@ tree a folder is in (a look at the folders, no process).
     tags(url)              the names of the tags `url` publishes (`git ls-remote --tags --refs`, nothing fetched); NOT_FOUND
                            (UPSTREAM) with why when it does not answer
     head(repo, ref)        the short id of the commit `ref` (HEAD) is at; None when git cannot say, never raises
-    clone(url, folder)     a shallow copy of `url` in `folder`; NOT_FOUND (UPSTREAM) with why when it fails (a library of skills); `whole=True`:
-                           every branch and no working tree, made aside then renamed, so that a folder is there whole or not at all
+    clone(url, folder)     a shallow copy of `url` in `folder` (a library), or with `whole=True` every branch and no working tree; made aside then
+                           renamed, so that a folder is there whole or not at all, whoever reads it meanwhile; NOT_FOUND (UPSTREAM) with why
+                           when it fails
     refresh(folder, prune, remote)   that copy's `origin` (`remote=None`: the remote its branch follows) fetched, deleted branches pruned, in 30 s
                            at most, under the repository's lock; whether it worked, never raises (cards 226, 343)
     update(folder)         that copy put at its remote's HEAD, detached, whatever happened to the branch (a force-push, a rename)
@@ -30,6 +31,7 @@ import os
 import re
 import shutil
 import tarfile
+import tempfile
 from contextlib import suppress
 from pathlib import Path
 
@@ -56,9 +58,14 @@ def head(repo: Path, ref: str = "HEAD") -> str | None:
 def clone(url: str, folder: Path, *, whole: bool = False) -> None:
     folder.parent.mkdir(parents=True, exist_ok=True)
     if not whole:
-        r = git("clone", "--depth", "1", url, str(folder), timeout=CLONE_TIMEOUT)
-        if not r.ok:
-            raise not_found("UPSTREAM", f"{url}: {r.said or 'git clone a échoué'}")
+        in_use = folder.is_dir() and any(folder.iterdir())  # git refuses it, and says so
+        with tempfile.TemporaryDirectory(prefix=f".{folder.name}.", dir=folder.parent) as aside:  # two may make the same copy at once
+            copy = Path(aside, "copy")
+            r = git("clone", "--depth", "1", url, str(folder if in_use else copy), timeout=CLONE_TIMEOUT)
+            if not r.ok:
+                raise not_found("UPSTREAM", f"{url}: {r.said or 'git clone a échoué'}")
+            with suppress(OSError):  # made meanwhile by the other: it is whole too
+                copy.replace(folder)
         return
     building = folder.with_name(f".{folder.name}.tmp")
     shutil.rmtree(building, ignore_errors=True)
@@ -256,16 +263,30 @@ def changes(repo: Path, old: str, new: str, path: str) -> list[str]:
     return r.out.splitlines() if r.ok else []
 
 
+_BLOBS: dict[tuple[str, str, int, object], bytes] = {}
+_BLOBS_MAX = 200
+_BLOB_KEPT = 64 * 1024  # the bytes over which a file is read each time it is asked for: an avatar, once, as it is pulled
+
+
 def blob(repo: Path, commit: str, path: str, limit: int) -> bytes | None:
     """The file `path` of `repo` at `commit`, as bytes. None when there is no such file (a folder is none); INVALID (TOO_BIG) when it is
-    over `limit` bytes: its size is read first, so a huge file is never read."""
+    over `limit` bytes: its size is read first, so a huge file is never read. A small file at a full commit id is kept in memory, by the
+    rule of `revision`: it never changes, and a list of what a library offers reads each of them, two processes a file."""
     spec = f"{commit}:{path}"
+    key = (str(repo), spec, limit, _stamp(repo / ".git"))
+    if (known := _BLOBS.get(key)) is not None:
+        return known
     size = git("cat-file", "-s", spec, folder=repo)
     if not size.ok:
         return None
     if int(size.out) > limit and git("cat-file", "-t", spec, folder=repo).out.strip() == "blob":
         raise invalid("TOO_BIG", f"{path} fait {int(size.out)} octets : {limit} au plus")
-    return content("cat-file", "blob", spec, folder=repo)  # a folder is refused here, whatever its size
+    data = content("cat-file", "blob", spec, folder=repo)  # a folder is refused here, whatever its size
+    if data is not None and len(data) <= _BLOB_KEPT and _FULL_SHA.match(commit):
+        if len(_BLOBS) >= _BLOBS_MAX:
+            _BLOBS.clear()
+        _BLOBS[key] = data
+    return data
 
 
 def file_at_tag(url: str, tag: str, path: str, cache: Path, limit: int) -> bytes | None:

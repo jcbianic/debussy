@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import cloned, committed
+from conftest import cloned, committed, touching
 from debussy import agent as agent_brick
 from debussy.agent import AgentPost, AssignmentTell, Birth, FromTemplate, parse_agent
 from debussy.agent import templates as templates_module
@@ -554,6 +554,14 @@ def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both
 def test_a_missing_skill_is_to_plug_where_a_block_is_unsatisfied(instance, requires, state, sources):
     [pr] = instance.library.skills.needs(["pr"], requires)
     assert (pr.state, pr.sources) == (state, sources)
+
+
+def test_what_the_libraries_offer_is_read_only_for_a_skill_the_instance_lacks(instance):
+    skills = instance.library.skills
+    skills.pull(["tdd"], DIRECTOR)
+    with touching() as touched:
+        assert [n.state for n in skills.needs(["tdd"])] == ["here"] and skills.needs([]) == []
+    assert {t.rsplit("/", 1)[-1] for t in touched} == {"library.toml"}, touched
 
 
 def test_a_skill_a_plugged_source_offers_is_to_pin_whatever_requires_says(instance):
