@@ -236,7 +236,7 @@ test("the next wide page claims the sidebar before the previous one leaves: the 
 });
 
 test("the folded rail's gutter draws a section's alert count on its icon, said in its label", () => {
-  const rail = readFileSync(new URL("./PageRail.vue", import.meta.url), "utf8");
+  const rail = readFileSync(new URL("./PageGutter.vue", import.meta.url), "utf8");
   assert.match(rail, /v-else-if="s\.alert"[^>]*class="page__tally"/);
   assert.match(rail, /:aria-label="railName\(s\)"/, "the count is said, not only drawn");
 });

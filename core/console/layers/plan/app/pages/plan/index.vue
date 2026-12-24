@@ -15,7 +15,7 @@ await triage.ready;
 const tab = computed(() => planTab(route.query));
 const road = usePlanRoadmap(cut);
 await road.ready;   // read on the server too: the road is drawn as the browser will
-const team = usePlanTeam();
+const team = usePlanTeam(), teamOpen = team.open;
 await team.ready;   // the team is read on the server too: the rail is drawn as the browser will
 const router = useRouter();
 const recruit = computed({
@@ -65,7 +65,9 @@ useCommands(() => ({
       <PlanRoadmapRegion :cut="cut" />
     </template>
     <template #rail>
-      <PlanTeamRegion v-model:recruit="recruit" />
+      <BaseFold v-model:open="teamOpen" name="plan-team" :title="t('plan.team.title')" icon="i-lucide-users" :count="team.recruits.value.length">
+        <PlanTeamRegion v-model:recruit="recruit" />
+      </BaseFold>
       <BaseFold v-if="recruit" name="plan-talk" :title="t('plan.talk.fold')" icon="i-lucide-message-square">
         <PlanTalkRegion v-model:recruit="recruit" />
       </BaseFold>

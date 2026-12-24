@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { defineComponent, h, onMounted, ref } from "vue";
+import { createSSRApp, defineComponent, h, onMounted, ref } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { i18n } from "../../../test/i18n.ts";
 import { mount } from "../../../test/mount.ts";
 import { nuxt } from "../../../test/nuxt.ts";
 import { asideFocus, useAside } from "../../composables/useShell.ts";
@@ -9,8 +11,8 @@ import { provideRailSections, railEscapes, railName, railOutside, railPlace, rai
 import Fold from "../base/Fold.vue";
 import Page from "./Page.vue";
 
-// What the rail's template draws is held from its source; what it does, on the rail itself in a page (`paged`).
-const template = readFileSync(new URL("./PageRail.vue", import.meta.url), "utf8").split("<template>")[1]!;
+// What the rail's template and its gutter's draw is held from their source; what it does, on the rail itself in a page (`paged`).
+const [template, gutter] = ["./PageRail.vue", "./PageGutter.vue"].map((file) => readFileSync(new URL(file, import.meta.url), "utf8").split("<template>")[1]!) as [string, string];
 
 test("the rail's label names its aside; it is drawn in its head only as a panel, under 1100 px, where it is the panel's title", () => {
   assert.match(template, /<aside [^>]*:aria-label="label"/, "the aside is named by the label");
@@ -26,12 +28,11 @@ test("a gutter icon is named in full: the title and its state, the flag before t
 });
 
 test("the gutter draws a dot per flag and a count per alert, with the icon's full name, and nothing else of the section", () => {
-  const nav = template.split('class="page__gutter"')[1]!.split("</nav>")[0]!;
-  assert.match(nav, /:aria-label="railName\(s\)"/);
-  assert.match(nav, /<UTooltip[^>]*:text="s\.title"[^>]*side:\s*'left'/, "the tooltip, at the left of the icon");
-  assert.match(nav, /v-if="s\.flag"[^>]*class="page__dot"[^>]*:data-kind="s\.flag\.kind"/);
-  assert.match(nav, /v-else-if="s\.alert"[^>]*class="page__tally"/);
-  assert.match(nav, /@keydown/, "the arrows are the nav's own");
+  assert.match(gutter, /:aria-label="railName\(s\)"/);
+  assert.match(gutter, /<UTooltip[^>]*:text="s\.title"[^>]*side:\s*'left'/, "the tooltip, at the left of the icon");
+  assert.match(gutter, /v-if="s\.flag"[^>]*class="page__dot"[^>]*:data-kind="s\.flag\.kind"/);
+  assert.match(gutter, /v-else-if="s\.alert"[^>]*class="page__tally"/);
+  assert.match(template, /<AppPageGutter[^>]*@keydown="step"/, "the arrows are the nav's own");
 });
 
 test("↑ and ↓ go from icon to icon, round; no other key moves", () => {
@@ -154,6 +155,21 @@ test("a page whose rail is folded draws its icons alone; an icon makes its secti
   assert.deepEqual(findAll("#page-rail .fold > .fold__body").map((b) => b.textContent), ["corps A", "corps B"], "each in its section, the popover closed");
 });
 
+test("the server draws the icons of a folded rail, each section's, and the page hydrates onto them as they are", async () => {
+  nuxt.states.clear();
+  const page = () => createSSRApp({ render: () => h(Page, { focus: true }, { default: () => h("p", "main"), rail: () => [section("test-a", "i-a", "corps A"), section("test-b", "i-b", "corps B")] }) }).use(i18n);
+  const el = document.createElement("div");
+  el.innerHTML = await renderToString(page());
+  const icons = () => [...el.querySelectorAll(".page__icon")].map((b) => b.getAttribute("aria-label"));
+  assert.deepEqual(icons(), ["TEST-A", "TEST-B"]);
+  nuxt.states.clear();
+  const said: unknown[] = [], { warn, error } = console, app = page();
+  console.warn = console.error = (...a: unknown[]) => { said.push(a[0]); };
+  try { app.mount(el); await tick(); } finally { Object.assign(console, { warn, error }); }
+  assert.deepEqual([icons(), said.filter((x) => String(x).includes("ydration"))], [["TEST-A", "TEST-B"], []]);
+  app.unmount();
+});
+
 test("a page that is left makes nothing more, whatever the page that arrives does of the rail; one that does not arrive after all gives it back", async () => {
   const { findAll } = await paged({ focus: true });
   const arriving = await mount(Page, { focus: true }, { default: () => h("p", "main"), rail: () => section("test-c", "i-c", "corps C") });
@@ -185,11 +201,10 @@ test("the popover is placed again as what it holds grows: a section reads once i
 });
 
 test("the gutter's icons carry the popover's aria and the popover is a non-modal dialog named by its head", () => {
-  const nav = template.split('class="page__gutter"')[1]!.split("</nav>")[0]!;
-  assert.match(nav, /aria-haspopup="dialog"/);
-  assert.match(nav, /:aria-expanded="peek === s"/);
-  assert.match(nav, /aria-controls="page-rail-peek"/);
-  assert.match(nav, /<UTooltip[^>]*:disabled="peek === s"/, "no tooltip on the active icon");
+  assert.match(gutter, /aria-haspopup="dialog"/);
+  assert.match(gutter, /:aria-expanded="peeked\(s\)"/);
+  assert.match(gutter, /aria-controls="page-rail-peek"/);
+  assert.match(gutter, /<UTooltip[^>]*:disabled="peeked\(s\)"/, "no tooltip on the active icon");
   assert.match(template, /id="page-rail-peek"[^>]*popover="manual"[^>]*role="dialog"[^>]*aria-labelledby="page-rail-peek-title"/);
   assert.match(template, /id="page-rail-peek-title"[^>]*tabindex="-1"/);
   assert.match(template, /\$t\('shell\.rail\.closePeek'\)/);

@@ -208,6 +208,7 @@ test("596:N2 the sidebar's counts, as the gateway says them, and the header's to
   for (let i = 0; i < 20 && !await hint.count(); i++) await page.goto(`${instance.url}/boards/${BOARD}`, { waitUntil: "load" });   // a page waits for a moment only, which a busy machine may pass
   assert.match(await hint.textContent(), new RegExp(`\\b${total}\\b`), "the sidebar says the gateway's total");
   assert.deepEqual([await page.locator("[data-test=capacity-pill]").count(), await page.locator("[data-test=steward-pill]").count()], [1, 1], "the header without its tools");
+  assert.ok(await page.locator("[data-test=rail-gutter] button").count() > 3, "the rail without its icons");
   await context.close();
 });
 

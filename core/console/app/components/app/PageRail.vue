@@ -6,8 +6,8 @@ const mine = aside.owner.value;   // the page that arrives sets the fold of its 
 const rail = provideRailSections(() => (aside.owner.value || mine) === mine && (aside.narrow.value ? aside.open.value : !asideFolded(aside)));
 const { sections, peek } = rail;
 const popover = useTemplateRef<HTMLElement>("popover");
-const nav = useTemplateRef<HTMLElement>("nav");
-const icons = () => [...(nav.value?.querySelectorAll<HTMLElement>(".page__icon") ?? [])];
+const gutter = useTemplateRef<{ $el: HTMLElement }>("gutter");
+const icons = () => [...(gutter.value?.$el.querySelectorAll<HTMLElement>(".page__icon") ?? [])];
 const index = computed(() => (peek.value ? sections.value.indexOf(peek.value) : -1));
 
 function place() {
@@ -36,9 +36,12 @@ async function close() {
   rail.close();
   if (back) { await nextTick(); icons()[at]?.focus(); }
 }
-function toggle(section: RailSection) { if (peek.value === section) close(); else rail.toggle(section); }
+function toggle(name: string) {
+  const section = sections.value.find((s) => s.name === name);
+  if (section && peek.value !== section) rail.toggle(section); else close();
+}
 const keydown = (e: KeyboardEvent) => { if (peek.value && railEscapes(e)) close(); };
-const pointerdown = (e: PointerEvent) => { if (peek.value && railOutside(e.target as Node, popover.value, nav.value)) close(); };
+const pointerdown = (e: PointerEvent) => { if (peek.value && railOutside(e.target as Node, popover.value, gutter.value?.$el ?? null)) close(); };
 let sized: ResizeObserver | undefined;   // a section reads, and sizes its field, once it is made: its popover, placed as it opens, is placed again as it grows
 onMounted(() => {
   if (popover.value && typeof ResizeObserver !== "undefined") { sized = new ResizeObserver(place); sized.observe(popover.value); }
@@ -87,16 +90,8 @@ function step(e: KeyboardEvent) {
         <UIcon :name="asideFolded(aside) ? 'i-lucide-panel-right-open' : 'i-lucide-panel-right-close'" class="icon-l" />
       </button>
     </div>
-    <nav v-if="!aside.narrow.value" ref="nav" class="page__gutter" :aria-label="$t('shell.rail.sections', { label })" data-test="rail-gutter" @keydown="step">
-      <UTooltip v-for="s in sections" :key="s.title" :text="s.title" :disabled="peek === s" :content="{ side: 'left' }">
-        <button type="button" class="page__close page__icon" :data-active="peek === s || undefined" :aria-label="railName(s)" aria-haspopup="dialog" :aria-expanded="peek === s"
-                aria-controls="page-rail-peek" @click="toggle(s)">
-          <UIcon :name="s.icon" class="icon-l" />
-          <i v-if="s.flag" class="page__dot" :data-kind="s.flag.kind" aria-hidden="true" />
-          <b v-else-if="s.alert" class="page__tally" aria-hidden="true">{{ s.alert.count }}</b>
-        </button>
-      </UTooltip>
-    </nav>
+    <slot />
+    <AppPageGutter v-if="!aside.narrow.value" ref="gutter" :label="label" :rail="rail" @keydown="step" @toggle="toggle" />
     <div id="page-rail-peek" ref="popover" class="page__peek" popover="manual" role="dialog" aria-labelledby="page-rail-peek-title" data-test="rail-peek">
       <div class="page__peek-head">
         <UIcon v-if="peek" :name="peek.icon" class="icon-s page__peek-icon" />
@@ -106,6 +101,5 @@ function step(e: KeyboardEvent) {
       </div>
       <div class="page__peek-body" />
     </div>
-    <slot />
   </aside>
 </template>

@@ -176,6 +176,19 @@ export function useMode() {
   return { mode, modes };
 }
 
+/** The icons of a folded rail, one a section. A region says its section once its reads have come: the server draws those there by the next turn, and says which, for the page to hydrate onto them
+ *  whenever its own are set up; once it is there, it draws its own. */
+export function useRailIcons(sections: () => readonly RailSection[], server: boolean = import.meta.server) {
+  const drawn = useState<RailIcon[]>("rail-icons", () => []);
+  const own = ref(!server && !hydrates(useNuxtApp()));
+  if (server) onServerPrefetch(async () => {
+    await new Promise((turn) => setTimeout(turn, 0));
+    drawn.value = sections().map(({ name, icon, title, flag, alert }) => ({ name, icon, title, flag, alert }));
+  });
+  onMounted(() => { own.value = true; });
+  return computed<readonly RailIcon[]>(() => (own.value ? sections() : drawn.value));
+}
+
 export const useCrumbNames = () => useState<Record<string, string>>("crumb-names", () => ({}));
 
 /** The whole trail a page draws when its route's crumbs are not enough (a session's depends on the card it belongs to), with the path

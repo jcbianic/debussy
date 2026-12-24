@@ -2,6 +2,8 @@ import { computed, inject, onBeforeUnmount, provide, shallowReactive, shallowRef
 
 export interface RailFlag { kind: "awaits" | "new" | "other"; label: string }
 export interface RailSection { readonly name: string; readonly icon: string; readonly title: string; readonly flag?: RailFlag; readonly alert?: { count: string | number; label: string }; open: Ref<boolean>; el: Readonly<Ref<HTMLElement | null>> }
+/** What a folded rail draws of a section. */
+export type RailIcon = Pick<RailSection, "name" | "icon" | "title" | "flag" | "alert">;
 interface Rail { sections: RailSection[]; peek: ShallowRef<RailSection | null>; into: ShallowRef<HTMLElement | null>; shown: () => boolean }
 const RAIL_SECTIONS: InjectionKey<Rail> = Symbol("rail-sections");
 
@@ -23,6 +25,8 @@ export function provideRailSections(shown: () => boolean) {
     },
   };
 }
+
+export type RailSections = ReturnType<typeof provideRailSections>;
 
 export type RailShow = "panel" | "peek" | "open" | "none";
 const railShow = (state: { narrow: boolean; folded: boolean }, found: boolean): RailShow => (!found ? "none" : state.narrow ? "panel" : state.folded ? "peek" : "open");
