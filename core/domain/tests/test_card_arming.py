@@ -470,3 +470,14 @@ def test_the_issues_of_a_group_say_the_past_card_of_each_and_how_many_a_routine_
     found = picking.cards.armable("r", "framed")
     assert [(x.issue.number, x.card, x.past) for x in found.issues] == [(12, None, old), (8, None, None)]
     assert found.left == 1
+
+
+def test_a_sub_card_of_a_routine_s_card_arms_under_the_same_rule_and_the_same_one_arming(picking):
+    picking.define("r", ROUTINE.replace('id = "auto"', 'id = "auto"\nhandler = "card-handler"'))
+    chooser, session = routine_session(picking)
+    piece = picking.cards.create(NewCard(title="Un morceau", board="r", type="auto", parent=chooser), session).id
+    picking.cards.tell(str(piece), "Au travail.")
+    sub = Caller("session", picking.cards.get(str(piece)).handler.id)
+    assert refusal(lambda: pick(picking, sub, group="backlog")).code == "ROUTINE_ARMS"
+    assert pick(picking, sub).picked_by == chooser
+    assert refusal(lambda: pick(picking, session, issue=8)).code == "ARMED_ONCE"

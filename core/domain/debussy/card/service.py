@@ -3274,8 +3274,12 @@ class Cards:
 
     def _chooser(self, caller: Caller) -> bi.Chooser | None:
         """The card a routine opened that `caller`'s session works for, which arms only as its routine says (card 670); None for every
-        other caller, the sessions of a card a routine's card armed among them."""
+        other caller, the sessions of a card a routine's card armed among them. A sub-card stands for its parent card: splitting is no
+        way past the rule."""
         c = self._home_card(caller)
+        with self._lock:
+            while c is not None and not c.routine and c.parent:
+                c = self._store.card(c.parent)
         if c is None or not c.routine or c.picked_by:
             return None
         declared = next((r for r in self._boards.rules(c.board).routines if r.id == c.routine), None)
