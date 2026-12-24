@@ -3530,8 +3530,11 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   await page.locator(".followlist").waitFor({ state: "detached" });
   assert.equal(await page.evaluate(() => document.activeElement?.textContent.trim()), "La carte suivie");
   // In lanes, its lane folded: it opens, and Enter does what a click does.
-  await page.evaluate(() => scrollTo(0, 0));
-  await page.click("[data-test=board-by-lot]");
+  const byLot = async () => {   // docked, the header hides its tools; back at the top it unfolds, and a click that finds it moving would scroll the page for its next try, which docks it again
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.click("[data-test=board-by-lot]", { scroll: "none" });
+  };
+  await byLot();
   const fold = page.locator('[data-lane-head="1.0"] [data-test=lane-fold]');
   await fold.click();
   await tile("La carte suivie").waitFor({ state: "detached" });
@@ -3539,8 +3542,7 @@ test("640: a click on « Suit » makes the followed card stand out, in columns a
   await stoodOut(address);
   assert.equal(await fold.getAttribute("aria-expanded"), "true");
   // Folded in a narrow column, with its lot's marks: « Déplier » stays in the tile and takes its click.
-  await page.evaluate(() => scrollTo(0, 0));   // docked, the header hides its tools
-  await page.click("[data-test=board-by-lot]");
+  await byLot();
   const narrow = tile("La carte qui suit");
   await narrow.scrollIntoViewIfNeeded();
   await page.locator('[data-test=board-card][data-activity=running]', { hasText: "La carte qui suit" }).waitFor();
