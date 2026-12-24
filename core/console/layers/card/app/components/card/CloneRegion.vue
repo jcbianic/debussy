@@ -11,6 +11,7 @@ const now = useNow();
 const props = defineProps<{ board: string }>();
 const board = toRef(props, "board");
 const { repository, query, choose } = useCardCloneAddress();
+const shown = computed({ get: () => tree.value?.repository ?? "", set: (id: string) => choose(id) });
 const { error, refresh, state, tree, stale } = useCardClone(board, repository);
 const notice = computed(() => (state.value ? cloneNotice(state.value, tongue.value) : null));
 const drawn = computed(() => (tree.value?.state === "read" || stale.value ? tree.value : undefined));
@@ -61,7 +62,7 @@ watch(box, (el, _, over) => {   // drawn once git has answered
     <USkeleton v-else-if="!tree" class="clone-skeleton" :aria-label="t('card.clone.loading')" data-test="clone-loading" />
     <template v-else>
       <BaseNotice v-if="notice" :tone="state === 'mute' ? 'warn' : 'info'" icon="i-lucide-git-branch" data-test="clone-notice" :data-state="state">{{ notice }}</BaseNotice>
-      <select v-if="tree.repositories.length > 1" :value="tree.repository" class="clone-repository" :aria-label="t('card.clone.repository')" data-test="clone-repository" @change="choose(($event.target as HTMLSelectElement).value)">
+      <select v-if="tree.repositories.length > 1" v-model="shown" class="clone-repository" :aria-label="t('card.clone.repository')" data-test="clone-repository">
         <option v-for="r in tree.repositories" :key="r" :value="r">{{ r }}</option>
       </select>
       <section v-if="drawn && counts" class="clone" :data-stale="stale || undefined" data-test="clone">

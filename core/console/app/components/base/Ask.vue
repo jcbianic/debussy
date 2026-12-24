@@ -22,7 +22,7 @@ const summary = computed(() => {
   return parts.filter(Boolean).join(", ") || t("shell.ask.nothing");
 });
 function pick(type: string, to: AskHow) { form.value = { ...form.value, picks: { ...form.value.picks, [type]: to } }; }
-function aim(e: Event) { form.value = { ...form.value, to: (e.target as HTMLSelectElement).value }; }
+const aim = computed({ get: () => step.value?.state ?? "", set: (to: string) => { form.value = { ...form.value, to }; } });
 </script>
 
 <template>
@@ -35,7 +35,7 @@ function aim(e: Event) { form.value = { ...form.value, to: (e.target as HTMLSele
     </button>
     <div v-if="flat || open" class="ask__body">
       <label v-if="!flat" class="ask__step">{{ t('shell.ask.step') }}
-        <select :value="step?.state" class="select" data-test="ask-step" @change="aim">
+        <select v-model="aim" class="select" data-test="ask-step">
           <option v-for="s in steps" :key="s.state" :value="s.state">{{ s.label }}</option>
         </select>
       </label>

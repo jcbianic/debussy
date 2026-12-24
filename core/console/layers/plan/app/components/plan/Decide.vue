@@ -6,14 +6,14 @@ const form = defineModel<PlanForm>("form", { required: true });
 const feature = defineModel<PlanFeatureChoice>("feature", { required: true });
 const addressee = defineModel<string>("addressee", { required: true });
 const name = computed(() => props.addressees.find((a) => a.login === addressee.value)?.name ?? addressee.value);
-const address = (e: Event) => { addressee.value = (e.target as HTMLSelectElement).value; };
 defineEmits<{ rank: []; clarify: []; merge: []; drop: [] }>();
 const { t } = useI18n();
 const types = computed(() => props.boards.find((b) => b.id === form.value.board)?.types ?? []);
 const set = (field: keyof PlanForm, value: string) => { form.value = { ...form.value, [field]: value }; };
-const pick = (e: Event) => { feature.value = { ...feature.value, feature: (e.target as HTMLSelectElement).value }; };
+const board = computed({ get: () => form.value.board, set: (v: string) => set("board", v) });
+const type = computed({ get: () => form.value.type, set: (v: string) => set("type", v) });
+const picked = computed({ get: () => feature.value.feature, set: (key: string) => { feature.value = { ...feature.value, feature: key }; } });
 const write = (field: "title" | "destination", e: Event) => { feature.value = { ...feature.value, [field]: (e.target as HTMLInputElement).value }; };
-const choose = (field: "board" | "type", e: Event) => set(field, (e.target as HTMLSelectElement).value);
 </script>
 
 <template>
@@ -22,21 +22,21 @@ const choose = (field: "board" | "type", e: Event) => set(field, (e.target as HT
     <template v-else>
       <label class="plan-decide__row">
         <span class="plan-decide__label">{{ t("plan.decide.board") }}</span>
-        <select class="plan-select" :value="form.board" data-test="plan-board" @change="choose('board', $event)">
+        <select v-model="board" class="plan-select" data-test="plan-board">
           <option value="" disabled>{{ t("plan.decide.pickBoard") }}</option>
           <option v-for="b in boards" :key="b.id" :value="b.id">{{ b.name }}</option>
         </select>
       </label>
       <label class="plan-decide__row">
         <span class="plan-decide__label">{{ t("plan.decide.type") }}</span>
-        <select class="plan-select" :value="form.type" data-test="plan-type" @change="choose('type', $event)">
+        <select v-model="type" class="plan-select" data-test="plan-type">
           <option value="" disabled>{{ t("plan.decide.pickType") }}</option>
           <option v-for="ty in types" :key="ty.id" :value="ty.id">{{ ty.label }}</option>
         </select>
       </label>
       <label class="plan-decide__row">
         <span class="plan-decide__label">{{ t("plan.feature.field") }}</span>
-        <select class="plan-select" :value="feature.feature" data-test="plan-feature-pick" @change="pick">
+        <select v-model="picked" class="plan-select" data-test="plan-feature-pick">
           <option value="">{{ t("plan.feature.noFeature") }}</option>
           <option v-for="f in features" :key="f.key" :value="f.key">{{ f.title }}</option>
           <option :value="PLAN_NEW_FEATURE">{{ t("plan.feature.new") }}</option>
@@ -44,7 +44,7 @@ const choose = (field: "board" | "type", e: Event) => set(field, (e.target as HT
       </label>
       <label v-if="addressees.length > 1" class="plan-decide__row" data-test="plan-addressee-row">
         <span class="plan-decide__label">{{ t("plan.addressee.field") }}</span>
-        <select class="plan-select" :value="addressee" data-test="plan-addressee" @change="address">
+        <select v-model="addressee" class="plan-select" data-test="plan-addressee">
           <option value="">{{ t("plan.addressee.nobody") }}</option>
           <option v-for="a in addressees" :key="a.login" :value="a.login">{{ a.name }}</option>
         </select>

@@ -392,6 +392,17 @@ const oneComposer = {
   },
 };
 
+/* A server draws no `:value` on a <select>: the browser shows the first choice, a false one, until the page lives. `v-model` it draws. */
+const selectModel = {
+  meta: { type: "problem", docs: { description: "a <select> says its choice by v-model" }, schema: [],
+    messages: { bare: "the server does not draw `:value` on a <select>, which shows its first choice until the page lives: write `v-model`, on a writable computed where the choice is a prop's" } },
+  create(context) {
+    const services = context.sourceCode.parserServices;
+    if (!services?.defineTemplateBodyVisitor) return {};
+    return services.defineTemplateBodyVisitor({ "VElement[name='select'] > VStartTag > VAttribute[key.argument.name='value']"(node) { context.report({ node, messageId: "bare" }); } });
+  },
+};
+
 // Tailwind emits the theme of the Nuxt UI components the sources name (`ui.experimental.componentDetection`, nuxt.config.ts): a name
 // composed (`U${kind}`, `"U" + kind`, `u-${kind}`) escapes the detection, and its component would be drawn without its styles. What it
 // does not see: a name held whole in data and composed elsewhere, which the review holds.
@@ -425,4 +436,4 @@ const scrollAtOnce = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "plain-export": plainExport, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole, "scroll-at-once": scrollAtOnce } };
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "plain-export": plainExport, "one-composer": oneComposer, "select-model": selectModel, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole, "scroll-at-once": scrollAtOnce } };

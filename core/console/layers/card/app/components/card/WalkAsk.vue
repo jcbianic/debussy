@@ -3,7 +3,8 @@
 const { t } = useI18n();
 const props = defineProps<{ card: string; agents: readonly { id: string; name: string; title: string }[]; agent: string; kept: boolean; session: string; prefill: string; send: (text: string) => Promise<unknown> }>();
 const open = defineModel<boolean>("open", { required: true });
-defineEmits<{ choose: [agent: string] }>();
+const emit = defineEmits<{ choose: [agent: string] }>();
+const asked = computed({ get: () => props.agent, set: (agent: string) => emit("choose", agent) });
 const name = computed(() => props.agents.find((a) => a.id === props.agent)?.name ?? "");
 </script>
 
@@ -12,7 +13,7 @@ const name = computed(() => props.agents.find((a) => a.id === props.agent)?.name
     <template #body>
       <p class="card-walk-ask__to" data-test="walk-ask-to">
         <label>{{ t("card.walkthrough.ask.to") }}
-          <select class="select" :value="agent" data-test="walk-ask-agent" @change="$emit('choose', ($event.target as HTMLSelectElement).value)">
+          <select v-model="asked" class="select" data-test="walk-ask-agent">
             <option v-for="a in agents" :key="a.id" :value="a.id">{{ a.title ? `${a.name} · ${a.title}` : a.name }}</option>
           </select>
         </label>

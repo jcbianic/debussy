@@ -22,7 +22,7 @@ const metricsOpen = defineModel<boolean>("metrics", { default: false });
 const emit = defineEmits<{ evolve: []; type: [to: string]; archive: [reason: string]; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }] }>();
 const lineFiles = computed({ get: () => line.value.files ?? [], set: (files: File[]) => { line.value = { ...line.value, files }; } });
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
-function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
+const lineKind = computed({ get: () => line.value.kind || props.detail.writable[0]?.id || "", set: (kind: string) => { line.value = { ...line.value, kind }; } });
 const retype = ref("");
 const ask = ref(emptyAsk());
 const asked = computed(() => askBody(ask.value));
@@ -107,7 +107,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       </template>
       <template v-if="detail.writable.length && !card.archived_at">
         <h4 class="rail-settings__head">{{ t("card.rail.journalHead") }}</h4>
-        <select v-if="detail.writable.length > 1" :value="line.kind || detail.writable[0]!.id" class="select" :aria-label="t('card.rail.lineKind')" data-test="card-line-kind" @change="pickKind">
+        <select v-if="detail.writable.length > 1" v-model="lineKind" class="select" :aria-label="t('card.rail.lineKind')" data-test="card-line-kind">
           <option v-for="k in detail.writable" :key="k.id" :value="k.id">{{ k.label }}</option>
         </select>
         <BaseComposer v-model="lineText" v-model:files="lineFiles" surface="card-journal" :about="`card:${detail.card.id}`" :busy="writing" :failure="wrote" :label="detail.writable.length > 1 ? t('card.rail.writeJournal') : t('card.rail.write', { kind: detail.writable[0]!.label })"

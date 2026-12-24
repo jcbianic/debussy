@@ -412,6 +412,12 @@ test("a text is written in <BaseComposer>: a bare <textarea> or <UTextarea> is r
   assert.deepEqual(await eslintRules("app/components/base/Composer.vue", vue("const t = ref('');", '<UTextarea v-model="t" />')), []);
 });
 
+test("a <select> says its choice by v-model: a `:value` is refused, which no server draws, an option's is not", async () => {
+  const options = '<option v-for="o in options" :key="o" :value="o">{{ o }}</option>';
+  assert.deepEqual(await eslintRules("app/components/base/Bad.vue", vue('defineProps<{ of: string; options: string[] }>();', `<select :value="of">${options}</select>`)), ["debussy/select-model"]);
+  assert.deepEqual(await eslintRules("layers/plan/app/components/plan/Good.vue", vue('defineProps<{ options: string[] }>();\nconst of = defineModel<string>({ required: true });', `<select v-model="of">${options}</select>`)), []);
+});
+
 test("only utils/format.ts reads a time zone: Intl, timeZone, toLocale*String and the local accessors of Date are refused elsewhere", async () => {
   for (const [path, code] of [
     ["layers/card/app/utils/bad.ts", 'export const f = (at: string) => new Date(at).toLocaleString("fr-FR", { timeZone: "UTC" });\n'],

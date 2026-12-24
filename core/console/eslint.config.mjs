@@ -132,6 +132,12 @@ export default withNuxt(
     rules: { "debussy/one-composer": "error" },
   },
   {
+    name: "debussy/select-model",
+    files: ["**/*.vue"],
+    plugins: { debussy: plugin },
+    rules: { "debussy/select-model": "error" },
+  },
+  {
     name: "debussy/narrow-interface",
     files: ["app/components/**/*.vue", ...BRICKS.map((b) => `layers/${b}/app/components/**/*.vue`)],
     plugins: { debussy: plugin },

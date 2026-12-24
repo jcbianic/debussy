@@ -1,7 +1,8 @@
 <script setup lang="ts">
-defineProps<{ tabs: readonly { to: string; label: string; apart?: boolean }[]; counts?: Readonly<Record<string, number | string | null>>; sources?: readonly { source: string; n: number }[]; source?: string; term?: string; found?: number }>();
-defineEmits<{ source: [source: string]; term: [term: string]; enter: [] }>();
+const props = defineProps<{ tabs: readonly { to: string; label: string; apart?: boolean }[]; counts?: Readonly<Record<string, number | string | null>>; sources?: readonly { source: string; n: number }[]; source?: string; term?: string; found?: number }>();
+const emit = defineEmits<{ source: [source: string]; term: [term: string]; enter: [] }>();
 const { t } = useI18n();
+const chosen = computed({ get: () => props.source ?? "", set: (source: string) => emit("source", source) });
 </script>
 
 <template>
@@ -12,7 +13,7 @@ const { t } = useI18n();
         <UIcon name="i-lucide-library" class="library-source__icon icon-s" />
         <span class="library-source__face">{{ source || t("shell.library.allSources") }}</span>
         <UIcon name="i-lucide-chevrons-up-down" class="library-source__icon icon-s" />
-        <select :value="source ?? ''" class="library-source__select" :aria-label="t('shell.library.source')" data-test="library-source-select" @change="$emit('source', ($event.target as HTMLSelectElement).value)">
+        <select v-model="chosen" class="library-source__select" :aria-label="t('shell.library.source')" data-test="library-source-select">
           <option value="">{{ t("shell.library.allSources") }}</option>
           <option v-for="o in sources" :key="o.source" :value="o.source">{{ t("shell.library.sourceOption", { source: o.source, n: o.n }) }}</option>
         </select>

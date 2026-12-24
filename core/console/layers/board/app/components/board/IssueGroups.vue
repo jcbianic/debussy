@@ -19,6 +19,8 @@ const kinds = computed(() => [{ id: "issues", label: t("board.groups.option.issu
 const kind = computed({ get: () => form.value.kind, set: (k: string) => { const { id, label, repository } = form.value; form.value = { ...emptyBoardGroup(k), id, label, repository }; } });
 const adding = ref(false);
 function set(field: keyof BoardGroupForm, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
+const repository = computed({ get: () => form.value.repository, set: (v: string) => set("repository", v) });
+const state = computed({ get: () => form.value.state, set: (v: string) => set("state", v) });
 </script>
 
 <template>
@@ -50,11 +52,11 @@ function set(field: keyof BoardGroupForm, v: string | number) { form.value = { .
       <BaseSegmented v-model="kind" :options="kinds" :label="t('board.groups.kindLabel')" data-test="board-group-kind" />
       <UInput :model-value="form.label" size="sm" :placeholder="t('board.groups.newGroup')" :aria-label="t('board.groups.groupLabel')" data-test="board-group-label" @update:model-value="(v) => set('label', v)" />
       <UInput :model-value="form.id" size="sm" :placeholder="t('board.groups.idPlaceholder')" :aria-label="t('board.groups.groupId')" data-test="board-group-id" @update:model-value="(v) => set('id', v)" />
-      <select v-if="several" :value="form.repository" class="board-move" :aria-label="t('board.groups.repositoryLabel')" data-test="board-group-repository-choice" @change="(e) => set('repository', (e.target as HTMLSelectElement).value)">
+      <select v-if="several" v-model="repository" class="board-move" :aria-label="t('board.groups.repositoryLabel')" data-test="board-group-repository-choice">
         <option v-for="r in repositories" :key="r.id" :value="r.default ? '' : r.id">{{ r.id }}{{ r.default ? t('board.repositoryFacts.default') : "" }}</option>
       </select>
       <UInput :model-value="form.labels" size="sm" :placeholder="t('board.groups.labelsPlaceholder')" :aria-label="t('board.groups.labelsLabel')" data-test="board-group-labels" @update:model-value="(v) => set('labels', v)" />
-      <select v-if="!pulls" :value="form.state" class="board-move" :aria-label="t('board.groups.statesLabel')" data-test="board-group-state" @change="(e) => set('state', (e.target as HTMLSelectElement).value)">
+      <select v-if="!pulls" v-model="state" class="board-move" :aria-label="t('board.groups.statesLabel')" data-test="board-group-state">
         <option v-for="s in BOARD_ISSUE_STATES" :key="s.value" :value="s.value">{{ label(s.label) }}</option>
       </select>
       <UInput :model-value="form.assignee" size="sm" :placeholder="t('board.groups.anyone')" :aria-label="t('board.groups.assigneeLabel')" data-test="board-group-assignee" @update:model-value="(v) => set('assignee', v)" />

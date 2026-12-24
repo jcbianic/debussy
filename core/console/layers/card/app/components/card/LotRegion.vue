@@ -3,18 +3,12 @@
 const props = defineProps<{ id: string }>();
 const { t } = useI18n();
 const { lot, board, open, busy, failure, set } = useCardLot(() => props.id);
-const held = computed(() => lot.value?.name ?? "");
-const field = ref<HTMLSelectElement>();
-const choose = async (e: Event) => {
-  const to = (e.target as HTMLSelectElement).value;
-  if (to === held.value) return;
-  if (!(await set(to)) && field.value) field.value.value = held.value;
-};
+const chosen = computed({ get: () => lot.value?.name ?? "", set: (to: string) => { if (to !== chosen.value) void set(to); } });
 </script>
 
 <template>
   <div v-if="lot || open.length" class="cardlot">
-    <select ref="field" class="cardlot__field" :value="held" :aria-label="t('card.lot.field')" :disabled="busy" data-test="card-lot-field" @change="choose">
+    <select v-model="chosen" class="cardlot__field" :aria-label="t('card.lot.field')" :disabled="busy" data-test="card-lot-field">
       <option value="">{{ t("card.lot.none") }}</option>
       <option v-for="name in open" :key="name" :value="name">{{ name }}</option>
       <option v-if="lot && lot.state !== 'open'" :value="lot.name" disabled>{{ lot.state === "abandoned" ? t("card.lot.abandoned", { name: lot.name }) : t("card.lot.landed", { name: lot.name }) }}</option>

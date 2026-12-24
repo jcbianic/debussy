@@ -6,6 +6,8 @@ const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<BoardLook>("form", { required: true });
 const { t } = useI18n();
 function set(field: keyof BoardLook, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
+const icon = computed({ get: () => form.value.icon, set: (v: string) => set("icon", v) });
+const color = computed({ get: () => form.value.color, set: (v: string) => set("color", v) });
 defineEmits<{ submit: [] }>();
 </script>
 
@@ -16,12 +18,12 @@ defineEmits<{ submit: [] }>();
       <UTextarea :model-value="form.description" data-editor class="field-wide" :rows="5" data-test="board-edit-description" @update:model-value="(v) => set('description', v)" />
     </UFormField>
     <UFormField :label="t('board.editLook.icon')">
-      <select :value="form.icon" class="board-move" data-test="board-edit-icon" @change="(e) => set('icon', (e.target as HTMLSelectElement).value)">
+      <select v-model="icon" class="board-move" data-test="board-edit-icon">
         <option v-for="i in icons" :key="i" :value="i">{{ i }}</option>
       </select>
     </UFormField>
     <UFormField :label="t('board.editLook.color')">
-      <select :value="form.color" class="board-move" data-test="board-edit-color" @change="(e) => set('color', (e.target as HTMLSelectElement).value)">
+      <select v-model="color" class="board-move" data-test="board-edit-color">
         <option value="">{{ t('board.editLook.none') }}</option>
         <option v-for="c in colors" :key="c" :value="c">{{ c }}</option>
       </select>
