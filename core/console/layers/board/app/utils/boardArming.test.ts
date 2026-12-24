@@ -17,7 +17,7 @@ test("the arming form names its group, the board's first by default, its issue c
   assert.equal(boardArmingGroup([], emptyBoardArming()), undefined);
   assert.deepEqual(toBoardArmRequest("p", { group: "v5", issue: 12, query: "tab", status: "" }), { board: "p", group: "v5", issue: 12 });
   const issue = { ref: "a/b#12", number: 12, title: "t", url: "", body: "", state: "open", assignees: [], milestone: "", labels: [], updated_at: "", projects: [{ project: "Roadmap", status: "Todo" }] };
-  const armable = { board: "p", repository: "a/b", group: groups[0]!, statuses: ["Todo"], issues: [{ issue, card: null }] };
+  const armable = { board: "p", repository: "a/b", group: groups[0]!, statuses: ["Todo"], left: 1, issues: [{ issue, card: null, past: null }] };
   assert.equal(boardChosenIssue(armable, { group: "", issue: 12, query: "", status: null }), issue);
   assert.equal(boardChosenIssue(armable, { group: "", issue: 7, query: "", status: null }), null);
   assert.equal(boardArmingStatus(groups, emptyBoardArming()), "Todo");

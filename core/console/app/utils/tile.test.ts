@@ -10,7 +10,7 @@ const QUIET: PlacedActivity = { word: "manual", since: "", late: false, late_by:
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   held: [],
-  card: { tuning: null, pull: "", pull_url: "", id: 1, title: "T", learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", director_name: "", state_label: "", type_label: "", director: "", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
+  card: { tuning: null, pull: "", pull_url: "", id: 1, title: "T", learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", director_name: "", state_label: "", type_label: "", director: "", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", picked_by: 0, parent: 0 },
   activity: { ...QUIET, ...activity }, awaited, waiting, answered: [], outcome: "", out: [], follows: [], blockers: [], unblocks: [], arrived: 0, title_provisional: false, for_reader: true,
 });
 const waited = (verb: PlacedActivity["waits_on"][number]["verb"], more: Partial<PlacedActivity["waits_on"][number]> = {}) => ({ verb, label: "", n: 0, place: 0, why: "" as const, verdict: "", agent: "", agent_name: "", session: "", ...more });
