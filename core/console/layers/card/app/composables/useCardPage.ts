@@ -89,8 +89,8 @@ export function useCardPage(id: Ref<string>) {
   });
   const timeline = computed(() => timed.data.value ?? null);
   const changes = computed(() => (data.value ? `${data.value.journal.length}|${data.value.sessions.map((s) => `${s.id}:${s.runs}:${s.status}`).join(",")}` : ""));
-  const recapped = useCardRecap(id, () => data.value?.recapped_at);
-  const costed = useCardCost(id, computed(() => !!data.value), () => changes.value);
+  const recapped = useCardRecap(id, () => data.value?.recapped_at, card.ready);
+  const costed = useCardCost(id, computed(() => !!data.value), () => changes.value, timing.value, card.ready);
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
   const { lecture, centre } = useCardLecture();
   // The tree is drawn from the same reading, so it is read while either view is the one shown.
@@ -118,7 +118,7 @@ export function useCardPage(id: Ref<string>) {
     await card.prototyped(m);
   };
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([card.ready, journal.ready, timed.ready, read]).then(() => undefined);
+  const ready = Promise.all([card.ready, journal.ready, timed.ready, read, recapped.ready]).then(() => undefined);
   useCrumbs(() => (data.value ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups, tongue.value, cardMother(data.value)) : undefined));
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);

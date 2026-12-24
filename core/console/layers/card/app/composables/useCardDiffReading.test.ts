@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { mountComposable, startEach } from "../../../../test/composable.ts";
+import { mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
 import { CHANGES, SOURCE } from "../../test/fixtures.ts";
 import { cardDiffSeenStore, cardDiffSeenWith } from "../utils/cardDiffSeen.ts";
-import { CARD_DIFF_BY_STORE, useCardDiffReading } from "./useCardDiffReading.ts";
+import { useCardDiffReading } from "./useCardDiffReading.ts";
 
 startEach(import.meta.url);
 
@@ -12,21 +12,19 @@ const FILES = CHANGES.map((c) => ({ ...c, nature: c.path.endsWith(".md") ? "docs
 const reading = (card = () => "42", files = FILES) => mountComposable(() => useCardDiffReading(card, ref(files), ref([SOURCE]), ref([])));
 const store = () => globalThis.localStorage;
 
-test("the grouping is module by default, kept from one mount to the next, and an unknown value is module", async () => {
-  store().removeItem(CARD_DIFF_BY_STORE);
+test("the grouping is module by default, kept in a cookie from one visit to the next, so that the server draws it, and an unknown value is module", async () => {
   const first = await reading();
   assert.equal(first.result.by.value, "module");
   first.result.act({ by: "nature" });
-  assert.equal(store().getItem(CARD_DIFF_BY_STORE), "nature");
   await first.unmount();
-  const second = await reading();
-  assert.equal(second.result.by.value, "nature");
+  const drawn: string[] = [];
+  const second = await mountComposable(() => { const r = useCardDiffReading(() => "42", ref(FILES), ref([SOURCE]), ref([])); drawn.push(r.by.value); return r; });
+  assert.deepEqual([drawn, second.result.by.value], [["nature"], "nature"]);
   await second.unmount();
-  store().setItem(CARD_DIFF_BY_STORE, "commit");
+  nuxt.states.get("cookie:card-diff-by")!.value = "commit";
   const third = await reading();
   assert.equal(third.result.by.value, "module");
   await third.unmount();
-  store().removeItem(CARD_DIFF_BY_STORE);
 });
 
 test("the grouping holds from a card to the next", async () => {
@@ -37,7 +35,6 @@ test("the grouping holds from a card to the next", async () => {
   await Promise.resolve();
   assert.equal(result.by.value, "folder");
   await unmount();
-  store().removeItem(CARD_DIFF_BY_STORE);
 });
 
 test("the Diff opens on the first file of the order shown, and the open file stays open under a filter that hides it", async () => {
@@ -121,7 +118,6 @@ test("what is seen holds across a reload, one card's apart from another's, and i
   assert.deepEqual(seenOf(other.result), []);
   await other.unmount();
   store().removeItem(cardDiffSeenStore("42"));
-  store().removeItem(CARD_DIFF_BY_STORE);
 });
 
 test("another card is read with its own seen files; an unreadable store is nothing seen", async () => {
