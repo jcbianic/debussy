@@ -28,37 +28,24 @@ MARK = "X-Debussy-Mark"  # the header that says the mark a GET was read at, or t
 class Watch:
     """Where the ledger and the instance's files the console's shell reads stand (`Debussy.mark`), and a wait for it to move."""
 
-    def __init__(self, mark: Callable[[bool], str | None]):
-        """`mark`: where the ledger and the instance's files stand (`Debussy.mark`), waiting for the ledger's lock or None at once while
-        it is held."""
+    def __init__(self, mark: Callable[[], str]):
+        """`mark`: where the ledger and the instance's files stand (`Debussy.mark`), which waits for no pass and no write."""
         self._mark = mark
         self._start = secrets.token_hex(4)
         self.now = ""
-        self._missed = self._known = 0  # the writes gone by while the ledger's lock was held, and those of them `now` says
         self._moved = asyncio.Event()
 
-    @property
-    def behind(self) -> bool:
-        """`now` may be older than a write already answered: it went by while the ledger's lock was held, and no reading began since."""
-        return self._known < self._missed
-
     async def read(self) -> None:
-        """Reads the mark and wakes whoever waits when it moved: in the loop, 100 to 250 microseconds, when the ledger's lock is free; in a
-        thread, which waits for it, while it is held (the pass, a write) and at the first read, which opens the ledger."""
-        missed, found = self._missed, self._mark(False) if self.now else None
-        self._stands(found or await asyncio.to_thread(self._mark, True), missed)
+        """Reads the mark and wakes whoever waits when it moved: in the loop, under half a millisecond, but the first, which opens the ledger."""
+        self._stands(self._mark() if self.now else await asyncio.to_thread(self._mark))
 
     def left(self) -> str:
-        """The mark a write leaves, said to every console at once; "" before the first reading, or while the ledger's lock is held (the
-        answer waits for no pass): the loop says it then, and `behind` until it does."""
-        if not self.now or (found := self._mark(False)) is None:
-            self._missed += 1
-            return ""
-        self._stands(found, self._missed)
+        """The mark a write leaves, said to every console at once; "" before the first reading."""
+        if self.now:
+            self._stands(self._mark())
         return self.now
 
-    def _stands(self, found: str | None, known: int) -> None:
-        self._known = known
+    def _stands(self, found: str) -> None:
         if (mark := f"{self._start}:{found}") != self.now:
             self.now, moved, self._moved = mark, self._moved, asyncio.Event()
             moved.set()

@@ -676,44 +676,36 @@ def test_reading_changes_nothing_in_memory():
             assert ledger._writer is ledger._connection()
 
 
-def test_the_mark_is_the_writer_s_inside_and_outside_reading(tmp_path):
+def test_the_mark_moves_at_every_commit_whoever_makes_it_and_stays_while_nothing_is_kept(tmp_path):
     ledger = _scratch(tmp_path)
-    before = ledger.mark()
+    marks = [ledger.mark()]
     with ledger.reading():
-        assert ledger.mark() == before
+        assert ledger.mark() == marks[0], "the same inside a reading and outside"
         with ledger.transaction():
             ledger.db.execute("INSERT INTO t VALUES (1)")
-        after = ledger.mark()
-    assert after != before and ledger.mark() == after
+        marks.append(ledger.mark())
+    other = sqlite3.connect(tmp_path / "l.sqlite")  # another process, as the CLI
+    with other:
+        other.execute("INSERT INTO t VALUES (2)")
+    other.close()
+    marks.append(ledger.mark())
+    with pytest.raises(KeyError), ledger.transaction():
+        ledger.db.execute("INSERT INTO t VALUES (3)")
+        raise KeyError
+    assert ledger.mark() == marks[-1] and len(set(marks)) == 3
 
 
-def test_a_mark_asked_at_once_is_the_writer_s_when_the_lock_is_free_and_none_while_another_thread_holds_it(tmp_path):
-    import threading
+def test_a_mark_waits_for_no_transaction_says_the_last_one_kept_and_is_counted_by_no_scope(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
 
     ledger = _scratch(tmp_path)
-    with ledger.transaction():
+    before = ledger.mark()
+    with ThreadPoolExecutor(1) as loop, ledger.transaction():  # the gateway's loop asks while the pass writes
         ledger.db.execute("INSERT INTO t VALUES (1)")
-    with ledger.reading():
-        assert ledger.mark(wait=False) == ledger.mark(), "the same mark, the writer's, as a wait would read"
-    held, release = threading.Event(), threading.Event()
-
-    def hold():
-        with ledger.lock:
-            held.set()
-            release.wait(5)
-
-    t = threading.Thread(target=hold)
-    t.start()
-    held.wait(5)
-    try:
-        with ledger.metered() as took:
-            assert ledger.mark(wait=False) is None, "the lock is busy: no wait"
-        assert took.taken == 0 and took.statements == 0
-    finally:
-        release.set()
-        t.join()
-    with ledger.lock:
-        assert ledger.mark(wait=False) is not None, "the thread that holds it reads it"
+        assert loop.submit(ledger.mark).result(5) == before
+    with ledger.metered() as took:
+        assert ledger.mark() != before
+    assert (took.taken, took.statements) == (0, 0)
 
 
 def test_the_version_is_read_apart_while_the_lock_is_held(tmp_path):

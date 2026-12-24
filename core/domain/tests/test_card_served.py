@@ -50,7 +50,7 @@ def test_a_board_that_was_just_read_says_whom_its_cards_are_served_by_and_the_re
     world.cards.reads.on_board("ms")
     with world.ledger.metered() as took:
         assert world.cards.reads.served("ms") == walked == {a: ([n], True) for a in ("card-handler", "reviewer", "satie")}
-    assert took.statements == 1  # the mark of a ledger in memory
+    assert took.statements == 0
 
 
 def test_a_card_at_an_end_state_or_archived_serves_nobody_even_with_a_delegation_open(world):

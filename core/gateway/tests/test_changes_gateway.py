@@ -25,42 +25,22 @@ def test_the_watch_moves_when_the_ledger_has_a_commit_and_stays_when_nothing_is_
     asyncio.run(run())
 
 
-def test_the_watch_reads_the_mark_in_the_loop_while_the_lock_is_free_and_waits_for_it_in_a_thread_while_it_is_held():
-    held, asked = [False], []
+def test_the_watch_reads_the_mark_in_the_loop_but_the_first_which_opens_the_ledger():
+    asked = []
 
-    def mark(wait: bool) -> str | None:
-        asked.append(("waits" if wait else "at once", "loop" if threading.current_thread() is threading.main_thread() else "thread"))
-        return None if held[0] and not wait else "1.0"
+    def mark() -> str:
+        asked.append("loop" if threading.current_thread() is threading.main_thread() else "thread")
+        return "1.0"
 
     async def run() -> None:
         watch = Watch(mark)
         assert watch.left() == "", "nothing read yet: a write says none, and opens no ledger in the loop"
-        await watch.read()  # the first opens the ledger
         await watch.read()
-        held[0] = True
         await watch.read()
-        assert watch.left() == "" and watch.behind, "an answer waits for no pass: what the write left is not known yet"
-        await watch.read()
-        assert not watch.behind
+        assert watch.left() == watch.now != ""
 
     asyncio.run(run())
-    held_turn = [("at once", "loop"), ("waits", "thread")]
-    assert asked == [("waits", "thread"), ("at once", "loop"), *held_turn, ("at once", "loop"), *held_turn]
-
-
-def test_a_write_gone_by_while_the_watch_was_reading_is_known_at_its_next_reading_alone():
-    async def run() -> None:
-        watch = Watch(lambda wait: "1.0" if wait else None)  # the ledger's lock is held all along
-        await watch.read()
-        reading = asyncio.create_task(watch.read())
-        await asyncio.sleep(0)  # it waits for the lock, in its thread
-        assert watch.left() == ""
-        await reading
-        assert watch.behind, "begun before the write, it may not say it"
-        await watch.read()
-        assert not watch.behind
-
-    asyncio.run(run())
+    assert asked == ["thread", "loop", "loop"]
 
 
 def test_a_watch_born_of_another_start_is_another_mark_on_the_same_ledger(world):

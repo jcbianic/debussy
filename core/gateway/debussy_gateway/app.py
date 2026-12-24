@@ -211,7 +211,7 @@ def create_app(
     edges = extension.Edges(found)
     bricks = lazily(debussy)
 
-    watch = changes.Watch(lambda wait: bricks().mark(wait))
+    watch = changes.Watch(lambda: bricks().mark())
     version, commit = debussy_build()
     recorder = timing.wire(lambda: bricks().settings.runtime / "timings", version=f"{version}@{commit}" if commit else version)
 
@@ -270,8 +270,7 @@ def create_app(
     def stands() -> str:
         """The mark last read, and the ledger's read now: a write is seen at once whoever made it; an instance's file, written by a request
         too, by another hand at the watch's next turn."""
-        ledger = bricks().ledger_mark(False) if watch.now and not watch.behind else None
-        return f"{watch.now}/{ledger}" if ledger else ""
+        return f"{watch.now}/{bricks().ledger_mark()}" if watch.now else ""
 
     app.state.kept = kept.Kept(stands)
 

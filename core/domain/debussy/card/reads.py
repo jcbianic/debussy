@@ -8,7 +8,6 @@ the edges' (the gateway, the CLI), and no `Cards` behind it. It reads through `R
 from __future__ import annotations
 
 import builtins
-import os
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -80,7 +79,6 @@ from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import seconds, shifted
 from debussy.kernel.errors import DomainError
-from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 from debussy.worksite import Worksites
 
@@ -127,18 +125,20 @@ _STAYS_KEPT_S = 3600  # how long `stays` says its answer again
 @dataclass(frozen=True, slots=True)
 class _InProgress:
     """A board's reading in progress as `BoardReads._in_progress` keeps it between reads: only what of it `waiting`, `lines`, `awaiting`,
-    `doing` and `served` read (the board's queue, whether it is paused, its cards in `_every_placed`'s order, but those at an end, what each
-    agent serves), so that little is kept at rest."""
+    `doing` and `served` read (the board's queue, whether it is paused, its end states, its cards in `_every_placed`'s order, but those at
+    an end, what each agent serves), so that little is kept at rest."""
 
     queue: frozenset[int]
     paused: bool
+    ends: Mapping[str, str]  # how a card finishes at each: read with the cards, so that a board deleted since is not asked again
     cards: tuple[_Doing, ...]
     served: rd.Served
 
     @staticmethod
     def of(on: CardsOnBoard, served: rd.Served) -> _InProgress:
         cards = tuple(_Doing.of(p) for p in _every_placed(on) if not p.outcome)
-        return _InProgress(frozenset(on.turns.queue), on.turns.paused, cards, served)
+        ends = {s.state: s.end for column in on.columns for s in column.states if s.end}
+        return _InProgress(frozenset(on.turns.queue), on.turns.paused, ends, cards, served)
 
 
 def _yours(on: _InProgress) -> builtins.list[_Doing]:
@@ -209,20 +209,20 @@ class BoardReads:
         boards: Boards,
         pass_: Pass,
         worksite: Worksites,
-        ledger: Ledger,
         *,
+        mark: Callable[[], str],
         cycle_for: Callable[[str], Cycles],
         clock: Callable[[], str],
         awaiting_age_s: float,
     ):
         """`reading`: the core of reading `Cards` holds, the same instance; the rest, the objects it reads and the callables `Cards` is given
-        (never a method of `Cards`); `awaiting_age_s`: `Cards.AWAITING_AGE_S`, how long `awaiting` keeps what it said."""
+        (never a method of `Cards`); `mark`: where all that a reading in progress reads stands, but the clock; `awaiting_age_s`:
+        `Cards.AWAITING_AGE_S`, how long one is kept there."""
         self._reading = reading
         self._store, self._lock, self._journals, self._artifacts = store, lock, journals, artifacts
         self._sessions, self._agents, self._boards, self._pass = sessions, agents, boards, pass_
-        self._worksite, self._ledger = worksite, ledger
+        self._worksite, self._mark = worksite, mark
         self._cycle_for, self._clock, self._awaiting_age_s = cycle_for, clock, awaiting_age_s
-        self._awaited: dict[tuple[str, Caller], tuple[str, str, AwaitingCards]] = {}
         self._in_progress_at: tuple[str, str, dict[str, Future[_InProgress]]] = ("", "", {})  # one mark's readings (`_in_progress`)
         self._keeping = threading.Lock()  # the gateway's threads take and replace them one at a time
         self._stayed: dict[str, BoardStays] = {}  # each board's last `stays`
@@ -459,7 +459,7 @@ class BoardReads:
         a full or paused state's line, a barrier of Session on its handler, or a start the next pass gives it. Read by `on_board`
         without a search, so the board page's search never narrows it. Each says whose it is (`director`) and whether it counts for the
         caller (`for_reader`): what waits for the caller comes before what waits for another Director. The console polls it: the board's reading in progress, shared
-        with `lines` and `awaiting` (`_in_progress`), is said again while the ledger has not moved, for at most `AWAITING_AGE_S`."""
+        with `lines` and `awaiting` (`_in_progress`), is said again while nothing it reads has moved, for at most `AWAITING_AGE_S`."""
         read, failed = self._in_progress([board])
         if board in failed:
             raise failed[board]
@@ -497,7 +497,7 @@ class BoardReads:
         have none (their requests and learnings are threads of the Home). Its figures are each board's own reading of its cards in
         progress, so `awaiting` is what `awaiting` counts for the caller, plus the cards that reached a success state within `st.WEEK`. A board that no
         longer reads says why and counts nothing. The console polls it: each board's reading in progress, shared with `waiting` and
-        `awaiting` (`_in_progress`), is said again while the ledger has not moved, for at most `AWAITING_AGE_S`."""
+        `awaiting` (`_in_progress`), is said again while nothing it reads has moved, for at most `AWAITING_AGE_S`."""
         with (
             self._agents.naming(),
             self._boards.surveying(),
@@ -512,24 +512,55 @@ class BoardReads:
         and each board's tally of them (`AwaitingBoard`). Each board's own reading of its cards (`on_board`, a split's sub-cards and the
         strays among them), so what is listed, and counted by `counts`, is what the boards show. Cheap, from the ledger alone: the
         console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`). For a named Director, only
-        his cards and the shared ones (`d.counts_for`, ADR 0102); any other caller sees them all. What it said is said again while the
-        ledger has not moved, for at most `AWAITING_AGE_S` (a board's file, an agent's, and the clock are read outside the ledger), so
-        that the console's polls cost one reading, not one each."""
-        key = (board, caller)
-        mark, at = self._where_the_file_stands(), self._clock()
-        kept = self._awaited.get(key)
-        if kept is not None and kept[0] == mark and 0 <= seconds(kept[1], at) < self._awaiting_age_s:
-            return kept[2]
-        said = self._awaiting(board, caller)
-        self._awaited[key] = (mark, at, said)
-        return said
+        his cards and the shared ones (`d.counts_for`, ADR 0102); any other caller sees them all. Each board's reading in progress, shared
+        with `waiting` and `lines` (`_in_progress`), is said again while nothing it reads has moved, for at most `AWAITING_AGE_S`, so that
+        the console's polls cost one reading, not one each."""
+        if board:
+            boards = [checked_id(board)]
+        else:
+            with self._lock:
+                boards = self._store.boards()
+        waits: builtins.list[AwaitingCard] = []
+        answers: builtins.list[AnsweredCard] = []
+        with (
+            self._agents.naming(),
+            self._reading.surveying(len(boards)),
+        ):  # every board's reading names the agents on one `stat` of their files
+            reading = [b for b in boards if not self._paused(b)]
+            for on in self._in_progress(reading)[0].values():
+                waits += [
+                    AwaitingCard(
+                        card=p.card,
+                        word=p.activity.word,
+                        since=p.activity.since,
+                        late=p.activity.late,
+                        why=p.activity.failure,
+                        awaited=p.awaited,
+                        waiting=p.waiting,
+                        unblocks=p.unblocks,
+                    )
+                    for p in (x.placed for x in on.cards if x.placed is not None)
+                    if d.waits_for_the_director(p.activity.word, p.activity.failure) and d.counts_for(p.card.director, caller)
+                ]
+                answers += [
+                    AnsweredCard(card=p.card, receipt=r)
+                    for p in (x.placed for x in on.cards if x.placed is not None)
+                    if d.counts_for(p.card.director, caller)
+                    for r in p.answered
+                ]
+        cards = sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id, a.unblocks))
+        by_board: dict[str, builtins.list[AwaitingCard]] = {}
+        for a in cards:
+            by_board.setdefault(a.card.board, []).append(a)
+        answered = sorted(answers, key=lambda a: a.receipt.at, reverse=True)
+        return AwaitingCards(cards=cards, boards={b: _tally(b, mine) for b, mine in by_board.items()}, answered=answered)
 
     def doing(self, boards: Sequence[str], ended_days: int = 0) -> builtins.list[BoardDoing]:
         """The cards of each of `boards`, in the order asked, and what each is doing, in the few words the Home's list draws (`CardDoing`),
         newest first: those in progress, as `awaiting` and `lines` read them (`_in_progress`, one reading for all), and those that reached
         their end within `ended_days` days, `done`. A board that does not read says its cards and nothing of what they do."""
-        read, failed = self._in_progress(boards)
-        ends = {b: [] if b in failed else [s.id for s in self._cycle_for(b).cards.states if s.end] for b in boards}
+        read, _ = self._in_progress(boards)
+        ends = {b: [*read[b].ends] if b in read else [] for b in boards}
         since = shifted(self._clock(), -ended_days * 86400) if ended_days else ""
         with self._lock:
             found = self._store.listed(board=boards, outside=ends, since=since) if boards else []  # no board named: none, not all
@@ -560,7 +591,7 @@ class BoardReads:
         assignments of the card, archived ones too) or that it serves by a delegation, at any depth; each card once, and whether a
         session of those assignments runs. The reading of the board's cards in progress says it when one was made at this mark
         (`_in_progress`), else a walk of the registry, which reads no card whole."""
-        mark, at = self._where_the_file_stands(), self._clock()
+        mark, at = self._mark(), self._clock()
         with self._keeping:
             reading = self._kept_at(mark, at).get(board)
         return self._reading.served(board) if reading is None else reading.result().served
@@ -734,8 +765,7 @@ class BoardReads:
         """`lines`, every board read in one pass."""
         working = self._boards.working()
         read, failed = self._in_progress([b.id for b in working if not b.problem])
-        cycles = {b: self._cycle_for(b) for b in read}
-        won = {b: [s.id for s in y.cards.states if y.cards.outcome(s.id) == "success"] for b, y in cycles.items()}
+        won = {b: [s for s, end in on.ends.items() if end == "success"] for b, on in read.items()}
         with self._lock:
             delivered = self._store.delivered_since(won, shifted(now, -st.WEEK))
         found = []
@@ -767,56 +797,15 @@ class BoardReads:
         except DomainError:
             return True
 
-    def _awaiting(self, board: str, caller: Caller) -> AwaitingCards:
-        if board:
-            boards = [checked_id(board)]
-        else:
-            with self._lock:
-                boards = self._store.boards()
-        waits: builtins.list[AwaitingCard] = []
-        answers: builtins.list[AnsweredCard] = []
-        with (
-            self._agents.naming(),
-            self._reading.surveying(len(boards)),
-        ):  # every board's reading names the agents on one `stat` of their files
-            reading = [b for b in boards if not self._paused(b)]
-            for on in self._in_progress(reading)[0].values():
-                waits += [
-                    AwaitingCard(
-                        card=p.card,
-                        word=p.activity.word,
-                        since=p.activity.since,
-                        late=p.activity.late,
-                        why=p.activity.failure,
-                        awaited=p.awaited,
-                        waiting=p.waiting,
-                        unblocks=p.unblocks,
-                    )
-                    for p in (x.placed for x in on.cards if x.placed is not None)
-                    if d.waits_for_the_director(p.activity.word, p.activity.failure) and d.counts_for(p.card.director, caller)
-                ]
-                answers += [
-                    AnsweredCard(card=p.card, receipt=r)
-                    for p in (x.placed for x in on.cards if x.placed is not None)
-                    if d.counts_for(p.card.director, caller)
-                    for r in p.answered
-                ]
-        cards = sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id, a.unblocks))
-        by_board: dict[str, builtins.list[AwaitingCard]] = {}
-        for a in cards:
-            by_board.setdefault(a.card.board, []).append(a)
-        answered = sorted(answers, key=lambda a: a.receipt.at, reverse=True)
-        return AwaitingCards(cards=cards, boards={b: _tally(b, mine) for b, mine in by_board.items()}, answered=answered)
-
     def _in_progress(self, boards: Sequence[str]) -> tuple[dict[str, _InProgress], dict[str, DomainError]]:
         """The cards in progress of each of `boards`, read whole with their receipts (`Reading.boards`) and kept as `waiting`, `lines`,
-        `awaiting`, `doing` and `served` read them (`_InProgress`): read once at a mark of the ledger, for at most
-        `AWAITING_AGE_S`, as `awaiting` keeps what it said (a board's file, an agent's and the clock are read outside the ledger). One
+        `awaiting`, `doing` and `served` read them (`_InProgress`): read once at a mark (the ledger's, and that of the files that name the
+        agents), for at most `AWAITING_AGE_S`, for what the clock alone says (a wait that turns late). One
         mark's readings are kept, one a board: the first reader after a new mark, or after their age, lets them all go. The boards no
         reading holds are read together, in one pass (card 577); while a board is read, its other readers wait for that reading rather
         than read it again, and one that fails is read again by the next. A board that does not read is not in the first answer but in
         the second, with why. Read with the lock released, as any reading."""
-        mark, at = self._where_the_file_stands(), self._clock()
+        mark, at = self._mark(), self._clock()
         with self._keeping:
             kept = self._kept_at(mark, at)
             mine: dict[str, Future[_InProgress]] = {}
@@ -858,9 +847,9 @@ class BoardReads:
         return kept
 
     def _offered(self, board: str) -> tuple[dict[str, Future[_InProgress]], Future[_InProgress]] | None:
-        """The place of the reading in progress of `board` at the ledger's mark, taken by who is about to read the board whole; none when
-        a reader has it. Whoever takes it answers it."""
-        mark, at = self._where_the_file_stands(), self._clock()
+        """The place of the reading in progress of `board` at this mark, taken by who is about to read the board whole; none when a reader
+        has it. Whoever takes it answers it."""
+        mark, at = self._mark(), self._clock()
         with self._keeping:
             kept = self._kept_at(mark, at)
             if board in kept:
@@ -873,21 +862,6 @@ class BoardReads:
         with self._keeping:
             if kept.get(board) is reading:
                 del kept[board]
-
-    def _where_the_file_stands(self) -> str:
-        """The ledger's mark, taken without its lock (a poll reads apart while a write holds it): the stamp of the file and of its journal,
-        which move at every commit; `Ledger.mark` for a ledger that has no file."""
-        path = self._ledger.path
-        if path == ":memory:":
-            return self._ledger.mark()
-        stands = []
-        for name in (path, f"{path}-wal"):
-            try:
-                st = os.stat(name)
-            except OSError:
-                continue
-            stands.append(f"{st.st_mtime_ns}.{st.st_size}")
-        return "/".join(stands)
 
     @staticmethod
     def _by_type(cycles: Cycles, seen: Sequence[st.Seen], titles: Mapping[int, str]) -> builtins.list[TypeStats]:

@@ -283,8 +283,8 @@ Awake = Callable[[str, str], Callable[[str, Caller], bool] | None]
 
 
 class Cards:
-    AWAITING_AGE_S = 15.0  # how long `awaiting` may say again what it said, and `waiting`, `lines` and `awaiting` share a board's
-    # reading in progress, while the ledger has not moved (the console polls at 30 s at most)
+    AWAITING_AGE_S = 15.0  # how long `waiting`, `lines`, `awaiting`, `doing` and `served` share a board's reading in progress, while
+    # nothing it reads has moved (the console polls at 30 s at most)
     ENDED_SHOWN = 10
 
     def __init__(
@@ -310,6 +310,7 @@ class Cards:
         runners: Runners | None = None,
         copy_url: Callable[[str], str] | None = None,
         benches: Path | None = None,
+        mark: Callable[[], str] | None = None,
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `post_of`: the post a steward holds by the thread it was born with (`Boards`' rule, handed by the composition root: Card composes no name and cuts none), read for the route of an answer and for who worked on a card; `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
@@ -318,7 +319,8 @@ class Cards:
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
         is launched with (`Work.apart`, ADR 0097); `copies`: where the seat keeps its copies of the repositories it reads (`<runtime>/copies`,
         card 226), `where`: the atelier a card's key works at, empty for the seat (a test's; else `runners`' say: its handler's, else its Director's: ADR 0106), `runners`: the register where a card's Director has its atelier (`Runners.of`) and the orders of its folder are written, `copy_url`: where a copy comes from
-        (default: GitHub's); `benches`: where each card has its bench (`<runtime>/benches`, card 333; None: none)."""
+        (default: GitHub's); `benches`: where each card has its bench (`<runtime>/benches`, card 333; None: none); `mark`: where the ledger
+        and the files that name the agents stand (`Debussy.mark`), at which the readings in progress are kept (None: the ledger alone)."""
         self._wake, self._cycle_for, self._history = wake, cycle_for, history
         self._post_of = post_of
         self._confined = confined  # Board's rule: a thread whose conversation writes a card's lot and message alone (card 598)
@@ -427,7 +429,7 @@ class Cards:
             boards,
             self._pass,
             self._worksite,
-            ledger,
+            mark=mark or ledger.mark,
             cycle_for=cycle_for,
             clock=clock,
             awaiting_age_s=self.AWAITING_AGE_S,

@@ -71,25 +71,19 @@ def test_an_answer_is_read_again_once_it_is_old(gateway, reads, monkeypatch):
         assert [client.get("/queue/ceilings").status_code for _ in range(3)] == [200] * 3 and reads == ["ceilings"] * 3
 
 
-def test_nothing_is_kept_until_the_mark_is_known_nor_while_the_ledger_cannot_say_it(world, gateway, client, reads):
+def test_nothing_is_kept_until_the_mark_is_known(client, reads):
     assert [client.get("/queue/ceilings").status_code for _ in range(2)] == [200] * 2 and reads == ["ceilings"] * 2
-    held = replace(world.debussy, ledger_mark=lambda wait: None)  # as while a pass or a write holds its lock
-    with gateway(held, watch_every=60) as watched:
-        marked(watched)
-        assert [watched.get("/queue/ceilings").status_code for _ in range(2)] == [200] * 2 and reads == ["ceilings"] * 4
 
 
-def test_a_write_answered_while_the_lock_was_held_keeps_nothing_until_the_watch_reads_what_it_left(world, gateway, reads):
-    """It may have written an instance's file alone, which the ledger's mark says nothing of: whoever wrote it reads it at once."""
-    held = [False]
-    busy = replace(world.debussy, mark=lambda wait: None if held[0] and not wait else "1", ledger_mark=lambda wait: "1")
-    with gateway(busy, watch_every=60) as client:
+def test_a_write_that_moves_an_instance_s_file_alone_lets_go_of_what_is_kept(world, gateway, reads):
+    """The ledger's mark says nothing of it: whoever wrote it reads it at once, not at the watch's next turn."""
+    file = ["1"]
+    with gateway(replace(world.debussy, mark=lambda: file[0], ledger_mark=lambda: "1"), watch_every=60) as client:
         marked(client)
         assert [client.get("/queue/ceilings").status_code for _ in range(2)] == [200] * 2 and reads == ["ceilings"]
-        held[0] = True
+        file[0] = "2"
         assert client.post("/cards", json={"title": "Une carte", "board": "b"}).status_code == 201
-        held[0] = False
-        assert [client.get("/queue/ceilings").status_code for _ in range(2)] == [200] * 2 and reads == ["ceilings"] * 3
+        assert client.get("/queue/ceilings").status_code == 200 and reads == ["ceilings"] * 2
 
 
 def test_the_last_steps_of_a_run_are_read_anew_from_its_stream_which_moves_no_mark(world, gateway, monkeypatch):

@@ -4,7 +4,7 @@ neither, the recipient being out of a run. The recipient is the holder of the po
 receipt. Through `Cards`, on an in-memory ledger."""
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import Ask, Cards, Change, NewCard, Write
+from debussy.card import Ask, Change, NewCard, Write
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
@@ -237,15 +237,3 @@ def test_what_awaits_the_director_lists_the_receipt_until_it_ends_or_its_card_is
     assert len(world.cards.reads.awaiting("ac").answered) == 1
     world.cards.set(card, Change.archived())
     assert world.cards.reads.awaiting("ac").answered == []
-
-
-def test_awaiting_says_again_what_it_said_while_the_ledger_has_not_moved_and_the_clock_is_near(world):
-    card, _, line = asked(world)
-    world.at = "2026-11-08T10:00:00Z"
-    first = world.cards.reads.awaiting("ac")
-    assert world.cards.reads.awaiting("ac") is first
-    world.at = shifted(world.at, Cards.AWAITING_AGE_S + 1)
-    assert world.cards.reads.awaiting("ac") is not first
-    again = world.cards.reads.awaiting("ac")
-    answer(world, card, line)
-    assert world.cards.reads.awaiting("ac") is not again

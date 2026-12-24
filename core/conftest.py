@@ -982,12 +982,12 @@ class World:
         )
         self.confining = confined  # the rule Card is handed for the threads that write on a card's lot and message alone
         self.media = state / "media" / "cards"
-        self.cards = Cards(
+        self.cards: Cards = Cards(
             ledger,
             self.sessions,
             self.assignments,
             self.boards,
-            cycle_for=self.boards.cycles,
+            cycle_for=lambda board: self.boards.cycles(board),
             post_of=post_of,
             confined=lambda thread: self.confining(thread),
             media=self.media,
@@ -1000,6 +1000,7 @@ class World:
             where=lambda key: self.atelier.get(key, ""),
             runners=self.runners,
             copy_url=lambda name: f"file://{self.copy_of.get(name, home / 'absent')}",
+            mark=outside(ledger, "the mark", lambda: marking(ledger.mark, self.instance.stamp)(), noted=False),
         )
         self.journal = Journal(ledger, readers=(self.cards.reader(), self.boards.reader()), clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)
@@ -1039,7 +1040,7 @@ class World:
         self.running = "0.0.0"
         self.clock = clock
         bare = Settings(home=None, runtime=state)
-        self.instance = self.keeper(bare)
+        self.instance: instance.Keeper = self.keeper(bare)
         self.ledger = ledger
         self._made: list[account.Accounts] = []
         self._played: account.Accounts | None = None

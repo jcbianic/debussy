@@ -338,7 +338,7 @@ def test_what_a_kept_answer_looks_at_the_mark_looks_at_too(tmp_path, monkeypatch
     with TestClient(create_app(d, sweep_every=0, update_every=0, watch_every=0)) as client:
         assert {path: client.get(url).status_code for path, url in urls.items()} == dict.fromkeys(KEPT, 200)  # warm
         with looking(monkeypatch) as marked:
-            d.mark(True)
+            d.mark()
         for path, url in urls.items():
             with looking(monkeypatch) as looked:
                 client.get(url)
@@ -346,7 +346,19 @@ def test_what_a_kept_answer_looks_at_the_mark_looks_at_too(tmp_path, monkeypatch
                 held = f"{Path(p).parent}/" in marked or p.startswith(str(s.ledger))  # a folder it lists, the ledger it reads
                 if p.startswith(str(tmp_path)) and not held:
                     unsaid.setdefault(path, []).append(p)
-    assert unsaid == {}, "looked at by a kept answer, and not by the mark"
+        assert unsaid == {}, "looked at by a kept answer, and not by the mark"
+
+        def naming(name: str) -> set[str]:
+            return {path for path, url in urls.items() if name in client.get(url).text}
+
+        named = {name: naming(name) for name in ("Mozart", "Alice")}
+        assert {"/cards/of-boards", "/cards/{id}"} <= named["Mozart"] and {"/cards/board/{board}", "/cards/{id}"} <= named["Alice"]
+        for file, name, new, told in (
+            (root / "personas" / "b158ev.toml", "Mozart", "Salieri", {"/sessions/{key}"}),  # what its run was told stays
+            (state / "directors.json", "Alice", "Alicia", set()),
+        ):
+            file.write_text(file.read_text().replace(name, new))  # it alone moves: the ledger stands where it was
+            assert (naming(name), naming(new)) == (told, named[name]), "what the bricks keep between two reads says the name of today"
 
 
 def test_the_draft_s_read_touches_the_outside_once_the_instance_keeps_a_draft(drafted_repo):
@@ -374,9 +386,9 @@ def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_n
     marked = [*(url.format("x") for url in MARKED), lot]
     with TestClient(create_app(d, sweep_every=0, update_every=0, watch_every=0)) as client:
         assert all(client.get(url).status_code == 200 for url in marked)
-        settled = d.mark(True)
+        settled = d.mark()
         assert all(client.get(url).status_code == 200 for url in marked)  # what the first made, the next ones leave as it is
-        assert d.mark(True) == settled
+        assert d.mark() == settled
         moves = {
             "debussy.toml": lambda: (r.root / "debussy.toml").write_text((r.root / "debussy.toml").read_text() + "# x\n"),
             "a file of the boards' folder": lambda: (r.root / "boards" / "brouillon.toml").write_text(""),
@@ -401,9 +413,9 @@ def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_n
             "its outcome": lambda: (r.state / "PUBLISHED").write_text("{}"),
         }
         for what, move in moves.items():
-            before = d.mark(True)
+            before = d.mark()
             move()
-            assert d.mark(True) != before, what
+            assert d.mark() != before, what
         assert client.get("/instance/draft").json()["count"] == 2  # the gesture of the board, and the one of the test
 
 

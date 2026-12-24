@@ -30,7 +30,7 @@ from debussy_gateway.app import lazily, serve, translate
 def create_door(debussy: Debussy | None = None, *, directors: Directors | None = None, watch_every: float = 1.0) -> FastAPI:
     """The door. `directors`: the logins `join` checks. `watch_every`: how often the mark is read (`Debussy.mark`), which ends a wait for an order."""
     bricks = lazily(debussy)
-    watch = changes.Watch(lambda wait: bricks().mark(wait))
+    watch = changes.Watch(lambda: bricks().mark())
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

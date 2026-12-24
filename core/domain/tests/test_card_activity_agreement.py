@@ -415,6 +415,24 @@ def test_a_board_that_goes_while_a_listing_reads_it_leaves_the_activity_of_the_o
     assert kept in listed.activity and lost not in listed.activity
 
 
+def test_a_board_that_goes_once_its_cards_are_read_leaves_the_home_what_it_read(agree, monkeypatch):
+    agree.define("gone", BOARD.replace("Accord", "Parti"))
+    kept, lost = new(agree, "Gardée"), agree.cards.create(NewCard(title="Perdue", board="gone", type="work")).id
+    ended = new(agree, "Finie")
+    agree.cards.set(str(ended), Change.to_state("done"))
+    reads, cycles = agree.cards.reads, agree.boards.cycles
+    first = reads.doing(["agree", "gone"], ended_days=7), reads.lines()
+    assert [[c.id for c in b.cards] for b in first[0]] == [[ended, kept], [lost]]
+
+    def deleted(board):
+        if board == "gone":  # deleted between the read of its cards and what is made of them
+            raise not_found("UNKNOWN", f"pas de board {board!r}")
+        return cycles(board)
+
+    monkeypatch.setattr(agree.boards, "cycles", deleted)
+    assert (reads.doing(["agree", "gone"], ended_days=7), reads.lines()) == first
+
+
 def test_the_cards_of_a_board_that_no_longer_reads_are_listed_open(agree):
     a, b = new(agree, "Alpha"), new(agree, "Beta")
     agree.ledger.db.execute("UPDATE boards SET definition = '[board' WHERE id = 'agree'")  # its file broken, as the ledger kept it
