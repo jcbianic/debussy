@@ -148,6 +148,11 @@ test("596:H1 a reload of each layer's page hydrates without a mismatch", { timeo
   for (const path of paths) assert.deepEqual(await hydrationOf(instance.url, path), [], `${path} hydrates onto other text than the server's`);
 });
 
+test("a page's script waits for its first frame: no tag of Nuxt's own starts it before (server/utils/painted.ts)", { timeout: 120_000 }, async () => {
+  const html = await (await fetch(`${counted.url}/boards/${BOARD}`, { headers: { cookie, connection: "close" } })).text();
+  assert.deepEqual([html.match(/<script [^>]*src=[^>]*>/g), html.match(/=>import\("\/_nuxt\/[^"]+\.js"\);requestAnimationFrame\(/g)?.length], [null, 1]);
+});
+
 test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
   const { held, release } = gate();
   let late = () => held;

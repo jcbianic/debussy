@@ -468,7 +468,7 @@ const rawHeaders = (path, headers) => new Promise((resolve, reject) => {
 
 test("the console's assets travel compressed as the browser accepts, and are kept for good", EACH, async () => {
   const html = await (await fetch(`${BASE}/`)).text();
-  const assets = [html.match(/href="(\/_nuxt\/entry\.[^"]+\.css)"/)[1], html.match(/<script[^>]* src="(\/_nuxt\/[^"]+\.js)"/)[1]];
+  const assets = [html.match(/href="(\/_nuxt\/entry\.[^"]+\.css)"/)[1], html.match(/import\("(\/_nuxt\/[^"]+\.js)"\)/)[1]];   // its script, which starts once the page is painted
   for (const asset of assets) {
     for (const [accepted, encoding] of [["gzip, deflate, br", "br"], ["gzip", "gzip"], ["identity", undefined]]) {
       const answer = await rawHeaders(asset, { "accept-encoding": accepted });
