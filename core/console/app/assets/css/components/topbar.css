@@ -1,8 +1,11 @@
 :root { --sk-bar-h: 52px; --sk-dock: 68px; --sk-head-h: 56px; --sk-dock-compact: calc(var(--sk-bar-h) + var(--sk-head-h)); --sk-fab-clear: 76px; }  /* --sk-fab-clear: what the new-card button covers at the bottom right, its width and margin (board.css), kept clear by what it would hide */  /* --sk-head-h: the compact page header's height; --sk-dock-compact: where whatever sticks under it docks (page.css) */
 .topbar { container: topbar / inline-size; position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; height: var(--sk-bar-h); padding: 0 20px; background: var(--sk-docked); border-bottom: var(--sk-stroke) solid var(--sk-line); }
-.topbar__menu { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-left: -10px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
+/* The button of each drawer, where the window makes one of what it opens (shell.css, page.css), and where the page has a rail: the sheet knows it, not the server. */
+.topbar__menu { flex: none; display: none; place-items: center; width: 40px; height: 40px; margin-left: -10px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
 .topbar__menu:hover { background: var(--sk-sunk); }
 .topbar__menu--end { margin: 0 -10px 0 0; }
+@media (max-width: 900px) { #nav-menu { display: grid; } }
+@media (max-width: 1100px) { body:has(#page-rail) #aside-menu { display: grid; } }
 .topbar__tools { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 /* The tools, which the page waits for a moment only: the same box before and after they arrive, as wide as they are once read, so that the palette's button does not move. */
 .topbar__late { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-inline-size: 158px; }

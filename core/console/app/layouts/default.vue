@@ -183,7 +183,7 @@ await settledReads();
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">
-      <AppHeader :crumbs="crumbsNow" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
+      <AppHeader :crumbs="crumbsNow" :open="drawer.open.value" :aside-open="aside.open.value"
                  :palette-keys="paletteKeys" :director="speaker" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools><div class="topbar__late">
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />

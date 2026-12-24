@@ -1442,7 +1442,7 @@ test("above 1100 px the rail folds into a gutter: its button, and an icon per se
       await page.goto(`${BASE}/observability/sessions/demo`);
       await page.locator("[data-test=chat]").waitFor();
       await rail.getByText("Environnement").waitFor();
-      assert.equal(await page.locator("[data-test=aside-open]").count(), 0);
+      assert.equal(await page.locator("[data-test=aside-open]").isVisible(), false);
       assert.equal(await gutter.first().isVisible(), false);
       assert.deepEqual(await clear(), CLEAR, `${w} px, unfolded`);
       await rail.getByRole("button", { name: "Métriques" }).click();
@@ -1533,7 +1533,7 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
   }
   await page.goto(`${BASE}/observability/sessions/demo`);
   await rail.waitFor({ state: "visible" });
-  assert.equal(await open.count(), 0);
+  assert.equal(await open.isVisible(), false);
 });
 
 test("the palette, the style and the mode are chosen at the foot of the sidebar, not in the header, and remembered; a browser with no choice has Orbite, dark", EACH, async () => {
