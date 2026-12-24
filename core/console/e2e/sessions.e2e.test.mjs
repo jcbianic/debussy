@@ -7661,7 +7661,7 @@ test("476:C1 C2 C6 C8 a board's clone is the fourth tab of its page: a click ope
   assert.ok(await page.locator("[data-test=board-capacity]").isVisible(), "the header stays");
   assert.doesNotMatch(await crumbs().innerText(), /Clone/);
   assert.match(await crumbs().innerText(), /Tab476/);
-  // A direct load of the tab: the server draws the clone's place, which the browser hydrates without a warning, then reads.
+  // A direct load of the tab: the server draws the clone, or its place when git is late, which the browser hydrates without a warning.
   await page.goto(`${BASE}/boards/tab476?view=clone`);
   await hydrated();
   await page.locator("[data-test=clone]").waitFor();
@@ -7713,6 +7713,8 @@ test("476:C4 C6 a worktree whose folder is gone puts the alert dot on the Clone 
   await dot("board-tab").waitFor();
   assert.match(await page.locator("[data-test=board-tab]").innerText(), /Clone\s*,?\s*le clone demande un regard/);
   assert.equal(await dot("board-tab").count(), 1, "the dot is on one tab alone");
+  await page.goto(`${BASE}/boards/dot476?view=clone`);   // the server reads the clone, after it has drawn the tabs: they hydrate without a warning, then say it
+  await dot("board-tab").waitFor();
   await page.setViewportSize({ width: 390, height: 800 });
   await page.evaluate(() => document.querySelector(".page").setAttribute("data-compact", ""));
   await dot("board-tab-compact").waitFor();
