@@ -67,7 +67,7 @@ function autoImports() {
   for (const [name, path] of componentLines())
     components.set(name, pathToFileURL(resolvePath(NUXT, path)).href);
   const stubs = exported(resolvePath(ROOT, "test/stubs.mjs"));
-  const nuxt = new Set([...exported(resolvePath(ROOT, "test/nuxt.ts"))].filter((n) => /^(use|navigate|refresh|reload)[A-Z]/.test(n)));
+  const nuxt = new Set([...exported(resolvePath(ROOT, "test/nuxt.ts"))].filter((n) => /^(use|on|navigate|refresh|reload)[A-Z]/.test(n)));
   return (maps = { values, composables, nuxt, components, stubs });
 }
 

@@ -1228,9 +1228,15 @@ test("the thread opens on the latest message, and the run bar jumps between runs
   await page.goto(`${BASE}/observability/sessions/demo`);
   await page.locator("[data-test=runnav]").waitFor();
   await hydrated();
-  const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
+  const gap = (of = page) => of.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
   await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 3");
   assert.ok(await gap() < 40, "the latest message is at the bottom");
+  const { context, page: bare } = await visitor();
+  try {
+    await bare.route("**/_nuxt/**/*.js", (route) => route.abort());
+    await bare.goto(`${BASE}/observability/sessions/demo`, { waitUntil: "load" });
+    assert.ok(await gap(bare) < 40, "and it was before the page lived: it does not jump there under the reader's eyes");
+  } finally { await context.close(); }
   await page.locator("[data-test=runnav] .runnav__now").click();
   await page.locator("[data-test=runnav] [role=option]").last().click();   // the list is newest first: the last is run 1
   await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 1");
