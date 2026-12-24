@@ -458,7 +458,6 @@ html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 }
 .card-artifact > .card-doc--md { max-height: none; overflow: visible; }
 html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact) + 12px); }
-@media (prefers-reduced-motion: no-preference) { html:has(.card-artifact > .md) { scroll-behavior: smooth; } }
 
 .card-outline li { position: relative; }
 .card-outline ul { margin: 0; padding: 0; list-style: none; }

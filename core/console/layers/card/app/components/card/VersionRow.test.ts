@@ -133,7 +133,7 @@ test("a chevron scrolls the row by its width and does not change the version sho
   try {
     const { find, emitted } = await mount(VersionRow, { shelf: thirty, shown: 30 });
     more(find, "older")!.click();
-    assert.deepEqual(l.by, [{ left: 600, behavior: "smooth" }]);
+    assert.deepEqual(l.by, [{ left: 600 }]);
     assert.equal(emitted.show, undefined);
     assert.equal(find("[role=tablist]")!.contains(more(find, "older")), false, "the tablist holds only tabs");
   } finally { l.undo(); }
@@ -142,7 +142,7 @@ test("a chevron scrolls the row by its width and does not change the version sho
   try {
     const { find, emitted } = await mount(VersionRow, { shelf: thirty, shown: 30 });
     more(find, "newer")!.click();
-    assert.deepEqual(back.by, [{ left: -600, behavior: "smooth" }]);
+    assert.deepEqual(back.by, [{ left: -600 }]);
     assert.equal(emitted.show, undefined);
   } finally { back.undo(); }
 });

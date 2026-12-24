@@ -414,4 +414,15 @@ const uNamedWhole = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "plain-export": plainExport, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole } };
+// A scroll a gesture asks for lands at once (ADR 0126): a smooth one took .3 to 1.5 s, by how far it went, and nothing shortens it.
+const scrollAtOnce = {
+  meta: { type: "problem", docs: { description: "a scroll lands at once" }, schema: [],
+    messages: { smooth: "scroll at once, never `smooth`: the glide takes .3 to 1.5 s, by how far it goes, and nothing shortens it" } },
+  create(context) {
+    const script = { Literal(node) { if (node.value === "smooth") context.report({ node, messageId: "smooth" }); } };
+    const services = context.sourceCode.parserServices;
+    return services?.defineTemplateBodyVisitor ? services.defineTemplateBodyVisitor(script, script) : script;
+  },
+};
+
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "plain-export": plainExport, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole, "scroll-at-once": scrollAtOnce } };

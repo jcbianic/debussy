@@ -145,6 +145,14 @@ test("a transition over .2 s is refused, its delay counted: what a gesture opens
   }
 });
 
+test("a scroll lands at once: a smooth one is refused, in a sheet and in a script", async () => {
+  assert.deepEqual(await styleRules("app/assets/css/components/board.css", ".a { scroll-behavior: smooth; }\n"), ["declaration-property-value-disallowed-list"]);
+  assert.deepEqual(await styleRules("app/assets/css/components/board.css", ".a { scroll-behavior: auto; }\n"), []);
+  assert.deepEqual(await eslintRules("app/composables/useBad.ts", 'export const useBad = (el: HTMLElement) => el.scrollTo({ top: 0, behavior: "smooth" });\n'), ["debussy/scroll-at-once"]);
+  assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue("const el = useTemplateRef<HTMLElement>('el');", "<p ref=\"el\" @click=\"el?.scrollIntoView({ behavior: 'smooth' })\" />"))).includes("debussy/scroll-at-once"));
+  assert.deepEqual(await eslintRules("app/composables/useGood.ts", "export const useGood = (el: HTMLElement) => el.scrollTo({ top: 0 });\n"), []);
+});
+
 test("a bare [data-state], which Reka writes on every trigger, is refused; scoped to a class, it is not (UX 96)", async () => {
   for (const css of ["[data-state=\"closed\"] { color: inherit; }\n", "button[data-state] { color: inherit; }\n", ".a, [data-state=\"open\"] { color: inherit; }\n"]) {
     assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), ["selector-disallowed-list"], css);

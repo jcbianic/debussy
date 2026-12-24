@@ -31,7 +31,7 @@ export default {
     // polled read), up to 40 % of a core with the console open. A panel is translucent through --sk-glass, `none` unless a pulled style opts in.
     // No text under 11 px (its line height, after the `/`, aside).
     // No transition over .2 s, its delay counted, nor the move of a page (ADR 0126): what a gesture opens, folds or moves is half seen until it is over. An animation may last
-    // longer on what is whole meanwhile (a flash, a beat), never to bring a thing or to take it away: the review.
+    // longer on what is whole meanwhile (a flash, a beat), never to bring a thing or to take it away: the review. No smooth scroll: nothing shortens it.
     "declaration-property-value-disallowed-list": [{
       "/^font(-size)?$/": ["/(^|[^\\d./])(\\d|10)(\\.\\d+)?px/"],
       "/^animation(-iteration-count)?$/": ["/\\binfinite\\b/"],
@@ -40,9 +40,12 @@ export default {
         "/(^|[\\s,(])(\\d*[1-9]\\d*(\\.\\d+)?|0?\\.(2\\d*[1-9]\\d*|[3-9]\\d*))s\\b/", "/(^|[\\s,(])(2\\d[1-9]|2[1-9]\\d|[3-9]\\d\\d|\\d{4,})ms\\b/",
         "/(^|[\\s,(])\\d*\\.?\\d*[1-9]\\d*m?s\\b([^,(]|\\([^)]*\\))*\\s\\d*\\.?\\d*[1-9]\\d*m?s\\b/",   // one that lasts, then waits: a delay is for what has no duration (`visibility 0s .14s`)
       ],
+      "scroll-behavior": ["smooth"],
     }, {
       message: (property) => (/^(transition|--sk-move)/.test(property)
         ? "no transition over .2 s, nor one that waits before it lasts: what a gesture opens, folds or moves is half seen until it is over"
+        : property === "scroll-behavior"
+        ? "no smooth scroll: it takes .3 to 1.5 s, by how far it goes, and nothing shortens it"
         : /^font/.test(property)
         ? "no text under 11 px; 12 px at least for a state, a lateness or a count"
         : /backdrop-filter$/.test(property)

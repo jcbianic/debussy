@@ -207,7 +207,8 @@ says why for each entry, and only shrinks.
   four pages read no `now`), the rests of `Columns.test.ts`, `Journal.test.ts`, `CardTile.test.ts` and `useHome.test.ts` (its threads).
 - **A gesture is settled within .2 s** (ADR 0126). What it opens, folds or moves is in its place by then: no transition lasts longer, nor the
   move of a page (`--sk-move`), nor an animation that brings a thing or takes it away; a longer one plays only on what is whole meanwhile (a
-  flash, a beat). Stylelint for the transitions; the animations, the review.
+  flash, a beat). A scroll it asks for lands at once: a smooth one takes .3 to 1.5 s, by how far it goes. Stylelint for the transitions and the
+  sheets' scrolls, `debussy/scroll-at-once` for the scripts'; the animations, the review.
 - **Exit codes** of the CLI: 0 done; 1 not found (or what it needs is missing: the instance, the checkout), and `debussy start|stop`
   failing; 2 invalid, fixing the request fixes it; 3 refused by the current state or the caller's rights. A brick raises a `DomainError`
   of that kind (`kernel/errors.py`), which `EXIT` (`cli/…/common.py`) and `STATUS` (`gateway/…/app.py`) alone translate.

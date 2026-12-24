@@ -38,7 +38,7 @@ const follow = () => { if (track.value && grid.value) track.value.style.transfor
 const at = ref(0);
 const screen = () => { const g = grid.value; return g ? (g.scrollWidth + (parseFloat(getComputedStyle(g).columnGap) || 0)) / props.columns.length : 0; };
 const scrolled = () => { if (props.lanes) follow(); const w = screen(); if (w) at.value = Math.round(grid.value!.scrollLeft / w); };
-const go = (column: number) => { grid.value?.scrollTo({ left: column * screen(), behavior: "smooth" }); };
+const go = (column: number) => { grid.value?.scrollTo({ left: column * screen() }); };
 watch(track, follow, { flush: "post" });   // a track born while the cells are already scrolled (the switch to lanes) starts at their offset
 /** The strays, those owed to the Director first (card 475). */
 const straysFirst = computed(() => [...props.strays.filter(isOwed), ...props.strays.filter((p) => !isOwed(p))]);

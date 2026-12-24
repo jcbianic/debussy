@@ -2,20 +2,20 @@ import { nextTick, onBeforeUnmount, onMounted, ref, type Ref } from "vue";
 
 export function useStickyScroll(scroller: Ref<HTMLElement | undefined>) {
   const atBottom = ref(true);
-  let leftUntil = 0, posed = -1;
+  let posed = -1;
   // A scroll that leaves the end lets go of it, but the one toBottom made: its event may come after the thread has grown.
   const measure = () => {
     const el = scroller.value;
-    if (!el || Date.now() < leftUntil) return;
+    if (!el) return;
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) atBottom.value = true;
     else if (Math.abs(el.scrollTop - posed) >= 2) atBottom.value = false;
   };
-  const leave = (ms = 1500) => { atBottom.value = false; leftUntil = Date.now() + ms; };
-  const toBottom = (smooth = false) => nextTick(() => {
+  const leave = () => { atBottom.value = false; };
+  const toBottom = () => nextTick(() => {
     const el = scroller.value;
     if (!el) return;
     posed = el.scrollHeight - el.clientHeight;
-    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    el.scrollTo({ top: el.scrollHeight });
   });
   const follow = () => { if (atBottom.value) void toBottom(); };
   // A scroller that changes height fires no scroll: its end is kept in sight from here.

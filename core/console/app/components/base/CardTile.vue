@@ -67,7 +67,7 @@ const entire = (el: HTMLElement) => {
   return [[r.left + 12, r.top + 12], [r.right - 12, r.bottom - 12]].every(([x, y]) => el.contains(document.elementFromPoint(x!, y!)));
 };
 const isLit = computed(() => follow?.lit.value === card.value.id);
-const show = (el: HTMLElement, behavior: ScrollBehavior) => el.scrollIntoView({ block: "center", inline: "center", behavior });
+const show = (el: HTMLElement) => el.scrollIntoView({ block: "center", inline: "center" });
 const STILL_MS = 130;
 /** The tiles never drawn have an estimated height (`content-visibility`): a scroll past them can end beside the tile. Once it has stayed still for `STILL_MS`, a tile
  * not entire is brought back at once, three times at most. A time, not a count of frames: where they are slow, the reader gone elsewhere was brought back. Returns what stops the watch. */
@@ -79,7 +79,7 @@ const landed = (el: HTMLElement) => {
     if (place !== at) [at, since] = [place, now];
     else if (now - since >= STILL_MS) {
       if (entire(el) || !tries--) return;
-      show(el, "instant");
+      show(el);
       since = now;
     }
     frame = requestAnimationFrame(tick);
@@ -98,7 +98,7 @@ watchPostEffect(() => {
   el.removeAttribute("data-flash");
   if (!on) return;
   leave();
-  if (!entire(el)) show(el, window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
+  if (!entire(el)) show(el);
   void el.offsetWidth;   // the ring of a tile lit a moment ago starts again
   el.setAttribute("data-flash", "");
   el.querySelector<HTMLElement>(".cardtile__title")?.focus({ preventScroll: true });

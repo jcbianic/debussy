@@ -119,6 +119,12 @@ export default withNuxt(
     rules: { "debussy/u-named-whole": "error" },
   },
   {
+    name: "debussy/scroll-at-once",
+    files: ["**/*.{ts,vue}"],
+    plugins: { debussy: plugin },
+    rules: { "debussy/scroll-at-once": "error" },
+  },
+  {
     name: "debussy/one-composer",
     files: ["**/*.vue"],
     ignores: [COMPOSER_HOME],

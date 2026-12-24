@@ -730,7 +730,7 @@ test("640:C9 hidden, folded or a parent card's, it comes to the middle of the sc
     lit.value = 12;
     await nextTick();
     assert.equal(el.hasAttribute("data-flash"), true);
-    assert.deepEqual(scrolled, [{ block: "center", inline: "center", behavior: "smooth" }]);
+    assert.deepEqual(scrolled, [{ block: "center", inline: "center" }], "at once: no glide");
   }
 });
 
@@ -747,13 +747,13 @@ test("640:C9 once the scroll is over, a tile it left off screen is brought back 
   const { run, watched } = film(t);
   const { lit, scrolled, el } = await spotted("hidden");
   document.elementFromPoint = () => (corner === "itself" ? el : document.body);
-  const at = (behavior: string) => ({ block: "center", inline: "center", behavior });
+  const middle = { block: "center", inline: "center" };
   lit.value = 12;
   await nextTick();
   run(100);
-  assert.deepEqual(scrolled, [at("smooth")], "it may still be scrolling");
+  assert.deepEqual(scrolled, [middle], "the tiles above it may still take their height");
   run(100);
-  assert.deepEqual(scrolled, [at("smooth"), at("instant")]);
+  assert.deepEqual(scrolled, [middle, middle]);
   corner = "itself";
   run(200);
   assert.deepEqual([scrolled.length, watched()], [2, false]);
@@ -782,12 +782,12 @@ test("640:C9 a ring out before the scroll is over leaves the tile to arrive, unt
     await nextTick();
     await after(lit, unmount);
     run(200);
-    return scrolled.map((x) => (x as ScrollIntoViewOptions).behavior);
+    return scrolled.length;
   };
-  assert.deepEqual(await at(() => {}), ["smooth", "instant"]);
-  assert.deepEqual(await at((lit) => { lit.value = 13; }), ["smooth"]);
-  for (const own of ["wheel", "touchmove", "pointerdown", "keydown"]) assert.deepEqual(await at(() => window.dispatchEvent(new Event(own))), ["smooth"], own);
-  assert.deepEqual(await at((_, unmount) => unmount()), ["smooth"]);
+  assert.equal(await at(() => {}), 2);
+  assert.equal(await at((lit) => { lit.value = 13; }), 1);
+  for (const own of ["wheel", "touchmove", "pointerdown", "keydown"]) assert.equal(await at(() => window.dispatchEvent(new Event(own))), 1, own);
+  assert.equal(await at((_, unmount) => unmount()), 1);
 });
 
 const waited = (id: number, state: string, tone: PlacedCard["blockers"][number]["tone"]) => ({ id, state, tone });
