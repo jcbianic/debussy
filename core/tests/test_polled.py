@@ -10,7 +10,7 @@ as little, and its answer is drawn, not asked again, while the mark does not mov
 reader goes there.
 
 The gateway gives an answer again while the mark stands (`kept.KEPT`, ADR 0126): the reads it does so for are these ones, and each looks at
-nothing that the mark does not; those left out say why (`ANEW`)."""
+nothing that the mark does not; those left out say why (`ANEW`), and a page's render alone is given a former answer of some of them (`AGO`)."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_gateway.app import create_app
-from debussy_gateway.kept import AGE, FRESH, KEPT, LIVE
+from debussy_gateway.kept import AGE, AGO, ALSO, FRESH, KEPT, LIVE
 
 CONSOLE = Path(__file__).resolve().parents[1] / "console"
 
@@ -289,7 +289,8 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
 def test_the_answers_given_again_are_the_polled_reads_whose_all_the_mark_says():
     """A polled read is kept (`kept.KEPT`), or says why it is read anew: one written tomorrow is in one list or the other."""
     polled, kept = polled_routes(), {re.sub(r"\{\w+\}", "{}", path) for path in KEPT}
-    assert kept == polled - {*TOUCHING, *ANEW} and {*ANEW} <= polled and {*LIVE} <= KEPT
+    assert kept == polled - {*TOUCHING, *ANEW} and {*ANEW} <= polled and {*LIVE} <= KEPT and {*AGO} <= {*TOUCHING, *ANEW}
+    assert {*ALSO} == AGO & {*MARKED}, "a reading of theirs begun before the mark moved is no answer to who asks because it did"
 
 
 def test_a_page_is_drawn_on_no_former_answer_of_what_it_reads_fresh():

@@ -33,8 +33,8 @@ def marked(client):
 
 @pytest.fixture
 def reads(world, monkeypatch):
-    """The board `b`, and each reading of its cards by state (`/cards/counts`, which takes its caller: them) or of the queue's ceilings
-    (`/queue/ceilings`, the same for all)."""
+    """The board `b`, and each reading of its cards by state (`/cards/counts`, which takes its caller: them), of the queue's ceilings
+    (`/queue/ceilings`, the same for all) or of the machine (`/host`, of which no mark tells)."""
     world.define("b", BOARD)
     asked: list[object] = []
 
@@ -49,6 +49,7 @@ def reads(world, monkeypatch):
 
     noted(world.cards.reads, "counts")
     noted(world.queue, "ceilings")
+    noted(world.host, "now")
     return asked
 
 
@@ -84,6 +85,7 @@ def test_an_answer_is_read_again_once_it_is_old(gateway, reads, now):
 
 def test_nothing_is_kept_until_the_mark_is_known(client, reads):
     assert [client.get("/queue/ceilings").status_code for _ in range(2)] == [200] * 2 and reads == ["ceilings"] * 2
+    assert [client.get("/host", headers={kept.RENDER: "1"}).status_code for _ in range(2)] == [200] * 2 and reads[2:] == ["now"] * 2
 
 
 def test_a_write_that_moves_an_instance_s_file_alone_lets_go_of_what_is_kept(world, gateway, reads):
@@ -135,6 +137,24 @@ def test_a_page_is_drawn_on_the_last_answer_though_the_ledger_moved_but_by_a_dir
         assert drawn() == (3, True), "too old: read"
         now[0] = 9 * kept.AGE
         assert drawn() == (3, False) and len(reads) == 4, "nothing moved: the last one, read again for what the clock alone says"
+
+
+def test_a_page_is_drawn_on_what_the_machine_said_a_moment_ago_which_no_one_else_is_given(gateway, reads, now):
+    with gateway(watch_every=60) as client:
+        marked(client)
+
+        def drawn() -> bool:  # whether the console's server is given an answer of before
+            r = client.get("/host", headers={kept.RENDER: "1"})
+            assert r.status_code == 200 and r.json()["cores"]
+            return "x-debussy-mark" not in r.headers
+
+        assert client.get("/host").status_code == 200 and reads == ["now"]
+        assert drawn() and len(reads) == 1, "whoever asked for it, and of no mark: the page reads it again once it lives"
+        assert client.get("/host").status_code == 200 and len(reads) == 2, "nothing says that it stands"
+        now[0] = kept.AGE
+        assert not drawn() and len(reads) == 3, "too old"
+        assert client.post("/cards", json={"title": "Une carte", "board": "b"}).status_code == 201
+        assert not drawn() and len(reads) == 4, "who acted never sees what was before"
 
 
 def test_what_a_page_was_drawn_on_is_read_again_before_it_is_too_old_once_the_ledger_moved(world, gateway, reads, now):
@@ -329,6 +349,43 @@ def test_who_asks_what_is_being_read_waits_for_it_and_a_reading_that_fails_is_ke
     asyncio.run(run())
 
 
+@pytest.mark.parametrize("path", ["/instance/update", *kept.ALSO])
+def test_what_no_mark_tells_is_read_once_for_all_who_ask_meanwhile_and_fails_for_them_all(path):
+    """GitHub, when it does not answer, holds a thread 30 s. What reads the ledger too is shared at its mark alone."""
+
+    async def run() -> None:
+        at, gate, read_at = ["1"], asyncio.Event(), list[str]()
+        answers, asked = kept.Kept(lambda: at[0]), list[asyncio.Task[Response]]()
+
+        async def read(_: Request) -> Response:
+            read_at.append(at[0])
+            await gate.wait()
+            raise ValueError("no answer")
+
+        async def asks() -> None:
+            asked.append(asyncio.create_task(answers.ago(request(path), "", read, drawn=False)))
+            for _ in range(3):
+                await asyncio.sleep(0)
+
+        await asks()
+        await asks()
+        at[0] = "2"
+        await asks()
+        assert read_at == ["1", *("2" for _ in kept.ALSO & {path})]
+        answers.acted()
+        at[0] = "3"
+        await asks()
+        assert read_at[-1] == "3", "one begun before a Director's act is shared with no one who comes after it"
+        n = len(read_at)
+        gate.set()
+        assert [str(e) for e in await asyncio.gather(*asked, return_exceptions=True)] == ["no answer"] * 4 and len(read_at) == n
+        with pytest.raises(ValueError, match="no answer"):
+            await answers.ago(request(path), "", read, drawn=False)
+        assert len(read_at) == n + 1, "a failure is kept for no one"
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize("drawn", [False, True])
 def test_the_answers_kept_are_so_many_at_most_and_the_one_read_first_goes(monkeypatch, drawn):
     """The last ones too, given to pages while the mark moves at each request."""
@@ -352,8 +409,9 @@ def test_the_answers_kept_are_so_many_at_most_and_the_one_read_first_goes(monkey
 def test_a_kept_answer_says_nothing_of_its_request_but_its_path_its_query_and_the_caller_its_route_takes(world):
     """What tells one answer from another is all that a kept route takes: a header, a cookie or the request itself would be answered for another."""
     app = create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0)
-    routes = {r.path: r.original_route for r in iter_route_contexts(app.routes) if r.path in kept.KEPT and r.methods == {"GET"}}
-    assert routes.keys() == kept.KEPT, "each path is a GET the gateway has"
+    given = kept.KEPT | kept.AGO
+    routes = {r.path: r.original_route for r in iter_route_contexts(app.routes) if r.path in given and r.methods == {"GET"}}
+    assert routes.keys() == given and not kept.KEPT & kept.AGO, "each path is a GET the gateway has, given again by one rule"
     for path, route in routes.items():
         assert isinstance(route, APIRoute) and route.response_model is not None, f"{path}: a view, written once and sent as it is"
         takes = route.dependant

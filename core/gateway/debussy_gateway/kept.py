@@ -12,11 +12,14 @@ read the same.
     refresh(…)    what the last pages were drawn on, read again by the gateway itself before it is too old, where the ledger moved since: a
                   console opened after an hour waits no more than one read a moment ago, and is told no older. At rest it reads nothing
     FRESH         the routes whose page fixes something on the first answer (`useRead`'s `fresh`): a page is drawn on no former one of theirs
+    AGO           the GETs of what no mark tells (the machine, git, a check kept in memory) that every page draws, in its header: a page is
+                  drawn on their answer of less than `AGE` ago, whoever asked it, and reads it again as it lives; whoever else asks has it read
+    ALSO          those of `AGO` that read the ledger too: whoever asks what is being read of them waits for that reading at its mark alone
     Kept          the answers given at the mark all stands at: let go as soon as it moves, and `AGE` seconds after they were read, for what
                   the clock alone says of them (a delay that is over, a window of days)
-    keeping(…)    the handler of a route `KEPT`, its answer kept: apart for each caller when the route takes its caller (`Who`)
+    keeping(…)    the handler of a route `KEPT` or `AGO`, its answer kept: apart for each caller when the route takes its caller (`Who`)
 
-Whoever asks what is being read waits for that reading, and one that fails is kept for no one. Until the watch has read the mark
+Whoever asks what is being read waits for that reading, and one that fails is kept for no one (of `AGO`, whoever waited fails with it). Until the watch has read the mark
 (`changes.Watch`), nothing is kept: so it is in every test that runs no watch."""
 
 from __future__ import annotations
@@ -79,6 +82,8 @@ KEPT = frozenset(
 )
 LIVE = {"/sessions/{key}": "steps"}  # the last steps of its run, read from its stream
 FRESH = frozenset({"/agents/{id}/assignments", "/assignments", "/cards/{id}"})
+AGO = frozenset({"/host", "/instance/repository", "/instance/update", "/instance/upkeep"})
+ALSO = frozenset({"/instance/upkeep"})
 RENDER = "X-Debussy-Render"
 
 # What a server says of a request (ASGI), nothing of what the app adds to it on its way to the route.
@@ -96,10 +101,11 @@ class Kept:
         self._answers: dict[Asked, tuple[float, asyncio.Future[Response | None]]] = {}
         self._last: dict[Asked, tuple[float, str, Response]] = {}  # and its mark, whatever it was, since a Director last acted
         self._drawn: dict[Asked, Scope] = {}  # what the last pages drawn asked, as it came
+        self._under: dict[tuple[Asked, str], tuple[float, asyncio.Future[Response]]] = {}  # `AGO`'s under way, `ALSO`'s by mark
 
     def acted(self) -> None:
         """A Director moved the ledger: what was read before is given again to no one, a reading under way included."""
-        self._last = {}
+        self._last, self._under = {}, {}
 
     async def answer(self, request: Request, who: str, read: Read, *, drawn: bool = False) -> Response:
         """What `read` answered `request` at this mark, else what it answers now. The mark is taken before the reading: a write meanwhile
@@ -123,6 +129,26 @@ class Kept:
         if reading is not None and (kept := await asyncio.shield(reading)) is not None:
             return kept
         return await self._read(request, read, answers, asked, (now, at))
+
+    async def ago(self, request: Request, who: str, read: Read, *, drawn: bool) -> Response:
+        """What `read` answers now of what no mark tells (`AGO`); for a page the console's server draws, what it answered less than `AGE` ago.
+        One reading for all who ask meanwhile: a page asks twice (its server, then its browser), and GitHub, when it does not answer, holds a
+        thread 30 s."""
+        if not (at := self._stands()):
+            return await read(request)
+        last, under, now = self._last, self._under, time.monotonic()
+        asked = (who, request.url.path, request.scope["query_string"])
+        if drawn and asked in last and now - last[asked][0] < AGE:
+            request.state.past = True
+            return last[asked][2]
+        what = asked, at if request.url.path in ALSO else ""
+        if what not in under:
+            under[what] = now, asyncio.ensure_future(read(request))
+            under[what][1].add_done_callback(lambda _: under.pop(what))
+        since, reading = under[what]
+        answer = await asyncio.shield(reading)
+        _put(last, asked, (since, "", answer), MOST)
+        return answer
 
     async def refresh(self, app: ASGIApp) -> None:
         """Asks `app` again, as a console would, what the last pages were drawn on and would be too old at the next look, where the ledger
@@ -186,6 +212,7 @@ def keeping(path: str, endpoint: Callable[..., object], read: Read) -> Read:
         if kept is None or (live and request.query_params.get(live, "0") != "0"):
             return await read(request)
         drawn = RENDER in request.headers and path not in FRESH
-        return await kept.answer(request, key(request.state.caller) if asks else "", read, drawn=drawn)
+        given = kept.ago if path in AGO else kept.answer
+        return await given(request, key(request.state.caller) if asks else "", read, drawn=drawn)
 
     return answered

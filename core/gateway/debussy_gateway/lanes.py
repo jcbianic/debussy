@@ -167,9 +167,9 @@ class Route(APIRoute):
         self._undrawn: dict[str, Any] | None = kwargs
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
-        """An answer kept (`kept.KEPT`) is given with no turn taken in the lane."""
+        """An answer kept (`kept.KEPT`, `kept.AGO`) is given with no turn taken in the lane."""
         read = super().get_route_handler()
-        return kept.keeping(self.path, self.endpoint, read) if self.path in kept.KEPT and self.methods == {"GET"} else read
+        return kept.keeping(self.path, self.endpoint, read) if self.path in kept.KEPT | kept.AGO and self.methods == {"GET"} else read
 
     def matches(self, scope: Scope) -> tuple[Match, Scope]:
         """A request asks each route of the gateway in turn: one whose path opens otherwise says no before it tries its pattern. (So a
