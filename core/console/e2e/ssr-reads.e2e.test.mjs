@@ -2,7 +2,8 @@
 // runs: every read the gateway is asked during the fetch, counted by a proxy in front of it, comes from the server's render. Run alone: `node --test --test-force-exit e2e/ssr-reads.e2e.test.mjs` (through `debussy run`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { launched, onKilled } from "./env.mjs";
@@ -20,7 +21,11 @@ label = "Étape 2"
 [[types]]
 id = "work"
 handler = "card-handler"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
 `;
+const SKILL = "relire", CONNECTOR = "agenda";   // of the instance's own, for their pages
 
 let instance, cookie, first, second, session, feature, browser, counted;
 const consoles = [];
@@ -64,6 +69,9 @@ before(async () => {
   instance = await throwaway({ core: process.env.E2E_CORE || undefined });
   mkdirSync(join(instance.instance, "boards"), { recursive: true });
   writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`), TOML);
+  mkdirSync(join(instance.instance, "skills", SKILL), { recursive: true });
+  writeFileSync(join(instance.instance, "skills", SKILL, "SKILL.md"), `---\nname: ${SKILL}\ndescription: Relire avant de rendre.\n---\n`);
+  writeFileSync(join(instance.instance, "mcp.toml"), `[${CONNECTOR}]\ncommand = "agenda-server"\n`);
   assert.equal(instance.adopt("board", BOARD).status, 0, "the board is not adopted");
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
   first = await create("Une première carte");
@@ -90,9 +98,12 @@ test("596:T2 the server's render of a card reads no route twice", { timeout: 120
 // What the header reads: the capacity, the machine, the quota, the steward, the draft, the repository, the update. The server draws none of it.
 const HEADER = [/^\/host/, /^\/sessions(\?|\/ceilings)/, /^\/account\//, /^\/instance\/draft/, /^\/instance\/update/, /^\/instance\/upkeep/, /^\/instance\/repository/, /^\/assignments\/[^/]+\/persona/];
 const among = (reads, patterns) => reads.filter((r) => patterns.some((p) => p.test(r)));
+// The card's own conversation with its handler, who speaks in it included: the page's content, not a region apart.
+const TALK = [/^\/sessions\/[^/?]+(\/trace|\?steps=0)$/, /^\/assignments\/assignment%3A[^/]+\/persona$/, /^\/cards\/\d+\/delegations$/];
+const butTalk = (reads) => reads.filter((r) => !TALK.some((a) => a.test(r)));
 
 test("596:T1a the server's render reads none of the header's routes", { timeout: 120_000 }, async () => {
-  const reads = await readsOf(`/cards/${first}`);
+  const reads = butTalk(await readsOf(`/cards/${first}`));
   assert.deepEqual(among(reads, HEADER), [], `the header is read by the server: ${reads.join(" ")}`);
 });
 
@@ -105,9 +116,7 @@ test("596:T1b the server's render reads none of the sidebar's counts nor of anot
 
 // What a card's page may read before its first byte (card 596, criterion 1): the frame and the card. Its column and what awaits on its board are read in the browser.
 test("596:T3 the server's render of a card reads its frame and the card, at most 8: its journal only on its tab", { timeout: 120_000 }, async () => {
-  const all = await readsOf(`/cards/${first}`);
-  const talk = [/^\/sessions\/[^/?]+(\/trace|\?steps=0)$/, new RegExp(`^/cards/${first}/delegations$`)];   // the card's own conversation with its handler: the page's content, not a region apart
-  const reads = all.filter((r) => !talk.some((a) => a.test(r)));
+  const reads = butTalk(await readsOf(`/cards/${first}`));
   const allowed = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/, new RegExp(`^/cards/${first}$`)];
   assert.deepEqual(reads.filter((r) => !allowed.some((a) => a.test(r))), [], `reads beyond the frame and the card: ${reads.join(" ")}`);
   assert.deepEqual(reads.filter((r) => /^\/cards\/(board\/|awaiting)/.test(r)), [], "the column and what awaits are read by the server");
@@ -144,7 +153,7 @@ async function hydrationOf(url, path) {
 test("596:H1 a reload of each layer's page hydrates without a mismatch", { timeout: 120_000 }, async () => {
   const agents = JSON.parse((await until("the agents", () => instance.debussy("agent", "list", "--json"))).stdout).agents;
   await drawsHome(instance.url, cookie);
-  const paths = [`/cards/${first}`, `/boards/${BOARD}`, "/instance", "/extensions", agents[0] ? `/agents/${agents[0].id}` : "/agents", "/plan", "/"];
+  const paths = [`/cards/${first}`, `/boards/${BOARD}`, "/instance", `/instance/boards/${BOARD}`, "/extensions", agents[0] ? `/agents/${agents[0].id}` : "/agents", "/plan", "/"];
   for (const path of paths) assert.deepEqual(await hydrationOf(instance.url, path), [], `${path} hydrates onto other text than the server's`);
 });
 
@@ -237,7 +246,7 @@ const ADDRESSES = () => ({
   "/boards/:id()": [`/boards/${BOARD}`, `/boards/${BOARD}?q=carte`],
   "/cards/:id()": [`/cards/${first}`],
   "/agents": ["/agents"],
-  "/agents/:id()": ["/agents/card-handler", "/agents/card-handler?page=1&size=25", "/agents/card-handler?view=versions&version=1", "/agents/card-handler?view=skills"],
+  "/agents/:id()": ["/agents/card-handler", "/agents/card-handler?page=1&size=25", "/agents/card-handler?view=versions&version=1", ...["skills", "documents", "costs", "costs&window=7"].map((view) => `/agents/card-handler?view=${view}`)],
   "/observability/assignments": ["/observability/assignments", "/observability/assignments?size=25"],
   "/observability/cards": ["/observability/cards", "/observability/cards?mine=1", "/observability/cards?frozen=1"],
   "/observability/sessions": ["/observability/sessions", "/observability/sessions?q=carte"],
@@ -245,6 +254,9 @@ const ADDRESSES = () => ({
   "/plan": ["/plan", "/plan?vue=route&coupe=horizon:board"],
   "/plan/features/:id()": [`/plan/features/${feature}`],
   "/instance": ["/instance"],
+  "/library/skills/:name()": [`/library/skills/${SKILL}`],
+  "/library/connectors/:name()": [`/library/connectors/${CONNECTOR}`],
+  ...Object.fromEntries(["skills", "connectors", "avatars", "agents", "personas", "boards", "skins", "sources", "updates"].map((view) => [`/library/${view}`, [`/library/${view}`]])),
 });
 
 test("what a page declares it reads, its composables read, key for key: nothing is asked ahead for nobody", { timeout: 240_000 }, async () => {
@@ -284,20 +296,34 @@ test("the server asks the page's reads while it waits for who asks, and for the 
   }
 });
 
+/** The ledger's mark, once it stands still and the open pages have read again what its last move changed (their period: 2 s). It moves by itself: a quota probed, the machine's measures. */
+async function still() {
+  const mark = async () => (await fetch(`${instance.gatewayUrl}/instance`, { headers: { cookie, connection: "close" } })).headers.get("x-debussy-mark");
+  for (let before = await mark(); ;) {
+    await new Promise((done) => setTimeout(done, 2500));
+    const now = await mark();
+    if (now === before) return now;
+    before = now;
+  }
+}
+
 test("a page whose link the pointer rests on is read before the click, and once", { timeout: 120_000 }, async () => {
   for (const [from, link, to] of [[`/boards/${BOARD}`, 'a.cardtile__title:has-text("Une seconde carte")', `/cards/${second}`], [`/cards/${second}`, `a[href="/boards/${BOARD}"]:visible`, `/boards/${BOARD}`]]) {
-    const { page, close } = await tabAt(from);
-    await page.waitForTimeout(1500);
-    const before = counted.asked.length;
-    await page.locator(link).first().hover();
-    await page.waitForTimeout(1000);
-    assert.ok(counted.asked.slice(before).includes(to), `${to} is not read as its link is pointed at: ${counted.asked.slice(before).join(" ")}`);
-    await page.locator(link).first().click();
-    await page.waitForURL(`**${to}`);
-    await page.waitForTimeout(1500);   // a late second read counts too
-    const reads = counted.asked.slice(before);
-    assert.deepEqual(reads.filter((r, i) => reads.indexOf(r) !== i), [], `read twice by one arrival at ${to}: ${reads.join(" ")}`);
-    await close();
+    for (let mark, now; !now || now !== mark;) {   // a ledger that moved meanwhile had the page that is left read again
+      const { page, close } = await tabAt(from);
+      mark = await still();
+      const before = counted.asked.length;
+      await page.locator(link).first().hover();
+      await page.waitForTimeout(1000);
+      assert.ok(counted.asked.slice(before).includes(to), `${to} is not read as its link is pointed at: ${counted.asked.slice(before).join(" ")}`);
+      await page.locator(link).first().click();
+      await page.waitForURL(`**${to}`);
+      await page.waitForTimeout(1500);   // a late second read counts too
+      const reads = counted.asked.slice(before);
+      now = await still();
+      if (now === mark) assert.deepEqual(reads.filter((r, i) => reads.indexOf(r) !== i), [], `read twice by one arrival at ${to}: ${reads.join(" ")}`);
+      await close();
+    }
   }
 });
 
@@ -355,7 +381,7 @@ test("596:N5 the sidebar's entries keep their box when the counts come", { timeo
 
 test("a place in the instance's journal, which the browser reads after the page, is kept by Back", { timeout: 120_000 }, async () => {
   await createMany(30, "Une ligne");   // a line of the journal each
-  assert.deepEqual((await readsOf("/instance")).filter((r) => /^\/(journal|instance\/(repository|update))\b/.test(r)), [], "the server reads neither it nor what starts git");
+  assert.deepEqual((await readsOf("/instance")).filter((r) => /^\/journal\b/.test(r)), [], "the server does not read it");
   const context = await browser.newContext({ viewport: { width: 1200, height: 400 } });
   await instance.signIn(context);
   const page = await context.newPage();
@@ -431,4 +457,60 @@ test("a page loaded while the ledger moves is drawn on what was answered a momen
   await close();
   await createMany(1, "Une carte du Directeur");
   assert.ok((await html()).includes("Une carte du Directeur"), "drawn on what was answered before the Director's act");
+});
+
+test("a card is drawn by the server with the document it opens on and the font it is read in; a long one comes once the page is there", { timeout: 120_000 }, async () => {
+  const folder = mkdtempSync(join(tmpdir(), "documents-"));
+  const opens = async (name, text) => {
+    writeFileSync(join(folder, name), text);
+    const given = instance.debussy("card", "artifact", "--id", String(second), "--type", "framing", "--file", join(folder, name));
+    assert.equal(given.status, 0, given.stderr);
+    await createMany(1, `Le Directeur agit : ${name}`);   // who acted is not shown the past
+    const html = await (await fetch(`${counted.url}/cards/${second}?vue=framing`, { headers: { cookie, connection: "close" } })).text();
+    const fonts = [...html.matchAll(/<link rel="preload" as="font"[^>]* href="([^"]+)">/g)].length;
+    const { page, close } = await tabAt(`/cards/${second}?vue=framing`);
+    await page.locator(".page__main").getByText("Ce que veut ce cadrage").first().waitFor();
+    await close();
+    return { drawn: html.includes("Ce que veut ce cadrage"), fonts };
+  };
+  const short = await opens("court.md", "# Cadrage\n\nCe que veut ce cadrage.\n");
+  const long = await opens("long.md", `# Cadrage\n\nCe que veut ce cadrage.\n\n${"Une ligne de plus, pour voir.\n\n".repeat(2000)}`);
+  rmSync(folder, { recursive: true });
+  assert.deepEqual([short.drawn, long.drawn, short.fonts - long.fonts], [true, false, 1]);
+});
+
+test("what touches git, files or a session's stream holds a page for a moment only (app/utils/soon.ts): the browser reads it once the page is there", { timeout: 120_000 }, async () => {
+  const coded = await create("Une carte qui touche du code");
+  assert.equal(instance.debussy("card", "artifact", "--id", String(coded), "--type", "free:pull", "--url", "https://github.com/acme/livre/pull/1").status, 0);
+  const slow = [["/instance", "/instance/repository"], ["/instance", "/instance/update"], [`/cards/${first}`, "/assignments/"], [`/cards/${coded}?vue=diff`, `/cards/${coded}/diff`],
+    [`/boards/${BOARD}?view=clone`, `/cards/board/${BOARD}/clone`], ["/library/skills", "/skills"], ["/library/connectors", "/connectors"],
+    ["/agents/card-handler?view=documents", "/agents/card-handler/documents"], ["/agents/card-handler?view=skills", "/agents/card-handler/skills/usage"]];
+  let late = () => Promise.resolve();
+  const { url, asked } = await consoleBehind(slow.map(([, read]) => read), () => late());
+  await (await fetch(`${url}/plan`, { headers: { cookie, connection: "close" } })).text();   // the first render warms what a build does once
+  for (const [path, read] of slow) {
+    const { held, release } = gate(), from = asked.length;
+    late = () => held;
+    await (await fetch(`${url}${path}`, { headers: { cookie, connection: "close" }, signal: AbortSignal.timeout(60_000) })).text();   // held for it, no page would come
+    assert.ok(asked.slice(from).some((r) => r.startsWith(read)), `${path} does not ask ${read} at the server: ${asked.slice(from).join(" ")}`);
+    late = after3s;
+    release();
+    assert.deepEqual(await hydrationOf(url, path), [], `${path} hydrates onto other text than the server's`);
+  }
+});
+
+test("a finished card is drawn by the server with its recap, and with its costs on the tabs that show them", { timeout: 120_000 }, async () => {
+  const id = await create("Une carte finie"), folder = mkdtempSync(join(tmpdir(), "recap-"));
+  const archived = await fetch(`${instance.gatewayUrl}/cards/${id}/archive`, { method: "POST", headers: { cookie, "content-type": "application/json", connection: "close" }, body: "{}" });
+  assert.equal(archived.status, 200);
+  writeFileSync(join(folder, "recap.md"), "Ce que la carte a livré.\n");
+  const given = instance.debussy("card", "recap", "--id", String(id), "--file", join(folder, "recap.md"));
+  rmSync(folder, { recursive: true });
+  assert.equal(given.status, 0, given.stderr);
+  await createMany(1, "Le Directeur agit");   // who acted is not shown the past
+  /** What the server drew of the card's page, without what it hands the browser. */
+  const drawn = async (query) => (await (await fetch(`${counted.url}/cards/${id}${query}`, { headers: { cookie, connection: "close" } })).text()).split('<script type="application/json"')[0];
+  assert.ok((await drawn("")).includes("Ce que la carte a livré."), "without its recap");
+  assert.ok((await drawn("?vue=timeline")).includes('data-test="card-cost"'), "the Timeline without its costs");
+  assert.ok(!(await drawn("?vue=metrics")).includes("Lecture du coût"), "the Metrics still read their cost");
 });
