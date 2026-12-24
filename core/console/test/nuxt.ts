@@ -82,8 +82,10 @@ export const useToast = () => ({
 /* As Nuxt UI's, for what the UFormField of the stubs gives: the id its label points to. */
 export const useFormField = () => ({ id: inject<ComputedRef<string> | undefined>("form-field", undefined), ariaAttrs: ref({}) });
 export const useRoute = () => nuxt.route;
-/** Of Nuxt's app, whether the page hydrates (a test sets `nuxt.hydrating`) and the answers of its payload, by key. */
-export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating, payload: { serverRendered: true, data: new Proxy({} as Record<string, unknown>, { get: (_, key) => (typeof key === "string" ? answered(key).data.value : undefined) }) } });
+/** Of Nuxt's app, whether the page hydrates (a test sets `nuxt.hydrating`) and the answers of its payload, by key, which a read asked ahead adds to (`readAhead`). */
+export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating, _asyncData: {}, payload: { serverRendered: true, _errors: {}, data: new Proxy({} as Record<string, unknown>, {
+  get: (_, key) => (typeof key === "string" ? answered(key).data.value : undefined), set: (_, key, answer) => { answered(String(key)).data.value = answer; return true; },
+}) } });
 const answered = (key: string) => {
   if (!nuxt.data.has(key)) nuxt.data.set(key, { data: shallowRef(undefined), error: shallowRef(undefined) });
   return nuxt.data.get(key)!;

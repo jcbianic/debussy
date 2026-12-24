@@ -95,6 +95,10 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** Once every read it starts has answered, its sections' too, those a page seen again reads behind its kept answers included (`ready` does
    *  not wait for them): what a read that may come last waits for. */
   const whole = Promise.all([drawn, ...[detail, cards, waited, owed, routined].map((read) => readAnswered(read.ready))]).then(() => Promise.all(begun.map(readAnswered))).then(() => undefined);
+  // The figures come last of all when their section was not seen (a folded rail's, a phone's): it finds them as it opens, and does not grow under the reader's eyes.
+  let left = false;
+  onScopeDispose(() => { left = true; });
+  void whole.then(() => { if (!left && data.value && !data.value.board.problem) readAhead([reads.stats(id.value)]); });
   return {
     ready, asked, whole, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, openByLot, sought, turns, awaiting, pinned, toDecide, longest, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,

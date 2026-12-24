@@ -1,4 +1,4 @@
-// The reads a board's page draws its first screen from, each written once: its composables hold them, and the page's meta asks them ahead
+// The reads of a board's page, each written once: its composables hold them, and the page's meta asks ahead those its first screen draws
 // (`reads`, useRead).
 export const boardReads = (api = useBoardsApi()) => ({
   detail: (id: string) => ({ key: `board-${id}`, fetch: () => api.detail(id) }),
@@ -9,4 +9,5 @@ export const boardReads = (api = useBoardsApi()) => ({
   awaiting: (id: string) => ({ key: `board-awaiting-${id}`, fetch: () => api.awaiting(id) }),
   stewards: (id: string) => ({ key: `board-stewards-${id}`, fetch: () => api.stewards(id) }),
   recruits: (id: string) => ({ key: `board-recruits-${id}`, fetch: () => api.recruits(id) }),
+  stats: (id: string) => ({ key: `board-stats-${id}`, fetch: () => api.stats(id) }),
 });

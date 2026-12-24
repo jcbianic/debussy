@@ -33,7 +33,7 @@ test("638:C3 656:C4 the board page asks for the drains and the clone's alert aft
   }
 });
 
-test("the figures are read by their section alone: a folded rail asks for none, and an open one after the reads the page awaits, and before what it asks for last", () => {
+test("the figures are held by their section alone: no page waits for them, and an open rail asks for them before what the page asks for last", () => {
   assert.doesNotMatch(script, /useBoardStats/);
   assert.match(template, /<BaseFold [^>]*name="board-page-stats"[^>]*>\s*<BoardStatsRegion [^>]*@asked="b\.asked" \/>\s*<\/BaseFold>/);
 });

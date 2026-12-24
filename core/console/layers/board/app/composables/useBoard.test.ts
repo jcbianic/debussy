@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, settle, startEach, tick } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../../../test/composable.ts";
 import { useBoard } from "./useBoard.ts";
 import { useBoardStats } from "./useBoardStats.ts";
 
@@ -10,21 +10,48 @@ startEach(import.meta.url);
 const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], splits: [{ parent: 7, title: "Mère", cards: [], done: 0, total: 2, waiting: 0, columns: [] }], total: 0, open: 0, turns: { capacity, active: [1], queue: [2], paused } });
 const wait = (card: number, reason = "start") => ({ card, title: "T", reason, rank: 0, since: "", late: false, director: "", director_name: "", for_reader: true });
 const owes = (id: number, word: string) => ({ card: { id, board: "b1", title: `Carte ${id}` }, word, since: "2026-11-19T10:00:00Z", late: false, why: "" });
-const open = async (capacity = 1, due: ReturnType<typeof owes>[] = []) => {
+const serve = (capacity = 1, due: ReturnType<typeof owes>[] = []) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
   gateway.on("GET /api/cards/board/b1", cards(capacity));
   gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [] as ReturnType<typeof wait>[], paused: false });
   gateway.on("GET /api/cards/awaiting", { cards: due, boards: {} });
   gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
-  return mountComposable(() => useBoard(ref("b1")));
 };
+const open = (capacity = 1, due: ReturnType<typeof owes>[] = []) => { serve(capacity, due); return mountComposable(() => useBoard(ref("b1"))); };
 
-test("the figures are no read of the page's own: their section asks for them, once it is seen (StatsRegion)", async () => {
-  const { result, unmount } = await open();
+const figures = () => gateway.to("GET /api/cards/board/b1/stats").length;
+test("the figures of a section nobody saw are asked for once, after all the page reads: it finds them as it opens", async () => {
+  let answer!: (v: unknown) => void;
+  serve();
+  gateway.on("GET /api/cards/board/b1/waiting", () => new Promise((ok) => { answer = ok; }));
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  assert.equal(figures(), 0, "one of the page's reads still goes");
+  answer({ board: "b1", cards: [], paused: false });
+  await result.whole;
+  await settle();
+  assert.deepEqual([figures(), nuxt.data.get("board-stats-b1")?.data.value], [1, { board: "b1", running: 0 }]);
+  serve();
   await result.refresh();
-  assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, 0);
+  assert.equal(figures(), 1);
   await unmount();
+});
+
+test("the figures are asked for neither once the page is left nor for a board whose definition cannot be read", async () => {
+  let answer!: (v: unknown) => void;
+  serve();
+  gateway.on("GET /api/cards/board/b1/waiting", () => new Promise((ok) => { answer = ok; }));
+  const { unmount } = await mountComposable(() => useBoard(ref("b1")));
+  await unmount();
+  answer({ board: "b1", cards: [], paused: false });
+  await settle();
+  serve();
+  gateway.on("GET /api/boards/b1", { board: { id: "b1", problem: "illisible", routines: [] }, definition: "" });
+  const broken = await mountComposable(() => useBoard(ref("b1")));
+  await broken.result.whole;
+  await settle();
+  assert.equal(figures(), 0);
+  await broken.unmount();
 });
 
 test("638:C3 the page is whole once the figures, asked after its reads, have answered too", async () => {
