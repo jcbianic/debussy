@@ -316,6 +316,49 @@ test("what a page declares it reads, its composables read, key for key: nothing 
   await close();
 });
 
+/** What stands in the window, by its name: the box it is seen in, and what it says or holds. */
+const seenIn = (page) => page.evaluate(() => {
+  const met = {}, seen = {};
+  for (const e of document.querySelectorAll("[data-test], #nav-menu, #aside-menu, select, textarea, input, [data-test=rail-gutter] button")) {
+    const r = e.getBoundingClientRect(), [left, top, right, bottom] = [Math.max(r.left, 0), Math.max(r.top, 0), Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight)].map(Math.round);
+    if (left >= right || top >= bottom || getComputedStyle(e).visibility === "hidden") continue;
+    const name = e.dataset.test ?? (e.closest("[data-test=rail-gutter]") ? e.getAttribute("aria-label") : e.id || e.tagName), says = e.selectedOptions?.[0]?.textContent ?? e.value ?? (e.children.length ? "" : e.textContent.trim());
+    seen[`${name} ${met[name] = (met[name] ?? 0) + 1}`] = `${left},${top} to ${right},${bottom}${says ? ` « ${says} »` : ""}`;
+  }
+  return seen;
+});
+/* What the browser alone knows or reads: the count of a diff (git), whose place is kept. */
+const LATER = ["card-diff-tally 1"];
+
+test("a page alive is what the server drew: nothing comes, goes, moves or says another thing", { timeout: 300_000 }, async () => {
+  const paths = Object.values(ADDRESSES()).flat(), phone = ["/", `/cards/${first}`, `/boards/${BOARD}`, "/plan", "/agents", `/observability/sessions/${session}`, "/library/skills"];
+  const rails = [`/cards/${first}`, `/boards/${BOARD}`, "/plan?recrue=satie", "/agents/card-handler", "/observability/sessions", "/instance"];
+  for (const [width, addresses, folded = false] of [[1440, paths], [1440, rails, true], [390, phone]]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const [name, ...value] = cookie.split("=");
+    await context.addCookies([{ name, value: value.join("="), url: counted.url }, { name: "debussy-aside-folded", value: `${folded}`, url: counted.url }]);
+    const page = await context.newPage();
+    let release;
+    await page.route(/\/_nuxt\/.*\.js$/, async (route) => { await release.promise; await route.continue(); });   // the page does not live before it was looked at
+    for (const path of addresses) {
+      let late;
+      for (let i = 0; i < 4 && late?.length !== 0; i++) {   // a page waits for a moment only, which a busy machine may pass, the ledger may move meanwhile, and a browser's first page has no width nor tab to say
+        release = Promise.withResolvers();
+        await page.goto(`${counted.url}${path}`, { waitUntil: "domcontentloaded" });
+        await page.evaluate(() => document.fonts.ready);
+        const drawn = await seenIn(page);
+        release.resolve();
+        await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+        await page.waitForTimeout(600);
+        const alive = await seenIn(page);
+        late = [...new Set([...Object.keys(drawn), ...Object.keys(alive)])].filter((k) => !LATER.includes(k) && drawn[k] !== alive[k]).map((k) => `${k}: ${drawn[k] ?? "nothing"} → ${alive[k] ?? "nothing"}`);
+      }
+      assert.deepEqual(late, [], `${path}, ${width} px wide${folded ? ", its rail folded" : ""}`);
+    }
+    await context.close();
+  }
+});
+
 test("the server asks the page's reads while it waits for who asks, and for the layout's", { timeout: 120_000 }, async () => {
   for (const late of ["/director", "/boards?"]) {
     let held = Promise.resolve();
