@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { launched, onKilled } from "./env.mjs";
+import { answered, launched, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { watch, read, markLeaving, withoutArrivalFold, shiftScore, shiftSources, shiftTable } from "./shift.mjs";
 
@@ -107,6 +107,7 @@ async function measure(screen, width, mode) {
     } else {
       await page.goto(`${instance.url}${SCREENS[s.from.screen].path()}`);
       await hydrated(page);
+      await answered(page);   // on a slow machine the Home draws its figures seconds after it listens: that move would be counted on the screen that comes
       await page.locator(SCREENS[s.from.screen].ready).first().waitFor();
       await settle(1500);
       // An untrusted click (`el.click()`): a real one opens the 500 ms of `hadRecentInput` and hides what the page does by itself.
@@ -372,13 +373,13 @@ for (const width of [1200, 1440]) {
 test("561:C3 back from a card, the sidebar's button unfolds it and nothing else moves (1440)", { timeout: 120_000 }, async () => {
   const { context, page } = await backFromCard(1440);
   try {
-    await page.evaluate(() => { window.__board = []; });
+    await page.evaluate(() => { window.__board = window.__board.slice(-1); });   // the state before the click stays first: a word that changes before it (« depuis 3 min ») adds none
     await page.locator("#rail .rail__fold").click();
     await settle(2000);
     await page.evaluate(() => window.__log());
     const seen = await page.evaluate(() => window.__board);
-    assert.equal(seen.length, 1, `more than the sidebar moved: ${JSON.stringify(seen)}`);
-    assert.ok(seen[0].startsWith("false "), `the button did not unfold the sidebar: ${seen[0]}`);
+    assert.equal(seen.length, 2, `more than the sidebar moved: ${JSON.stringify(seen)}`);
+    assert.ok(seen[1].startsWith("false "), `the button did not unfold the sidebar: ${seen[1]}`);
   } finally {
     await context.close();
   }

@@ -72,10 +72,10 @@ const seek = (page, seconds) => page.$eval("[data-test=card-clip-range]", (r, s)
 async function linked(page) {
   assert.equal(await page.locator("[data-test=card-clip-bar]").count(), 1);
   await page.locator("[data-test=card-clip-toggle]").click();
-  await page.waitForFunction(() => [...document.querySelectorAll("[data-test=card-shots] video")].every((v) => v.currentTime > 0.3));
-  const [a, b] = await times(page);
-  assert.ok(Math.abs(a - b) < 0.3, `the two sides drift: ${a} vs ${b}`);
-  assert.deepEqual(await paused(page), [false, false]);
+  await page.waitForFunction(() => {   // both play, and do not drift: read at once, as the shorter one ends by itself
+    const [a, b] = document.querySelectorAll("[data-test=card-shots] video");
+    return !a.paused && !b.paused && Math.min(a.currentTime, b.currentTime) > 0.3 && Math.abs(a.currentTime - b.currentTime) < 0.3;
+  });
   await page.locator("[data-test=card-clip-toggle]").click();
   assert.deepEqual(await paused(page), [true, true], "pause stops both");
   await seek(page, 1);

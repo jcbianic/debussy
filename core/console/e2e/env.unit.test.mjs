@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import { runInNewContext } from "node:vm";
-import { cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, freePort, isFree, launched, metaKey, up } from "./env.mjs";
+import { answered, cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, freePort, isFree, launched, metaKey, pressed, up } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -84,6 +84,29 @@ test("the meta key of the shortcuts is ⌘ on macOS and Ctrl elsewhere", () => {
   assert.equal(metaKey("linux"), "Control");
 });
 
+test("a route whose handler asks the gateway first is taken back once it has answered: before, its answer is an error outside any test", () => {
+  const taken = E2E.flatMap(([file, source]) => [...source.matchAll(/\.fetch\(\)[^]*?\.(unroute\w*\([^)]*\))/g)].map(([, how]) => [file, how]));
+  assert.ok(taken.length > 0);
+  assert.deepEqual(taken.filter(([, how]) => how !== 'unrouteAll({ behavior: "wait" })'), []);
+});
+
+test("a page has its answers once none of its reads is under way", async () => {
+  let asked;
+  await answered({ waitForFunction: async (f) => { asked = f; } });
+  const says = (...states) => runInNewContext(`(${asked})()`, { window: { useNuxtApp: () => ({ _asyncData: Object.fromEntries(states.map((value, i) => [i, value && { status: { value } }])) }) } });
+  assert.deepEqual([says("success", "error", "idle", undefined), says("success", "pending")], [true, false]);
+});
+
+test("the keys of a chord are pressed with no round trip between them", async () => {
+  const sent = [];
+  let done;
+  const answered = new Promise((r) => { done = r; });
+  const both = pressed({ keyboard: { press: (k) => { sent.push(k); return answered; } } }, "g", "h");
+  assert.deepEqual(sent, ["g", "h"]);
+  done();
+  await both;
+});
+
 test("the ports of an e2e are free ones when the environment names none", async () => {
   const ports = await e2ePorts("E2E", {});
   assert.notEqual(ports.gateway, ports.console);
@@ -105,10 +128,12 @@ test("a port the environment names is kept when it is free, and refused when ano
 test("a start is waited for until what it brings up answers, and no longer once it has ended", async () => {
   const start = spawn(process.execPath, ["-e", "process.stdin.resume()"], { stdio: ["pipe", "ignore", "inherit"] });
   const port = await freePort(), url = `http://127.0.0.1:${port}/`;
-  const server = createServer((s) => s.once("data", () => s.end("HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")));
+  let asked = "";
+  const server = createServer((s) => s.once("data", (said) => { asked = String(said); s.end("HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"); }));
   const waited = up(start, url);
   server.listen(port, "127.0.0.1");
   await waited;
+  assert.match(asked, /^connection: close\r$/im, "it leaves no socket behind, which the gateway would close under the next request");
   server.close();
   const lost = up(start, url);
   start.kill();

@@ -138,9 +138,13 @@ test("631:C6 ✓ on a row greys it in place with its outcome; it leaves once the
   await threeToClose(async ({ tab, row, drawn, titles, closed }) => {
     const before = await drawn();
     await row(titles[1]).locator("[data-act=close-done]").click();
-    await row(titles[1]).and(tab.locator("[data-trace]")).waitFor();
-    assert.deepEqual(await drawn(), before, "nothing moved under the pointer");
-    assert.equal(await row(titles[1]).locator("[data-test=thread-outcome]").innerText(), "fait");
+    // Read at once: a row closed stays 3 s after the pointer's last move, no more.
+    const greyed = await (await tab.waitForFunction(() => {
+      const rows = [...document.querySelectorAll("[data-test=home-threads] [data-test=thread]")], closed = rows.find((r) => r.matches("[data-trace]"));
+      const outcome = closed?.querySelector("[data-test=thread-outcome]")?.innerText;
+      return outcome && { keys: rows.map((r) => r.getAttribute("data-key")), key: closed.getAttribute("data-key"), outcome };
+    })).jsonValue();
+    assert.deepEqual(greyed, { keys: before, key: "b", outcome: "fait" }, "nothing moved under the pointer");
     assert.deepEqual(closed, [{ key: "b", outcome: "done" }]);
     await tab.mouse.move(5, 5);
     await row(titles[1]).waitFor({ state: "detached" });

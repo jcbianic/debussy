@@ -110,12 +110,12 @@ test("at 1440 px a table of four columns shows its last one, past the measure of
   assert.ok(await wide.page.getByRole("columnheader", { name: "Action principale" }).isVisible());
   await wide.close();
   const narrow = await open(path, 390, 844);
-  const table = narrow.page.locator(".md__table");
-  const fade = () => table.evaluate((t) => getComputedStyle(t).getPropertyValue("--sk-fade"));
+  const table = narrow.page.locator(".source__table--md .md__table");   // the one that stays: the text is drawn once before its lines are read, and its table goes with it
+  const fades = (to) => narrow.page.waitForFunction((at) => getComputedStyle(document.querySelector(".source__table--md .md__table")).getPropertyValue("--sk-fade") === at, to);   // how far it is scrolled is heard from the next frame on
   assert.ok(await table.evaluate((t) => t.scrollWidth > t.clientWidth + 1), "it overflows here");
-  assert.equal(await fade(), "40px");
+  await fades("40px");
   await table.evaluate((t) => { t.scrollLeft = t.scrollWidth; });
-  await narrow.page.waitForFunction(() => getComputedStyle(document.querySelector(".md__table")).getPropertyValue("--sk-fade") === "0px");
+  await fades("0px");
   await narrow.close();
 });
 
@@ -129,7 +129,7 @@ test("on a phone an artifact takes the screen: 12 px of margin, a header that le
   const head = await page.evaluate(() => Math.max(...[...document.querySelectorAll("header, .page-head")].map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.top < 1 + 52 && r.bottom > 0 && r.bottom < innerHeight).map((r) => r.bottom), 0));
   assert.ok(head <= 844 / 4, `the header holds ${head} px of 844`);
   await page.locator(".md--page p").nth(3).tap();
-  assert.ok(await page.locator("[data-test=source-composer]").isVisible(), "a tap opens the field, as the hint says");
+  await page.locator("[data-test=source-composer]").waitFor();   // a tap opens the field, as the hint says
   await close();
 });
 

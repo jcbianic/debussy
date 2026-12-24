@@ -156,7 +156,7 @@ test("on a phone a column takes the screen, its tabs lead to the next, and a mot
 test("on a phone the floating « + » never covers the review bar of Before / After, nor the bar of the verdict", EACH, async () => {
   const page = await open(`/cards/${review}?vue=demo`, 390, 844, "[data-test=card-progress]");
   for (const at of ["top", "bottom"]) {
-    await page.evaluate((end) => scrollTo(0, end === "top" ? 0 : document.scrollingElement.scrollHeight), at);
+    await page.evaluate((end) => new Promise((done) => { scrollTo(0, end === "top" ? 0 : document.scrollingElement.scrollHeight); requestAnimationFrame(() => requestAnimationFrame(done)); }), at);   // the button is lifted at the scroll's own frame, however late it comes
     await sleep(300);
     await shot(page, `390-demo-${at}`);
     const covered = await page.evaluate(() => {

@@ -75,13 +75,20 @@ export async function e2ePorts(prefix, shell = process.env) {
 /** Resolves once each of `urls` answers, `start` being the `debussy start` that brings them up, and rejects as soon as it has ended: its output says why. The first start of a checkout builds the console, and another waits for it: five minutes. */
 export async function up(start, ...urls) {
   for (const url of urls) {
-    for (let i = 0; !(await fetch(url).then((r) => r.ok, () => false)); i++) {
+    for (let i = 0; !(await fetch(url, { headers: { connection: "close" } }).then((r) => r.ok, () => false)); i++) {   // no socket is kept: the gateway closes an idle one after 5 s, and a request put on it after a synchronous command would fail
       if (start.exitCode !== null || start.signalCode) throw new Error(`\`debussy start\` ended (${start.signalCode ?? start.exitCode}) before ${url} answered`);
       if (i === 1500) throw new Error(`${url} does not answer`);
       await new Promise((r) => setTimeout(r, 200));
     }
   }
 }
+
+/** Nothing the page asked is under way: waited for before an act that takes away what it reads (a read that met it gone would be a 404 in the browser's console), before the server is cut (an answer that
+ *  came after the first failed read would say that it is there, and no other read fails for 10 s), and before a page is left when what moves next is counted. */
+export const answered = (page) => page.waitForFunction(() => Object.values(window.useNuxtApp()._asyncData).every((read) => read?.status.value !== "pending"));
+
+/** Keys pressed one after the other, with no round trip between them: a chord (`g`, then a letter) is let go after 800 ms. */
+export const pressed = (page, ...keys) => Promise.all(keys.map((k) => page.keyboard.press(k)));
 
 const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };
 

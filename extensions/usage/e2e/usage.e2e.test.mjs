@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv, e2ePorts, launched, metaKey, onKilled, up } from "../../../core/console/e2e/env.mjs";
+import { cleanEnv, e2ePorts, launched, metaKey, onKilled, pressed, up } from "../../../core/console/e2e/env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const core = join(here, "..", "..", "..", "core");
@@ -85,27 +85,28 @@ test("the layer asks /limits, and the route and its limits are served while the 
 });
 
 test("the Director's gestures leave a trace of words of the code: no text they wrote, no number, no id", EACH, async () => {
+  const listening = page.waitForResponse((r) => r.url().endsWith("/api/limits"));   // the trace listens from this answer on (usage.client.ts): a click made before leaves no line
   await page.goto(`${BASE}/boards/${BOARD}`);
+  await (await listening).finished();
   await hydrated();
   await page.locator("[data-test=board-card]", { hasText: WITNESS }).locator("a").first().click();
   await page.waitForURL(`${BASE}/cards/${card}`);
   await hydrated();
-  await page.waitForTimeout(1500);   // the rail's folds are seen for a second at least
   const field = page.locator("[data-test=card-tell]");
+  await field.waitFor();   // the address changes before the card is drawn
+  await page.waitForTimeout(1500);   // the rail's folds are seen for a second at least
   await field.click();
   await field.fill(WITNESS);   // typed, then abandoned (the field emptied), then typed again and sent
   await field.fill("");
   await field.fill(WITNESS);
   await field.press("Enter");
   await page.locator("h1.page-title").click();
-  await page.keyboard.press("g");
-  await page.keyboard.press("h");
+  await pressed(page, "g", "h");
   await page.waitForURL(`${BASE}/`);
   await page.keyboard.press(`${metaKey()}+k`);
   await page.getByRole("option").first().click();
   await page.locator("h1.page-title").click();
-  await page.keyboard.press("g");
-  await page.keyboard.press("b");
+  await pressed(page, "g", "b");
   await page.waitForURL(`${BASE}/boards/${BOARD}`);
   await page.goto("about:blank");   // the page ends: pagehide sends what waits
   let lines = [];
@@ -157,8 +158,8 @@ const files = () => (existsSync(usageDir()) ? readdirSync(usageDir()).filter((f)
 test("`g u`, the sidebar entry's key, shows the digest, which says the page of the card by its route name", EACH, async () => {
   await page.goto(`${BASE}/`);
   await hydrated();
-  await page.keyboard.press("g");
-  await page.keyboard.press("u");
+  await page.locator("[data-test=nav-extension-usage]").waitFor();   // its key comes with it, once the instance is read: no page waits for that
+  await pressed(page, "g", "u");
   await page.waitForURL(`${BASE}/usage`);
   await hydrated();
   const digest = page.locator("[data-test=usage-digest]");
@@ -186,14 +187,17 @@ test("« Effacer » asks first, then empties the folder", EACH, async () => {
 });
 
 test("« Analyser » previews the digest, creates nothing before the confirmation, then the card's file is that digest byte for byte", EACH, async () => {
+  const listening = page.waitForResponse((r) => r.url().endsWith("/api/limits"));   // the trace listens from this answer on, as above
   await page.goto(`${BASE}/boards/${BOARD}`);
+  await (await listening).finished();
   await hydrated();
   await page.locator("[data-test=board-card]", { hasText: WITNESS }).locator("a").first().click();
   await page.waitForURL(`${BASE}/cards/${card}`);
   await hydrated();
   await page.waitForTimeout(1500);
   await page.goto("about:blank");
-  for (let i = 0; i < 100 && !files().length; i++) await new Promise((r) => setTimeout(r, 200));
+  const traced = () => files().some((f) => readFileSync(join(usageDir(), f), "utf8").includes('"cards-id"'));   // the page left before the board has written a file already
+  for (let i = 0; i < 300 && !traced(); i++) await new Promise((r) => setTimeout(r, 200));
   let shown = null;
   page.on("response", async (r) => { if (r.url().includes("/api/usage/digest")) shown = (await r.json()).markdown; });
   await page.goto(`${BASE}/usage`);
@@ -229,7 +233,7 @@ test("without a board, « Analyser » is disabled and the page says why before t
   await page.locator("[data-test=usage-digest]").waitFor();
   assert.equal(await page.locator("[data-test=usage-analyse]").isDisabled(), true);
   assert.match(await page.locator("[data-test=usage-why]").innerText(), /aucun board configuré/);
-  await page.unroute("**/api/usage/digest*");
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("the page draws the figures: a drawing and its total a section, bars with their figure in text, the scroll gauge, and the text of the summary folded below", EACH, async () => {

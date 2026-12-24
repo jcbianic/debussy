@@ -23,7 +23,7 @@ const json = { "content-type": "application/json" };
 // `debussy` of the Hub (its instance and runtime) and of the runner (a folder of its own: no instance, no runtime).
 const hub = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env: hubEnv, encoding: "utf8" });
 const atRunner = (args, input = "") => spawnSync("uv", ["run", "--project", core, "debussy", ...args], { cwd: runnerFolder, env: runnerEnv, encoding: "utf8", input });
-const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
+const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie, connection: "close" } });   // no socket is kept: the gateway closes an idle one after 5 s, which a synchronous `debussy` may outlast
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function until(what, ask, { tries = 300, pause = 200 } = {}) {
@@ -105,7 +105,7 @@ test("a session told --runner runs at the runner: its steps show in the console,
   assert.equal(told.status, 0, told.stderr + told.stdout);
   const session = await until("the session", async () => (await (await gateway("/sessions/aleph")).json()).session);
   await page.goto(`${BASE}/observability/sessions/${session.id}`);
-  const work = page.locator("[data-test=work]").last();
+  const work = page.locator("[data-test=work]").first();   // the run told here: the end of `fille` may wake `aleph` for another one
   await work.waitFor({ timeout: 60_000 });
   await work.getByRole("button", { name: /Travail/ }).click();
   await until("its five steps", async () => (await work.locator("[data-test=tool]").count()) === 5, { tries: 150 });   // streamed from the runner, parsed at the Hub
