@@ -9567,6 +9567,7 @@ test("631:C7 the reading of a conversation closes it as done: the row says « Cl
   assert.match(await acts.innerText(), /Clore/);
   assert.match(await acts.locator("[data-act=close-done]").innerText(), /Terminer/);
   assert.match(await acts.locator("[data-act=close-dropped]").innerText(), /Abandonner/);
+  await page.waitForTimeout(600);   // a closing within 600 ms of the opening is taken for the second click of a double-click
   await acts.locator("[data-act=close-done]").click();
   // The instance is shared: the reading shows the next conversation of those left here, or stays on this one with its outcome. Either way it is then put away.
   await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil clos depuis le panneau." }).waitFor({ timeout: 30000 });

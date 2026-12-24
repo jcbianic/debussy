@@ -602,7 +602,21 @@ test("631:C8 two closings within 600 ms send one and open nothing", async () => 
   assert.equal(gateway.calls.filter((c) => c.path.endsWith("/close")).length, 1);
   await tick(600);
   assert.equal(result.openThread(hthread()), true);
+  await tick(600);
   assert.equal(await result.close(hthread({ key: "assignment:a2" }), "done"), true);
+  await unmount();
+});
+
+test("a conversation just opened is closed by no second click, wherever it lands; one opened after another opens; 600 ms later it closes", async () => {
+  gateway.on("POST /api/assignments/assignment%3Aa1/close", {});
+  const { result, unmount } = await open(reads());
+  assert.equal(result.openThread(hthread()), true);
+  assert.equal(await result.close(hthread(), "done"), false);
+  assert.equal(await result.act({ act: "close", thread: hthread({ key: "assignment:a2" }), outcome: "dropped" }), false);
+  assert.equal(gateway.calls.filter((c) => c.path.endsWith("/close")).length, 0);
+  assert.equal(result.openThread(hthread({ key: "assignment:a2" })), true);
+  await tick(600);
+  assert.equal(await result.close(hthread(), "done"), true);
   await unmount();
 });
 
