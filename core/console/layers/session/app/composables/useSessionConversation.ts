@@ -17,11 +17,11 @@ export function useSessionConversation(id: MaybeRefOrGetter<string>) {
     if (now !== null && now === stand(data.value?.runs) && now !== stand(trace.value?.runs)) void traced.refresh();
   });
 
-  const { persona } = usePersona(() => data.value?.session.owner ?? "");
+  const { persona, ready: known } = usePersona(() => data.value?.session.owner ?? "", detail.ready);
   const who = useChatWho(() => data.value?.messages);
   const chat = computed(() => (data.value ? buildChat(data.value, trace.value, persona.value, who.value, tongue.value) : null));
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail.ready, traced.ready]).then(() => undefined);
+  const ready = Promise.all([detail.ready, traced.ready, known]).then(() => undefined);
   return { ready, data, chat, persona, live, trace, error, refresh };
 }
