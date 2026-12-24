@@ -49,7 +49,7 @@ const aside = useAsideDrawer();
 const { folded: collapsed, toggle } = useSidebar(() => route.meta.wide === true);
 const onHome = () => route.path === "/";
 const onObservability = () => route.path.startsWith("/observability");
-// The Library's eight lists are read here, once on each arrival on one of its views (the route's meta, never its path or its query), so that a tab's click reads nothing; each layer reads its own, the tabs wear their counts, and a page that acted tells `changed`.
+// The Library's lists are held here, read once on each arrival on one of its views (the route's meta, never its path or its query), so that a tab's click reads nothing; each layer reads its own, the server those the view draws (its meta's `reads`), the tabs wear their counts, and a page that acted tells `changed`.
 const onLibrary = () => !!route.meta.library;
 const libraryTerm = () => libraryFilterOf(route.query).q;
 const agentLibrary = useAgentLibrary(onLibrary, libraryTerm);

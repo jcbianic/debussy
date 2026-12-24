@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewUpdates") }], library: { label: tk("agent.libraryPage.viewUpdates"), order: 210, apart: true } });
+definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewUpdates") }], library: { label: tk("agent.libraryPage.viewUpdates"), order: 210, apart: true }, reads: () => { const read = agentLibraryReads(); return [read.catalogue(), read.avatars(), read.personas(), read.agents()]; } });
 const { t } = useI18n();
 const bar = useLibraryBar();
 const skills = useLibrary(bar.changed);

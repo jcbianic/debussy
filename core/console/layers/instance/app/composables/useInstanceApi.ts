@@ -1,10 +1,15 @@
 import type { Persona } from "~/utils/persona";
 import type { Schemas } from "~/utils/gateway.gen";
+import type { PaletteOffer } from "../utils/palettes";
+import type { StyleOffer } from "../utils/styles";
 import type { About, DirectorPersona, Instance, InstanceAligned, InstanceRepository, InstanceExtension, InstanceInvited, InstanceLogins, InstanceSetup, InstanceSteward, InstanceArtifactsFirst, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
 type Upload = { name: string; data: string };   // a file as the gateway takes it, in base64 (ADR 0080)
 
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   about: () => gateway<About>("/api/instance"),
+  /** The palettes and the styles the sources offer: their files are read in the copies, so once, never polled. */
+  palettes: () => gateway<PaletteOffer[]>("/api/palettes"),
+  styles: () => gateway<StyleOffer[]>("/api/styles"),
   update: (fresh = false) => gateway<UpdateCheck>("/api/instance/update", { query: fresh ? { fresh: true } : {} }),
   /** Where the instance's folder stands against the branch it follows: read locally (git, no network); `fresh`: a fetch first (at most one a minute, a few seconds). */
   repository: (fresh = false) => gateway<InstanceRepository>("/api/instance/repository", { query: fresh ? { fresh: true } : {} }),

@@ -9370,7 +9370,9 @@ test("one bar on the nine views of the Library: the current tab, the old address
 });
 
 test("the Library reads its eight lists once, on the arrival: none when a tab is clicked", EACH, async () => {
-  const LISTS = ["/api/skills", "/api/skills/sources", "/api/avatars", "/api/personas/offered", "/api/templates", "/api/library/boards", "/api/palettes", "/api/styles"];
+  // The lists of the view opened come with the page, read by the server; the browser asks for the others, which its tabs count.
+  const OTHERS = ["/api/avatars", "/api/personas/offered", "/api/templates", "/api/palettes", "/api/styles"];
+  const LISTS = ["/api/skills", "/api/skills/sources", "/api/library/boards", ...OTHERS];
   await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
   const reads = [];
   const onRead = (r) => { const u = new URL(r.url()); if (r.method() === "GET" && LISTS.includes(u.pathname)) reads.push(u.pathname); };
@@ -9380,7 +9382,7 @@ test("the Library reads its eight lists once, on the arrival: none when a tab is
     await hydrated();
     await page.locator("[data-test=tab-count-Boards]").filter({ hasNotText: "–" }).waitFor();
     await page.locator("[data-test=tab-count-Skins]").filter({ hasNotText: "–" }).waitFor();
-    assert.deepEqual([...reads].sort(), [...LISTS].sort(), "one read of each of the eight lists on the arrival");
+    assert.deepEqual([...reads].sort(), ["/api/library/boards", ...OTHERS].sort(), "one read of each list the server has not read, on the arrival");
     reads.length = 0;
     for (const tab of ["Boards", "Skins", "Sources", "Skills"]) {
       await page.locator(`[data-test=tab-${tab}]`).click();
@@ -9396,7 +9398,7 @@ test("the Library reads its eight lists once, on the arrival: none when a tab is
     await page.goto(`${BASE}/library/boards`);
     await hydrated();
     await page.locator("[data-test=tab-count-Boards]").filter({ hasNotText: "–" }).waitFor();
-    assert.deepEqual([...reads].sort(), [...LISTS].sort(), "the arrival after a visit elsewhere reads the eight again");
+    assert.deepEqual([...reads].sort(), ["/api/skills", "/api/skills/sources", ...OTHERS].sort(), "the arrival after a visit elsewhere reads them again");
   } finally {
     page.off("request", onRead);
   }

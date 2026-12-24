@@ -1,4 +1,6 @@
 // The reads the instance's page is drawn from, each written once: its composable holds it, and the page's meta asks it ahead (`reads`, useRead).
+import { copiedKey } from "../utils/palettes";
+
 export const instanceReads = (api = useInstanceApi()) => ({
   about: () => ({ key: "instance", fetch: () => api.about(), outside: true }),
   upkeep: () => ({ key: "instance-upkeep", fetch: () => api.upkeep() }),
@@ -9,4 +11,7 @@ export const instanceReads = (api = useInstanceApi()) => ({
   draft: () => ({ key: "instance-draft", fetch: () => api.draft() }),
   logins: () => ({ key: "instance-logins", fetch: () => api.logins(), outside: true }),
   artifacts: () => ({ key: "instance-artifacts", fetch: () => api.artifactsFirst(), outside: true }),
+  /** The Library's skins (useLibraryRead). */
+  palettes: () => ({ key: copiedKey("palettes"), fetch: () => soon(api.palettes()), outside: true }),
+  styles: () => ({ key: copiedKey("styles"), fetch: () => soon(api.styles()), outside: true }),
 });

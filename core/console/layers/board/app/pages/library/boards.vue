@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { BoardPreview } from "../../utils/boardLibrary";
 
-definePageMeta({ crumbs: [{ label: tk("board.library.parent"), to: "/library/skills" }, { label: tk("board.library.kind") }], library: { label: tk("board.library.kind"), order: 100, kinds: { board: tk("board.library.count") } } });
+definePageMeta({ crumbs: [{ label: tk("board.library.parent"), to: "/library/skills" }, { label: tk("board.library.kind") }], library: { label: tk("board.library.kind"), order: 100, kinds: { board: tk("board.library.count") } }, reads: () => [boardReads().offers()] });
 const { t } = useI18n();
 const bar = useLibraryBar();
 const lib = useBoardLibrary(bar.changed);

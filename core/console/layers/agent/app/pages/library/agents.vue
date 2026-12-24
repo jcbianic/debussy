@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AgentPreview } from "../../utils/library";
 
-definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewAgents") }], library: { label: tk("agent.libraryPage.viewAgents"), order: 30 } });
+definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewAgents") }], library: { label: tk("agent.libraryPage.viewAgents"), order: 30 }, reads: () => [agentLibraryReads().templates()] });
 const { t } = useI18n();
 const bar = useLibraryBar();
 const skills = useLibrary(bar.changed);

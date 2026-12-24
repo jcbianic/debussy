@@ -1,12 +1,10 @@
 // read on demand, never polled
 import { attachable, type ConnectorCatalogue } from "../utils/agentConnectors";
-import { LIBRARY_KEYS } from "../utils/library";
 
 export function useAgentConnectors(agent: MaybeRefOrGetter<string>) {
-  const api = useAssignmentsApi();
   const id = computed(() => toValue(agent));
   const page = useAgent(id);
-  const catalogue = useRead<ConnectorCatalogue>(LIBRARY_KEYS.connectors, () => api.connectors(), { lazy: true, server: false });
+  const catalogue = useRead<ConnectorCatalogue | undefined>(...readOf(agentLibraryReads().connectors()), { lazy: true, server: false });
   const connectors = computed(() => page.data.value?.connectors ?? null);
   const name = computed(() => page.data.value?.agent.shown ?? "");
   const act = useAgentConnect(id, name, connectors, () => Promise.all([page.refresh(), catalogue.refresh()]));

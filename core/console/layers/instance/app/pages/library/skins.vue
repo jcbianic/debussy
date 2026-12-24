@@ -5,6 +5,7 @@ import type { StyleOffer } from "../../utils/styles";
 definePageMeta({
   crumbs: [{ label: tk("instance.skins.parent"), to: "/library/skills" }, { label: tk("instance.skins.kind") }],
   library: { label: tk("instance.skins.kind"), order: 110, kinds: { palette: tk("instance.palettes.count"), style: tk("instance.styles.count") } },
+  reads: () => { const read = instanceReads(); return [read.palettes(), read.styles()]; },
 });
 const { t } = useI18n();
 const bar = useLibraryBar();
