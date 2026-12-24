@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from conftest import write_agent
-from debussy.board import CloneView
+from debussy.board import CloneView, GroupIssues
 from debussy.card import NewCard
 from debussy.ids import is_issued
 from debussy_cli.board import clone_text
@@ -546,6 +546,19 @@ def test_a_routine_that_asks_an_empty_board_says_it_and_what_holds_it(world, cli
     out = cli("board", "routines", "--id", "b").output
     assert "asks empty board" in out and out.strip().endswith("held: nonempty (le board compte 1 carte ni finie ni archivée)")
     assert json.loads(cli("board", "routines", "--id", "b", "--json").output)["routines"][0]["routine"]["empty"] is True
+
+
+def test_a_routine_that_arms_says_what_and_the_live_cards_that_hold_it(world, cli):
+    world.define(
+        "b",
+        LIVRAISON
+        + '[[types]]\nid = "w"\n[[routines]]\nid = "arm"\nevery = "1h"\ntitle = "Armer"\narms = { group = "framed", type = "w" }\n',
+    )
+    world.boards.group("b", GroupIssues(id="framed"))
+    (world.folder.parent / "debussy.toml").write_text("[routines]\nlive = 1\n")
+    world.cards.create(NewCard(title="Une carte", board="b"))
+    out = cli("board", "routines", "--id", "b").output
+    assert "arms an issue of group framed as w" in out and out.strip().endswith("held: live (1 / 1 cartes vivantes)")
 
 
 def test_a_routine_that_does_not_exist_or_is_not_named_is_refused(world, cli):

@@ -242,13 +242,14 @@ whose grammar is this module's:
     title = "Hygiène d'architecture"    # required: the card's title, one line
     brief = "…"                         # optional: the card's text, what the task asks
     on = false                          # optional: born switched off, it opens nothing until switched on (default: true)
-    arms = { group = "framed", type = "work" }  # optional: what its card may arm: an issue of this issue group (one the board holds),
-                                        # into a card of this type (one the board declares); both required. A routine that arms is held back
-                                        # once the board has `[routines] live` cards alive, as `debussy.toml` says it (card 670)
     [routines.when]                     # optional: what must hold for it to open one, all of it (default: always)
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
     empty = true                        # only when every card of the board is done or archived (none at work, at a verdict, aside)
+    [routines.arms]                     # optional: what its card may arm (default: nothing bounds it). A routine that arms opens no card
+                                        # once the board has `[routines] live` cards alive, as the instance's `debussy.toml` says it
+    group = "framed"                    # required: an issue of this issue group (one the board holds)
+    type = "work"                       # required: into a card of this type (one the board declares)
 
     [[repositories]]                    # optional: the repositories its cards move forward (ADR 0056); none: the instance's Product alone
     id = "app"                          # a word, unique in the board
@@ -324,12 +325,12 @@ from typing import Any, cast
 from debussy.artifact import AXES_MAX, AXIS_VALUES_MAX, FORMS, INTERACTIVES, ArtifactType
 from debussy.board import poste
 from debussy.board.definition import (
+    Arms,
     Definition,
     Member,
     Preset,
     Recipe,
     Repository,
-    Arms,
     Routine,
     TestStep,
 )

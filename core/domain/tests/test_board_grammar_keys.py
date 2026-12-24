@@ -164,6 +164,10 @@ title = "Hygiène"
 [routines.when]
 quota = "ok"
 
+[routines.arms]
+group = "framed"
+type = "idea"
+
 [[presets]]
 id = "cadrage"
 

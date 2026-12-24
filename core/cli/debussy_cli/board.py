@@ -755,7 +755,8 @@ def routine_text(x: RoutineState) -> str:
     asks = ", ".join(
         [*([f"quota {r.quota}"] if r.quota else []), *([f"{r.places} place(s)"] if r.places else []), *(["empty board"] if r.empty else [])]
     )
-    line = f"{r.id} « {r.label} »: every {every_text(r.every)}, {'on' if x.on else 'off'}" + (f", asks {asks}" if asks else "")
+    arms = f", arms an issue of group {r.arms.group} as {r.arms.type}" if r.arms else ""
+    line = f"{r.id} « {r.label} »: every {every_text(r.every)}, {'on' if x.on else 'off'}" + (f", asks {asks}" if asks else "") + arms
     line += f"; last card {x.card} at {x.last_at}, next {x.next_at}" if x.card else "; never opened a card"
     return line + (f"; held: {x.held} ({x.why})" if x.held else "; nothing holds it")
 
