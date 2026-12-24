@@ -1,16 +1,11 @@
 // read on demand while its tab is shown (files, never polled); the Director's edit is written straight in its file
-import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
+import type { DocumentRead } from "../utils/agentDocuments";
 
 export function useAgentDocuments(id: Ref<string>, shown: Ref<boolean>) {
   const api = useAssignmentsApi();
   const { busy, failure, run } = useAct();
-  const held: { data?: Ref<DocumentList | null | undefined> } = {};
-  const reading = useRead(
-    () => `agent-documents-${id.value}`,
-    async () => (shown.value ? keepSame(held.data?.value, await api.documents(id.value)) : (held.data?.value ?? null)),
-    { watch: [shown], lazy: true, server: false },
-  );
-  held.data = reading.data as Ref<DocumentList | null | undefined>;
+  const reads = agentReads(api);
+  const reading = useAgentShown(() => shown.value, () => reads.documents(id.value));
   const doc = ref<DocumentRead | null>(null);
   const { editing, draft, begin, stop } = useAgentDraft();
 
@@ -29,5 +24,5 @@ export function useAgentDocuments(id: Ref<string>, shown: Ref<boolean>) {
     await reading.refresh();
     return true;
   }
-  return { list: reading.data, doc, editing, draft, busy, failure, open, edit, save };
+  return { ready: reading.ready, list: reading.data, doc, editing, draft, busy, failure, open, edit, save };
 }

@@ -93,6 +93,7 @@ ARMED = {"/instance/draft", "/cards/{}/delegations"}
 ANEW = {
     "/agents": "the skills the instance keeps",
     "/agents/{}": "the skills the instance keeps, and whether each harness can launch",
+    "/agents/{}/costs": "whether a file of the agent stands in the former folder `roles/`, which the mark does not stamp",
     "/boards/{}": "whether the folder of a clone is there: it is wherever a person designates it, and whoever makes it tells no one",
     "/instance/update": "the last update check, which the gateway's loop keeps in memory",
     "/instance/upkeep": "the last update check and the repository's watch, kept in memory by the gateway's loops, and the library's copies",

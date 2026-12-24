@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import type { SkillDetail } from "../utils/agentSkills.ts";
+import { useAgentLibrary } from "./useAgentLibrary.ts";
 import { useSkill } from "./useSkill.ts";
 
 startEach(import.meta.url);
@@ -24,6 +25,17 @@ test("a skill's page reads the skill and the agents it may be installed on", asy
   assert.equal(result.detail.value?.skill.version, "abc1234");
   assert.deepEqual(result.agents.value, [{ id: "lead", name: "Ravel" }]);
   await unmount();
+});
+
+test("it offers the agents of now, whenever the Library's lists were read, which the layout holds", async () => {
+  plays();
+  const layout = await mountComposable(() => useAgentLibrary(() => true));
+  gateway.on("GET /api/agents", () => ({ agents: [{ id: "satie", name: "Satie", shown: "Satie", declared_by: ["instance"] }] }));   // recruited since
+  const { result, unmount } = await mountComposable(() => useSkill(ref("tdd")));
+  await settle();
+  assert.deepEqual(result.agents.value, [{ id: "satie", name: "Satie" }]);
+  await unmount();
+  await layout.unmount();
 });
 
 test("its acts go to their routes and read it again; dropping it reads nothing again", async () => {

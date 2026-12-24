@@ -1,12 +1,10 @@
-import type { AgentListing } from "../utils/assignments";
-import type { SkillDetail } from "../utils/agentSkills";
-
 export function useSkill(name: Ref<string>) {
   const api = useAssignmentsApi();
   const { busy, failure, run } = useAct();
   const { said: say } = useNotify();
-  const detail = useRead<SkillDetail>(() => `skill-${name.value}`, () => api.skill(name.value), { server: false, lazy: true, watch: [name] });
-  const agents = useRead<AgentListing>("skill-agents", () => api.agents(), { server: false, lazy: true });
+  const read = agentLibraryReads(api);
+  const detail = useRead(...readOf(() => read.skill(name.value)));
+  const agents = useRead(...readOf(read.candidates()));
 
   const act = (fn: () => Promise<unknown>) => run(async () => { await fn(); await detail.refresh(); });   // under way until it is read again: a drop between the two would take away what is read
 
@@ -22,6 +20,8 @@ export function useSkill(name: Ref<string>) {
   };
 
   return {
+    /** To await in `<script setup>`: a skill reached from the console is drawn once, whole. */
+    ready: Promise.all([readSoon(readReady(detail)), readSoon(readReady(agents))]),
     /** `missing`: the library holds no such skill; `unread`: why it could not be read otherwise. */
     missing, unread,
     detail: detail.data, agents: computed(() => skillCandidates(agents.data.value)),

@@ -1,5 +1,5 @@
 // read on demand, only while its tab is shown (the use reads every session's stream), and again after each act
-import type { LibrarySkill, SkillDetail, SkillUsage } from "../utils/agentSkills";
+import type { SkillDetail } from "../utils/agentSkills";
 
 export function useAgentSkills(id: Ref<string>, shown: Ref<boolean>, done: () => Promise<unknown> = async () => {}) {
   const api = useAssignmentsApi();
@@ -7,18 +7,9 @@ export function useAgentSkills(id: Ref<string>, shown: Ref<boolean>, done: () =>
   const tongue = useTongue();
   const readFailure = ref("");
 
-  function read<T>(name: string, fn: () => Promise<T>) {
-    const held: { data?: Ref<T | null | undefined> } = {};
-    const reading = useRead(
-      () => `agent-skills-${name}-${id.value}`,
-      async () => (shown.value ? keepSame(held.data?.value, await fn()) : (held.data?.value ?? null)),
-      { watch: [shown], lazy: true, server: false },
-    );
-    held.data = reading.data as Ref<T | null | undefined>;
-    return reading;
-  }
-  const usage = read<SkillUsage[]>("usage", () => api.skillUsage(id.value));
-  const catalogue = read<LibrarySkill[]>("catalogue", () => api.catalogue(id.value));
+  const reads = agentReads(api);
+  const usage = useAgentShown(() => shown.value, () => reads.usage(id.value));
+  const catalogue = useAgentShown(() => shown.value, () => reads.skills(id.value));
   const open = ref("");
   const detail = ref<SkillDetail | null>(null);
 
@@ -46,6 +37,7 @@ export function useAgentSkills(id: Ref<string>, shown: Ref<boolean>, done: () =>
   }
 
   return {
+    ready: Promise.all([usage.ready, catalogue.ready]),
     usage: usage.data, catalogue: catalogue.data, open, detail, busy, failure, readFailure, explore,
     install: (names: string[]) => act(() => api.edit(id.value, { install: names })),
     unlock: (name: string) => act(() => api.unlockSkill(name)),

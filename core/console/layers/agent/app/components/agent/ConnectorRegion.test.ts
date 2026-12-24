@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../../test/composable.ts";
+import { useAgentLibrary } from "../../composables/useAgentLibrary.ts";
 import Region from "./ConnectorRegion.vue";
 
 startEach(import.meta.url);
@@ -100,6 +101,22 @@ test("« Détacher » of a row and the head's popover send the PATCH the agent's
   await click(find("[data-test=add-trigger]"));
   await click(findAll("[data-test=add-agent] input")[1]!);
   assert.deepEqual(gateway.to("PATCH /api/agents/k").map((c) => c.body), [{ connect: ["github"] }]);
+});
+
+test("its menu says the agents of now and who has it, whenever the Library's lists were read, which the layout holds; each is asked once a visit", async () => {
+  const agent = (id: string, mcp: string[]) => ({ id, shown: id, name: id, declared_by: ["instance"], mcp, mcp_mode: "strict" });
+  serve({ ...PAGE, entry: entry() });
+  gateway.on("GET /api/agents", () => ({ agents: [agent("ravel", [])], places: [] }));
+  const layout = await mountComposable(() => useAgentLibrary(() => true));
+  serve({ ...PAGE, entry: entry({ uses: [use("ravel")] }) });   // given to it since, and an agent recruited
+  gateway.on("GET /api/agents", () => ({ agents: [agent("ravel", ["github"]), agent("satie", [])], places: [] }));
+  gateway.calls.length = 0;
+  const { find, findAll } = await mount(Region, props);
+  await settle();
+  await click(find("[data-test=add-trigger]"));
+  assert.deepEqual(findAll("[data-test=add-agent]").map((li) => [li.getAttribute("data-agent"), li.querySelector("input")!.checked]), [["ravel", true], ["satie", false]]);
+  assert.deepEqual(gateway.calls.map((c) => c.path).sort(), ["/api/agents", "/api/connectors", "/api/connectors/github"]);
+  await layout.unmount();
 });
 
 const DAYS = Array.from({ length: 30 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, "0")}`, ok: i === 24 ? 5 : 0, ko: 0 }));
