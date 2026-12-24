@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, aimedDay, dayLabel, dayOf, dayTime, daysUntil, duration, hour, lasting, localZone, shortId, shortPath, shortTime, decimal, usd, whole, zoneOr, elapsed } from "./format.ts";
+import { ago, aimedDay, dayLabel, dayOf, dayTime, daysUntil, duration, hour, lasting, localZone, shortPath, shortTime, splitPath, decimal, usd, whole, zoneOr, elapsed } from "./format.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -36,10 +36,6 @@ test("elapsed says a span to the minute, as every duration", () => {
   assert.equal(elapsed("x", null, now, FR_TONGUE), "—");
 });
 
-test("shortId keeps the first eight characters", () => {
-  assert.equal(shortId("81b7ec4a-8b54-45e2-bd11-b6e005bd53a5"), "81b7ec4a");
-  assert.equal(shortId("ab"), "ab");
-});
 
 test("shortTime reads the ledger's stamp in the zone it is given", () => {
   assert.equal(shortTime("2026-11-08T15:00:04Z", "UTC", FR_TONGUE), "08/11 15:00");
@@ -77,6 +73,11 @@ test("shortPath keeps the last two segments of a long path", () => {
   assert.equal(shortPath("/srv/demo"), "/srv/demo");
   assert.equal(shortPath(""), "");
   assert.equal(shortPath(null), "");
+});
+
+test("a path splits into its name and its folder", () => {
+  assert.deepEqual(splitPath("/w/core/a.py"), { name: "a.py", dir: "/w/core" });
+  assert.deepEqual(splitPath("a.py"), { name: "a.py", dir: "" });
 });
 
 test("a time spent is said short", () => {

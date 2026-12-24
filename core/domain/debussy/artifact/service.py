@@ -237,68 +237,57 @@ class _Read(NamedTuple):
     steps: tuple[Step, ...] = ()
 
 
+def _utf8(f: Path) -> str | None:
+    """The text of a deposited file, None when it is not one; a file that cannot be read is refused."""
+    try:
+        return f.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return None
+    except FileNotFoundError:
+        raise not_found("FILE", f"pas de fichier {f}") from None
+    except OSError as e:
+        raise invalid("FILE", f"{f} : {e.strerror}") from None
+
+
+def _markdown(f: Path, code: str, why: str) -> str:
+    """The text of the markdown file a form reads; a file that is not text is refused."""
+    text = _utf8(f)
+    if text is None:
+        raise invalid(code, f"{f.name} n'est pas un texte : {why}")
+    return text
+
+
 def _proposals(f: Path) -> tuple[Proposal, ...]:
     """The proposals of a markdown file; a file that is not one, or not text, has none."""
     if f.suffix.lower() != ".md":
         return ()
     if not f.is_file():
         raise not_found("FILE", f"pas de fichier {f}")
-    try:
-        return proposals(f.read_text(encoding="utf-8"))
-    except UnicodeDecodeError:
-        return ()
-    except OSError as e:
-        raise invalid("FILE", f"{f} : {e.strerror}") from None
+    text = _utf8(f)
+    return () if text is None else proposals(text)
 
 
 def _findings(f: Path) -> tuple[Finding, ...]:
     """The findings of the markdown file that carries a review; a file that is not one, or not text, has none."""
     if f.suffix.lower() != ".md":
         return ()
-    try:
-        return findings(f.read_text(encoding="utf-8"))
-    except UnicodeDecodeError:
-        return ()
-    except FileNotFoundError:
-        raise not_found("FILE", f"pas de fichier {f}") from None
-    except OSError as e:
-        raise invalid("FILE", f"{f} : {e.strerror}") from None
+    text = _utf8(f)
+    return () if text is None else findings(text)
 
 
 def _walkthrough(f: Path) -> tuple[str, tuple[Step, ...]]:
     """The preamble and the steps of the markdown file that carries a walkthrough; a file that is not text is refused."""
-    try:
-        return walkthrough(f.read_text(encoding="utf-8"))
-    except UnicodeDecodeError:
-        raise invalid("WALKTHROUGH", f"{f.name} n'est pas un texte : la visite s'écrit en Markdown") from None
-    except FileNotFoundError:
-        raise not_found("FILE", f"pas de fichier {f}") from None
-    except OSError as e:
-        raise invalid("FILE", f"{f} : {e.strerror}") from None
+    return walkthrough(_markdown(f, "WALKTHROUGH", "la visite s'écrit en Markdown"))
 
 
 def _criteria(f: Path, section: str) -> tuple[Criterion, ...]:
     """The criteria of the markdown file that carries a contract, in its `section`; a file that is not text is refused."""
-    try:
-        return criteria(f.read_text(encoding="utf-8"), section)
-    except UnicodeDecodeError:
-        raise invalid("CONTRACT", f"{f.name} n'est pas un texte : le contrat s'y écrit en Markdown") from None
-    except FileNotFoundError:
-        raise not_found("FILE", f"pas de fichier {f}") from None
-    except OSError as e:
-        raise invalid("FILE", f"{f} : {e.strerror}") from None
+    return criteria(_markdown(f, "CONTRACT", "le contrat s'y écrit en Markdown"), section)
 
 
 def _tickets(f: Path) -> tuple[Ticket, ...]:
     """The tickets of the markdown file that carries a plan; a file that is not text is refused."""
-    try:
-        return tickets(f.read_text(encoding="utf-8"))
-    except UnicodeDecodeError:
-        raise invalid("CONTRACT", f"{f.name} n'est pas un texte : le plan s'écrit en Markdown") from None
-    except FileNotFoundError:
-        raise not_found("FILE", f"pas de fichier {f}") from None
-    except OSError as e:
-        raise invalid("FILE", f"{f} : {e.strerror}") from None
+    return tickets(_markdown(f, "CONTRACT", "le plan s'écrit en Markdown"))
 
 
 def _checked(t: ArtifactType, files: Sequence[Path], commit: str = "") -> tuple[list[_Read], str]:

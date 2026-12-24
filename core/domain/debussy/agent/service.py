@@ -1117,19 +1117,14 @@ class Assignments:
         with self._lock:
             lineage = self._store.lineage(id)
             talked = self._store.listed(role=id, thread="talk", archived=None)
-            sessions = self._sessions.find(owners=[_own(a) for a in talked], archived=None) if talked else []
-            asked = [key(a.entry.requester) for a in talked]
             given = self._store.counted(given_by=id)
             received = self._store.counted(role=id, delegation=True)
-            names = self._sessions.names(asked) if asked else {}
+            of, names = self._around(talked)
             played = set(self._store.roles())
         known = self._organisation({*played, id})
         mine, error = known.declared[id]
         posts = [p for p in self._held() if p.agent == id]
         self._known(id, known, lineage, posts)
-        of: dict[str, list[SessionView]] = {}
-        for s in sessions:
-            of.setdefault(s.owner, []).append(s)
         versions = d.numbered(lineage)
         now = d.fingerprint((mine or Agent(id)).kept()) if mine and not error else ""
         mine_ = [a for a in talked if is_director(a.entry.owner)]
@@ -1458,12 +1453,7 @@ class Assignments:
             found = self._store.listed(archived=None, limit=limit, offset=offset, **where)
             total = self._store.counted(archived=None, **where)
             number = d.numbering(born) if among != "given" and found else {}
-            sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
-            asked = [key(a.entry.requester) for a in found]
-            names = self._sessions.names(asked) if asked else {}
-        of: dict[str, list[SessionView]] = {}
-        for s in sessions:
-            of.setdefault(s.owner, []).append(s)
+            of, names = self._around(found)
         personas = self.agent_names({a.entry.role for a in found})
         views = [
             AgentAssignment(
@@ -1473,6 +1463,15 @@ class Assignments:
             for a in found
         ]
         return AgentAssignments(assignments=self._named(views), total=total)
+
+    def _around(self, found: Sequence[Listed]) -> tuple[dict[str, list[SessionView]], dict[str, str]]:
+        """The sessions of the assignments `found`, by owner, and the names of who asked for one; under the lock of its caller."""
+        sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
+        asked = [key(a.entry.requester) for a in found]
+        of: dict[str, list[SessionView]] = {}
+        for s in sessions:
+            of.setdefault(s.owner, []).append(s)
+        return of, self._sessions.names(asked) if asked else {}
 
     def _discussions(self, id: str, names: Mapping[str, str]) -> list[AssignmentView]:
         """The threads about the agent `id` with a steward above (those born with the thread `about:<id>`, owned by an assignment), newest first."""
@@ -1698,12 +1697,7 @@ class Assignments:
         with self._lock:
             found = self._store.listed(owner=o, role=role, thread=thread, archived=archived, limit=limit, offset=offset)
             total = self._store.counted(owner=o, role=role, thread=thread, archived=archived)
-            sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
-            asked = [key(a.entry.requester) for a in found]
-            names = self._sessions.names(asked) if asked else {}
-        of: dict[str, list[SessionView]] = {}
-        for s in sessions:
-            of.setdefault(s.owner, []).append(s)
+            of, names = self._around(found)
         personas = self.agent_names({a.entry.role for a in found})
         views = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas) for a in found]
         return AssignmentListing(assignments=self._named(views) if named else views, total=total)
@@ -1787,12 +1781,7 @@ class Assignments:
         parsed = self._owners(asked_for)
         with self._lock:
             found = self._store.listed(owners=list(parsed.values()), archived=archived) if parsed else []
-            sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
-            asked = [key(a.entry.requester) for a in found]
-            names = self._sessions.names(asked) if asked else {}
-        of: dict[str, list[SessionView]] = {}
-        for s in sessions:
-            of.setdefault(s.owner, []).append(s)
+            of, names = self._around(found)
         by: dict[Owner, list[Listed]] = {}
         for a in found:
             by.setdefault(a.entry.owner, []).append(a)
@@ -2047,7 +2036,6 @@ class Assignments:
             {id: a.title for id, a in agents.items() if a.title},
             {id: a.description for id, a in agents.items() if a.description},
             {id: p for id, p in day.items() if p is not None},
-            {id: p.name for id, p in day.items() if p is not None and p.name},
             {id: p.word for id, p in day.items() if p is not None and p.word},
             self._upstream.personas.miscast(agents),
             {id: a.department for id, a in agents.items() if a.department},
@@ -2444,7 +2432,6 @@ class _Personas:
     titles: dict[str, str] = field(default_factory=dict)
     descriptions: dict[str, str] = field(default_factory=dict)
     persona: dict[str, Persona] = field(default_factory=dict)
-    persona_names: dict[str, str] = field(default_factory=dict)
     cast: dict[str, str] = field(default_factory=dict)
     miscast: Miscast = field(default_factory=Miscast)
     departments: dict[str, str] = field(default_factory=dict)

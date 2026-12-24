@@ -1,7 +1,7 @@
 """model: what a worksite is, pure (ADR 0083): its place on the disk, and what its branch changed, read in every clone it works from.
 
 Place      the owner's folder and its work folder for each repository, in the order the repositories were given
-Server     a process launched on a work folder, as a person reads it: its state (`STATES`), port, times, why it is off or failed, the end of its log
+Server     a process launched on a work folder, as a person reads it: its state, port, times, why it is off or failed, the end of its log
 Record     what the disk keeps of a server; `judge`: its transition, and the act it asks; `argv`, `until`, `shown`
 exposed(lines)  whether a server listens beyond the loopback, from `lsof`'s lines; `said`: a server and its age, for a refusal
 Drifted    how far a work folder is from the commit deposited: its `gap` (`at`, `ahead`, `modified`, `elsewhere`), by `gap(d)`
@@ -17,7 +17,6 @@ from typing import Literal
 from debussy.git import BranchChanges, Drift, FilePatch
 from debussy.kernel import clock
 
-STATES = ("off", "starting", "up", "failed")
 START_WITHIN = 60.0
 LIFETIME = 3600.0
 CAP = 2

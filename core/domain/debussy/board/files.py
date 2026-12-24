@@ -21,13 +21,6 @@ LIMIT = 256 * 1024
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
 
-def checked_word(word: str) -> str:
-    """`word` as the name of a board a library offers (the file's stem); INVALID otherwise."""
-    if not WORD.fullmatch(word):
-        raise invalid("BAD_BOARD", f"{word!r} n'est pas un mot de board (minuscules, chiffres, - et _, sans dossier)")
-    return word
-
-
 def declared(up: Upstream) -> Declared:
     """The kind `board` declared on `up`: what a source offers of it is counted there, whoever asks (copied, never pinned in place)."""
     return up.declare(

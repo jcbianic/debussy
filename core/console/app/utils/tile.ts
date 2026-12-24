@@ -24,7 +24,6 @@ export type CardColumn = Schemas["CardColumn"];
 export type PlacedCard = Schemas["PlacedCard"];
 export type PlacedActivity = Schemas["CardActivity"];
 export type PlacedActivityWord = PlacedActivity["word"];
-export type TileAtWork = Schemas["AgentAtWork"];
 
 export interface TileAgent { id: string; name: string; has_face: boolean; state: string; presence?: "working" | "quiet"; to?: string }
 

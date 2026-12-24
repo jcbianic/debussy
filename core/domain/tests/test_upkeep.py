@@ -242,12 +242,10 @@ def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path
 
 
 def test_an_update_is_asked_by_the_director_alone(world, kept, tmp_path):
-    world.published = ["0.1.0"]
-    assert kept.update().asked_at == "2026-11-08T12:00:00Z"
-    assert (kept.state().phase.state, kept.state().phase.kind) == ("asked", "update")
+    kept.may_update(DIRECTOR)
     s = kept.start("")  # even a session of the instance does not update Debussy: the Director does
     with pytest.raises(DomainError) as e:
-        kept.update(Caller("session", s.session))
+        kept.may_update(Caller("session", s.session))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY")
 
 

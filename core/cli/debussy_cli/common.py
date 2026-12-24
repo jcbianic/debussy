@@ -22,6 +22,7 @@ from debussy.kernel.errors import DomainError, Kind, invalid, not_found
 
 if TYPE_CHECKING:
     from debussy.build import Debussy
+    from debussy.session import Told
 
 EXIT = {Kind.NOT_FOUND: 1, Kind.INVALID: 2, Kind.REFUSED: 3}
 
@@ -76,6 +77,11 @@ def read_text(file: Path) -> str:
 
 def output[V: BaseModel](out: V, as_json: bool, text: Callable[[V], str]) -> None:
     typer.echo(out.model_dump_json(indent=2) if as_json else text(out))
+
+
+def told_line(t: Told) -> str:
+    """What a tell did, in one line: the outcome, the session, its run when it has one, why when it says."""
+    return f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else "")
 
 
 def titled(name: str, title: str) -> str:

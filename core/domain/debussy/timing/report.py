@@ -18,7 +18,6 @@ from debussy.timing import store
 from debussy.timing.record import BOUNDS, where_of
 from debussy.timing.store import EPOCH, day_of, file_of, history_of
 
-KINDS = ("route", "step", "command", "timing")
 SWEEP = "debussy/build.py::Debussy.sweep"
 SHARED = ("route", "step", "timing")  # a command's ledger opens inside it: it has no shares
 

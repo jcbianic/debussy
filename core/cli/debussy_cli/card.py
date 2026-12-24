@@ -211,7 +211,7 @@ from debussy.kernel.text import duration
 from debussy.queue import inside_a_job
 from debussy.session import SessionView
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, named, output, read_text
+from debussy_cli.common import Json, caller_of, guarded, named, output, read_text, told_line
 from debussy_cli.run import follow
 
 app = typer.Typer(
@@ -1489,7 +1489,7 @@ def decide(
     debussy = wiring.debussy()
 
     def text(x: Decided) -> str:
-        told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        told = handler_told(x)
         return f"decided {x.taken.text}" + (" (green)" if x.taken.green else "") + (f"  {told}" if told else "")
 
     output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, text)
@@ -1508,7 +1508,7 @@ def demand(
     debussy = wiring.debussy()
 
     def shown(w: Written) -> str:
-        told = f"told to the handler ({w.told})" if w.told else (f"not told: {w.why}" if w.why else "")
+        told = handler_told(w)
         return f"demanded {w.entry.id} {w.entry.text}" + (f"  {told}" if told else "")
 
     output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, shown)
@@ -1534,7 +1534,7 @@ def write(
     debussy = wiring.debussy()
 
     def shown(w: Written) -> str:
-        told = f"told to the handler ({w.told})" if w.told else (f"not told: {w.why}" if w.why else "")
+        told = handler_told(w)
         return f"written {w.entry.id} {w.entry.kind}" + (f"  {told}" if told else "")
 
     output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, shown)
@@ -1579,7 +1579,7 @@ def answer(
     debussy = wiring.debussy()
 
     def text(x: Answered) -> str:
-        told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        told = handler_told(x)
         if x.count == 1:
             return f"answered {x.text}" + (f"  {told}" if told else "")
         return "\n".join([f"answered {x.count}:", *(f"  {t}" for t in x.text.split("\n")), *([told] if told else [])])
@@ -1636,7 +1636,7 @@ def review(
     debussy = wiring.debussy()
 
     def lines(x: Reviewed) -> str:
-        told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        told = handler_told(x)
         return f"reviewed {x.count}" + (f"  {told}" if told else "")
 
     output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, lines)
@@ -1713,7 +1713,7 @@ def comment(
     debussy = wiring.debussy()
 
     def line(x: Commented) -> str:
-        told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        told = handler_told(x)
         head = f"commented {x.text}" if x.count == 1 else "\n".join([f"commented {x.count}:", *(f"  {t}" for t in x.text.split("\n"))])
         return head + (f"  {told}" if told and x.count == 1 else f"\n{told}" if told else "")
 
@@ -1732,7 +1732,7 @@ def tell(
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.cards.tell(_needed(id), body, caller_of(debussy))
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+    output(told, as_json, told_line)
 
 
 @app.command()
@@ -1751,7 +1751,7 @@ def talk(
         raise invalid("AGENT", "donnez un agent : --with <id>")
     debussy = wiring.debussy()
     told = debussy.cards.converse(_needed(id), agent.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+    output(told, as_json, told_line)
 
 
 @app.command()
@@ -1760,7 +1760,7 @@ def relaunch(id: Id = "", as_json: Json = False) -> None:
     """Ask the card's handler where the card is, then to go on; when it has none, the handler its type gives is started."""
     debussy = wiring.debussy()
     told = debussy.cards.relaunch(_needed(id), caller_of(debussy))
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+    output(told, as_json, told_line)
 
 
 @app.command()
@@ -1804,6 +1804,11 @@ def _wanted(n: int, flag: str) -> int:
     if n < 1:
         raise invalid("ID", f"give {flag}")
     return n
+
+
+def handler_told(x: Any) -> str:
+    """Whether a gesture reached the card's handler, or why not; empty when there is neither."""
+    return f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
 
 
 def _needed(id: str) -> str:

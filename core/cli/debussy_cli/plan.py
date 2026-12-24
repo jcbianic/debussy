@@ -26,7 +26,7 @@ import typer
 from debussy.kernel.errors import invalid
 from debussy.plan import Cut, NewFeature, NewIdea, NewRelease, PlanChange, PlanIssues, PlanView, TakeIssue, intake_key
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, output
+from debussy_cli.common import Json, caller_of, guarded, output, told_line
 
 app = typer.Typer(
     help="The plan: take an idea in before any card, sort it (ready, unclear), drop it with a reason, merge it into another.",
@@ -165,7 +165,7 @@ def talk(
         raise invalid("AGENT", "give --agent")
     debussy = wiring.debussy()
     told = debussy.plans.talk(agent, " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+    output(told, as_json, told_line)
 
 
 @app.command()

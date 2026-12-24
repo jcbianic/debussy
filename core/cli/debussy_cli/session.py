@@ -68,7 +68,7 @@ from debussy.session import (
     Verbatim,
 )
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, declared, guarded, output, read_text
+from debussy_cli.common import Json, caller_of, declared, guarded, output, read_text, told_line
 
 app = typer.Typer(help="Sessions: tell one (it starts, resumes or queues as needed), read, list, stop, archive.", no_args_is_help=True)
 
@@ -142,7 +142,7 @@ def tell(
     start = Start.model_validate(fields) if create or any(fields.values()) else None
     files = [Attachment(name=f.name, data=_bytes_of(f)) for f in file or []]
     told = debussy.sessions.tell(Tell(name=name, text=body, start=start, files=files), caller_of(debussy))
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+    output(told, as_json, told_line)
 
 
 @app.command()

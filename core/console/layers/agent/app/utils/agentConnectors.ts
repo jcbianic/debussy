@@ -9,7 +9,6 @@ export type ConnectorLine = Schemas["ConnectorLine"];
 export type ConnectorCatalogue = Schemas["ConnectorCatalogue"];
 export type ConnectorEntry = Schemas["ConnectorEntry"];
 export type ConnectorSeen = Schemas["ConnectorSeen"];
-export type ConnectorUsage = Schemas["ConnectorUsage"];
 export type ConnectorDay = Schemas["ConnectorDay"];
 export type ConnectorTool = Schemas["ConnectorTool"];
 export type StrictPlan = Schemas["StrictPlan"];

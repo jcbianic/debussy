@@ -78,7 +78,7 @@ from debussy.agent import (
 from debussy.documents import DocumentList
 from debussy.kernel.errors import DomainError, invalid
 from debussy_cli import learning, skill, wiring
-from debussy_cli.common import Json, caller_of, guarded, named, output, titled
+from debussy_cli.common import Json, caller_of, guarded, named, output, titled, told_line
 
 agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 agents.add_typer(skill.agent_skill, name="skill")
@@ -540,7 +540,7 @@ def delegate(
     debussy = wiring.debussy()
     req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title, cwd=cwd)
     told = debussy.assignments.tell(req, caller_of(debussy))
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+    output(told, as_json, told_line)
 
 
 @agents.command("costs")
@@ -655,4 +655,4 @@ def talk(
         if steward
         else debussy.assignments.tell(Conversation(agent=name.strip(), text=words, conversation=conversation, new=new), who)
     )
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+    output(told, as_json, told_line)

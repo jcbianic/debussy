@@ -11,15 +11,7 @@ const { zone } = useFormat();
 const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null]; artifact: [type: string]; join: [key: string | null] }>();
 
 const stage = ref<HTMLElement | null>(null);
-const width = ref(0);
-let sizer: ResizeObserver | undefined;
-watch(stage, (e) => {
-  sizer?.disconnect();
-  if (!e) return;
-  sizer = new ResizeObserver(([entry]) => { if (entry) width.value = Math.round(entry.contentRect.width); });
-  sizer.observe(e);
-}, { flush: "post" });
-onBeforeUnmount(() => sizer?.disconnect());
+const width = useWidth(stage);
 
 const layout = computed(() => cardRelationsLayout(props.relations, props.centre, width.value, props.selected, tongue.value));
 

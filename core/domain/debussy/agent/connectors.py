@@ -19,13 +19,12 @@ instance's `.env.local`). It is read again only when its `stat` moves, so a serv
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from debussy.agent.catalogue import Catalogue
+from debussy.agent.catalogue import Catalogue, tables
 from debussy.agent.identity import SERVER
 from debussy.kernel import dotenv
 from debussy.kernel.instance import LOCAL
@@ -48,7 +47,7 @@ class Connectors:
         self._path = root / FILE if root is not None else None
         self._local = root / LOCAL if root is not None else None
         self._present: tuple[tuple[int, int] | None, tuple[str, ...], set[str]] = (None, (), set())
-        self._servers = Catalogue(self._path, _parse)
+        self._servers = Catalogue(self._path, lambda path: tables(path, FILE, _server))
 
     def read(self) -> tuple[dict[str, McpServer], str]:
         return self._servers.read()
@@ -67,20 +66,6 @@ class Connectors:
         if self._present[:2] != (seen, asked):
             self._present = (seen, asked, dotenv.present(self._local, asked))
         return set(self._present[2])
-
-
-def _parse(path: Path) -> tuple[dict[str, McpServer], str]:
-    try:
-        table = tomllib.loads(path.read_text())
-    except (OSError, tomllib.TOMLDecodeError) as e:
-        return {}, f"{FILE} : {e}"
-    servers: dict[str, McpServer] = {}
-    for name, value in table.items():
-        try:
-            servers[name] = _server(name, value)
-        except ValueError as e:
-            return {}, f"{FILE}.{name} : {e}"
-    return servers, ""
 
 
 def _server(name: str, value: Any) -> McpServer:

@@ -255,13 +255,12 @@ def test_a_kept_agent_has_no_persona_no_title_and_drops_those_an_older_line_kept
 
 
 def test_title_and_description_make_neither_prompt_nor_kit_nor_version():
-    from debussy.agent.model import changed, fingerprint
+    from debussy.agent.model import fingerprint
 
     base = parse_agent("lead", {"instructions": "Tu mènes."}, "x")
     other = parse_agent("lead", {"instructions": "Tu mènes.", "title": "Lead", "description": "Mène.\nVite."}, "x")
     assert (base.persona_text(), base.kit()) == (other.persona_text(), other.kit())
     assert fingerprint(base.kept()) == fingerprint(other.kept())
-    assert changed(base.kept(), other.kept()) == []
 
 
 def test_a_persona_of_the_day_says_its_prompt():

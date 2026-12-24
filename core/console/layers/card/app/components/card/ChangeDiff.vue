@@ -82,7 +82,7 @@ watch(() => [props.file.path, props.file.pull], () => { close(); filing.value = 
 <template>
   <section ref="root" class="card-diff" data-test="card-diff">
     <header ref="bar" class="card-diff__head" data-test="card-diff-head">
-      <button type="button" class="card-read" role="checkbox" :aria-checked="!!seen" :title="seen ? t('card.changes.seenUnmark', { name: cardFileName(file.path).name }) : t('card.changes.seenMark', { name: cardFileName(file.path).name })" :aria-label="t('card.changes.seen') + ' : ' + cardFileName(file.path).name" data-test="card-diff-seen" @click="emit('act', { seen: file.path, on: !seen })">
+      <button type="button" class="card-read" role="checkbox" :aria-checked="!!seen" :title="seen ? t('card.changes.seenUnmark', { name: splitPath(file.path).name }) : t('card.changes.seenMark', { name: splitPath(file.path).name })" :aria-label="t('card.changes.seen') + ' : ' + splitPath(file.path).name" data-test="card-diff-seen" @click="emit('act', { seen: file.path, on: !seen })">
         <UIcon :name="seen ? 'i-lucide-circle-check' : 'i-lucide-circle'" aria-hidden="true" />
       </button>
       <b class="mono">{{ file.path }}</b>
@@ -118,7 +118,7 @@ watch(() => [props.file.path, props.file.pull], () => { close(); filing.value = 
     <p v-if="file.truncated" class="card-diff__cut" data-test="card-diff-cut">{{ t("card.diff.cut") }}</p>
     <footer v-if="!seen" class="card-diff__foot" data-test="card-diff-foot">
       <button type="button" class="card-diff__next" data-test="card-diff-next" @click="emit('act', { move: { unseen: true } })"><UIcon name="i-lucide-circle-check" aria-hidden="true" />{{ next ? t("card.changes.seenNext") : t("card.changes.seen") }} <kbd aria-hidden="true">{{ SEEN_KEY }}</kbd></button>
-      <span v-if="next" class="card-diff__after"><b class="mono">{{ cardFileName(next.path).name }}</b> <span class="num"><i class="card-add">+{{ next.added }}</i> <i class="card-del">−{{ next.removed }}</i></span></span>
+      <span v-if="next" class="card-diff__after"><b class="mono">{{ splitPath(next.path).name }}</b> <span class="num"><i class="card-add">+{{ next.added }}</i> <i class="card-del">−{{ next.removed }}</i></span></span>
     </footer>
   </section>
 </template>

@@ -6,15 +6,7 @@ const props = defineProps<{ tree: Tree; clock: () => number; inline?: boolean; i
 const emit = defineEmits<{ enter: [session: string]; leave: [] }>();
 const tongue = useTongue();
 const el = ref<HTMLElement | null>(null);
-const width = ref(0);
-let sizer: ResizeObserver | undefined;
-watch(el, (e) => {
-  sizer?.disconnect();
-  if (!e) return;
-  sizer = new ResizeObserver(([entry]) => { if (entry) width.value = Math.round(entry.contentRect.width); });
-  sizer.observe(e);
-}, { flush: "post" });
-onBeforeUnmount(() => sizer?.disconnect());
+const width = useWidth(el);
 
 const pairs = computed(() => buildPairs(props.tree));
 const layout = computed(() => sequence(props.tree, pairs.value, zone.value, props.clock(), sequenceWidth(width.value) || undefined, tongue.value));

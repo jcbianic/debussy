@@ -86,6 +86,11 @@ def test_a_file_form_takes_files_and_no_address(w):
     assert w.kept() == [] and w.artifacts.of(OWNER) == {}
 
 
+def test_a_folder_named_like_a_markdown_file_is_not_a_file(w):
+    (w.files / "notes.md").mkdir()
+    assert kind_of(lambda: w.deposit(NOTES, [w.files / "notes.md"])) == (Kind.NOT_FOUND, "FILE")
+
+
 def test_a_questionnaire_is_read_and_checked_before_anything_is_kept(w):
     good = '[[questions]]\nid = "mobile"\ntext = "Garder ?"\ncontext = "Ce qui est demandé, et ce qui change selon l option."\noptions = [{ id = "keep", label = "Garder" }, { id = "drop", label = "Non" }]\n'
     [a] = w.deposit(QUESTIONS, [w.file("q.toml", good)])

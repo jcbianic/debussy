@@ -16,7 +16,7 @@ const endOf = (c: { line: number; end_line?: number | null; side: string }): Spo
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.anchor.hunk, c, endOf(c));
 const sent = computed(() => props.anchor.comments.filter((c) => !c.outdated && whole(c)));
 const queued = computed(() => (props.queue ?? []).flatMap((c, index) => (c.path === props.anchor.path && !c.pull && c.line > 0 && whole(c) ? [{ ...c, index }] : [])));
-const file = computed(() => cardFileName(props.anchor.path));
+const file = computed(() => splitPath(props.anchor.path));
 const span = computed(() => cardWalkLines(props.anchor, tongue.value));
 // The whole hunk is coloured at once, so that a docstring opened above the rows shown colours them right.
 const tokens = computed(() => cardDiffTokens(props.anchor.hunk, props.anchor.path));

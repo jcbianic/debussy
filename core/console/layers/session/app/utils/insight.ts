@@ -9,8 +9,3 @@ export const changeTotals = (changes: readonly ChangeView[]) => ({
   added: changes.reduce((t, c) => t + c.added, 0),
   removed: changes.reduce((t, c) => t + c.removed, 0),
 });
-
-export function splitPath(path: string): { name: string; dir: string } {
-  const i = path.lastIndexOf("/");
-  return i < 0 ? { name: path, dir: "" } : { name: path.slice(i + 1), dir: path.slice(0, i) };
-}

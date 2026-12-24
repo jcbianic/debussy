@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ sections: NavSection[]; brand: Brand; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string; foldKeys?: string[] }>();
+const props = defineProps<{ sections: NavSection[]; brand: Brand; path: string; collapsed: boolean; narrow: boolean; open: boolean; foldKeys?: string[] }>();
 const { t } = useI18n();
 const folded = computed(() => props.collapsed && !props.narrow);   // the drawer (narrow) is never drawn in icons: it has no fold button, only its cross
 const broken = ref(false);
@@ -16,7 +16,6 @@ const choose = (e: MouseEvent) => {
       <NuxtLink to="/" class="rail__id" :aria-label="t('shell.sidebar.home', { name: brand.name })" data-test="brand">
         <span class="rail__logo">
           <img :src="brand.logo && !broken ? brand.logo : '/debussy-mark.svg'" alt="" width="42" height="42" data-test="brand-logo" @error="broken = true">
-          <span v-if="tag" class="rail__tag" data-test="brand-tag">{{ tag }}</span>
         </span>
         <span v-if="!folded" class="rail__who"><b data-test="brand-name">{{ brand.name }}</b><small>{{ brand.by }}</small></span>
       </NuxtLink>

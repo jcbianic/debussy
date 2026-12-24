@@ -156,11 +156,6 @@ class Definition:
         """Whose requests a post's board holds: `("instance", "")`, or `("steward", <board>)`; None when its file says nothing."""
         return poste.addressed(self.requests_for)
 
-    @property
-    def default_repository(self) -> str:
-        """The default repository's owner/name; empty when the file names none (the instance's Product is it)."""
-        return next((r.repository for r in self.repositories if r.default), "")
-
     def posts(self) -> list[tuple[str, Post]]:
         """Every post the board gives, in its file's order, each with the label of what it holds, a state's or a card type's (ADR 0042,
         D3), empty for a post its function says whole. Data, never a sentence: whoever shows it composes it."""

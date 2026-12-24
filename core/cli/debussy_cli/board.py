@@ -136,7 +136,7 @@ from debussy.card import RoutineRun, StateLineView, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, named, output, read_text, titled
+from debussy_cli.common import Json, caller_of, guarded, named, output, read_text, titled, told_line
 
 app = typer.Typer(
     help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its steward, note its journal, its clone, its issue groups, its capacity, its routines.",
@@ -516,7 +516,7 @@ def tell(
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.boards.tell(_needed(id), body, caller_of(debussy), conversation=conversation, new=new, lot=lot)
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+    output(told, as_json, told_line)
 
 
 @app.command()
@@ -537,7 +537,7 @@ def talk(
     debussy = wiring.debussy()
     body = " ".join(text or [])
     told = debussy.boards.talk(_needed(id), agent, body, caller_of(debussy), conversation=conversation, new=new)
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+    output(told, as_json, told_line)
 
 
 @app.command()
@@ -808,7 +808,7 @@ def steward_relieve(
     """Relieve a steward now: a new one of its post takes the hand, told what its former kept, which is archived with the reason."""
     debussy = wiring.debussy()
     told = debussy.boards.relieve_steward(_needed(id), _post(post), reason, name, caller_of(debussy))
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+    output(told, as_json, told_line)
 
 
 @app.command()

@@ -5,14 +5,14 @@ import type { CardDagBoxView } from "../../utils/dag";
 const { t } = useI18n();
 const tongue = useTongue();
 const SHOWN = 2;
-const props = defineProps<{ boxes: readonly CardDagBoxView[]; current: string; before?: string; after?: string; labels?: Readonly<Record<string, string>> }>();
+const props = defineProps<{ boxes: readonly CardDagBoxView[]; current: string; before?: string; after?: string }>();
 const emit = defineEmits<{ open: [id: string]; back: [] }>();
 const box = computed(() => props.boxes.find((b) => b.id === props.current));
 const named = (ids: readonly string[]) => ids.map((id) => props.boxes.find((b) => b.id === id)).filter((b): b is CardDagBoxView => !!b);
 const needs = computed(() => named(box.value?.needs ?? []));
 const unblocks = computed(() => named(box.value?.unblocks ?? []));
 const levels = computed(() => Math.max(0, ...props.boxes.map((b) => b.level)) + 1);
-const nameOf = (id: string) => props.labels?.[id] ?? props.boxes.find((b) => b.id === id)?.label ?? id;
+const nameOf = (id: string) => props.boxes.find((b) => b.id === id)?.label ?? id;
 const line = computed(() => (box.value ? cardDagLevelLine(box.value, props.boxes, tongue.value) : ""));
 const answered = computed(() => box.value?.bar.filter(Boolean).length ?? 0);
 </script>

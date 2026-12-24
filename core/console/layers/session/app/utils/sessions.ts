@@ -50,7 +50,6 @@ const STATUS_LABELS: Record<SessionStatus, MessageKey> = {
 export const sessionStatusLabel = (status: SessionStatus, { label }: Pick<Tongue, "label">): string => (STATUS_LABELS[status] ? label(STATUS_LABELS[status]) : status);
 
 export const ONGOING: readonly SessionStatus[] = ["held", "starting", "running"];
-export const ENDED: readonly SessionStatus[] = ["done", "failed", "stopped", "lost"];
 export const STATUSES: readonly SessionStatus[] = ["running", "starting", "held", "failed", "lost", "stopped", "done"];
 export type StatusFilter = "all" | "ongoing" | "ended" | SessionStatus;
 export const STATUS_FILTERS: readonly StatusFilter[] = ["all", "ongoing", "ended", ...STATUSES];

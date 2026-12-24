@@ -12,7 +12,6 @@ export type ListedBoard = Schemas["ListedBoard"];
 export type BoardFile = Schemas["FileView"];
 export type BoardDetail = Schemas["BoardDetail"];
 export type BoardListing = Schemas["BoardListing"];
-export type BoardPending = Schemas["Pending"];
 export type BoardCards = Schemas["CardsOnBoard"];
 export type BoardTurns = Schemas["TurnsView"];
 
@@ -47,8 +46,6 @@ export const canCreateBoard = (f: NewBoard) => f.name.trim().length > 0;
 export const toBoardRequest = (f: NewBoard): Omit<Schemas["NewBoard"], "files"> => ({   // its files go as uploads (`useBoardsApi`)
   name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
 });
-
-export const boardDefaultRepository = (b: BoardView): string => b.repositories.find((r) => r.default)?.repository ?? "";
 
 export function boardCloneText(c: BoardClone, { t }: Tongue): string {
   if (!c.path) return t("board.clonePath.nowhere");
@@ -148,11 +145,6 @@ export const cardFabBoard = (targets: readonly Pick<BoardView, "id">[], shown: s
   targets.find((b) => b.id === shown)?.id ?? (targets.length === 1 ? targets[0]!.id : "");
 
 export type BoardCardType = Schemas["CardTypeView"];
-
-export function boardSources(s: BoardState, { t }: Tongue): string {
-  if (s.sources === null) return t("board.sources.any");
-  return s.sources.length ? t("board.sources.from", { states: s.sources.join(", ") }) : t("board.sources.none");
-}
 
 export function boardFileText(f: BoardFile, { t }: Tongue): string {
   switch (f.status) {

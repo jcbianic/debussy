@@ -78,7 +78,7 @@ test("a version with no markdown has no Formaté / Source", async () => {
 });
 
 test("627 the row says the decision or that one is awaited, the author is in ⓘ, and leads to the version's page, all in one group of the row", async () => {
-  const { find } = await mount(Versions, { shelf: FRAMING, card: 1, board: "self", texts: {}, shown: 1 });
+  const { find } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, shown: 1 });
   const meta = find("[data-test=card-version-meta]")!;
   assert.ok(meta.closest(".card-version-line") && meta.closest("[data-test=card-version-row]") === null);
   assert.match(meta.textContent!, /Verdict de cadrage : Réviser/);

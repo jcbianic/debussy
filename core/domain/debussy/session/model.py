@@ -31,9 +31,6 @@ SESSION_STATUSES: tuple[SessionStatus, ...] = get_args(SessionStatus.__value__)
 LIVE: tuple[RunStatus, ...] = ("starting", "running")
 ENDED: tuple[RunStatus, ...] = ("done", "failed", "stopped", "lost")
 STATUS_GROUPS: dict[str, tuple[SessionStatus, ...]] = {"ongoing": ("held", *LIVE), "ended": ENDED}
-# The owners Session itself knows. Any other kind names something of another brick, given by that brick: Session keeps it as it was
-# given (`<kind>:<ref>`), shows it, filters on it, and never reads into it (ADR 0016).
-OWN_OWNERS = ("director", "session", "external")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 FILE_MAX = 25 * 1024 * 1024
 FILES_MAX = 5

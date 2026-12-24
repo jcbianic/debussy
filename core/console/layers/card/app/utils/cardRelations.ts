@@ -7,8 +7,6 @@ import { EST, RM, placeRings, textWidth, trayColumn, type Anchor, type Box, type
 
 export type CardRelationsRead = Schemas["CardRelations"];
 export type CardRelationParty = Schemas["RelationParty"];
-export type CardRelationMessage = Schemas["RelationMessage"];
-export type CardRelationExchange = Schemas["RelationExchange"];
 export type CardInstrumentsRead = Schemas["CardInstruments"];
 
 export type CardLecture = "chat" | "tree" | "relations";

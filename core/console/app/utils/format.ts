@@ -6,7 +6,6 @@ import type { Language } from "./locale";
 
 export interface Tongue { language: Language; t: (key: MessageKey, params?: Record<string, unknown>) => string; label: (key: MessageKey, params?: Record<string, unknown>) => string }
 
-export const shortId = (id: string) => id.slice(0, 8);
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 /** The one primitive: an instant as its civil parts in a zone (24 h clock, `h23`), or null when it is unreadable. Formatters are cached
@@ -170,4 +169,9 @@ const spanUnit = (s: number): number => (s < 60 ? 1 : s < 3600 ? 60 : s < 86_400
 export function shortPath(path: string | null | undefined): string {
   const parts = (path ?? "").split("/").filter(Boolean);
   return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : (path ?? "");
+}
+
+export function splitPath(path: string): { name: string; dir: string } {
+  const i = path.lastIndexOf("/");
+  return i < 0 ? { name: path, dir: "" } : { name: path.slice(i + 1), dir: path.slice(0, i) };
 }

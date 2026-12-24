@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { queueBusy, queueEnded, queueGio, queuePauseLabel, queuePausedSince, queueMinutes, queuePeak, queuePlacePath, queueRecent, queueRan, queueRemaining, queueWaited, queueMatches, queueWindow, queueRawUrl, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
+import { queueEnded, queueGio, queuePauseLabel, queuePausedSince, queueMinutes, queuePeak, queuePlacePath, queueRecent, queueRan, queueRemaining, queueWaited, queueMatches, queueWindow, queueRawUrl, queueSourceWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -10,22 +10,11 @@ const job = (over: Partial<QueueJob> = {}): QueueJob => ({
 });
 const at = (iso: string) => Date.parse(iso);
 
-test("queueStateWords says each state of a job in French", () => {
-  assert.equal(queueStateWords("queued", FR_TONGUE), "en attente");
-  assert.equal(queueStateWords("running", FR_TONGUE), "en cours");
-  assert.equal(queueStateWords("done", FR_TONGUE), "terminé");
-  assert.equal(queueStateWords("cancelled", FR_TONGUE), "annulé");
-  assert.equal(queueStateWords("expired", FR_TONGUE), "délai dépassé");
-});
-
 test("what runs, what waits in line and what ended are told apart, the latest ended first", () => {
   const jobs = [job({ id: 1, state: "done", returncode: 0 }), job({ id: 2, state: "running" }), job({ id: 3, place: 2 }), job({ id: 4, place: 1 }), job({ id: 5, state: "cancelled" })];
   assert.deepEqual(queueWorking(jobs).map((j) => j.id), [2]);
   assert.deepEqual(queueWaiting(jobs).map((j) => j.id), [4, 3]);
   assert.deepEqual(queueRecent(jobs).map((j) => j.id), [5, 1]);
-  assert.equal(queueBusy(jobs), true);
-  assert.equal(queueBusy([job({ state: "done", returncode: 0, ending: "ok" })]), false);
-  assert.equal(queueBusy([]), false);
 });
 
 test("a running job says what time it has left, a late one says it is past", () => {

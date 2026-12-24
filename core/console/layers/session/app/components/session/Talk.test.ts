@@ -70,14 +70,6 @@ test("a panel with its own words says who is spoken to and what the first messag
   assert.deepEqual((findAll("[data-test=talk-pick] button") as HTMLElement[]).map((b) => b.textContent), ["agent-air", "+ Nouvelle discussion"]);
 });
 
-test("a panel that has something to say of the one spoken to (its rights) says it in one line above the conversations, and none otherwise", async () => {
-  const said = await mount({ ...base, session, context: "Voit le dépôt · lecture seule déclarée" });
-  assert.equal(said.find("[data-test=talk-context]")!.textContent, "Voit le dépôt · lecture seule déclarée");
-  said.unmount();
-  const none = await mount({ ...base, session });
-  assert.equal(none.find("[data-test=talk-context]"), null);
-});
-
 test("the head's name leads to the agent's page, whose address the page gives", async () => {
   const { find } = await mount({ ...base, session });
   assert.equal(find("[data-test=talk-head-agent]")!.getAttribute("href"), "/agents/air");

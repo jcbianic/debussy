@@ -619,6 +619,66 @@ def done_in(source: str) -> set[str]:
     return set(re.findall(r"\.\w+\(?", source))
 
 
+# A name a module binds is read by production, or it is dead code, whether a package exports it or not.
+NAMED_BY_TESTS = {
+    "cli/debussy_cli/stack.py:listeners": "the listeners of the ports, which a test reads to see the stack came down",
+    "cli/debussy_cli/stack.py:LINT_TOOLS": "the tools of the lint step, pinned by a test against the console's package.json",
+    "domain/debussy/board/grammar.py:CORE_KEYS": "the keys the grammar knows of itself, pinned by a test against the templates",
+    "domain/debussy/queue/model.py:STATES": "the states of a job, which a test pins against the ledger's",
+}
+
+
+@rule
+def names_bound_and_read(nodes: Nodes) -> tuple[frozenset[str], frozenset[str], frozenset[str], frozenset[str], frozenset[str]]:
+    """The names a source reads (as a name or an attribute), those it imports, those it imports under another name, those it binds at its
+    head (function, class, constant, type alias; a decorated function aside) and those of its `__all__`."""
+    read = {n.id for n in nodes[ast.Name] if not isinstance(n.ctx, ast.Store)} | {n.attr for n in nodes[ast.Attribute]}
+    imported = {n.name.rpartition(".")[2] for n in nodes[ast.alias]}
+    renamed = {n.name.rpartition(".")[2] for n in nodes[ast.alias] if n.asname not in (None, n.name)}
+    bound, listed = set[str](), set[str]()
+    for n in nodes[ast.Module][0].body:
+        if isinstance(n, ast.ClassDef) or (isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and not n.decorator_list):
+            bound.add(n.name)
+        elif isinstance(n, ast.TypeAlias):
+            bound.add(n.name.id)
+        elif isinstance(n, ast.Assign | ast.AnnAssign):
+            targets = [t.id for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)]
+            bound.update(targets)
+            if "__all__" in targets and n.value:
+                listed |= {e.value for e in ast.walk(n.value) if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+    return frozenset(read), frozenset(imported), frozenset(renamed), frozenset(bound), frozenset(listed)
+
+
+def nameless(sources: dict[str, str], offered: set[str]) -> set[str]:
+    """`path:name` of each name a module of `sources` binds at its head (function, class, constant, type alias) that no source reads: not
+    as a name, an attribute or an import (a package's plain re-export is none). Aside: the names `offered` to the extensions, those of an
+    `__all__`, the `__x__`, the decorated functions. It compares words: a homonym read elsewhere hides a dead name."""
+    read, bound, kept = set[str](), list[tuple[str, str]](), set(offered)
+    for path, source in sources.items():
+        reads, imported, renamed, head, listed = names_bound_and_read(source)
+        read |= reads | (renamed if path.endswith("__init__.py") else imported)
+        bound += [(path, name) for name in head]
+        kept |= listed
+    return {f"{path}:{name}" for path, name in bound if name not in read | kept and not name.startswith("__")}
+
+
+def test_every_name_of_a_module_has_a_user():
+    files = [*DOMAIN.rglob("*.py"), *CLI.rglob("*.py"), *GATEWAY.rglob("*.py")]
+    sources = {p.relative_to(CORE).as_posix(): p.read_text(encoding="utf-8") for p in files if "__pycache__" not in p.parts}
+    found = nameless(sources, {x.rpartition(".")[2] for x in offered_part()})
+    dead, stale = sorted(found - NAMED_BY_TESTS.keys()), sorted(NAMED_BY_TESTS.keys() - found)
+    assert not dead, "named by nothing in production (delete it, or list it in NAMED_BY_TESTS with why):\n" + "\n".join(dead)
+    assert not stale, "in NAMED_BY_TESTS, but read by production or gone:\n" + "\n".join(stale)
+
+
+@pytest.mark.proves("654:C4")
+def test_the_module_name_guard_bites():
+    lone = {"a/__init__.py": "from a.m import gone", "a/m.py": "def gone(): ...\nGONE = 1\ntype Gone = int\nclass Lost: ..."}
+    assert nameless(lone, set()) == {"a/m.py:gone", "a/m.py:GONE", "a/m.py:Gone", "a/m.py:Lost"}
+    assert nameless(lone | {"b.py": "from a.m import Lost\ngone(a.GONE, Gone)"}, set()) == set()
+    assert nameless({"a.py": "__all__ = ['x']\ndef x(): ...\ndef y(): ...\n@route\ndef z(): ..."}, {"y"}) == set()
+
+
 def interface_unused(
     exports: list[str],
     used: set[str],
@@ -630,7 +690,7 @@ def interface_unused(
 ) -> list[str]:
     """What an interface offers that nothing outside uses (`exports` against `used`, `verbs` against what is `done` outside: a method is
     called, `.verb(`, a property is read, `.verb`), but what is `kept` for the tests; and what is kept but used, or no longer offered."""
-    names = [x for x in exports if not x.startswith("SCHEMA_") and x != "wire"]
+    names = [x for x in exports if not x.startswith("SCHEMA_")]
     found = [f"{x}: exported, used by nothing outside" for x in names if x not in used and x not in kept]
     found += [f"{x}: kept for the tests, but used outside or not exported" for x in sorted(kept) if x in used or x not in names]
     idle = {v for v in verbs if f".{v}(" not in done and not (v in properties and f".{v}" in done)}
@@ -678,7 +738,8 @@ def test_the_interface_guard_bites():
     assert names_used("account", "from debussy import account as a\na.wire(x)\nb.quota") == {"wire"}
     done = done_in("h.now()")
     assert interface_unused(["Host", "Probe", "SCHEMA_V1", "wire"], {"Host"}, ["now"], done, set(), set()) == [
-        "Probe: exported, used by nothing outside"
+        "Probe: exported, used by nothing outside",
+        "wire: exported, used by nothing outside",
     ]
     assert interface_unused(["Host", "Reading"], {"Host"}, ["now", "sample"], done, {"Reading"}, set()) == [
         "sample(): a verb nothing outside calls"
@@ -710,7 +771,7 @@ INTERFACE = {
     ),
     "board": (
         85,  # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
-        79,  # card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show)
+        78,  # card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show)
     ),
     "card": (
         123,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of
@@ -745,7 +806,7 @@ INTERFACE = {
         14,
     ),
     "ids": (
-        5,
+        4,
         4,
     ),
     "journal": (
@@ -1078,7 +1139,8 @@ class _Service:
 
 
 # A rule is written once: two functions with the same body, statement for statement, are one rule kept in two places; the day one is fixed the other is not.
-# What two bricks both need lives below both; what two files of a package both need lives in one of them. Bodies under `TWICE_FROM` nodes and docstrings are not counted.
+# What two bricks both need lives below both; what two files of a package both need lives in one of them. Names do not tell two bodies
+# apart. Bodies under `TWICE_FROM` nodes and docstrings are not counted.
 # What is still written twice is listed here, each with why: a list that only shrinks, and that fails when a copy it names is gone.
 TWICE_FROM = 20
 WRITTEN_TWICE: dict[tuple[str, ...], str] = {
@@ -1094,19 +1156,33 @@ WRITTEN_TWICE: dict[tuple[str, ...], str] = {
     ): "a file's stamp for a cache, in the fonds' personas and in Agent's service",
     ("domain/debussy/agent/views.py:current", "domain/debussy/agent/views.py:current"): "two views of Agent with the same property",
     ("domain/debussy/card/model.py:rank", "domain/debussy/card/model.py:rank"): "two orders of Card's model with the same key",
+    (
+        "gateway/debussy_gateway/card.py:comment_card",
+        "gateway/debussy_gateway/card.py:review_card",
+    ): "two routes, each with its model",
 }
+
+
+# The names a body binds or reads in `ast.dump`: `Name(id=…)`, `arg(arg=…)` and `except … as x` (the one `name=` a `body=` follows).
+LOCAL_NAME = re.compile(r"(Name\(id=|arg\(arg=|name=(?=\'\w+\', body=))\'(\w+)\'")
+
+
+def ranked(body: list[ast.stmt]) -> str:
+    """`body` as `ast.dump` writes it, each name by its rank of appearance: two copies that differ by their names alone read the same."""
+    ranks: dict[str, int] = {}
+    return LOCAL_NAME.sub(lambda m: f"{m[1]}{ranks.setdefault(m[2], len(ranks))}", "\n".join(map(ast.dump, body)))
 
 
 @rule
 def bodies(nodes: Nodes) -> list[tuple[str, tuple[int, int]]]:
-    """The functions of a source, by name, each with the number of nodes of its body and the hash of what it says, its docstring aside."""
+    """The functions of a source, by name, each with the number of nodes of its body and the hash of what it says, its docstring and its names aside."""
     functions = [*nodes[ast.FunctionDef], *nodes[ast.AsyncFunctionDef]]
     texts = [(n.name, n.body[1:] if ast.get_docstring(n) is not None else n.body) for n in functions]
-    return [(name, (sum(1 for s in body for _ in ast.walk(s)), hash("\n".join(map(ast.dump, body))))) for name, body in texts]
+    return [(name, (sum(1 for s in body for _ in ast.walk(s)), hash(ranked(body)))) for name, body in texts]
 
 
 def written_twice(sources: Mapping[str, str], floor: int = TWICE_FROM) -> list[tuple[str, ...]]:
-    """The functions of `sources` (path: text) that share a body of `floor` nodes or more, each group as its sorted `path:name`s."""
+    """The functions of `sources` (path: text) that share a body of `floor` nodes or more, names apart, each group as its sorted `path:name`s."""
     seen: dict[tuple[int, int], list[str]] = {}
     for path, source in sources.items():
         for name, said in bodies(source):
@@ -1129,6 +1205,18 @@ def test_the_guard_of_a_rule_written_twice_bites():
     assert written_twice({"a.py": one, "b.py": other}, floor=10) == [("a.py:checked", "b.py:known")]
     assert written_twice({"a.py": one, "b.py": other.replace("==", "!=")}, floor=10) == []
     assert written_twice({"a.py": "def a(x):\n    return x.y()\n", "b.py": "def b(x):\n    return x.y()\n"}) == []
+
+
+@pytest.mark.proves("654:C4")
+def test_a_copy_whose_names_alone_differ_is_written_twice():
+    rule = (
+        "def {0}({1}):\n    {2} = []\n    for {3} in {1}:\n        try:\n            {2}.append(int({3}))\n"
+        "        except ValueError as {4}:\n            raise KeyError(str({4})) from None\n    return {2}\n"
+    )
+    one, other = rule.format("a", "rows", "out", "row", "e"), rule.format("b", "lines", "kept", "line", "err")
+    assert written_twice({"a.py": one, "b.py": other}, floor=10) == [("a.py:a", "b.py:b")]
+    for changed in (other.replace(".append", ".add"), other.replace("= []", "= [0]")):
+        assert written_twice({"a.py": one, "b.py": changed}, floor=10) == []
 
 
 # A brick or a module is tested through its package, as its callers use it: a test that reaches a file behind it breaks with the implementation, not the behaviour.

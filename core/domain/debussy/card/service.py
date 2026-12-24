@@ -207,7 +207,6 @@ from debussy.cycle import (
     CardTypeView,
     Cycles,
     Facts,
-    Gap,
     GateView,
 )
 from debussy.git import FilePatch, Issue, Pull, Ref, WorktreeState, is_pull, pulled
@@ -354,7 +353,6 @@ class Cards:
             self._journals,
             cycle_for=cycle_for,
             wake=wake,
-            gaps=self._live_gaps,
             mothers=self._mothers,
             owing=self._owing,
             clock=clock,
@@ -2439,10 +2437,6 @@ class Cards:
             ref=ref, number=p.number, title=p.title, url=p.url, body=p.body, state=p.state, head=p.head, base=p.base, author=p.author,
             draft=p.draft, card=card or None, refusal=refusal, why=why, last_type=last_type,
         )  # fmt: skip
-
-    def _live_gaps(self, cards: Sequence[CardEntry], cycles: Cycles) -> builtins.list[tuple[CardEntry, tuple[Gap, ...]]]:
-        """What `Pass` reads the gaps of live cards with (`Pass.targets`): `Reading.live_gaps`, given to the pass before it is built."""
-        return self._reading.live_gaps(cards, cycles)
 
     def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]], tuple[int, ...]]]:
         """The live cards of the board (not at an end) with a sub-card not archived or a card that blocks them, each with the gates open now

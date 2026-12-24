@@ -130,7 +130,7 @@ def test_naming_hooks_makes_a_version_and_none_or_an_empty_list_does_not():
     assert d.fingerprint('{"instructions": "Tu mènes.", "skills": ["a"], "hooks": []}') == before
     assert d.fingerprint('{"instructions": "Tu mènes.", "skills": ["a"], "hooks": null}') == before
     named = '{"instructions": "Tu mènes.", "skills": ["a"], "hooks": ["no-full-tests"]}'
-    assert d.fingerprint(named) != before and d.changed(base, named) == ["hooks"]
+    assert d.fingerprint(named) != before
     assert d.fingerprint('{"instructions": "Tu mènes.", "skills": ["a"], "hooks": ["b", "a"]}') == d.fingerprint(
         '{"instructions": "Tu mènes.", "skills": ["a"], "hooks": ["a", "b"]}'
     )

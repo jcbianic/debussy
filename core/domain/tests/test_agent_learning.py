@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from conftest import write_agent
-from debussy.agent import AssignmentTell, Birth, Learning, model
+from debussy.agent import AssignmentTell, Birth, Learning
 from debussy.kernel.errors import DomainError, Kind
 
 
@@ -107,7 +107,6 @@ def test_one_born_of_an_agent_that_kept_a_reports_to_is_still_read_as_the_same_v
     world.ledger.db.execute("UPDATE assignments SET agent = ? WHERE name = 'lead-8'", (old,))
     versions = world.assignments.agent("lead").versions
     assert [(v.number, v.assignments) for v in versions] == [(1, 2)]
-    assert model.changed(old, json.dumps(kept, ensure_ascii=False)) == []
     brief = brief_of(world, Learning(among="all"))
     assert " lead-8 " in brief and "### Version 1\n\n- toutes les permissions de Claude Code\n\nTu mènes." in brief
 
