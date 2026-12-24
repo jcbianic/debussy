@@ -1,5 +1,5 @@
 // The region of a lot's head (card 598) on the fake gateway: its name, state and goal, and the Director's three gestures (land after a confirmation, reopen, change the goal), then the board's read again.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
@@ -413,4 +413,35 @@ test("663:C5 a name taken meanwhile is refused once, under the field, the text k
   await click(m.find, "lot-goal-edit");
   assert.equal(!!m.find("[data-test=lot-error]"), false, "the refusal left behind does not come back");
   assert.deepEqual(went, []);
+});
+
+test("663:C1 while a rename goes nothing is read under the name the gateway may know no more; then the reads go on, the rename refused or not", async () => {
+  const talk = (name: string) => `GET /api/boards/flux/lots/${name}/conversations`;
+  const post = "POST /api/boards/flux/lots/1.9.0/rename";
+  const read = (name: string) => gateway.to(talk(name)).length;
+  for (const refused of [false, true]) {
+    serveRename([lot("1.9.0")]);
+    for (const name of ["1.9.0", "1.10.0"]) gateway.on(talk(name), { conversations: [], steward: "", steward_name: "" });
+    const written = gateway.routes.get(post) as (call: unknown) => unknown;
+    gateway.on(post, (call: unknown) => {
+      const answer = refused ? undefined : written(call);
+      mock.timers.tick(3000);   // slow to answer: a period of the reads goes by
+      if (refused) throw gateway.failure(409, "1.10.0 existe déjà", "LOT_TAKEN");
+      return answer;
+    });
+    const m = await region();
+    nuxt.onNavigate = () => m.set({ lot: "1.10.0" });   // the route follows
+    const input = await renaming(m);
+    await type(input, "1.10.0");
+    const former = read("1.9.0");
+    assert.ok(former > 0);
+    await press(input, "Enter");
+    await settle();
+    assert.equal(read("1.9.0"), former, `nothing read of 1.9.0 meanwhile, ${refused ? "refused" : "renamed"}`);
+    const name = refused ? "1.9.0" : "1.10.0";
+    const since = read(name);
+    await tick(2000);
+    assert.ok(read(name) > since, `${name} is read again after it`);
+    m.unmount();
+  }
 });

@@ -16,8 +16,16 @@ export function useBoardLots(id: MaybeRefOrGetter<string>) {
   const reopen = (name: string) => acting.run(async () => { await api.lot(toValue(id), toBoardOpenRequest(name)); await detail.refresh(); });
   /** The goal of a lot changed, from its own page (card 598): true when it is, so the field can close. */
   const setGoal = (name: string, goal: string) => acting.run(async () => { await api.lot(toValue(id), toBoardLotRequest({ name, goal })); await detail.refresh(); });
-  /** A lot renamed from its own page (card 663): the board read again, then the address follows, in the same act (the region keeps the lot meanwhile). */
-  const rename = (name: string, to: string) => acting.run(async () => { await api.renameLot(toValue(id), name, to); await detail.refresh(); await navigateTo(boardLotPath(toValue(id), to), { replace: true }); });
+  /** A lot renamed from its own page (card 663): the board read again, then the address follows, in the same act (the region keeps the lot meanwhile). No poll goes
+   *  until then: the gateway knows the former name no more, and the page still reads under it. */
+  const rename = (name: string, to: string) => acting.run(async () => {
+    const resume = pausePolling();
+    try {
+      await api.renameLot(toValue(id), name, to);
+      await detail.refresh();
+      await navigateTo(boardLotPath(toValue(id), to), { replace: true });
+    } finally { resume(); }
+  });
   const remove = (name: string) => acting.run(async () => { await api.unlot(toValue(id), name); await detail.refresh(); });
   return { lots, meaning, form, acting, set, land, abandon, reopen, setGoal, rename, remove };
 }
