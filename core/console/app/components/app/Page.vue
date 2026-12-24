@@ -7,6 +7,7 @@ const slots = useSlots();
 const kept = props.move && slots.rail ? useAside().squeezed.value : undefined;   // a page that arrives by `move` (a walk, ‹ ›) keeps the fold of the one it replaces: read before the claim clears it
 // `wide`: the page's room is taken from the sidebar, folded when the page arrives and left so when it goes, never remembered. `railWide`: the same, once the rail is a column (under 1100 px it is a panel).
 const aside = slots.rail ? useAsideClaim(props.focus === undefined ? props.needs : 0) : null;   // `focus` wins over `needs`: then the room is not guessed
+usePageThere();
 const mounted = ref(false);   // the layout is drawn before the page's setup runs: `railWide` folds the sidebar once mounted, so the payload never contradicts what the server drew
 useSidebarClaim(() => !!props.wide || (!!aside && !!props.railWide && mounted.value && !aside.narrow.value));
 const root = ref<HTMLElement>();

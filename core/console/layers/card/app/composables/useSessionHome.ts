@@ -1,8 +1,9 @@
-// Read once per session, in the browser only, and once its page has named it (useCrumbName: it is then known to exist): the server draws the page's own crumbs and the browser takes the trail over without a mismatch, and a session that does not exist is never asked for.
-export function useSessionHomeCrumbs(session: () => string) {
+// Read once per session: by the server with its page, by the browser once the page has named it (useCrumbName). It is then known to exist, and its trail is drawn: one that does not exist is no one's.
+export function useSessionHomeCrumbs(session: () => string, server: boolean = import.meta.server) {
   const api = useCardsApi();
   const names = useCrumbNames();
-  const known = () => (names.value[session()] ? session() : "");
-  const { data } = useRead(() => `session-home-${known()}`, () => (known() ? api.home(known()) : Promise.resolve(null)), { server: false, watch: [known] });
-  return computed(() => (known() ? sessionHomeCrumbs(data.value, names.value[known()] ?? known()) : undefined));
+  const name = () => names.value[session()];
+  const asked = () => (server || name() ? session() : "");
+  const { data } = useRead(() => `session-home-${asked()}`, () => (asked() ? api.home(asked()).catch(() => null) : Promise.resolve(null)), { server: !!session(), watch: [asked] });
+  return computed(() => (name() ? sessionHomeCrumbs(data.value, name()!) : undefined));
 }

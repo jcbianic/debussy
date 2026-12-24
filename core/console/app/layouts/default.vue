@@ -35,7 +35,9 @@ const speaker = computed(() => directorVoice(who.value, tongue.value));
 const { to: arriving, late: arrivingLate } = useArrival();
 const place = computed(() => arriving.value ?? route);   // where the Director is going, as soon as he clicked: the sidebar and the crumbs answer before the page
 const here = computed(() => navPath(place.value.path, trail.value));
-const crumbs = computed<Crumb[]>((before) => keepSame(before, shapeCrumbs(trail.value?.path === place.value.path ? trail.value.crumbs : (!arriving.value && homeCrumbs.value) || resolveCrumbs(place.value.meta.crumbs, place.value.params, crumbNames.value, tongue.value), tongue.value)));
+const names = computed(() => ({ ...Object.fromEntries(boards.value.map((b) => [b.id, b.name])), ...crumbNames.value }));   // a board's is known before its page is
+const crumbs = computed<Crumb[]>((before) => keepSame(before, shapeCrumbs(trail.value?.path === place.value.path ? trail.value.crumbs : (!arriving.value && homeCrumbs.value) || resolveCrumbs(place.value.meta.crumbs, place.value.params, names.value, tongue.value), tongue.value)));
+const crumbsNow = () => crumbs.value;
 
 const { palette: colours, palettes, style, styles, curtain, curtains, loadPulled } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
@@ -181,7 +183,7 @@ await settledReads();
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">
-      <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
+      <AppHeader :crumbs="crumbsNow" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
                  :palette-keys="paletteKeys" :director="speaker" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools><div class="topbar__late">
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />

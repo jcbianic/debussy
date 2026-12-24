@@ -5,10 +5,10 @@ const SOON_MS = 80;
 
 /** `answer`, or nothing once it is late: as the server waits for it that draws a page (`hurried`). The browser, which reads what the server did not wait for as soon as the page
  *  is there, waits for it. */
-export function soon<T>(answer: Promise<T>, hurried: boolean = import.meta.server): Promise<T | undefined> {
+export function soon<T>(answer: Promise<T>, hurried: boolean = import.meta.server, ms = SOON_MS): Promise<T | undefined> {
   if (!hurried) return answer;
   return new Promise((said, failed) => {
-    const late = setTimeout(() => said(undefined), SOON_MS);
+    const late = setTimeout(() => said(undefined), ms);
     answer.then(said, failed).finally(() => clearTimeout(late));
   });
 }

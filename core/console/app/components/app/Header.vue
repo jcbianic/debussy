@@ -1,19 +1,22 @@
 <script setup lang="ts">
-const props = defineProps<{ crumbs: Crumb[]; narrow: boolean; open: boolean; aside: boolean; asideOpen: boolean; paletteKeys?: string[]; director?: Voice | null }>();
+// `crumbs`, a getter: the server sets the header up before the page, whose crumbs it then waits for (`useCrumbsDrawn`).
+const props = defineProps<{ crumbs: () => Crumb[]; narrow: boolean; open: boolean; aside: boolean; asideOpen: boolean; paletteKeys?: string[]; director?: Voice | null }>();
 defineEmits<{ open: []; aside: []; palette: [] }>();
 // On a phone the pills of the machine, the instance and the versions stand behind one button (topbar.css); going elsewhere closes them.
 const status = ref(false);
-watch(() => props.crumbs, () => { status.value = false; });
+useCrumbsDrawn();
+const shown = computed(() => props.crumbs());
+watch(shown, () => { status.value = false; });
 </script>
 
 <template>
   <header class="topbar">
     <button v-if="narrow" id="nav-menu" type="button" class="topbar__menu" :aria-label="$t('shell.header.openNavigation')" aria-controls="rail" :aria-expanded="open" @click="$emit('open')"><UIcon name="i-lucide-menu" class="icon-xl" /></button>
     <nav :aria-label="$t('shell.header.breadcrumbs')" class="crumbs">
-      <template v-for="(c, i) in crumbs" :key="i">
+      <template v-for="(c, i) in shown" :key="i">
         <UIcon v-if="i" name="i-lucide-chevron-right" class="icon-s crumbs__sep" />
         <NuxtLink v-if="c.home && c.to" :to="c.to" :title="c.label" :aria-label="c.label" class="crumbs__home" data-test="crumb-home"><UIcon name="i-lucide-house" class="icon-m" /></NuxtLink>
-        <span v-else-if="i === crumbs.length - 1 || !c.to" :aria-current="i === crumbs.length - 1 ? 'page' : undefined" class="crumbs__cur">{{ c.label }}</span>
+        <span v-else-if="i === shown.length - 1 || !c.to" :aria-current="i === shown.length - 1 ? 'page' : undefined" class="crumbs__cur">{{ c.label }}</span>
         <NuxtLink v-else :to="c.to" :title="c.label">{{ c.label }}</NuxtLink>
       </template>
     </nav>

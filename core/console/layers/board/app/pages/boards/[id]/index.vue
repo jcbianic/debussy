@@ -70,7 +70,6 @@ const routineOpen = computed({ get: () => !!routineOne.value, set: (v: boolean) 
 const showWaiting = async () => { routineShown.value = ""; await nextTick(); asideShow(aside, "board-page-waiting"); };
 const listed = useBoardList();
 const shown = computed(() => data.value?.board ?? listed.boards.value.find((x) => x.id === id.value));
-useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name, never its id
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { limits } = useLimits();   // Nuxt waits for it before it draws; awaited here, what is read below would be asked only once it answered
 const narrowed = () => !!search.value || !!agent.value || !!lot.value;
@@ -172,7 +171,6 @@ useCommands(() => boardActs({
 await Promise.all([b.ready, recruited.ready, veille.ready]);
 if (import.meta.server) await Promise.all([journal.ready, delivered.settled]);
 useHead({ title: computed(() => `${shown.value?.name ?? id.value}`) });
-useCrumbName(id, () => shown.value?.name);
 </script>
 
 <template>

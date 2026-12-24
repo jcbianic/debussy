@@ -45,13 +45,13 @@ const gate = () => { let release; const held = new Promise((done) => { release =
 /** Whether `asked` says `route`, from its rank `from` on: now, or before twenty seconds. */
 const asksFor = async (asked, route, from = 0) => { for (let i = 0; i < 2000 && !asked.includes(route, from); i++) await new Promise((done) => setTimeout(done, 10)); return asked.includes(route, from); };
 
-/** A console of its own behind a proxy to the gateway, which records what it is asked (`asked`) and holds each answer of `late` until what `held` gives then resolves. */
+/** A console of its own behind a proxy to the gateway, which records what it is asked (`asked`), holds each answer of `late` until what `held` gives then resolves and changes those of `forced`. */
 async function consoleBehind(late = [], held) {
   const front = await gatewayBehind(instance.gatewayUrl, { late, held });
   consoles.push(front);
   const own = await consoleOf(front.url, process.env.E2E_CORE || undefined);
   consoles.push(own);
-  return { url: own.url, asked: front.asked };
+  return { url: own.url, asked: front.asked, forced: front.forced };
 }
 
 /** The routes the gateway was asked while the console drew `path` (the HTML, by `fetch`). */
@@ -210,6 +210,35 @@ test("596:N2 the sidebar's counts, as the gateway says them, and the header's to
   assert.deepEqual([await page.locator("[data-test=capacity-pill]").count(), await page.locator("[data-test=steward-pill]").count()], [1, 1], "the header without its tools");
   assert.ok(await page.locator("[data-test=rail-gutter] button").count() > 3, "the rail without its icons");
   await context.close();
+});
+
+test("a page's crumbs come with it, each by its name, and stay as the server drew them", { timeout: 120_000 }, async () => {
+  const agent = JSON.parse((await until("the agents", () => instance.debussy("agent", "list", "--json"))).stdout).agents[0];
+  const { page, close } = await tabAt("/agents");
+  const read = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  for (const [path, said] of [
+    [`/boards/${BOARD}`, "Les lectures"], [`/boards/${BOARD}/stats`, "Les lectures"], [`/instance/boards/${BOARD}`, "Instance Boards Les lectures"], [`/agents/${agent.id}`, `Agents ${agent.shown}`],
+    [`/observability/sessions/${session}`, "Les lectures Une"], [`/plan/features/${feature}`, "Un chantier"], [`/cards/${first}?vue=metrics`, "Les lectures Une première carte Métriques"],
+  ]) {
+    const html = await (await fetch(`${counted.url}${path}`, { headers: { cookie, connection: "close" } })).text(), drawn = read(html.match(/<nav[^>]*class="crumbs"[^]*?<\/nav>/)[0]);
+    assert.ok(drawn.toLowerCase().includes(said.toLowerCase()), `${path}: the server draws the crumbs « ${drawn} »`);
+    await page.goto(`${counted.url}${path}`);
+    await page.waitForTimeout(1000);
+    assert.equal(read(await page.locator("nav.crumbs").innerHTML()), drawn, `${path}: the crumbs change once the page is there`);
+  }
+  await close();
+});
+
+test("a page that fails as the server draws it is said at once: its header waits for it no longer", { timeout: 120_000 }, async () => {
+  const { url, forced } = await consoleBehind(), took = [];
+  await drawsHome(url, cookie);
+  forced[`/cards/${first}`] = (view) => ({ ...view, groups: undefined });   // the header draws itself on that, no page does
+  for (let i = 0; i < 3; i++) {
+    const from = performance.now(), html = await fetch(`${url}/cards/${first}`, { headers: { cookie, accept: "text/html", connection: "close" } });
+    assert.deepEqual([html.status, (await html.text()).includes('data-test="page-error"')], [500, true]);
+    took.push(performance.now() - from);
+  }
+  assert.ok(Math.min(...took) < 1000, `said after ${took.map(Math.round)} ms: the header waited for a page that would not come`);
 });
 
 test("596:B1 from the board, the card shows before its column", { timeout: 120_000 }, async () => {

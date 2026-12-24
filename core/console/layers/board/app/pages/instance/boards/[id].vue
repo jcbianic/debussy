@@ -7,7 +7,6 @@ const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
 const { copy } = useNotify();
 const now = useNow();
-useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
 const { mode, data, error, file, flow, flowProblem, selected, lit, flowType, zonesFolded, cursor, draft, dirty, editing, paths, cloning, grouping, groupForm } = c;
 const talk = useBoardSteward(data, c.refresh, true, c.ready);
 const narrow = useAside().narrow;
@@ -39,7 +38,6 @@ const settings = useTemplateRef("settings");
 const gotoFamily = async (id: string) => { if (mode.value !== "view") await c.setMode("view"); await nextTick(); settings.value?.goto(id); };
 const label = useLabel();
 useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? id.value }) });
-useCrumbName(id, () => data.value?.board.name);
 </script>
 
 <template>

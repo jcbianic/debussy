@@ -196,26 +196,40 @@ export const useCrumbNames = () => useState<Record<string, string>>("crumb-names
 export const useCrumbTrail = () => useState<{ path: string; crumbs: Crumb[] } | null>("crumb-trail", () => null);
 
 export function useCrumbs(trail: MaybeRefOrGetter<Crumb[] | undefined>) {
-  if (import.meta.server) return;
   const state = useCrumbTrail(), route = useRoute();
-  onceHydrated(() => {
+  saying(() => {
     const crumbs = toValue(trail);
     state.value = crumbs ? { path: route.path, crumbs } : null;
   });
 }
 
-/** `effect`, watched at once, or once the page is mounted when it hydrates: the header hydrates after the page is set up, onto what the server drew. */
-function onceHydrated(effect: () => void) {
+/** `effect`, watched at once, or once the page is mounted when it hydrates: the header hydrates after the page is set up, onto what the server drew. On the server, done as the header is drawn. */
+function saying(effect: () => void) {
+  if (import.meta.server) return naming().say(effect);
   if (useNuxtApp().isHydrating) onMounted(() => { watchEffect(effect); });
   else watchEffect(effect);
 }
 
-/** A page names a value of its route for its crumbs: a session's page is reached by its id, and its crumb says its name. In the browser
- * only: the server has drawn the header before the page names it, so the crumb says the value first, then the name, without a mismatch. */
+const NAMING = new WeakMap<object, ReturnType<typeof pageNaming>>();   // of each request the server draws
+function naming() {
+  const app = useNuxtApp(), held = NAMING.get(app) ?? pageNaming();
+  NAMING.set(app, held);
+  return held;
+}
+/** The frame of a page (AppPage) is set up once its page is: the server then draws the crumbs that wait for what it says (`useCrumbsDrawn`). */
+export const usePageThere = () => { if (import.meta.server) naming().there(); };
+/** The header, which the server sets up before the page, draws the crumbs once the page has said them, or failed: Vue looks at the page, and at its failure, once the header is drawn. */
+export function useCrumbsDrawn() {
+  if (!import.meta.server) return;
+  const page = naming();
+  useNuxtApp().hook("vue:error", page.there);
+  onServerPrefetch(page.drawn);
+}
+
+/** A page names a value of its route for its crumbs: a session's page is reached by its id, and its crumb says its name. */
 export function useCrumbName(value: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string | undefined>) {
-  if (import.meta.server) return;
   const names = useCrumbNames();
-  onceHydrated(() => {
+  saying(() => {
     const v = toValue(value), n = toValue(name);
     if (v && n && names.value[v] !== n) names.value = { ...names.value, [v]: n };
   });

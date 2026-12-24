@@ -7,7 +7,6 @@ const tongue = useTongue();
 const id = computed(() => String(route.params.id));
 const { stays, stats, failure } = useBoardStays(id);
 const facts = computed(() => (stats.value ? boardStatsFacts(stats.value, tongue.value) : []));
-useCrumbName(id, () => stays.value?.board_name);
 useHead({ title: () => t("board.stays.crumb") });
 </script>
 
