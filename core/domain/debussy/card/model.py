@@ -133,6 +133,7 @@ class CardEntry:
     theme: str = ""  # the subject of the product it moved forward (ADR 0111), one short line; empty: none
     tuning: str = ""  # what it asked of its handler's agent at its creation (ADR 0115), the JSON of the values chosen alone, fixed at birth; empty: none
     lot: str = ""  # the lot of its board that carries it, a name; empty: none
+    picked_by: int = 0  # the routine's card that armed it (card 670), fixed at birth; 0: none. Such a card keeps its `routine` too
 
 
 @dataclass(frozen=True)

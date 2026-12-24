@@ -184,6 +184,7 @@ from debussy.card.views import (
     LinkState,
     NewCard,
     NewRequest,
+    Picked,
     Progress,
     Pulled,
     RecapView,
@@ -517,13 +518,19 @@ class Cards:
         return self._agents.tuning(self._tunable(board, type).role, Tuning(harness=harness) if harness else None)
 
     def _armed(self, req: Arm, caller: Caller) -> bi.Newborn:
-        """Read first for a card armed from an issue: its board's group and that group's issues, on GitHub now (`_issues`)."""
+        """Read first for a card armed from an issue: its board's group and that group's issues, on GitHub now (`_issues`); asked by
+        a routine's card, what its routine lets it arm first (`births.picking`). One arming a card, one card an issue, are judged in
+        the transaction (`_born`)."""
+        if by := self._chooser(caller):
+            req = bi.picking(req, by)
         board = checked_id(req.board)
-        return bi.armed(req, board, *self._issues(board, req.group, fresh=True), caller)
+        return bi.armed(req, board, *self._issues(board, req.group, fresh=True), caller, by)
 
     def _pulled(self, req: Pulled, caller: Caller) -> bi.Newborn:
         """Read first for a card armed from a pull request: the address read into one of the board's repositories, then the pull request on
         GitHub now (`fresh`), the lock released. NOT_FOUND `PULL` when GitHub does not know it; ARMED is judged in the transaction (`_born`)."""
+        if by := self._chooser(caller):
+            raise refused("ROUTINE_ARMS", f"la carte d'une routine ({by.routine}) n'arme pas depuis une PR")
         board = checked_id(req.board)
         repo_id, repository, number = bi.located(req.pull, [(r.id, r.repository) for r in self._boards.repositories(board)])
         url = d.pull_url(d.pull_ref(repository, number))
@@ -550,7 +557,10 @@ class Cards:
     def _of_routine(self, req: RoutineRun, caller: Caller) -> bi.Newborn:
         """Read first for a routine's card opened now: the routine its board declares under that id (ROUTINE)."""
         board = checked_id(req.board)
-        return bi.of_routine(board, self._declared(self._boards.rules(board), req.routine), caller)
+        r = self._declared(self._boards.rules(board), req.routine)
+        if r.arms and caller.kind == "session":
+            raise refused("DIRECTOR", f"la routine {r.id} arme des issues : seul le Directeur la lance")
+        return bi.of_routine(board, r, caller)
 
     def _self_board(self, what: str) -> str:
         """The instance's own board, or refused (NO_SELF_BOARD) when it has none: what a learning and a request share."""
@@ -1906,6 +1916,7 @@ class Cards:
         on_board = list(self._boards.lots(c.board)) if cycles else []
         carried = next((CardLot(name=x.name, goal=x.goal, state=x.state) for x in on_board if x.name == c.lot), None)
         return CardDetail(
+            picked=self._picked(c, journal, cycles),
             parent_by_director=parent_by_director,
             follows=follows,
             followed_by=followed_by,
@@ -2387,17 +2398,19 @@ class Cards:
 
     def armable(self, board: str, group: str = "", fresh: bool = False) -> ArmableIssues:
         """The issues of one of the board's groups ("" its first), read on GitHub now with the lock released (`_issues`: a read
-        of its own, never polled), each with the card not archived armed from it."""
+        of its own, never polled), each with the card not archived armed from it, else the archived one, and how many never had one."""
         source, issues = self._issues(board, group, fresh)
         found = [IssueView.of(source.repository, i) for i in issues]
         with self._lock:
             armed = self._store.armed(i.ref for i in found)
+            issued = self._store.issued(i.ref for i in found)
         return ArmableIssues(
             board=source.board,
             group=source.group,
             repository=source.repository,
             statuses=d.statuses(issues),
-            issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in found],
+            issues=[ArmableIssue(issue=i, card=armed.get(i.ref), past=None if i.ref in armed else issued.get(i.ref)) for i in found],
+            left=sum(i.ref not in issued for i in found),
         )
 
     def pullables(self, board: str, group: str = "", fresh: bool = False) -> ArmablePulls:
@@ -3097,6 +3110,7 @@ class Cards:
                 enter=new.state,
                 blocked_by=new.blocked_by,
                 parent=new.parent,
+                why=new.why,
             )
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
@@ -3119,12 +3133,17 @@ class Cards:
         enter: str = "",
         blocked_by: Sequence[int] = (),
         parent: int = 0,
+        why: str = "",
     ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
-        born at the state its type is born in (another is refused); `parent`: the card it is born a sub-card of, the link held to the rules of `_parented`; armed from an issue or a pull request, refused if it armed a card not archived. `branch`: the repository, head and base it declares at birth; `blocked_by`: the cards that block it, each link held to `_link`.
+        born at the state its type is born in (another is refused); `parent`: the card it is born a sub-card of, the link held to the rules of `_parented`; armed from an issue or a pull request, refused if it armed a card not archived; armed by a routine's card (`picked_by`), refused if that card armed one already or the issue ever had a card (card 670). `branch`: the repository, head and base it declares at birth; `blocked_by`: the cards that block it, each link held to `_link`.
         The journal says who created it (`text`, else its title or its routine) and its first state, then what is asked for its next
         step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. `files`: kept in its media, as Session keeps those of a message, and named on the card (ADR 0080). Its board's cycles, for the handler the caller starts once the transaction is kept."""
         cycles = None
+        if c.picked_by and (first := self._store.picked(c.picked_by)):
+            raise refused("ARMED_ONCE", f"la carte {c.picked_by} a déjà armé une issue : la carte {first}")
+        if c.picked_by and (had := self._store.issued([c.issue]).get(c.issue)):
+            raise refused("ALREADY_CARDED", f"l'issue {c.issue} a déjà eu sa carte : {had}")
         if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
             raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
         if c.pull and (other := self._store.armed([c.pull], by="pull").get(c.pull)):
@@ -3158,6 +3177,8 @@ class Cards:
         data = {"provisional": "true"} if provisional else {}
         if c.asked_from:
             data["asked_from"] = c.asked_from
+        if why:
+            data["why"] = why
         self._journals.write(Entry(d.owner(c.id), at, caller, "created", said, data=data))
         if c.state:
             chosen = {"chosen": next(b.label for b in t.births if b.state == c.state)} if enter and enter != t.birth else {}
@@ -3233,19 +3254,41 @@ class Cards:
         d.own_card(home.card, card, kin, linked)
 
     def _home_director(self, caller: Caller) -> str:
-        """The Director of the card a session works for (empty: a shared card, a caller that is no session, or a session of no card, as a
-        steward's or a conversation): read before the lock, the home reads the sessions."""
+        """The Director of the card a session works for (empty: a shared card, a caller that is no session, or a session of no card)."""
+        c = self._home_card(caller)
+        return c.director if c else ""
+
+    def _home_card(self, caller: Caller) -> CardEntry | None:
+        """The card a session works for; None: a caller that is no session, or a session of no card, as a steward's or a
+        conversation. Read before the lock, the home reads the sessions."""
         if caller.kind != "session":
-            return ""
+            return None
         try:
             home, _, _ = self._home(caller.ref, named=False)
         except DomainError as e:
             if e.kind != Kind.NOT_FOUND:
                 raise
-            return ""
+            return None
         with self._lock:
-            c = self._store.card(home.card) if home.card else None
-        return c.director if c else ""
+            return self._store.card(home.card) if home.card else None
+
+    def _chooser(self, caller: Caller) -> bi.Chooser | None:
+        """The card a routine opened that `caller`'s session works for, which arms only as its routine says (card 670); None for every
+        other caller, the sessions of a card a routine's card armed among them."""
+        c = self._home_card(caller)
+        if c is None or not c.routine or c.picked_by:
+            return None
+        declared = next((r for r in self._boards.rules(c.board).routines if r.id == c.routine), None)
+        return bi.Chooser(c.id, c.board, c.routine, declared)
+
+    def _picked(self, c: CardEntry, journal: Sequence[Entry], cycles: Cycles | None) -> Picked | None:
+        """How `c` was chosen, when a routine's card armed it: the reason is its birth line's."""
+        if not c.picked_by:
+            return None
+        declared = self._boards.rules(c.board).routines if cycles else ()
+        label = next((r.label for r in declared if r.id == c.routine), c.routine)
+        why = next((str(e.data.get("why", "")) for e in journal if e.kind == "created"), "")
+        return Picked(card=c.picked_by, routine=c.routine, routine_label=label, why=why)
 
     def _view(self, c: CardEntry) -> CardView:
         return self._reading.card(c, self._reading.names(rd.parties([c])))

@@ -262,6 +262,12 @@ SCHEMA_V33 = """
     CREATE INDEX card_block_blocker ON card_block(blocker);
 """
 
+# The card that chose an issue and armed this one (card 670): the number of a routine's card, 0 for every other card.
+SCHEMA_V34 = """
+    ALTER TABLE cards ADD COLUMN picked_by INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX cards_picked_by ON cards(picked_by) WHERE picked_by != 0;
+"""
+
 _SEARCHED = ("title", "brief")
 
 
@@ -381,8 +387,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, pull, routine, parent, brief_files, learns, asked_from, director, tuning)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, pull, routine, parent, brief_files, learns, asked_from, director, tuning, picked_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -403,6 +409,7 @@ class CardStore:
                 c.asked_from,
                 c.director,
                 c.tuning,
+                c.picked_by,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
@@ -655,14 +662,22 @@ class CardStore:
                 found.setdefault(r["issue"], r["id"])
         return found
 
+    def picked(self, chooser: int) -> int:
+        """The card `chooser` armed, archived or not; 0: none (`picked_by != 0` is the WHERE of the partial index `cards_picked_by`)."""
+        row = self._db.execute("SELECT id FROM cards WHERE picked_by != 0 AND picked_by=?", (chooser,)).fetchone()
+        return int(row["id"]) if row else 0
+
     def learning(self, agent: str) -> list[CardEntry]:
         """The cards not archived that make `agent` learn, in order (`learns != ''` is the WHERE of the partial index `cards_learns`)."""
         sql = "SELECT * FROM cards WHERE archived_at IS NULL AND learns != '' AND learns=? ORDER BY id"
         return [_card(r) for r in self._db.execute(sql, (agent,))]
 
     def last_routines(self, board: str) -> dict[str, CardEntry]:
-        """The newest card each routine of the board opened, archived ones too: a routine's id -> its card."""
-        sql = "SELECT * FROM cards WHERE id IN (SELECT MAX(id) FROM cards WHERE board=? AND routine != '' GROUP BY routine)"
+        """The newest card each routine of the board opened, archived ones too: a routine's id -> its card. A card a routine's card
+        armed carries the routine too and is not one of them (`picked_by`)."""
+        sql = (
+            "SELECT * FROM cards WHERE id IN (SELECT MAX(id) FROM cards WHERE board=? AND routine != '' AND picked_by = 0 GROUP BY routine)"
+        )
         return {r["routine"]: _card(r) for r in self._db.execute(sql, (board,))}
 
     def told(self, kind: str, cards: Iterable[int]) -> dict[int, tuple[str, ...]]:
@@ -845,5 +860,6 @@ def _card(r: sqlite3.Row) -> CardEntry:
         director=r["director"],
         theme=r["theme"],
         tuning=r["tuning"],
+        picked_by=r["picked_by"],
         lot=r["lot"],
     )

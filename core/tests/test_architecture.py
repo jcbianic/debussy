@@ -775,7 +775,7 @@ INTERFACE = {
         78,  # card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show)
     ),
     "card": (
-        123,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of
+        124,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of; card 670: + `SCHEMA_V34`, the card that chose
         78,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link ; card 663: `Cards.relot`, a renamed lot's cards follow it in Board's transaction
     ),
     "host": (
