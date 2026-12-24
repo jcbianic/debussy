@@ -39,10 +39,28 @@ def test_the_watch_reads_the_mark_in_the_loop_while_the_lock_is_free_and_waits_f
         await watch.read()
         held[0] = True
         await watch.read()
-        assert watch.left() == "", "an answer waits for no pass"
+        assert watch.left() == "" and watch.behind, "an answer waits for no pass: what the write left is not known yet"
+        await watch.read()
+        assert not watch.behind
 
     asyncio.run(run())
-    assert asked == [("waits", "thread"), ("at once", "loop"), ("at once", "loop"), ("waits", "thread"), ("at once", "loop")]
+    held_turn = [("at once", "loop"), ("waits", "thread")]
+    assert asked == [("waits", "thread"), ("at once", "loop"), *held_turn, ("at once", "loop"), *held_turn]
+
+
+def test_a_write_gone_by_while_the_watch_was_reading_is_known_at_its_next_reading_alone():
+    async def run() -> None:
+        watch = Watch(lambda wait: "1.0" if wait else None)  # the ledger's lock is held all along
+        await watch.read()
+        reading = asyncio.create_task(watch.read())
+        await asyncio.sleep(0)  # it waits for the lock, in its thread
+        assert watch.left() == ""
+        await reading
+        assert watch.behind, "begun before the write, it may not say it"
+        await watch.read()
+        assert not watch.behind
+
+    asyncio.run(run())
 
 
 def test_a_watch_born_of_another_start_is_another_mark_on_the_same_ledger(world):

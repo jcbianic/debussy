@@ -7,27 +7,36 @@ amended); one that touches what nothing stamps (`TOUCHING`) keeps its period.
 
 A read a page asks ahead (`…Reads`, its meta's `reads`) is held as a polled one: asked of whoever rests a pointer on a link, it must cost
 as little, and its answer is drawn, not asked again, while the mark does not move. One that says `outside: true` is asked only once the
-reader goes there."""
+reader goes there.
+
+The gateway gives an answer again while the mark stands (`kept.KEPT`, ADR 0126): the reads it does so for are these ones, and each looks at
+nothing that the mark does not; those left out say why (`ANEW`)."""
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import os
 import re
 import subprocess
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
+import pytest
 from fastapi.testclient import TestClient
 
-from conftest import BOARD, git, touching, write_agent
+from conftest import BOARD, TOML, git, touching, write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetLot
+from debussy.build import build, init_ledger
 from debussy.card import NewCard
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel import director as door
+from debussy.kernel.caller import DIRECTOR, Caller, director
+from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_gateway.app import create_app
+from debussy_gateway.kept import AGE, KEPT, LIVE
 
 CONSOLE = Path(__file__).resolve().parents[1] / "console"
 
@@ -71,6 +80,17 @@ MARKED = {
 
 # Those of them whose read touches something only when the instance keeps a draft, or a delegation of a card works: the world of the test below has none.
 ARMED = {"/instance/draft", "/cards/{}/delegations"}
+
+# The polled reads the gateway answers anew each time: `kept.KEPT` holds every other one, but those `TOUCHING` (ADR 0126). Why: what each says
+# that the mark does not, which an answer given again would say late to whoever opens its page.
+ANEW = {
+    "/agents": "the skills the instance keeps",
+    "/agents/{}": "the skills the instance keeps, and whether each harness can launch",
+    "/boards/{}": "whether the folder of a clone is there: it is wherever a person designates it, and whoever makes it tells no one",
+    "/instance/update": "the last update check, which the gateway's loop keeps in memory",
+    "/instance/upkeep": "the last update check and the repository's watch, kept in memory by the gateway's loops, and the library's copies",
+    "/queue/jobs": "why a job waits when the machine is loaded: the machine as the pass last read it, kept in memory",
+}
 
 
 def _call(text: str, at: int) -> str:
@@ -253,6 +273,82 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
     assert [r for r in [*TOUCHING, *MARKED] if not touched[r] and r not in ARMED] == [], "no longer touches anything: leaves its list"
 
 
+def test_the_answers_given_again_are_the_polled_reads_whose_all_the_mark_says():
+    """A polled read is kept (`kept.KEPT`), or says why it is read anew: one written tomorrow is in one list or the other."""
+    polled, kept = polled_routes(), {re.sub(r"\{\w+\}", "{}", path) for path in KEPT}
+    assert kept == polled - {*TOUCHING, *ANEW} and {*ANEW} <= polled and {*LIVE} <= KEPT
+
+
+def test_an_answer_is_kept_for_less_time_than_a_page_at_rest_waits_to_read_again():
+    """Or its read, made for what the clock alone says, would be given the answer it comes to replace, and drawn for as long again."""
+    quiet = re.search(r"\bLEDGER_QUIET_MS = ([\d_]+)", (CONSOLE / "app" / "utils" / "polling.ts").read_text())
+    assert quiet and int(quiet.group(1).replace("_", "")) > AGE * 1000
+
+
+@contextlib.contextmanager
+def looking(monkeypatch: pytest.MonkeyPatch) -> Iterator[set[str]]:
+    """The files looked at inside, by `stat` alone too, which `touching` does not say, and the folders listed, each with a `/`."""
+    seen, stat, scandir = set[str](), os.stat, os.scandir
+
+    def looks(path: Any, *a: Any, **k: Any) -> os.stat_result:
+        seen.add(str(path))
+        return stat(path, *a, **k)
+
+    def lists(path: Any = ".") -> Any:
+        seen.add(f"{str(path).rstrip('/')}/")
+        return scandir(path)
+
+    with monkeypatch.context() as m:
+        m.setattr(os, "stat", looks)
+        m.setattr(os, "scandir", lists)
+        yield seen
+
+
+def test_what_a_kept_answer_looks_at_the_mark_looks_at_too(tmp_path, monkeypatch):
+    """An answer is given again while the mark stands (ADR 0126): each file its read looks at moves the mark, so that it says what a new one
+    would. On the bricks as `build` wires them: the names, the folders and the logins are the real ones."""
+    root, state = tmp_path / "root", tmp_path / "state"
+    (root / "boards").mkdir(parents=True)
+    (root / "debussy.toml").write_text(TOML)
+    (root / "boards" / "bd00zz.toml").write_text(
+        '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nhandler = "b158ev"\n'
+        '[[repositories]]\nid = "app"\nrepository = "acme/b"\ndefault = true\n[lots]\nsteward = "b158ev"\n'
+    )
+    write_agent(root / "agents", "b158ev", "", persona='name = "Mozart"\n')
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(root), "DEBUSSY_RUNTIME": str(state), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    init_ledger(s)
+    d, alice = build(s), director("alice")
+    d.boards.sync()
+    monkeypatch.setattr(door, "SCRYPT", (2**4, 8, 1))
+    s.directors.found("alice", "Alice", "un mot de passe assez long")
+    card = d.cards.create(NewCard(title="Un tableau", board="bd00zz"), alice)
+    d.boards.lot("bd00zz", SetLot(name="1.0"))
+    d.assignments.tell(AssignmentTell(name="talk-1", text="salut", birth=Birth(role="b158ev", owner="director", thread="talk")), alice)
+    ids = {
+        "agents": "b158ev",
+        "board": "bd00zz",
+        "boards": "bd00zz",
+        "lots": "1.0",
+        "cards": str(card.id),
+        "sessions": d.sessions.list().sessions[0].id,
+    }
+    urls = {path: re.sub(r"/(\w+)/\{\w+\}", lambda m: f"/{m.group(1)}/{ids[m.group(1)]}", path) for path in KEPT}
+    urls["/cards/of-boards"] += "?board=bd00zz"  # of none, it answers nothing
+    unsaid: dict[str, list[str]] = {}
+    with TestClient(create_app(d, sweep_every=0, update_every=0, watch_every=0)) as client:
+        assert {path: client.get(url).status_code for path, url in urls.items()} == dict.fromkeys(KEPT, 200)  # warm
+        with looking(monkeypatch) as marked:
+            d.mark(True)
+        for path, url in urls.items():
+            with looking(monkeypatch) as looked:
+                client.get(url)
+            for p in looked - marked:
+                held = f"{Path(p).parent}/" in marked or p.startswith(str(s.ledger))  # a folder it lists, the ledger it reads
+                if p.startswith(str(tmp_path)) and not held:
+                    unsaid.setdefault(path, []).append(p)
+    assert unsaid == {}, "looked at by a kept answer, and not by the mark"
+
+
 def test_the_draft_s_read_touches_the_outside_once_the_instance_keeps_a_draft(drafted_repo):
     """`/instance/draft` reads nothing in a world with no draft (`armed: false`), which the test above is: it is read here, armed."""
     r = drafted_repo
@@ -294,6 +390,7 @@ def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_n
             "library.toml": lambda: (r.root / "library.toml").write_text("[[source]]\n"),
             "mcp.toml": lambda: (r.root / "mcp.toml").write_text(""),
             "the pause": lambda: (r.state / "PAUSE").touch(),
+            "a Director's name": lambda: (r.state / "directors.json").write_text("{}"),
             "a restart asked": d.runtime.restart,
             "its record": lambda: (r.state / "RESTARTED").write_text("{}"),
             "a gesture in the draft": lambda: git(r.draft, "commit", "-q", "--allow-empty", "-m", "geste"),

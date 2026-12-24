@@ -33,7 +33,8 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.icon()                             # the file of the instance's icon
     keeper.repository(fresh)                  # where the folder stands against its followed branch (a fetch first with `fresh`)
     keeper.stamp()                            # where the files `state`, `draft` and the boards' list read stand (the root's `*.toml`, the
-                                              # definition's folders, the personas, the pause, the cycle's, the draft's), by `stat` alone:
+                                              # definition's folders, the personas, the pause, the Directors' names, the cycle's, the
+                                              # draft's), by `stat` alone:
                                               # what `build.py` adds to the ledger's mark (ADR 0087, amended)
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml

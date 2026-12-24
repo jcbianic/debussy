@@ -8,7 +8,8 @@ the ledger's lock is untouched (ADR 0095 D2, D3).
 
     Route        the class of every route of the gateway's routers: a sync endpoint made a coroutine that runs it in ONE hop of the
                  threadpool (FastAPI then checks and writes the answer on the loop, where it took a second hop), in its turn for a GET
-                 of the ledger; drawn by FastAPI when it is first read, not when the app is made
+                 of the ledger, which no answer given again takes (kept.py); drawn by FastAPI when it is first read, not when the app is
+                 made
     OUTSIDE      the GETs read beside the lane, each with its why; the suite's guard and a measure alone add to it (below)
     in_lane      the path of the GET that runs in the lane, in its thread ("" elsewhere): the suite's guard faults a process started or
                  a connection made under it
@@ -22,16 +23,19 @@ import asyncio
 import functools
 import inspect
 import threading
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Coroutine
 from contextvars import ContextVar
 from typing import Any
 
 import anyio
 import anyio.to_thread
 from anyio.lowlevel import RunVar
+from fastapi import Request, Response
 from fastapi.routing import APIRoute
 from starlette.routing import Match, compile_path
 from starlette.types import Scope
+
+from debussy_gateway import kept
 
 LEASE = 0.1  # s: a read that held the lane this long moves beside it; no read of a page's 27 takes it, a digest of 250 ms does
 # The default limiter's threads: the reads OUTSIDE, the writes, the extensions' routes and FastAPI's own hops. Each thread keeps its
@@ -138,6 +142,11 @@ class Route(APIRoute):
         self.path_regex, self.path_format, self.param_convertors = compile_path(path)
         self._opening = path.partition("{")[0]
         self._undrawn: dict[str, Any] | None = kwargs
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        """An answer kept (`kept.KEPT`) is given with no turn taken in the lane."""
+        read = super().get_route_handler()
+        return kept.keeping(self.path, self.endpoint, read) if self.path in kept.KEPT and self.methods == {"GET"} else read
 
     def matches(self, scope: Scope) -> tuple[Match, Scope]:
         """A request asks each route of the gateway in turn: one whose path opens otherwise says no before it tries its pattern. (So a

@@ -1061,6 +1061,7 @@ class World:
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
             mark=marking(ledger.mark, self.instance.stamp),  # as `build.py` hands it: the instance's files with the ledger
+            ledger_mark=ledger.mark,
             metered=ledger.metered,
             reading=ledger.reading,
             extensions=Extensions(),
@@ -1283,6 +1284,7 @@ class World:
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=settings,
             mark=marking(self.ledger.mark, keeper.stamp),
+            ledger_mark=self.ledger.mark,
             metered=self.ledger.metered,
             reading=self.ledger.reading,
             extensions=extensions,

@@ -103,6 +103,7 @@ from debussy.instance.style import StyleView
 from debussy.instance.upkeep import STEWARD, Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
 from debussy.kernel.clock import now
+from debussy.kernel.director import FILE as LOGINS
 from debussy.kernel.draft import Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
@@ -323,7 +324,8 @@ class Keeper:
             sorted(here.glob("*.toml")) if here else []
         )  # the root's files of the definition: debussy.toml, library.toml, cast.toml, mcp.toml
         cast = self._lib.personas.stamp() if self._lib is not None else ()  # the cast and the personas, whose names the teams show
-        own = stat_stamp([*root, *([self._pause] if self._pause else [])], [here / d for d in DEFINITION] if here else [], cast)
+        ours = [f for f in (self._pause, self._folder and self._folder / LOGINS) if f]  # the pause, and the Directors' names
+        own = stat_stamp([*root, *ours], [here / d for d in DEFINITION] if here else [], cast)
         return own + self._runtime.stamp() + (self._draft.stamp() if self._draft is not None else "")
 
     def repository(self, fresh: bool = False) -> InstanceRepository:

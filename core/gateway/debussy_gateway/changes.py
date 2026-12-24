@@ -34,23 +34,31 @@ class Watch:
         self._mark = mark
         self._start = secrets.token_hex(4)
         self.now = ""
+        self._missed = self._known = 0  # the writes gone by while the ledger's lock was held, and those of them `now` says
         self._moved = asyncio.Event()
+
+    @property
+    def behind(self) -> bool:
+        """`now` may be older than a write already answered: it went by while the ledger's lock was held, and no reading began since."""
+        return self._known < self._missed
 
     async def read(self) -> None:
         """Reads the mark and wakes whoever waits when it moved: in the loop, 100 to 250 microseconds, when the ledger's lock is free; in a
         thread, which waits for it, while it is held (the pass, a write) and at the first read, which opens the ledger."""
-        found = self._mark(False) if self.now else None
-        self._stands(found or await asyncio.to_thread(self._mark, True))
+        missed, found = self._missed, self._mark(False) if self.now else None
+        self._stands(found or await asyncio.to_thread(self._mark, True), missed)
 
     def left(self) -> str:
         """The mark a write leaves, said to every console at once; "" before the first reading, or while the ledger's lock is held (the
-        answer waits for no pass): the loop says it then."""
+        answer waits for no pass): the loop says it then, and `behind` until it does."""
         if not self.now or (found := self._mark(False)) is None:
+            self._missed += 1
             return ""
-        self._stands(found)
+        self._stands(found, self._missed)
         return self.now
 
-    def _stands(self, found: str | None) -> None:
+    def _stands(self, found: str | None, known: int) -> None:
+        self._known = known
         if (mark := f"{self._start}:{found}") != self.now:
             self.now, moved, self._moved = mark, self._moved, asyncio.Event()
             moved.set()

@@ -17,7 +17,8 @@
     …               the routes of the extensions that are loaded (extension.py, ADR 0057)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
-A GET of the ledger takes its turn in the readers' lane, the others read beside it (lanes.py, ADR 0095 D4).
+A GET of the ledger takes its turn in the readers' lane, the others read beside it (lanes.py, ADR 0095 D4); what the console asks again
+and again is given again while the ledger stands (kept.py, ADR 0126).
 
 The director is the caller of every route, and whoever presents a Director's badge alone reaches one: to anyone else, every
 route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one place,
@@ -71,6 +72,7 @@ from debussy_gateway import (
     host,
     instance,
     journal,
+    kept,
     lanes,
     limits,
     plan,
@@ -264,6 +266,14 @@ def create_app(
 
     # no OpenAPI served (`/openapi.json`, `/docs`, `/redoc`): nothing reads it; the contract is `debussy_gateway.openapi`, for the console's types
     app = FastAPI(title="debussy gateway", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+
+    def stands() -> str:
+        """The mark last read, and the ledger's read now: a write is seen at once whoever made it; an instance's file, written by a request
+        too, by another hand at the watch's next turn."""
+        ledger = bricks().ledger_mark(False) if watch.now and not watch.behind else None
+        return f"{watch.now}/{ledger}" if ledger else ""
+
+    app.state.kept = kept.Kept(stands)
 
     app.add_middleware(Door, directors=directors)
     # added last, it is outermost: a refusal at the door is timed too

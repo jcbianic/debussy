@@ -72,6 +72,7 @@ class Debussy:
     account: account.Accounts
     settings: Settings
     mark: Callable[[bool], str | None]  # `Ledger.mark` and the instance's stamp (`marking`): what the gateway watches (ADR 0087)
+    ledger_mark: Callable[[bool], str | None]  # `Ledger.mark` alone: what tells an answer of the gateway may be given again (ADR 0126)
     metered: Callable[
         [], AbstractContextManager[LedgerTime]
     ]  # `Ledger.metered`: what a scope took of the ledger's lock (the gateway's requests, the pass)
@@ -452,6 +453,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         account=accounts,
         settings=s,
         mark=marking(ledger.mark, keeper.stamp),
+        ledger_mark=ledger.mark,
         metered=ledger.metered,
         reading=ledger.reading,
         extensions=extensions,
