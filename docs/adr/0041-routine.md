@@ -89,3 +89,18 @@ son fichier déclare. Une coupure prend une raison facultative d'une ligne (`deb
 recouper sans raison laisse la première, rallumer l'efface. L'état le dit (`off_by`, `off_by_name`, `off_why`, `off_at`, `why`) :
 « coupée par <nom> : <raison> », ou « jamais allumée : son fichier la déclare coupée ». Les coupures d'avant restent des coupures,
 sans auteur.
+
+**D1 gagne une clé, `arms`** (carte 670, T3). `[routines.arms]` : `group`, un groupe d'issues du board, et `type`, un type que le board
+déclare, les deux obligatoires : ce que sa carte peut armer. Une routine sans `arms` n'est bornée par rien.
+
+**La borne va avec `arms`, elle n'est pas une condition `when`** : une condition qu'on peut oublier laisserait armer sans borne. Elle
+est à l'instance, `[routines] live` de `debussy.toml` (ADR 0015), la même pour chaque board, lue à chaque jugement. Une routine qui
+arme est retenue dès que le board compte ce nombre de cartes vivantes (ni à un état de fin, ni archivées ; au repos, de côté et
+sous-cartes comprises), **celles que la routine a ouvertes non comprises** : la carte qui choisit ne prend pas la place de ce qu'elle
+arme. Sans valeur qui se lise, la passe n'ouvre rien et la raison nomme la clé. « Lancer maintenant » passe outre, comme pour le reste.
+La borne se juge à l'ouverture, pas à l'armement.
+
+**D3 : ce qui retient, dans l'ordre** : coupée ; Debussy ou le board en pause ; **le board n'a pas le groupe d'issues d'`arms`**
+(`group`) ; sa dernière carte pas finie ; l'intervalle ; le board pas vide ; **la borne** (`live`, « 20 / 20 cartes vivantes ») ; le
+quota ; les places. L'état dit à la lecture chacune des conditions de borne, de places et de quota (`checks` : `id`, `held`, `have`,
+`need`), même quand autre chose retient ; la passe s'arrête au premier frein et ne lit pas le quota pour rien.
