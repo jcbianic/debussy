@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { demoClip, demoRecording, onKilled } from "./env.mjs";
+import { ALONE, demoClip, demoRecording, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { filmed } from "./webm.mjs";
 
@@ -49,7 +49,7 @@ before(async () => {
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
   const created = await until("the card", () => instance.debussy("card", "create", "--board", BOARD, "--title", "Un parcours à comparer", "--json"));
   id = String(JSON.parse(created.stdout).id);
-  browser = await chromium.launch();
+  browser = await chromium.launch(ALONE);
   folder = mkdtempSync(join(tmpdir(), "debussy-clips-"));
   await deposit("c0ffee1", "one", [3, 2]);
 }, { timeout: 900_000 });

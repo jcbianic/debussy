@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
+import { ALONE } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { solid } from "./png.mjs";
 
@@ -76,7 +77,7 @@ before(async () => {
   const manifest = join(instance.instance, "..", "manifeste.toml");
   writeFileSync(manifest, `commit = "c0ffee1"\n${["before", "after"].map((side, i) => `[[shots]]\nfile = "${i ? "apres" : "avant"}.png"\nkey = "fiche"\ndescription = "La fiche"\nexpect = ""\nconfig = "device=mobile"\nside = "${side}"\nref = "${i ? "card" : "next"}"\n`).join("")}`);
   d("card", "artifact", "--id", review, "--type", "screens", "--file", manifest, ...shots.flatMap((f) => ["--file", f]));
-  browser = await chromium.launch();
+  browser = await chromium.launch(ALONE);
   context = await browser.newContext();
   await instance.signIn(context);
 });

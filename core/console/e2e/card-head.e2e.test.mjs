@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
+import { ALONE } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 
 const EACH = { timeout: 120_000 };
@@ -60,7 +61,7 @@ before(async () => {
   deposit(card);
   d("card", "decide", "--id", card, "--decision", "framing", "--option", "go", "--seen", String(JSON.parse(d("card", "show", "--id", card, "--json")).seen));
   deposit(blockers[0]);   // another card awaits a verdict: the header adds « À vous : 1 · suivante »
-  browser = await chromium.launch();
+  browser = await chromium.launch(ALONE);
   context = await browser.newContext();
   await instance.signIn(context);
 });

@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { cleanEnv, freePort, onKilled } from "./env.mjs";
+import { ALONE, cleanEnv, freePort, onKilled } from "./env.mjs";
 import { throwaway, LOGIN, PASSWORD, OWN_CORE } from "./instance.mjs";
 
 const BOARD = "ssrread";   // an id of the emitted form, which a new ledger adopts (ADR 0076)
@@ -81,7 +81,7 @@ before(async () => {
   second = await create("Une seconde carte");
   const given = await fetch(`${instance.gatewayUrl}/director`, { method: "POST", headers: { "content-type": "application/json", connection: "close" }, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });   // not on the connection `until` pooled: the gateway closes it after 5 s idle, while the cards are made
   cookie = given.headers.getSetCookie()[0].split(";")[0];
-  browser = await chromium.launch();
+  browser = await chromium.launch(ALONE);
   counted = await consoleBehind();
 }, { timeout: 900_000 });
 after(stopAll);

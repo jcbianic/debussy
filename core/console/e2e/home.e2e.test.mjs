@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { onKilled } from "./env.mjs";
+import { ALONE, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { homeCase, threadsCase } from "./home-case.mjs";
 
@@ -18,7 +18,7 @@ const stopAll = async () => {
 onKilled(stopAll);
 before(async () => {
   instance = await throwaway({ core: process.env.E2E_CORE || undefined });   // the first `debussy start` builds the console
-  browser = await chromium.launch();
+  browser = await chromium.launch(ALONE);
   context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await instance.signIn(context);
   made = await homeCase(instance, context);
@@ -318,7 +318,7 @@ test("631:C11 one draft for the row and the reading, found again after a detour"
 const TOASTS = "ol[data-slot=viewport] > li";
 
 async function onToasts(engine, path, run) {
-  const other = engine === webkit ? await webkit.launch() : null;
+  const other = engine === webkit ? await webkit.launch(ALONE) : null;
   const mine = await (other ?? browser).newContext({ viewport: { width: 1280, height: 900 } });
   try {
     await instance.signIn(mine);

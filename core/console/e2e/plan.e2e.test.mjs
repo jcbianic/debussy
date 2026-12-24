@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, onKilled, up } from "./env.mjs";
+import { ALONE, cleanEnv, e2ePorts, onKilled, up } from "./env.mjs";
 
 const EACH = { timeout: 120_000 };
 const here = dirname(fileURLToPath(import.meta.url));
@@ -46,7 +46,7 @@ before(async () => {
   readFileSync(join(tmp, "runtime", "director.key"), "utf8");   // made by `debussy start`, before the gateway
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: "jc", password: "un mot de passe" }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
-  browser = await chromium.launch();
+  browser = await chromium.launch(ALONE);
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const [name, ...value] = cookie.split("=");
   await context.addCookies([{ name, value: value.join("="), url: BASE, httpOnly: true }]);

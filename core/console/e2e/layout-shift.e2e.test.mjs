@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { onKilled } from "./env.mjs";
+import { ALONE, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { watch, read, markLeaving, withoutArrivalFold, shiftScore, shiftSources, shiftTable } from "./shift.mjs";
 
@@ -68,7 +68,7 @@ before(async () => {
   const plan = join(dir, "plan.md");
   writeFileSync(plan, PLAN);
   assert.equal(instance.debussy("card", "artifact", "--id", String(withPlan), "--type", "plan", "--file", plan).status, 0, "the plan is not deposited");
-  browser = await chromium.launch();
+  browser = await chromium.launch(ALONE);
   // The handler of each has said something (a message not read, which a card opens on) and its run is over: one that ends while a screen is measured grows the rail (« En cours » → « À l'arrêt »).
   for (const id of [withoutPlan, withPlan, third]) for (let i = 0; i < 150 && (await handlerOf(id)).status !== "done"; i++) await settle(200);
 }, { timeout: 900_000 });

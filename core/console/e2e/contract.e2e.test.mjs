@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { onKilled } from "./env.mjs";
+import { ALONE, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { solid } from "./png.mjs";
 
@@ -61,7 +61,7 @@ before(async () => {
   deposit("--type", "framing", "--file", files.framing);
   deposit("--type", "review", "--file", files.review);
   deposit("--type", "screens", "--file", files.manifest, "--file", files.accueil);
-  browser = await chromium.launch();
+  browser = await chromium.launch(ALONE);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await instance.signIn(context);
   page = await context.newPage();

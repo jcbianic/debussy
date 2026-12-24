@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv, e2ePorts, metaKey, onKilled, up } from "../../../core/console/e2e/env.mjs";
+import { ALONE, cleanEnv, e2ePorts, metaKey, onKilled, up } from "../../../core/console/e2e/env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const core = join(here, "..", "..", "..", "core");
@@ -55,7 +55,7 @@ before(async () => {
   const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: `Une carte ${WITNESS}`, board: BOARD, brief: "Livre." }) });
   assert.equal(made.status, 201);
   card = (await made.json()).id;
-  browser = await chromium.launch();
+  browser = await chromium.launch(ALONE);
   const [name, value] = cookie.split("=");
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   await context.addCookies([{ name, value, url: BASE }]);

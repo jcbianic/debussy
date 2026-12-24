@@ -26,11 +26,17 @@ test("the e2e starts debussy from the cleaned environment, not from the shell's"
   assert.doesNotMatch(source, /\.\.\.process\.env/);
 });
 
+const E2E = globSync(["*.e2e.test.mjs", "../../../extensions/*/e2e/*.e2e.test.mjs"], { cwd: dirname(ENV_MJS) }).map((file) => [file, readFileSync(join(dirname(ENV_MJS), file), "utf8")]);
+
+test("every browser of the e2e is launched alone: it asks nothing of a third party, whose errors would be ours", () => {
+  const launches = E2E.flatMap(([file, source]) => [...source.matchAll(/\.launch\w*\(.*/g)].map(([line]) => [file, line]));
+  assert.ok(launches.length >= E2E.length);
+  assert.deepEqual(launches.filter(([, line]) => !/^\.launch\(ALONE\)/.test(line)), []);
+});
+
 test("every e2e test gives its own limit, its options spread with it: the runner bounds a whole file", () => {
-  const here = dirname(ENV_MJS);
-  const files = globSync(["*.e2e.test.mjs", "../../../extensions/*/e2e/*.e2e.test.mjs"], { cwd: here });
-  assert.ok(files.length > 0);
-  const unbounded = files.flatMap((file) => readFileSync(join(here, file), "utf8").split("\n")
+  assert.ok(E2E.length > 0);
+  const unbounded = E2E.flatMap(([file, source]) => source.split("\n")
     .map((line, i) => [line, `${file}:${i + 1}`])
     .filter(([line]) => /^\s*test\(/.test(line) && (!/\bEACH\b|\btimeout:/.test(line) || /\bEACH, \{/.test(line)))
     .map(([, at]) => at));

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, freePort, metaKey, onKilled, up } from "./env.mjs";
+import { ALONE, cleanEnv, e2ePorts, freePort, metaKey, onKilled, up } from "./env.mjs";
 
 // Each test's own limit, given in place so that node keeps its line: `scripts/e2e.mjs` bounds a whole file, or a whole part of this one; `before` has its own.
 const EACH = { timeout: 120_000 };
@@ -38,8 +38,8 @@ const NO_SIGN = ["-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false"];
 const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()}`;
 
 const procs = [];
-/** The browser forgets the Director's session. Its cookie is the `debussy-*` one: the door's player (Spotify's iframe) sets httpOnly cookies of its own. */
-const forgetTheSession = async () => page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly && c.name.startsWith("debussy-")).name });
+/** The browser forgets the Director's session: its cookie is the only httpOnly one. */
+const forgetTheSession = async () => page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });
 
 let tmp, aside, instance, env, browser, page, errors, key, cookie, running = "", serviceOutput = "", mistralMode;
 // The boards the instance holds from the start: files at ids of the emitted form, which a new ledger adopts (ADR 0076); a word would be left aside.
@@ -115,7 +115,7 @@ before(async () => {
     assert.ok(i < 300, `the board ${SELF} was never registered`);
     await new Promise((r) => setTimeout(r, 200));
   }
-  browser = await chromium.launch();
+  browser = await chromium.launch(ALONE);
   page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: "fr-FR" });   // the door speaks the browser's language (ADR 0082, D3 amended)
   // The browser's own full screen resizes a headless window to a screen of its own and then refuses to be resized, for every test after: the viewer's full screen is
   // played here without it (the CSS alone, as on an iPhone, where Escape is the frame's); its calls to the API are proven by the unit tests, which simulate it.
@@ -670,6 +670,15 @@ test("the door in a browser that never signed in shows the lake", EACH, async ()
       assert.equal((await fetch(`http://127.0.0.1:${GATEWAY}/instance/curtain`)).status, 401, "the route is behind the door");
     } finally { await context.close(); }
   });
+});
+
+test("the door's player, a page of Spotify, is refused at once to the e2e's browser: it reaches this machine alone", EACH, async () => {
+  const { context, page: fresh } = await visitor({ login: false });
+  try {
+    const refused = fresh.waitForEvent("requestfailed", (r) => r.url().startsWith("https://open.spotify.com/"));
+    await fresh.goto(`${BASE}/login`);
+    assert.equal((await refused).failure().errorText, "net::ERR_PROXY_CONNECTION_FAILED");
+  } finally { await context.close(); }
 });
 
 test("651:C6 the door gives way to the lake over the page asked for: the scene fades over it, no frame is bare, the moon does not rise again, and the scene ends detached", EACH, async () => {

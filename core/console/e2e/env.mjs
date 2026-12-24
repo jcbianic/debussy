@@ -10,6 +10,9 @@ export function cleanEnv(shell) {
   return { ...Object.fromEntries(kept), DEBUSSY_QUEUE_HOLD_AT: "never" };
 }
 
+/** What every browser of the e2e is launched with: it reaches this machine alone. The door draws a page of Spotify (`CurtainMusic.vue`): loaded for true, each door asked some thirty files of it, and now and then it wrote an error of its own in the console, which a test took for ours. Nothing answers at this proxy, and the shell's own is not asked. */
+export const ALONE = { proxy: { server: "http://127.0.0.1:9", bypass: "127.0.0.1" } };
+
 // The key the console's `meta` shortcuts answer to in the browser the e2e drives: ⌘ on macOS, Ctrl elsewhere.
 export function metaKey(platform = process.platform) {
   return platform === "darwin" ? "Meta" : "Control";
