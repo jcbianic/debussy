@@ -291,7 +291,16 @@ class RoutineView(View):
 def routine_view(r: definition.Routine) -> RoutineView:
     """A routine the board's file declares, as it crosses the interface."""
     return RoutineView(
-        id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places, empty=r.empty, on=r.on
+        id=r.id,
+        label=r.label,
+        every=r.every,
+        title=r.title,
+        type=r.type,
+        brief=r.brief,
+        quota=r.quota,
+        places=r.places,
+        empty=r.empty,
+        on=r.on,
     )
 
 
