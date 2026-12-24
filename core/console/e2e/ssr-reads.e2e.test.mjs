@@ -45,13 +45,13 @@ const gate = () => { let release; const held = new Promise((done) => { release =
 /** Whether `asked` says `route`, from its rank `from` on: now, or before twenty seconds. */
 const asksFor = async (asked, route, from = 0) => { for (let i = 0; i < 2000 && !asked.includes(route, from); i++) await new Promise((done) => setTimeout(done, 10)); return asked.includes(route, from); };
 
-/** A console of its own behind a proxy to the gateway, which records what it is asked (`asked`), holds each answer of `late` until what `held` gives then resolves and changes those of `forced`. */
+/** A console of its own behind a proxy to the gateway, which records what it is asked (`asked`), holds each answer of `late` until what `held` gives then resolves and changes those of `forced`; `said`, the errors its server wrote. */
 async function consoleBehind(late = [], held) {
   const front = await gatewayBehind(instance.gatewayUrl, { late, held });
   consoles.push(front);
   const own = await consoleOf(front.url, process.env.E2E_CORE || undefined);
   consoles.push(own);
-  return { url: own.url, asked: front.asked, forced: front.forced };
+  return { url: own.url, asked: front.asked, forced: front.forced, said: own.said };
 }
 
 /** The routes the gateway was asked while the console drew `path` (the HTML, by `fetch`). */
@@ -292,7 +292,7 @@ const ADDRESSES = () => ({
   ...Object.fromEntries(["skills", "connectors", "avatars", "agents", "personas", "boards", "skins", "sources", "updates"].map((view) => [`/library/${view}`, [`/library/${view}`]])),
 });
 
-test("what a page declares it reads, its composables read, key for key: nothing is asked ahead for nobody", { timeout: 240_000 }, async () => {
+test("what a page declares it reads, its composables read, key for key: nothing is asked ahead for nobody, and no read fails unseen", { timeout: 240_000 }, async () => {
   const { page, close } = await tabAt("/agents");
   const declaring = await page.evaluate(() => window.useNuxtApp().$router.getRoutes().filter((r) => r.meta.reads).map((r) => r.path));
   assert.ok(declaring.length, "no page declares its reads");
@@ -310,6 +310,7 @@ test("what a page declares it reads, its composables read, key for key: nothing 
       }
       assert.ok(held.length, `${address} declares nothing`);
       assert.deepEqual(held.filter(([, reader, answered]) => !reader || !answered), [], `${address}: a key declared that no composable of the page holds, or that the server did not read`);
+      assert.deepEqual(counted.said, [], `${address}: the console's server wrote an error as it drew the page, which came whole all the same`);   // a read made where Nuxt cannot note it is made again by the browser, and nobody sees it
     }
   }
   await close();

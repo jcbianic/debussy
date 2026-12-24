@@ -113,13 +113,14 @@ export async function gatewayBehind(gatewayUrl, { late = [], held } = {}) {
   return { url: `http://127.0.0.1:${server.address().port}`, asked, forced, stop: () => { server.close(); server.closeAllConnections(); } };
 }
 
-/** A console of its own in front of `gatewayUrl`, the build `debussy start` made: `{ url, stop }`. It has just started and answered no page: its first `/` is the cold start's (server/utils/warm.ts). Nothing checks its `Host` (no DEBUSSY_CONSOLE_HOSTS): it answers where it listens. */
+/** A console of its own in front of `gatewayUrl`, the build `debussy start` made: `{ url, said, stop }`, `said` the errors its server wrote (its stderr). It has just started and answered no page: its first `/` is the cold start's (server/utils/warm.ts). Nothing checks its `Host` (no DEBUSSY_CONSOLE_HOSTS): it answers where it listens. */
 export async function consoleOf(gatewayUrl, core = OWN_CORE) {
-  const port = await freePort();
-  const child = spawn(process.execPath, [".output/server/index.mjs"], { cwd: join(core, "console"), env: { ...cleanEnv(process.env), PORT: String(port), HOST: "127.0.0.1", NUXT_CORE_URL: gatewayUrl, NITRO_SHUTDOWN_TIMEOUT: "1000" }, stdio: "inherit" });
+  const port = await freePort(), said = [];
+  const child = spawn(process.execPath, [".output/server/index.mjs"], { cwd: join(core, "console"), env: { ...cleanEnv(process.env), PORT: String(port), HOST: "127.0.0.1", NUXT_CORE_URL: gatewayUrl, NITRO_SHUTDOWN_TIMEOUT: "1000" }, stdio: ["inherit", "inherit", "pipe"] });
+  child.stderr.setEncoding("utf8").on("data", (text) => { said.push(text); process.stderr.write(text); });
   const url = `http://127.0.0.1:${port}`;
   await up(child, `${url}/debussy.svg`);
-  return { url, stop: () => { child.kill("SIGKILL"); } };
+  return { url, said, stop: () => { child.kill("SIGKILL"); } };
 }
 
 /** Resolves once the console at `url` draws the Home itself: until it is warm it leaves it to the browser. */
