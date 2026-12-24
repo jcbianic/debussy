@@ -571,7 +571,7 @@ def test_a_pull_group_is_put_by_its_labels_and_read_apart_from_the_issue_groups(
     board = client.get("/boards/b").json()["board"]
     assert ([g["id"] for g in board["issues"]], [g["id"] for g in board["pulls"]]) == (["back"], ["remises"])
     assert client.put("/boards/b/groups", json={"id": "x", "kind": "pulls", "labels": ["a"], "milestone": "v5"}).status_code == 422
-    assert client.put("/boards/b/groups", json={"id": "x", "kind": "issues", "labels": ["a"]}).status_code == 422
+    assert client.put("/boards/b/groups", json={"id": "x", "labels": ["a"]}).json()["groups"][-1]["labels"] == ["a"]
 
 
 @pytest.mark.proves("473:C7")

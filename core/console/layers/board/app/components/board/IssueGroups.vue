@@ -53,7 +53,7 @@ function set(field: keyof BoardGroupForm, v: string | number) { form.value = { .
       <select v-if="several" :value="form.repository" class="board-move" :aria-label="t('board.groups.repositoryLabel')" data-test="board-group-repository-choice" @change="(e) => set('repository', (e.target as HTMLSelectElement).value)">
         <option v-for="r in repositories" :key="r.id" :value="r.default ? '' : r.id">{{ r.id }}{{ r.default ? t('board.repositoryFacts.default') : "" }}</option>
       </select>
-      <UInput v-if="pulls" :model-value="form.labels" size="sm" :placeholder="t('board.groups.labelsPlaceholder')" :aria-label="t('board.groups.labelsLabel')" data-test="board-group-labels" @update:model-value="(v) => set('labels', v)" />
+      <UInput :model-value="form.labels" size="sm" :placeholder="t('board.groups.labelsPlaceholder')" :aria-label="t('board.groups.labelsLabel')" data-test="board-group-labels" @update:model-value="(v) => set('labels', v)" />
       <select v-if="!pulls" :value="form.state" class="board-move" :aria-label="t('board.groups.statesLabel')" data-test="board-group-state" @change="(e) => set('state', (e.target as HTMLSelectElement).value)">
         <option v-for="s in BOARD_ISSUE_STATES" :key="s.value" :value="s.value">{{ label(s.label) }}</option>
       </select>

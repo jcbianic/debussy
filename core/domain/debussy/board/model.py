@@ -154,7 +154,7 @@ class IssueGroup:
         ""  # a status on a GitHub Project (its column); empty: none. What the arming dialog first shows: a choice, not a filter of the read
     )
     repository: str = ""
-    kind: str = "issues"  # what it reads: `issues`, or `pulls` (open pull requests that carry all its `labels`)
+    kind: str = "issues"  # what it reads: `issues`, or `pulls` (open pull requests); either carries all its `labels`
     labels: tuple[str, ...] = ()
 
 
@@ -186,7 +186,7 @@ def checked_group(
 ) -> IssueGroup:
     """An issue group as a caller set it, trimmed, or refused: its id a word, its label one line (default: the id), its state one of
     `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any),
-    its status one line (empty: none), its repository a repository's id in the board (empty: the default one). Its `kind` is `issues` or
+    its status one line (empty: none), its `labels` one line each (the issues it reads carry all of them), its repository a repository's id in the board (empty: the default one). Its `kind` is `issues` or
     `pulls`: a group of pull requests reads the open ones that carry all its `labels` (none: every open one), has no milestone, no status and no
     other state than open."""
     if kind not in GROUP_KINDS:
@@ -209,11 +209,8 @@ def checked_group(
         raise invalid("STATUS", f"le statut d'une issue sur son projet : une ligne, {LABEL_MAX} caractères au plus")
     if repository and not WORD.fullmatch(repository):
         raise invalid("REPOSITORY", f"l'id d'un dépôt du board : un mot, minuscules, chiffres, _ - (40 au plus), pas {repository!r}")
-    if pulls:
-        if state != "open" or milestone or status:
-            raise invalid("KIND", "un groupe de PR lit les PR ouvertes, sans milestone ni statut : ses labels seuls les choisissent")
-    elif labels:
-        raise invalid("LABELS", "seul un groupe de PR se lit par ses labels")
+    if pulls and (state != "open" or milestone or status):
+        raise invalid("KIND", "un groupe de PR lit les PR ouvertes, sans milestone ni statut : ses labels seuls les choisissent")
     if any(len(x) > LABEL_MAX or "\n" in x for x in labels):
         raise invalid("LABELS", f"un label : une ligne, {LABEL_MAX} caractères au plus")
     return IssueGroup(id, label, state, assignee, milestone, status, repository, kind, labels)
@@ -267,6 +264,7 @@ def criteria(g: IssueGroup) -> str:
             who,
             f"milestone « {g.milestone} »" if g.milestone else "",
             f"statut « {g.status} »" if g.status else "",
+            f"labels {', '.join(g.labels)}" if g.labels else "",
         )
         if x
     )

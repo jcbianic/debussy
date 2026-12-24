@@ -3389,7 +3389,8 @@ class Cards:
         """One of the board's issue groups and the repository it reads (`Boards.issue_group`), and its issues read on GitHub now through
         the module Git, by the group's filters (`github`), with the lock released: refused when GitHub does not answer."""
         source = self._boards.issue_group(board, group)
-        return source, self._gh.issues(source.repository, source.group.state, source.group.assignee, source.group.milestone, fresh)
+        g = source.group
+        return source, self._gh.issues(source.repository, g.state, g.assignee, g.milestone, fresh, tuple(g.labels))
 
     def _changes_of(self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact]) -> tuple[Changes, str]:
         """The diff of the card's branch as git says it now, and what stops it (`_nothing`; empty: nothing). Called with the lock released."""

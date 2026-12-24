@@ -83,6 +83,15 @@ def test_the_issues_are_asked_anew_only_when_asked_and_when_arming(armed):
     assert armed.fresh_asked == ["acme/produit"] * 2
 
 
+def test_an_issue_without_the_labels_of_a_group_is_refused_and_a_group_with_no_assignee_reads_every_labelled_one(armed):
+    armed.on_github["acme/produit"] = [Issue(12, "Marquée", labels=("framed",)), Issue(7, "Sans label")]
+    armed.boards.group("p", GroupIssues(id="framed", assignee="", labels=["framed"]))
+    assert [x.issue.number for x in armed.cards.armable("p", "framed").issues] == [12]
+    assert armed.github_asked[-1][2] == ""
+    assert refusal(lambda: armed.cards.create(Arm(board="p", group="framed", issue=7))).code == "NOT_IN_GROUP"
+    assert armed.cards.create(Arm(board="p", group="framed", issue=12)).issue == "acme/produit#12"
+
+
 def test_wire_keeps_what_gh_says_a_minute_and_arming_reads_it_anew(armed, tmp_path):
     count = tmp_path / "count"
     gh = tmp_path / "gh"

@@ -146,3 +146,11 @@ et `verdicts()` ; *revenu dessus par l'amendement de la carte 473*) ; reprendre 
   (`CardTypeView.births`, règle de Cycle : décisions demandées plus loin et dont la porte est avant l'état choisi) : on avertit, on ne refuse
   pas. Quand l'état choisi diffère de la naissance du type, la ligne `state` de naissance dit « choisi à l'armement » et le premier message du
   handler le dit aussi ; sinon rien ne change. Ne s'ouvre pas : changer le type ou l'état d'une carte après sa naissance (D5, toujours ouvert).
+
+## Amendement : les labels d'un groupe d'issues (carte 670, 2026-12-24)
+
+Un groupe d'issues se filtre aussi par **labels** (`debussy board group --labels framed`), pour que le Directeur marque d'avance les
+issues qui peuvent partir. Plusieurs labels : l'issue les porte tous (`gh issue list --label`, un par label) ; aucun : pas de filtre, comme
+avant. La modale d'armement et `card arm` ne voient que ces issues : une autre est refusée (`NOT_IN_GROUP`). L'assigné reste `@me` par
+défaut ; `--assignee ""` lit toutes les issues du label. Le nom du label est celui que l'instance choisit, le moteur n'en impose aucun.
+« Un groupe d'issues refuse toujours les labels » (amendement de la carte 473) tombe. La colonne `labels` existait : aucune migration.

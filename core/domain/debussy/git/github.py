@@ -47,15 +47,19 @@ class Gh:
         self._kept: dict[tuple[str, ...], tuple[float, Any]] = {}
         self._lock = threading.Lock()  # guards the dict alone, never held while `gh` runs
 
-    def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False) -> tuple[Issue, ...]:
-        """The issues of a repository, kept `TTL` seconds; `fresh` reads GitHub anew."""
-        key = ("issues", repository, state, assignee, milestone)
-        return self._read(key, fresh, lambda: self._issues(repository, state, assignee, milestone))  # type: ignore[no-any-return]
+    def issues(
+        self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False, labels: tuple[str, ...] = ()
+    ) -> tuple[Issue, ...]:
+        """The issues of a repository (those that carry all of `labels`), kept `TTL` seconds; `fresh` reads GitHub anew."""
+        key = ("issues", repository, state, assignee, milestone, *labels)
+        return self._read(key, fresh, lambda: self._issues(repository, state, assignee, milestone, labels))  # type: ignore[no-any-return]
 
-    def _issues(self, repository: str, state: str, assignee: str, milestone: str) -> tuple[Issue, ...]:
+    def _issues(self, repository: str, state: str, assignee: str, milestone: str, labels: tuple[str, ...]) -> tuple[Issue, ...]:
         args = ["issue", "list", "--repo", repository, "--state", state, "--limit", str(LIMIT), "--json", FIELDS]
         args += ["--assignee", assignee] if assignee else []
         args += ["--milestone", milestone] if milestone else []
+        for label in labels:
+            args += ["--label", label]
         said = self._run(args, f"gh issue list --repo {repository}")
         try:
             found = json.loads(said or "[]")

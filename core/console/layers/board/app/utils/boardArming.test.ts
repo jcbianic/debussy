@@ -43,6 +43,6 @@ test("442:C9 a pull request group's form starts with no assignee and no label, i
   assert.deepEqual(form, { id: "remises", label: "Remises", kind: "pulls", labels: "remise:backend, api", state: "open", assignee: "", milestone: "", status: "", repository: "" });
   assert.deepEqual(toBoardGroupRequest({ ...form, id: " remises ", labels: " remise:backend , api,, ", milestone: "v2", status: "Todo" }),
     { id: "remises", label: "Remises", kind: "pulls", labels: ["remise:backend", "api"], state: "open", assignee: "", milestone: "", status: "", repository: "" });
-  assert.deepEqual(toBoardGroupRequest({ ...emptyBoardGroup(), id: "todo", label: " À faire ", labels: "ignored", milestone: "v2" }),
-    { id: "todo", label: "À faire", kind: "issues", labels: [], state: "open", assignee: "@me", milestone: "v2", status: "", repository: "" });
+  assert.deepEqual(toBoardGroupRequest({ ...emptyBoardGroup(), id: "todo", label: " À faire ", labels: " framed, api ", milestone: "v2" }),
+    { id: "todo", label: "À faire", kind: "issues", labels: ["framed", "api"], state: "open", assignee: "@me", milestone: "v2", status: "", repository: "" });
 });

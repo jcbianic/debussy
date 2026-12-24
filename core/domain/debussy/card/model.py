@@ -607,7 +607,9 @@ class GitHub(Protocol):
     """What Card asks of GitHub, as `git.Gh` answers it (`fresh`: anew, not from memory): the issues of a repository by a group's filters,
     the state of a pull request at an address, the open pull requests that carry labels, the merge commit of each merged pull request."""
 
-    def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False) -> tuple[Issue, ...]: ...
+    def issues(
+        self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False, labels: tuple[str, ...] = ()
+    ) -> tuple[Issue, ...]: ...
 
     def pull(self, url: str, fresh: bool = False) -> Pull | None: ...
 
