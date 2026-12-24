@@ -2134,6 +2134,8 @@ async function expected(status, route) {
   if (at() >= 0) errors.splice(at(), 1);
 }
 
+part(2);
+
 test("the boards are a page of the instance: it lists them, says which files are none, and searches", EACH, async () => {
   await page.goto(`${BASE}/instance`);
   await hydrated();
@@ -2705,9 +2707,11 @@ test("a journal sticks under the header's real bottom, in a short window: a day'
 });
 
 test("a card's journal, which scrolls in its panel, starts under the page header: a day's header never covers the first line", EACH, async () => {
+  const { id } = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Un journal qui défile", board: SELF }) })).json();
+  for (let i = 0; i < 15; i++) assert.equal(debussy("card", "state", "--id", String(id), "--to", i % 2 ? "draft" : "on-hold").status, 0);
   // 1280x720 fills the window (min-height 700): the panel scrolls by itself, below the header, and a day's header must not be pushed down into the lines
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(`${BASE}/boards/${SELF}/cards/1?vue=journal`);
+  await page.goto(`${BASE}/cards/${id}?vue=journal`);
   const day = page.locator("[data-test=journal-day]").first();
   await day.locator("[data-test=journal-episode]").first().waitFor();
   await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
@@ -2720,12 +2724,11 @@ test("a card's journal, which scrolls in its panel, starts under the page header
   const g = await geo();
   assert.ok(g.panel.top >= g.head.bottom - 1, `the panel (${g.panel.top}) is under the page header (${g.head.bottom})`);
   assert.ok(g.dayhead.bottom <= g.first.top + 1, `the day's header (${g.dayhead.top}-${g.dayhead.bottom}) covers the first line (${g.first.top}): it is stuck ${g.dayhead.top - g.panel.top}px down its panel`);
-  if (g.scrolls) {   // the panel scrolled: the day's header sticks at its top edge, not below it
-    await page.locator("[data-test=journal]").evaluate((el) => { const p = el.closest(".card-panel"); p.scrollTop = p.scrollHeight; });
-    await page.waitForTimeout(300);
-    const s = await geo();
-    assert.ok(s.dayhead.top - s.panel.top < 8, `a day's header sticks ${s.dayhead.top - s.panel.top}px below the panel's top edge`);
-  }
+  assert.ok(g.scrolls, "the journal is longer than its panel");
+  await page.locator("[data-test=journal]").evaluate((el) => { const p = el.closest(".card-panel"); p.scrollTop = p.scrollHeight; });
+  await page.waitForTimeout(300);
+  const s = await geo();   // scrolled, the day's header sticks at the panel's top edge, neither below it nor gone with its lines
+  assert.ok(Math.abs(s.dayhead.top - s.panel.top) < 8, `a day's header sticks ${s.dayhead.top - s.panel.top}px below the panel's top edge`);
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
@@ -3118,8 +3121,6 @@ const boardNamed = async (name, definition) => {
   assert.equal(read.status, 200, `the pass did not register « ${name} »: is its definition valid?`);
   return id;
 };
-
-part(2);
 
 test("a card's handler deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), coding(LIVRAISON));
@@ -3875,7 +3876,11 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
   }
 });
 
+part(3);
+
 test("on a board, « Trancher » and the header's pill open the card's page, where the verdict is taken", EACH, async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), coding(LIVRAISON));
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
   const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
@@ -4820,6 +4825,7 @@ test("the other pages stay drawn by the server: `/instance` carries its title in
 });
 
 test("the Agents page, reached from the sidebar, draws the team as one table, the place chosen kept in the address, the former views leading to it", EACH, async () => {
+  assert.equal((await gateway(`/boards/${SELF}/steward`, { method: "POST", headers: json, body: JSON.stringify({ text: "Bonjour." }) })).status, 200);   // what it learns from, at the end
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/agents$/);
@@ -5278,7 +5284,7 @@ test("the floating button puts a card on a board from a page that is none, and s
   await page.keyboard.press("Escape");
 });
 
-part(3);
+part(4);
 
 test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", EACH, async () => {
   const tops = [];
@@ -6869,8 +6875,6 @@ test("453:C9 the handler of a card delegates: its conversation shows the delegat
   }
 });
 
-part(4);
-
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", EACH, async () => {
   // last of the file: the agent it plays stays listed on the Agents page; every agent is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
@@ -7157,6 +7161,8 @@ test("a board's team is in its header: the steward's pill, five faces with their
   await page.locator("[role=dialog] [data-test=board-talk-start], [role=dialog] [data-test=board-talk]").first().waitFor();
   await page.keyboard.press("Escape");
 });
+
+part(5);
 
 test("a board of seven agents: five faces and « +1 », a peek with the card, « En cours » with the session's line, its page, and « Conversation » for the agent that waits", EACH, async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
@@ -8026,8 +8032,6 @@ test("a split is read on its board: its band above the columns, a halo in each c
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-part(5);
-
 test("a mother card's band folds its sub-cards on one line from the keyboard, one can be opened alone, and the order survives a reload, already in the server's HTML", EACH, async () => {
   writeFileSync(join(instance, "boards", "repli.toml"),
     '[board]\nname = "Repli"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "review"\nlabel = "Revue"\n[[states]]\nid = "done"\nlabel = "Livrée"\nend = "success"\nwhen = { children = "ended" }\n');
@@ -8824,6 +8828,8 @@ test("627 at 390 px with a finger, a bullet's gestures wait under it until it is
     await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" });
   }
 });
+
+part(6);
 
 test("537:C1 C2 C8 the selection bar sits under the end of the selection, in a paragraph and in a bullet in the middle of the document, on the artifact's page and in the card's tab", EACH, async () => {
   writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
@@ -9736,10 +9742,13 @@ test("reword a draft: frozen then proposed beside the original, accepted (Ctrl/C
 // The Home's tests make conversations, a board and a learning card, which stay in the instance: they run after the tests that read it as it began
 // ("Aucune session.", the lists of cards and boards), and before the check of the browser's console.
 test("the home band counts what awaits the Director, and is calm, a tick that says so, when nothing does", EACH, async () => {
+  const board = await boardNamed("À trancher", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "À trancher"\n').replace('label = "La démo"', 'label = "La démo"\noptional = true'));
+  const { id } = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui attend", board }) })).json();
   await page.goto(BASE);
   await page.locator("[data-test=home-band]").waitFor();
   await page.locator("[data-test=home-band]:not([aria-busy])").waitFor();
   const awaiting = await (await page.request.get(`${BASE}/api/cards/awaiting`)).json();
+  assert.ok(awaiting.cards.some((c) => c.card.id === id), "a card awaits, which the band counts");
   const hand = page.locator("[data-test=home-band] [data-filter=hand]");
   const total = await page.locator("[data-test=home-total]").count();   // the card's and the instance's own: the calm needs both at nothing
   assert.deepEqual(await page.locator("[data-test=home-band] button[data-filter]").evaluateAll((b) => b.map((x) => x.dataset.filter)), ["hand", "agent", "queued", "failed"]);
@@ -9755,9 +9764,8 @@ test("the home band counts what awaits the Director, and is calm, a tick that sa
   assert.equal(await hand.getAttribute("aria-pressed"), "true");
   await hand.click();
   assert.equal(await hand.getAttribute("aria-pressed"), "false");
+  await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" });
 });
-
-part(6);
 
 test("the home has a line for each working board, and none for a post's board nor for the instance's own", EACH, async () => {
   const work = await boardNamed("Ligne de travail", () => '[board]\nname = "Ligne de travail"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
