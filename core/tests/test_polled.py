@@ -145,17 +145,22 @@ def _names(text: str) -> set[str]:
     return set(re.findall(r"(?<![\w)\]?!]\.)\b\w+\b|\brefresh\b", code))
 
 
+def _calls(text: str, composables: str) -> list[str]:
+    """The arguments of each call of these composables, whatever it says of what it reads (`useRead<Page | null>(`)."""
+    return [_call(text, m.end() - 1) for m in re.finditer(rf"\b(?:{composables})(?:<[^()]*?>)?\(", text)]
+
+
 def polled_reads(text: str, written: Written) -> list[tuple[str, set[Read]]]:
     """Each polled read of a file (`usePolledRead`, `usePolling`): its call, and what it asks again and again, through the functions of the
     file it names, the `useRead` a `refresh` reads again, and the reads written once."""
     made = dict(re.findall(r"const (\w+) = (use\w+Api|\w+Reads)\(", text))
     reads = []
-    for call in (_call(text, m.end() - 1) for m in re.finditer(r"\b(?:usePolledRead|usePolling)\(", text)):
+    for call in _calls(text, "usePolledRead|usePolling"):
         reach, expanded = [call], set[str]()
         while names := _names(" ".join(reach)) - expanded:
             expanded |= names
             if "refresh" in names:
-                reach += [_call(text, m.end() - 1) for m in re.finditer(r"\buseRead\(", text)]
+                reach += _calls(text, "useRead")
             for name in names:
                 found = re.search(rf"^\s*(?:async )?function {name}\(.*?^\s*\}}$", text, re.M | re.S) or re.search(
                     rf"^\s*const {name} = .*$", text, re.M
@@ -437,7 +442,7 @@ export const useThingsApi = (gateway = useGateway()) => ({
   const rereadOpen = () => Promise.all(open.map(readOne));
   const readOne = async (id: string) => { one.value = await api.detail(id); };
   usePolling(() => Promise.all([refresh(), rereadOpen()]), { key: "things" });
-  const file = usePolledRead(() => `the-edit-of-${id.value}`, () => api.file(id.value));
+  const file = usePolledRead<{ lines: string[] } | null>(() => `the-edit-of-${id.value}`, () => api.file(id.value));
   const value = () => api.edit(id.value, "y");
   async function edit() {
     await api.edit(id.value, "x");
