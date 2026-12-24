@@ -86,3 +86,12 @@ test("the line of a routine, and of its conditions, reveals it while the editor 
   await set({ linked: false });
   assert.equal(item(find, "hygiene").querySelector("[data-test=board-setting-reveal]"), null);
 });
+
+test("a routine that arms says from which group and into which type, one that does not says it arms nothing", async () => {
+  const RC = routine("arm", { arms: { group: "framed", type: "auto" } });
+  const { find } = await mounted({ board: { id: "b", routines: [RA, RC] }, routines: [state(RA), state(RC)] });
+  assert.match(cell(item(find, "arm"), "routines.arms.group"), /framed/);
+  assert.match(cell(item(find, "arm"), "routines.arms.type"), /auto/);
+  assert.equal(item(find, "hygiene").querySelector("[data-key='routines.arms.group']"), null);
+  assert.ok(item(find, "hygiene").querySelector("[data-key='routines.arms']"));
+});
