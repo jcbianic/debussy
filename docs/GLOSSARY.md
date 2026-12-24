@@ -757,9 +757,9 @@ A named set of a board's pace settings (its capacity, its states' capacities and
 _Avoid_: Profile, mode
 
 **Routine**:
-A card a board opens by itself, every so often, when its conditions allow, and never two in flight (ADR 0041). One that declares `arms`
-lets its card **arm** one issue that never had a card, and opens none once the board has the instance's bound of live cards; only the
-Director switches it on or runs it. French: *routine*.
+A card a board opens by itself, every so often, when its conditions allow, never two in flight (ADR 0041). One that declares `arms`
+lets its card **arm** one issue that never had a card, within the instance's bound of live cards; only the Director switches it on or
+runs it. French: *routine*.
 _Avoid_: Cron, schedule, job
 
 **Target**:
@@ -773,9 +773,9 @@ wanted, a **target** set by hand (ADR 0078). It asks nothing of the pass and sen
 _Avoid_: KPI
 
 **Arm**:
-Creating a card from a GitHub issue, or from a pull request that exists, through the same creation as any card (ADR 0029). A card armed
-from a pull request takes it up: it pushes on its head and opens no other. The Director and sessions arm; the card of a **routine** arms
-only what its `arms` says, one issue, never one that had a card. French: *armer*.
+Creating a card from a GitHub issue, or from a pull request that exists, which it then takes up, through the same creation as any card
+(ADR 0029). The Director and sessions arm; the card of a **routine** arms only what its `arms` says, one issue, never one that had a
+card. French: *armer*.
 _Avoid_: Import, sync
 
 **Pull group**:
