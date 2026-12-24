@@ -65,7 +65,7 @@ useCommands(() => ({
       <PlanRoadmapRegion :cut="cut" />
     </template>
     <template #rail>
-      <BaseFold v-model:open="teamOpen" name="plan-team" :title="t('plan.team.title')" icon="i-lucide-users" :count="team.recruits.value.length">
+      <BaseFold v-model:open="teamOpen" name="plan-team" :title="t('plan.team.title')" icon="i-lucide-users" :count="team.count.value">
         <PlanTeamRegion v-model:recruit="recruit" />
       </BaseFold>
       <BaseFold v-if="recruit" name="plan-talk" :title="t('plan.talk.fold')" icon="i-lucide-message-square">

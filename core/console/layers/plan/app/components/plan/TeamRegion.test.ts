@@ -53,6 +53,13 @@ test("346:C1 a plan with no team is one line, which gives the file and the line 
   assert.match(find("[data-test=plan-team-empty] pre")!.textContent ?? "", /plans\/plan\.toml\s+recruits = \[/);
 });
 
+test("a plan whose team does not read says why, and not that it has none", async () => {
+  gateway.on("GET /api/plan/recruits", () => { throw gateway.failure(422, "plans/plan.toml ne se lit pas"); });
+  const { find } = await region();
+  assert.equal(!!find("[data-test=plan-team-empty]"), false);
+  assert.match(find("[data-test=plan-team] [role=alert]")!.textContent!, /plan\.toml ne se lit pas/);
+});
+
 test("393:C1 a recruit with a title shows it after its name, one without shows none", async () => {
   gateway.on("GET /api/plan/recruits", [recruit("ravel", "Ravel", { title: "Product Owner" }), recruit("satie", "Satie")]);
   const { findAll } = await region();

@@ -59,3 +59,9 @@ test("with no agent of the instance, it says so; one to pull says it is pulled f
   const { find } = await mount(Skill, { detail: detail({ state: "library", agents: [] }), agents: [] });
   assert.match(find("[data-test=skill-agents]")!.textContent!, /Aucun agent n'a de fichier[\s\S]*le skill tiré d'abord/);
 });
+
+test("until the agents are read, it says neither that there is none nor the id of one", async () => {
+  const { find } = await mount(Skill, { detail: detail({ update: "def5678", agents: ["k7m2qx"] }, ["+new"]), agents: undefined });
+  assert.doesNotMatch(find("[data-test=skill]")!.textContent!, /Aucun agent|k7m2qx/);
+  assert.match(find("[data-test=skill-update]")!.textContent!, /Installé sur …/);
+});

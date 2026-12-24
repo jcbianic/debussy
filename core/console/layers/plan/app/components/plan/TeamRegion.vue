@@ -2,7 +2,7 @@
 const recruit = defineModel<string>("recruit", { default: "" });
 const { t } = useI18n();
 const tongue = useTongue();
-const { recruits } = usePlanTeam();
+const { recruits, failure } = usePlanTeam();
 const FILE = "plans/plan.toml";   // where the team is declared (data, not a message): the line to write is its first key
 const SNIPPET = `# ${FILE}\nrecruits = ["ravel"]`;
 const label = (r: { agent_name: string; title: string; awaits: boolean }) => t("plan.team.talk", { name: nameAndTitle({ name: r.agent_name, title: r.title }, "tip", tongue.value) }) + (r.awaits ? ` · ${t("plan.team.awaits")}` : "");
@@ -11,7 +11,8 @@ const persona = (r: { agent: string; agent_name: string; has_face: boolean }) =>
 
 <template>
   <section class="plan-team" :aria-label="t('plan.team.fold')" data-test="plan-team">
-    <BaseDisclosure v-if="!recruits.length" dense data-test="plan-team-empty">
+    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-unplug">{{ failure }}</BaseNotice>
+    <BaseDisclosure v-else-if="!recruits.length" dense data-test="plan-team-empty">
       <template #label>{{ t("plan.team.emptyTitle") }} · <span class="plan-team__how">{{ t("plan.team.emptyHow") }}</span></template>
       <div class="plan-team__empty">
         <p>{{ t("plan.team.emptyBody") }}</p>

@@ -4,6 +4,7 @@ import type { PlanAddressee, PlanBoard, PlanChange, PlanFeatureChoice, PlanForm,
 export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const api = usePlanApi();
   const label = useLabel();
+  const tongue = useTongue();
   const { said: say } = useNotify();
   const { busy, failure, run } = useAct();
   const scope = computed(() => toValue(cut).boards);   // the boards the page is limited to (none: all): the plan keeps their intakes and those without a board
@@ -13,8 +14,8 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   // never on a tick: not a polled read. `fresh` is what the next read asks of GitHub, given back to false once asked.
   let fresh = false;
   const issuesRead = useRead<PlanIssues>(() => `plan-issues:${scope.value.join(",")}`, () => { const asked = fresh; fresh = false; return api.issues(asked, scope.value); }, { server: false, lazy: true });
-  const issues = computed<PlanIssue[]>(() => issuesRead.data.value?.issues ?? []);
-  const issuesFailure = computed(() => issuesRead.data.value?.failure ?? "");
+  const issues = computed<PlanIssue[] | undefined>(() => issuesRead.data.value?.issues);
+  const issuesFailure = computed(() => (issuesRead.error.value ? errorText(issuesRead.error.value, tongue.value) : issuesRead.data.value?.failure ?? ""));
   // The Directors an intake may be addressed to: a file outside the ledger, read when the page opens, never on a tick.
   const addresseesRead = useRead(...readOf(planReads(api).addressees()));
   const addressees = computed<PlanAddressee[]>(() => addresseesRead.data.value ?? []);

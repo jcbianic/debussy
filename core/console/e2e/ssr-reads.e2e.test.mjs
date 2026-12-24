@@ -26,7 +26,7 @@ handler = "card-handler"
 id = "framing"
 label = "Le cadrage"
 `;
-const SKILL = "relire", CONNECTOR = "agenda";   // of the instance's own, for their pages
+const SKILL = "relire", CONNECTOR = "agenda", LOT = "1.0";   // of the instance's own, for their pages
 
 let instance, cookie, first, second, session, feature, browser, counted;
 const consoles = [];
@@ -87,8 +87,9 @@ before(async () => {
   await new Promise((done) => setTimeout(done, 100));   // these commands held the loop: a turn of it, for a connection the gateway closed meanwhile to be seen closed
   const given = await fetch(`${instance.gatewayUrl}/director`, { method: "POST", headers: { "content-type": "application/json", connection: "close" }, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });   // not on the connection `until` pooled: the gateway closes it after 5 s idle, while the cards are made
   cookie = given.headers.getSetCookie()[0].split(";")[0];
-  const asks = async (path, body) => (await fetch(`${instance.gatewayUrl}${path}`, { method: body ? "POST" : "GET", headers: { cookie, "content-type": "application/json", connection: "close" }, body: body && JSON.stringify(body) })).json();
+  const asks = async (path, body, method = body ? "POST" : "GET") => (await fetch(`${instance.gatewayUrl}${path}`, { method, headers: { cookie, "content-type": "application/json", connection: "close" }, body: body && JSON.stringify(body) })).json();
   for (let i = 0; i < 150 && !session; i++) { session = (await asks("/sessions?limit=1")).sessions[0]?.id; if (!session) await new Promise((done) => setTimeout(done, 200)); }   // a card's handler starts by itself
+  assert.equal((await asks(`/boards/${BOARD}/lots`, { name: LOT, goal: "Plus vite" }, "PUT")).lots[0].name, LOT);
   feature = (await asks("/plan/features", { title: "Un chantier", destination: "Plus vite" })).key.split(":")[1];
   browser = await launched(chromium);
   counted = await consoleBehind();
@@ -285,12 +286,14 @@ async function tabAt(path) {
 const ADDRESSES = () => ({
   "/": ["/"],
   "/boards/:id()": [`/boards/${BOARD}`, `/boards/${BOARD}?q=carte`, `/boards/${BOARD}?view=journal`, `/boards/${CLONED}?view=clone`],
+  "/boards/:id()/lots/:lot()": [`/boards/${BOARD}/lots/${LOT}`],
   "/cards/:id()": [`/cards/${first}`],
   "/agents": ["/agents"],
   "/agents/:id()": ["/agents/card-handler", "/agents/card-handler?page=1&size=25", "/agents/card-handler?view=versions&version=1", ...["skills", "documents", "costs", "costs&window=7"].map((view) => `/agents/card-handler?view=${view}`)],
   "/observability/assignments": ["/observability/assignments", "/observability/assignments?size=25"],
   "/observability/cards": ["/observability/cards", "/observability/cards?mine=1", "/observability/cards?frozen=1"],
   "/observability/sessions": ["/observability/sessions", "/observability/sessions?q=carte"],
+  ...Object.fromEntries(["/account", "/observability/host", "/observability/quota", "/instance/shortcuts", "/extensions"].map((path) => [path, [path]])),
   "/observability/sessions/:key()": [`/observability/sessions/${session}`],
   "/plan": ["/plan", "/plan?vue=route&coupe=horizon:board"],
   "/plan/features/:id()": [`/plan/features/${feature}`],
@@ -313,7 +316,8 @@ test("what a page declares it reads, its composables read, key for key: nothing 
         await page.goto(`${counted.url}${address}`);
         held = await page.evaluate(() => {
           const app = window.useNuxtApp(), to = app.$router.currentRoute.value;
-          return app.runWithContext(() => to.meta.reads(to)).map(({ key }) => [key, (app._asyncData[key]?._deps ?? 0) > 0, key in app.payload.data]);
+          const given = JSON.parse(document.getElementById("__NUXT_DATA__").textContent);   // the page's own words: what it was handed, before it read anything itself
+          return app.runWithContext(() => to.meta.reads(to)).map(({ key }) => [key, (app._asyncData[key]?._deps ?? 0) > 0, given.some((said) => said?.[key] >= 0)]);
         });
       }
       assert.ok(held.length, `${address} declares nothing`);
@@ -330,7 +334,7 @@ const seenIn = (page) => page.evaluate(() => {
   for (const e of document.querySelectorAll("[data-test], #nav-menu, #aside-menu, select, textarea, input, [data-test=rail-gutter] button")) {
     const r = e.getBoundingClientRect(), [left, top, right, bottom] = [Math.max(r.left, 0), Math.max(r.top, 0), Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight)].map(Math.round);
     if (left >= right || top >= bottom || getComputedStyle(e).visibility === "hidden") continue;
-    const name = e.dataset.test ?? (e.closest("[data-test=rail-gutter]") ? e.getAttribute("aria-label") : e.id || e.tagName), says = e.selectedOptions?.[0]?.textContent ?? e.value ?? (e.children.length ? "" : e.textContent.trim());
+    const name = e.dataset.test ?? (e.closest("[data-test=rail-gutter]") ? e.getAttribute("aria-label") : e.id || e.tagName), says = e.selectedOptions?.[0]?.textContent ?? (e.value || (e.children.length ? "" : e.textContent.trim()));
     seen[`${name} ${met[name] = (met[name] ?? 0) + 1}`] = `${left},${top} to ${right},${bottom}${says ? ` « ${says} »` : ""}`;
   }
   return seen;
@@ -632,6 +636,35 @@ test("what touches git, files or a session's stream holds a page for a moment on
     release();
     assert.deepEqual(await hydrationOf(url, path), [], `${path} hydrates onto other text than the server's`);
   }
+});
+
+/** What a page says: its texts and the names it gives, whatever its figures, which move by themselves, but that there is none. */
+const words = (html) => [...html.replace(/<(script|style|svg)\b[^]*?<\/\1>/g, "").matchAll(/(?:aria-label|title|placeholder)="([^"]+)"|>([^<]+)</g)].map(([, name, text]) => (name ?? text).replace(/\d*[1-9]\d*/g, "N").replace(/\s+/g, " ").trim()).filter(Boolean);
+/** What stands for what is not read yet: the words that say so, and « Claude », whoever speaks in a session. */
+const UNREAD = /^[…–]$|^Lecture/, SPEAKER = /^Claude$|^Ce que reçoit Claude /;
+
+test("what comes too late for a page is said to be read, or not said yet: never to be absent, nor refused", { timeout: 300_000 }, async () => {
+  const late = [], { url, asked } = await consoleBehind(late, () => new Promise((done) => setTimeout(done, 200)));   // more than the server waits for what it can draw a page without
+  await drawsHome(url, cookie);
+  const says = async (path) => { const html = await fetch(`${url}${path}`, { headers: { cookie, connection: "close" } }), said = words(await html.text()); assert.equal(html.status, 200, `${path} without ${late}`); return said; };
+  const whole = {}, readers = { "/": [] }, wrong = [];
+  for (const path of [...Object.values(ADDRESSES()).flat(), `/library/skills?q=${SKILL}`, "/observability/queue", `/boards/${BOARD}/stats`, "/instance/boards", `/instance/boards/${BOARD}`]) {
+    const from = asked.length;
+    whole[path] = [...await says(path), ...await says(path)];
+    for (const read of new Set(["/", ...asked.slice(from)])) (readers[read] ??= []).push(path);
+  }
+  const matter = ["/", `/cards/${first}`, "/instance", "/account", "/observability/host", "/observability/quota", "/instance/shortcuts", "/extensions"];   // whose matter is what stands around the others
+  for (const [read, paths] of Object.entries(readers)) {   // all of them late, then each in turn
+    late.splice(0, late.length, read);
+    const short = await Promise.all((AROUND.includes(read) ? matter : paths).map(async (path) => [path, await says(path)]));
+    late.length = 0;
+    for (const [path, said] of short) {
+      let only = said.filter((word, i) => !SPEAKER.test(word) && ![word, said[i + 1] ?? ""].some((w) => UNREAD.test(w)));   // its label neither
+      for (let i = 0; i < 3 && (only = only.filter((word) => !whole[path].some((w) => w.startsWith(word)))).length; i++) whole[path].push(...await says(path));   // the ledger may have moved
+      if (only.length) wrong.push(`${path} without ${read}: ${[...new Set(only)].join(" | ")}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
 });
 
 test("a finished card is drawn by the server with its recap, and with its costs on the tabs that show them", { timeout: 120_000 }, async () => {

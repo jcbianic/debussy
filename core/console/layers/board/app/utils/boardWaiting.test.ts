@@ -75,9 +75,8 @@ test("since when a card waits is a duration, as the Accueil says it", () => {
   assert.equal(boardWaitSince("", at, FR_TONGUE), "");
 });
 
-test("the cards that await the Director on every board are the sum of the brick's counts, none while they are not read", async () => {
+test("the cards that await the Director on every board are the sum of the brick's counts", async () => {
   const { boardAwaitingTotal } = await import("./boards.ts");
   assert.equal(boardAwaitingTotal({ boards: {}, awaiting: { flux: 2, site: 1 } } as never), 3);
   assert.equal(boardAwaitingTotal({ boards: {}, awaiting: {} } as never), 0);
-  assert.equal(boardAwaitingTotal(null), 0);
 });

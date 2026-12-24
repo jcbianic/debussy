@@ -19,7 +19,7 @@ useHead({ title: () => t("agent.libraryPage.title") });
   <AppPage keep-tools>
     <template #title>{{ t("agent.libraryPage.title") }}</template>
     <template #meta>
-      <BaseMeta class="meta--fixed"><span data-test="skills-counts">{{ skillsCounts(catalogue, bar.filter.value, tongue) }}</span></BaseMeta>
+      <BaseMeta class="meta--fixed"><span data-test="skills-counts">{{ skills.catalogue.value ? skillsCounts(catalogue, bar.filter.value, tongue) : "…" }}</span></BaseMeta>
     </template>
     <template #actions>
       <AgentSkillWrite v-model:open="writing" :busy="skills.busy.value" :error="writing ? skills.failure.value : ''" @write="write" />

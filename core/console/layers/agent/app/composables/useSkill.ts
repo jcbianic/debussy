@@ -24,7 +24,7 @@ export function useSkill(name: Ref<string>) {
     ready: Promise.all([readSoon(readReady(detail)), readSoon(readReady(agents))]),
     /** `missing`: the library holds no such skill; `unread`: why it could not be read otherwise. */
     missing, unread,
-    detail: detail.data, agents: computed(() => skillCandidates(agents.data.value)),
+    detail: detail.data, agents: computed(() => agents.data.value && skillCandidates(agents.data.value)),   // undefined until they are read
     busy, failure,
     pull: () => act(() => api.pull([name.value])),
     upgrade: () => act(() => api.upgrade([name.value])),

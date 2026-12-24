@@ -3,9 +3,10 @@ import { copiedKey } from "../utils/palettes";
 
 export const instanceReads = (api = useInstanceApi()) => ({
   about: () => ({ key: "instance", fetch: () => api.about(), outside: true }),
-  upkeep: () => ({ key: "instance-upkeep", fetch: () => soon(api.upkeep()) }),   // it asks git of the draft
+  upkeep: () => ({ key: "instance-upkeep", fetch: () => soon(api.upkeep()) }),   // a library whose copy is behind has it wait for the network
   setup: () => ({ key: "instance-setup", fetch: () => api.setup().catch((e) => { if (isNotFound(e)) return null; throw e; }) }),
   shortcuts: () => ({ key: "instance-shortcuts", fetch: () => api.shortcuts(), outside: true }),
+  extensions: () => ({ key: "instance-extensions", fetch: () => api.extensions(), outside: true }),
   persona: () => ({ key: "director-persona", fetch: () => api.persona(), outside: true }),
   conversations: () => ({ key: "instance-conversations", fetch: () => api.conversations() }),
   conversationCounts: () => ({ key: "instance-conversation-counts", fetch: () => api.conversationCounts() }),

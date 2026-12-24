@@ -32,5 +32,5 @@ export function useAccountQuota(o: { look?: boolean; queued?: Readonly<Ref<numbe
   });
   if (queued) watch(queued, (n) => { if (quota.value?.closed && n > 0) waiting = n; });
   const pace = (mode: AccountPaceMode, kind: AccountPaceKind) => act.run(async () => { quota.value = await api.pace(mode, kind); });
-  return { quota, read, reload: refresh, measure, measuring: act.busy, measureFailure: act.failure, pace, relaunch, tried, refusedAt, dismiss };
+  return { ready, quota, read, reload: refresh, measure, measuring: act.busy, measureFailure: act.failure, pace, relaunch, tried, refusedAt, dismiss };
 }

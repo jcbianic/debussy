@@ -127,9 +127,9 @@ test("the + reads the agents the board could recruit; one click recruits into th
   await result.ready;
   await result.toggle();
   assert.equal(result.adding.value, true);
-  assert.deepEqual(result.options.value.map((o) => o.agent), ["farrenc"]);
+  assert.deepEqual(result.options.value?.map((o) => o.agent), ["farrenc"]);
   gateway.on("GET /api/boards/flux/recruits", [recruit("ravel"), recruit("farrenc")]);
-  assert.equal(await result.recruit(result.options.value[0]!), true);
+  assert.equal(await result.recruit(result.options.value![0]!), true);
   assert.deepEqual(gateway.to("POST /api/boards/flux/recruits")[0]!.body, { agent: "farrenc" });
   assert.deepEqual(result.recruits.value.map((r) => r.agent), ["ravel", "farrenc"]);
   assert.equal(result.adding.value, false);
@@ -145,13 +145,13 @@ test("the first recruitment on a board whose file has no team warns that the tea
   const open = await mountComposable(() => useBoardRecruits("flux", "t1", false));
   await open.result.ready;
   await open.result.toggle();
-  await open.result.recruit(open.result.options.value[0]!);
+  await open.result.recruit(open.result.options.value![0]!);
   assert.equal(open.result.warned.value, true);
   await open.unmount();
   const bounded = await mountComposable(() => useBoardRecruits("flux", "t1", true));
   await bounded.result.ready;
   await bounded.result.toggle();
-  await bounded.result.recruit(bounded.result.options.value[0]!);
+  await bounded.result.recruit(bounded.result.options.value![0]!);
   assert.equal(bounded.result.warned.value, false);
   await bounded.unmount();
 });
@@ -163,7 +163,7 @@ test("a refused recruitment is kept and nothing changes; the + again closes the 
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
   await result.ready;
   await result.toggle();
-  assert.equal(await result.recruit(result.options.value[0]!), false);
+  assert.equal(await result.recruit(result.options.value![0]!), false);
   assert.ok(result.recruiting.failure.value);
   assert.equal(result.adding.value, true);
   assert.equal(result.written.value, "");

@@ -33,9 +33,10 @@ export function libraryFilterQuery<Q extends Readonly<Record<string, unknown>>>(
   return { ...rest, ...(source ? { source } : {}), ...(q ? { q } : {}) };
 }
 
-export function librarySourceOptions(tallies: Readonly<Record<string, Tally | null | undefined>>, apart: readonly string[], sources: readonly string[]): { source: string; n: number }[] {
-  const shelves = Object.entries(tallies).filter(([label]) => !apart.includes(label)).map(([, tally]) => tally);
-  return sources.map((source) => ({ source, n: shelves.reduce((sum, tally) => sum + (tally?.[source] ?? 0), 0) }));
+/** `n`: what all the shelves hold from it, null until each is read. */
+export function librarySourceOptions(tallies: Readonly<Record<string, Tally | null | undefined>>, apart: readonly string[], sources: readonly string[]): { source: string; n: number | null }[] {
+  const shelves = Object.entries(tallies).filter(([label]) => !apart.includes(label)).map(([, tally]) => tally), read = shelves.filter((tally) => !!tally);
+  return sources.map((source) => ({ source, n: read.length < shelves.length ? null : read.reduce((sum, tally) => sum + (tally[source] ?? 0), 0) }));
 }
 
 export const libraryFrom = (source: string, filter: LibraryFilter): boolean => !filter.source || source === filter.source;

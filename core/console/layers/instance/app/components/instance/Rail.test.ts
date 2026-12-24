@@ -18,8 +18,15 @@ test("the repository, the engine and the state, the long paths short and whole o
   assert.match(find("[data-test=rail-state]")!.textContent!, /…\/debussy\/demo[\s\S]*Pauseoui/);
 });
 
+test("the pause is not said before it is read", async () => {
+  const { find, set } = await mount(Rail, { about, upkeep: null, update: null, clock: () => 0 });
+  assert.match(find("[data-test=rail-state]")!.textContent!, /Pause…$/);
+  await set({ upkeep: { paused: false, attention: [] } });
+  assert.match(find("[data-test=rail-state]")!.textContent!, /Pausenon$/);
+});
+
 test("bare, installed, not checked: only what is known", async () => {
-  const { find } = await mount(Rail, { about: { ...about, instance: null, checkout: null, commit: null, runtime: null }, upkeep: null, update: null, clock: () => 0 });
+  const { find } = await mount(Rail, { about: { ...about, instance: null, checkout: null, commit: null, runtime: null }, upkeep: { paused: false, attention: [] }, update: null, clock: () => 0 });
   assert.equal(find("[data-test=rail-repo]"), null);
   assert.doesNotMatch(find("[data-test=rail-engine]")!.textContent!, /Checkout|Suit/);
   assert.match(find("[data-test=rail-state]")!.textContent!, /Pausenon/);

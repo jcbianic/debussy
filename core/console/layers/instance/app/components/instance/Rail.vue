@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { About, InstanceRepository, UpdateCheck, Upkeep } from "../../utils/instance";
 
-/** `update` and `repository`: null when the gateway does not say them; while they are read, their facts keep their place, without their words. */
+/** `update` and `repository`: null when the gateway does not say them; while they are read, their facts keep their place, without their words. `upkeep`: null while it is not read. */
 const props = defineProps<{ about: About; upkeep: Upkeep | null; update?: UpdateCheck | null; repository?: InstanceRepository | null; clock: () => number }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -46,7 +46,7 @@ const fetched = computed(() => (props.repository?.fetched_at ? ago(props.reposit
   <BaseFold name="instance-rail-state" :title="t('instance.rail.state')" icon="i-lucide-database">
     <dl class="facts" data-test="rail-state">
       <template v-if="about.runtime"><dt>{{ t("instance.rail.folder") }}</dt><dd><InstancePath :path="about.runtime" /></dd></template>
-      <dt>{{ t("instance.rail.pause") }}</dt><dd>{{ upkeep?.paused ? t("instance.rail.pauseYes") : t("instance.rail.pauseNo") }}</dd>
+      <dt>{{ t("instance.rail.pause") }}</dt><dd>{{ !upkeep ? "…" : upkeep.paused ? t("instance.rail.pauseYes") : t("instance.rail.pauseNo") }}</dd>
     </dl>
   </BaseFold>
 </template>

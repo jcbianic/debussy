@@ -92,7 +92,9 @@ test("« Recruter » opens the choice; one click on an agent recruits it, and no
   assert.deepEqual(open.emitted.recruit, [[farrenc]]);
   assert.equal(open.findAll("[data-test=board-recruit-post]").length, 0);
   const none = await mount(Team, { recruits: [recruit("ravel")], head: "ravel", atWork: [], adding: true, options: [] });
-  assert.ok(none.find("[data-test=board-recruit-none]"));
+  assert.match(none.find("[data-test=board-recruit-none]")!.textContent!, /Aucun agent/);
+  const waits = await mount(Team, { recruits: [recruit("ravel")], head: "ravel", atWork: [], adding: true, options: undefined });
+  assert.equal(waits.find("[data-test=board-recruit-none]")!.textContent, "…", "who may be recruited is not read yet");
 });
 
 test("a refusal is shown, the recruit just added is marked, and the edit says where it was written and that the team now bounds the delegations", async () => {

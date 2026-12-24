@@ -99,7 +99,7 @@ export function skillHolders(ids: readonly string[], listing: AgentListing | nul
 }
 
 export const skillAgents = (s: Pick<LibrarySkill, "agents">, listing: AgentListing | null | undefined, { t }: Tongue): string =>
-  (s.agents.length ? t("agent.skill.onAgents", { agents: skillHolders(s.agents, listing).map((h) => h.name).join(", ") }) : t("agent.skill.onNone"));
+  (s.agents.length ? t("agent.skill.onAgents", { agents: listing ? skillHolders(s.agents, listing).map((h) => h.name).join(", ") : "…" }) : t("agent.skill.onNone"));
 
 export const skillUpdates = (catalogue: readonly LibrarySkill[]): LibrarySkill[] => catalogue.filter((s) => s.state === "pulled" && !!s.update);
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { SHORTCUTS_COMMANDS } from "../../utils/instance";
 
-definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("instance.shortcuts") }], commands: SHORTCUTS_COMMANDS });
+definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("instance.shortcuts") }], commands: SHORTCUTS_COMMANDS, reads: () => [instanceReads().shortcuts()] });
 const { t } = useI18n();
 const tongue = useTongue();
 useHead({ title: () => t("instance.shortcuts") });

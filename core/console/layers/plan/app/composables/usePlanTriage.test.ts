@@ -162,7 +162,7 @@ test("the issues are read once on opening, never on a tick of the ledger, and ag
   await settle();
   assert.equal(gateway.to("GET /api/plan/issues").length, 1);
   assert.deepEqual(gateway.to("GET /api/plan/issues")[0]!.query ?? {}, { fresh: false });
-  assert.deepEqual(result.issues.value.map((i) => i.title), ["Le tableau"]);
+  assert.deepEqual(result.issues.value?.map((i) => i.title), ["Le tableau"]);
   await tick(60_000);
   assert.equal(gateway.to("GET /api/plan/issues").length, 1);
   await result.reread();
@@ -179,7 +179,7 @@ test("taking an issue makes it a raw intake in front, and the issues are read ag
   const { result, unmount } = await mountComposable(() => usePlanTriage());
   await result.ready;
   await settle();
-  await result.take(result.issues.value[0]!);
+  await result.take(result.issues.value![0]!);
   assert.deepEqual(gateway.to("POST /api/plan/issues")[0]!.body, { board: "b1", group: "backlog", number: 12 });
   assert.equal(result.current.value?.title, "Le tableau");
   assert.deepEqual(result.issues.value, []);

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { Attention, AttentionAct } from "../../utils/instance";
 
-const props = defineProps<{ items: readonly Attention[]; busy: AttentionAct | ""; clock: () => number }>();
+const props = defineProps<{ items: readonly Attention[] | undefined; busy: AttentionAct | ""; clock: () => number }>();   // `items`: undefined, not read yet
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
 /** Each item's words, from the page's clock: a tick redraws only an item whose words it changed. */
-const words = computed<ReturnType<typeof attentionWords>[]>((before) => keepSame(before, props.items.map((a) => attentionWords(a, tongue.value, zone.value, props.clock()))));
+const words = computed<ReturnType<typeof attentionWords>[]>((before) => keepSame(before, (props.items ?? []).map((a) => attentionWords(a, tongue.value, zone.value, props.clock()))));
 const emit = defineEmits<{ act: [act: AttentionAct]; copy: [text: string] }>();
 const confirming = ref<string | null>(null);
 function press(a: Attention) {
@@ -21,9 +21,9 @@ function press(a: Attention) {
   <section class="instance-attention" data-test="attention">
     <header class="instance-attention__head">
       <h2>{{ t("instance.attention.title") }}</h2>
-      <BasePill v-if="items.length" tone="warn">{{ items.length }}</BasePill>
+      <BasePill v-if="items?.length" tone="warn">{{ items.length }}</BasePill>
     </header>
-    <p v-if="!items.length" class="instance-attention__none" data-test="attention-none">{{ t("instance.attention.none") }}</p>
+    <p v-if="!items?.length" class="instance-attention__none" data-test="attention-none">{{ items ? t("instance.attention.none") : "…" }}</p>
     <ul v-else>
       <li v-for="(a, i) in items" :key="a.kind" class="instance-attention__row" :data-tone="a.tone" :data-test="`attention-${a.kind}`">
         <div class="instance-attention__text"><b>{{ words[i]!.title }}</b><span v-if="words[i]!.detail">{{ words[i]!.detail }}</span></div>

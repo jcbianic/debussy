@@ -2,14 +2,14 @@
 import type { SkillCandidate, SkillDetail } from "../../utils/agentSkills";
 
 const { t } = useI18n();
-const props = defineProps<{ detail: SkillDetail; agents: SkillCandidate[]; busy?: boolean; error?: string }>();
+const props = defineProps<{ detail: SkillDetail; agents: SkillCandidate[] | undefined; busy?: boolean; error?: string }>();   // `agents`: undefined until they are read
 const emit = defineEmits<{ install: [agent: string]; uninstall: [agent: string]; save: [text: string] }>();
 const skillFile = "SKILL.md";
 const editing = ref(false);
 const draft = ref("");
 const edit = () => { draft.value = props.detail.text; editing.value = true; };
 const save = () => { emit("save", draft.value); editing.value = false; };
-const nameOf = (id: string) => props.agents.find((a) => a.id === id)?.name ?? id;
+const nameOf = (id: string) => (props.agents ? props.agents.find((a) => a.id === id)?.name ?? id : "…");
 const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit("uninstall", agent));
 </script>
 
@@ -44,12 +44,12 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
     </div>
     <section class="skills-section skill-page__agents" data-test="skill-agents">
       <h3 class="agent-costs__head">{{ t("agent.skillPage.agents") }}</h3>
-      <ul v-if="agents.length" class="skills-list" role="list">
+      <ul v-if="agents?.length" class="skills-list" role="list">
         <li v-for="a in agents" :key="a.id" data-test="skill-agent">
           <BaseCheck :model-value="detail.skill.agents.includes(a.id)" :disabled="busy" @update:model-value="tick(a.id, $event)">{{ a.name }}</BaseCheck>
         </li>
       </ul>
-      <BaseEmpty v-else>{{ t("agent.skillPage.noAgent") }}</BaseEmpty>
+      <BaseEmpty v-else>{{ agents ? t("agent.skillPage.noAgent") : "…" }}</BaseEmpty>
       <p class="agent-title">{{ t("agent.skillPage.tickNote", { first: detail.skill.state === "library" ? t("agent.skillPage.pulledFirst") : "" }) }} <BaseDraftLink /></p>
     </section>
     </div>

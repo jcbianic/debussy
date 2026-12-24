@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { InstanceExtension } from "../../utils/instance";
 
-defineProps<{ extensions: readonly InstanceExtension[]; talking: string | null | undefined; busy: boolean; failure: string; settings?: Readonly<Record<string, string>> }>();
+defineProps<{ extensions: readonly InstanceExtension[] | undefined; talking: string | null | undefined; busy: boolean; failure: string; settings?: Readonly<Record<string, string>> }>();
 const draft = defineModel<string>({ required: true });
 const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ open: [name: string | null]; close: []; ask: [] }>();
@@ -11,7 +11,7 @@ const tongue = useTongue();
 
 <template>
   <section class="instance-extensions" data-test="extensions">
-    <p v-if="!extensions.length" class="instance-extensions__none" data-test="extensions-none">{{ t("instance.extension.none") }}</p>
+    <p v-if="!extensions?.length" class="instance-extensions__none" data-test="extensions-none">{{ extensions ? t("instance.extension.none") : "…" }}</p>
     <ul v-else class="instance-extensions__list">
       <li v-for="e in extensions" :key="e.name" class="instance-extension" :data-state="e.state" :data-current="talking === e.name || undefined" :data-test="`extension-${e.name}`">
         <div class="instance-extension__row">

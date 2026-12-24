@@ -4,7 +4,12 @@ import { emptyBoardLot, toBoardAbandonRequest, toBoardLandRequest, toBoardLotReq
 
 export function useBoardLots(id: MaybeRefOrGetter<string>) {
   const api = useBoardsApi();
-  const detail = usePolledRead(() => `board-${toValue(id)}`, () => api.detail(toValue(id)), { watch: [() => toValue(id)] });
+  const reads = boardReads(api);
+  const tongue = useTongue();
+  const detail = usePolledRead(...readOf(() => reads.detail(toValue(id))), { watch: [() => toValue(id)] });
+  /** `read`: whether the board was read, before which it is not said to have no such lot; `unread`: why it was not. */
+  const read = computed(() => !!detail.data.value);
+  const unread = computed(() => (detail.error.value && !read.value ? errorText(detail.error.value, tongue.value) : ""));
   const lots = computed<BoardLot[]>(() => detail.data.value?.board.lots ?? []);
   const meaning = computed(() => detail.data.value?.board.lots_meaning ?? "");
   const acting = useAct();
@@ -27,5 +32,5 @@ export function useBoardLots(id: MaybeRefOrGetter<string>) {
     } finally { resume(); }
   });
   const remove = (name: string) => acting.run(async () => { await api.unlot(toValue(id), name); await detail.refresh(); });
-  return { lots, meaning, form, acting, set, land, abandon, reopen, setGoal, rename, remove };
+  return { ready: detail.ready, read, unread, lots, meaning, form, acting, set, land, abandon, reopen, setGoal, rename, remove };
 }

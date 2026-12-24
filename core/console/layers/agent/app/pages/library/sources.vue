@@ -27,7 +27,7 @@ useHead({ title: () => t("agent.libraryPage.viewSources") });
   <AppPage keep-tools>
     <template #title>{{ t("agent.libraryPage.title") }}</template>
     <template #meta>
-      <BaseMeta class="meta--fixed"><span>{{ t("agent.libraryPage.metaSources", { n: sources.length }) }}</span></BaseMeta>
+      <BaseMeta class="meta--fixed"><span>{{ skills.sources.value ? t("agent.libraryPage.metaSources", { n: sources.length }) : "…" }}</span></BaseMeta>
     </template>
     <template #actions>
       <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('agent.libraryPage.check')" :loading="skills.busy.value" data-test="skills-check" :title="t('agent.libraryPage.checkHint')" @click="skills.check" />

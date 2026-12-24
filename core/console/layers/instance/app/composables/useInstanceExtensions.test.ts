@@ -62,3 +62,11 @@ test("the files of a conversation on the extensions go with the text, and are fo
   assert.deepEqual(result.files.value, []);
   await unmount();
 });
+
+test("extensions the gateway refuses to say are not none: why is said", async () => {
+  gateway.on("GET /api/instance/extensions", () => { throw gateway.failure(502, "passerelle arrêtée"); });
+  const { result, unmount } = await mountComposable(() => useInstanceExtensions());
+  assert.equal(result.extensions.value, undefined);
+  assert.match(result.unreadable.value, /passerelle arrêtée/);
+  await unmount();
+});

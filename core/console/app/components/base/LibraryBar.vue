@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ tabs: readonly { to: string; label: string; apart?: boolean }[]; counts?: Readonly<Record<string, number | string | null>>; sources?: readonly { source: string; n: number }[]; source?: string; term?: string; found?: number }>();
+const props = defineProps<{ tabs: readonly { to: string; label: string; apart?: boolean }[]; counts?: Readonly<Record<string, number | string | null>>; sources?: readonly { source: string; n: number | null }[]; source?: string; term?: string; found?: number }>();
 const emit = defineEmits<{ source: [source: string]; term: [term: string]; enter: [] }>();
 const { t } = useI18n();
 const chosen = computed({ get: () => props.source ?? "", set: (source: string) => emit("source", source) });
@@ -15,7 +15,7 @@ const chosen = computed({ get: () => props.source ?? "", set: (source: string) =
         <UIcon name="i-lucide-chevrons-up-down" class="library-source__icon icon-s" />
         <select v-model="chosen" class="library-source__select" :aria-label="t('shell.library.source')" data-test="library-source-select">
           <option value="">{{ t("shell.library.allSources") }}</option>
-          <option v-for="o in sources" :key="o.source" :value="o.source">{{ t("shell.library.sourceOption", { source: o.source, n: o.n }) }}</option>
+          <option v-for="o in sources" :key="o.source" :value="o.source">{{ o.n === null ? o.source : t("shell.library.sourceOption", { source: o.source, n: o.n }) }}</option>
         </select>
       </label>
       <div class="library-search">

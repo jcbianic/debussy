@@ -92,7 +92,8 @@ test("a skill's state, its update and its agents are said", () => {
   assert.equal(skillUpdate(skill("a", "own", { update: "def5678" }), FR_TONGUE), "sa bibliothèque a bougé : def5678");
   assert.equal(skillUpdate(skill("a", "pulled"), FR_TONGUE), "");
   assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead", "dev"] }), LISTING, FR_TONGUE), "sur Dora, Lea");
-  assert.equal(skillAgents(skill("a", "pulled", { agents: ["ghost"] }), null, FR_TONGUE), "sur ghost");
+  assert.equal(skillAgents(skill("a", "pulled", { agents: ["ghost"] }), LISTING, FR_TONGUE), "sur ghost");
+  assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead"] }), null, FR_TONGUE), "sur …");   // the agents not read yet
   assert.equal(skillAgents(skill("a", "pulled"), LISTING, FR_TONGUE), "sur aucun agent");
 });
 

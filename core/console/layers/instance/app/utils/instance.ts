@@ -368,7 +368,8 @@ export function extensionSuggestions(e: InstanceExtension | null, { t }: Tongue)
   return [t("instance.extension.suggestOther1"), t("instance.extension.suggestOther2")];
 }
 
-export function instanceExtensionsSaid(es: readonly InstanceExtension[], { t }: Tongue): string {
+export function instanceExtensionsSaid(es: readonly InstanceExtension[] | undefined, { t }: Tongue): string {
+  if (!es) return "…";
   if (!es.length) return t("instance.extension.none_said");
   const loaded = es.filter((e) => e.state === "loaded").length;
   return `${t("instance.extension.declared", { n: es.length })} · ${t("instance.extension.loadedCount", { n: loaded })}`;

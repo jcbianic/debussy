@@ -64,3 +64,11 @@ test("the restart is confirmed, then asked", async () => {
   (find("[data-test=instance-restart-confirm]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.restart, [[]]);
 });
+
+test("whether the file changed is not read yet: it is said neither applied nor changed", async () => {
+  const { find, findAll } = await mount(DefinitionPanel, props({ defined: null, changes: undefined }));
+  assert.equal(find("[data-test=definition-state]")!.textContent, "…");
+  assert.equal(find("[data-test=definition-state]")!.getAttribute("data-tone"), "neutral");
+  assert.equal(find(".instance-panel__hint")!.textContent!.trim(), "…");
+  assert.equal(findAll("dd")[0]!.textContent, "Démo", "what runs is known");
+});

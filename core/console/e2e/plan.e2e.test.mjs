@@ -402,6 +402,7 @@ test("539:C1 at 1440 px a recruit open: the rail is 480 px and stays open beside
       await p.locator(".page[data-rail-wide]").waitFor();
       await settled(p);
       assert.equal(await railWidth(p), 480, path);
+      assert.deepEqual(await p.locator(".fold[data-test=plan-team]").evaluate((el) => [el.hasAttribute("data-open"), el.querySelector(".fold__head .num").textContent]), [true, "1"], `${path}: 346:C1, the team's section`);
       assert.equal(await folded(p), false, `${path}: the rail is open`);
       assert.equal(await sidebarFolded(p), true, `${path}: the sidebar is folded`);
     });

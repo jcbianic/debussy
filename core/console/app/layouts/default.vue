@@ -88,7 +88,10 @@ const { awaiting, stats, conversations } = browserReads(() => ({
   conversations: useInstanceConversations(onHome),   // its threads: the instance's conversations, one call
 }), onHome());
 const threadsOff = useInstanceConversationsAwaiting();
-const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value : awaitingOff.value + threadsOff.value));   // what the Home would count, without what it reads
+const hand = computed(() => {   // what the Home would count, without what it reads: one of the two alone would be another count
+  if (onHome() && !home.loading.value) return home.hand.value;
+  return awaitingOff.value === undefined || threadsOff.value === undefined ? null : awaitingOff.value + threadsOff.value;
+});
 const { boards, ready: boardsRead } = useBoardList();
 provideEvolution(boards);
 const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));

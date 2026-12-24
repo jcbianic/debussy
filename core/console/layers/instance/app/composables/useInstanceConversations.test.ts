@@ -45,3 +45,14 @@ test("the conversations are read on the Home alone, at the page's pace, and thos
   assert.deepEqual(reads(), [2, 2]);
   await unmount();
 });
+
+test("how many wait for the Director is unsaid until it is read: never none", async () => {
+  let answer = (_: unknown) => {};
+  gateway.on("GET /api/instance/conversations/counts", () => new Promise((said) => { answer = said; }));
+  const { result, unmount } = await mountComposable(() => ({ awaiting: useInstanceConversationsAwaiting() }));
+  assert.equal(result.awaiting.value, undefined);
+  answer({ director: 0 });
+  await settle();
+  assert.equal(result.awaiting.value, 0);
+  await unmount();
+});

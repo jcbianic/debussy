@@ -11,7 +11,7 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   // team, no post to choose. A recruitment or a dismissal edits the board's file (not committed), then the recruits are read again: the
   // brick says where it wrote (`written`), and a first recruitment on a board whose file had no `recruits` says the team now bounds (`warned`).
   const adding = ref(false);
-  const options = ref<BoardRecruitable[]>([]);
+  const options = ref<BoardRecruitable[]>();
   const added = ref("");
   const written = ref("");
   const warned = ref(false);

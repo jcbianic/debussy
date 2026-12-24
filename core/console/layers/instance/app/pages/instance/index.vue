@@ -76,11 +76,11 @@ const { copy } = useNotify();
                             @dismiss="upkept.dismiss" @draft="instanceDraft.open.value = true" @publish="instanceDraft.publish" />
         <BaseNotice v-if="!about.instance" icon="i-lucide-info"><i18n-t keypath="instance.bare" tag="span"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t></BaseNotice>
         <template v-else>
-          <BaseNotice v-for="f in [restartFailure, applyFailure, iconFailure, instanceDraft.failure.value].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
-          <InstanceAttention :clock="clock" :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" @copy="copy" />
+          <BaseNotice v-for="f in [upkept.unreadable.value, restartFailure, applyFailure, iconFailure, instanceDraft.failure.value].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
+          <InstanceAttention :clock="clock" :items="upkeep?.attention" :busy="busyAct" @act="act" @copy="copy" />
         </template>
         <div class="instance-panels">
-          <InstanceDefinitionPanel v-if="about.instance" :running="about.instance" :defined="upkeep?.defined ?? null" :changes="upkeep?.changes ?? []"
+          <InstanceDefinitionPanel v-if="about.instance" :running="about.instance" :defined="upkeep?.defined ?? null" :changes="upkeep?.changes"
                                    :problem="upkeep?.problem ?? ''" :busy="restarting" :restarting="instanceBusy(upkeep, 'restart')" :sending="settingIcon"
                                    @restart="upkept.restart" @icon="upkept.setIcon" />
           <InstanceDirectorAvatar v-if="avatar.persona.value" :persona="avatar.persona.value" :stamp="avatar.stamp.value" :sending="avatar.sending.value"
@@ -89,7 +89,7 @@ const { copy } = useNotify();
           <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :phase="upkeep?.phase ?? null" :clock="clock"
                                 :updatable="about.updatable" :applying="applying" :updating="instanceBusy(upkeep, 'update')" apply-error=""
                                 :versions="instanceVersions(about, update)" @check="check" @apply="apply" />
-          <InstanceSessions v-if="about.instance" v-model="draft" v-model:files="upkept.files.value" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :clock="clock"
+          <InstanceSessions v-if="about.instance" v-model="draft" v-model:files="upkept.files.value" :sessions="upkeep?.sessions" :busy="starting" :failure="startFailure" :clock="clock"
                             :steward="upkeep?.steward ?? null" :evolve="evolution.available.value" @start="upkept.start" @evolve="evolution.open.value = true" />
           <BaseAskEvolutionDialog v-if="about.instance" v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                                   :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />

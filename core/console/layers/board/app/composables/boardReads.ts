@@ -16,5 +16,8 @@ export const boardReads = (api = useBoardsApi()) => ({
   awaiting: (id: string) => ({ key: `board-awaiting-${id}`, fetch: () => api.awaiting(id) }),
   stewards: (id: string) => ({ key: `board-stewards-${id}`, fetch: () => api.stewards(id) }),
   recruits: (id: string) => ({ key: `board-recruits-${id}`, fetch: () => api.recruits(id) }),
+  /** A lot's page: its cards, as the board's page reads them under `?lot=`, and the conversations of its steward. */
+  lotCards: (id: string, lot: string) => ({ key: `board-lot-cards-${id}-${lot}`, fetch: () => api.cards(id, "", "", lot) }),
+  lotTalk: (id: string, lot: string) => ({ key: `board-lot-talk-${id}-${lot}`, fetch: () => api.lotTalk(id, lot) }),
   stats: (id: string) => ({ key: `board-stats-${id}`, fetch: () => api.stats(id) }),
 });

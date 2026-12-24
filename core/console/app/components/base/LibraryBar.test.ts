@@ -27,6 +27,7 @@ test("the selector offers every source, each with what the shelves hold from it,
   assert.deepEqual(findAll("option").map((o) => [o.getAttribute("value"), o.textContent]), [["", "Toutes les sources"], ["acme/s", "acme/s · 4 éléments"], ["acme/t", "acme/t · 1 élément"]]);
   assert.equal(choice(find).value, "acme/t");
   assert.equal(choice(find).getAttribute("aria-label"), "Source");
+  assert.equal((await mount(LibraryBar, { tabs, sources: [{ source: "acme/s", n: null }] })).findAll("option")[1]!.textContent, "acme/s", "not counted yet: never « 0 élément »");
 });
 
 test("choosing a source emits it, and all of them emits none", async () => {

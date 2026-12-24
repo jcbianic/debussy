@@ -128,3 +128,11 @@ test("343:C1 repo_behind offers to copy the module Git's command, as it came; re
   assert.deepEqual(emitted.copy, [["git -C '/my folder' pull --rebase"]]);
   assert.equal(find("[data-test=attention-repo_ahead] [data-test=attention-command]"), null);
 });
+
+test("what waits is not read yet: neither nothing, nor how many", async () => {
+  const { find, set } = await mount(Attention, { items: undefined, busy: "", clock: () => 0 });
+  assert.equal(find("[data-test=attention-none]")!.textContent, "…");
+  assert.equal(!!find(".pill"), false);
+  await set({ items: [] });
+  assert.equal(find("[data-test=attention-none]")!.textContent, "Rien ne vous attend.");
+});
