@@ -562,6 +562,7 @@ PICKING = HYGIENE.replace('brief = "Cherche la dette."', 'brief = "Cherche la de
 
 def test_the_card_a_routine_armed_is_not_the_routine_s_last_card_and_counts_among_the_live_ones(hyg):
     hyg.define("hyg", PICKING)
+    hyg.boards.switch_routine("hyg", "architecture", True)  # one that arms is born off
     hyg.boards.group("hyg", GroupIssues(id="framed", assignee=""))
     hyg.on_github["acme/produit"] = [Issue(12, "Marquée")]
     bound(hyg, "[routines]\nlive = 1\n")
