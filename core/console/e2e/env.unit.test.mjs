@@ -1,7 +1,7 @@
 // The e2e runs on the checkout it is launched from, whatever shell launches it: a session's environment never reaches `debussy start`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, globSync, readdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -17,7 +17,15 @@ test("the environment of a session is removed, the rest of the shell is kept", (
     DEBUSSY_SESSION_ID: "s1", DEBUSSY_GATEWAY_PORT: "3001", VIRTUAL_ENV: "/other/.venv",
     PATH: "/usr/bin", HOME: "/home/someone",
   };
-  assert.deepEqual(cleanEnv(shell), { PATH: "/usr/bin", HOME: "/home/someone", DEBUSSY_QUEUE_HOLD_AT: "never" });
+  assert.deepEqual(cleanEnv(shell), {
+    PATH: "/usr/bin", HOME: "/home/someone",
+    DEBUSSY_QUEUE_HOLD_AT: "never", DEBUSSY_UPSTREAM: join(dirname(ENV_MJS), "upstream.bundle"), DEBUSSY_MISTRAL_API: "http://127.0.0.1:9/v1",
+  });
+});
+
+test("git reads the versions of Debussy in the e2e's file as in a repository: one, that nothing that runs is behind", () => {
+  const { status, stdout } = spawnSync("git", ["ls-remote", "--tags", "--refs", cleanEnv({}).DEBUSSY_UPSTREAM], { encoding: "utf8" });
+  assert.deepEqual([status, stdout.trim().split("\t")[1]], [0, "refs/tags/v0.0.0"]);
 });
 
 test("the e2e starts debussy from the cleaned environment, not from the shell's", () => {

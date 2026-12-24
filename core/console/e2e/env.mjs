@@ -4,10 +4,14 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 
 // The shell's environment, less what ties Debussy to another checkout or instance (`DEBUSSY_*`, a session's, and `VIRTUAL_ENV`). Several e2e share the machine (scripts/e2e.mjs):
-// what the others load holds no job of an instance's queue (`DEBUSSY_QUEUE_HOLD_AT`, ADR 0052).
+// what the others load holds no job of an instance's queue (`DEBUSSY_QUEUE_HOLD_AT`, ADR 0052). A gateway asks nothing outside the machine. Debussy's versions are read from a file, not from
+// GitHub (`DEBUSSY_UPSTREAM`; with no answer, every page would log a 404): a git bundle, its header alone, one version that nothing that runs is behind. And nothing answers at the address of
+// Mistral's API: the console's `look` of its allowance never reaches it (ADR 0020 D12).
 export function cleanEnv(shell) {
   const kept = Object.entries(shell).filter(([name]) => !name.startsWith("DEBUSSY_") && name !== "VIRTUAL_ENV");
-  return { ...Object.fromEntries(kept), DEBUSSY_QUEUE_HOLD_AT: "never" };
+  return {
+    ...Object.fromEntries(kept), DEBUSSY_QUEUE_HOLD_AT: "never", DEBUSSY_UPSTREAM: join(import.meta.dirname, "upstream.bundle"), DEBUSSY_MISTRAL_API: "http://127.0.0.1:9/v1",
+  };
 }
 
 /** What every browser of the e2e is launched with: it reaches this machine alone. The door draws a page of Spotify (`CurtainMusic.vue`): loaded for true, each door asked some thirty files of it, and now and then it wrote an error of its own in the console, which a test took for ours. Nothing answers at this proxy, and the shell's own is not asked. */
