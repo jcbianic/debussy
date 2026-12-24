@@ -93,7 +93,7 @@ const answered = (key: string) => {
 };
 /* Its host is what a server's address swaps (ADR 0097 D5). A test sets `nuxt.url`. */
 export const useRequestURL = () => new URL(nuxt.url);
-export const useRouter = () => ({ currentRoute: { get value() { return nuxt.route; } }, replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });
+export const useRouter = () => ({ currentRoute: { get value() { return nuxt.route; } }, getRoutes: () => [], replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });
 export function useState<T>(key: string, init: () => T): Ref<T> {
   if (!nuxt.states.has(key)) nuxt.states.set(key, ref(init()) as Ref<unknown>);
   return nuxt.states.get(key) as Ref<T>;

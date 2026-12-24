@@ -1,4 +1,4 @@
-import { libraryKindLinks, type LibraryKindLink } from "~/utils/libraryKinds";
+import { libraryKindLinks, type LibraryKindLink } from "../utils/libraryKinds";
 
 export function useLibraryKinds(): ComputedRef<LibraryKindLink[]> {
   const routes = useRouter().getRoutes();
