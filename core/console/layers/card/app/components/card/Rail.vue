@@ -19,7 +19,7 @@ const props = withDefaults(
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const metricsOpen = defineModel<boolean>("metrics", { default: false });
-const emit = defineEmits<{ evolve: []; type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }] }>();
+const emit = defineEmits<{ evolve: []; type: [to: string]; archive: [reason: string]; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }] }>();
 const lineFiles = computed({ get: () => line.value.files ?? [], set: (files: File[]) => { line.value = { ...line.value, files }; } });
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
 function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
@@ -29,6 +29,9 @@ const asked = computed(() => askBody(ask.value));
 const askable = computed(() => !!card.value.board && !card.value.archived_at && !!props.detail.type?.artifacts.length);
 function submitAsk() { if (asked.value) emit("demand", asked.value); }
 watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });
+// The refusal of an act is said at the section's foot, under the strip that stays at the rail's: it is brought to the screen.
+const refusal = useTemplateRef<{ $el: HTMLElement }>("refusal");
+watch(() => props.failure, async (why) => { if (!why) return; await nextTick(); refusal.value?.$el.scrollIntoView?.({ block: "nearest" }); });
 const card = computed(() => props.detail.card);
 const feedbackCount = computed(() => props.pending);
 const feedbackOpen = ref(true);
@@ -113,8 +116,8 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       <div v-if="card.archived_at" class="archive">
         <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-archive-restore" :label="t('card.rail.unarchive')" :loading="busy" data-test="card-unarchive" @click="emit('unarchive')" />
       </div>
-      <BaseArchive v-else :busy="busy" @archive="emit('archive')" />
+      <BaseArchive v-else :busy="busy" @archive="(reason) => emit('archive', reason)" />
     </div>
-    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
+    <BaseNotice v-if="failure" ref="refusal" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   </BaseFold>
 </template>

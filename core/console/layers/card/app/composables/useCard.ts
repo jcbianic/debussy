@@ -15,7 +15,7 @@ export function useCard(id: Ref<string>) {
   const setType = (to: string) => run(async () => { await api.setType(id.value, to); await refresh(); });
   const renaming = useAct();
   const rename = (title: string) => renaming.run(async () => { await api.rename(id.value, title); await refresh(); });
-  const archive = () => run(async () => { const home = data.value ? cardHome(data.value.card) : CARDS_LIST; await api.archive(id.value); await navigateTo(home); });
+  const archive = (reason: string) => run(async () => { const home = data.value ? cardHome(data.value.card) : CARDS_LIST; await api.archive(id.value, reason); await navigateTo(home); });
   const unarchive = () => run(async () => { await api.unarchive(id.value); await refresh(); });
 
   const { catchUp } = useCardDecide(() => id.value, () => data.value, refresh);

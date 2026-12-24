@@ -24,8 +24,8 @@ test("a card is archived in two steps, and an archived card is unarchived in one
   assert.equal(button(find, "card-unarchive"), null);
   button(find, "archive")!.click();
   await set({});
-  button(find, "archive-confirm")!.click();
-  assert.deepEqual(emitted.archive, [[]]);
+  find("form.archive")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.archive, [[""]], "667:C4 nothing written, nothing said");
 
   await set({ detail: detail("2026-11-09T10:00:00Z") });
   assert.equal(button(find, "archive"), null);
@@ -33,6 +33,21 @@ test("a card is archived in two steps, and an archived card is unarchived in one
   assert.equal(find("[data-test=card-next-state]"), null);
   button(find, "card-unarchive")!.click();
   assert.deepEqual(emitted.unarchive, [[]]);
+});
+
+test("667:C2 667:C7 the rail passes the reason on, and shows a refusal with the field still there", async () => {
+  const { find, set, emitted } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
+  button(find, "archive")!.click();
+  await set({});
+  const why = find("[data-test=archive-reason]") as HTMLInputElement;
+  why.value = "en double";
+  why.dispatchEvent(new Event("input"));
+  await set({});
+  find("form.archive")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.archive, [["en double"]]);
+  await set({ failure: "la carte est au travail" });
+  assert.match(find("[role=alert]")!.textContent!, /au travail/);
+  assert.equal((find("[data-test=archive-reason]") as HTMLInputElement).value, "en double");
 });
 
 test("the rail answers « where is it? » first: its head, its conversations, its figures, then what the Director asked and its settings (its sessions are under its agents)", async () => {

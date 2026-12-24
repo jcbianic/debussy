@@ -232,6 +232,7 @@
     "archive": {
       "archive": "Archiver",
       "reason": "Raison de l'archivage",
+      "why": "Pourquoi ? (facultatif)",
       "confirm": "Confirmer l'archivage",
       "cancel": "Annuler"
     },

@@ -85,6 +85,10 @@ html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
 
 .archive { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
 .archive__reason { flex: 1 1 100%; }
+/* Brought to the screen, the block and the refusal under it stop above the strip that stays at the rail's foot (page.css). */
+.archive, .rail-settings + .notice { scroll-margin-bottom: calc(var(--sk-fab-clear) + 16px); }
+/* As the composer: under 16px, iOS Safari zooms on focus, and this field takes it by itself. */
+@media (max-width: 700px) { .archive__reason input { font-size: 16px; } }
 
 .rail-note { margin: 0; color: var(--sk-ink2); font-size: 12px; }
 

@@ -1970,7 +1970,8 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
   await openFold("Réglages");
   await page.click("[data-test=archive]");
-  await page.click("[data-test=archive-confirm]");
+  await page.locator("[data-test=archive-reason]").fill("en double");
+  await page.press("[data-test=archive-reason]", "Enter");
   await page.waitForURL(new RegExp(`/boards/${SELF}$`));
   await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
@@ -1981,8 +1982,9 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.goto(`${BASE}/cards/2?vue=journal`);
   await page.waitForURL("**/cards/2?vue=journal");
   await page.locator("[data-test=card-archived]").waitFor();
-  await page.locator("[data-test=journal] li", { hasText: /jc a archivé la carte/ }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: /jc a archivé la carte\s*:\s*en double/ }).waitFor();
   assert.equal(await page.locator("[data-test=archive]").count(), 0);
+  assert.match(debussy("card", "show", "--id", "2").stdout, /archived\s+en double/);
 });
 
 test("the archived cards are listed apart; one is unarchived from its page and is back on its board", EACH, async () => {
@@ -2013,10 +2015,83 @@ test("a card with no board is seen among the cards, and archived leads back to t
   await page.locator("[data-test=card-meta]", { hasText: `n° ${id}` }).waitFor();
   assert.doesNotMatch(await page.locator("[data-test=card-meta]").innerText(), /board/);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
-  await openFold("Réglages");
-  await page.click("[data-test=archive]");
-  await page.click("[data-test=archive-confirm]");
-  await page.waitForURL(/\/observability\/cards$/);
+  // On a phone, in the panel: cancelling and Escape archive nothing and leave it open, the block fits, and a reason of spaces is none.
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    const rail = page.locator("#page-rail");
+    const focused = (name) => page.waitForFunction((n) => document.activeElement?.dataset.test === n, name);
+    await page.click("[data-test=aside-open]");
+    await openFold("Réglages");
+    for (const cancel of [() => page.click("[data-test=archive-cancel]"), () => page.keyboard.press("Escape")]) {
+      await page.click("[data-test=archive]");
+      await focused("archive-reason");
+      await cancel();
+      await focused("archive");
+      assert.equal(await rail.isVisible(), true);
+    }
+    await page.click("[data-test=archive]");
+    await focused("archive-reason");
+    assert.equal(await page.locator("[data-test=archive-reason]").evaluate((e) => getComputedStyle(e).fontSize), "16px");   // under it, iOS zooms
+    assert.equal(await rail.evaluate((e) => e.scrollWidth <= e.clientWidth), true);
+    for (const name of ["archive-reason", "archive-confirm", "archive-cancel"]) {
+      const box = await page.locator(`[data-test=${name}]`).boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 390, name);
+    }
+    await archiveWithinReach("on a phone");
+    await page.keyboard.type("   ");
+    await page.click("[data-test=archive-confirm]");
+    await page.waitForURL(/\/observability\/cards$/);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  await page.goto(`${BASE}/cards/${id}?vue=journal`);
+  const line = page.locator("[data-test=journal] li", { hasText: /jc a archivé la carte/ });
+  await line.waitFor();
+  assert.doesNotMatch(await line.innerText(), /a archivé la carte\s*:/);
+});
+
+// Within reach: what a click at its top and at its foot would hit is the control itself, not what covers it.
+const reachable = (locator) => locator.evaluate((e) => {
+  const r = e.getBoundingClientRect();
+  return [r.top + 2, r.bottom - 2].every((y) => e.contains(document.elementFromPoint(r.x + r.width / 2, y)));
+});
+const archiveWithinReach = async (when) => {
+  for (const name of ["archive-reason", "archive-confirm", "archive-cancel"]) assert.ok(await reachable(page.locator(`[data-test=${name}]`)), `${name}, ${when}`);
+};
+
+test("667:C1 at the foot of the rail, the whole archiving block is within reach, opened and refused", EACH, async () => {
+  const r = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte au pied du rail", board: SELF }) });
+  assert.equal(r.status, 201);
+  const { id } = await r.json();
+  const route = `**/api/cards/${id}/archive`;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  try {
+    await page.goto(`${BASE}/cards/${id}`);
+    await openFold("Réglages");
+    const button = page.locator("[data-test=archive]");
+    await button.waitFor();
+    // « Archiver » just above the strip that stays at the rail's foot.
+    await button.evaluate((e) => {
+      const rail = e.closest("#page-rail");
+      rail.scrollTop += e.getBoundingClientRect().bottom - (rail.getBoundingClientRect().bottom - parseFloat(getComputedStyle(rail, "::after").height));
+    });
+    assert.ok(await reachable(button));
+    await button.click();
+    await page.waitForFunction(() => document.activeElement?.dataset.test === "archive-reason");
+    await archiveWithinReach("opened");
+    await page.route(route, (q) => q.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ detail: "la carte est au travail" }) }));
+    await page.press("[data-test=archive-reason]", "Enter");
+    const refusal = page.locator("#page-rail [role=alert]", { hasText: "au travail" });
+    await refusal.waitFor();
+    await page.waitForFunction(() => document.activeElement?.dataset.test === "archive-reason");
+    await archiveWithinReach("refused");
+    assert.ok(await reachable(refusal), "the refusal is within reach");
+    await expected(409, `/cards/${id}/archive`);
+  } finally {
+    debussy("card", "archive", "--id", String(id));   // off the board for the tests that follow
+    await page.unroute(route);
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
 });
 
 test("a pull request deposited on a card is seen on it with its state read from GitHub, opens in another tab, and is read again on demand", EACH, async () => {
