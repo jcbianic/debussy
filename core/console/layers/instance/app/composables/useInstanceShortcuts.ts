@@ -7,7 +7,11 @@ export function useInstanceShortcuts(o: { follow?: boolean } = {}) {
     watch(() => route.path, () => { if (status.value !== "pending") void refresh(); });   // the one under way says the file as it is: dropped for another, a first page left at once kept the default keys longer
   }
   const saving = useAct();
-  const save = (chosen: Record<string, string[]>) => saving.run(async () => { shortcuts.value = await api.setShortcuts(chosen); });
+  const save = (chosen: Record<string, string[]>) => saving.run(async () => {
+    const written = await api.setShortcuts(chosen);
+    await refresh();   // a read under way says the keys of before: asked again, its answer is dropped
+    shortcuts.value = written;   // last: an instance that keeps a draft has them there, where the read does not look
+  });
   const draft = ref("");
   const files = ref<File[]>([]);
   const asking = useAct();

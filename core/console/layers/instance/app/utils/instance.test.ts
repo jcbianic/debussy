@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial,
-  instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
+  instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutKept, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
   EXTENSIONS_NAV, extensionsAlert, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
   INSTANCE_STEWARD_NAV, stewardNamed, stewardSaid, stewardText, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instanceAlert, attentionCommands, instancePillTone, instanceRefusal,
   type About, type Attention, type Updating, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
@@ -320,6 +320,9 @@ test("the Raccourcis page's fields say the instance's choice, and say it back: e
   assert.equal(instanceShortcutsChanged({ ...instanceShortcutDraft(chosen), "go.sessions": "" }, chosen), false);
   assert.equal(instanceShortcutsChanged({ ...instanceShortcutDraft(chosen), "go.sessions": "g x" }, chosen), true);
   assert.equal(instanceShortcutsChanged({ "go.instance": "g d, meta+i" }, chosen), true);
+  assert.deepEqual(instanceShortcutKept({ "go.sessions": "g x" }, {}, chosen), { "go.instance": "g d, meta+i", "go.account": "aucun", "go.sessions": "g x" },
+    "typed while the keys were read again: it stays, and the others say what is chosen now, which a save writes with it");
+  assert.deepEqual(instanceShortcutKept({ "go.instance": "", "go.account": "aucun" }, chosen, { ...chosen, "go.account": ["g m"] }), { "go.instance": "", "go.account": "g m" });
 });
 
 test("the console's commands are told a session of the instance by id, label, page and own keys; what it chooses is said in a line", () => {
