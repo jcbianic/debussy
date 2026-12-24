@@ -16,7 +16,7 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const issues = computed<PlanIssue[]>(() => issuesRead.data.value?.issues ?? []);
   const issuesFailure = computed(() => issuesRead.data.value?.failure ?? "");
   // The Directors an intake may be addressed to: a file outside the ledger, read when the page opens, never on a tick.
-  const addresseesRead = useRead<PlanAddressee[]>("plan-addressees", () => api.addressees(), { server: false, lazy: true });
+  const addresseesRead = useRead(...readOf(planReads(api).addressees()));
   const addressees = computed<PlanAddressee[]>(() => addresseesRead.data.value ?? []);
   const reread = async () => { fresh = true; await issuesRead.refresh(); };
   const ready = Promise.all([planReady, boardsRead.ready]).then(() => undefined);

@@ -6,4 +6,5 @@ export const planReads = (api = usePlanApi()) => ({
   counts: () => ({ key: "plan-counts", fetch: () => api.counts() }),
   feature: (key: string) => ({ key: `plan:${key}`, fetch: () => api.read({ ...PLAN_PLAIN_CUT, scope: key }) }),
   team: () => ({ key: "plan-team", fetch: () => api.recruits() }),
+  addressees: () => ({ key: "plan-addressees", fetch: () => soon(api.addressees()), outside: true }),
 });

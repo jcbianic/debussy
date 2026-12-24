@@ -2,7 +2,7 @@
 definePageMeta({
   crumbs: [{ label: tk("plan.title") }],
   commands: PLAN_COMMANDS,
-  reads: ({ query }) => { const cut = planCut(query), read = planReads(); return [read.at(planTriageCut(cut)), read.at(cut), read.team()]; },
+  reads: ({ query }) => { const cut = planCut(query), read = planReads(); return [read.at(planTriageCut(cut)), read.at(cut), read.team(), read.addressees()]; },
 });
 const { t } = useI18n();
 const tongue = useTongue();
