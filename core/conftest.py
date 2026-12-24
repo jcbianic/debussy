@@ -235,8 +235,8 @@ class Played:
 
 def outside(ledger: Ledger, what: str, f: Any, *, noted: bool = True, network: bool = False) -> Any:
     """`f`, slow and outside the ledger (a process, a file, the network), watched: called with the ledger's lock held, a breach; called
-    while `touching()` is open, noted there (`noted=False`: a read of the ledger itself, through another brick, which only the first
-    watch applies to). `network`: the network played, which a read in the readers' lane never reaches (`unlaned`)."""
+    while `touching()` is open, noted there (`noted=False`: a read of the ledger itself, through another brick, or a `stat`, which only the
+    first watch applies to). `network`: the network played, which a read in the readers' lane never reaches (`unlaned`)."""
 
     def call(*args: Any, **kwargs: Any) -> Any:
         if held(ledger.lock):
@@ -970,8 +970,8 @@ class World:
             clones_at=state / "clones",
             folders_at=state / "boards",
             groups=lambda: self.groups,
-            first=outside(ledger, "the instance's artifacts list", lambda: self.first),
-            bound=outside(ledger, "the instance's bound of its routines", lambda: routines_live(home)),
+            first=outside(ledger, "the instance's artifacts list", lambda: self.first, noted=False),
+            bound=outside(ledger, "the instance's bound of its routines", lambda: routines_live(home), noted=False),
             cards=lambda: self.cards,
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),

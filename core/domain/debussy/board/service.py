@@ -276,7 +276,6 @@ class Boards:
             folders_at  # where a board with no clone keeps its conversations' folder, `<id>` in it (ADR 0121; None: the instance's)
         )
         self._groups, self._archive, self._first, self._bound = groups, archive, first, bound
-        self._seen: tuple[str, ...] | None = None
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._upstream = upstream
         self._lock = ledger.lock
@@ -1482,7 +1481,7 @@ class Boards:
         of its states, its paused states (the others are resumed), and leaves the rest, the board's pause included. Kept by the ledger,
         the machine's: the file is not rewritten. Returns the board."""
         del caller  # a setting of this machine, not of the instance's history
-        first = self._read_first()
+        first = tuple(self._first())
         with self._lock, self._store.transaction():
             b = self._need(key)
             known = () if _problem(b.definition) else _parsed(b.definition).presets
@@ -1815,7 +1814,7 @@ class Boards:
         live = _conversations(self._agents.owned_by([f"board:{b.id}"], archived=False)[f"board:{b.id}"].assignments, b.id)
         return BoardDetail(
             board=self._view(
-                b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first(), lots
+                b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), tuple(self._first()), lots
             ).with_lots(lots, carried),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
@@ -1883,7 +1882,6 @@ class Boards:
             ]
             paused = self._store.boards_paused()
             hidden = self._store.hidden(caller.ref) if is_director(caller) and caller.ref else set()
-        self._read_first()  # no list draws it: what the polled reads of a board answer from (`_seen`)
         groups = self._groups()
         place, order = _places(groups), _order(groups)
         return BoardListing(
@@ -1948,25 +1946,14 @@ class Boards:
         as `cycle_for` (ADR 0065, D10), so that it judges a card without naming Board."""
         return self._active(board)[1].cycles
 
-    def artifacts_seen(self, board: str) -> builtins.list[str]:
+    def artifacts_first(self, board: str) -> builtins.list[str]:
         """The artifact types the board's cards read first in each group (`[artifacts] first`, card 556): its own list, then the instance's for
-        the types it declares and has not named (`ranked`); empty when neither says one. A reading order only: no gate reads it. No file
-        read, what the console polls (the page of a card) asks: the instance's list is as `list` or `apply_preset` last read it (the console
-        makes such a read at each poll of the boards)."""
-        return self._ranked(board, self._seen_first())
-
-    def _ranked(self, board: str, first: Sequence[str]) -> builtins.list[str]:
+        the types it declares and has not named (`ranked`). Its active definition read from the ledger alone, the instance's list as its file
+        says it now; empty when neither says one. A reading order only: no gate reads it."""
+        first = self._first()
         x = _read(self._need_read(board))  # one read of the board's row: the page of a card counts its queries
         declared = {a.id for t in x.cards.types for a in t.artifacts}
         return [t for t, _ in ranked(x.artifacts_first, first, declared)]
-
-    def _read_first(self) -> tuple[str, ...]:
-        """The instance's list read from its file now, and kept for the polled reads."""
-        self._seen = tuple(self._first())
-        return self._seen
-
-    def _seen_first(self) -> tuple[str, ...]:
-        return self._seen if self._seen is not None else self._read_first()
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:
         """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger

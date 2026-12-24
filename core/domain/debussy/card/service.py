@@ -1949,7 +1949,7 @@ class Cards:
             demands=cycle_rules.demands(facts) if cycle_rules else [],
             moves=cycle_rules.moves(facts) if cycle_rules else [],
             gates=cycle_rules.gates(facts) if cycle_rules else [],
-            artifacts_first=list(self._boards.artifacts_seen(c.board)) if cycles else [],
+            artifacts_first=list(self._boards.artifacts_first(c.board)) if cycles else [],
             awaited=j.awaiting(awaited, journal, held, w, names, now),
             held=held_,
             waiting=j.waiting(asked, journal, names, self._reading.personas(e.actor for e in journal if e.id in asking)),
