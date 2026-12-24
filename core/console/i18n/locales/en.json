@@ -106,7 +106,11 @@
       "password": "Password",
       "open": "Open the console",
       "opening": "Opening…",
-      "tab": "Sign in · Debussy"
+      "tab": "Sign in · Debussy",
+      "phone": "Open on a phone",
+      "phoneHide": "Hide the code",
+      "phoneCode": "QR code for {address}",
+      "phoneHow": "Scan it with a phone on the same network:"
     },
     "found": {
       "title": "Create the first login",

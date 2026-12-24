@@ -161,3 +161,10 @@ test("without a founding that was another's, the door has no note", async () => 
   const { find } = await mount(Door, { sending: false, failure: "" });
   assert.equal(find("[data-test=door-existed]"), null);
 });
+
+test("the phone is offered only where the console has an address a phone can reach", async () => {
+  const here = await mount(Door, { sending: false, failure: "" });
+  assert.equal(here.find("[data-test=door-phone]"), null);
+  const { find } = await mount(Door, { sending: false, failure: "", phone: "http://192.168.1.20:3150" });
+  assert.ok(find("form [data-test=door-phone]"));
+});

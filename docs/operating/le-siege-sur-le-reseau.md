@@ -31,6 +31,9 @@ L'adresse est celle d'une interface privée du siège (par exemple `192.168.1.20
 
 `debussy start` dit d'où vient l'adresse (`listen 192.168.1.20 (debussy.toml)`) et la porte qu'il imprime est celle de cette adresse.
 
+Pour y entrer depuis un téléphone du même réseau, ouvrez cette porte sur le siège : « Ouvrir sur un téléphone » y montre un QR code de l'adresse, qui ne porte
+aucun secret (le téléphone demande le login). Sur `127.0.0.1` la porte ne le propose pas : l'adresse ne mènerait le téléphone qu'à lui-même.
+
 ### Les refus de démarrer
 
 `debussy start` sort en 1, avant de lancer quoi que ce soit, et dit pourquoi, dans cinq cas :
