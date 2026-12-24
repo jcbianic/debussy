@@ -2,8 +2,15 @@
 // element comes near it, `whenSoonSeen` when it is about to be seen. One observer serves all who ask one of them. Where the browser has none, everything is near.
 import { nextTick } from "vue";
 
-/** How many tiles of a list are drawn whole at once, seen or not: those a tall screen shows, folded or not. */
-export const TILES_AT_ONCE = { open: 8, folded: 30 } as const;
+/** How far down a column its tiles are drawn whole at once, seen or not: a tall screen's height, in folded tiles, an open one being as high as `OPEN_TILE` of them. */
+const COLUMN_AT_ONCE = 30, OPEN_TILE = 5;
+
+/** Of the tiles of a column, from its head down, those drawn whole at once. */
+export function wholeAtOnce<T>(tiles: readonly T[], folded: (tile: T) => boolean): T[] {
+  let above = 0;
+  return tiles.filter((tile) => { const at = above; above += folded(tile) ? 1 : OPEN_TILE; return at < COLUMN_AT_ONCE; });
+}
+
 /** And how many rows of the Home's list of threads, all its groups together (components/home/ThreadRow.vue). */
 export const ROWS_AT_ONCE = 12;
 

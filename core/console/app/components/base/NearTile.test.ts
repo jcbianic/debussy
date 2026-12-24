@@ -28,12 +28,12 @@ const placed = {
   activity: { word: "failed", late: false, late_by: null, stalled: false, handler: "s-1", handler_name: "A", since: "2026-11-09T09:00:00Z", active: 0, cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: [], waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [] },
   awaited: [], waiting: [], answered: [], outcome: "", out: [], follows: [], blockers: [], unblocks: [], arrived: 0, title_provisional: false, for_reader: true,
 } as unknown as PlacedCard;
-const props = (rank: number, o: Record<string, unknown> = {}) => ({ placed, to: "/cards/12", folded: false, rank, state: "À faire", clock: () => Date.parse("2026-11-09T10:00:00Z"), busy: false, sessionTo: (id: string) => `/s/${id}`, ...o });
+const props = (atOnce: boolean, o: Record<string, unknown> = {}) => ({ placed, to: "/cards/12", folded: false, whole: atOnce, state: "À faire", clock: () => Date.parse("2026-11-09T10:00:00Z"), busy: false, sessionTo: (id: string) => `/s/${id}`, ...o });
 const whole = (m: Awaited<ReturnType<typeof mount>>) => !!m.find(".cardtile__foot");
 
-test("the first tiles of a list are whole at once, and wait for nothing", async (t) => {
+test("a tile said whole is so at once, and waits for nothing", async (t) => {
   watching(t);
-  const m = await mount(NearTile, props(7));
+  const m = await mount(NearTile, props(true));
   assert.deepEqual([whole(m), observed.length], [true, 0]);
   m.unmount();
 });
@@ -41,7 +41,7 @@ test("the first tiles of a list are whole at once, and wait for nothing", async 
 test("a tile further down is its title, a link that is there all along, until it comes near the screen; then it is whole for good", async (t) => {
   watching(t);
   let relaunched = 0;
-  const m = await mount(NearTile, props(8, { onRelaunch: () => { relaunched += 1; } }));
+  const m = await mount(NearTile, props(false, { onRelaunch: () => { relaunched += 1; } }));
   assert.equal(whole(m), false);
   const title = m.find("[data-test=board-card] .cardtile__title")!;
   assert.deepEqual([title.textContent!.trim(), title.getAttribute("href"), (m.find("article") as HTMLElement).dataset.activity], ["Le tableau des sessions", "/cards/12", "failed"]);
@@ -56,12 +56,9 @@ test("a tile further down is its title, a link that is there all along, until it
   m.unmount();
 });
 
-test("a folded tile is a line: more of them are whole at once", async (t) => {
+test("a folded tile further down keeps the room of a line", async (t) => {
   watching(t);
-  const m = await mount(NearTile, props(29, { folded: true }));
-  assert.ok(m.find(".cardtile__row"));
-  m.unmount();
-  const far = await mount(NearTile, props(30, { folded: true }));
+  const far = await mount(NearTile, props(false, { folded: true }));
   assert.equal(far.find(".cardtile__row"), null);
   assert.ok("folded" in (far.find("article") as HTMLElement).dataset, "its room is a line's");
   far.unmount();
@@ -70,7 +67,7 @@ test("a folded tile is a line: more of them are whole at once", async (t) => {
 
 test("the keyboard's focus stays on the title when its tile is drawn whole", async (t) => {
   watching(t);
-  const m = await mount(NearTile, props(8));
+  const m = await mount(NearTile, props(false));
   (m.find(".cardtile__title") as HTMLElement).focus();
   cb([{ isIntersecting: true, target: observed[0]! }]);
   await m.set({});
@@ -82,7 +79,7 @@ test("the keyboard's focus stays on the title when its tile is drawn whole", asy
 
 test("all are asked whole at once, before the page scrolls by itself to one of them", async (t) => {
   watching(t);
-  const m = await mount(NearTile, props(50));
+  const m = await mount(NearTile, props(false));
   assert.equal(whole(m), false);
   await allNear();
   assert.ok(whole(m));
@@ -92,7 +89,7 @@ test("all are asked whole at once, before the page scrolls by itself to one of t
 test("lit before the browser took it over, a tile takes the title the server drew, then is whole: its HTML is never at odds", async (t) => {
   watching(t);
   const page = (lit: number) => {
-    const app = createSSRApp({ render: () => h(NearTile, props(50) as never) });
+    const app = createSSRApp({ render: () => h(NearTile, props(false) as never) });
     app.use(i18n);
     app.provide(TILE_FOLLOW, { to: () => "", shown: () => true, spot: async () => {}, lit: ref(lit) });
     return app;

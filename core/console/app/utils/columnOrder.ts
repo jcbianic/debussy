@@ -39,8 +39,10 @@ export function columnDrawing(board: Drawn, column: string, owed: readonly numbe
   return { pinned, halos, states };
 }
 
-export function columnOrder(board: Drawn, column: string, owed: readonly number[]): PlacedCard[] {
-  const { pinned, halos, states } = columnDrawing(board, column, owed);
+/** The cards of a cell as they are drawn, from its head down. */
+export function cellOrder({ pinned, halos, states }: ReturnType<typeof columnDrawing>, owed: readonly number[]): PlacedCard[] {
   const rest = (cards: PlacedCard[]) => cards.filter((p) => !owed.includes(p.card.id));
   return [...pinned, ...halos.flatMap((g) => rest(g.cards)), ...states.flatMap((s) => rest(s.cards))];
 }
+
+export const columnOrder = (board: Drawn, column: string, owed: readonly number[]): PlacedCard[] => cellOrder(columnDrawing(board, column, owed), owed);

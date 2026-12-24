@@ -17,7 +17,9 @@ const docked = underHead();
 const rows = computed(() => props.lanes ?? [undefined]);
 const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
 const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
-const drawing = (col: CardColumn, lot?: string) => columnDrawing({ columns: props.columns, splits: props.splits }, col.id, props.owed, lot);
+/** What each cell draws, one a lane and a column, made once a read. */
+const cells = computed(() => new Map(rows.value.map((lane) => [lane?.lot, new Map(props.columns.map((col) => [col.id, columnDrawing({ columns: props.columns, splits: props.splits }, col.id, props.owed, lane?.lot)]))])));
+const drawing = (col: CardColumn, lot?: string) => cells.value.get(lot)!.get(col.id)!;
 const groupsOf = (col: CardColumn, lot?: string) => drawing(col, lot).halos;
 const owedSet = computed(() => new Set(props.owed));
 const isOwed = (p: PlacedCard) => owedSet.value.has(p.card.id);
@@ -45,6 +47,11 @@ const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === pa
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean]; foldSplit: [parent: number, to: boolean]; keeper: [card: number, by: string]; decide: [card: number]; agent: [id: string]; reply: [card: number, reply: AskReply]; retell: [card: number, line: number] }>();
 const isFolded = (p: PlacedCard, byState = false) => tileFolded(props.folds, p.card, byState || tileFar(p));
 const stateOf = (col: CardColumn, p: PlacedCard) => col.states.find((s) => s.state === p.card.state);
+/** The cards whose tiles are drawn whole at once (NearTile.vue): the first of each cell, from its head down, and of the strays. */
+const atOnce = computed(() => new Set([
+  ...rows.value.flatMap((lane) => props.columns.map((col) => wholeAtOnce(cellOrder(drawing(col, lane?.lot), props.owed), (p) => isFolded(p, stateOf(col, p)?.fold)))),
+  wholeAtOnce(straysFirst.value, (p) => isFolded(p)),
+].flatMap((first) => first.map((p) => p.card.id))));
 const drawn = computed(() => [...props.columns.flatMap((c) => [...c.states.flatMap((s) => s.cards), ...c.groups.flatMap((g) => g.cards)]), ...props.strays]);
 const faces = computed<Record<number, TileFaces>>((before) => keepSame(before, Object.fromEntries(drawn.value.map((p) => [p.card.id, tileFaces(p.activity, props.agents, props.presence, props.sessionTo)]))));
 const facesOf = (p: PlacedCard): TileFaces | undefined => faces.value[p.card.id];
@@ -87,7 +94,7 @@ const turns = computed(() => quotaTurns(drawn.value));
       <slot v-if="!lane && col.states.some((s) => s.start)" name="start" />
       <section v-if="pinnedOf(col, lane?.lot).length" class="columns__pinned" data-test="board-pinned">
         <h3 class="columns__pinned-head">{{ t('shell.columns.pinned') }}</h3>
-        <BaseLaterTile v-for="(p, n) in pinnedOf(col, lane?.lot)" :key="p.card.id" :rank="n" :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :clock="clock" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)"
+        <BaseLaterTile v-for="p in pinnedOf(col, lane?.lot)" :key="p.card.id" :whole="atOnce.has(p.card.id)" :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :clock="clock" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)"
                       :to="cardTo(p.card)" :session-to="sessionTo" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseLaterTile>
       </section>
@@ -106,7 +113,7 @@ const turns = computed(() => quotaTurns(drawn.value));
           <span v-else-if="s.end && s.total > 0" class="num columns__state-total" :data-test="`board-state-total-${s.state}`">{{ s.total }}</span>
           <slot v-if="!lane && col.states.length > 1" name="limit" :state="s.state" />
         </div>
-        <BaseLaterTile v-for="(p, n) in s.cards.filter((c) => !isOwed(c))" :key="p.card.id" :rank="n" :placed="p" :state="s.label" :clock="clock" :busy="busy" :folded="isFolded(p, s.fold)"
+        <BaseLaterTile v-for="p in s.cards.filter((c) => !isOwed(c))" :key="p.card.id" :whole="atOnce.has(p.card.id)" :placed="p" :state="s.label" :clock="clock" :busy="busy" :folded="isFolded(p, s.fold)"
                       :to="cardTo(p.card)" :session-to="sessionTo" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseLaterTile>
         <p v-if="pinnedIn(s) > 0" class="columns__state-empty" data-test="board-pinned-trace">{{ t('shell.columns.pinnedHere', { n: pinnedIn(s) }) }}</p>
@@ -119,7 +126,7 @@ const turns = computed(() => quotaTurns(drawn.value));
   <section v-if="strays.length" class="columns__strays" data-test="board-strays">
     <h2>{{ $t('shell.columns.strays') }}</h2>
     <p>{{ $t('shell.columns.straysText') }}</p>
-    <BaseLaterTile v-for="(p, n) in straysFirst" :key="p.card.id" :rank="n" :placed="p" :state="p.card.state || $t('shell.columns.noState')" stray :clock="clock" :busy="busy" :folded="isFolded(p)"
+    <BaseLaterTile v-for="p in straysFirst" :key="p.card.id" :whole="atOnce.has(p.card.id)" :placed="p" :state="p.card.state || $t('shell.columns.noState')" stray :clock="clock" :busy="busy" :folded="isFolded(p)"
                   :to="cardTo(p.card)" :session-to="sessionTo" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                   @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseLaterTile>
   </section>
