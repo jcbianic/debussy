@@ -200,6 +200,9 @@ says why for each entry, and only shrinks.
   through its getter (`clock`, the page's `() => now.value`) in computeds, so a tick of `useNow` that changes no word draws them not
   again; a presenter drawn only while open (a popover, a panel) may take `now`. Stylelint, `usePolledRead.test.ts`, `useNow.test.ts` (the templates of the layout and of those
   four pages read no `now`), the rests of `Columns.test.ts`, `Journal.test.ts`, `CardTile.test.ts` and `useHome.test.ts` (its threads).
+- **A gesture is settled within .2 s** (ADR 0126). What it opens, folds or moves is in its place by then: no transition lasts longer, nor the
+  move of a page (`--sk-move`), nor an animation that brings a thing or takes it away; a longer one plays only on what is whole meanwhile (a
+  flash, a beat). Stylelint for the transitions; the animations, the review.
 - **Exit codes** of the CLI: 0 done; 1 not found (or what it needs is missing: the instance, the checkout), and `debussy start|stop`
   failing; 2 invalid, fixing the request fixes it; 3 refused by the current state or the caller's rights. A brick raises a `DomainError`
   of that kind (`kernel/errors.py`), which `EXIT` (`cli/…/common.py`) and `STATUS` (`gateway/…/app.py`) alone translate.

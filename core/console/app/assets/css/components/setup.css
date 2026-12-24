@@ -13,7 +13,7 @@
 .setup__cli { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-round); background: none; color: var(--sk-ink2); font: 11.5px/20px var(--sk-font-mono); cursor: copy; }
 .setup__cli:hover { color: var(--sk-ink); border-color: var(--sk-ink3); }
 
-.setup-dot { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 1.5px solid var(--sk-line2); border-radius: 50%; background: var(--sk-raised); color: var(--sk-ink3); transition: border-color .35s, color .35s; }
+.setup-dot { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 1.5px solid var(--sk-line2); border-radius: 50%; background: var(--sk-raised); color: var(--sk-ink3); transition: border-color .2s, color .2s; }
 .setup-dot__n { position: absolute; right: -5px; bottom: -4px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 3px; border-radius: 99px; background: var(--sk-float); box-shadow: 0 0 0 1px var(--sk-line2); font: 700 12px/1 var(--sk-font-mono); color: var(--sk-ink2); }
 .setup [data-state="done"] > .setup-dot { border-color: var(--sk-ok); color: var(--sk-ok); }
 .setup [data-state="done"] > .setup-dot .setup-dot__n { background: var(--sk-ok); color: var(--sk-float); box-shadow: none; }

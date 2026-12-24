@@ -77,6 +77,8 @@
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); cursor: pointer; }
 
 html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
+/* A dialog comes and goes as fast as a menu: Nuxt UI gives it twice as long, in which it is half seen, or still in the way. */
+[data-slot="overlay"], [data-slot="content"] { animation-duration: .1s; }
 .field-hint { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.45; }
 .select { flex: 1; width: 100%; min-width: 0; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
 
@@ -252,7 +254,7 @@ html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
 .gauge { position: relative; width: 148px; height: 148px; }
 .gauge__ring { width: 100%; height: 100%; }
 .gauge__track { fill: none; stroke: var(--sk-sunk); stroke-width: 9; }
-.gauge__arc { fill: none; stroke: var(--sk-accent); stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray .4s; }
+.gauge__arc { fill: none; stroke: var(--sk-accent); stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray .2s; }
 .gauge[data-tone="ok"] .gauge__arc { stroke: var(--sk-ok); }
 .gauge[data-tone="warn"] .gauge__arc { stroke: var(--sk-warn); }
 .gauge[data-tone="bad"] .gauge__arc { stroke: var(--sk-bad); }

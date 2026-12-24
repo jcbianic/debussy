@@ -80,8 +80,8 @@
 }
 
 :root {
-  --sk-move: 220ms;
+  --sk-move: 140ms;
   --sk-move-ease: cubic-bezier(.2, .8, .2, 1);
   --sk-move-by: clamp(40px, 5vw, 72px);
-  --sk-move-fade: 120ms;
+  --sk-move-fade: 80ms;
 }

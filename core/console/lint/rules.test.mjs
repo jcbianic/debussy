@@ -132,6 +132,15 @@ test("an animation that loops forever is refused, anywhere in the CSS; one that 
   assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { animation: pop .2s ease-out 2; }\n"), []);
 });
 
+test("a transition over .2 s is refused, its delay counted: what a gesture opens or moves is settled by then", async () => {
+  for (const css of [".a { transition: opacity .2s ease .2s; }\n", ".a { transition: width 100ms steps(3) 150ms; }\n", ".a { transition-delay: 1s; }\n", ".a { transition: transform .22s; }\n", ".a { transition: opacity .1s, width 0.35s ease-out; }\n", ".a { transition-duration: 1s; }\n", ".a { transition: opacity 1.2s; }\n", ".a { transition: opacity 400ms; }\n", ".a { transition: opacity .1s, visibility 0s 210ms; }\n", ":root { --sk-move: 220ms; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), ["declaration-property-value-disallowed-list"], css);
+  }
+  for (const css of [".a { transition: transform .2s cubic-bezier(.2, .8, .2, 1), visibility 0s .14s; }\n", ".a { transition: opacity 120ms, color 200ms; }\n", ".a { transition: opacity var(--sk-move); }\n", ":root { --sk-move: 140ms; }\n", ".a { animation: flash 1.4s ease-out 1; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), [], css);
+  }
+});
+
 test("a bare [data-state], which Reka writes on every trigger, is refused; scoped to a class, it is not (UX 96)", async () => {
   for (const css of ["[data-state=\"closed\"] { color: inherit; }\n", "button[data-state] { color: inherit; }\n", ".a, [data-state=\"open\"] { color: inherit; }\n"]) {
     assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), ["selector-disallowed-list"], css);

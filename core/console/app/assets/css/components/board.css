@@ -1004,7 +1004,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .delivered-network__link[data-lit="off"] { opacity: 0.12; }
 .delivered-network__link[data-lit="on"] { opacity: 1; stroke-width: 2; }
 .delivered-network__ghost { fill: none; stroke: var(--sk-ink3); stroke-width: 1.5; stroke-dasharray: 2 2; }
-.delivered-network__node circle { fill: var(--sk-delivered-tint); stroke: var(--sk-raised); stroke-width: 1; cursor: pointer; animation: delivered-network-in 400ms ease-out both; transition: opacity 120ms; }
+.delivered-network__node circle { fill: var(--sk-delivered-tint); stroke: var(--sk-raised); stroke-width: 1; cursor: pointer; animation: delivered-network-in .14s ease-out backwards; transition: opacity 120ms; }
 .delivered-network__node:focus-visible circle, .delivered-network__node[data-state="on"] circle { stroke: var(--sk-ink); stroke-width: 2; }
 .delivered-network__node[data-state="off"] circle { opacity: 0.25; }
 .delivered-network__tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
