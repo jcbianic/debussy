@@ -31,10 +31,10 @@ def test_a_suite_is_counted_and_its_failures_listed_with_a_truncated_first_line(
 
 def test_a_missing_suite_is_said_and_the_report_figures_are_listed(tmp_path):
     report = tmp_path / "r.json"
-    report.write_text(json.dumps({"coverage.line": 91.5, "structure": {"a": 1}}))
+    report.write_text(json.dumps({"coverage.line": 91.5, "structure": {"a": 1}, "proof:309:C1:e2e:a": 0}))
     out = cs.summary({"e2e": tmp_path / "none.xml"}, report)
     assert "| e2e | no report |" in out
-    assert "`coverage.line`: 91.5" in out and "structure" not in out
+    assert "`coverage.line`: 91.5" in out and "structure" not in out and "proof:" not in out
 
 
 def test_a_truncated_junit_is_said_unreadable_and_the_other_suites_still_show(tmp_path):

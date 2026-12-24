@@ -31,6 +31,7 @@
                      coverage floor, the console's typecheck, no end-to-end run, and a light report without coverage nor console complexity,
                      the tests it counts leaving out the slow ones and the e2e; it measures all the same; a board's own steps have no fast
                      track, `--fast` runs them all and says so. `--lane python|console` runs one lane of the track (the CI's: one runner each) and measures nothing.
+                     The full track has a third lane, `sessions`: the longest file of the e2e, which `console` then leaves out.
                      Run from a checkout of Debussy for no instance (not by an installed one, nor by the checkout an instance runs,
                      `init --dev`), it runs Debussy's own steps, never a board's, on a runtime of its own (a temporary one, removed at the
                      end): no instance's ledger is opened nor migrated and no job is written in one. Nothing is measured, said on stderr,
@@ -99,10 +100,14 @@ class Step:
     report: Path | None = None  # a report of named numbers for the measure (ADR 0072); its failure fails nothing
 
 
-Lane = Literal["python", "console"]
-LANES: tuple[Lane, ...] = get_args(
-    Lane
-)  # the two parts of a track, run by two runners on the CI (`debussy test --lane`); `report` belongs to neither
+Lane = Literal["python", "console", "sessions"]
+
+
+def lanes(fast: bool) -> tuple[Lane, ...]:
+    """The parts of a track, a runner each on the CI (`debussy test --lane`); `report` belongs to none. `sessions` is of the e2e, which the fast
+    track leaves out."""
+    every: tuple[Lane, ...] = get_args(Lane)
+    return every[:-1] if fast else every
 
 
 def default_steps(root: Path, fast: bool = False, lane: Lane | None = None) -> list[Step]:
@@ -111,7 +116,8 @@ def default_steps(root: Path, fast: bool = False, lane: Lane | None = None) -> l
     named numbers the measure keeps (coverage, complexity, debts: `core/tools/report.py`), after the tests it reads. The fast track (`fast`)
     is the full one without the e2e: pytest without the tests marked slow nor the coverage floor, then a light `report --fast` (tests,
     Python complexity, debts: no coverage, no console complexity). A lane (`python`: ruff to pytest; `console`: the gateway's types to the
-    typecheck, then the e2e when not `fast`) is one part of the track, without the report, which reads both: the CI runs one per runner."""
+    console's tests, then the e2e when not `fast`, but its longest file; `sessions`: that file) is one part of the track, without the report,
+    which reads them all: the CI runs one per runner."""
     core, console = root / "core", root / "core" / "console"
     # `install` opens every lane, the python one too: pytest reads the Lucide icons in `node_modules` (core/tests/test_board_look.py), and
     # without them that test is skipped, so the lane would count one test fewer than the whole track.
@@ -129,17 +135,21 @@ def default_steps(root: Path, fast: bool = False, lane: Lane | None = None) -> l
         Step("lint", ("pnpm", "lint"), console),
         Step("typecheck", ("pnpm", "typecheck"), console, True),  # before `test`, which takes longer: a type error shows sooner
         Step("test", ("pnpm", "test"), console),
-        *([] if fast else [Step("e2e", ("pnpm", "e2e"), console, True)]),
     ]
+
+    def e2e(script: str) -> list[Step]:
+        return [] if fast else [Step("e2e", ("pnpm", script), console, True)]
+
     if lane is not None:
-        if lane not in LANES:
-            raise ValueError(f"unknown lane {lane!r}: {', '.join(LANES)}")
-        return [*first, *(python if lane == "python" else node)]
+        if lane not in lanes(fast):
+            raise ValueError(f"unknown lane {lane!r}: {', '.join(lanes(fast))}")
+        parts = {"python": python, "console": [*node, *e2e("e2e:others")], "sessions": e2e("e2e:sessions")}
+        return [*first, *parts[lane]]
     if fast:  # the report is light: no coverage, no ESLint, and it reads the JUnit files of pytest and the console only
         report = Step("report", ("uv", "run", "python", "tools/report.py", "--fast", REPORT_FILE), core, False, core / REPORT_FILE)
     else:
         report = Step("report", ("uv", "run", "python", "tools/report.py", REPORT_FILE), core, True, core / REPORT_FILE)
-    return [*first, *python, *node, report]
+    return [*first, *python, *node, *e2e("e2e"), report]
 
 
 def steps_for(declared: Sequence[TestStepView], root: Path, fast: bool = False, lane: Lane | None = None) -> list[Step] | None:
@@ -262,7 +272,8 @@ def run_tests(
     lane: Annotated[
         str | None,
         typer.Option(
-            "--lane", help="Only one lane of the track, `python` or `console` (what the CI runs, one per runner); it measures nothing."
+            "--lane",
+            help="Only one lane of the track, `python`, `console` or, not with `--fast`, `sessions` (what the CI runs, one per runner); it measures nothing.",
         ),
     ] = None,
     detach: Annotated[
@@ -274,7 +285,7 @@ def run_tests(
 ) -> None:
     """Run the steps to pass before pushing, in this repository's tree: the board's (`[\\[test]]`), else Debussy's own. A light step runs
     here, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's
-    fast track: the checks under 3 minutes on the CI, in two lanes, the full suite left for later; it measures, without coverage. `--lane python|console`: one lane of the track (the CI's), nothing measured. For a long suite (a tool call has a time
+    fast track: the checks under 3 minutes on the CI, in two lanes, the full suite left for later; it measures, without coverage. `--lane python|console|sessions`: one lane of the track (the CI's), nothing measured. For a long suite (a tool call has a time
     limit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`."""
     settings = wiring.settings()
     if kernel_settings.checkout() is None or settings.instance is not None:
@@ -299,8 +310,8 @@ def _suite(  # type: ignore[no-untyped-def]
     s = Site.of(settings)
     d = wiring.debussy(settings if isolated else None)
     who = DIRECTOR if isolated else caller_of(d)
-    if lane is not None and lane not in LANES:
-        raise invalid("LANE", f"couloir inconnu {lane!r} : {', '.join(LANES)}")
+    if lane is not None and lane not in lanes(fast):
+        raise invalid("LANE", f"couloir inconnu {lane!r} : {', '.join(lanes(fast))}")
     if not board and who.kind == "session":
         board = _board_of(d, who.ref)
     root = repository(s)
@@ -358,7 +369,7 @@ def _suite(  # type: ignore[no-untyped-def]
             report = x.report.read_text(errors="replace")
     typer.echo(f"all {len(steps)} steps passed")
     if lane is not None:
-        typer.echo(f"TEST: lane {lane} only: nothing is measured, the report needs both lanes", err=True)
+        typer.echo(f"TEST: lane {lane} only: nothing is measured, the report needs them all", err=True)
         return
     if isolated:
         typer.echo(
