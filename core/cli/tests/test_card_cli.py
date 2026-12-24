@@ -8,7 +8,7 @@ import pytest
 from conftest import card_branch, card_to_merge, git, seen_of, tree_of
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
-from debussy.card import Change, Decide, Measure, NewCard, TimelineRow, TimeSplit
+from debussy.card import Arm, Change, Decide, Measure, NewCard, RoutineRun, TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -2275,3 +2275,23 @@ def test_create_parent_gives_birth_to_a_sub_card_and_show_says_whose_the_link_is
     assert r.exit_code == 0 and r.output.strip() == "created 2 « Douze »"
     assert "Parent: 1 « Sept », posed by the Director" in cli("card", "show", "--id", "2").output.splitlines()
     assert cli("card", "create", "--title", "Vingt", "--board", "self", "--parent", "99").exit_code == 1
+
+
+def test_a_routines_card_arms_with_why_and_issues_and_show_say_what_was_taken(world, cli):
+    world.define(
+        "p",
+        ISSUES + '[[types]]\nid = "pick"\nhandler = "arming-agent"\n'
+        '[[routines]]\nid = "relance"\nlabel = "Relance"\nevery = "1h"\ntype = "pick"\ntitle = "Armer"\n'
+        'arms = { group = "backlog", type = "fix" }\n',
+    )
+    world.boards.group("p", GroupIssues(id="backlog", assignee=""))
+    world.on_github["acme/produit"] = [Issue(12, "Le tableau"), Issue(7, "Une autre")]
+    chooser = world.cards.create(RoutineRun("p", "relance")).id
+    session = Caller("session", world.cards.get(str(chooser)).handler.id)
+    world.cards.create(Arm(board="p", issue=12, why="La plus ancienne."), session)
+    shown = cli("card", "show", "--id", "2").output
+    assert f"picked by card {chooser} (routine « Relance »): La plus ancienne." in shown
+    cli("card", "archive", "--id", "2", "--reason", "Abandonnée")
+    out = cli("card", "issues", "--board", "p").output
+    assert "#12    had card 2 Le tableau" in out and "-- 2 issue(s), 1 never had a card" in out
+    assert cli("card", "arm", "--board", "p", "--issue", "12", "--why", "Encore.").exit_code == 0

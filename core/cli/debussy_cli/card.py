@@ -27,8 +27,10 @@
     debussy card pulls --board B [--group G] [--json]
         the open pull requests of one of the board's pull groups (default: its first), read on GitHub now, each with the card that arms
         or holds it, or why it cannot be armed (FORK, ARMED, HELD…); arming one is `debussy card arm --pull`
-    debussy card arm --board B --issue N [--group G] [--type T] [--json]
-        a card armed from the issue N of one of the board's groups: its title and text the issue's, which it keeps
+    debussy card arm --board B --issue N [--group G] [--type T] [--why LINE] [--json]
+        a card armed from the issue N of one of the board's groups: its title and text the issue's, which it keeps; from a routine's
+        card (card 670), the group and type are its routine's `arms`, --why is required, and it arms one issue that never had a card;
+        refused: ARMED, NOT_IN_GROUP, ROUTINE_ARMS, ARMED_ONCE, ALREADY_CARDED
     debussy card arm --board B --pull 42|#42|owner/name#42|URL [--type T] [--brief B] [--json]
         a card armed from a pull request that exists (card 442): its title and text the pull request's, followed by --brief; it keeps the pull
         request, declares its head and base as its branch (it pushes on that head), and is born at the state its type is born in;
@@ -514,13 +516,13 @@ def issues(board: Board = "", group: Group = "", as_json: Json = False) -> None:
         raise invalid("BOARD", "give --board")
 
     def row(a: ArmableIssue) -> str:
-        card = f"card {a.card}" if a.card else "-"
+        card = f"card {a.card}" if a.card else f"had card {a.past}" if a.past else "-"
         labels = f"  [{', '.join(a.issue.labels)}]" if a.issue.labels else ""
         return f"#{a.issue.number:<5} {card:<10} {a.issue.title}{labels}"
 
     def text(x: ArmableIssues) -> str:
         head = f"group {x.group.id} « {x.group.label} » of {x.repository}: {x.group.criteria}"
-        return "\n".join([head, *(row(a) for a in x.issues), f"-- {len(x.issues)} issue(s)"])
+        return "\n".join([head, *(row(a) for a in x.issues), f"-- {len(x.issues)} issue(s), {x.left} never had a card"])
 
     output(wiring.debussy().cards.armable(board, group), as_json, text)
 
@@ -542,6 +544,7 @@ def arm(
         ),
     ] = "",
     brief: Annotated[str, typer.Option("--brief", help="Written after the text of the issue or of the pull request.")] = "",
+    why: Annotated[str, typer.Option("--why", help="From a routine's card: why this issue, one line.")] = "",
     as_json: Json = False,
 ) -> None:
     """Arm a card from an issue of one of its board's groups (its title and text become the card's, which keeps the issue), or
@@ -559,7 +562,7 @@ def arm(
         taken = Pulled.model_validate({"board": board, "pull": pull, "type": type, "state": state, "brief": brief})
         output(debussy.cards.create(taken, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.pull}")
         return
-    req = Arm.model_validate({"board": board, "group": group, "issue": issue, "type": type, "brief": brief})
+    req = Arm.model_validate({"board": board, "group": group, "issue": issue, "type": type, "brief": brief, "why": why})
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.issue}")
 
 
@@ -588,6 +591,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
         ]
         if c.issue:
             lines.append(f"armed from {c.issue}  {c.issue_url}")
+        if p := d.picked:
+            lines.append(f"picked by card {p.card} (routine « {p.routine_label} »): {p.why}")
         if c.pull:
             lines.append(f"resumes {c.pull}  {c.pull_url}")
         if c.learns:

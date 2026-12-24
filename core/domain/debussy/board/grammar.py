@@ -247,8 +247,9 @@ whose grammar is this module's:
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
     empty = true                        # only when every card of the board is done or archived (none at work, at a verdict, aside)
-    [routines.arms]                     # optional: what its card may arm (default: nothing bounds it). A routine that arms is born off, and opens no card
-                                        # once the board has `[routines] live` cards alive, as the instance's `debussy.toml` says it
+    [routines.arms]                     # optional: what its card may arm (default: it arms nothing). A routine that arms is born off; its
+                                        # card arms one issue that never had a card; it opens none once the board has `[routines] live`
+                                        # cards alive (`debussy.toml`); only the Director switches it on or runs it
     group = "framed"                    # required: an issue of this issue group (one the board holds)
     type = "work"                       # required: into a card of this type (one the board declares)
 
