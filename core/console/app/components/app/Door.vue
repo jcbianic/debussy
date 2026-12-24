@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Schemas } from "~/utils/gateway.gen";
 
-const props = defineProps<{ sending: boolean; failure: string; login?: string; existed?: boolean; name?: string | null; version?: string | null }>();
+const props = defineProps<{ sending: boolean; failure: string; login?: string; existed?: boolean; name?: string | null; version?: string | null; phone?: string | null }>();
 const { t } = useI18n();
 const emit = defineEmits<{ give: [opening: Schemas["Opening"]] }>();
 const id = useId();
@@ -46,5 +46,6 @@ watch(() => props.failure, async (failure) => {
     <!-- eslint-disable-next-line vue/no-v-html -- byHtml escapes -->
     <span class="curtain__head" v-html="byHtml(name, by)" />
     <UButton class="door__give" type="submit" :label="sending ? $t('shell.door.opening') : $t('shell.door.open')" :loading="sending" data-test="director-give" />
+    <AppDoorPhone v-if="phone" :address="phone" />
   </form>
 </template>

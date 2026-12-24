@@ -17,6 +17,7 @@ async function retry() {
   retrying.value = true;
   try { await refresh(); } finally { retrying.value = false; }
 }
+const phone = phoneAddress(useRequestURL());
 const sending = ref(false);
 const failure = ref("");
 const failField = ref<"key" | "login" | "name" | "password" | "">("");
@@ -77,6 +78,6 @@ onMounted(() => {
 <template>
   <AppCurtain :state="curtain" :kept="kept" starting @retry="retry">
     <AppFound v-if="founding && read" :asks-key="!key" :fail-field="failField" :name="kept?.name" :version="kept?.version" :sending="sending" :failure="failure" @found="found" />
-    <AppDoor v-else-if="!founding" :login="typed" :existed="existed" :name="kept?.name" :version="kept?.version" :sending="sending" :failure="failure" @give="give" />
+    <AppDoor v-else-if="!founding" :login="typed" :existed="existed" :name="kept?.name" :version="kept?.version" :phone="phone" :sending="sending" :failure="failure" @give="give" />
   </AppCurtain>
 </template>
