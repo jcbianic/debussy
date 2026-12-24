@@ -190,7 +190,7 @@ test("532:C5 a card that becomes due while the board is open moves no tile; a re
     writeFileSync(demo, "# La démo\n");
     const deposited = await page.evaluate(() => performance.now());
     assert.equal(instance.debussy("card", "artifact", "--id", String(withoutPlan), "--type", "demo", "--file", demo).status, 0, "the demo is not deposited");
-    await page.locator("[data-test=board-to-decide]").waitFor({ timeout: 60_000 });
+    await page.locator("[data-test=board-to-decide]").waitFor();
     await settle(1500);
     const after = await boxes();
     assert.equal(await page.locator("[data-test=board-pinned]").count(), 0, "the card was pinned while the page was open");

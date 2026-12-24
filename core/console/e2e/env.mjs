@@ -15,12 +15,14 @@ export function cleanEnv(shell) {
 }
 
 /** A browser of the e2e. It reaches this machine alone: the door draws a page of Spotify (`CurtainMusic.vue`), which now and then wrote an error of its own in the console, and a test took it for ours. Nothing answers at this proxy, and the shell's own is not asked.
- *  A load of its pages (`goto`, `reload`, `goBack`, `goForward`) returns once the console listens: what the server drew looks ready before, but a click made then is lost and what is typed is emptied, on a slow machine first. A load that says what it waits for (`waitUntil`) returns then. */
+ *  A load of its pages (`goto`, `reload`, `goBack`, `goForward`) returns once the console listens: what the server drew looks ready before, but a click made then is lost and what is typed is emptied, on a slow machine first. A load that says what it waits for (`waitUntil`) returns then.
+ *  A wait gives up after 60 s: a page may rest 30 s between two reads (`LEDGER_QUIET_MS`), which is Playwright's own limit. */
 export async function launched(type) {
   const browser = await type.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "127.0.0.1" } });
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (...options) => {   // `browser.newPage` makes its context here too
     const context = await newContext(...options);
+    context.setDefaultTimeout(60_000);
     context.on("page", listening);
     return context;
   };

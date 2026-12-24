@@ -5,7 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { existsSync, globSync, readdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import { runInNewContext } from "node:vm";
@@ -49,14 +49,14 @@ async function launchedPage() {
   const did = [];
   const loads = Object.fromEntries(["goto", "reload", "goBack", "goForward"].map((load) => [load, async () => { did.push(load); return `${load} answered`; }]));
   const page = { ...loads, waitForFunction: async (listens) => { did.push(listens); } };
-  const context = new EventEmitter();
+  const context = Object.assign(new EventEmitter(), { setDefaultTimeout: (ms) => did.push(ms) });
   const browser = await launched({ launch: async ({ proxy }) => { did.push(proxy.bypass); return { newContext: async ({ locale }) => { did.push(locale); return context; } }; } });
   (await browser.newContext({ locale: "fr" })).emit("page", page);
   return { page, did };
 }
 
-test("a browser `launched` reaches this machine alone, and takes the options of its contexts", async () => {
-  assert.deepEqual((await launchedPage()).did, ["127.0.0.1", "fr"]);
+test("a browser `launched` reaches this machine alone, and its waits outlast the 30 s a page may rest between two reads", async () => {
+  assert.deepEqual((await launchedPage()).did, ["127.0.0.1", "fr", 60_000]);
 });
 
 test("a load returns once the console listens, or as soon as what it says it waits for", async () => {
@@ -68,6 +68,25 @@ test("a load returns once the console listens, or as soon as what it says it wai
   assert.deepEqual(did.map((x) => (typeof x === "function" ? "listens" : x)), ["goto", "listens", "reload", "listens", "goBack", "listens", "goForward", "listens", "goto"]);
   const listens = (drawn, useNuxtApp) => runInNewContext(`(${did[1]})()`, { document: { getElementById: () => drawn }, window: { useNuxtApp } });   // its text alone, in a page, as Playwright has it run
   assert.deepEqual([listens({}), listens({}, () => ({ isHydrating: true })), listens({}, () => ({ isHydrating: false })), listens(null)], [false, false, true, true], "drawn by the server, being taken over, live, and a page that is not the console's");
+});
+
+// The limits a wait on a page gives itself, where and how many: each proves something. Any other is a guess at the machine's pace.
+const LIMITS = {
+  "ssr-reads.e2e.test.mjs 8_000": 1,   // the sidebar's counts come before they are read again (10 s)
+  "sessions.e2e.test.mjs 20_000": 5,   // a change was heard: a page reads again by itself after 30 s only
+  "sessions.e2e.test.mjs 90_000": 3, "shell.e2e.test.mjs 90_000": 1,   // a whole restart
+  "sessions.e2e.test.mjs 3000": 1,   // a click tried again (`showTab`)
+};
+
+test("a wait on a page gives no limit of its own, but those that prove something", () => {
+  const given = {};
+  for (const [file, source] of E2E) for (const line of source.split("\n").filter((l) => !/\bspawnSync\(/.test(l))) {   // the stop of an instance, bounded
+    for (const [, ms] of line.matchAll(/\btimeout: ?([\d_]+)/g)) {
+      const at = `${basename(file)} ${ms}`;
+      if (Number(ms.replaceAll("_", "")) < 120_000) given[at] = (given[at] ?? 0) + 1;   // a test's own limit, from there on
+    }
+  }
+  assert.deepEqual(given, LIMITS);
 });
 
 test("every e2e test gives its own limit, its options spread with it: the runner bounds a whole file", () => {

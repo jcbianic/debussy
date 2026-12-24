@@ -106,10 +106,10 @@ test("a session told --runner runs at the runner: its steps show in the console,
   const session = await until("the session", async () => (await (await gateway("/sessions/aleph")).json()).session);
   await page.goto(`${BASE}/observability/sessions/${session.id}`);
   const work = page.locator("[data-test=work]").first();   // the run told here: the end of `fille` may wake `aleph` for another one
-  await work.waitFor({ timeout: 60_000 });
+  await work.waitFor();
   await work.getByRole("button", { name: /Travail/ }).click();
   await until("its five steps", async () => (await work.locator("[data-test=tool]").count()) === 5, { tries: 150 });   // streamed from the runner, parsed at the Hub
-  await page.locator("[data-test=chat]").getByText(/^Réponse à : WHOAMI/).waitFor({ timeout: 30_000 });
+  await page.locator("[data-test=chat]").getByText(/^Réponse à : WHOAMI/).waitFor();
   const whoami = await until("whoami.out", () => leftBy("whoami.out"));
   const [code, ...said] = readFileSync(whoami, "utf8").split("\n");
   assert.equal(code, "0", said.join("\n"));
@@ -137,7 +137,7 @@ test("stop kills the run at the runner", EACH, async () => {
 test("Observabilité draws the runner's line, the same as `debussy runner list`", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   const line = page.locator("[data-test=runner]").filter({ hasText: RUNNER });
-  await line.waitFor({ timeout: 30_000 });
+  await line.waitFor();
   assert.match(await line.innerText(), new RegExp(LOGIN));
   assert.equal(await line.locator("[data-test=runner-state]").getAttribute("data-state"), "present");
   assert.match(hub("runner", "list").stdout, new RegExp(RUNNER));
