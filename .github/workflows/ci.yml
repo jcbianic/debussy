@@ -10,13 +10,14 @@ name: ci
 # `fast` runs on every pull request, whatever its base (stacked pull requests get their check too), on every push to `next`, and by hand.
 # `pull_request` only, never `pull_request_target`: a fork's pull request sees no secret and runs with a read-only token.
 # Nothing is cancelled on `next`: each commit keeps its own `fast`, since `main` may only advance to a commit whose `fast` is green.
-# `full` runs `debussy test` (e2e included) on every push to `next` and by hand, never on a pull request, where it shows as skipped.
-# It is not required: `fast` keeps the gate. Its run summary (tab Summary) reads the JUnit files there are, red or green, and the figures of
-# debussy-report.json; it publishes the JUnit reports (`full-reports`) every time. A red run never writes debussy-report.json,
-# since `debussy test` stops at the first failing step.
-# `full` sets DEBUSSY_QUEUE_TIMEOUT to 38m: the e2e step (a heavy queue job) would otherwise be killed at the queue's 30 min default (exit 124,
-# no failure named); 38 min, the 6 min of the steps before it and a setup of up to 22 min (under one as a rule, more when the mirror the browsers'
-# system packages come from is slow) stay under `timeout-minutes: 70`, so the queue cuts, never GitHub.
+# `full` runs the full track (e2e included) on every push to `next` and by hand, never on a pull request, where it shows as skipped. It takes
+# its three lanes, one runner each: `sessions` is the longest file of the e2e (about 23 min), so the track lasts as long as that file, not as all.
+# It is not required: `fast` keeps the gate. Each lane's run summary (tab Summary) reads the JUnit files it wrote, red or green, and each
+# publishes them (`full-reports-<lane>`) every time. The report runs in the lane `python`, whose coverage it reads, when that lane is green:
+# its figures are in that lane's summary, where `tests.*` counts pytest alone.
+# `full` sets DEBUSSY_QUEUE_TIMEOUT to 38m: an e2e step (a heavy queue job) would otherwise be killed at the queue's 30 min default (exit 124,
+# no failure named) on a slow runner; 38 min, the 2 min of the steps before it and a setup of up to 22 min (under one as a rule, more when the
+# mirror the browsers' system packages come from is slow) stay under `timeout-minutes: 70`, so the queue cuts, never GitHub.
 # The job id `fast` is the check name that .github/rulesets/ requires: do not rename it, give it a `name:` or a matrix (`lane` has one),
 # or the required check never shows up and every pull request is blocked.
 
@@ -36,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false # both lanes say their faults on the same push
       matrix:
-        lane: [python, console] # = checkout.LANES (guarded by test_checkout)
+        lane: [python, console] # = checkout.lanes(True) (guarded by test_checkout)
     # The queue caps memory at a quarter of the RAM (about 4 GiB here), which kills pytest -n auto (exit 137). The runner is
     # dedicated to the job, so the cap is lifted.
     env:
@@ -79,6 +80,10 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 70
+    strategy:
+      fail-fast: false # every lane says its faults on the same push
+      matrix:
+        lane: [python, console, sessions] # = checkout.lanes(False) (guarded by test_checkout)
     env:
       DEBUSSY_QUEUE_MEM: "0"
       DEBUSSY_QUEUE_TIMEOUT: "38m"
@@ -99,13 +104,18 @@ jobs:
           cache: pnpm
           cache-dependency-path: core/console/pnpm-lock.yaml
       - name: Console dependencies, Chromium and WebKit
+        if: matrix.lane != 'python'
         working-directory: core/console
         run: |
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium webkit
-      - name: Full suite
+      - name: Lane
         working-directory: core
-        run: uv run debussy test
+        run: uv run debussy test --lane ${{ matrix.lane }}
+      - name: Report
+        if: matrix.lane == 'python'
+        working-directory: core
+        run: uv run python tools/report.py .venv/debussy-report.json
       - name: Summary
         if: always()
         run: >
@@ -116,7 +126,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: full-reports
+          name: full-reports-${{ matrix.lane }}
           include-hidden-files: true
           if-no-files-found: warn
           path: |

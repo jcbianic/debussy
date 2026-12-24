@@ -1,7 +1,9 @@
 """`debussy test` through typer: the steps of the caller's board (`[[test]]`, ADR 0052), else Debussy's own, run in the repository's tree; a
 light step where `debussy test` runs, a heavy one as a job of the queue (a fake executor here), the first failure stopping the rest. Run from a checkout, it runs Debussy's own steps on a runtime of its own (card 72)."""
 
+import json
 import os
+import shlex
 import subprocess
 import tempfile
 from pathlib import Path
@@ -134,27 +136,37 @@ def test_debussys_fast_track_is_the_checks_then_a_light_report_with_pytest_spare
 
 
 @pytest.mark.proves("468:C6")
-def test_the_fast_track_is_its_two_lanes_then_the_report(tmp_path):
+def test_a_track_is_its_lanes_then_the_report(tmp_path):
+    root = debussy_checkout(tmp_path)
+    (root / "core" / "console" / "node_modules").mkdir(parents=True)
+    assert (checkout.lanes(True), checkout.lanes(False)) == (("python", "console"), ("python", "console", "sessions"))
     for fast in (False, True):
-        root = debussy_checkout(tmp_path / str(fast))
-        (root / "core" / "console" / "node_modules").mkdir(parents=True)
         whole = checkout.default_steps(root, fast)
-        python, console = (checkout.default_steps(root, fast, lane=x) for x in checkout.LANES)
-        assert checkout.LANES == ("python", "console")
-        assert [s.id for s in python] == ["ruff", "format", "imports", "mypy", "pytest"]
-        assert [s.id for s in console] == ["types", "lint", "typecheck", "test", *([] if fast else ["e2e"])]
-        assert whole == [*python, *console, whole[-1]] and whole[-1].id == "report"  # the same steps, the same argv: the counts cannot move
+        lanes = [s for x in checkout.lanes(fast) for s in checkout.default_steps(root, fast, lane=x)]
+        assert " ".join(s.id for s in whole) == f"ruff format imports mypy pytest types lint typecheck test {'' if fast else 'e2e '}report"
+        assert lanes[:9] == whole[:9]  # the same steps, the same argv: the counts cannot move
+        assert [(s.id, s.argv) for s in lanes[9:]] == ([] if fast else [("e2e", ("pnpm", "e2e:others")), ("e2e", ("pnpm", "e2e:sessions"))])
 
 
-def test_default_steps_refuses_a_lane_it_does_not_know(tmp_path):
-    with pytest.raises(ValueError, match="lane"):
-        checkout.default_steps(debussy_checkout(tmp_path), True, "x")  # type: ignore[arg-type]
+def test_the_two_parts_of_the_e2e_are_the_whole_and_share_no_file():
+    console = Path(__file__).parents[2] / "console"
+    scripts = json.loads((console / "package.json").read_text())["scripts"]
+    globs = {x: shlex.split(scripts[x])[2:] for x in ("e2e", "e2e:others", "e2e:sessions")}
+    assert globs["e2e:sessions"] == ["e2e/sessions.e2e.test.mjs"] and (console / globs["e2e:sessions"][0]).is_file()
+    assert globs["e2e:others"] == [x.replace("e2e/*.", "e2e/!(sessions).") if x.startswith("e2e/") else x for x in globs["e2e"]]
+
+
+def test_default_steps_refuses_a_lane_its_track_does_not_have(tmp_path):
+    root = debussy_checkout(tmp_path)
+    for lane in ("x", "sessions"):
+        with pytest.raises(ValueError, match="lane"):
+            checkout.default_steps(root, True, lane)  # type: ignore[arg-type]
 
 
 def test_install_opens_every_lane_and_the_whole_track_when_node_modules_is_missing(tmp_path):
     root = debussy_checkout(tmp_path)
-    for lane in (None, *checkout.LANES):
-        steps = checkout.default_steps(root, True, lane)
+    for lane in (None, *checkout.lanes(False)):
+        steps = checkout.default_steps(root, False, lane)
         assert steps[0].id == "install" and [s.id for s in steps].count("install") == 1
 
 
@@ -177,7 +189,7 @@ def test_a_lane_runs_its_steps_and_measures_nothing_saying_so(world, cli, termin
     assert measures(world) == []
 
 
-@pytest.mark.parametrize("args", [("--lane", "x"), ("--lane", "python")])
+@pytest.mark.parametrize("args", [("--lane", "x"), ("--fast", "--lane", "sessions"), ("--lane", "python")])
 def test_an_unknown_lane_or_a_lane_on_a_board_with_its_own_steps_is_refused_and_runs_nothing(world, cli, terminal, alpha, args):
     r = cli("test", *args, env={"DEBUSSY_SESSION_ID": alpha})
     assert r.exit_code == 2 and terminal.ran == [] and world.queue.list() == []
@@ -197,11 +209,15 @@ def test_detach_hands_the_lane_to_the_job(world, cli, terminal, repo, monkeypatc
 def test_the_ci_runs_every_lane_and_its_fast_check_is_green_only_when_every_lane_is():
     ci = (Path(__file__).parents[3] / ".github" / "workflows" / "ci.yml").read_text()
     lane, fast = ci.split("\n  lane:")[1].split("\n  fast:")[0], ci.split("\n  fast:")[1].split("\n  full:")[0]
-    assert f"lane: [{', '.join(checkout.LANES)}]" in lane  # a third lane in default_steps breaks this
+    assert f"lane: [{', '.join(checkout.lanes(True))}]" in lane  # another lane in default_steps breaks this
     assert "matrix.lane" in lane.split("concurrency:")[1].split("steps:")[0]  # or the two legs of a pull request cancel each other
     assert "uv run debussy test --fast --lane ${{ matrix.lane }}" in lane
     assert "needs: lane" in fast and "if: always()" in fast  # a skipped job counts as passed for a required check
     assert 'test "$LANES" = success' in fast and "needs.lane.result" in fast
+    full = ci.split("\n  full:")[1]
+    assert f"lane: [{', '.join(checkout.lanes(False))}]" in full and "fail-fast: false" in full
+    assert "uv run debussy test --lane ${{ matrix.lane }}" in full
+    assert f"run: {' '.join(checkout.default_steps(Path())[-1].argv)}\n" in full  # the report, as the whole track runs it
 
 
 def test_the_consoles_types_are_generated_before_its_tests_which_import_them(tmp_path):
