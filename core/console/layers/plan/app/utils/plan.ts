@@ -73,6 +73,12 @@ export function planForm(intake: Pick<PlanIntake, "board" | "type" | "brief"> | 
   return { board: board?.id ?? "", type, brief: intake?.brief ?? "" };
 }
 
+/** The form once its intake says something else: the board with its type, and the brief, each follows it unless the Director changed it. */
+export const planFormNext = (form: PlanForm, before: PlanForm, now: PlanForm): PlanForm => ({
+  ...(form.board === before.board && form.type === before.type ? { board: now.board, type: now.type } : { board: form.board, type: form.type }),
+  brief: form.brief === before.brief ? now.brief : form.brief,
+});
+
 /** The same form on another board: the types are the board's, so the type is chosen again. */
 export const planFormOn = (form: PlanForm, board: string, boards: readonly PlanBoard[]): PlanForm =>
   ({ ...form, board, type: onlyType(boards.find((b) => b.id === board)) });

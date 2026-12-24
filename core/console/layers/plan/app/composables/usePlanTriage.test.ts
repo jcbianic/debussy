@@ -306,6 +306,40 @@ test("491:C6 an address that changes without changing the scope leaves the form 
   await unmount();
 });
 
+/** An intake as an agent made it precise since the form was filled with it. */
+const PRECISE = { board: "b1", type: "bug", brief: "le brief précisé", feature: "feature:2", addressee: "alma" };
+const written = (result: ReturnType<typeof usePlanTriage>) => ({ ...result.form.value, feature: result.feature.value.feature, addressee: result.addressee.value });
+
+test("an intake that says something else while it is in front is followed by the form, and ranked as it is now", async () => {
+  const live = serve([idea(1, "A", { ...CHOSEN, brief: "le brief d'avant" })]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  live[0] = idea(1, "A", PRECISE);
+  await result.refresh();
+  assert.deepEqual(written(result), PRECISE);
+  await result.rank();
+  assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => c.body), [{ key: "intake:1", change: { kind: "triaged", triage: "ready", board: "b1", type: "bug", brief: "le brief précisé" } }], "neither its addressee nor its feature are given back what they were");
+  await unmount();
+});
+
+for (const [what, wrote] of Object.entries({
+  "its brief": { brief: "en cours de saisie" }, "its type": { type: "feature" }, "its board": { board: "b2", type: "page" }, "its feature": { feature: PLAN_NEW_FEATURE }, "its addressee": { addressee: "jo" },
+})) test(`what the Director wrote of an intake, ${what}, is kept when it says something else, and the rest follows`, async () => {
+  const live = serve([idea(1, "A", { board: "b1", type: "", brief: "le brief d'avant" })]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  const { feature, addressee, ...form } = { ...written(result), ...wrote };
+  result.form.value = form;
+  result.feature.value = { ...result.feature.value, feature };
+  result.addressee.value = addressee;
+  result.dropping.value = true;
+  live[0] = idea(1, "A", PRECISE);
+  await result.refresh();
+  assert.deepEqual(written(result), { ...PRECISE, ...wrote });
+  assert.equal(result.dropping.value, true, "what is open stays open");
+  await unmount();
+});
+
 const offered = () => nuxt.toasts.filter((t) => t.open !== false);
 
 test("633:C8 after two decisions a single « Annuler » is open, and it undoes the second; `z` takes it off", async () => {
