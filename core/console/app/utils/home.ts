@@ -230,12 +230,7 @@ export function homeDirectThreads(sessions: readonly Direct[], now: number): Hom
 export const homePlaceSaid = (th: Pick<HomeThread, "place" | "title">): string => (th.title.toLowerCase().includes(th.place.toLowerCase()) ? "" : th.place);
 
 export interface HomeCardBoard { id: string; name: string; is_self: boolean; states: readonly { id: string; label: string; end: "" | "success" | "failure" }[] }
-/** A board's cards and what each is doing, as the Home draws them. */
-interface HomeCards {
-  cards: readonly Pick<Schemas["CardView"], "id" | "title" | "state" | "state_at" | "created_at" | "learns" | "learns_name">[];
-  activity: Readonly<Record<string, Pick<Schemas["CardActivity"], "word" | "since" | "handler_name">>>;
-}
-export interface HomeCardRead { board: string; listing?: HomeCards | null; failed: boolean }
+export interface HomeCardRead { board: string; cards: readonly Schemas["CardDoing"][]; failed: boolean }
 
 const WORD_STATE: Record<string, ThreadState> = {
   asks: "director", awaits: "director", running: "agent", handed: "agent", queued: "queued", failed: "failed", done: "closed",
@@ -250,18 +245,16 @@ export function homeCardThreads(reads: readonly HomeCardRead[], boards: readonly
   const threads: HomeThread[] = [];
   for (const read of reads) {
     const board = known.get(read.board);
-    if (read.failed || !read.listing || !board) continue;
+    if (read.failed || !board) continue;
     const course = board.states.filter((s) => s.end !== "failure");
-    for (const c of read.listing.cards) {
-      const activity = read.listing.activity[String(c.id)];
-      const word = activity?.word ?? "idle";
-      const state: ThreadState = mine.has(c.id) ? "director" : (WORD_STATE[word] ?? "idle");
+    for (const c of read.cards) {
+      const state: ThreadState = mine.has(c.id) ? "director" : (WORD_STATE[c.word] ?? "idle");
       const at = course.findIndex((s) => s.id === c.state);
       const ended = board.states.find((s) => s.id === c.state)?.end ?? "";
-      const since = state === "closed" ? c.state_at : activity?.since || c.state_at || c.created_at;
+      const since = state === "closed" ? c.state_at : c.since || c.state_at || c.created_at;
       const learning = !!c.learns;
       threads.push({
-        key: `card:${c.id}`, type: learning ? "learning" : "request", state, agent: learning ? c.learns_name : activity?.handler_name ?? "", title: c.title, place: board.name,
+        key: `card:${c.id}`, type: learning ? "learning" : "request", state, agent: learning ? c.learns_name : c.handler_name, title: c.title, place: board.name,
         since, minutes: Math.max(0, Math.floor((now - (Date.parse(since) || now)) / 60_000)), session: "", card: c.id,
         step: at < 0 ? null : { at, of: course.length, label: course[at]!.label }, outcome: state === "closed" ? ended || "success" : "",
         ...(waiting.get(c.id)?.length ? { waiting: waiting.get(c.id) } : {}),

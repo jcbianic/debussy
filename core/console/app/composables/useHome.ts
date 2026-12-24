@@ -23,7 +23,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   // read; if that read failed they stay in a group, never lost.
   const threadBoards = computed(() => homeThreadBoards(reads.boards.value));
   const cardReads = computed(() => reads.cardThreads?.value);
-  const threaded = computed(() => new Set((cardReads.value ?? []).filter((r) => !r.failed && r.listing).map((r) => r.board)));
+  const threaded = computed(() => new Set((cardReads.value ?? []).filter((r) => !r.failed).map((r) => r.board)));
   const groups = computed(() => homeGroups((reads.cards.value ?? []).filter((a) => !lined.value.has(a.card.board) && !threaded.value.has(a.card.board)), looks.value));
   const boardLines = computed(() => homeBoardLines(reads.lines?.value ?? [], looks.value, reads.cards.value ?? []));
   const unfolded = ref<string[]>([]);

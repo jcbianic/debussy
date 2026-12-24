@@ -86,7 +86,7 @@ test("an instance with no board, no card and nothing to attend to is new, once i
   const failed = await open(reads({ boards: ref([]), lines: ref(undefined), linesError: ref(new Error("500")) }));
   assert.equal(failed.result.fresh.value, false, "a failed read is not « nothing »");
   await failed.unmount();
-  const requests = await open(reads({ boards: ref([{ ...board("k7m2qx"), model: "poste" }]), lines: ref([]), cardThreads: ref([{ board: "k7m2qx", failed: false, listing: { cards: [], total: 0, activity: {} } }]) }));
+  const requests = await open(reads({ boards: ref([{ ...board("k7m2qx"), model: "poste" }]), lines: ref([]), cardThreads: ref([{ board: "k7m2qx", failed: false, cards: [] }]) }));
   assert.equal(requests.result.fresh.value, true, "the board of the Instance Steward's requests is the core's: the instance still has none");
   await requests.unmount();
   const own = await open(reads({ boards: ref([{ ...board("k7m2qx"), is_self: true }]), lines: ref([]) }));
@@ -461,7 +461,7 @@ test("563:C6 a card that was answered leaves its group, the group that empties i
 const own = { ...board("self"), is_self: true, model: "", states: [{ id: "cadrage", label: "Cadrage", end: "" }, { id: "merged", label: "Fusionnée", end: "success" }] };
 const post = { ...board("post-hr"), name: "Équipe RH", model: "poste", states: [{ id: "ask", label: "Demande", end: "" }, { id: "done", label: "Faite", end: "success" }] };
 const listed = (b: string, id: number, o: Record<string, unknown> = {}) => ({
-  board: b, failed: false, listing: { cards: [{ id, board: b, title: `Carte ${id}`, state: b === "self" ? "cadrage" : "ask", state_at: "2026-11-27T11:00:00Z", created_at: "2026-11-27T11:00:00Z", learns: b === "self" ? "a1" : "", learns_name: "Ravel" }], total: 1, activity: { [id]: { word: "idle", since: "2026-11-27T11:00:00Z" } } }, ...o,
+  board: b, failed: false, cards: [{ id, title: `Carte ${id}`, state: b === "self" ? "cadrage" : "ask", state_at: "2026-11-27T11:00:00Z", created_at: "2026-11-27T11:00:00Z", learns: b === "self" ? "a1" : "", learns_name: "Ravel", word: "idle", since: "2026-11-27T11:00:00Z", handler_name: "" }], ...o,
 });
 
 test("the learnings and the requests are threads, and a card that awaits the Director is counted once, in the hand, as a thread", async () => {
@@ -481,7 +481,7 @@ test("the learnings and the requests are threads, and a card that awaits the Dir
 test("a post board that cannot be read gives the « requêtes » notice and the learnings stay; its waiting cards stay in a group, never lost", async () => {
   const { result, unmount } = await open(reads({
     boards: ref([own, post]), cards: ref([wait(9, "post-hr", "2026-11-27T11:30:00Z")]),
-    cardThreads: ref([listed("self", 5), { board: "post-hr", failed: true, listing: null }]),
+    cardThreads: ref([listed("self", 5), { board: "post-hr", failed: true, cards: [] }]),
   }));
   assert.deepEqual(result.notices.value, ["requests"]);
   assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["card:5"]);
@@ -492,7 +492,7 @@ test("a post board that cannot be read gives the « requêtes » notice and the 
 });
 
 test("the own board that cannot be read gives the « apprentissages » notice; the conversations' failure gives its own", async () => {
-  const a = await open(reads({ boards: ref([own, post]), cardThreads: ref([{ board: "self", failed: true, listing: null }, listed("post-hr", 9)]) }));
+  const a = await open(reads({ boards: ref([own, post]), cardThreads: ref([{ board: "self", failed: true, cards: [] }, listed("post-hr", 9)]) }));
   assert.deepEqual(a.result.notices.value, ["learnings"]);
   await a.unmount();
   const b = await open(reads({ conversationsError: ref(new Error("500")), conversations: ref(undefined) }));

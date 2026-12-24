@@ -1597,6 +1597,28 @@ class CardListing(View):
     out: int = 0  # with `activity`: how many cards of the whole list, every page, have one or more figures out of range; a count of cards, not a score
 
 
+class CardDoing(View):
+    """A card and what it is doing, in the few words the Home's list draws of it (`BoardReads.doing`)."""
+
+    id: int
+    title: str
+    state: str
+    state_at: str
+    created_at: str
+    learns: str
+    learns_name: str
+    word: str  # its activity's (`CardActivity`), `done` at an end; empty: its board does not read
+    since: str
+    handler_name: str
+
+
+class BoardDoing(View):
+    """A board's cards and what each is doing (`BoardReads.doing`), newest first."""
+
+    board: str
+    cards: list[CardDoing]
+
+
 class WorkCard(View):
     """A card an agent serves on a board (`AgentWork`): its number, title and state as the board words it, and whether a session of the agent works on it."""
 

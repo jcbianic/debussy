@@ -31,6 +31,8 @@ another brick, an extension):
                                                    # INVALID `NOT_TUNABLE` when the type offers none; read once when the form opens. `NewCard(tuning=Tuning(model="sonnet"))` asks one
     cards.reads.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.reads.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
+    cards.reads.doing(["self"], ended_days=7)            # the cards of some boards in progress, and those ended these last days, each in the few words the Home's list draws
+    cards.reads.served("self")                           # what each agent serves on a board, and whether it works there (its team's)
     cards.reads.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)
     cards.progress(ids=[12], issues=["acme/produit#7"])    # how far each card has come, by number, in one batch: its state, column, activity word, outcome (success, failure, none), archived, its sub-cards counted; the ledger alone, an unknown one left out (the Plan brick follows its entries with it, card 265)
     cards.reads.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
@@ -177,6 +179,7 @@ from debussy.card.views import (
     Ask,
     AwaitingCards,
     BoardDelivered,
+    BoardDoing,
     BoardLines,
     BoardReleases,
     BoardStats,
@@ -344,6 +347,7 @@ __all__ = [
     "Ask",
     "AwaitingCards",
     "BoardDelivered",
+    "BoardDoing",
     "BoardLines",
     "BoardReleases",
     "BoardStats",

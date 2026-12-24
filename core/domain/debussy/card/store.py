@@ -321,6 +321,7 @@ def _where(
     asked_from: str = "",
     routine: str = "",
     paused: bool = False,
+    since: str = "",
 ) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
@@ -350,8 +351,8 @@ def _where(
     if isinstance(outside, Mapping):
         if any(outside.values()):
             test, pairs = _outside(outside)
-            terms.append(test)
-            args.append(pairs)
+            terms.append(f"({test} OR state_at >= ?)" if since else test)
+            args += [pairs, since] if since else [pairs]
     elif outside:
         terms.append(f"state NOT IN ({', '.join('?' * len(outside))})")
         args += outside
@@ -561,12 +562,13 @@ class CardStore:
         limit: int = 0,
         offset: int = 0,
         by: Literal["newest", "entered"] = "newest",
+        since: str = "",
     ) -> list[CardEntry]:
         """The cards, newest first; `archived` False (the default) or True keeps only the cards not archived or the archived ones, None
-        all of them; `state`, one or several (none named: no card); `outside`, the states to leave out; `ids`, only these numbers (None: any);
-        `paused`, only those put aside; `by` "entered", the last entry into
+        all of them; `state`, one or several (none named: no card); `outside`, the states to leave out, but for the cards that entered one
+        of them `since` (by board); `ids`, only these numbers (None: any); `paused`, only those put aside; `by` "entered", the last entry into
         the state first, the cards with no date last, the highest number first among equals (`Sort.key`'s order, within one group)."""
-        where, args = _where(board, state, query, archived, outside, ids, asked_from, routine, paused)
+        where, args = _where(board, state, query, archived, outside, ids, asked_from, routine, paused, since)
         page = " LIMIT ? OFFSET ?" if limit or offset else ""
         args += [limit or -1, offset] if page else []
         order = "state_at = '', state_at DESC, id DESC" if by == "entered" else "id DESC"

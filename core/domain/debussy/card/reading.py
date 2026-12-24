@@ -3,6 +3,7 @@
   activity(board, cycles, cards, *, whole, population)   the one read of the activity of cards (card 234): the page, the list and the board say the same
   doing(shown, every)           what each card of a listing's page is doing, whatever their boards, and what of the whole list is out of its range
   board(board, query, only, agent, live, receipts)             a board's cards not archived, placed at their state (`BoardReads.on_board`)
+  whole(board), boards(ids)     a board read whole, or the cards in progress of several in one pass, with what each agent serves there
   facts, families, journal, held, phases, awaits   what a card's journal and deposits say, and what the board's cycles make of it
   card, names, board_names, words, learned, asked   a card seen as the console shows it, and the names and labels it shows
   walk, served, served_of   what each agent of a board serves, from one walk of the registry
@@ -119,15 +120,22 @@ class _Waited:
     waits: tuple[Wait, ...]
 
 
+type Served = dict[
+    str, tuple[builtins.list[int], bool]
+]  # by agent: the cards it serves on a board, and whether it works on one (`served_of`)
+
+
 @dataclass(frozen=True)
 class _ActivityRead:
     """What the cards read are doing (`Reading.activities`), the one reading of activity: the instant it was read at, their activity, what
-    each was judged on (`journal.Judged`), and the board's lines of state. `turns`, the board's capacity held against its whole line, and
-    `lines` are read for the board's header only when asked (`whole`): none otherwise, so that no partial count leaves."""
+    each was judged on (`journal.Judged`), what works for each owner it was read on (`reach`), and the board's lines of state. `turns`, the
+    board's capacity held against its whole line, and `lines` are read for the board's header only when asked (`whole`): none otherwise, so
+    that no partial count leaves."""
 
     at: str
     activity: dict[int, CardActivity]
     judged: dict[int, j.Judged]
+    reach: Mapping[str, Reach]
     lines: dict[str, d.StateLine] | None
     turns: d.Turns | None
 
@@ -455,7 +463,7 @@ class Reading:
                 for c in cards
             }
             mine = {c.id: judged[c.id] for c in cards}
-            found.append(_ActivityRead(now, doing, mine, lines if whole else None, turns if whole else None))
+            found.append(_ActivityRead(now, doing, mine, reach, lines if whole else None, turns if whole else None))
         return found
 
     def _judged(
@@ -708,19 +716,24 @@ class Reading:
         activity is `done`), read among the cards in progress without placing the ended ones, which only grow. One read of the agents'
         names (`Assignments.naming`), whatever the number of cards: a caller that reads many boards opens it around them all."""
         with self._agents.naming():
-            return self._read_boards([board], query, only, agent, live, receipts, lot=lot)[0][board]
+            return self._read_boards([board], query, only, agent, live, receipts, lot=lot)[0][board][0]
+
+    def whole(self, board: str) -> tuple[CardsOnBoard, Served]:
+        """`board` read whole with its receipts, and what each agent serves on it."""
+        with self._agents.naming():
+            return self._read_boards([board], "", None, "", False, True)[0][board]
 
     def surveying(self, boards: int) -> AbstractContextManager[None]:
         """Board's survey (`Boards.surveying`) when `boards` are read, none for one: its tables are asked of by its id, and a loop of reads
         of one board each (the pass) must not read them whole each time."""
         return self._boards.surveying() if boards > 1 else contextlib.nullcontext()
 
-    def boards(self, ids: Sequence[str], *, live: bool, receipts: bool = False) -> tuple[dict[str, CardsOnBoard], dict[str, DomainError]]:
-        """`board` of each of `ids`, all in one pass (card 577): the statements it sends do not grow with the boards nor with their
-        cards. A board that does not read is not there but in the second answer, with why; the others are read. Only `live`: the filters
-        of a page name one board (`board`)."""
+    def boards(self, ids: Sequence[str]) -> tuple[dict[str, tuple[CardsOnBoard, Served]], dict[str, DomainError]]:
+        """`board` of each of `ids`, its cards in progress alone (`live`) with their receipts, and what each agent serves on it, all in one
+        pass (card 577): the statements it sends do not grow with the boards nor with their cards. A board that does not read is not there
+        but in the second answer, with why; the others are read."""
         with self._agents.naming(), self.surveying(len(ids)):
-            return self._read_boards(list(ids), "", None, "", live, receipts, lenient=True)
+            return self._read_boards(list(ids), "", None, "", True, True, lenient=True)
 
     def _read_boards(
         self,
@@ -733,9 +746,10 @@ class Reading:
         *,
         lenient: bool = False,
         lot: str = "",
-    ) -> tuple[dict[str, CardsOnBoard], dict[str, DomainError]]:
-        """`board` of every one of `boards`; a search, the cards named and an agent narrow the one board a caller then names. A board that
-        does not read raises, or with `lenient` is left out and returned with why."""
+    ) -> tuple[dict[str, tuple[CardsOnBoard, Served]], dict[str, DomainError]]:
+        """`board` of every one of `boards`, and what each agent serves on it, nothing when its cards are narrowed; a search, the cards named
+        and an agent narrow the one board a caller then names. A board that does not read raises, or with `lenient` is left out and returned
+        with why."""
         named = only is not None  # the caller's own list is never cut: the agent's filter fills `only` below, which does not make it a list
         cycles: dict[str, Cycles] = {}
         failed: dict[str, DomainError] = {}
@@ -777,9 +791,9 @@ class Reading:
         reads = self.activities([_Slice(b, cycles[b], [*found[b], *drawn[b].beyond, *read_too[b]], every[b]) for b in boards], whole=True)
         parts = [_Part(b, cycles[b], found[b], r) for b, r in zip(boards, reads, strict=True)]
         placed = self._placed(parts, receipts, {} if live else self._follows(parts))
-        shown: dict[str, CardsOnBoard] = {}
+        shown: dict[str, tuple[CardsOnBoard, Served]] = {}
         for b, read in zip(boards, reads, strict=True):
-            shown[b] = self._on_board(
+            on = self._on_board(
                 b,
                 cycles[b],
                 found[b],
@@ -791,6 +805,7 @@ class Reading:
                 total_of[b],
                 tally.get(b, (0, {}))[1],
             )
+            shown[b] = on, self.served_of([c.id for c in every[b] or ()], read.reach)
         return shown, failed
 
     def _blockers_beyond(
@@ -1332,14 +1347,14 @@ class Reading:
         owners = [*([f"board:{board}"] if with_board else []), *map(d.owner, live)]
         return live, (self._agents.reach(owners, MAX_DELEGATION_DEPTH, labelled=False) if owners else {})
 
-    def served(self, board: str) -> dict[str, tuple[builtins.list[int], bool]]:
+    def served(self, board: str) -> Served:
         """What each agent serves on the board (card 42): the cards neither archived nor at an end state that it handles (its
         assignments of the card, archived ones too) or that it serves by a delegation, at any depth; each card once, and whether a
         session of those assignments runs. One walk of the registry, shared with `agent_work`."""
         return self.served_of(*self.walk(board))
 
     @staticmethod
-    def served_of(live: Sequence[int], reached: Mapping[str, Any]) -> dict[str, tuple[builtins.list[int], bool]]:
+    def served_of(live: Sequence[int], reached: Mapping[str, Any]) -> Served:
         links = [
             (n, a.role, _busy(a.current) if a.depth == 0 else any(_busy(s) for s in a.sessions))
             for n in live

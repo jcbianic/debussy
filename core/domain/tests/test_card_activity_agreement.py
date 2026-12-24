@@ -308,7 +308,7 @@ def test_the_open_cards_are_listed_on_as_many_statements_for_ten_cards_as_for_on
     assert statements(1) == statements(10)
 
 
-def test_the_open_cards_are_listed_with_those_that_ended_these_last_days_and_the_others_are_not_read(agree, monkeypatch):
+def test_the_home_reads_the_open_cards_and_those_that_ended_these_last_days_and_not_the_others(agree, monkeypatch):
     agree.at = "2026-11-01T12:00:00Z"
     kept, old, late = new(agree, "Ouverte"), new(agree, "Finie"), new(agree, "Finie hier")
     agree.cards.set(str(old), Change.to_state("done"))
@@ -316,14 +316,34 @@ def test_the_open_cards_are_listed_with_those_that_ended_these_last_days_and_the
     agree.cards.set(str(late), Change.to_state("done"))
     agree.at = "2026-11-08T12:00:00Z"
 
-    def listed(**narrowed):
-        return [c.id for c in agree.cards.list(board="agree", activity=True, **narrowed).cards]
+    def doing(days):
+        [on] = agree.cards.reads.doing(["agree"], days)
+        return [c.id for c in on.cards]
 
-    assert (listed(), listed(open=True)) == ([late, old, kept], [kept])
-    assert (listed(ended_days=7), listed(ended_days=6), listed(ended_days=7, limit=1)) == ([late, old, kept], [late, kept], [late])
+    assert (doing(0), doing(6), doing(7)) == ([kept], [late, kept], [late, old, kept])
     asked = works_read(agree, monkeypatch)
-    listed(ended_days=6)
-    assert set(asked) == {f"card:{kept}", f"card:{late}"}
+    doing(6)
+    assert set(asked) == {f"card:{late}"}, "the open one is read with what awaits and the boards' lines: at this mark it is known"
+
+
+def test_the_home_says_of_each_card_what_its_page_says_and_of_a_board_that_does_not_read_its_cards_alone(agree, monkeypatch):
+    agree.boards.set_capacity("agree", SetCapacity(value=1))
+    running, ended, queued = new(agree, "Alpha"), new(agree, "Beta", "other"), new(agree, "Gamma")
+    agree.cards.set(str(ended), Change.to_state("done"))
+    [on, none] = agree.cards.reads.doing(["agree", "nowhere"], 7)
+    assert [(c.id, c.word) for c in on.cards] == [(queued, "queued"), (ended, "done"), (running, "running")] and none.cards == []
+    for c in on.cards:
+        page = agree.cards.get(str(c.id))
+        assert (c.title, c.state, c.state_at) == (page.card.title, page.card.state, page.card.state_at)
+        assert (c.word, c.since, c.handler_name) == (page.activity.word, page.activity.since, page.activity.handler_name)
+
+    def gone(*args, **kwargs):
+        raise not_found("UNKNOWN", "le fichier du board ne se lit pas")
+
+    agree.at = "2026-12-24T12:00:00Z"
+    monkeypatch.setattr(agree.boards, "holding", gone)
+    assert [(c.id, c.word) for c in agree.cards.reads.doing(["agree"], 7)[0].cards] == [(queued, ""), (ended, ""), (running, "")]
+    assert agree.cards.reads.doing([], 7) == []
 
 
 def test_a_page_that_holds_the_whole_list_reads_it_once(world):

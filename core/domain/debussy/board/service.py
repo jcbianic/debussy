@@ -1388,7 +1388,7 @@ class Boards:
         for id in x.recruits or ():
             posts.setdefault(id, [])
         known = self._agents.agent_personas(posts)  # the team's agents alone, never all of the instance's (and their assignments)
-        served: Mapping[str, tuple[Sequence[int], bool]] = self._read_cards(lambda c: c.served(b.id), {})
+        served: Mapping[str, tuple[Sequence[int], bool]] = self._read_cards(lambda c: c.reads.served(b.id), {})
         return [
             Recruit(
                 agent=id,

@@ -776,8 +776,9 @@ INTERFACE = {
         # every board's groups in one read, for the plan: the list, light, no longer says them
     ),
     "card": (
-        124,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of; card 670: + `SCHEMA_V34`, the card that chose
-        78,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link ; card 663: `Cards.relot`, a renamed lot's cards follow it in Board's transaction
+        125,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of; card 670: + `SCHEMA_V34`, the card that chose; + `BoardDoing`,
+        # the Home's cards of a board in the few words its list draws, read with what `waiting` and `awaiting` read of them
+        79,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link ; card 663: `Cards.relot`, a renamed lot's cards follow it in Board's transaction; + `BoardReads.doing`, the same
     ),
     "host": (
         9,

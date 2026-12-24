@@ -81,7 +81,7 @@ def test_the_cards_are_those_of_served_and_an_end_state_an_archive_or_an_archive
     world.cards.set(str(b), Change.to_state("done"))
     world.cards.set(str(c), Change.archived())
     work = world.cards.agent_work("ms", "reviewer")
-    assert [x.id for x in work.cards] == [a] == world.cards.served("ms")["reviewer"][0]
+    assert [x.id for x in work.cards] == [a] == world.cards.reads.served("ms")["reviewer"][0]
     world.sessions.archive(f"revue-{a}")
     after = world.cards.agent_work("ms", "reviewer")
     assert after.sessions == []

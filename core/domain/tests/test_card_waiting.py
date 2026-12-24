@@ -253,8 +253,9 @@ def test_what_waits_and_what_awaits_the_director_place_the_live_cards_alone(worl
 
 
 def test_waiting_the_boards_lines_and_awaiting_share_one_reading_of_a_board_in_progress_at_a_mark_of_the_ledger(world, monkeypatch):
-    """The Home reads the boards' lines and what awaits the Director, a board's page what waits and what awaits on it: each reads the
-    board's cards in progress, once for all of them while the ledger has not moved, again once it has, or once the clock is far."""
+    """The Home reads the boards' lines, what awaits the Director and what the cards of its threads do, a board's page what waits and what
+    awaits on it: each reads the board's cards in progress, once for all of them while the ledger has not moved, again once it has, or once
+    the clock is far."""
     from debussy.card import Cards, journal
     from debussy.kernel.clock import shifted
 
@@ -273,11 +274,12 @@ def test_waiting_the_boards_lines_and_awaiting_share_one_reading_of_a_board_in_p
         world.cards.reads.lines()
         world.cards.reads.awaiting("wait")
         world.cards.reads.awaiting()
+        world.cards.reads.doing(["wait"])
 
     monkeypatch.setattr(journal, "activity", counted)
     world.at = "2026-11-08T10:00:00Z"
     every_read()
-    assert placed == [live]  # before: once a read, four times
+    assert placed == [live]  # before: once a read, five times
     other = new(world)  # the ledger moved
     every_read()
     assert sorted(placed) == [live, live, other]
