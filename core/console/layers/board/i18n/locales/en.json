@@ -1134,6 +1134,15 @@
       "requestEmpty": "Your message opens a card on the instance's own board. Its handler answers you in this panel.",
       "reading": "The conversation is being read."
     },
+    "versions": {
+      "list": "The board's versions",
+      "count": "{n} version | {n} versions",
+      "created": "created",
+      "commit": "The commit",
+      "noRepository": "This instance is not a git repository: no version of its boards is kept.",
+      "neverCommitted": "This board's file has not been committed yet: its first version will show here.",
+      "unread": "The history cannot be read: {why}"
+    },
     "settings": {
       "minutes": "{n} min",
       "activity": {
@@ -1178,7 +1187,8 @@
       "mode": {
         "label": "Page mode",
         "view": "View",
-        "file": "File"
+        "file": "File",
+        "versions": "Versions"
       },
       "health": {
         "same": "The file reads: the active definition is its own.",

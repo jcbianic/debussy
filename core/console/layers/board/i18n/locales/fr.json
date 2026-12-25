@@ -1134,6 +1134,15 @@
       "requestEmpty": "Votre message ouvre une carte sur le board de l'instance. Son handler vous répond dans ce panneau.",
       "reading": "La conversation se lit."
     },
+    "versions": {
+      "list": "Les versions du board",
+      "count": "{n} version | {n} versions",
+      "created": "création",
+      "commit": "Le commit",
+      "noRepository": "Cette instance n'est pas un dépôt git : aucune version de ses boards n'est gardée.",
+      "neverCommitted": "Le fichier de ce board n'a pas encore été commité : sa première version apparaîtra ici.",
+      "unread": "L'historique ne se lit pas : {why}"
+    },
     "settings": {
       "minutes": "{n} min",
       "activity": {
@@ -1178,7 +1187,8 @@
       "mode": {
         "label": "Mode de la page",
         "view": "Vue",
-        "file": "Fichier"
+        "file": "Fichier",
+        "versions": "Versions"
       },
       "health": {
         "same": "Le fichier se lit : la définition active est la sienne.",

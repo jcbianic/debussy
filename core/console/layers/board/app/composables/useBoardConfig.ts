@@ -74,10 +74,10 @@ export function useBoardConfig(id: Ref<string>) {
 
   const route = useRoute();
   const router = useRouter();
-  const mode = computed<BoardMode>(() => (route.query.vue === "fichier" ? "file" : "view"));
+  const mode = computed<BoardMode>(() => (route.query.vue === "fichier" ? "file" : route.query.vue === "versions" ? "versions" : "view"));
   const setMode = async (to: BoardMode) => {
     const { vue: _, ...rest } = route.query;
-    await router.replace({ query: to === "file" ? { ...rest, vue: "fichier" } : rest });
+    await router.replace({ query: to === "view" ? rest : { ...rest, vue: to === "file" ? "fichier" : "versions" } });
   };
 
   const editing = useAct();

@@ -30,7 +30,7 @@ await Promise.all([c.ready, team.ready, routined.ready]);
 useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined }));
 const { t } = useI18n();
 const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value, refused: c.placesProblem.value, stale: c.stale.value }) : null));
-const modes = computed(() => [{ id: "view" as const, label: t("board.settings.mode.view") }, { id: "file" as const, label: t("board.settings.mode.file") }]);
+const modes = computed(() => [{ id: "view" as const, label: t("board.settings.mode.view") }, { id: "file" as const, label: t("board.settings.mode.file") }, { id: "versions" as const, label: t("board.settings.mode.versions") }]);
 const families = computed(() => (data.value ? boardSettings(data.value, c.places.value, team.recruits.value, routined.routines.value) : []));
 const tally = computed(() => boardTally(families.value));
 const alerts = computed(() => boardAlerts(families.value));
@@ -87,6 +87,7 @@ useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? 
       <template #lots><BoardLotsRegion :id="id" /></template>
     </BoardSettings>
     <BaseNotice v-if="!boardIsPost(data.board) && mode === 'file' && flowProblem" tone="bad" icon="i-lucide-circle-alert" data-test="board-flow-problem">{{ flowProblem }}</BaseNotice>
+    <BoardVersionsRegion v-if="!boardIsPost(data.board) && mode === 'versions'" :board="id" :updated="data.board.updated_at" />
     <BoardDefinition v-if="!boardIsPost(data.board) && file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"

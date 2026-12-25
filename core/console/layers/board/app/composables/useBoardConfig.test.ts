@@ -369,3 +369,16 @@ test("the server, where no watcher runs, draws the page once it is ready with th
   } })).use(i18n));
   assert.deepEqual(drawn, { places: { "board.name": 3 }, draft: "v1", dirty: false, flow: placed({}).workflow });
 });
+
+test("?vue=versions is the versions mode, and setting it writes the address", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  nuxt.route.query = { vue: "versions" };
+  const { result, unmount } = await open();
+  assert.equal(result.mode.value, "versions");
+  nuxt.route.query = { x: "1" };
+  nuxt.onNavigate = (to) => { nuxt.route.query = (to as { query: Record<string, string> }).query; };
+  await result.setMode("versions");
+  assert.deepEqual(nuxt.route.query, { x: "1", vue: "versions" });
+  await unmount();
+});

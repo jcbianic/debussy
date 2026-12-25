@@ -1316,3 +1316,30 @@ span.board-reveal { color: var(--sk-ink3); }
 .lot-panel .chat { flex: 1; height: auto; min-height: 0; }
 .lot-panel .chat__footer { position: relative; background: none; }
 @media (max-width: 640px) { .lot-say, .lane-head__fold { width: 40px; height: 40px; } }
+/* The versions of a board (card 677): a line a version, unfolded in place on its message and its changed lines. */
+.board-versions__count { margin: 0 0 8px; }
+.board-versions { margin: 0; padding: 0; overflow: hidden; list-style: none; }
+.board-versions > li { border-bottom: 1px solid var(--sk-line); }
+.board-versions > li:last-child { border-bottom: 0; }
+.board-versions .disclosure__head { gap: 10px; min-height: 42px; padding: 9px 14px; color: var(--sk-ink3); font-size: 13.5px; }
+.board-versions .disclosure__head:hover, .board-versions .disclosure[data-open] .disclosure__head { background: var(--sk-surface); }
+.board-versions .disclosure__head:focus-visible { outline-offset: -2px; }
+.board-versions .disclosure[data-dense] .disclosure__label { display: grid; flex: 1; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; min-width: 0; color: var(--sk-ink); font-weight: 400; }
+.board-version__at { color: var(--sk-ink2); white-space: nowrap; }
+.board-version__said { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.board-version__text { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.disclosure[data-open] .board-version__text { overflow-wrap: anywhere; white-space: normal; }
+.board-version__said .pill { flex: none; }
+.board-version__delta { display: inline-flex; justify-content: flex-end; gap: 6px; min-width: 76px; font: 600 12px/1 var(--sk-font-mono); }
+.board-version__delta [data-kind="add"] { color: var(--sk-ok); }
+.board-version__delta [data-kind="del"] { color: var(--sk-bad); }
+.board-version__delta [data-zero] { color: var(--sk-ink3); font-weight: 400; }
+.board-versions .disclosure__body { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 12px 14px 14px 38px; border-top: 1px solid var(--sk-line); }
+.board-version__facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.board-version__facts > span { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.board-version__facts .mono { font-size: 12px; }
+.board-version__why { max-width: 72ch; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.board-version__diff { margin: 0; }
+.board-version__diff > span { overflow-wrap: anywhere; white-space: pre-wrap; }
+.board-versions .clamp__box { max-height: 420px; }
+.board-versions .clamp__toggle { padding: 6px 0; color: var(--sk-ink); font-weight: 600; }
