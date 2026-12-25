@@ -56,10 +56,10 @@ onMounted(() => {
   measure();
   if (line || card || !sentinel.value || typeof IntersectionObserver === "undefined") return;
   // The sentinel stays out of view if the scroll the document keeps once shorter (the header's whole height off, at most) is past where it leaves.
-  const room = () => document.documentElement.scrollHeight - (header.value?.$el.offsetHeight ?? 0) - window.innerHeight > sentinel.value!.getBoundingClientRect().bottom + window.scrollY - BAR;
-  watcher = new IntersectionObserver(([e]) => {
-    const past = !!e && !e.isIntersecting && e.boundingClientRect.bottom < BAR;
-    compact.value = past && (compact.value || room());
+  const room = (bottom: number) => document.documentElement.scrollHeight - (header.value?.$el.offsetHeight ?? 0) - window.innerHeight > bottom + window.scrollY - BAR;
+  watcher = new IntersectionObserver(() => {
+    const { bottom } = sentinel.value!.getBoundingClientRect();   // where it is now: the entry says where it was a frame ago, and the page may be back at its top since (`focusSearch`)
+    compact.value = bottom < BAR && (compact.value || room(bottom));
   }, { rootMargin: `-${BAR}px 0px 0px 0px` });
   watcher.observe(sentinel.value);
 });

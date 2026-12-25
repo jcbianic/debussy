@@ -1,5 +1,4 @@
-/* No scroll anchoring on a page: the header turning compact moves the content up, and the browser, which holds the content still by scrolling with it, would bring the sentinel back into view, unfold the header, and so on (e2e: « a card's header turns compact… »). */
-.page { --sk-bleed-l: 28px; --sk-bleed-r: 28px; padding: 24px 28px var(--sk-fab-clear); overflow-anchor: none; }
+.page { --sk-bleed-l: 28px; --sk-bleed-r: 28px; padding: 24px 28px var(--sk-fab-clear); }
 
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .page-head__main { flex: 1 1 240px; min-width: 0; }
@@ -115,7 +114,8 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-head="card"] .page-head { position: static; }
 
 /* The frame of the page to come over the page left (AppArrival): opaque, under the shell's bar, still (nothing pulses while the machine is busy). */
-.shell__main { position: relative; }
+/* No scroll anchoring on a page: the header turning compact moves the content up, and the browser, which holds the content still by scrolling with it, would bring the sentinel back into view, unfold the header, and so on (e2e: « a board's header turns compact… », « from the rail of a board of two repositories… »). Refused here, on the containing block of what a page places out of the flow (its texts for screen readers): refused on the page alone, the browser anchors on one of those. */
+.shell__main { position: relative; overflow-anchor: none; }
 .arrival { position: absolute; inset: 0; z-index: 30; background: var(--sk-ground); cursor: progress; }
 .arrival__page { position: sticky; top: var(--sk-bar-h); display: flex; flex-direction: column; gap: 20px; padding: 24px 28px; }
 .arrival__name { margin: 0; padding: 12px 16px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-docked); color: var(--sk-ink); font-family: var(--sk-font-display); font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }

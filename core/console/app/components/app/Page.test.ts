@@ -9,18 +9,22 @@ import Page from "./Page.vue";
 import { asideFocus, asideToggle, useAside } from "../../composables/useShell.ts";
 import { underHead } from "../../utils/underHead.ts";
 
-type Entry = { isIntersecting: boolean; boundingClientRect: { bottom: number } };
 const observers: FakeObserver[] = [];
 class FakeObserver {
   disconnected = false;
-  observed: unknown[] = [];
-  notify: (entries: Entry[]) => void;
+  observed: Element[] = [];
+  notify: () => void;
   options?: IntersectionObserverInit;
-  constructor(notify: (entries: Entry[]) => void, options?: IntersectionObserverInit) { this.notify = notify; this.options = options; observers.push(this); }
-  observe(el: unknown) { this.observed.push(el); }
+  constructor(notify: () => void, options?: IntersectionObserverInit) { this.notify = notify; this.options = options; observers.push(this); }
+  observe(el: Element) { this.observed.push(el); }
   disconnect() { this.disconnected = true; }
 }
-const seen = (isIntersecting: boolean, bottom: number) => observers.at(-1)!.notify([{ isIntersecting, boundingClientRect: { bottom } }]);
+/** A crossing told while the sentinel's foot is at `bottom`: under the bar's (52) it has left by the top. */
+const told = (bottom: number) => {
+  const { observed, notify } = observers.at(-1)!;
+  observed[0]!.getBoundingClientRect = () => ({ bottom }) as DOMRect;
+  notify();
+};
 const slots = { title: () => h("span", "Un titre") };
 const HEAD = 90;
 type Held = { target: object; key: string; was: PropertyDescriptor | undefined };
@@ -55,11 +59,11 @@ test("the header turns compact when what sits above it leaves by the top, and un
   const page = () => find(".page")!;
   assert.equal(page().hasAttribute("data-compact"), false);
   assert.equal(observers.length, 1);
-  seen(false, 10);
+  told(10);
   await set({});
   assert.equal(page().hasAttribute("data-compact"), true);
   assert.ok(find(".page-head[data-tight]"), "the header says it too: what styles all it holds hangs there, not on the page");
-  seen(true, 80);
+  told(80);
   await set({});
   assert.equal(page().hasAttribute("data-compact"), false);
   assert.equal(find(".page-head[data-tight]"), null);
@@ -67,19 +71,34 @@ test("the header turns compact when what sits above it leaves by the top, and un
 
 test("a page that overflows the window by less than the header's height stays expanded, or the shorter document would bring the sentinel back and flip it for ever", async () => {
   install();
-  document_(800 + HEAD - 22);  // the sentinel leaves at a scroll of -22 (it sits at 0, the scroll is 30, the bar 52): a document 90 px shorter keeps no more than that, and not past it
+  document_(800 + HEAD - 12);  // the sentinel leaves at a scroll of -12 (it is at 10, the scroll 30, the bar 52): a document 90 px shorter keeps no more than that, and not past it
   const { find, set } = await mount(Page, {}, slots);
-  seen(false, 10);
+  told(10);
   await set({});
   assert.equal(find(".page")!.hasAttribute("data-compact"), false);
-  document_(800 + HEAD - 21);
-  seen(false, 10);
+  document_(800 + HEAD - 11);
+  told(10);
   await set({});
   assert.equal(find(".page")!.hasAttribute("data-compact"), true);
   document_(800 + 10);
-  seen(false, 5);
+  told(5);
   await set({});
   assert.equal(find(".page")!.hasAttribute("data-compact"), true);
+});
+
+test("a crossing told late, once the page is back at its top (`focusSearch`), turns no header compact: it would hide the field that has just taken the focus", async () => {
+  install();
+  const { find, set } = await mount(Page, {}, slots);
+  const { observed, notify } = observers.at(-1)!;
+  observed[0]!.getBoundingClientRect = () => ({ bottom: 80 }) as DOMRect;
+  (notify as (entries: object[]) => void)([{ isIntersecting: false, boundingClientRect: { bottom: 10 } }]);
+  await set({});
+  assert.equal(find(".page")!.hasAttribute("data-compact"), false);
+});
+
+test("the browser anchors no scroll on what a page holds: the rule is on `main`, the containing block of what a page places out of the flow, which a rule on the page alone lets it anchor on", () => {
+  const css = sheet("page.css");
+  assert.match(rule(css, ".shell__main"), /position: relative;.*overflow-anchor: none;/);
 });
 
 test("the observer is disconnected with the page", async () => {
@@ -93,7 +112,7 @@ test("the observer is disconnected with the page", async () => {
 test("what leaves by the bottom of the window does not make the header compact", async () => {
   install();
   const { find, set } = await mount(Page, {}, slots);
-  seen(false, 900);
+  told(900);
   await set({});
   assert.equal(find(".page")!.hasAttribute("data-compact"), false);
 });

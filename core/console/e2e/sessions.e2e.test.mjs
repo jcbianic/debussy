@@ -7614,9 +7614,17 @@ test("from the rail of a board of two repositories, the clone's page dates the l
   assert.match(await page.locator("[data-test=clone-count-rest]").innerText(), /\d/);
   assert.match(await page.locator("[data-test=clone-counts]").innerText(), /Tronc\s*main[\s\S]*Branches\s*1\b/);
   // The keyboard: j walks the branches, Enter opens the panel of the one chosen, with its worktree's path, and Échap closes it.
+  await page.setViewportSize({ width: 1200, height: 720 });   // the tree is under the window's foot
   const chosen = () => page.evaluate(() => document.querySelector("[role=treeitem][aria-selected=true]")?.getAttribute("aria-label"));
   for (let i = 0; i < 3 && (await chosen()) !== "work-a"; i++) await page.keyboard.press("j");
   assert.equal(await chosen(), "work-a");
+  // The page follows the branch chosen, its header turns compact, and it stays there: the browser, anchoring its scroll on a text for screen readers, took it back to its top.
+  await page.waitForFunction(() => document.querySelector(".page").hasAttribute("data-compact"));
+  const followed = await page.evaluate(() => new Promise((done) => setTimeout(() => {
+    const { top, bottom } = document.querySelector("[role=treeitem][aria-selected=true]").getBoundingClientRect();
+    done({ compact: document.querySelector(".page").hasAttribute("data-compact"), inView: top >= 0 && bottom <= innerHeight });
+  }, 300)));
+  assert.deepEqual(followed, { compact: true, inView: true });
   await page.keyboard.press("Enter");
   await page.locator("[data-test=clone-panel]").waitFor();
   assert.match(await page.locator("[data-test=panel-path]").innerText(), /wt-twin$/);

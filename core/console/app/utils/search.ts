@@ -6,6 +6,7 @@ export function focusSearch(): void {
   const focused = () => {
     const field = document.querySelector<HTMLElement>("#main [data-search]");
     if (!field?.offsetParent) return false;
+    if (field.closest("[data-tools='']")) window.scrollTo({ top: 0 });   // in a header that turns compact: on a page that has just scrolled it would at the next frame, and hide the field under the words being typed
     field.focus({ preventScroll: true });   // no scroll, which would turn the header compact and hide the field
     return true;
   };
