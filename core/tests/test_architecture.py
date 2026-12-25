@@ -792,7 +792,7 @@ INTERFACE = {
         14,
     ),
     "account": (
-        19,
+        20,  # ADR 0126: + `SCHEMA_V7`, what Claude Code last said of its account, which a page is drawn on
         21,
     ),
     "instance": (

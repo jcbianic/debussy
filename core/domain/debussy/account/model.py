@@ -54,15 +54,6 @@ def look_due(e: Expected, now: str) -> bool:
     return bool(e.email) and (e.seen_at is None or seconds(e.seen_at, now) >= STALE_S)
 
 
-class AccountProvider(View):
-    """A harness's account as the instance's Accounts page knows it: `name` is what a person calls the harness's CLI (Session's word), `added`
-    whether the instance has added it (a provider not added has no quota)."""
-
-    harness: str
-    name: str
-    added: bool
-
-
 class Account(View):
     """The Claude Code account Debussy's sessions run under. Each text is "" when Claude Code does not say it."""
 
@@ -76,6 +67,17 @@ class Account(View):
     login: Login | None = None
     expected: Expected = Expected()
     setup: bool = False  # its CLI has a sign-in screen of its own, run in a terminal (`Accounts.setup`)
+
+
+class AccountProvider(View):
+    """A harness's account as the instance's Accounts page knows it: `name` is what a person calls the harness's CLI (Session's word), `added`
+    whether the instance has added it (a provider not added has no quota), `last` what its CLI last said of the account: a page is drawn on it
+    while the CLI, a process, is asked again. None: never asked, or said at once by a file (Mistral Vibe's key)."""
+
+    harness: str
+    name: str
+    added: bool
+    last: Account | None = None
 
 
 class KeyAccount(Account):

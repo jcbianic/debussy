@@ -227,6 +227,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V34,
     session.SCHEMA_V30,
     agent.SCHEMA_V16,
+    account.SCHEMA_V7,
 )
 
 

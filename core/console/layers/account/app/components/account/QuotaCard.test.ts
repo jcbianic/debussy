@@ -50,6 +50,18 @@ test("its popover marks each window's target on its bar and says the pace", asyn
   assert.match(find("[data-test=quota-pop-seven_day] .quota-pop__detail")!.textContent!, /au-dessus de la cible \(cible 50 %\)/);
 });
 
+test("its popover opens on what Claude Code last said of the account, which is asked as it opens", async () => {
+  const last = (account: object | null) => ({ providers: BOTH.map((p) => ({ ...p, last: p.harness === "claude" ? account : null })) });
+  const { find, set } = await mounted(last(ACCOUNT));
+  assert.match(find("[data-test=quota-pop-who]")!.textContent!, /jean@example\.org/);
+  assert.ok(find("[data-test=account-logout]"));
+  await set({ account: { ...ACCOUNT, logged_in: false, email: "" } });
+  assert.match(find("[data-test=quota-pop-who]")!.textContent!, /Aucun compte|déconnecté/i);
+  assert.equal(find("[data-test=account-logout]"), null);
+  await set({ account: null, ...last(null) });
+  assert.match(find("[data-test=quota-pop-who]")!.textContent!, /Compte non lu/i);
+});
+
 test("its popover gives the account, each window's bar and the way to the consumption", async () => {
   const { find, findAll } = await mounted({ account: ACCOUNT });
   assert.match(find("[data-test=quota-pop-who]")!.textContent!, /jean@example\.org/);
