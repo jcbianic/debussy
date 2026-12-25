@@ -564,9 +564,9 @@ class SessionStore:
             _load(SessionEntry, r)
             for r in self._db.execute(
                 "WITH RECURSIVE t(id, depth) AS (SELECT id, 0 FROM sessions WHERE id=?"
-                " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON (s.owner_kind='session' AND s.owner_ref=t.id)"
+                " UNION SELECT s.id, t.depth+1 FROM t CROSS JOIN sessions s ON (s.owner_kind='session' AND s.owner_ref=t.id)"
                 " OR s.id IN (SELECT key FROM json_each(?) WHERE value=t.id) WHERE t.depth < 64)"
-                " SELECT s.* FROM t JOIN sessions s ON s.id=t.id ORDER BY t.depth, s.started_at, s.id LIMIT ?",
+                " SELECT s.* FROM t CROSS JOIN sessions s ON s.id=t.id ORDER BY t.depth, s.started_at, s.id LIMIT ?",
                 (root, json.dumps(under), limit),
             )
         ]
@@ -582,9 +582,9 @@ class SessionStore:
         no message, no write."""
         rows = self._db.execute(
             "WITH RECURSIVE t(root, id, depth) AS (SELECT id, id, 0 FROM sessions WHERE id IN (SELECT value FROM json_each(?))"
-            " UNION SELECT t.root, s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id"
+            " UNION SELECT t.root, s.id, t.depth+1 FROM t CROSS JOIN sessions s ON s.owner_kind='session' AND s.owner_ref=t.id"
             " WHERE t.depth < 64)"
-            " SELECT t.root AS root_id, s.* FROM t JOIN sessions s ON s.id=t.id ORDER BY t.root, t.depth, s.started_at, s.id",
+            " SELECT t.root AS root_id, s.* FROM t CROSS JOIN sessions s ON s.id=t.id ORDER BY t.root, t.depth, s.started_at, s.id",
             (json.dumps(sorted(set(roots))),),
         ).fetchall()
         found: dict[str, list[SessionEntry]] = {}
@@ -733,11 +733,11 @@ class SessionStore:
         rows = self._db.execute(
             "WITH RECURSIVE t(root, id, depth) AS (SELECT DISTINCT owner_ref, owner_ref, 0 FROM sessions"
             " WHERE owner_kind='session' AND owner_ref IN (SELECT value FROM json_each(?))"
-            " UNION SELECT t.root, s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
+            " UNION SELECT t.root, s.id, t.depth+1 FROM t CROSS JOIN sessions s ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
             f" SELECT t.root, SUM(t.depth > 0 AND s.status IN {_LIVE}) AS active,"
             " SUM(t.depth > 0 AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id = s.id AND m.state = 'pending')) AS pending,"
             " SUM(s.cost_usd) AS cost"
-            " FROM t JOIN sessions s ON s.id=t.id GROUP BY t.root",
+            " FROM t CROSS JOIN sessions s ON s.id=t.id GROUP BY t.root",
             (json.dumps([*costs]),),
         )
         alone = {id: (0, 0, round(cost, 6)) for id, cost in costs.items()}
@@ -1022,8 +1022,8 @@ class SessionStore:
         rows = self._db.execute(
             "WITH RECURSIVE t(id, depth) AS (SELECT s.id, 0 FROM sessions s"
             f" WHERE (s.owner_kind, s.owner_ref) IN {PAIRS}"
-            " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
-            " SELECT r.*, s.model AS asked FROM (SELECT DISTINCT id FROM t) u JOIN sessions s ON s.id=u.id JOIN runs r ON r.session_id=s.id"
+            " UNION SELECT s.id, t.depth+1 FROM t CROSS JOIN sessions s ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
+            " SELECT r.*, s.model AS asked FROM (SELECT DISTINCT id FROM t) u CROSS JOIN sessions s ON s.id=u.id CROSS JOIN runs r ON r.session_id=s.id"
             " ORDER BY r.started_at, r.id",
             (pairs(owners),),
         )
@@ -1039,7 +1039,7 @@ class SessionStore:
             "WITH RECURSIVE t(root, id, depth) AS (SELECT value, value, 0 FROM json_each(?)"
             " UNION SELECT t.root, s.id, t.depth+1 FROM t CROSS JOIN sessions s ON s.owner_kind='session' AND s.owner_ref=t.id"
             " WHERE t.depth < 64)"
-            " SELECT t.root, r.session_id, r.n, r.started_at, COALESCE(r.cost_usd, 0.0) AS cost FROM t JOIN runs r ON r.session_id=t.id",
+            " SELECT t.root, r.session_id, r.n, r.started_at, COALESCE(r.cost_usd, 0.0) AS cost FROM t CROSS JOIN runs r ON r.session_id=t.id",
             (json.dumps(roots),),
         )
         for r in rows:

@@ -139,6 +139,28 @@ def test_a_list_of_sessions_or_of_assignments_is_cut_and_counted_on_an_index_alo
         assert whole and all("COVERING INDEX" in p for p in whole), whole
 
 
+def test_the_sessions_below_one_and_their_runs_are_read_from_it_alone(world):
+    """By who their owner is, then by their ids. The reads say in which order the tables are joined: left free, SQLite's planner starts,
+    in some of its versions, from every session or from every run."""
+    told = world.sessions.tell(Tell(name="a", text="x", start=Start(cwd="/w")), DIRECTOR)
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        world.sessions.states([told.session])
+        world.sessions.tree(told.session)
+        world.sessions.trees([told.session])
+        world.sessions.runs_of([told.session])
+        world.sessions.by_model([f"session:{told.session}"])
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    below = [s for s in dict.fromkeys(sent) if s.startswith("WITH RECURSIVE")]
+    assert len(below) == 5
+    for sql in below:
+        plan = [str(r[3]) for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + sql)]
+        assert not [p for p in plan if p.startswith("SCAN") and p.split()[1] in {"sessions", "runs", "s", "r"}], plan
+        assert all("owner_ref=?" in p for p in plan if "sessions_owner" in p), plan
+
+
 def test_what_the_runs_of_a_role_said_of_their_servers_is_found_from_its_sessions(world):
     _birth(world, "lead-1", "ticket:1")
     sent: list[str] = []
