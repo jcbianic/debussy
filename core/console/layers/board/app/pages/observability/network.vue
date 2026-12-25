@@ -17,7 +17,7 @@ const last = computed(() => (net.value?.minutes.length ?? 0) - 1);
 </script>
 
 <template>
-  <AppPage wide>
+  <AppPage>
     <template #title>{{ t("shell.observability.label") }}</template>
     <template #meta><BaseMeta class="meta--fixed"><span>{{ t("board.network.meta") }}</span></BaseMeta></template>
 
