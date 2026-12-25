@@ -5,7 +5,8 @@ import { dayNetwork } from "../../utils/boardDay.ts";
 import { dayLine as line, BOARDS, DAY } from "../../test/day.ts";
 import DaySky from "./DaySky.vue";
 
-/** A canvas that keeps the curves of its last frame (ends, width, strongest alpha) and a clock held by the test, for its own time only. */
+/** A canvas that keeps the curves of its last frame (ends, width, strongest alpha) and a clock held by the test, for its own time only.
+ *  Once a test: two mocks of one method are not restored to the first. */
 function held(t: TestContext) {
   let curves: string[] = [], path = "", alpha = 0, now = 0;
   const pen: Record<string, unknown> = new Proxy({
@@ -27,8 +28,7 @@ const ids = [...day.nodes.map((n) => n.id), ...day.groups.map((g) => g.id)];
 const spot = (id: string) => ({ x: ids.indexOf(id) * 10, y: (ids.indexOf(id) % 4) * 10 });
 
 /** What is left on the sky once the cursor went through `path` and everything landed. */
-async function seen(t: TestContext, path: number[], calm: boolean) {
-  const sky = held(t);
+async function seen(sky: ReturnType<typeof held>, path: number[], calm: boolean) {
   const s = await mount(DaySky, { net: day, i: path[0]!, width: 900, height: 600, narrow: false, calm, focus: null, spot });
   for (const i of path.slice(1)) await s.set({ i });
   for (const width of [901, 902]) { sky.later(); await s.set({ width }); }
@@ -39,10 +39,11 @@ async function seen(t: TestContext, path: number[], calm: boolean) {
 
 for (const calm of [true, false]) {
   test(`the links at a minute are the same by the reading and by the cursor, forward or back (calm: ${calm})`, async (t) => {
-    const read = await seen(t, [0, 1, 2, 3, 4, 5], calm);
+    const sky = held(t);
+    const read = await seen(sky, [0, 1, 2, 3, 4, 5], calm);
     assert.ok(read.length > 0);
-    assert.deepEqual(await seen(t, [5], calm), read);
-    assert.deepEqual(await seen(t, [0, 5], calm), read);
-    assert.deepEqual(await seen(t, [7, 6, 5], calm), read);
+    assert.deepEqual(await seen(sky, [5], calm), read);
+    assert.deepEqual(await seen(sky, [0, 5], calm), read);
+    assert.deepEqual(await seen(sky, [7, 6, 5], calm), read);
   });
 }
