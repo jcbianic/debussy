@@ -340,8 +340,7 @@ class BoardReads:
         with self._lock:
             found = self._store.listed(board=board, archived=None)
             owners = [f"card:{c.id}" for c in found]
-            # when a card ended is asked of those that have, never of one under way
-            states = self._journals.of_each([f"card:{c.id}" for c in found if cycles.cards.outcome(c.state)], ["state"])
+            ended = self._reading.ended(found, cycles)
         reached = self._agents.session_ids(owners, MAX_DELEGATION_DEPTH)  # the ids alone: stats reads the runs, not the sessions' states
         kept: builtins.list[tuple[CardEntry, str]] = []
         runs: builtins.list[tuple[str, float]] = []
@@ -363,7 +362,7 @@ class BoardReads:
             st.Seen(
                 outcome,
                 c.created_at,
-                tl.ended_at(states.get(f"card:{c.id}", ()), cycles.cards.outcome) or c.state_at,
+                ended.get(c.id, c.state_at),
                 costs[c.id],
                 c.type,
                 c.id,

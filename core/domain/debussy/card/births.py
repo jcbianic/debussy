@@ -29,8 +29,9 @@ from debussy.card.model import CardEntry
 from debussy.card.views import Arm, Ask, Born, CardView, NewCard, NewRequest, Pulled
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import Caller, is_director
+from debussy.kernel.clock import seconds
 from debussy.kernel.errors import invalid, refused
-from debussy.kernel.text import checked_title, clipped_title, opening_title
+from debussy.kernel.text import checked_title, clipped_title, duration, opening_title
 from debussy.session import Attachment, check_files
 
 
@@ -235,20 +236,65 @@ def learning(req: Learn, board: str, brief: str, name: str, caller: Caller) -> N
 
 
 def origin(req: NewRequest) -> tuple[str, str]:
-    """A request as it may be made, before anything is read: a text, and the place it is asked from read into its kind and its
-    reference (its form only: that the place exists is for the brick that knows it)."""
-    if not req.text.strip():
+    """A request as it may be made, before anything is read: a text (or cards to review, of a board), and the place it is asked from
+    read into its kind and its reference (its form only: that the place exists is for the brick that knows it)."""
+    if not req.text.strip() and not req.last:
         raise invalid("TEXT", "une demande d'évolution se dit en quelques mots : son texte est vide")
-    return d.asked_from(req.asked_from)
+    kind, ref = d.asked_from(req.asked_from)
+    if req.last and kind != "board":
+        raise invalid("ORIGIN", f"les dernières cartes sont celles d'un board : « {req.asked_from} » n'en est pas un")
+    return kind, ref
 
 
-def requested(req: NewRequest, board: str, caller: Caller) -> Newborn:
+@dataclass(frozen=True)
+class Ended:
+    """An ended card a request has reviewed: how it ended (`outcome`, and its state's `label`), from when to when, at what cost."""
+
+    id: int
+    title: str
+    type: str
+    outcome: str
+    label: str
+    born: str
+    ended: str
+    cost_usd: float
+
+
+@dataclass(frozen=True)
+class Review:
+    """What a request has reviewed: a board (its id and name) and its last ended cards, the latest first."""
+
+    board: str
+    name: str
+    cards: Sequence[Ended]
+
+
+def requested(req: NewRequest, board: str, caller: Caller, review: Review | None = None) -> Newborn:
     """A request's card: on the instance's own board, its text its brief, its title provisional, from the text, its files kept, where
-    it was asked from kept on it."""
+    it was asked from kept on it. A `review` follows the text in the brief, and without a text gives the title; refused (NOTHING)
+    when it has no card."""
     brief = req.text.strip()
-    title = opening_title(brief, at=d.PROVISIONAL_MAX)
+    title, derived = opening_title(brief, at=d.PROVISIONAL_MAX), bool(brief)
+    if review is not None:
+        if not review.cards:
+            raise refused("NOTHING", f"le board « {review.name} » n'a terminé aucune carte : rien à relire")
+        if not derived:
+            n = len(review.cards)
+            many = "sa dernière carte" if n == 1 else f"ses {n} dernières cartes"
+            title = clipped_title(f"Apprendre de {many} : {review.name}")
+        brief = _joined(brief, _reviewed(review))
     entry = CardEntry(title, "", brief=brief, board=board, requester=caller, asked_from=req.asked_from)
-    return Newborn(entry, provisional=True, files=req.files)
+    return Newborn(entry, provisional=derived, files=req.files)
+
+
+def _reviewed(review: Review) -> str:
+    """The part of a brief that lists a review's cards: data and a path, never a command (ADR 0017, A12)."""
+    lines = [
+        f"- carte {c.id} « {c.title} » : {c.type}, {'réussie' if c.outcome == 'success' else 'en échec'} ({c.label}), "
+        f"{duration(int(seconds(c.born, c.ended)))}, ${c.cost_usd:.2f}"
+        for c in review.cards
+    ]
+    return "\n".join([f"Le board à relire : « {review.name} » (`boards/{review.board}.toml`)", "", *lines])
 
 
 def of_routine(board: str, r: Routine, caller: Caller) -> Newborn:

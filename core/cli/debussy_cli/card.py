@@ -5,10 +5,11 @@
         a link refused, no card is born. --parent: a card of its board it is born a sub-card of (see `card parent`), with that card's Director; its handler, the board's steward
         and the Director may; a link refused, no card is born. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
-    debussy card request TEXT [--from ORIGIN] [--json]
+    debussy card request [TEXT] [--from ORIGIN] [--last N] [--json]
         a request for an evolution (ADR 0101): a card of the instance's own board, TEXT its brief, its handler started. ORIGIN says where it is
         asked from: `board:<id>`, `agent:<id>`, `card:<n>` or `instance` (the default). Prints `requested <id> « <title> » on <board>`; exit 3
-        when the instance has no board `self`, exit 1 for an origin that does not exist, 2 for one of a wrong form
+        when the instance has no board `self` (or, with --last, its board ended no card), exit 1 for an origin that does not exist, 2 for one of a wrong form
+        --last N (1 to 100, from a board): its last N ended cards are listed in the brief, to be reviewed; TEXT may then be left out
     debussy card stats --board B [--json]
         what a board has cost and delivered: the cost by window, the mean per card, the median delivery, the failure rate
     debussy card clone --board B [--repository R] [--json]
@@ -464,15 +465,20 @@ def create(
 @app.command()
 @guarded
 def request(
-    text: Annotated[str, typer.Argument(help="What is asked, in free text: its first line is the card's provisional title.")],
+    text: Annotated[
+        str, typer.Argument(help="What is asked, in free text: its first line is the card's provisional title. Optional with --last.")
+    ] = "",
     asked_from: Annotated[
         str, typer.Option("--from", help="Where it is asked from: `board:<id>`, `agent:<id>`, `card:<n>` or `instance`.")
     ] = "instance",
+    last: Annotated[
+        int, typer.Option(min=0, max=100, help="With `--from board:<id>`: have its last N ended cards reviewed, listed in the brief.")
+    ] = 0,
     as_json: Json = False,
 ) -> None:
     """Ask for an evolution: a card of the instance's own board, its handler started."""
     debussy = wiring.debussy()
-    req = NewRequest(text=text, asked_from=asked_from)
+    req = NewRequest(text=text, asked_from=asked_from, last=last)
     output(
         debussy.cards.create(req, caller_of(debussy)),
         as_json,

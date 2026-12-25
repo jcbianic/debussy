@@ -546,12 +546,35 @@ class Cards:
         return bi.learning(req, board, brief, self._agents.agent_names([req.agent])[req.agent], caller)
 
     def _requested(self, req: NewRequest, caller: Caller) -> bi.Newborn:
-        """Read first for a request for an evolution: the instance's own board (NO_SELF_BOARD), and that the place it is asked from
-        exists (ORIGIN)."""
+        """Read first for a request for an evolution: the instance's own board (NO_SELF_BOARD), that the place it is asked from
+        exists (ORIGIN) and, when its last cards are to be reviewed, what they were."""
         kind, ref = bi.origin(req)
         board = self._self_board("une demande d'évolution")
         self._origin_exists(kind, ref, req.asked_from)
-        return bi.requested(req, board, caller)
+        return bi.requested(req, board, caller, self._review(ref, req.last) if req.last else None)
+
+    def _review(self, board: str, last: int) -> bi.Review:
+        """The `last` cards of `board` that ended, archived ones too, the latest ended first; their costs alone are read."""
+        cycles = self._cycle_for(board)
+        with self._lock:
+            found = self._store.listed(board=board, archived=None)
+        ended = self._reading.ended(found, cycles)
+        latest = sorted((c for c in found if c.id in ended), key=lambda c: (ended[c.id], c.id), reverse=True)[:last]
+        costs = self._reading.costs(latest)
+        cards = [
+            bi.Ended(
+                c.id,
+                c.title,
+                c.type or cycles.cards.types[0].id,
+                cycles.cards.outcome(c.state),
+                rd.state_label(cycles, c),
+                c.created_at,
+                ended[c.id],
+                costs[c.id],
+            )
+            for c in latest
+        ]
+        return bi.Review(board, self._reading.board_names([board]).get(board, board), cards)
 
     def _of_routine(self, req: RoutineRun, caller: Caller) -> bi.Newborn:
         """Read first for a routine's card opened now: the routine its board declares under that id (ROUTINE)."""

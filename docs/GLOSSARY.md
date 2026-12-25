@@ -752,8 +752,8 @@ _Avoid_: Inbox, ticket board
 
 **Request**:
 A card asked of the instance from a place (a board, an agent, a card), born on its self board with its handler started, or with none, on
-a post's board (ADR 0101, 0051). A **learning card** is one, asked of an agent to learn from its assignments. French: *demande
-d'évolution*, *carte d'apprentissage*.
+a post's board (ADR 0101, 0051). A **learning card** is one, asked of an agent to learn from its assignments; a request asked of a board
+may likewise carry its last ended cards, listed in the brief. French: *demande d'évolution*, *carte d'apprentissage*.
 _Avoid_: Demand, ticket, task, proposal
 
 **Preset**:

@@ -184,3 +184,117 @@ def test_a_request_is_shown_where_it_was_asked_from_by_name(instance):
     w.boards.delete("other", DIRECTOR)
     assert w.cards.get(str(gone.id)).card.asked_from_name == "board:other"
     assert w.cards.create(NewCard(title="À la main", board="own")).asked_from_name == ""
+
+
+def ended(w, title, born, at, to="done", board="other"):
+    """A card of `board` born at `born` and brought to `to` at `at`."""
+    w.at = born
+    n = w.cards.create(NewCard(title=title, board=board)).id
+    w.at = at
+    w.cards.set(str(n), Change.to_state(to))
+    return n
+
+
+def day(d, hour=12):
+    return f"2026-11-{d:02d}T{hour:02d}:00:00Z"
+
+
+REVIEWED = """
+[board]
+name = "Relu"
+
+[[types]]
+id = "medium"
+
+[[types]]
+id = "small"
+
+[[states]]
+id = "todo"
+
+[[states]]
+id = "delivered"
+label = "Livrée"
+end = "success"
+
+[[states]]
+id = "published"
+label = "Publiée"
+end = "success"
+
+[[states]]
+id = "closed"
+label = "Fermée"
+end = "failure"
+"""
+
+
+def listed(brief):
+    return [line for line in brief.splitlines() if line.startswith("- carte ")]
+
+
+@pytest.mark.proves("669:C3")
+def test_a_request_on_the_last_cards_lists_them_with_type_outcome_duration_and_cost(instance):
+    w = instance
+    w.define("reviewed", REVIEWED)
+    ids = [ended(w, f"Travail {i}", day(1), day(2 + i), "delivered", "reviewed") for i in range(12)]
+    got = w.cards.create(NewRequest(asked_from="board:reviewed", last=10)).card
+    assert got.board == "own" and got.asked_from == "board:reviewed"
+    assert got.title == "Apprendre de ses 10 dernières cartes : Relu"
+    assert got.brief.splitlines()[0] == "Le board à relire : « Relu » (`boards/reviewed.toml`)"
+    lines = listed(got.brief)
+    assert [int(x.split()[2]) for x in lines] == ids[:1:-1]
+    assert lines[0] == f"- carte {ids[-1]} « Travail 11 » : medium, réussie (Livrée), 12d00h, $0.00"
+
+
+@pytest.mark.proves("669:C3")
+def test_the_director_s_words_come_first_and_give_the_title(instance):
+    w = instance
+    ended(w, "Un travail", day(1), day(2))
+    got = w.cards.create(NewRequest(text="Ça traîne", asked_from="board:other", last=10)).card
+    assert got.brief.startswith("Ça traîne\n\nLe board à relire : « Autre »") and got.title == "Ça traîne"
+
+
+def test_past_the_ended_cards_all_are_reviewed_and_the_title_says_how_many(instance):
+    w = instance
+    ended(w, "Un travail", day(1), day(2))
+    w.cards.create(NewCard(title="En cours", board="other"))
+    got = w.cards.create(NewRequest(asked_from="board:other", last=10)).card
+    assert got.title == "Apprendre de sa dernière carte : Autre" and len(listed(got.brief)) == 1
+    ended(w, "Un autre", day(1), day(3))
+    got = w.cards.create(NewRequest(asked_from="board:other", last=100)).card
+    assert got.title == "Apprendre de ses 2 dernières cartes : Autre"
+
+
+@pytest.mark.proves("669:C4")
+def test_the_last_cards_are_the_last_ended_not_the_last_published(instance):
+    w = instance
+    w.define("reviewed", REVIEWED)
+    a = ended(w, "A", day(1), day(2), "delivered", "reviewed")
+    b = ended(w, "B", day(1), day(3), "closed", "reviewed")
+    w.at = day(4)
+    w.cards.set(str(a), Change.to_state("published"))
+    after = ended(w, "Rangée après sa fin", day(1), day(1, 18), "delivered", "reviewed")
+    w.cards.set(str(after), Change.archived())
+    before = w.cards.create(NewCard(title="Rangée avant sa fin", board="reviewed")).id
+    w.cards.set(str(before), Change.archived())
+    lines = listed(w.cards.create(NewRequest(asked_from="board:reviewed", last=10)).card.brief)
+    assert [int(x.split()[2]) for x in lines] == [b, a, after]
+    assert "en échec (Fermée)" in lines[0] and "réussie (Publiée)" in lines[1]
+
+
+@pytest.mark.proves("669:C5")
+@pytest.mark.parametrize(
+    ("req", "kind", "code"),
+    [
+        (NewRequest(text=" ", asked_from="board:other"), Kind.INVALID, "TEXT"),
+        (NewRequest(asked_from="board:other", last=10), Kind.REFUSED, "NOTHING"),
+        (NewRequest(text="Une évolution", asked_from="instance", last=10), Kind.INVALID, "ORIGIN"),
+        (NewRequest(asked_from="card:1", last=10), Kind.INVALID, "ORIGIN"),
+        (NewRequest(asked_from="board:ghost", last=10), Kind.NOT_FOUND, "ORIGIN"),
+    ],
+)
+def test_a_request_that_cannot_be_made_creates_no_card(instance, req, kind, code):
+    e = refusal(lambda: instance.cards.create(req))
+    assert (e.kind, e.code) == (kind, code)
+    assert instance.cards.list().cards == []

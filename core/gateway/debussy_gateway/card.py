@@ -11,10 +11,12 @@ GET    /cards/search?q=&limit=                  the cards that match `q` (a numb
                                                  latest not archived; the ledger alone, never a brief (the palette's and the mentions' read)
 POST   /cards                                   {title?, brief?, board?, state?, files?: [{name, data (base64)}]}  create (201): a title or a brief
                                                  (422 for neither); the files are kept with the brief and told to its handler (422 FILES past the bounds)
-POST   /cards/requests                          {text, files?, asked_from?}  a request for an evolution (201 `Requested`: the card and the session of its handler,
+POST   /cards/requests                          {text?, files?, asked_from?, last?}  a request for an evolution (201 `Requested`: the card and the session of its handler,
                                                  empty while the board's capacity holds it back): a card of the instance's own board, asked from `board:<id>`,
                                                  `agent:<id>`, `card:<n>` or `instance` (the default); 409 NO_SELF_BOARD, 404 ORIGIN (an unknown place),
-                                                 422 ORIGIN (a wrong form), 422 TEXT
+                                                 422 ORIGIN (a wrong form), 422 TEXT;
+                                                 `last` (1 to 100, `board:<id>` alone: 422 ORIGIN): its last ended cards listed in the brief, `text`
+                                                 then optional; 409 NOTHING when it ended none
 POST   /cards/arm                               {board, group?, issue, type?, why?}  a card armed from an issue of one of its board's groups;
                                                  {board, pull, type?, brief?}  or from a pull request that exists (card 442), not both
                                                  (201); 409 ARMED, HELD, NOT_IN_GROUP, GITHUB, and of a routine's card (card 670:
