@@ -1,0 +1,57 @@
+// The lines of one UTC day of the whole journal, read in the browser and followed while the day is today (card 671).
+import type { JournalLine, JournalPage } from "~/utils/journal";
+
+const PAGE = 500;
+
+export function useBoardDay(day: () => string) {
+  const gateway = useGateway();
+  const tongue = useTongue();
+  const page = (query: Record<string, string | number>) => gateway<JournalPage>("/api/journal", { query: { scope: "*", ...query } });
+  const mine = (lines: JournalLine[], of: string) => lines.filter((l) => l.at.startsWith(of));
+
+  /** A page is the last 500 lines of what it is asked: the earlier ones are asked back to the first of the day. */
+  async function whole(of: string) {
+    let read = await page({ day: of });
+    const lines = [...read.lines];
+    while (read.lines.length === PAGE) {
+      read = await page({ before: read.lines[0]!.id });
+      const kept = mine(read.lines, of);
+      lines.unshift(...kept);
+      if (kept.length < read.lines.length) break;
+    }
+    return lines;
+  }
+
+  // A big day weighs a megabyte: the browser reads it, never the page the server draws.
+  const read = browserReads(() => usePolledRead<JournalLine[]>(() => `board-day-${day()}`, () => whole(day()), { when: () => false, fresh: true }));
+  const newer = ref<JournalLine[]>([]);
+  const failed = ref("");
+  watch(day, () => { newer.value = []; failed.value = ""; }, { flush: "sync" });
+  const lines = computed(() => read.data.value && (newer.value.length ? [...read.data.value, ...newer.value] : read.data.value));
+
+  async function follow() {
+    if (!read.data.value) { if (read.error.value) await read.refresh(); return; }
+    const of = day();
+    if (of !== journalUtcDay(Date.now())) return;
+    try {
+      let after = lines.value!.reduce((max, l) => Math.max(max, l.id), 0);
+      if (!after) await read.refresh();
+      for (let more = after > 0; more;) {
+        const got = await page({ after });
+        if (of !== day()) return;
+        const held = new Set(lines.value!.map((l) => l.id));
+        const fresh = mine(got.lines, of).filter((l) => !held.has(l.id));
+        if (fresh.length) newer.value = [...newer.value, ...fresh];
+        more = got.more && got.lines.length > 0;
+        after = got.lines.reduce((max, l) => Math.max(max, l.id), after);
+      }
+      failed.value = "";
+    } catch (e) {
+      if (of === day()) failed.value = errorText(e, tongue.value);
+    }
+  }
+  usePolling(follow, { key: day });
+
+  const failure = computed(() => failed.value || (read.error.value ? errorText(read.error.value, tongue.value) : ""));
+  return { lines, failure };
+}
