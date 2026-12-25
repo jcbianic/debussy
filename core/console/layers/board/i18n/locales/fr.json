@@ -1,5 +1,21 @@
 {
   "board": {
+    "network": {
+      "title": "Réseau",
+      "meta": "La journée du journal, en réseau",
+      "label": "Réseau du jour",
+      "noBoard": "Sans board",
+      "artifacts": "Artefacts",
+      "repositories": "Dépôts",
+      "empty": "Aucune ligne au journal le {day}.",
+      "facts": {
+        "lines": "ligne | ligne | lignes",
+        "cards": "carte | carte | cartes",
+        "agents": "agent | agent | agents",
+        "artifacts": "artefact | artefact | artefacts",
+        "prs": "PR | PR | PR"
+      }
+    },
     "one": "Board",
     "configTitle": "{name} · configuration",
     "commands": {

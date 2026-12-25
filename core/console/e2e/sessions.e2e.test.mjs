@@ -263,7 +263,7 @@ const readsNoId = async (path, ids) => {
 const closing = (n) => test(`part ${n} left no error in the browser's console, and no emitted id on the pages that list what it made`, EACH, async () => {
   assert.deepEqual(errors.splice(0), []);
   const ids = emittedIds();
-  for (const path of ["/", "/agents", "/instance", "/observability/sessions?size=50", "/observability/assignments?size=100", "/observability/queue"]) {   // as many as a page lists, not the latest alone
+  for (const path of ["/", "/agents", "/instance", "/observability/sessions?size=50", "/observability/assignments?size=100", "/observability/queue", "/observability/network"]) {   // as many as a page lists, not the latest alone
     await page.goto(`${BASE}${path}`);
     await hydrated();
     await page.waitForLoadState("networkidle");

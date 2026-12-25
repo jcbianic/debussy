@@ -1,0 +1,36 @@
+/* The day's network (card 671): the counts, then the scene. Its height is reserved while the day is read. */
+.day-facts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0 0 .6rem; color: var(--sk-ink2); font-size: .82rem; }
+.day-facts__one { display: inline-flex; align-items: center; gap: .3rem; }
+.day-facts__one b { color: var(--sk-ink); font-weight: 600; }
+
+.day-net { position: relative; height: 640px; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.day-net__empty { padding: 3.5rem 1.25rem; text-align: center; color: var(--sk-ink2); }
+.day-net__world { display: block; width: 100%; height: 100%; --sk-day-halo: var(--sk-docked); }
+.day-net__node { --sk-day-hue: var(--sk-ink3); }
+.day-net__node[data-hue="teal"] { --sk-day-hue: var(--sk-tint-teal); }
+.day-net__node[data-hue="violet"] { --sk-day-hue: var(--sk-tint-violet); }
+.day-net__node[data-hue="orange"] { --sk-day-hue: var(--sk-tint-orange); }
+.day-net__node[data-hue="green"] { --sk-day-hue: var(--sk-tint-green); }
+.day-net__node[data-hue="red"] { --sk-day-hue: var(--sk-tint-red); }
+.day-net__node[data-hue="blue"] { --sk-day-hue: var(--sk-tint-blue); }
+.day-net__node[data-hue="ink"] { --sk-day-hue: var(--sk-ink); }
+.day-net__label, .day-net__group, .day-net__initial { fill: var(--sk-ink); text-anchor: middle; paint-order: stroke; stroke: var(--sk-day-halo); stroke-width: 3px; stroke-linejoin: round; }
+.day-net__label { font-size: 11px; }
+.day-net__node[data-type="a"] .day-net__label { font-size: 11.5px; font-weight: 600; }
+.day-net__world[data-narrow] .day-net__node[data-type="a"] .day-net__label { font-size: 11px; }
+.day-net__node[data-lit] .day-net__label { font-weight: 700; }
+.day-net__group { font-size: 12.5px; font-weight: 600; stroke-width: 4px; }
+.day-net__group tspan + tspan { font-weight: 400; fill: var(--sk-ink2); }
+.day-net__group[data-off] { opacity: 0; }
+.day-net__dot { fill: var(--sk-day-hue); stroke: var(--sk-day-halo); stroke-width: 1; }
+.day-net__node[data-lit] .day-net__dot { stroke: var(--sk-ink); stroke-width: 2; }
+.day-net__tick { fill: none; stroke: var(--sk-day-halo); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.day-net__ring { fill: var(--sk-day-halo); stroke: var(--sk-line2); stroke-width: 1.5; }
+.day-net__node[data-lit] .day-net__ring { stroke: var(--sk-accent); stroke-width: 3.5; }
+.day-net__node[data-director] .day-net__ring { stroke: var(--sk-human); stroke-width: 2.5; }
+.day-net__face { clip-path: circle(50%); }
+.day-net__initial { font-size: 12px; font-weight: 700; stroke: none; }
+.day-net__disc { fill: var(--sk-float); stroke: var(--sk-line2); }
+.day-net__core[data-lit] .day-net__disc { stroke: var(--sk-accent); stroke-width: 3; }
+.day-net__moon { fill: var(--sk-tint-orange); }
+.day-net__moon .day-net__rule { fill: var(--sk-ink); }

@@ -1,0 +1,32 @@
+<script setup lang="ts">
+// The day's network (card 671): the journal of one UTC day, `?day=` or today's, followed live. It reads; DayStage and DayFacts draw.
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("board.network.title") }], observability: { label: tk("board.network.title"), order: 25 } });
+const { t } = useI18n();
+useHead({ title: () => t("shell.titleIn", { page: t("board.network.title"), section: t("shell.observability.label") }) });
+const tabs = useObservabilityTabs();
+const counts = useObservabilityCounts();
+const route = useRoute();
+const now = useNow();
+const day = computed(() => (/^\d{4}-\d{2}-\d{2}$/.test(String(route.query.day)) ? String(route.query.day) : journalUtcDay(now.value)));
+
+const { boards } = useBoardList();
+const { director } = useDirectorSpeaker();
+const { lines, failure } = useBoardDay(() => day.value);
+const net = computed(() => (lines.value ? dayNetwork(day.value, lines.value, boards.value) : null));
+const last = computed(() => (net.value?.minutes.length ?? 0) - 1);
+</script>
+
+<template>
+  <AppPage wide>
+    <template #title>{{ t("shell.observability.label") }}</template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("board.network.meta") }}</span></BaseMeta></template>
+
+    <BaseTabs :tabs="tabs" :label="t('shell.observability.label')" :counts="counts" />
+    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-unplug">{{ failure }}</BaseNotice>
+    <template v-if="net">
+      <BoardDayFacts v-if="net.nodes.length" :facts="dayFrame(net, last).facts" />
+      <BoardDayStage :net="net" :i="last" :day="day" :director="director" />
+    </template>
+    <div v-else class="day-net" />
+  </AppPage>
+</template>

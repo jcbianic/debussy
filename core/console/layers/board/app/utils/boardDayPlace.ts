@@ -153,7 +153,7 @@ export function labelsAt(net: DayNet, place: DayPlace, frame: { count: Record<st
   const wanted = [
     ...net.groups.filter((g) => place.groups[g.id]).map((g) => ({ id: g.id, p: 2, rank: 0, h: 13, w: measure(g.name, 12.5) + 5 + measure(String(place.groups[g.id]!.n), 12.5), r: place.groups[g.id]!.R, group: true })),
     ...nodes.flatMap((n) => {
-      const p = priority(n), px = n.type === "a" ? (narrow ? 11 : 11.5) : 10.5;
+      const p = priority(n), px = n.type === "a" ? (narrow ? 11 : 11.5) : 11;
       return p === null ? [] : [{ id: n.id, p, rank: n.rank, h: px, w: measure(dayName(n), px), r: radius(n), group: false }];
     }),
   ].sort((a, b) => a.p - b.p || a.rank - b.rank);

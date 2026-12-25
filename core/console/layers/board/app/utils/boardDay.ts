@@ -15,7 +15,7 @@ export interface DayNet { day: string; minutes: string[]; nodes: DayNode[]; grou
 const HUES = ["teal", "violet", "orange", "green", "red"];
 
 /** One colour a board, in the order of the list: its own when it is one of the five and free, else the first free; five taken, they are shared. */
-export function boardHues(boards: readonly DayBoard[]): Map<string, string> {
+function boardHues(boards: readonly DayBoard[]): Map<string, string> {
   const hues = new Map<string, string>();
   let taken = new Set<string>();
   for (const b of boards) {

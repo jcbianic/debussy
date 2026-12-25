@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardHues, dayFrame, dayNetwork } from "./boardDay.ts";
+import { dayFrame, dayNetwork } from "./boardDay.ts";
 import { dayLine as line, DAY, BOARDS } from "../test/day.ts";
 
 const link = (url: string) => ({ role: "attaches" as const, file: { name: "x", label: "un lien", image: false, url, form: "link" } });
@@ -80,6 +80,7 @@ test("only the lines of the day are read, in the order of their times", () => {
 });
 
 test("a board keeps its colour while it is free, else takes the first free one; past five they are shared", () => {
-  const hues = boardHues(["violet", "violet", "pink", "", "red", "teal", "orange"].map((color, k) => ({ id: `b${k}`, name: "", color })));
-  assert.deepEqual([...hues.values()], ["violet", "teal", "orange", "green", "red", "teal", "orange"]);
+  const boards = ["violet", "violet", "pink", "", "red", "teal", "orange"].map((color, k) => ({ id: `b${k}`, name: "", color }));
+  const net = dayNetwork(DAY, [...boards.map((b, k) => line(k + 1, { owner: `board:${b.id}` })), line(9, { owner: "board:removed" })], boards);
+  assert.deepEqual(net.groups.map((g) => g.hue), ["violet", "teal", "orange", "green", "red", "teal", "orange", "gone"]);
 });
