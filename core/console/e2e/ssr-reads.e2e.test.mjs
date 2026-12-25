@@ -25,6 +25,13 @@ handler = "card-handler"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
+[[routines]]
+id = "revue"
+label = "Revue"
+every = "30m"
+title = "Revue"
+brief = "Relire."
+on = false
 `;
 const SKILL = "relire", CONNECTOR = "agenda", LOT = "1.0";   // of the instance's own, for their pages
 
@@ -579,10 +586,13 @@ test("a page loaded while the ledger moves is drawn on what was answered a momen
   const board = `/boards/${BOARD}`;
   const html = async () => (await fetch(`${counted.url}${board}`, { headers: { cookie, connection: "close" } })).text();
   /** How many times a load asks what nothing polls, and what was read for the page, once `title` was written; nothing where the gateway had read the board again by itself, as it does every 20 s (`Kept.refresh`). */
-  const loaded = async (title) => {
+  const loaded = async (title, why) => {
     await html();
     await create(title);   // written by another process, as an agent's work is
-    if ((await html()).includes(title)) return undefined;
+    assert.equal(instance.debussy("board", "routine", "off", "--id", BOARD, "--routine", "revue", "--why", why).status, 0);
+    const drawn = await html();
+    if (drawn.includes(title)) return undefined;
+    assert.ok(drawn.includes(why), "what a page asks after a wait, a board's routines, is not of now: no read is known to ask it, so nothing would read it again");
     const from = counted.asked.length;
     const { page, close } = await tabAt(board);
     await page.getByText(title).first().waitFor();
@@ -591,7 +601,7 @@ test("a page loaded while the ledger moves is drawn on what was answered a momen
     const times = (path) => counted.asked.slice(from).filter((r) => r === path).length;
     return times(`${board}/recruits`) > 1 ? [times(`${board}/recruits`), times("/instance")] : undefined;
   };
-  const asked = await loaded("Une carte du dehors") ?? await loaded("Une autre carte du dehors");
+  const asked = await loaded("Une carte du dehors", "Rien à relire") ?? await loaded("Une autre carte du dehors", "Rien de neuf à relire");
   assert.deepEqual(asked, [2, 1], "the page waited for the board to be read again, or does not read again what nothing polls, or reads again what was read for it");
   await createMany(1, "Une carte du Directeur");
   assert.ok((await html()).includes("Une carte du Directeur"), "drawn on what was answered before the Director's act");

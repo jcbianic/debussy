@@ -10,11 +10,12 @@ const hooks = (...all: (Hook | Hook[] | undefined)[]) => all.flat().filter(Boole
 const unreachable: Hook = (ctx) => { ctx.response = new Response(null, { status: 502, statusText: "Bad Gateway" }); };
 
 /** `fetch`, whose `/api/…` is the gateway at `core`, asked for who asked for the page: `asker`, what their request says of them that the gateway reads. It says that
- *  a page is drawn with the answer (`x-debussy-render`): one the gateway gave a moment ago will do, which the page reads again as soon as it lives (`sayingMark`, ADR 0126). */
+ *  a page is drawn with the answer (`x-debussy-render`): one the gateway gave a moment ago will do, which the page reads again as soon as it lives (`sayingMark`, ADR 0126). Not one
+ *  that no read is known to ask (`askedBy`), as after a wait: nothing would be read again, so it is given the present. */
 export function readsGateway(fetch: typeof $fetch, core: string, asker: Readonly<Record<string, string>>): typeof $fetch {
   return ((url: string, opts: Options = {}) => fetch(core + url.slice("/api".length), {
     ...opts,
-    headers: { "x-debussy-render": "1", ...asker, ...opts.headers },
+    headers: { ...(asking ? { "x-debussy-render": "1" } : {}), ...asker, ...opts.headers },
     onRequestError: hooks(unreachable, opts.onRequestError),
   } as never)) as typeof $fetch;
 }
@@ -32,8 +33,7 @@ export function askedBy<T>(read: Drawing, fetch: () => T): T {
 }
 
 /** `fetch`, each of whose answers tells `said` the mark it was read at, "" for one that never came (ofetch asks a second time where a connection was cut: that one tells). One of a moment ago
- *  (`x-debussy-past`) says where the ledger stands now, and is told to the read that asked it (`askedBy`), for the page to read it again; asked by none that is known, it tells no mark: the page
- *  then reads all that follows the ledger. */
+ *  (`x-debussy-past`) says where the ledger stands now, and is told to the read that asked it (`askedBy`), for the page to read it again. */
 export function sayingMark(fetch: typeof $fetch, said: (at: string) => void): typeof $fetch {
   return ((url: string, opts: Options = {}) => {
     const read = asking;
@@ -41,9 +41,9 @@ export function sayingMark(fetch: typeof $fetch, said: (at: string) => void): ty
     return (fetch(url, {
       ...opts,
       onResponse: hooks(({ response }) => {
-        const { headers } = response!, past = headers.has("x-debussy-past");
-        if (past && read) read.past = true;
-        at = past && !read ? "" : headers.get("x-debussy-mark") ?? "";
+        const { headers } = response!;
+        if (read && headers.has("x-debussy-past")) read.past = true;
+        at = headers.get("x-debussy-mark") ?? "";
       }, opts.onResponse),
       onRequestError: hooks(() => { at = ""; }, opts.onRequestError),
     } as never) as Promise<unknown>).finally(() => said(at));
