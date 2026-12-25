@@ -142,6 +142,23 @@ test("the summary the server drew is asked of the gateway when it is read again,
   await unmount();
 });
 
+test("the tab left before what it asked is answered, then shown again: the answer is drawn, never what was drawn before it", async () => {
+  nuxt.route.query = {};
+  const answers: (() => void)[] = [], late = (given: unknown) => () => new Promise((ok) => { answers.push(() => ok(given)); });
+  gateway.on(route, late({ assignments: [], total: 121 }) as never);
+  gateway.on(summaryRoute, late({ ...summary, given: 121 }) as never);
+  for (const [key, drawn] of [["summary", summary], ["given", { assignments: [], total: 120 }], ["received", { assignments: [], total: 120 }]]) nuxt.data.set(`agent-delegations-${key}-lead`, { data: shallowRef(drawn), error: shallowRef(undefined) });
+  nuxt.hydrating = true;   // onto what the server drew, which may be the browser's own copy: it is asked again (`readRedrawn`)
+  const shown = ref(false);
+  const { result, unmount } = await mountComposable(() => useAgentDelegations(ref("lead"), shown));
+  for (const now of [true, false, true]) { shown.value = now; await settle(); }
+  assert.equal(answers.length, 3, "each is asked once");
+  for (const give of answers) give();
+  await settle();
+  assert.deepEqual([result.summary.data.value?.given, result.given.data.value?.total, result.received.data.value?.total], [121, 121, 121]);
+  await unmount();
+});
+
 test("avec and sens in the address reach both lists; picking resets both pages to 1, picking it again lets it go", async () => {
   nuxt.route.query = { avec: "ab12cd", sens: "given", given_page: "2", received_page: "1" };
   totals.given = 120;

@@ -244,6 +244,7 @@ test("older lines and a day, asked before the first page its server drew is read
     const asking = ask(result);
     await settle();
     assert.equal(asked().length, 1, "nothing beside a page about to go");
+    if ("before" in first) assert.equal(result.busy.value, true, "the press is seen");
     const read = nuxt.data.get("journal-board:b---all")!;
     read.data.value = page([20, 21], true);
     for (const reader of read.peers!) reader();
@@ -253,6 +254,23 @@ test("older lines and a day, asked before the first page its server drew is read
     assert.deepEqual([asked().slice(1), ids(result)], [[{ scope: "board:b", ...first }], [18, 20, 21]]);
     await unmount();
   }
+});
+
+test("polled before the first page its server drew is read again, it asks what is newer than the one that stays: no line is missing between them", async () => {
+  gateway.on("GET /api/journal", ((c: { query?: { after?: number } }) => (c.query?.after ? page([]) : page([3, 4], true))) as never);
+  gateway.on("GET /api/journal/digest", DIGEST);
+  const { unmount } = await mountComposable(() => useJournal(() => "board:b", { poll: true }));
+  let there = () => {};
+  readRedrawn([], new Promise<void>((ok) => { there = ok; }));
+  await tick(2000);
+  assert.equal(asked().length, 1, "nothing beside a page about to go");
+  const read = nuxt.data.get("journal-board:b---all")!;
+  read.data.value = page([20, 21], true);
+  for (const reader of read.peers!) reader();
+  there();
+  await settle();
+  assert.deepEqual(asked().slice(1), [{ scope: "board:b", after: 21 }]);
+  await unmount();
 });
 
 test("a day asked for is drawn before the page is scrolled to it, however far below the lines drawn yet", async (t) => {

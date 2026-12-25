@@ -46,12 +46,12 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
   }
 
   async function older() {
-    await readAnswered(read.ready);   // the first page its server drew may be read again (`readRedrawn`): what is asked beside it waits for the one that stays
-    const oldest = lines.value[0]?.id;
-    if (!oldest || asking.value) return;
+    if (asking.value) return;
     asking.value = true;
     try {
-      await whileHere(
+      await readAnswered(read.ready);   // the first page its server drew may be read again (`readRedrawn`): what is asked beside it waits for the one that stays
+      const oldest = lines.value[0]?.id;
+      if (oldest) await whileHere(
         () => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, { before: oldest }, state(), kinds()) }),
         (page) => { olders.value = [...olders.value, page]; olderMore.value = page.more; failed.value = ""; },
       );
@@ -89,6 +89,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
     refreshing = true;
     let grew = false;
     try {
+      await readAnswered(read.ready);   // as above
       for (let more = true; more;) {
         const newest = lines.value.at(-1)?.id;
         if (!newest) {
