@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanEnv, e2ePorts, ended, launched, metaKey, onKilled, pressed, putAway, up } from "../../../core/console/e2e/env.mjs";
+import { cleanEnv, declared, e2ePorts, ended, launched, metaKey, onKilled, pressed, putAway, up } from "../../../core/console/e2e/env.mjs";
 import { warm } from "../../../core/console/e2e/warm.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -229,6 +229,11 @@ test("`g u`, the sidebar entry's key, shows the digest, which says the page of t
   assert.equal(await page.locator("[data-test=usage-analyse]").isDisabled(), false, "a board is configured");
   assert.match(await page.locator("[data-test=usage-board]").innerText(), /Produit/);
   assert.ok(!(await page.locator("[data-test=usage-board]").innerText()).includes(BOARD), "the board is shown by its name, not its id");
+});
+
+test("the digest the page opens on is declared: the server asks it as soon as it knows the page, which holds that very read", EACH, async () => {
+  await page.goto(`${BASE}/usage`);
+  assert.deepEqual(await declared(page), [{ key: "usage-digest-7", held: true, given: true }]);
 });
 
 test("« Effacer » asks first, then empties the folder", EACH, async () => {
