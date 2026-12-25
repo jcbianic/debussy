@@ -143,7 +143,7 @@ def test_a_mother_that_is_not_delivered_is_named_with_her_outcome_and_a_delivere
 def test_a_delivered_card_says_what_it_cost_its_sub_cards_included(livre):
     livre.at = at(1)
     mother = livre.cards.create(NewCard(title="Mère", board="livre")).id
-    kid, _ = livre.cards.split(str(mother), Split(cards=[SubCard(title="Fille"), SubCard(title="Sœur")]))
+    kid, _ = sub_cards(livre.cards, mother, "Fille", "Sœur")
     for n, cost in ((mother, 1.0), (kid.id, 0.5)):
         livre.agent.finish(livre.sessions.get(f"card-{n}").runs[0].id, cost=cost)
     livre.sessions.sweep()

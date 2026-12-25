@@ -237,7 +237,7 @@ def test_a_card_whose_handler_the_budget_holds_is_queued(act):
 
 def test_a_sub_card_at_rest_and_its_parent_say_their_activity_in_the_list_as_every_card_does(act):
     c = new(act)
-    pieces = act.cards.split(c, Split(cards=[SubCard(title="Une"), SubCard(title="Deux")]))
+    pieces = sub_cards(act.cards, c, "Une", "Deux")
     for p in pieces:
         end_run(act, f"card-{p.id}")
     page = act.cards.list(board="act", activity=True)

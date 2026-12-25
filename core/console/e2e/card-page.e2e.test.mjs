@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
-import { cardCase } from "./card-case.mjs";
+import { BOARD, cardCase } from "./card-case.mjs";
 import { launched } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 
@@ -134,10 +134,10 @@ test("on a phone an artifact takes the screen: 12 px of margin, a header that le
   await close();
 });
 
-test("a sub-card names the card it was cut from, in its header and in its trail (UX 47)", EACH, async () => {
-  const cut = instance.debussy("card", "split", "--id", ids.asking, "--title", "Blocage du compte", "--title", "Message au client", "--json");
-  assert.equal(cut.status, 0, cut.stderr);
-  const [sub] = JSON.parse(cut.stdout);
+test("a sub-card names its parent card, in its header and in its trail (UX 47)", EACH, async () => {
+  const born = instance.debussy("card", "create", "--board", BOARD, "--parent", ids.asking, "--title", "Blocage du compte", "--json");
+  assert.equal(born.status, 0, born.stderr);
+  const sub = JSON.parse(born.stdout);
   const { page, close } = await open(`/cards/${sub.id}`, 1440, 900);
   const mother = page.locator("[data-test=card-mother]");
   assert.equal(await mother.innerText(), `Sous-carte de n° ${ids.asking}`);

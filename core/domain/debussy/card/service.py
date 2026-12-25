@@ -914,12 +914,6 @@ class Cards:
         if text:
             self._pass.tell_handler(c, text, caller)
 
-    def served(self, board: str) -> dict[str, tuple[builtins.list[int], bool]]:
-        """What each agent serves on the board (card 42): the cards neither archived nor at an end state that it handles (its
-        assignments of the card, archived ones too) or that it serves by a delegation, at any depth; each card once, and whether a
-        session of those assignments runs. One walk of the registry, shared with `agent_work`."""
-        return self._reading.served(board)
-
     def agent_work(self, board: str, agent: str) -> AgentWork:
         """What `agent` does on the board (card 171): the cards it serves (exactly `served`'s, in the order of the first line that cites
         them), the sessions it holds there not archived (`model.work_lines`), and how many it holds off this board. A read of the ledger:

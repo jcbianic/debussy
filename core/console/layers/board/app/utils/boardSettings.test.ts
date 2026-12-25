@@ -118,9 +118,9 @@ test("UX 93: with no `[[repositories]]` the tile says « Product », what the bo
 });
 
 test("UX 93: a section that is set and has no figure is read by a name, never a dash", () => {
-  const list = boardSettings(detail({}, { name: "Boutique", activity: { first: "awaits", late: 0 } }), { board: 1, "activity.first": 3, split: 5, watch: 7 }, [], []);
+  const list = boardSettings(detail({}, { name: "Boutique", activity: { first: "awaits", late: 0 } }), { board: 1, "activity.first": 3, watch: 7 }, [], []);
   assert.equal(fam(list, "board").figure.value, "Boutique");
-  assert.deepEqual(["activity", "split", "watch"].map((id) => fam(list, id).figure.value), ["", "", ""]);
+  assert.deepEqual(["activity", "watch"].map((id) => fam(list, id).figure.value), ["", ""]);
   assert.ok(list.filter((f) => f.status === "set").every((f) => f.figure.value !== "—"));
 });
 
