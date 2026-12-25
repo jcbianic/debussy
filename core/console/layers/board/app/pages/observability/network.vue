@@ -36,12 +36,12 @@ watch(day, () => { selected.value = null; });
     <BaseTabs :tabs="tabs" :label="t('shell.observability.label')" :counts="counts" />
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-unplug">{{ failure }}</BaseNotice>
     <!-- the day is read by the browser alone: what it draws has its place kept (`data-later`, ADR 0126) -->
-    <div class="day-bar">
-      <BoardDayPick :day="day" :today="today" @day="show" />
-      <BoardDayFacts v-if="net?.nodes.length" :facts="dayFrame(net, i).facts" data-later />
-      <p v-else class="day-facts" data-later />
-    </div>
     <div class="day-view" @keydown.space="space">
+      <div class="day-bar">
+        <BoardDayPick :day="day" :today="today" @day="show" />
+        <BoardDayFacts v-if="net?.nodes.length" :facts="dayFrame(net, i).facts" data-later />
+        <p v-else class="day-facts" data-later />
+      </div>
       <div v-if="net" :class="{ 'day-grid': net.nodes.length }">
         <BoardDayStage :net="net" :i="i" :day="day" :director="director" :selected="selected" :speed="speed" :latest="latest" data-later @select="selected = $event" @day="show" />
         <template v-if="net.nodes.length">
