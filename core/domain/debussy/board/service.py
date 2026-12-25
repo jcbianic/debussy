@@ -233,6 +233,11 @@ def _read(b: BoardEntry) -> definition.Definition:
 T = TypeVar("T")
 
 
+def _engaged(talk: AssignmentView) -> bool:
+    """A conversation at work, or with a message that waits to be run (held back by the machine, the quota or a runner)."""
+    return talk.working or bool(talk.current and talk.current.pending)
+
+
 class Boards:
     def __init__(
         self,
@@ -1646,10 +1651,10 @@ class Boards:
         return self._lot_views(b, self._carried(id)).model_copy(update={"untold": untold})
 
     def _align(self, key: str, id: str, lot: Lot, former: str, caller: Caller) -> str:
-        """The steward of `lot`, renamed from `former`, told to align: after the run of its conversation at work, so that two alignments
+        """The steward of `lot`, renamed from `former`, told to align: after its conversation at work or waiting to run, so that two alignments
         never cross, else in a new one. Why it was not told, empty when it was or the board has no such post; the renaming holds."""
         try:
-            at_work = next((a.name for a in self._lot_conversations(id, lot) if a.working and not a.archived), "")
+            at_work = next((a.name for a in self._lot_conversations(id, lot) if _engaged(a) and not a.archived), "")
             self.tell(key, prompts.lot_renamed(former, lot.name), caller, conversation=at_work, new=not at_work, lot=lot.name)
         except DomainError as e:
             return "" if e.code == "NO_LOT_STEWARD" else e.why
@@ -1695,7 +1700,7 @@ class Boards:
             owned = self._agents.owned_by([f"board:{id}"])[f"board:{id}"].assignments
             talks = [a for a in owned if a.thread == f"lot:{there.name}" and not a.archived]  # its steward's conversations go with it
             given = self._agents.owned_by([x.key for x in talks]).values()  # and what each delegated, which an archive takes too
-            if any(x.working or (x.current and x.current.pending) for x in talks) or any(
+            if any(_engaged(x) for x in talks) or any(
                 s.live or s.pending for o in given for s in o.sessions
             ):  # all asked before any is archived: nothing brings one back
                 raise refused("WORKING", f"une conversation du lot {there.name!r} travaille : arrêtez d'abord son run")

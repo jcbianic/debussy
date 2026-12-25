@@ -9,6 +9,7 @@ from debussy.board.prompts import relotted
 from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Start, Tell
 
 BOARD = """
 [board]
@@ -315,6 +316,25 @@ def test_a_second_renaming_while_the_steward_aligns_waits_in_the_same_conversati
     board.debussy.sweep()
     (launch,) = board.agent.launches[launched:]
     assert PREFACE.format("2.0.0") in launch[0].prompt and "1.10.0 devient 2.0.0." in launch[0].prompt
+
+
+@pytest.mark.proves("665:C11")
+def test_a_second_renaming_while_the_first_message_is_held_back_waits_in_the_same_conversation(board):
+    busy = [  # the machine is full
+        board.sessions.tell(Tell(name=f"busy-{n}", text="x", start=Start(cwd="/w", model="sonnet"))) for n in range(4)
+    ]
+    board.boards.rename_lot("p", "1.9.0", "1.10.0")
+    (held,) = talks(board, "1.10.0")
+    assert not board.boards.lot_talk("p", "1.10.0").conversations[0].working
+
+    assert board.boards.rename_lot("p", "1.10.0", "2.0.0").untold == ""
+
+    assert talks(board, "2.0.0") == [held]
+    board.agent.finish(busy[0].run)
+    board.sessions.sweep()
+    board.debussy.sweep()
+    prompt = board.agent.launches[-1][0].prompt
+    assert prompt.index("1.9.0 devient 1.10.0.") < prompt.index("1.10.0 devient 2.0.0.")
 
 
 @pytest.mark.proves("665:C12")
