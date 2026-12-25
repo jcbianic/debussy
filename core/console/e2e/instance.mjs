@@ -123,10 +123,11 @@ export async function consoleOf(gatewayUrl, core = OWN_CORE) {
   return { url, said, stop: () => { child.kill("SIGKILL"); } };
 }
 
-/** Resolves once the console at `url` draws the Home itself: until it is warm it leaves it to the browser. */
+/** The Home the console at `url` draws itself, once it does: it leaves it to the browser until it is warm, and each time the gateway takes a second to say it is there. */
 export async function drawsHome(url, cookie) {
   for (let i = 0; i < 300; i++) {
-    if ((await (await fetch(url, { headers: { cookie, connection: "close" } })).text()).includes('data-test="home-band"')) return;
+    const html = await (await fetch(url, { headers: { cookie, connection: "close" } })).text();
+    if (html.includes('data-test="home-band"')) return html;
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error(`the console at ${url} never drew the Home`);

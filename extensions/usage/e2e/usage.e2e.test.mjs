@@ -156,6 +156,14 @@ test("the Director's gestures leave a trace of words of the code: no text they w
 
 const posted = () => requests.filter((u) => u.includes("/api/usage/analyses"));
 const files = () => (existsSync(usageDir()) ? readdirSync(usageDir()).filter((f) => f.endsWith(".jsonl")) : []);
+/** Leaves the page named `name`, until its visit is recorded: the page says it as it goes, and waits for no answer. */
+async function leave(name) {
+  const visits = () => files().flatMap((f) => readFileSync(join(usageDir(), f), "utf8").split("\n")).filter((l) => l.includes(`"page":"${name}"`) && l.includes('"type":"visit"')).length;
+  const before = visits();
+  await page.goto("about:blank");
+  for (let i = 0; i < 300 && visits() === before; i++) await new Promise((r) => setTimeout(r, 200));
+  assert.ok(visits() > before, `the visit of ${name} is recorded`);
+}
 
 test("`g u`, the sidebar entry's key, shows the digest, which says the page of the card by its route name", EACH, async () => {
   await page.goto(`${BASE}/`);
@@ -197,9 +205,7 @@ test("« Analyser » previews the digest, creates nothing before the confirmatio
   await page.waitForURL(`${BASE}/cards/${card}`);
   await hydrated();
   await page.waitForTimeout(1500);
-  await page.goto("about:blank");
-  const traced = () => files().some((f) => readFileSync(join(usageDir(), f), "utf8").includes('"cards-id"'));   // the page left before the board has written a file already
-  for (let i = 0; i < 300 && !traced(); i++) await new Promise((r) => setTimeout(r, 200));
+  await leave("cards-id");
   let shown = null;
   page.on("response", async (r) => { if (r.url().includes("/api/usage/digest")) shown = (await r.json()).markdown; });
   await page.goto(`${BASE}/usage`);
@@ -242,8 +248,7 @@ test("the page draws the figures: a drawing and its total a section, bars with t
   await page.goto(`${BASE}/boards/${BOARD}`);
   await hydrated();
   await page.waitForTimeout(1500);
-  await page.goto("about:blank");
-  for (let i = 0; i < 100 && !files().length; i++) await new Promise((r) => setTimeout(r, 200));
+  await leave("boards-id");
   let served = null;
   page.on("response", async (r) => { if (r.url().includes("/api/usage/digest")) served = await r.json(); });
   await page.goto(`${BASE}/usage`);
@@ -268,8 +273,7 @@ test("each section is read on its drawing with its exact figure written beside i
   await page.goto(`${BASE}/boards/${BOARD}`);
   await hydrated();
   await page.waitForTimeout(1500);
-  await page.goto("about:blank");
-  for (let i = 0; i < 100 && !files().length; i++) await new Promise((r) => setTimeout(r, 200));
+  await leave("boards-id");
   const errors = [];
   const [name, value] = cookie.split("=");
   const shared = page;
@@ -278,6 +282,7 @@ test("each section is read on its drawing with its exact figure written beside i
     await reader?.close();
     reader = await browser.newContext({ viewport: { width: 1200, height: 800 } });
     await reader.addCookies([{ name, value, url: BASE }, { name: "debussy-lang-demo", value: tongue, url: BASE }]);
+    await reader.route(/\/api\/usage\/events$/, (r) => r.fulfill({ status: 204 }));   // the readers leave no trace of their own: the digest is read by the server, then by the browser, and one recorded in between would change it
     page = await reader.newPage();
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
     page.on("pageerror", (e) => errors.push(String(e)));

@@ -64,11 +64,15 @@ async function consoleBehind(late = [], held) {
 
 /** The routes the gateway was asked while the console drew `path` (the HTML, by `fetch`). */
 async function readsOf(path) {
-  const from = counted.asked.length;
-  const html = await fetch(`${counted.url}${path}`, { headers: { cookie, connection: "close" } });   // a new connection: one the console closed while idle would reset the first request
-  assert.equal(html.status, 200, `${path} is not drawn`);
-  await html.text();
-  const reads = counted.asked.slice(from);
+  let reads;
+  for (let i = 0; i < 5 && !reads?.includes("/director"); i++) {   // the Home is left to the browser each time the gateway takes a second to say it is there, which on a busy machine it may
+    if (path === "/") await drawsHome(counted.url, cookie);
+    const from = counted.asked.length;
+    const html = await fetch(`${counted.url}${path}`, { headers: { cookie, connection: "close" } });   // a new connection: one the console closed while idle would reset the first request
+    assert.equal(html.status, 200, `${path} is not drawn`);
+    await html.text();
+    reads = counted.asked.slice(from);
+  }
   assert.ok(reads.includes("/director"), `nothing was counted for ${path}: a count of nothing proves nothing (${reads.join(" ")})`);
   return reads;
 }
@@ -143,7 +147,6 @@ test("596:T3 beside what stands around it, the server's render of a card reads i
 
 // What the first screen of the Home draws: the band's counters, the threads and the boards; its health, the quota and the instance's notices are the header's.
 test("the server's render of the Home reads what its first screen draws and what stands around it, once each, and no more", { timeout: 120_000 }, async () => {
-  await drawsHome(counted.url, cookie);
   const reads = (await readsOf("/")).filter((r) => r !== "/health");   // asked first: does the gateway answer (server/utils/warm.ts)?
   const frame = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/], screen = [/^\/cards\/awaiting/, /^\/cards\/stats/, /^\/instance\/conversations/, /^\/cards\/of-boards\?/, /^\/instance\/setup/];
   const own = reads.filter((r) => !AROUND.includes(r));
@@ -152,8 +155,8 @@ test("the server's render of the Home reads what its first screen draws and what
   assert.deepEqual(reads.filter((r, i) => reads.indexOf(r) !== i), [], `read more than once: ${reads.join(" ")}`);
 });
 
-/** A page of the console, loaded and hydrated: the messages the browser said that mention a hydration mismatch. */
-async function hydrationOf(url, path) {
+/** A page of the console, loaded and hydrated: the messages the browser said that mention a hydration mismatch, heard until `whole` resolves and a moment more. */
+async function hydrationOf(url, path, whole = async () => {}) {
   const context = await browser.newContext();
   const [name, ...value] = cookie.split("=");
   await context.addCookies([{ name, value: value.join("="), url }]);
@@ -163,6 +166,7 @@ async function hydrationOf(url, path) {
   await page.goto(`${url}${path}`);
   await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   await page.locator(".topbar__tools [data-test=palette-open]").waitFor();
+  await whole();
   await page.waitForTimeout(1500);   // the first refresh of a read is the one that could differ
   await context.close();
   return said;
@@ -189,11 +193,12 @@ test("596:D1 nothing that stands around a page holds it, however slow: the brows
   await html.text();
   late = () => new Promise((done) => setTimeout(done, 200));   // more than the server waits, less than the browser's six connections need to ask them all while the page is looked at
   release();
-  const slow = async (path) => assert.deepEqual(await hydrationOf(url, path), [], `${path}: a slow gateway makes the page hydrate onto other text`);
+  const slow = async (path, whole) => assert.deepEqual(await hydrationOf(url, path, whole), [], `${path}: a slow gateway makes the page hydrate onto other text`);
   const from = asked.length;
-  await slow(`/cards/${first}`);
   const times = (route) => asked.slice(from).filter((r) => r === route).length;
-  assert.deepEqual(AROUND.filter((route) => times(route) < 2), [], "asked by the server, which did not wait for it, and not by the browser");
+  const byServerAlone = () => AROUND.filter((route) => times(route) < 2);
+  await slow(`/cards/${first}`, async () => { for (let i = 0; i < 80 && byServerAlone().length; i++) await new Promise((done) => setTimeout(done, 100)); });   // less than a poll's ten seconds, which would ask in its turn for what the page does not
+  assert.deepEqual(byServerAlone(), [], "asked by the server, which did not wait for it, and not by the browser");
   late = after3s;
   for (const path of [`/cards/${first}`, "/", "/instance", `/boards/${BOARD}`]) await slow(path);
   await drawsHome(url, cookie);
@@ -408,12 +413,16 @@ test("the server asks the page's reads while it waits for who asks, and for the 
     const { url, asked } = await consoleBehind([late], () => held);
     await drawsHome(url, cookie);
     for (const [path, read] of [["/", "/cards/awaiting"], [`/cards/${first}`, `/cards/${first}`], [`/boards/${BOARD}`, `/cards/board/${BOARD}`]]) {
-      const from = asked.length, waited = gate();
-      held = waited.held;
-      const html = fetch(`${url}${path}`, { headers: { cookie, connection: "close" } });
-      assert.ok(await asksFor(asked, read, from), `${read} waits for ${late}: ${asked.slice(from).join(" ")}`);
+      let from, waited, html;
+      for (let i = 0, left = true; i < 5 && left; i++) {   // the Home may be left to the browser, as in `readsOf`: it comes, then, before anything is asked
+        [from, waited] = [asked.length, gate()];
+        held = waited.held;
+        html = fetch(`${url}${path}`, { headers: { cookie, connection: "close" } }).then((r) => r.text());
+        left = await Promise.race([asksFor(asked, read, from).then(() => false), html.then(() => !asked.includes(read, from))]);
+      }
+      assert.ok(asked.includes(read, from), `${read} waits for ${late}: ${asked.slice(from).join(" ")}`);
       waited.release();
-      await (await html).text();
+      await html;
       assert.deepEqual(asked.slice(from).filter((r, i, all) => all.indexOf(r) !== i), [], "and no read twice");
     }
   }
@@ -437,8 +446,7 @@ test("a page whose link the pointer rests on is read before the click, and once"
       mark = await still();
       const before = counted.asked.length;
       await page.locator(link).first().hover();
-      await page.waitForTimeout(1000);
-      assert.ok(counted.asked.slice(before).includes(to), `${to} is not read as its link is pointed at: ${counted.asked.slice(before).join(" ")}`);
+      assert.ok(await asksFor(counted.asked, to, before), `${to} is not read as its link is pointed at: ${counted.asked.slice(before).join(" ")}`);
       await page.locator(link).first().click();
       await page.waitForURL(`**${to}`);
       await page.waitForTimeout(1500);   // a late second read counts too
@@ -451,22 +459,21 @@ test("a page whose link the pointer rests on is read before the click, and once"
 });
 
 test("656:C1 opening a card from its board reads it once", { timeout: 120_000 }, async () => {
-  const context = await browser.newContext();
-  const [name, ...value] = cookie.split("=");
-  await context.addCookies([{ name, value: value.join("="), url: counted.url }]);
-  const page = await context.newPage();
-  await page.goto(`${counted.url}/boards/${BOARD}`);
-  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);   // before it, the click would load the page again
-  const link = page.locator('a.cardtile__title:has-text("Une seconde carte")').first();
-  await link.waitFor();
-  await page.waitForTimeout(1500);
-  const from = counted.asked.length;
-  await link.click();
-  await page.locator("[data-test=card-title]").waitFor();
-  await page.waitForTimeout(1500);   // a late second read counts too
-  const reads = counted.asked.slice(from);
-  assert.equal(reads.filter((r) => r === `/cards/${second}`).length, 1, `the card is not read exactly once: ${reads.join(" ")}`);
-  await context.close();
+  for (let mark, now; !now || now !== mark;) {   // a ledger that moved meanwhile has the card read again
+    const { page, close } = await tabAt(`/boards/${BOARD}`);
+    await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);   // before it, the click would load the page again
+    const link = page.locator('a.cardtile__title:has-text("Une seconde carte")').first();
+    await link.waitFor();
+    mark = await still();
+    const from = counted.asked.length;
+    await link.click();
+    await page.locator("[data-test=card-title]").waitFor();
+    await page.waitForTimeout(1500);   // a late second read counts too
+    const reads = counted.asked.slice(from);
+    now = await still();
+    if (now === mark) assert.equal(reads.filter((r) => r === `/cards/${second}`).length, 1, `the card is not read exactly once: ${reads.join(" ")}`);
+    await close();
+  }
 });
 
 test("596:N5 the sidebar's entries keep their box when the counts come late", { timeout: 120_000 }, async () => {
@@ -534,8 +541,8 @@ test("the cards of Observabilité are read as the reader goes down them, and Bac
   const context = await browser.newContext({ viewport: { width: 1200, height: 600 } });
   await instance.signIn(context);
   const page = await context.newPage();
-  const asked = [];
-  page.on("request", (r) => { const { pathname, searchParams } = new URL(r.url()); if (pathname === "/api/cards") asked.push(Number(searchParams.get("limit"))); });
+  const asked = new Set();   // how many cards a read asks: one asks as many again when the ledger moves, which the cards just made have it do
+  page.on("request", (r) => { const { pathname, searchParams } = new URL(r.url()); if (pathname === "/api/cards") asked.add(Number(searchParams.get("limit"))); });
   const drawn = (n) => page.waitForFunction((n) => document.querySelectorAll("[data-test=card-row]").length === n, n);
   const at = () => page.evaluate(() => Math.round(window.scrollY));
   await page.goto(`${instance.url}/observability/sessions`);
@@ -565,7 +572,7 @@ test("the cards of Observabilité are read as the reader goes down them, and Bac
   await context.close();
 });
 
-test("of what a page loaded at rest is drawn on, the browser asks again only what the machine said a moment ago", { timeout: 120_000 }, async () => {
+test("of what a page loaded at rest is drawn on, the browser asks again only what the machine said a moment ago", { timeout: 300_000 }, async () => {   // the runs of the cards made above end first
   const machine = ["/host", "/instance/repository", "/instance/update", "/instance/upkeep"];
   for (const path of [`/boards/${BOARD}`, "/instance"]) {
     let again;
@@ -690,9 +697,15 @@ test("a finished card is drawn by the server with its recap, and with its costs 
   rmSync(folder, { recursive: true });
   assert.equal(given.status, 0, given.stderr);
   await createMany(1, "Le Directeur agit");   // who acted is not shown the past
-  /** What the server drew of the card's page, without what it hands the browser. */
-  const drawn = async (query) => (await (await fetch(`${counted.url}/cards/${id}${query}`, { headers: { cookie, connection: "close" } })).text()).split('<script type="application/json"')[0];
-  assert.ok((await drawn("")).includes("Ce que la carte a livré."), "without its recap");
-  assert.ok((await drawn("?vue=timeline")).includes('data-test="card-cost"'), "the Timeline without its costs");
-  assert.ok(!(await drawn("?vue=metrics")).includes("Lecture du coût"), "the Metrics still read their cost");
+  /** Whether the server draws the card's page so, leaving out what it hands the browser. A page waits for a moment only, which a busy machine may pass. */
+  const draws = async (query, so) => {
+    for (let i = 0; i < 4; i++) {
+      const html = await (await fetch(`${counted.url}/cards/${id}${query}`, { headers: { cookie, connection: "close" } })).text();
+      if (so(html.split('<script type="application/json"')[0])) return true;
+    }
+    return false;
+  };
+  assert.ok(await draws("", (page) => page.includes("Ce que la carte a livré.")), "without its recap");
+  assert.ok(await draws("?vue=timeline", (page) => page.includes('data-test="card-cost"')), "the Timeline without its costs");
+  assert.ok(await draws("?vue=metrics", (page) => !page.includes("Lecture du coût")), "the Metrics still read their cost");
 });
