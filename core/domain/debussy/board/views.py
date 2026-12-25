@@ -363,6 +363,7 @@ class Lots(View):
 
     board: str
     lots: list[LotView]
+    untold: str = ""  # why the lot's steward was not told of a renaming; empty when told, or when there was no one to tell
 
 
 class IssueSource(View):

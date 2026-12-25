@@ -980,6 +980,15 @@ def test_tell_to_a_lot_of_a_board_without_the_post_is_exit_3(world, cli):
     assert cli("board", "tell", "--id", "b", "--lot", "9.9.9", "?").exit_code == 1  # not found
 
 
+@pytest.mark.proves("665:C13")
+def test_rename_lot_says_when_the_lots_steward_was_not_told(world, cli):
+    world.define("b", LOTS)
+    cli("board", "lot", "--id", "b", "--name", "1.9.0")
+    world.paused = True
+    r = cli("board", "rename-lot", "--id", "b", "--name", "1.9.0", "--to", "1.10.0")
+    assert r.exit_code == 0 and r.output.startswith("lot 1.10.0 (open)\nthe lot's steward was not told: ")
+
+
 @pytest.mark.proves("664:C2")
 def test_show_says_what_a_lot_means(world, cli):
     world.define("b", FLOW + '\n[lots]\nmeaning = "Une version."\n')

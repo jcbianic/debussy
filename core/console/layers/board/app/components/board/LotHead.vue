@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // The head of a lot's page (card 598): its name, its state, how many cards it carries, its goal, what the board says a lot means (unfolded while « Atterrir » is asked), and the Director's gestures: Atterrir and Abandonner (after a confirmation on the spot), Rouvrir, Objectif
 // (the field opens in place). A goal that changes while the page is read is marked, with when it was seen and the former one to unfold (card 635): this screen's alone,
-// gone with the page; the journal keeps it. Renommer (card 663) changes the name in place, in the three states. A lot the board does not know is a notice, not an error. Presenter: the region acts; what is being confirmed or edited is only this screen's.
+// gone with the page; the journal keeps it. Renommer (card 663) changes the name in place, in the three states; while it is typed a sentence says what follows the name (card 665),
+// once the post is read (`steward`: its agent, empty for none), and a steward not told is said under the new name (`untold`). A lot the board does not know is a notice, not an error. Presenter: the region acts; what is being confirmed or edited is only this screen's.
 import type { BoardLot } from "../../utils/boardLots";
 
-const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; read: boolean; lots: readonly BoardLot[]; meaning: string; busy: boolean; failure: string; clock: () => number; talks?: { open: number; yours: number } }>();
+const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; read: boolean; lots: readonly BoardLot[]; meaning: string; busy: boolean; failure: string; clock: () => number; talks?: { open: number; yours: number }; steward?: string; untold?: string }>();
 const emit = defineEmits<{ land: [name: string]; abandon: [name: string]; reopen: [name: string]; goal: [name: string, goal: string]; rename: [name: string, to: string] }>();
 const { t } = useI18n();
 const label = useLabel();
@@ -63,6 +64,12 @@ watch(() => props.busy, (busy) => {
   void focusOn(`lot-${props.failure ? back : next}`);
 });
 const open = computed(() => props.lot?.state === "open");
+const follows = computed(() => {
+  if (props.steward === undefined) return "";
+  if (!props.steward) return t("board.lotPage.rename.noSteward");
+  if (open.value) return t("board.lotPage.rename.aligns");
+  return props.lot?.state === "landed" ? t("board.lotPage.rename.quietLanded") : t("board.lotPage.rename.quietAbandoned");
+});
 </script>
 
 <template>
@@ -87,6 +94,8 @@ const open = computed(() => props.lot?.state === "open");
         <UButton v-else size="sm" :label="t('board.lotPage.reopen')" icon="i-lucide-rotate-ccw" :loading="busy" data-test="lot-reopen" @click="reopen" />
       </span>
     </div>
+    <p v-if="renaming && follows" class="board-lothead__follows" data-test="lot-rename-said">{{ follows }}</p>
+    <BaseNotice v-if="untold" tone="bad" icon="i-lucide-message-circle-off" data-test="lot-untold">{{ t('board.lotPage.rename.untold', { why: untold }) }}</BaseNotice>
     <form v-if="editing" class="board-lothead__edit" data-test="lot-goal-form" @submit.prevent="save">
       <BaseComposer v-model="draft" surface="capture" mode="form" optional :placeholder="t('board.lots.goalPlaceholder')" :aria-label="t('board.lots.goalLabel')" data-test="lot-goal-field" @submit="save" />
       <span><UButton type="submit" size="sm" :label="t('board.lotPage.save')" :loading="busy" data-test="lot-goal-save" /> <UButton size="sm" color="neutral" variant="ghost" :label="t('board.lotPage.cancel')" data-test="lot-goal-cancel" @click="editing = false" /></span>
@@ -100,7 +109,7 @@ const open = computed(() => props.lot?.state === "open");
     </div>
     <section v-if="meaning" class="board-lothead__meaning" :aria-label="t('board.lotPage.meaning')" data-test="lot-meaning">
       <span class="board-lothead__meaning-icon" :title="t('board.lotPage.meaningFrom')"><UIcon name="i-lucide-book-open-text" /></span>
-      <BaseClamp :whole="asking === 'land'"><BaseMarkdown :text="meaning" /></BaseClamp>
+      <BaseClamp :whole="asking === 'land' || renaming"><BaseMarkdown :text="meaning" /></BaseClamp>
     </section>
     <BaseNotice v-if="asking" tone="info" :icon="asking === 'land' ? 'i-lucide-flag' : 'i-lucide-flag-off'" :data-test="`lot-${asking}-ask`">
       <span class="board-lothead__asked">{{ asking === 'land' ? t('board.lotPage.landAsk', { name: lot.name }) : t('board.lotPage.abandonAsk', { name: lot.name }) }}</span>

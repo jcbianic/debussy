@@ -454,3 +454,63 @@ test("663:C1 while a rename goes nothing is read under the name the gateway may 
     m.unmount();
   }
 });
+
+const said = (m: Mounted) => m.find("[data-test=lot-rename-said]");
+const talkOf = (lot: string, steward: string) => gateway.on(`GET /api/boards/flux/lots/${lot}/conversations`, { conversations: [], steward, steward_name: steward });
+
+test("665:C11 665:C12 while the name is typed, a sentence says what follows: the steward aligns, there is none, or the lot is closed", async () => {
+  const cases = [
+    ["open", "satie", "Le steward du lot alignera ce que ce board définit pour un lot, et préviendra les cartes."],
+    ["open", "", "Seul le nom change dans Debussy : ce board n'a pas de steward de lot."],
+    ["landed", "", "Seul le nom change dans Debussy : ce board n'a pas de steward de lot."],
+    ["landed", "satie", "Lot atterri : seul le nom change dans Debussy, son steward n'est pas prévenu."],
+    ["abandoned", "satie", "Lot abandonné : seul le nom change dans Debussy, son steward n'est pas prévenu."],
+  ] as const;
+  for (const [state, steward, sentence] of cases) {
+    serveRename([lot("1.9.0", state)]);
+    gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots, lots_meaning: meaning }, clones: [] }));
+    talkOf("1.9.0", steward);
+    const m = await region();
+    assert.equal(said(m), null);
+    await renaming(m);
+    const [sentenceSaid, unfolded] = [text(said(m)), m.find("[data-test=lot-meaning] .clamp")!.getAttribute("data-open")];
+    m.unmount();
+    assert.equal(sentenceSaid, sentence);
+    assert.equal(unfolded, "true");
+  }
+});
+
+test("665:C11 no sentence while the post is not read", async () => {
+  serveRename([lot("1.9.0")]);
+  gateway.on("GET /api/boards/flux/lots/1.9.0/conversations", () => new Promise(() => {}));
+  const m = await region();
+  await renaming(m);
+  assert.equal(said(m), null);
+});
+
+test("665:C13 a steward not told is said under the new name, not on another lot, and gone at the next gesture", async () => {
+  serveRename([lot("1.9.0"), lot("2.0.0")]);
+  for (const name of ["1.9.0", "1.10.0", "2.0.0"]) talkOf(name, "satie");
+  gateway.on("POST /api/boards/flux/lots/1.9.0/rename", () => {
+    lots = [lot("1.10.0"), lot("2.0.0")];
+    return { board: "flux", lots, untold: "Debussy est en pause" };
+  });
+  const m = await region();
+  nuxt.onNavigate = () => m.set({ lot: "1.10.0" });
+  const input = await renaming(m);
+  await type(input, "1.10.0");
+  await press(input, "Enter");
+  await settle();
+  const notice = () => m.find("[data-test=lot-untold]");
+  assert.equal(text(notice()), "Lot renommé, mais son steward n'a pas reçu le message : Debussy est en pause. Écrivez-lui pour lancer l'alignement.");
+  await m.set({ lot: "2.0.0" });
+  await settle();
+  assert.equal(notice(), null);
+  await m.set({ lot: "1.10.0" });
+  await settle();
+  assert.ok(notice());
+  await click(m.find, "lot-abandon");
+  await click(m.find, "lot-abandon-confirm");
+  await settle();
+  assert.equal(notice(), null);
+});
