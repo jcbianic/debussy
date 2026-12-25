@@ -41,10 +41,11 @@ test("a new speed takes at once; moving the cursor pauses", async () => {
 test("a hidden tab pauses the replay, and nothing starts it again", async (t) => {
   const { result: r, unmount } = await replay();
   r.toggle();
-  t.mock.getter(document, "hidden", () => true);
+  let hidden = true;
+  t.mock.getter(document, "hidden", () => hidden);   // mocked once: two mocks of one property are not restored to the first
   document.dispatchEvent(new Event("visibilitychange"));
   assert.equal(r.playing.value, false);
-  t.mock.getter(document, "hidden", () => false);
+  hidden = false;
   document.dispatchEvent(new Event("visibilitychange"));
   await tick(2000);
   assert.equal(r.i.value, 0);
