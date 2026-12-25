@@ -5,38 +5,25 @@ const { t, locale } = useI18n();
 useHead({ title: () => t("usage.title") });
 const api = useUsageApi();
 const why = (e: unknown) => String((e as { data?: { detail?: string } })?.data?.detail ?? (e as Error)?.message ?? e);
-const digestOf = (days: number) => api.digest(days).catch(() => api.digest(1));   // fewer than 7 days kept: the window falls back to one
-// The first comes with the page: read by hand in the setup, the browser asked again for what the server had read, and drew another when a visit had been recorded in between.
-// Asked again while it fails, and by the console in a page the browser takes from its own copy (Back): the answer is drawn, unless the page itself asked for one since.
-const first = usePolledRead("usage-digest", () => digestOf(7), { outside: true, fresh: true, when: (d) => d === undefined });
-await first.ready;
-const digest = ref(first.data.value ?? null);
-const days = ref(String(digest.value?.days ?? 7));
-const draw = (d: UsageDigest) => { digest.value = d; days.value = String(d.days); };
-const asked = ref(0);   // by the page itself: what it asked last is what it draws
-watch(first.data, (d) => { if (d && !asked.value) draw(d); });
-const refused = ref("");   // why a gesture failed
-const failure = computed(() => refused.value || (first.error.value && !asked.value ? why(first.error.value) : ""));
-const busy = ref(false);
+/** A window, or a day where fewer days are kept: the gateway refuses it (422). */
+const digestOf = (n: number) => api.digest(n).catch((e) => { if ((e as { statusCode?: number }).statusCode === 422) return api.digest(1); throw e; });
+// One read, its key the window asked: what is asked last is what is drawn, whatever comes after it. It is asked again while it fails, at « Effacer » and « Analyser… »,
+// and by the console in a page the browser takes from its own copy (Back).
+const days = ref("7");
+const read = usePolledRead(() => `usage-digest-${days.value}`, () => digestOf(Number(days.value)), { outside: true, fresh: true, when: (d) => d === undefined });
+await read.ready;
+const digest = computed(() => read.data.value ?? null);
+const { busy, failure: refused, run } = useAct();   // « Effacer », and the card « Analyser… » opens
+const failure = computed(() => refused.value || (read.error.value ? why(read.error.value) : ""));
 const confirmingClear = ref(false);
 const previewing = ref<UsageDigest | null>(null);
 const copied = ref(false);
 const say = useUsageSay();
 
-/** The digest it draws: none if it fails, or if another is asked meanwhile. */
-async function read() {
-  const mine = ++asked.value;
-  try {
-    const d = await digestOf(Number(days.value));
-    if (mine !== asked.value) return null;
-    draw(d);
-    refused.value = "";
-    return d;
-  } catch (e) { if (mine === asked.value) refused.value = why(e); return null; }
-}
-async function preview() { previewing.value = await read(); }   // read at the press: the page may be drawn on an old one
-watch(days, () => { if (digest.value && Number(days.value) !== digest.value.days) void read(); });
-const windows = computed(() => usageWindows(digest.value?.kept ?? 1).map((n) => ({ id: String(n), label: t("usage.windowDays", { n }) })));
+const kept = ref(0);   // said by the last digest read: a window that fails leaves the others to choose
+watch(digest, (d) => { if (d) kept.value = d.kept; }, { immediate: true });
+const windows = computed(() => usageWindows(kept.value).map((n) => ({ id: String(n), label: t("usage.windowDays", { n }) })));
+const chosen = computed({ get: () => (windows.value.some((w) => w.id === days.value) ? days.value : "1"), set: (n) => { days.value = n; refused.value = ""; } });
 
 const figures = computed(() => digest.value?.figures ?? null);
 const totals = computed(() => usageTotals(figures.value ?? { pages: [], commands: [], surfaces: [] }));
@@ -56,19 +43,19 @@ const context = computed(() => {
 const beforeTrace = computed(() => !!digest.value?.since && !!figures.value?.by_day.some((d) => d.day < digest.value!.since!));
 const day = (iso: string) => new Intl.DateTimeFormat(locale.value, { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${iso}T00:00:00Z`));
 
-async function clear() {
-  busy.value = true;
-  try { await api.clear(); confirmingClear.value = false; await read(); } catch (e) { refused.value = why(e); } finally { busy.value = false; }
+const clear = () => run(async () => { await api.clear(); confirmingClear.value = false; await read.refresh(); });
+/** Read at the press: the page may be drawn on an old one. Nothing opens where that fails, which the page says, nor on another window, chosen meanwhile. */
+async function preview() {
+  const asked = days.value;
+  await read.refresh();
+  if (days.value === asked && digest.value && !digest.value.why) previewing.value = digest.value;
 }
-async function entrust() {
+const entrust = () => run(async () => {
   if (!previewing.value) return;
-  busy.value = true;
-  try {
-    const { card } = await api.analyse({ days: previewing.value.days, markdown: previewing.value.markdown });
-    previewing.value = null;
-    await navigateTo(`/cards/${card}`);
-  } catch (e) { refused.value = why(e); } finally { busy.value = false; }
-}
+  const { card } = await api.analyse({ days: previewing.value.days, markdown: previewing.value.markdown });
+  previewing.value = null;
+  await navigateTo(`/cards/${card}`);
+});
 async function copy() {
   copied.value = await copyText(digest.value?.markdown ?? "");
   if (copied.value) setTimeout(() => { copied.value = false; }, 1500);
@@ -96,8 +83,8 @@ async function copy() {
       </template>
     </template>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="usage-failure">{{ t("usage.failed", { why: failure }) }}</BaseNotice>
+    <div v-if="windows.length" class="usage-bar"><BaseSegmented v-model="chosen" :options="windows" :label="t('usage.window')" /></div>
     <template v-if="digest && figures">
-      <div class="usage-bar"><BaseSegmented v-model="days" :options="windows" :label="t('usage.window')" /></div>
       <BaseNotice v-if="figures.capped" tone="warn" icon="i-lucide-triangle-alert" data-test="usage-capped">{{ t("usage.capped", { n: figures.capped }) }}</BaseNotice>
       <BaseEmpty v-if="!figures.events" data-test="usage-empty">{{ t("usage.empty") }}</BaseEmpty>
       <div v-else class="usage-sections" data-test="usage-digest">

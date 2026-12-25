@@ -172,29 +172,47 @@ async function digestDrawn() {
   await hydrated();
   await page.locator("[data-test=usage-digest]").waitFor();
   assert.deepEqual(requests.slice(from).filter((u) => u.includes("/api/usage/digest")), [], "read by the server, then by the browser");
-  return page.evaluate(() => window.useNuxtApp().payload.data["usage-digest"]);
+  return page.evaluate(() => window.useNuxtApp().payload.data["usage-digest-7"]);
 }
 
 /** Gives each answer the gateway makes of the digest to `by`, which hands it to the page or refuses it, when it wants; returns what lets them all through. By the browser's own protocol: Playwright's `route`
  *  turns its cache off, and with it its copies of a page. */
 async function digestsBy(by) {
   const tab = await page.context().newCDPSession(page);
-  tab.on("Fetch.requestPaused", ({ requestId }) => by({
+  tab.on("Fetch.requestPaused", ({ requestId, request }) => by({
+    of: new URL(request.url).searchParams.get("days"),
     give: () => tab.send("Fetch.continueRequest", { requestId }),
-    refuse: () => tab.send("Fetch.fulfillRequest", { requestId, responseCode: 500, responseHeaders: [{ name: "content-type", value: "application/json" }], body: btoa('{"detail": "le fichier du jour ne se lit pas"}') }),
+    refuse: () => tab.send("Fetch.fulfillRequest", { requestId, responseCode: 500, responseHeaders: [{ name: "content-type", value: "application/json" }], body: btoa('{"detail": "le fichier du jour ne se lit pas"}') })
+      .catch(() => {}),   // the page asks again while it fails: that answer goes on by itself if the tab is let go meanwhile
   }));
   await tab.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/usage/digest*", requestStage: "Response" }] });
   return () => tab.detach();
 }
+/** The answers of the digest as they come, each to be given, or refused once `ill`; `came(n)`: once there are `n`. */
+async function digestsHeld() {
+  const held = { answers: [], ill: false, came: async (n) => { for (let i = 0; i < 300 && held.answers.length < n; i++) await new Promise((r) => setTimeout(r, 100)); assert.equal(held.answers.length, n); } };
+  held.comeAll = await digestsBy((answer) => (held.ill ? answer.refuse() : held.answers.push(answer)));
+  return held;
+}
+/** Gives the page an answer it no longer waits for: what it does of it is done once a read it makes after has come. */
+async function givenLate(answer) {
+  await Promise.all([page.waitForEvent("requestfinished", (r) => r.url().endsWith(`/api/usage/digest?days=${answer.of}`)), answer.give()]);
+  await page.evaluate(() => fetch("/api/limits").then((r) => r.text()));
+}
 const visitsDrawn = () => page.locator("[data-test=usage-pages] .usage-sec__fig").innerText();
-/** Loads the page once it has a visit to draw, then leaves it: Back brings the browser's copy, which does not say that last visit. Returns what it drew. */
-async function drawnThenLeft() {
+/** Loads the page with a visit to draw. */
+async function visitDrawn() {
   await page.goto(`${BASE}/boards/${BOARD}`);
   await hydrated();
   await leave("boards-id");
-  const { events } = await digestDrawn(), visits = await visitsDrawn();
+  await digestDrawn();
+}
+/** Loads it so, then leaves it: Back brings the browser's copy, which does not say that last visit. Returns the visits it drew. */
+async function drawnThenLeft() {
+  await visitDrawn();
+  const visits = await visitsDrawn();
   await leave("usage");
-  return { events, visits };
+  return visits;
 }
 
 test("`g u`, the sidebar entry's key, shows the digest, which says the page of the card by its route name", EACH, async () => {
@@ -238,10 +256,11 @@ test("« Analyser » previews the digest, creates nothing before the confirmatio
   await hydrated();
   await page.waitForTimeout(1500);
   await leave("cards-id");
-  const { markdown: shown } = await digestDrawn();
+  await digestDrawn();
   await page.locator("[data-test=usage-analyse]").click();
   const preview = page.locator("[data-test=usage-preview]");
   await preview.waitFor();
+  const shown = await preview.textContent();
   assert.match(await preview.innerText(), /cards-id/);
   assert.equal(posted().length, 0, "no card is created before the confirmation");
   assert.ok(shown.includes("cards-id"), "the digest read for the preview");
@@ -259,8 +278,7 @@ test("« Analyser » previews the digest, creates nothing before the confirmatio
 });
 
 test("Back to the copy of the page the browser kept draws the digest of now, and « Analyser » would post that one, pressed before it is there too", EACH, async () => {
-  const { visits } = await drawnThenLeft();
-  const { markdown } = await (await gateway("/usage/digest?days=7")).json();
+  const visits = await drawnThenLeft(), { events } = await (await gateway("/usage/digest?days=7")).json();
   const comeAll = await digestsBy(() => {});
   await page.goBack();
   await hydrated();
@@ -269,18 +287,40 @@ test("Back to the copy of the page the browser kept draws the digest of now, and
   await comeAll();
   const preview = page.locator("[data-test=usage-preview]");
   await preview.waitFor();
-  assert.equal(await preview.textContent(), markdown);
+  assert.ok((await preview.textContent()).includes(`. ${events} événements.`), "of now");
   assert.notEqual(await visitsDrawn(), visits);
   await page.locator("[data-test=usage-cancel]").click();
 });
 
 test("the copy of a page whose digest cannot be read again says so, until it is read", EACH, async () => {
-  await drawnThenLeft();
-  const comeAll = await digestsBy((answer) => answer.refuse());
+  const visits = await drawnThenLeft(), comeAll = await digestsBy((answer) => answer.refuse());
   await page.goBack();
   assert.match(await page.locator("[data-test=usage-failure]").innerText(), /le fichier du jour ne se lit pas/);
   await comeAll();
   await page.locator("[data-test=usage-failure]").waitFor({ state: "detached" });
+  assert.notEqual(await visitsDrawn(), visits, "the digest of now, with nothing pressed");
+});
+
+test("the window chosen last is the one drawn, whatever comes after it; one that cannot be read says so and leaves the others to choose", EACH, async () => {
+  await visitDrawn();
+  const [, week, month] = await page.locator(".usage-bar button").all(), held = await digestsHeld();
+  const drawn = async () => [await page.locator(".usage-bar [aria-pressed=true]").innerText(), await page.locator("[data-test=usage-day]").count()];
+  await month.click();
+  await held.came(1);
+  await week.click();
+  await held.came(2);
+  assert.deepEqual(held.answers.map((a) => a.of), ["30", "7"]);
+  await held.answers[1].give();
+  await givenLate(held.answers[0]);
+  assert.deepEqual(await drawn(), ["7 j", 7]);
+  held.ill = true;
+  await month.click();
+  assert.match(await page.locator("[data-test=usage-failure]").innerText(), /le fichier du jour ne se lit pas/);
+  assert.deepEqual(await drawn(), ["30 j", 0], "no figure of another window");
+  await held.comeAll();
+  await week.click();
+  await page.locator("[data-test=usage-digest]").waitFor();
+  assert.deepEqual([await drawn(), await page.locator("[data-test=usage-failure]").count()], [["7 j", 7], 0]);
 });
 
 test("without a board, « Analyser » is disabled and the page says why before the click", EACH, async () => {
@@ -310,20 +350,18 @@ test("a digest that fails is asked again, and drawn once it comes", EACH, async 
 });
 
 test("a digest asked before « Effacer » and come after it is not drawn: the trace stays erased", EACH, async () => {
-  const { events } = await drawnThenLeft(), answers = [];
-  const asked = async (n) => { for (let i = 0; i < 300 && answers.length < n; i++) await new Promise((r) => setTimeout(r, 100)); assert.equal(answers.length, n); };
-  const comeAll = await digestsBy((answer) => answers.push(answer));
+  await drawnThenLeft();
+  const held = await digestsHeld();
   await page.goBack();
-  await asked(1);
+  await held.came(1);
   await page.locator("[data-test=usage-clear]").click();
   await page.locator("[data-test=usage-clear-confirm]").click();
-  await asked(2);
-  await answers[1].give();
+  await held.came(2);
+  await held.answers[1].give();
   await page.locator("[data-test=usage-empty]").waitFor();
-  await answers[0].give();
-  await page.waitForFunction((n) => window.useNuxtApp().payload.data["usage-digest"].events > n, events);   // the page has it
+  await givenLate(held.answers[0]);
   assert.equal(await page.locator("[data-test=usage-empty]").count(), 1);
-  await comeAll();
+  await held.comeAll();
 });
 
 test("the page draws the figures: a drawing and its total a section, bars with their figure in text, the scroll gauge, and the text of the summary folded below", EACH, async () => {
