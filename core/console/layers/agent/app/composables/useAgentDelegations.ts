@@ -40,7 +40,7 @@ export function useAgentDelegations(id: Ref<string>, shown: Ref<boolean>) {
   }
   const given = list("given");
   const received = list("received");
-  let summaryStale = false;
+  let summaryStale = true;   // until the page itself asks: what its server drew may be the browser's own copy (`readRedrawn`)
   const heldSummary: { data?: Ref<AgentDelegations | null | undefined> } = {};
   const summary = useRead(
     () => `agent-delegations-summary-${id.value}`,

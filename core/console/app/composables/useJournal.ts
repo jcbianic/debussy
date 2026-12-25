@@ -46,6 +46,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
   }
 
   async function older() {
+    await readAnswered(read.ready);   // the first page its server drew may be read again (`readRedrawn`): what is asked beside it waits for the one that stays
     const oldest = lines.value[0]?.id;
     if (!oldest || asking.value) return;
     asking.value = true;
@@ -60,6 +61,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
   /** A UTC day brought into the lines, then shown: read by `day` when no line of it is held, with the lines between it and the first held
    *  (asked `after` it, until a place already held), so that no day is missing between them. */
   async function goTo(day: string) {
+    await readAnswered(read.ready);   // as above
     if (!lines.value.some((l) => l.at.startsWith(day)) && !asking.value) {
       asking.value = true;
       try {

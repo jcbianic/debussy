@@ -593,6 +593,7 @@ test("of what a page loaded at rest is drawn on, the browser asks again only wha
 
 test("a page the browser takes from its own copy of it, as Back does, reads again all it draws: what it reads once is of now too", { timeout: 120_000 }, async () => {
   const path = `/boards/${BOARD}/stats`;   // its figures are read once, never polled: nothing else would tell them
+  await (await fetch(`${instance.gatewayUrl}/cards/board/${BOARD}/stats`, { headers: { cookie, connection: "close" } })).text();   // of now, for the page to be drawn so: on an answer of a moment ago, it reads them again anyway
   const { page, close } = await tabAt(path);
   const figures = page.locator("[data-test=stays-totals]"), were = await figures.innerText();
   await page.goto("about:blank");

@@ -67,13 +67,14 @@ commands (`extensionCommands`, ids `<name>.<verb>`), and a plugin gives them the
 
 A console layer takes of the console only what `core/console/app/interface.json` offers (ADR 0104 D1): the frame (`AppPage`, `BaseFold`), in
 which every page draws itself (the server's header waits for the page's: a page in no frame costs a second), reading and acting (`usePolledRead`,
-through which a page reads all it draws, `when: () => false` for what it reads once: read by hand, it is asked by the server, then again by the
-browser; draw its `data`, or follow it, never a copy made at setup, for a page the browser takes from its own copy, as Back does, reads it again;
-`useGateway`, `useAct`, `BaseComposer`), time and words (`useFormat`, `useNow`, `tk`), the keyboard and
-the hooks above (`useCommands`, `provideExtensionActs`, `provideOverlay`, `useActiveField`, `writeField`, `onConsoleEvent`), and the
+through which a page reads all it draws, `when: (d) => d === undefined` for what it reads once, asked again only while it fails: read by hand,
+it is asked by the server, then again by the browser; `useGateway`, `useAct`, `BaseComposer`), time and words (`useFormat`, `useNow`, `tk`),
+the keyboard and the hooks above (`useCommands`, `provideExtensionActs`, `provideOverlay`, `useActiveField`, `writeField`, `onConsoleEvent`), and the
 `app.config` keys it fills (`extensionCommands`, `extensionNav`), each with the types it has today: they change only by an amendment of the
 ADR and a release note, so that the `debussy>=X,<Y` bound of a published extension holds. Nuxt UI and Vue are free; nothing else of the
-console is, and nothing of a brick's layer. `<UButton>` and `<NuxtLink>` are the console's own (ADR 0126). The button draws a label or its
+console is, and nothing of a brick's layer. Draw a read's `data`, or follow it with a `watch`, never a `ref` filled once at setup: when the
+browser brings a page back (Back, a tab it had put to sleep), the console reads its keys again, and that `ref` would keep the former answer.
+`<UButton>` and `<NuxtLink>` are the console's own (ADR 0126). The button draws a label or its
 default slot, `icon`, `trailing-icon`, `loading`, a color, a variant, a size, `to`; for the rest (`leading-icon`, `avatar`, `ui`, another
 slot), import `UButton` from `@nuxt/ui/components/Button.vue`. A link that takes `active-class`, or the scope of its slot, is a
 `<RouterLink>`. An extension's repository enforces what its layer takes with the rule the wheel carries, loaded from the Debussy it declares
