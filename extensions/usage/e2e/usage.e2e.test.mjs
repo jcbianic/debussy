@@ -392,6 +392,24 @@ test("« Effacer » answered once its page was left asks nothing more, and the n
   await page.unrouteAll({ behavior: "wait" });
 });
 
+test("« Analyser » answered once its page was left opens no card: the reader stays where they went", EACH, async () => {
+  await visitDrawn();
+  let answer;
+  const held = new Promise((done) => { answer = done; }), made = page.waitForResponse("**/api/usage/analyses");
+  await page.route("**/api/usage/analyses", async (route) => { await held; await route.continue(); });
+  await page.locator("[data-test=usage-analyse]").click();
+  await Promise.all([page.waitForRequest("**/api/usage/analyses"), page.locator("[data-test=usage-confirm]").click()]);
+  await page.evaluate((path) => window.useNuxtApp().$router.push(path), `/boards/${BOARD}`);
+  await page.locator("[data-test=usage-digest]").waitFor({ state: "detached" });
+  await page.evaluate(() => { window.asked = []; window.useNuxtApp().$router.beforeEach((to) => { window.asked.push(to.path); }); });
+  answer();
+  assert.equal((await made).status(), 201);
+  await (await made).finished();
+  await page.evaluate(() => fetch("/api/limits").then((r) => r.text()));   // the page the gesture leads to is asked for by then
+  assert.deepEqual(await page.evaluate(() => window.asked), []);
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("the page draws the figures: a drawing and its total a section, bars with their figure in text, the scroll gauge, and the text of the summary folded below", EACH, async () => {
   await page.goto(`${BASE}/boards/${BOARD}`);
   await hydrated();

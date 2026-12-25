@@ -27,9 +27,10 @@ const aside = useAside();
 useCommands(() => ({ "session.ceilings": () => { ceilingsOpen.value = true; aside.folded.value = false; aside.open.value = true; } }));
 
 const creation = useSessionCreation();
+const lead = useLead();
 async function create() {
-  const id = await creation.submit();
-  if (id) await navigateTo(sessionPath({ id }));
+  const go = lead(), id = await creation.submit();
+  if (id) await go(sessionPath({ id }));
 }
 </script>
 

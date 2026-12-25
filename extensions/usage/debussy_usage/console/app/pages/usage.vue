@@ -51,11 +51,13 @@ async function preview() {
   await read.refresh();
   if (days.value === asked && digest.value && !digest.value.why) previewing.value = digest.value;
 }
+const lead = useLead();
 const entrust = () => run(async () => {
   if (!previewing.value) return;
+  const go = lead();
   const { card } = await api.analyse({ days: previewing.value.days, markdown: previewing.value.markdown });
   previewing.value = null;
-  await navigateTo(`/cards/${card}`);
+  await go(`/cards/${card}`);
 });
 async function copy() {
   copied.value = await copyText(digest.value?.markdown ?? "");

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
+import { gateway, ledOnceGone, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import { useInstanceShortcuts } from "./useInstanceShortcuts.ts";
 
 startEach(import.meta.url);
@@ -71,6 +71,13 @@ test("a session of the instance on its shortcuts is told the console's commands,
   assert.deepEqual(gateway.to("POST /api/instance/shortcuts/sessions")[0]!.body, { text: "g p pour le produit", commands });
   assert.equal(result.draft.value, "");
   assert.deepEqual(nuxt.navigations, ["/observability/sessions/s%209"]);
+  await unmount();
+});
+
+test("who left while the session on the shortcuts was being opened stays where they went", async () => {
+  gateway.on("GET /api/instance/shortcuts", chosen({}));
+  const { result, unmount } = await mountComposable(() => useInstanceShortcuts());
+  assert.deepEqual(await ledOnceGone("POST /api/instance/shortcuts/sessions", { session: "s 9" }, () => result.ask([])), []);
   await unmount();
 });
 

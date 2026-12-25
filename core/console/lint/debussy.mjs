@@ -17,7 +17,7 @@ export const BRICKS = readdirSync(resolve(ROOT, "layers"), { withFileTypes: true
 const Cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 export const EFFECTS = ["$fetch", "useRequestFetch", "useServerFetch", "useGateway", "useFetch", "useLazyFetch", "useAsyncData", "useLazyAsyncData", "useRead", "useNuxtData", "refreshNuxtData", "clearNuxtData",
-  "navigateTo", "useRouter", "usePolling", "useAct"];
+  "navigateTo", "useRouter", "useLead", "usePolling", "useAct"];
 const brickCall = (names) => `CallExpression[callee.name=/^(${names})/]`;
 const USES = `use(${BRICKS.map(Cap).join("|")})`, READS = `(${BRICKS.join("|")})Reads$`;
 const BRICK_CALL = brickCall(`${USES}|${READS}`);
@@ -436,4 +436,42 @@ const scrollAtOnce = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "plain-export": plainExport, "one-composer": oneComposer, "select-model": selectModel, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole, "scroll-at-once": scrollAtOnce } };
+/* What leads whoever comes, wherever they were going: the door, the invitation that leads past it, and what sends to the door. */
+export const DOOR = ["app/pages/login.vue", "app/pages/welcome.vue", "app/middleware/director.global.ts"];
+
+// While the gateway answers a gesture its reader may go elsewhere, and `navigateTo` would take them away from there. Read on the ways a function's code may take: a branch does not
+// wait for what another waits for. Does not see a navigation kept under another name (`const open = () => navigateTo("/")`): the review holds it.
+const leadWhoStayed = {
+  meta: { type: "problem", docs: { description: "after a wait, a gesture leads only who is still on its page" }, schema: [],
+    messages: { gone: "the reader may have gone elsewhere during the wait: note the page as the gesture is sent (`const go = lead()`, `lead` being `useLead()` in the setup), then `await go(…)`, which leads only who is still there",
+                late: "`{{name}}()` notes the page the gesture is sent from: call it before the first wait, after which the reader may be on another" } },
+  create(context) {
+    const waited = new Set();   // the segments of code (ESLint's) a wait may come before
+    const outer = [];
+    let open = new Set();   // those of the function being read
+    const madeBy = (id) => context.sourceCode.getScope(id).references.find((r) => r.identifier === id)?.resolved?.defs[0]?.node.init?.callee?.name;
+    const gone = (node) => context.report({ node, messageId: "gone" });
+    const script = {
+      onCodePathStart(path, node) {
+        outer.push(open);
+        open = new Set();
+        if (["then", "catch", "finally"].includes(node.parent?.callee?.property?.name)) waited.add(path.initialSegment);   // what a promise calls once it is over
+      },
+      onCodePathEnd() { open = outer.pop(); },
+      onCodePathSegmentStart(segment) { open.add(segment); if (segment.prevSegments.some((s) => waited.has(s))) waited.add(segment); },
+      onCodePathSegmentEnd(segment) { open.delete(segment); },
+      onCodePathSegmentLoop(from, to) { if (waited.has(from)) waited.add(to); },
+      "AwaitExpression:exit"() { for (const segment of open) waited.add(segment); },
+      "CallExpression[callee.type='Identifier']:exit"({ callee }) {
+        if (![...open].some((segment) => waited.has(segment))) return;
+        if (callee.name === "navigateTo") gone(callee);
+        else if (madeBy(callee) === "useLead") context.report({ node: callee, messageId: "late", data: { name: callee.name } });
+      },
+    };
+    const services = context.sourceCode.parserServices;
+    if (!services?.defineTemplateBodyVisitor) return script;   // a template's code is read by no ways: what waits there leads nowhere
+    return services.defineTemplateBodyVisitor({ "VExpressionContainer:has(AwaitExpression, MemberExpression[property.name='then']) CallExpression[callee.name='navigateTo']": gone }, script);
+  },
+};
+
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "plain-export": plainExport, "one-composer": oneComposer, "select-model": selectModel, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole, "scroll-at-once": scrollAtOnce, "lead-who-stayed": leadWhoStayed } };

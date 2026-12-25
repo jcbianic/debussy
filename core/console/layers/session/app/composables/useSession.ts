@@ -15,7 +15,8 @@ export function useSession(key: Ref<string>) {
     await refresh();
   });
   const stop = () => stopping.run(async () => { await api.stop(key.value, "arrêtée depuis la console"); await refresh(); });
-  const archive = () => archiving.run(async () => { await api.archive(key.value, "archivée depuis la console"); await navigateTo("/observability/sessions"); });
+  const lead = useLead();
+  const archive = () => archiving.run(async () => { const go = lead(); await api.archive(key.value, "archivée depuis la console"); await go("/observability/sessions"); });
 
   const annotate = (title: string) => annotating.run(async () => { await api.annotate(key.value, title); await refresh(); });
 

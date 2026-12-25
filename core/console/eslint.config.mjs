@@ -4,7 +4,7 @@ import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, RAW_TEXT, READ_HOME, READS_FIRST, ROOT, TOAST_HOME, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, readsFirstSyntax, regionSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, DOOR, RAW_TEXT, READ_HOME, READS_FIRST, ROOT, TOAST_HOME, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, readsFirstSyntax, regionSyntax, shellSyntax } from "./lint/debussy.mjs";
 import { digest } from "./lint/cache.mjs";
 import { foreign } from "./lint/names.mjs";
 import { declaredInterface, importLines, owners, shellInterface } from "./lint/nuxt-maps.mjs";
@@ -123,6 +123,13 @@ export default withNuxt(
     files: ["**/*.{ts,vue}"],
     plugins: { debussy: plugin },
     rules: { "debussy/scroll-at-once": "error" },
+  },
+  {
+    name: "debussy/lead-who-stayed",
+    files: ["**/*.{ts,vue}"],
+    ignores: DOOR,
+    plugins: { debussy: plugin },
+    rules: { "debussy/lead-who-stayed": "error" },
   },
   {
     name: "debussy/one-composer",

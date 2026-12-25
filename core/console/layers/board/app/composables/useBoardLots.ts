@@ -24,15 +24,16 @@ export function useBoardLots(id: MaybeRefOrGetter<string>) {
   const reopen = (name: string) => act(async () => { await api.lot(toValue(id), toBoardOpenRequest(name)); await detail.refresh(); });
   /** The goal of a lot changed, from its own page (card 598): true when it is, so the field can close. */
   const setGoal = (name: string, goal: string) => act(async () => { await api.lot(toValue(id), toBoardLotRequest({ name, goal })); await detail.refresh(); });
+  const lead = useLead();
   /** A lot renamed from its own page (card 663): the board read again, then the address follows, in the same act (the region keeps the lot meanwhile). No poll goes
    *  until then: the gateway knows the former name no more, and the page still reads under it. */
   const rename = (name: string, to: string) => act(async () => {
-    const resume = pausePolling();
+    const go = lead(), resume = pausePolling();
     try {
       const { untold: why } = await api.renameLot(toValue(id), name, to);
       if (why) untold.value = { lot: to, why };
       await detail.refresh();
-      await navigateTo(boardLotPath(toValue(id), to), { replace: true });
+      await go(boardLotPath(toValue(id), to), { replace: true });
     } finally { resume(); }
   });
   const remove = (name: string) => act(async () => { await api.unlot(toValue(id), name); await detail.refresh(); });

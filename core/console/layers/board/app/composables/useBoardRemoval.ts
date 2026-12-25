@@ -8,6 +8,7 @@ export function useBoardRemoval(own: Ref<string>) {
   const removal = ref<BoardRemoval | null>(null);
   const reading = useAct();
   const removing = useAct();
+  const lead = useLead();
   watch(open, (opened) => {
     if (!opened) return;
     typed.value = "";
@@ -18,11 +19,11 @@ export function useBoardRemoval(own: Ref<string>) {
   });
   const ask = (board: string) => { asked.value = board; open.value = true; };
   const remove = () => removing.run(async () => {
-    const resume = pausePolling();
+    const go = lead(), resume = pausePolling();
     try {
       await api.remove(id.value);
       open.value = false;
-      await navigateTo(BOARD_LIST_PATH);
+      await go(BOARD_LIST_PATH);
     } finally { resume(); }
     await boards.refresh();
   });

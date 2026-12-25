@@ -15,10 +15,12 @@ export function useInstanceShortcuts(o: { follow?: boolean } = {}) {
   const draft = ref("");
   const files = ref<File[]>([]);
   const asking = useAct();
+  const lead = useLead();
   const ask = (commands: InstanceConsoleCommand[]) => asking.run(async () => {
+    const go = lead();
     const t = await api.startShortcuts(draft.value, commands, await Promise.all(files.value.map(toUpload)));
     draft.value = ""; files.value = [];
-    await navigateTo(sessionPath({ id: t.session }));
+    await go(sessionPath({ id: t.session }));
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */

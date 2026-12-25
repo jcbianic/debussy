@@ -60,3 +60,16 @@ export async function mountComposable<T>(use: () => T) {
   assertNoMissingKey();
   return { result, unmount: async () => { mounted.delete(app); app.unmount(); el.remove(); await settle(); } };
 }
+
+/** The pages a gesture leads its reader to when they go elsewhere before the gateway answers `route`: none is (`useLead`). */
+export async function ledOnceGone(route: string, answer: unknown, gesture: () => Promise<unknown>) {
+  let answered!: () => void;
+  gateway.on(route, () => new Promise((done) => { answered = () => done(answer); }));
+  const over = gesture();
+  await settle();
+  nuxt.route.path = "/elsewhere";
+  answered();
+  await over;
+  await settle();   // a region's gesture is not awaited by the event that asks it
+  return nuxt.navigations;
+}

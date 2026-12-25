@@ -1,6 +1,6 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, nuxt, settle, shallowRef, startEach, tick } from "../../../../test/composable.ts";
+import { gateway, ledOnceGone, mountComposable, nuxt, settle, shallowRef, startEach, tick } from "../../../../test/composable.ts";
 import { usePolledRead } from "../../../../app/composables/usePolledRead.ts";
 import { useBoardRemoval } from "./useBoardRemoval.ts";
 
@@ -34,6 +34,13 @@ test("deleting sends the DELETE, closes the dialog, leaves for the boards' list 
   assert.equal(result.open.value, false);
   assert.deepEqual(nuxt.navigations, ["/instance/boards"]);
   assert.ok(gateway.to("GET /api/boards").length > reads);
+  await unmount();
+});
+
+test("who left while the board was being deleted stays where they went", async () => {
+  gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
+  const { result, unmount } = await mountComposable(() => useBoardRemoval(shallowRef("flux")));
+  assert.deepEqual(await ledOnceGone("DELETE /api/boards/flux", REMOVAL, result.remove), []);
   await unmount();
 });
 

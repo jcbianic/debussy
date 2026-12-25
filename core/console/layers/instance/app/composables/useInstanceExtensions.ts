@@ -11,11 +11,13 @@ export function useInstanceExtensions() {
   const asking = useAct();
   const open = (name: string | null) => { talking.value = name; draft.value = ""; files.value = []; };
   const close = () => { talking.value = undefined; };
+  const lead = useLead();
   const ask = () => asking.run(async () => {
+    const go = lead();
     const t = await api.startExtensions(draft.value, talking.value ?? null, await Promise.all(files.value.map(toUpload)));
     draft.value = ""; files.value = [];
     talking.value = undefined;
-    await navigateTo(sessionPath({ id: t.session }));
+    await go(sessionPath({ id: t.session }));
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */

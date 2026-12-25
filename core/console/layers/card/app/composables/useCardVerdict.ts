@@ -45,16 +45,16 @@ export function useCardVerdict(card: () => string) {
   const id = computed(() => card());
   const column = useCardColumn(id);
   const waiting = useCardAwaiting(id);
-  const { currentRoute } = useRouter();
+  const lead = useLead();
   watch(band.open, (o) => { if (o) decider.catchUp(); });
   const decide = async (choice: CardChoice) => {
-    const from = column.rows(), at = currentRoute.value.path;   // before the verdict: the card decided leaves its column
+    const go = lead(), from = column.rows();   // before the verdict: the card decided leaves its column
     // what waits in the review goes with the verdict, whichever option: all or none, both queues kept whole when it is refused (STALE included)
     const done = await feedback.carry((comments) => review.carry((lines) => decider.decide({ ...choice, ...(comments.length ? { comments } : {}), ...(lines.length ? { review: lines } : {}) })));
     if (done) {
       await waiting.refresh();
       const to = waiting.after(from);
-      if (to && currentRoute.value.path === at) await navigateTo(cardPath(to.card));   // who left meanwhile stays where they went
+      if (to) await go(cardPath(to.card));
     }
     return done;
   };
