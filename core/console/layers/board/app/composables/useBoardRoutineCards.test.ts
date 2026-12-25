@@ -9,10 +9,10 @@ const listing = { cards: [{ id: 51, title: "T", state: "todo", archived_at: null
 
 test("reads the routine's cards of the board, archived ones too, ten at most, under one key; nothing without a routine", async () => {
   gateway.on("GET /api/cards", listing);
-  const some = await mountComposable(() => useBoardRoutineCards("flux", "hygiene"));
+  const some = await mountComposable(() => { const read = useBoardRoutineCards("flux", "hygiene"); assert.equal(read.cards.value, null, "said before they are read"); return read; });
   await some.result.ready;
   assert.deepEqual(gateway.to("GET /api/cards").map((c) => c.query), [{ board: "flux", routine: "hygiene", all: true, limit: 10 }]);
-  assert.deepEqual([some.result.cards.value.map((c) => c.id), some.result.total.value], [[51], 47]);
+  assert.deepEqual([some.result.cards.value!.map((c) => c.id), some.result.total.value], [[51], 47]);
   assert.deepEqual([...nuxt.data.keys()].filter((k) => k.startsWith("board-routine-cards")), ["board-routine-cards-flux-hygiene"]);
   await some.unmount();
   const none = await mountComposable(() => useBoardRoutineCards("flux", ""));
