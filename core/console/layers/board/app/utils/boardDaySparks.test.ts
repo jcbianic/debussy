@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dayNetwork } from "./boardDay.ts";
-import { dayActing, dayFire, dayLinks } from "./boardDaySparks.ts";
+import { dayActing, dayBeams, dayFire, dayLinks, dayWakes } from "./boardDaySparks.ts";
 import { dayLine as line, BOARDS, DAY } from "../test/day.ts";
 
 const net = (...lines: Parameters<typeof dayNetwork>[1]) => dayNetwork(DAY, lines, BOARDS);
@@ -32,21 +32,31 @@ test("only what is new flies: the lines of a minute already seen do not fly agai
   assert.equal(dayFire(net(line(1), line(2)), 0, first.sky, still).sparks.length, 1);
 });
 
-test("a wake fades at each new active minute, then goes", () => {
+test("a wake is what the last three active minutes left, fading, whatever came after", () => {
   const day = net(line(1), ...Array.from({ length: 4 }, (_, k) => line(k + 2, { at: `${DAY}T1${k}:00:00Z`, owner: "card:2" })));
-  let got = dayFire(day, 0, null, still);
-  const first = () => got.sky.wakes.find((w) => w.b === "c:1")?.al;
-  assert.equal(first(), 0.6);
-  got = dayFire(day, 1, got.sky, still);
-  assert.ok(Math.abs(first()! - 0.27) < 1e-9);
-  for (const i of [2, 3, 4]) got = dayFire(day, i, got.sky, still);
-  assert.equal(first(), undefined);
+  const alpha = (i: number) => dayWakes(day, i).find((w) => w.b === "c:1")?.alpha;
+  assert.equal(alpha(0), 0.6);
+  assert.ok(Math.abs(alpha(1)! - 0.27) < 1e-9);
+  assert.ok(Math.abs(alpha(2)! - 0.1215) < 1e-9);
+  assert.equal(alpha(3), undefined);
 });
 
-test("under reduced motion no ball flies and the wakes are there at once", () => {
-  const got = dayFire(net(deposit), 0, null, { ...still, calm: true });
-  assert.deepEqual(got.sparks, []);
-  assert.deepEqual(got.sky.wakes.map((w) => [w.a, w.b, w.wait]), [["a:ada", "c:1", false], ["c:1", "r:acme/forge", false]]);
+test("at rest one beam goes from each agent to each board it wrote on, thicker with the volume, rose from the Director", () => {
+  const day = net(
+    line(1), line(2, { owner: "card:2" }), line(3, { at: `${DAY}T10:00:00Z` }),
+    line(4, { actor: "director", player: "", at: `${DAY}T11:00:00Z`, owner: "card:3", parent: "board:quai" }),
+    line(5, { actor: "engine", player: "", at: `${DAY}T12:00:00Z` }),
+    line(6, { at: `${DAY}T13:00:00Z`, owner: "board:quai", parent: "" }),
+  );
+  const beams = (i: number) => dayBeams(day, i).map((l) => [l.a, l.b, l.hue]);
+  assert.deepEqual(beams(0), [["a:ada", "b:forge", "teal"]]);
+  assert.deepEqual(beams(4), [["a:ada", "b:forge", "teal"], ["a:director", "b:quai", "human"], ["a:ada", "b:quai", "violet"]]);
+  assert.ok(dayBeams(day, 4)[0]!.width > dayBeams(day, 4)[1]!.width);
+  assert.ok(dayBeams(day, 1)[0]!.width > dayBeams(day, 0)[0]!.width);
+});
+
+test("under reduced motion no ball flies", () => {
+  assert.deepEqual(dayFire(net(deposit), 0, null, { ...still, calm: true }).sparks, []);
 });
 
 test("the Director's one verb of a minute is the heaviest of what they did", () => {
