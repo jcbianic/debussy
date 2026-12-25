@@ -9,6 +9,11 @@ const props = withDefaults(defineProps<{ net: DayNet; i: number; day: string; di
 const emit = defineEmits<{ select: [id: string | null] }>();
 const { t } = useI18n();
 const tongue = useTongue();
+const VERB: Record<string, Parameters<typeof tongue.value.label>[0]> = {
+  judges: tk("board.network.act.judges"), answers: tk("board.network.act.answers"), says: tk("board.network.act.says"), opens: tk("board.network.act.opens"),
+  moves: tk("board.network.act.moves"), asks: tk("board.network.act.asks"), edits: tk("board.network.act.edits"), acts: tk("board.network.act.acts"),
+};
+const KIND = { c: tk("board.network.kind.c"), f: tk("board.network.kind.f"), r: tk("board.network.kind.r"), a: tk("board.network.kind.a") };
 
 const stage = ref<HTMLElement | null>(null);
 const width = useWidth(stage);
@@ -31,7 +36,7 @@ const near = computed(() => new Set(focus.value ? [focus.value, ...dayLinks(net.
 const act = computed(() => {
   const found = dayActing(net.value, props.i);
   if (!found) return null;
-  const text = t(`board.network.act.${found.act}` as "board.network.act.says");
+  const text = tongue.value.label(VERB[found.act]!);
   return { ...found, text, w: measure(text, 11.5) + 18 };
 });
 const names = computed(() => (place.value ? labelsAt(net.value, place.value, frame.value, box.value, measure, { on: focus.value, near: near.value, act: act.value }) : {}));
@@ -47,7 +52,7 @@ const hues = computed(() => new Map(net.value.groups.map((g) => [g.id, g.hue])))
 const nodes = computed(() => net.value.nodes.filter((n) => place.value?.pos[n.id]).map((n) => ({
   ...n, hue: hues.value.get(n.group), face: face(n), lit: frame.value.lit.has(n.id), done: frame.value.done.has(n.id),
   size: n.type === "a" ? 1 : dotScale(n.type, frame.value.count[n.id] ?? 1, place.value!), label: names.value[n.id], text: dayName(n), acting: act.value?.id === n.id, near: near.value.has(n.id),
-  aria: [n.director ? t("shell.director.name") : t(`board.network.kind.${n.type}`), n.director && n.name === t("shell.director.name") ? "" : n.name, n.type === "c" ? n.title : "", act.value?.id === n.id ? act.value.text : ""].filter(Boolean).join(" "),
+  aria: [n.director ? t("shell.director.name") : tongue.value.label(KIND[n.type]), n.director && n.name === t("shell.director.name") ? "" : n.name, n.type === "c" ? n.title : "", act.value?.id === n.id ? act.value.text : ""].filter(Boolean).join(" "),
 })));
 const agents = computed(() => nodes.value.filter((n) => n.type === "a").sort((a, b) => Number(a.acting) - Number(b.acting)));   // the one acting is drawn over its neighbours
 const groups = computed(() => net.value.groups.filter((g) => place.value?.groups[g.id]).map((g) => ({ ...g, n: place.value!.groups[g.id]!.n, named: !!names.value[g.id] })));

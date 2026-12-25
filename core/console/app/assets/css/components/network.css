@@ -6,8 +6,8 @@
 
 .day-net { position: relative; height: 640px; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .day-net__empty { padding: 3.5rem 1.25rem; text-align: center; color: var(--sk-ink2); }
-.day-net__world { display: block; width: 100%; height: 100%; --sk-day-halo: var(--sk-docked); }
-.day-net__node { --sk-day-hue: var(--sk-ink3); }
+.day-net__world { display: block; position: relative; width: 100%; height: 100%; touch-action: pan-y; --sk-day-halo: var(--sk-docked); }
+.day-net__node { --sk-day-hue: var(--sk-ink3); cursor: pointer; outline: none; }
 .day-net__node[data-hue="teal"] { --sk-day-hue: var(--sk-tint-teal); }
 .day-net__node[data-hue="violet"] { --sk-day-hue: var(--sk-tint-violet); }
 .day-net__node[data-hue="orange"] { --sk-day-hue: var(--sk-tint-orange); }
@@ -40,8 +40,6 @@
 .day-view { container-type: inline-size; }
 .day-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 12px; }
 .day-net__sky { position: absolute; inset: 0; width: 100%; height: 100%; }
-.day-net__world { position: relative; touch-action: pan-y; }
-.day-net__node { cursor: pointer; outline: none; }
 .day-net__node > * { transition: opacity .2s; }
 .day-net__world[data-iso] .day-net__node:not([data-near]) { opacity: .14; }
 .day-net__node[data-on] :is(.day-net__dot, .day-net__ring) { stroke: var(--sk-ink); stroke-width: 3; }

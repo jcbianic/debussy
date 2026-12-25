@@ -14,6 +14,8 @@ const { director } = useDirectorSpeaker();
 const { lines, failure } = useBoardDay(() => day.value);
 const net = computed(() => (lines.value ? dayNetwork(day.value, lines.value, boards.value) : null));
 const last = computed(() => (net.value?.minutes.length ?? 0) - 1);
+const selected = ref<string | null>(null);
+watch(day, () => { selected.value = null; });
 </script>
 
 <template>
@@ -26,7 +28,15 @@ const last = computed(() => (net.value?.minutes.length ?? 0) - 1);
     <!-- the day is read by the browser alone: what it draws has its place kept (`data-later`, ADR 0126) -->
     <BoardDayFacts v-if="net?.nodes.length" :facts="dayFrame(net, last).facts" data-later />
     <p v-else class="day-facts" data-later />
-    <BoardDayStage v-if="net" :net="net" :i="last" :day="day" :director="director" data-later />
-    <div v-else class="day-net" data-test="day-net" data-later />
+    <div class="day-view">
+      <div v-if="net" :class="{ 'day-grid': net.nodes.length }">
+        <BoardDayStage :net="net" :i="last" :day="day" :director="director" :selected="selected" @select="selected = $event" data-later />
+        <BoardDaySide v-if="net.nodes.length" :net="net" :i="last" :day="day" :director="director" :selected="selected" @select="selected = $event" data-test="day-side" data-later />
+      </div>
+      <div v-else class="day-grid">
+        <div class="day-net" data-test="day-net" data-later />
+        <div class="day-side" data-test="day-side" data-later />
+      </div>
+    </div>
   </AppPage>
 </template>

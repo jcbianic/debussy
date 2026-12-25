@@ -1,7 +1,6 @@
 // A day of the journal as a network (card 671): who exchanged with what, minute by minute. Pure, and what holds at minute `i`
 // depends on the lines up to `i` alone, so that a day followed live and the same day replayed draw one network.
 import type { JournalLine } from "../../../../app/utils/journal.ts";
-import type { MessageKey } from "../../../../app/utils/format.ts";
 import { agentFaceUrl } from "../../../../app/utils/persona.ts";
 import { isDirectorKey } from "../../../../app/utils/role.ts";
 
@@ -109,7 +108,7 @@ export function dayFrame(net: DayNet, i: number) {
 }
 
 /** The network with what the console says of a Director, of a tool group and of a card without a board, in the reader's language. */
-export function dayWords(net: DayNet, t: (key: MessageKey) => string): DayNet {
+export function dayWords(net: DayNet, t: (key: "shell.director.name" | "board.network.artifacts" | "board.network.repositories" | "board.network.noBoard") => string): DayNet {
   return {
     ...net,
     nodes: net.nodes.map((n) => (n.director && n.name === n.actor ? { ...n, name: t("shell.director.name") } : n)),
