@@ -174,6 +174,11 @@ says why for each entry, and only shrinks.
   Schemas["X"]`), generated from the gateway's OpenAPI by `pnpm typecheck` (`pnpm gen:gateway` alone for the editor) and never
   committed. Every model the gateway answers with derives from `kernel.views.View`.
   `test_every_view_the_gateway_answers_with_says_every_field_is_there`.
+- **A page loads in under 200 ms** (ADR 0126). Every page of the console, from the reload or the click that asks for it to the end of the
+  first frame where its content can be read: the median of five loads or more, on a machine at rest and an instance of some size. A pull
+  request that adds a page, or changes what one reads or draws before its content, gives that figure before and after, measured as
+  `docs/agents/performance.md` says (section 7); over 200 ms, it is not merged. The ADR names the cases still over: they get no slower, and
+  another enters by an amendment. A test never counts on the machine's pace, so none holds this: the review.
 - **What the console polls is cheap.** A read that touches files, streams, processes or git is a verb of its own (`trace`, not a flag on
   `get`), done with the brick's lock released, and read when something changed. A read of the ledger, or of the instance's files the
   gateway's mark stamps (`MARKED`, ADR 0087 amended), is read again when `/changes` says the mark moved, never more often than its period
