@@ -1,10 +1,8 @@
 // The evolution of a board asked from its « ⋯ » menu (card 669): a free request or one over its last ended cards, both asked from
-// `board:<id>`, and the board's open requests, read with how many of its cards ended only while the menu or a dialog is open.
+// `board:<id>`, and the board's open requests and how many of its cards ended, read only while the menu or a dialog is open.
 // `offered`: a post's board has none, nor an instance with no board of its own.
 import type { BoardStats } from "../utils/boardStats";
 import type { Schemas } from "~/utils/gateway.gen";
-
-type Read = { listing: Schemas["CardListing"]; stats: BoardStats };
 
 export function useBoardEvolve(id: () => string, offered: () => boolean) {
   const evolution = useEvolution();
@@ -16,18 +14,20 @@ export function useBoardEvolve(id: () => string, offered: () => boolean) {
   const menu = ref(false);
   const there = computed(() => offered() && evolution.available.value);
   const wanted = () => there.value && (menu.value || dialog.open.value || learn.open.value);
-  const read = usePolledRead<Read | null, null>(
+  const read = usePolledRead<Schemas["CardListing"] | null, null>(
     () => `board-evolve-${id()}`,
-    async () => {
-      if (!wanted()) return null;
-      const [listing, stats] = await Promise.all([evolution.open(from()), api.stats(id())]);
-      return { listing, stats };
-    },
+    () => (wanted() ? evolution.open(from()) : Promise.resolve(null)),
     { watch: [id], during: wanted, default: () => null },
   );
-  const requests = computed(() => read.data.value?.listing.cards ?? []);
+  // A read of its own, on a slow tick: the board's figures are dear to compute, and their refusal would take the requests with it.
+  const figures = usePolledRead<BoardStats | null, null>(
+    () => `board-evolve-stats-${id()}`,
+    () => (wanted() ? api.stats(id()) : Promise.resolve(null)),
+    { watch: [id], during: wanted, ms: 60_000, default: () => null },
+  );
+  const requests = computed(() => read.data.value?.cards ?? []);
   /** How many of the board's cards ended, delivered or failed; unknown while unread. */
-  const ended = computed(() => { const s = read.data.value?.stats; return s && s.delivered + s.failed; });
+  const ended = computed(() => { const s = figures.data.value; return s ? s.delivered + s.failed : undefined; });
   return {
     dialog, learn, last, requests, ended,
     /** What the menu draws of it, or nothing where it is not offered. */

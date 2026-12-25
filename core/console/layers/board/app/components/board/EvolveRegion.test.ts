@@ -123,3 +123,22 @@ test("no ended card: the entry says why, and a press opens nothing", async () =>
   await press("[data-test=board-evolve-learn]");
   assert.ok(find("[data-test=board-more-menu]"), "nothing was asked of the region: the menu stays");
 });
+
+test("the menu reads the requests with the cards, and the board's figures on a slow tick: once a minute", async () => {
+  gateway.on("GET /api/cards", () => listing());
+  const { press } = await page();
+  await press("[data-test=board-more]");
+  const reads = () => [gateway.to("GET /api/cards").length, gateway.to("GET /api/cards/board/flux/stats").length];
+  await tick(10_000);
+  assert.deepEqual(reads(), [6, 1]);
+  await tick(50_000);
+  assert.equal(reads()[1], 2);
+});
+
+test("a board whose figures are refused still lists its open requests", async () => {
+  gateway.on("GET /api/cards", () => listing(request(804, "Pas de Preuve")));
+  const { find, press } = await page();
+  gateway.on("GET /api/cards/board/flux/stats", () => { throw gateway.failure(409, "La définition du board ne se lit plus."); });
+  await press("[data-test=board-more]");
+  assert.ok(find("[data-test=board-requests] a"));
+});
