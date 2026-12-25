@@ -247,7 +247,7 @@ const readsNoId = async (path, ids) => {
     body.querySelectorAll("[data-test=preamble]").forEach((e) => e.remove());
     body.querySelectorAll("[data-test=board-editor]").forEach((e) => e.remove());   // the board's file in its editor: the text the Director edits, which writes the ids its `recruits` take (the guard reads what the console says, not the file)
     body.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });
-    body.querySelectorAll("[data-test=thread-said]").forEach((e) => e.remove());   // what an agent last said, drawn above the reply: its words, not the console's (the fake claude repeats the brief it was given, which names the board)
+    body.querySelectorAll("[data-test=thread-said], [data-test=work]").forEach((e) => e.remove());   // what an agent last said, drawn above the reply, and what it says as it works: its words, not the console's (the fake claude repeats the brief it was given, which names the board)
     const said = [...body.querySelectorAll("[title], [aria-label]")].map((e) => `${e.getAttribute("title") ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
       .filter((t) => !/Copier l'identifiant|\.toml/.test(t))   // tooltips and names for readers, but the addresses that say they are: the copy button, a file's path
       .map((t) => t.replace(/\S*\/runtime\/boards\/\S+/g, ""));   // and the path of the folder a conversation on a board runs in: it alone, the rest of what says it is read
@@ -10124,7 +10124,8 @@ test("the console shows no emitted id: no page of the Director's reads one of th
     `[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\nfrom = ["todo"]\nsteward = "${verdiQuai}"\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["landing"]`,
     `[[types]]\nid = "carte"\nlabel = "Carte"\nhandler = "${lucie}"`,
   ].join("\n") + "\n");
-  const quaiCard = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à quai", board: quai, brief: "Livre." }) })).json();
+  const run = heldRun("quai");   // at work for as long as the pages are read
+  const quaiCard = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à quai", board: quai, brief: `Livre. ${run.words}` }) })).json();
   assert.equal(debussy("card", "state", "--id", String(quaiCard.id), "--to", "landing").status, 0);
   await gateway(`/cards/${quaiCard.id}/relaunch`, { method: "POST", headers: json, body: "{}" });
   let stage;
@@ -10149,6 +10150,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
     }
     await readsNoId(path, ids);
   }
+  run.release();
   // An agent nothing names says so, in its title and in the browser's tab.
   await page.goto(`${BASE}/agents/${anonyme}`);
   await hydrated();
@@ -10249,16 +10251,12 @@ test("the Relèves of a stage steward: seven reliefs fold to four, the relay say
   }
   await page.setViewportSize({ width: 1200, height: 800 });
   // A card's page names the relief in its journal, and shows no id the system emitted.
-  const emitted = /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/;
-  const ids = [...JSON.parse(debussy("board", "list", "--json").stdout).boards.map((b) => b.id), ...JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id)].filter((id) => emitted.test(id));
+  const ids = emittedIds();
   for (const n of [first, second]) {
     await page.goto(`${BASE}/cards/${n}`);
     await hydrated();
     await page.waitForLoadState("networkidle");
-    const seen = await page.evaluate(() => { const b = document.body.cloneNode(true); b.querySelectorAll("script, style, [data-test=preamble]").forEach((e) => e.remove());
-      b.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });   // the agent's brief is written for it, as in the guard above
-      return b.textContent; });
-    for (const id of ids) { const at = new RegExp(`(^|[^0-9a-z])${id}([^0-9a-z]|$)`).exec(seen); assert.ok(!at, `/cards/${n} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 300), at.index + 100).replace(/\s+/g, " ")} »`); }
+    await readsNoId(`/cards/${n}`, ids);
   }
 });
 
