@@ -106,7 +106,8 @@ test("the views elsewhere are the other tabs that hold something, with their fig
   assert.deepEqual(libraryElsewhere({}, tabs, "/library/skills"), []);
 });
 
-test("what answers is the sum of the tabs, those not read yet counting for nothing", () => {
+test("what answers is the sum of the tabs, not said while nothing read does and one is not read yet", () => {
   assert.equal(libraryFound({ Skills: 2, Boards: null, Personas: 1 }), 3);
-  assert.equal(libraryFound({}), 0);
+  assert.equal(libraryFound({ Skills: 0, Boards: null }), null);
+  assert.equal(libraryFound({ Skills: 0, Boards: 0 }), 0);
 });

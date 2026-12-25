@@ -35,6 +35,21 @@ test("it reads the agent and the catalogue; attaching on a strict key sends conn
   assert.equal(find("[data-test=strict-dialog]"), null);
 });
 
+const late = () => new Promise(() => undefined), refused = () => { throw gateway.failure(422, "library.toml ne se lit pas"); };
+for (const [when, attachable, answer, offered, why] of [
+  ["while the catalogue is not read, what may be attached is not said to be nothing", ["linear"], late, "…", ""],
+  ["the agent's own page says that nothing may be attached, whatever the catalogue", [], late, "Aucun autre serveur défini dans mcp.toml.", ""],
+  ["a catalogue refused says why", ["linear"], refused, "…", "library.toml ne se lit pas"],
+] as const) {
+  test(when, async () => {
+    serve({ ...KEY, attachable });
+    gateway.on("GET /api/connectors", answer);
+    const { find } = await mount(Region, props);
+    await settle();
+    assert.deepEqual([find("[data-test=attach-none]")!.textContent!.trim(), find("[data-test=agent-mcp-failure]")?.textContent!.trim() ?? ""], [offered, why]);
+  });
+}
+
 test("with no key, attaching opens the dialog and sends no PATCH; Annuler sends none either; confirming sends connect and strict", async () => {
   serve(NO_KEY);
   const { find, findAll } = await mount(Region, props);

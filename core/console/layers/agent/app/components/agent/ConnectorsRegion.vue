@@ -20,7 +20,7 @@ const held = computed(() => view.connectors.value?.declared ?? []);
 
 <template>
   <div data-test="connectors-region">
-    <AgentConnectors v-if="view.connectors.value" :connectors="view.connectors.value" :now="now" :candidates="view.candidates.value" :busy="view.busy.value" :failure="view.failure.value" :version="view.version.value"
+    <AgentConnectors v-if="view.connectors.value" :connectors="view.connectors.value" :now="now" :candidates="view.candidates.value" :busy="view.busy.value" :failure="view.failure.value || view.unread.value" :version="view.version.value"
                      @attach="view.attach" @detach="(server) => view.detach([server])" @mode="mode">
       <template #banner>
         <AgentConnectorModeBanner v-if="banner" :to="banner" :servers="held" :busy="view.busy.value" @confirm="confirm" @cancel="banner = null" />

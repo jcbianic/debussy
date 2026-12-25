@@ -27,6 +27,5 @@ export function useAgentLibrary(onLibrary: () => boolean, term: () => string = (
   const tongue = useTongue();
   /** What a tab says in place of its number, when the number alone would mix two things. */
   const said = { [tk("agent.libraryPage.viewConnectors")]: computed(() => (connectors.data.value ? connectorsSaid(connectors.data.value, tongue.value, term()) : null)) };
-  const refresh = () => Promise.all(reads.map((r) => r.refresh())).then(() => undefined);
-  return { tallies, said, sources: sources.data, refresh };
+  return { tallies, said, sources: sources.data, ...libraryHeld(reads) };
 }

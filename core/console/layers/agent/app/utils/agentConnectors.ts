@@ -91,8 +91,8 @@ export const attachable = (c: Pick<ConnectorCatalogue, "entries">, names: readon
 
 export interface ConnectorTarget { id: string; name: string; named: boolean; mode: "strict" | "none" | "account" | "unread"; unread: boolean }
 
-export const connectorTargets = (listing: { agents: readonly { id: string; shown: string; declared_by: readonly string[]; mcp?: readonly string[] | null; mcp_mode: string }[] } | null | undefined, entry: Pick<ConnectorEntry, "server">): ConnectorTarget[] =>
-  (listing?.agents ?? []).filter((a) => a.declared_by.includes("instance")).map((a) => {
+export const connectorTargets = (listing: { agents: readonly { id: string; shown: string; declared_by: readonly string[]; mcp?: readonly string[] | null; mcp_mode: string }[] } | null | undefined, entry: Pick<ConnectorEntry, "server">): ConnectorTarget[] | undefined =>   // undefined until the agents are read
+  listing?.agents.filter((a) => a.declared_by.includes("instance")).map((a) => {
     return { id: a.id, name: a.shown, named: !!a.mcp?.includes(entry.server), mode: a.mcp_mode as ConnectorTarget["mode"], unread: a.mcp_mode === "unread" };
   });
 

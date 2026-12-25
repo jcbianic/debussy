@@ -2,7 +2,7 @@
 import type { LibrarySkill, SkillCandidate } from "../../utils/agentSkills";
 import type { AgentListing } from "../../utils/assignments";
 
-defineProps<{ skills: LibrarySkill[]; agents?: AgentListing | null; candidates: SkillCandidate[]; busy?: boolean }>();
+defineProps<{ skills: LibrarySkill[]; agents?: AgentListing | null; candidates: SkillCandidate[] | undefined; busy?: boolean }>();
 defineEmits<{ pull: [name: string]; install: [agent: string, name: string]; uninstall: [agent: string, name: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();

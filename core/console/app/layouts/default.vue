@@ -54,7 +54,7 @@ const onLibrary = () => !!route.meta.library;
 const libraryTerm = () => libraryFilterOf(route.query).q;
 const agentLibrary = useAgentLibrary(onLibrary, libraryTerm);
 const libraryReads = [agentLibrary, useBoardLibraryTally(onLibrary, libraryTerm), useInstanceSkinsTally(onLibrary, libraryTerm)];
-provideLibraryBar({ said: agentLibrary.said, tallies: Object.assign({}, ...libraryReads.map((r) => r.tallies)), sources: () => agentLibrary.sources.value?.map((s) => s.source), changed: () => Promise.all(libraryReads.map((r) => r.refresh())) });   // the sources plugged, as the selector of the bar and the address's `?source=` know them
+provideLibraryBar({ said: agentLibrary.said, tallies: Object.assign({}, ...libraryReads.map((r) => r.tallies)), sources: () => agentLibrary.sources.value?.map((s) => s.source), refused: () => libraryReads.map((r) => r.refused.value).find(Boolean), changed: () => Promise.all(libraryReads.map((r) => r.refresh())) });   // the sources plugged, as the selector of the bar and the address's `?source=` know them
 // One rule for the tabs of Observabilité: what asks for attention, or no badge (`useObservabilityCounts`). The cards' is the rail's own count, those that wait for the Director; the missions have none.
 const awaitingOff = useBoardAwaiting();
 provideObservabilityCounts({

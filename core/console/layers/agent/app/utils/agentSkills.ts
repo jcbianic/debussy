@@ -202,8 +202,9 @@ export const skillBody = (text: string): string => text.replace(/^---\r?\n[\s\S]
 
 /** An agent a skill may be installed on: its id, and its name as a person reads it (`shown`, never its id). */
 export interface SkillCandidate { id: string; name: string }
-export const skillCandidates = (listing: { agents: readonly { id: string; shown: string; declared_by: readonly string[] }[] } | null | undefined): SkillCandidate[] =>
-  (listing?.agents ?? []).filter((a) => a.declared_by.includes("instance")).map((a) => ({ id: a.id, name: a.shown }));
+/** None until the agents are read: it is not that there is none. */
+export const skillCandidates = (listing: { agents: readonly { id: string; shown: string; declared_by: readonly string[] }[] } | null | undefined): SkillCandidate[] | undefined =>
+  listing?.agents.filter((a) => a.declared_by.includes("instance")).map((a) => ({ id: a.id, name: a.shown }));
 
 export const candidatesMatching = (candidates: SkillCandidate[], text: string): SkillCandidate[] => {
   const word = text.trim().toLowerCase();

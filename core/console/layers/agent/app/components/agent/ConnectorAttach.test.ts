@@ -25,6 +25,12 @@ test("with nothing left to attach, it says so and offers no act", async () => {
   assert.equal(find("[data-test=attach-go]"), null);
 });
 
+test("while the servers defined are not read it does not say that none is left", async () => {
+  const { find } = await mount(Attach, { candidates: undefined });
+  assert.equal(find("[data-test=attach-none]")!.textContent!.trim(), "…");
+  assert.equal(!!find("[data-test=attach-go]"), false);
+});
+
 test("352:C10 each candidate carries the pastille of its kind", async () => {
   const { findAll } = await mount(Attach, { candidates: [{ ...entry("github"), kind: "local" }, { ...entry("notion"), kind: "remote" }] });
   assert.deepEqual(findAll("[data-test=attach-server] [data-test=connector-kind]").map((k) => k.textContent!.trim()), ["local", "distant"]);

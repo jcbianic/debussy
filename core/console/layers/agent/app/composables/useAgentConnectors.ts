@@ -8,7 +8,10 @@ export function useAgentConnectors(agent: MaybeRefOrGetter<string>) {
   const connectors = computed(() => page.data.value?.connectors ?? null);
   const name = computed(() => page.data.value?.agent.shown ?? "");
   const act = useAgentConnect(id, name, connectors, () => Promise.all([page.refresh(), catalogue.refresh()]));
-  const candidates = computed(() => (catalogue.data.value && connectors.value ? attachable(catalogue.data.value, connectors.value.attachable) : []));
+  // Undefined while the agent's own page says that some may be attached and the catalogue, which describes them, is not read.
+  const candidates = computed(() => { const some = connectors.value?.attachable ?? []; return some.length ? catalogue.data.value && attachable(catalogue.data.value, some) : []; });
+  const tongue = useTongue();
+  const unread = computed(() => (catalogue.error.value && !catalogue.data.value ? errorText(catalogue.error.value, tongue.value) : ""));
   const version = computed(() => page.data.value?.versions.find((v) => v.declared)?.number);
-  return { connectors, name, version, candidates, ...act };
+  return { connectors, name, version, candidates, unread, ...act };
 }

@@ -9,7 +9,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 const text = ref("");
 const targets = computed(() => connectorTargets(props.listing, props.entry));
-const shown = computed(() => candidatesMatching(targets.value.map((x) => ({ id: x.id, name: x.name })), text.value).map((c) => targets.value.find((x) => x.id === c.id)!));
+const shown = computed(() => candidatesMatching((targets.value ?? []).map((x) => ({ id: x.id, name: x.name })), text.value).map((c) => targets.value!.find((x) => x.id === c.id)!));
 const tick = (agent: string, on: boolean) => (on ? emit("attach", agent) : emit("detach", agent));
 </script>
 
@@ -18,7 +18,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("attach", agent) : emit(
     <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-user-plus" :aria-label="t('agent.connector.act.addTo')" :title="t('agent.connector.act.addTo')" data-test="add-trigger" />
     <template #content>
       <div class="holders-pop" data-test="add-pop">
-        <template v-if="targets.length">
+        <template v-if="targets?.length">
           <UInput v-if="targets.length > SEARCH_FROM" v-model="text" icon="i-lucide-search" :placeholder="t('agent.libraryPage.installSearch')" :aria-label="t('agent.libraryPage.installSearch')" data-test="add-search" />
           <ul class="holders-pop__list" role="list">
             <li v-for="a in shown" :key="a.id" data-test="add-agent" :data-agent="a.id">
@@ -31,7 +31,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("attach", agent) : emit(
           </ul>
           <p class="agent-title" data-test="add-note">{{ t("agent.connector.act.addNote") }}</p>
         </template>
-        <BaseEmpty v-else data-test="add-none">{{ t("agent.libraryPage.installNoAgent") }}</BaseEmpty>
+        <BaseEmpty v-else data-test="add-none">{{ targets ? t("agent.libraryPage.installNoAgent") : "…" }}</BaseEmpty>
       </div>
     </template>
   </UPopover>

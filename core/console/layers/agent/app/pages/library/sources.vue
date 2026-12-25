@@ -8,7 +8,7 @@ const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
 const sourceRows = computed(() => skillsLibraryRows(sources.value, skills.usage.value, skills.reading.value).filter((s) => sourceMatch(s, bar.filter.value)));
 const units = computed(() => Object.assign({}, ...kindLinks.value.map((k) => k.kinds)));
-onMounted(() => { if (!skills.usage.value && !skills.reading.value) void skills.readUsage(); });
+onMounted(() => { if (!skills.usage.value) void skills.readUsage(); });
 const plugging = ref(false);
 const source = ref("");
 const plugged = ref("");
@@ -27,7 +27,7 @@ useHead({ title: () => t("agent.libraryPage.viewSources") });
   <AppPage keep-tools>
     <template #title>{{ t("agent.libraryPage.title") }}</template>
     <template #meta>
-      <BaseMeta class="meta--fixed"><span>{{ skills.sources.value ? t("agent.libraryPage.metaSources", { n: sources.length }) : "…" }}</span></BaseMeta>
+      <BaseMeta class="meta--fixed"><span>{{ skills.sources.value ? t("agent.libraryPage.metaSources", { n: sources.length }) : bar.failure.value ? "" : "…" }}</span></BaseMeta>
     </template>
     <template #actions>
       <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('agent.libraryPage.check')" :loading="skills.busy.value" data-test="skills-check" :title="t('agent.libraryPage.checkHint')" @click="skills.check" />
@@ -39,6 +39,6 @@ useHead({ title: () => t("agent.libraryPage.viewSources") });
     <BaseLibraryEmpty v-if="skills.sources.value && bar.filtered.value && !sourceRows.length" v-bind="bar.empty.value" v-on="bar.on" />
     <AgentLibrarySources v-else-if="skills.sources.value" :sources="sourceRows" :units="units" :reading="skills.reading.value" :busy="skills.busy.value" :rereads="skills.rereads.value" :updates="skills.updates.value" :said="skills.said.value"
                          @unplug="skills.unplug" @source="bar.setSource" @refresh="skills.refreshSources" />
-    <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
+    <BaseEmpty v-else-if="!bar.failure.value">{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>
 </template>

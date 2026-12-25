@@ -10,3 +10,9 @@ export function useLibraryRead<T>(read: ConsoleRead<T | undefined>, onLibrary: (
   watch(onLibrary, (on) => { if (on) void (drawn() ? list.refresh() : nextTick(() => list.refresh())); });   // what the view draws first: the gateway answers one read at a time
   return list;
 }
+
+/** What a layer holds of the Library, as one: its lists read again together, and why the first that does not read was refused, which the bar says. */
+export const libraryHeld = (lists: readonly Pick<ReturnType<typeof useLibraryRead>, "refresh" | "error">[]) => ({
+  refresh: () => Promise.all(lists.map((list) => list.refresh())).then(() => undefined),
+  refused: computed(() => lists.map((list) => list.error.value).find(Boolean)),
+});

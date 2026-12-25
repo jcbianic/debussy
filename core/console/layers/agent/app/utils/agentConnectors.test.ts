@@ -79,7 +79,8 @@ test("the tab counts the servers of the instance, under the term", () => {
 test("the targets of a server: the agents the files declare, ticked where their key names it, an unread one flagged", () => {
   const a = (id: string, mcp: string[] | null, declared = ["instance"], mode = mcp == null ? "account" : mcp.length ? "strict" : "none") => ({ id, shown: id.toUpperCase(), declared_by: declared, mcp, mcp_mode: mode });
   const entry = { server: "github" };
-  const targets = connectorTargets({ agents: [a("r", ["github"]), a("s", []), a("c", null), a("x", ["github"], []), a("v", null, ["instance"], "unread")] }, entry);
+  const targets = connectorTargets({ agents: [a("r", ["github"]), a("s", []), a("c", null), a("x", ["github"], []), a("v", null, ["instance"], "unread")] }, entry)!;
+  assert.equal(connectorTargets(undefined, entry), undefined, "not read is not none");
   assert.deepEqual(targets.map((t) => [t.id, t.named, t.mode, t.unread]), [["r", true, "strict", false], ["s", false, "none", false], ["c", false, "account", false], ["v", false, "unread", true]]);
 });
 

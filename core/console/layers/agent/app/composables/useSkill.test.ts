@@ -114,3 +114,13 @@ test("a name the library does not hold is missing, once the answer came; another
   assert.match(bad.result.unread.value, /illisible/);
   await bad.unmount();
 });
+
+test("agents that do not read are not none: they stay unsaid, and the skill's page says why", async () => {
+  plays();
+  gateway.on("GET /api/agents", () => { throw gateway.failure(422, "mcp.toml ne se lit pas"); });
+  const { result, unmount } = await mountComposable(() => useSkill(ref("tdd")));
+  await settle();
+  assert.deepEqual([result.agents.value, result.missing.value, result.unread.value], [undefined, false, ""]);
+  assert.match(result.agentsUnread.value, /mcp\.toml ne se lit pas/);
+  await unmount();
+});

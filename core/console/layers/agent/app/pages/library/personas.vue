@@ -14,6 +14,6 @@ useHead({ title: () => t("agent.libraryPage.viewPersonas") });
     <BaseNotice v-if="skills.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
     <BaseLibraryEmpty v-if="skills.personas.value && bar.filtered.value && !shown.length" v-bind="bar.empty.value" v-on="bar.on" />
     <AgentLibraryPersonas v-else-if="skills.personas.value" :personas="shown" :busy="skills.busy.value" @pull="(word) => skills.pullPersonas([word])" @source="bar.setSource" />
-    <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
+    <BaseEmpty v-else-if="!bar.failure.value">{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>
 </template>

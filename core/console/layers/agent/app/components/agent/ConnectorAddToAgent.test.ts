@@ -39,3 +39,11 @@ test("a server no file defines has no popover", async () => {
   const m = await mount(Add, { entry: entry({ defined: false }), listing });
   assert.equal(m.find("[data-test=add-trigger]"), null);
 });
+
+test("with no agent that has a file it says so, but not of agents that are not read yet", async () => {
+  for (const [listing, said] of [[{ agents: [] }, "Aucun agent n'a de fichier dans l'instance."], [undefined, "…"]] as const) {
+    const m = await mount(Add, { entry: entry(), listing } as never);
+    await open(m);
+    assert.equal(m.find("[data-test=add-none]")!.textContent!.trim(), said);
+  }
+});

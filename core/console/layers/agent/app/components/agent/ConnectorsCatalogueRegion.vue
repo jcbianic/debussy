@@ -10,8 +10,7 @@ const filtered = computed(() => !!(props.filter.q || props.filter.source));
 
 <template>
   <div data-test="connectors-region">
-    <BaseNotice v-if="view.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="connectors-error">{{ view.failure.value }}</BaseNotice>
-    <BaseEmpty v-else-if="!view.shown.value">{{ t("agent.connector.catalogue.reading") }}</BaseEmpty>
+    <template v-if="!view.shown.value"><BaseEmpty v-if="!view.refused.value" data-test="connectors-reading">{{ t("agent.connector.catalogue.reading") }}</BaseEmpty></template>
     <slot v-else-if="filtered && !found" name="nomatch"><BaseEmpty data-test="connectors-nomatch">{{ t("agent.connector.catalogue.noMatch") }}</BaseEmpty></slot>
     <AgentConnectorsCatalogue v-else :catalogue="view.shown.value" :whole="view.whole.value!" :listing="view.agents.value" :now="now">
       <template #act="{ entry }"><AgentConnectorAddRegion :server="entry.server" /></template>

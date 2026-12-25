@@ -35,7 +35,7 @@ await skill.ready;
         <p class="agent-title">{{ t("agent.skillPage.dropNote", { what: s.state === "own" ? t("agent.skillPage.dropOwnNote") : t("agent.skillPage.dropNoteLibrary") }) }} <BaseDraftLink v-if="s.state === 'own'" /></p>
       </BaseFormDialog>
     </template>
-    <AgentSkill v-if="skill.detail.value" :detail="skill.detail.value" :agents="skill.agents.value" :busy="skill.busy.value" :error="dropping ? '' : skill.failure.value"
+    <AgentSkill v-if="skill.detail.value" :detail="skill.detail.value" :agents="skill.agents.value" :busy="skill.busy.value" :error="(!dropping && skill.failure.value) || skill.agentsUnread.value"
                 @install="skill.install" @uninstall="skill.uninstall" @save="skill.edit" />
     <BaseEmpty v-else-if="skill.missing.value" data-test="skill-missing">{{ t("agent.skillPage.missing", { name }) }} <NuxtLink to="/library/skills" class="link-button">{{ t("agent.skillPage.all") }}</NuxtLink></BaseEmpty>
     <BaseNotice v-else-if="skill.unread.value" tone="bad" icon="i-lucide-circle-alert" data-test="skill-unread">{{ skill.unread.value }}</BaseNotice>

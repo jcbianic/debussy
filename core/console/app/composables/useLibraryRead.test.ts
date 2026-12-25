@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { useLibraryRead } from "./useLibraryRead.ts";
-import { nuxt, mountComposable, settle, shallowRef, startEach } from "../../test/composable.ts";
+import { libraryHeld, useLibraryRead } from "./useLibraryRead.ts";
+import { gateway, nuxt, mountComposable, settle, shallowRef, startEach } from "../../test/composable.ts";
 
 startEach(import.meta.url);
 
@@ -37,5 +37,21 @@ test("the lists are read once on each arrival, the view's own first, and never w
   on.value = true;
   await settle();
   assert.deepEqual(asked.slice(2), ["avatars", "skills"]);
+  await unmount();
+});
+
+test("what a layer holds is read again together, and says why the first of its lists that does not read was refused", async () => {
+  const asked: string[] = [];
+  let refuses = true;
+  const { result, unmount } = await mountComposable(() => libraryHeld(["avatars", "skills"].map((key) => useLibraryRead({ key, fetch: async () => {
+    asked.push(key);
+    if (refuses && key === "skills") throw gateway.failure(422, "library.toml ne se lit pas");
+    return key;
+  } }, () => true))));
+  await settle();
+  assert.equal((result.refused.value as { data: { detail: string } }).data.detail, "library.toml ne se lit pas");
+  refuses = false;
+  await result.refresh();
+  assert.deepEqual([asked.length, result.refused.value], [4, undefined]);
   await unmount();
 });

@@ -11,6 +11,6 @@ export function useAgentConnectorsCatalogue(filter: MaybeRefOrGetter<LibraryFilt
     const c = catalogue.data.value;
     return c ? { ...c, entries: c.entries.filter((e) => connectorMatch(e, toValue(filter))), seen: c.seen.filter((s) => seenMatch(s, toValue(filter))) } : null;
   });
-  const failure = computed(() => (catalogue.error.value && !catalogue.data.value ? errorText(catalogue.error.value, useTongue().value) : ""));
-  return { whole: catalogue.data, shown, agents: agents.data, failure };
+  const refused = computed(() => !!catalogue.error.value && !catalogue.data.value);   // why, the Library's bar says it: the layout holds this very read
+  return { whole: catalogue.data, shown, agents: agents.data, refused };
 }

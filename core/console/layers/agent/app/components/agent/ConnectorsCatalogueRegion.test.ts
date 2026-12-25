@@ -37,6 +37,16 @@ test("it asks for /api/connectors and draws each server with its state and its c
   assert.match(rows[0]!.querySelector("[data-absent]")!.textContent!, /SENTRY_AUTH_TOKEN absente/);
 });
 
+for (const [answer, reading] of [[() => new Promise(() => undefined), true], [() => { throw gateway.failure(422, "library.toml ne se lit pas"); }, false]] as const) {
+  test(reading ? "a catalogue is said to be read until it answers" : "a catalogue refused is no longer said to be read, nor to hold nothing: the Library's bar, above it, says why", async () => {
+    gateway.on("GET /api/agents", () => ({ agents: [], places: [] }));
+    gateway.on("GET /api/connectors", answer);
+    const { find } = await mount(Region, { ...props, filter: { source: "", q: "git" } });
+    await settle();
+    assert.deepEqual([!!find("[data-test=connectors-reading]"), !!find("[data-test=connectors-nomatch]")], [reading, false]);
+  });
+}
+
 test("the connectors the runs saw are apart, with their source and no act", async () => {
   serve(CATALOGUE);
   const { find } = await mount(Region, props);

@@ -115,7 +115,7 @@ test("a skill's page, its body without its head, the agents it may go on and a n
   assert.equal(skillBody("# no head"), "# no head");
   const listing = { agents: [{ id: "k7m2qx", shown: "Ravel", declared_by: ["instance"] }, { id: "lead", shown: "lead", declared_by: ["instance"] }, { id: "played", shown: "played", declared_by: [] }] };
   assert.deepEqual(skillCandidates(listing), [{ id: "k7m2qx", name: "Ravel" }, { id: "lead", name: "lead" }]);
-  assert.deepEqual(skillCandidates(null), []);
+  assert.equal(skillCandidates(undefined), undefined, "not read is not none");
   assert.deepEqual(toNewSkill("  review ", " Check a diff "), { name: "review", description: "Check a diff" });
 });
 

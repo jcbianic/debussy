@@ -10,17 +10,27 @@ startEach(import.meta.url);
 const instance = (id: string) => { nuxt.states.set("director", ref({ instance: id })); };
 beforeEach(() => instance("demo"));
 
-/** The bar of a view of the Library, whose lists the layout holds: two of them, and what the tab of the second says in place of its number. */
+/** The bar of a view of the Library, whose lists the layout holds: two of them, what the tab of the second says in place of its number, and why one was refused. */
 async function bar() {
-  const skills = ref<Tally | null>(null), connectors = ref<Tally | null>(null), said = ref<string | null>(null);
+  const skills = ref<Tally | null>(null), connectors = ref<Tally | null>(null), said = ref<string | null>(null), refused = ref<unknown>();
   let held!: ReturnType<typeof useLibraryBar>;
   const View = defineComponent({ setup() { held = useLibraryBar(); return () => null; } });
   await mount(defineComponent({ setup() {
-    provideLibraryBar({ tallies: { "agent.libraryPage.viewSkills": skills, "agent.libraryPage.viewConnectors": connectors }, said: { "agent.libraryPage.viewConnectors": said }, sources: () => ["acme/s"], changed: async () => undefined });
+    provideLibraryBar({ tallies: { "agent.libraryPage.viewSkills": skills, "agent.libraryPage.viewConnectors": connectors }, said: { "agent.libraryPage.viewConnectors": said }, refused: () => refused.value, sources: () => ["acme/s"], changed: async () => undefined });
     return () => h(View);
   } }));
-  return { skills, connectors, said, counts: () => held.props.value.counts };
+  return { skills, connectors, said, refused, props: held.props, counts: () => held.props.value.counts };
 }
+
+test("a list refused is said by the bar, and nothing is said to answer no term while one is not read", async () => {
+  const { skills, connectors, refused, props } = await bar();
+  skills.value = {};
+  assert.deepEqual([props.value.found, props.value.failure], [null, ""]);
+  refused.value = { data: { detail: "library.toml ne se lit pas" } };
+  assert.equal(props.value.failure, "library.toml ne se lit pas");
+  refused.value = undefined; connectors.value = {};
+  assert.deepEqual([props.value.found, props.value.failure], [0, ""]);
+});
 
 test("a page loaded anew draws its tabs with what they said when the reader last saw them all, and says each again as it is read", async () => {
   const first = await bar();
