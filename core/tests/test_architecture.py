@@ -863,7 +863,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_clone_cli.py": 166,
     "cli/tests/test_card_recap_cli.py": 49,
     "cli/tests/test_card_recipe_cli.py": 109,
-    "cli/tests/test_card_request_cli.py": 27,
+    "cli/tests/test_card_request_cli.py": 38,  # + the case of `--last` (card 669): no text, and its refusal
     "cli/tests/test_card_split_cli.py": 57,  # card 642: the verb gone, what `card show` says of the link
     "cli/tests/test_checkout.py": 685,  # the full track's third lane
     "cli/tests/test_cli.py": 1480,  # + a start keeps the console to itself while it prepares it, and no longer once it serves ; one line more: `start` is loaded before `init_ledger` is patched, or a later test of the worker meets the patch

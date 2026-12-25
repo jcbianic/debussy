@@ -25,3 +25,14 @@ def test_a_session_makes_a_request_and_the_steward_reads_and_moves_it(world, cli
     assert cli("card", "state", "--id", "1", "--to", "en-cours", env=steward).output.strip() == "state 1 en-cours"
     assert cli("card", "state", "--id", "1", "--to", "fait", env=steward).exit_code == 0
     assert cli("card", "state", "--id", "1", "--to", "cadrage", env=steward).exit_code == 3
+
+
+def test_a_request_on_a_board_s_last_cards_needs_no_text_and_is_refused_when_it_ended_none(world, cli):
+    world.define("own", '[board]\nname = "Medicis"\nself = true\n[[types]]\nid = "work"\n[[states]]\nid = "todo"\n')
+    world.define("livraison", LIVRAISON + '[[states]]\nid = "fait"\nend = "success"\n')
+    r = cli("card", "request", "--from", "board:livraison", "--last", "10")
+    assert r.exit_code == 3 and "rien à relire" in r.output
+    assert cli("card", "create", "--board", "livraison", "--title", "Un envoi").exit_code == 0
+    assert cli("card", "state", "--id", "1", "--to", "fait").exit_code == 0
+    r = cli("card", "request", "--from", "board:livraison", "--last", "10")
+    assert r.exit_code == 0 and r.output.strip() == "requested 2 « Apprendre de sa dernière carte : Livraison » on own"

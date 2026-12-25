@@ -708,6 +708,14 @@ class Reading:
         below them, which are in no session's tree."""
         return sum(s.tree_cost_usd for s in [*sessions, *below])
 
+    def ended(self, cards: Sequence[CardEntry], cycles: Cycles) -> dict[int, str]:
+        """When each of `cards` that rests at an end state entered it (`timeline.ended_at`, else when its state was written); the
+        others are left out. One read of their journals."""
+        over = [c for c in cards if cycles.cards.outcome(c.state)]
+        with self._lock:
+            states = self._journals.of_each([d.owner(c.id) for c in over], ["state"])
+        return {c.id: tl.ended_at(states[d.owner(c.id)], cycles.cards.outcome) or c.state_at for c in over}
+
     def costs(self, cards: Sequence[CardEntry], known: Mapping[int, float] | None = None) -> dict[int, float]:
         """What each card costs, the one figure of its activity, its stats and its cost: its own work (`_own_cost`) and, for a parent
         card, its sub-cards' own work (one level, ADR 0069), archived ones too. `known`: the own costs a caller already read; the

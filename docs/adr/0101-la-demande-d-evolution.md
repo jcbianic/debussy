@@ -53,6 +53,14 @@ Construit (T5) : `Boards.sync` n'écrit aucun fichier de poste tant que `own()` 
 `posts()`, `_requests_of` et `Upkeep._requests` renvoient `own()` ; le brief d'un Board Steward ne répète pas la ligne des requêtes quand elle nomme
 le board self. La recopie des requêtes ouvertes et le retrait des boards existants sont l'affaire de l'instance (opération), pas du core.
 
+## Amendement (carte 669) : une demande porte les dernières cartes d'un board
+
+- **D1.** `NewRequest.last` (0 : demande libre ; 1 à 100) fait relire les N dernières cartes terminées du board d'où l'on demande, réussies
+  ou non, archivées après leur fin comprises, rangées par la date où elles sont entrées dans leur état de fin. Le brief porte le texte
+  du Directeur, facultatif dans ce cas, puis le board et son fichier, puis une ligne par carte : type, issue, durée, coût. Refus : `ORIGIN`
+  (INVALID : l'origine n'est pas un board), `NOTHING` (REFUSED : aucune carte terminée).
+- **D6.** Même verbe, même route : `debussy card request --from board:<id> --last 10`.
+
 ## Ce qui n'est pas décidé ici
 
 - GitHub : aucune issue n'est surveillée (une suite possible).

@@ -19,8 +19,6 @@ watch(selected, () => { dropped.value = false; });
 const tongue = useTongue();
 const stewardFace = computed(() => boardFaceOf(team.recruits.value, data.value?.board.steward?.agent ?? "") ?? talk.stewardPersona.value);
 const send = async (text: string, attached: File[]) => { await c.tell(aboutMessage(text, about.value, tongue.value), attached, talk.target.value); await talk.told(); };
-const message = ref("");
-const files = ref<File[]>([]);
 const pickState = (id: string) => { selected.value = id; if (narrow.value) talk.open.value = false; };
 const showTalk = (key: string) => { talk.pick(key); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
@@ -53,7 +51,9 @@ useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? 
     <template #actions>
       <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace" :presence="boardAgentPresence(team.recruits.value, data.board.steward.agent)" :tally="talk.tally.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
-      <BoardMore :editable="false" :configurable="false" :to="boardConfigPath(data.board.id)" @copy="copy(data.board.id)" />
+      <BoardEvolveRegion :id="data.board.id" v-slot="{ evolution, opened, begin }" :name="data.board.name" :post="boardIsPost(data.board)">
+        <BoardMore :editable="false" :configurable="false" :to="boardConfigPath(data.board.id)" :evolution="evolution" @copy="copy(data.board.id)" @opened="opened" @evolve="begin" />
+      </BoardEvolveRegion>
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
     <template #rail>
@@ -90,7 +90,7 @@ useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? 
     <BoardVersionsRegion v-if="!boardIsPost(data.board) && mode === 'versions'" :board="id" :updated="data.board.updated_at" />
     <BoardDefinition v-if="!boardIsPost(data.board) && file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
-    <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+    <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :tally="talk.tally.value" :shown="talk.shown.value" :send="send" :busy="talk.closing.busy.value" :failure="talk.closing.failure.value" :persona="talk.stewardPersona.value" :narrow="narrow" :docked="docked" :about="about" :states="flow?.states.map((x) => x.id) ?? []"
                  @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitled="c.refresh" @unabout="dropped = true" @pick-state="pickState" />
     </div>

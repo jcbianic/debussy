@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
-import { useState } from "../../../../test/nuxt.ts";
 import { useBoardSteward } from "./useBoardSteward.ts";
 
 startEach(import.meta.url);
@@ -136,22 +135,6 @@ test("the default steward's persona is read without opening the panel, and is nu
   assert.equal(none.result.stewardPersona.value, null);
   assert.equal(reads().length, 0);
   await none.unmount();
-});
-
-test("a request's handler is the conversation shown in place of the steward's, and picking a conversation brings the steward's back", async () => {
-  useState("evolution-board", () => "").value = "Medicis";   // the instance has a board of its own, as the shell says it
-  gateway.on("GET /api/cards", { cards: [{ id: 212 }], total: 1, activity: { 212: { handler: "s-212" } }, board_name: "", state_label: "" });
-  const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux", "s1")]), noop));
-  result.open.value = true;
-  await settle();
-  assert.equal(result.shown.value, "s1");
-  result.evolution.pick(result.evolution.requests.value[0]!);
-  await settle();
-  assert.equal(result.shown.value, "s-212");
-  result.pick("k-s1");
-  await settle();
-  assert.deepEqual([result.evolution.mode.value, result.shown.value], ["talk", "s1"]);
-  await unmount();
 });
 
 test("a field started for the steward (the guard asked from the Veille) opens the panel once: closed, the start is let go and no reopening brings it back", async () => {

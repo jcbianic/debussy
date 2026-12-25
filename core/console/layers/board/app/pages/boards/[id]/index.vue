@@ -104,10 +104,7 @@ const narrow = useAside().narrow;
 // While its panel is docked, the page `needs` an infinite width: folding the navigation widens the page, which would else unfold the rail again.
 const lotTalk = useBoardLotPanel(() => data.value?.board.lots ?? []);
 const talkingLot = computed(() => data.value?.board.lots.find((l) => l.name === lotTalk.lot.value));
-const evolving = talk.evolution;
-const { boards: instanceBoards } = useBoardList();
 const send = async (text: string, attached: File[]) => {
-  if (evolving.mode.value === "card") return evolving.say(text, attached);
   await b.tell(text, attached, talk.target.value);
   await Promise.all([talk.told(), veille.refresh()]);
 };
@@ -116,13 +113,6 @@ const relaunch = async (card: number) => { await b.relaunch(card); await veille.
 const reply = async (...a: Parameters<typeof answering.answer>) => { await answering.answer(...a); await veille.refresh(); };
 const retell = async (...a: Parameters<typeof answering.retell>) => { await answering.retell(...a); await veille.refresh(); };
 const run = async (...a: Parameters<typeof runRoutine>) => { await runRoutine(...a); await veille.refresh(); };
-const message = ref("");
-const files = ref<File[]>([]);
-const ask = async () => { if (await evolving.ask(message.value, files.value)) { message.value = ""; files.value = []; } };
-const evolution = computed(() => ({
-  available: evolving.available.value, mode: evolving.mode.value, requests: evolving.requests.value, activity: evolving.activity.value, shown: evolving.shown.value, waiting: evolving.waiting.value,
-  target: instanceBoards.value.find((x) => x.is_self)?.name ?? "",
-}));
 const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true, () => data.value?.board.name ?? "");
 // The drain of the columns that ask for it (the stays replay every journal; none when no column asks) and the clone's alert (git is asked): both once everything the page reads has answered.
 const read = Promise.all([b.whole, readAnswered(recruited.ready), readAnswered(veille.ready)]);
@@ -192,7 +182,9 @@ useHead({ title: computed(() => `${shown.value?.name ?? id.value}`) });
       </BoardRecruitPills>
       <UButton v-if="!data.board.problem && (tab === 'cards' || tab === 'clone')" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" :aria-label="$t('board.tools.search')" :title="$t('board.page.searchTitle')" data-test="board-search-jump" @click="focusSearch" />
       <BaseSegmented class="page-head__compact" :model-value="tab" :options="tabs" :label="$t('board.tools.tab')" data-test="board-tab-compact" @update:model-value="showTab" />
-      <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" :with-team="recruited.recruits.value.length > 0" :arm-text="boardArmPlace(data.board) === 'menu' ? boardArmText(data.board, tongue) : ''" @team="teamOpen = true" @arm="armOpen = true" @edit="editLook" @copy="copy(data.board.id)" @remove="removal.open.value = true" />
+      <BoardEvolveRegion :id="data.board.id" v-slot="{ evolution: gesture, opened, begin }" :name="data.board.name" :post="boardIsPost(data.board)">
+        <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" :with-team="recruited.recruits.value.length > 0" :arm-text="boardArmPlace(data.board) === 'menu' ? boardArmText(data.board, tongue) : ''" :evolution="gesture" @team="teamOpen = true" @arm="armOpen = true" @edit="editLook" @copy="copy(data.board.id)" @remove="removal.open.value = true" @opened="opened" @evolve="begin" />
+      </BoardEvolveRegion>
     </template>
     <template #tools>
       <BoardTools v-model:search="search" :agent="filtered" :turns="turns" :awaiting="awaiting" :presets="data.board.presets" :preset="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value"
@@ -290,10 +282,9 @@ useHead({ title: computed(() => `${shown.value?.name ?? id.value}`) });
         </BaseJournal>
       </BaseFold>
     </template>
-    <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :shown="talk.shown.value" :send="send" :prefill="talk.prefill.value" :busy="evolving.asking.busy.value || talk.closing.busy.value" :failure="evolving.asking.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :narrow="narrow"
-                 :evolution="evolution" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitled="b.refresh"
-                 @ask-evolution="evolving.begin" @pick-evolution="evolving.pick" @asked="ask" @leave="evolving.leave" />
+    <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :shown="talk.shown.value" :send="send" :prefill="talk.prefill.value" :busy="talk.closing.busy.value" :failure="talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :narrow="narrow"
+                 @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitled="b.refresh" />
     <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :face="veille.current.value ? boardFaceOf(recruited.recruits.value, boardStewardAgent(veille.current.value)) : undefined" :states="data.board.states"
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :live="veille.live.value" :clock="clock"
                        :busy="veille.switching.busy.value || veille.relieving.busy.value" :failure="veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value"

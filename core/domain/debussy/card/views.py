@@ -105,11 +105,13 @@ class NewCard(BaseModel, Born["CardView"]):
 
 class NewRequest(BaseModel, Born["Requested"]):
     """A request for an evolution (ADR 0101): its text, which becomes the brief of a card of the instance's own board, the files kept with
-    it, and where it was asked from, a key: `board:<id>`, `agent:<id>`, `card:<n>` or `instance`."""
+    it, and where it was asked from, a key: `board:<id>`, `agent:<id>`, `card:<n>` or `instance`. `last`, from a board alone: its `last`
+    ended cards are to be reviewed, and the brief lists them (0: none; the text may then be empty)."""
 
     text: str = ""
     files: list[Attachment] = []
     asked_from: str = "instance"
+    last: int = Field(default=0, ge=0, le=100)
 
 
 class Arm(BaseModel, Born["CardView"]):

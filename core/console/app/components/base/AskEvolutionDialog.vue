@@ -11,6 +11,7 @@ const { t } = useI18n();
   <UModal v-model:open="open" :title="t('shell.evolution.title')">
     <template #body>
       <BaseAskEvolution v-model:message="message" v-model:files="files" :from="from" :from-name="fromName" :target="target" :busy="busy" :failure="failure" @asked="$emit('asked')" />
+      <slot />
     </template>
   </UModal>
 </template>

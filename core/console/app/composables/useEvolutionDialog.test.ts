@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ref } from "vue";
 import { gateway, mountComposable, nuxt, settle, startEach } from "../../test/composable.ts";
 import { useState } from "../../test/nuxt.ts";
 import { useEvolutionDialog } from "./useEvolutionDialog.ts";
@@ -52,5 +53,14 @@ test("the board's name is the target the composer shows; none without a board of
   await settle();
   assert.equal(result.target.value, "Medicis");
   assert.equal(result.available.value, true);
+  await unmount();
+});
+
+test("with a number of last cards, an empty draft is sent with it", async () => {
+  own();
+  gateway.on("POST /api/cards/requests", { card: { id: 214 }, session: "" });
+  const { result, unmount } = await mountComposable(() => useEvolutionDialog(() => "board:flux", ref(10)));
+  assert.equal(await result.submit(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/requests")[0]!.body, { text: "", files: [], asked_from: "board:flux", last: 10 });
   await unmount();
 });

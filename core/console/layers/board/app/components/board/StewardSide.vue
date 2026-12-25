@@ -3,17 +3,15 @@ import type { BoardConversation } from "../../utils/boardTeam";
 
 defineProps<{
   conversations: BoardConversation[]; selected: string; fresh: boolean; tally: { open: number; yours: number };
-  requests?: { id: number; title: string; state: string }[]; activity?: Record<number, { handler_name: string } | undefined>; request: number; asking: boolean;
 }>();
 const archived = defineModel<boolean>("archived", { required: true });
 const unfolded = defineModel<boolean>("unfolded", { required: true });
-defineEmits<{ pick: [key: string]; begin: []; close: [key: string, outcome: "done" | "dropped"]; pickEvolution: [card: { id: number; title: string; state: string }]; askEvolution: [] }>();
+defineEmits<{ pick: [key: string]; begin: []; close: [key: string, outcome: "done" | "dropped"] }>();
 </script>
 
 <template>
   <div class="board-talk__side">
     <BoardTalks v-model:archived="archived" v-model:unfolded="unfolded" :conversations="conversations" :selected="selected" :fresh="fresh" :tally="tally"
                 @pick="$emit('pick', $event)" @begin="$emit('begin')" @close="(key, outcome) => $emit('close', key, outcome)" />
-    <BoardStewardEvolutions v-if="requests && activity" :requests="requests" :activity="activity" :selected="request" :asking="asking" @pick="$emit('pickEvolution', $event)" @ask="$emit('askEvolution')" />
   </div>
 </template>

@@ -102,6 +102,21 @@
       "remove": "Delete",
       "team": "The team"
     },
+    "evolve": {
+      "group": "Evolve the board",
+      "requests": "Open requests",
+      "already": "Already open",
+      "learn": "Learn from its cards",
+      "nothing": "No ended card",
+      "lastCards": "Last cards",
+      "howMany": "How many cards, from 1 to 100",
+      "less": "One fewer",
+      "more": "One more",
+      "outOf": "out of {n} ended",
+      "allOf": "all of them: {n} ended",
+      "remark": "What you noticed (optional)",
+      "hint": "Nothing changes without your decision."
+    },
     "tuning": {
       "title": "Harness, model, effort",
       "help": "Set at creation: can't be changed afterwards.",
@@ -1120,20 +1135,6 @@
       "out": "{n} relief outside the window of the last 20 cards | {n} reliefs outside the window of the last 20 cards"
     },
     "recipes": {},
-    "evolutions": {
-      "label": "Evolutions asked from this board",
-      "title": "Evolutions",
-      "ask": "Ask",
-      "askTitle": "Ask for an evolution: opens a card on the instance's own board",
-      "open": "Open the conversation of card {n}",
-      "none": "No open evolution.",
-      "card": "card {n}",
-      "cardTitle": "Open card {n} on the instance's own board",
-      "waiting": "waiting for a place: its handler will answer here as soon as it has one.",
-      "back": "Back to the conversations",
-      "requestEmpty": "Your message opens a card on the instance's own board. Its handler answers you in this panel.",
-      "reading": "The conversation is being read."
-    },
     "versions": {
       "list": "The board's versions",
       "count": "{n} version | {n} versions",

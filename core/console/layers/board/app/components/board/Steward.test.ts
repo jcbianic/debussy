@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import { useState } from "../../../../../test/nuxt.ts";
 import type { BoardConversation, BoardSteward } from "../../utils/boardTeam.ts";
 import type { BoardView } from "../../utils/boards.ts";
 import Steward from "./Steward.vue";
@@ -16,7 +17,7 @@ const talk = (name: string, archived = false) => ({ name, key: name, working: fa
 const persona = { id: "r1", name: "Ravel", has_face: false };
 const told: [string, File[]][] = [];
 const send = async (text: string, files: File[]) => { told.push([text, files]); };
-const base = { persona, board, shown: "", send, busy: false, failure: "", open: true, message: "", files: [] as File[], conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 }, narrow: false };
+const base = { persona, board, shown: "", send, busy: false, failure: "", open: true, conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 }, narrow: false };
 
 const say = async (find: (s: string) => Element | null, field: string, text: string) => {
   const f = find(`textarea[data-test=${field}]`) as HTMLTextAreaElement;
@@ -163,54 +164,13 @@ test("closing and opening the panel again brings back the default", async () => 
   assert.equal(rowsOf(r), 2);
 });
 
-const request = (id: number, title: string) => ({ id, title, state: "cadrage" });
-const evolution = (more: Record<string, unknown> = {}) => ({
-  available: true, mode: "talk", requests: [request(212, "Limite de la colonne Revue")], activity: { 212: { handler_name: "Boulanger" } }, shown: null, waiting: false,
-  target: "Medicis", ...more,
-});
-
-test("without a board of its own the panel has no evolution: no section, no request", async () => {
-  const { find } = await mount(Steward, { ...base, steward, evolution: evolution({ available: false }) });
-  assert.equal(find("[data-test=evolutions]"), null);
-  assert.equal(find("[data-test=ask-evolution]"), null);
-});
-
-test("with one, the open requests of the board are listed under its conversations, and a pick or an ask is told to the page", async () => {
-  const { find, emitted } = await mount(Steward, { ...base, steward, evolution: evolution() });
-  assert.match(find("[data-test=evolutions]")!.textContent!, /Limite de la colonne Revue/);
-  (find("[data-test=evolution-pick]") as HTMLElement).click();
-  assert.equal((emitted.pickEvolution![0]![0] as { id: number }).id, 212);
-  (find("[data-test=evolution-ask]") as HTMLElement).click();
-  assert.equal(emitted.askEvolution?.length, 1);
-});
-
-test("a request being written shows its composer, whose provenance is the board; sending asks", async () => {
-  const { find, emitted } = await mount(Steward, { ...base, steward, message: "Une limite à 3", evolution: evolution({ mode: "request" }) });
-  assert.equal(find("[data-test=ask-evolution]")!.getAttribute("data-from"), "board:flux");
-  assert.match(find("[data-test=ask-evolution-to]")!.textContent!, /Medicis/);
-  assert.equal(find("[data-test=board-talk]"), null);
-  (find("[data-test=ask-evolution-composer]") as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
-  assert.equal(emitted.asked?.length, 1);
-});
-
-test("a request asked shows its card's link and its handler's conversation, where the Director goes on talking", async () => {
-  told.length = 0;
-  const { find, emitted } = await mount(Steward, { ...base, steward, shown: "s-214", evolution: evolution({ mode: "card", shown: { card: 214, session: "s-214" } }) });
-  assert.equal(find("[data-test=evolution-card-link]")!.getAttribute("href"), "/cards/214");
-  assert.equal(find("[data-test=evolution-waiting]"), null);
-  assert.equal(find("[data-test=ask-evolution]"), null);
-  assert.ok(find("[data-test=evolution-bar]"), "the bar leads back, under the head");
-  await say(find, "evolution-talk", "Et pour la colonne Test ?");
-  assert.deepEqual(told, [["Et pour la colonne Test ?", []]]);
-  (find("[data-test=evolution-back]") as HTMLElement).click();
-  assert.equal(emitted.leave?.length, 1);
-});
-
-test("a handler that waits for its place is said waiting, with the card's link kept", async () => {
-  const { find } = await mount(Steward, { ...base, steward, evolution: evolution({ mode: "card", shown: { card: 214, session: "" }, waiting: true }) });
-  assert.match(find("[data-test=evolution-waiting]")!.textContent!, /en attente de place/);
-  assert.equal(find("[data-test=evolution-card-link]")!.getAttribute("href"), "/cards/214");
-  assert.equal(find("[data-test=board-talk]"), null);
+test("669:C7 the panel speaks of the steward alone: no « Demander » and no list of requests, even in an instance with a board of its own", async () => {
+  useState("evolution-board", () => "").value = "Medicis";
+  const evolution = { available: true, mode: "talk", requests: [{ id: 212, title: "Limite de la colonne Revue", state: "cadrage" }], activity: {}, shown: null, waiting: false, target: "Medicis" };
+  const { find } = await mount(Steward, { ...base, steward, evolution });
+  assert.ok(find("[data-test=board-talk-start]"));
+  assert.ok(!find("[data-test=evolutions]"), "no list of requests");
+  assert.ok(!find("[data-test=evolution-ask]"), "no « Demander »");
 });
 
 test("docked, the conversation is a column of the page: no panel over it, the same head and chat, closed by its cross", async () => {

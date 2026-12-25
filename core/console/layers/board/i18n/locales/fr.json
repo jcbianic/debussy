@@ -102,6 +102,21 @@
       "remove": "Supprimer",
       "team": "L'équipe"
     },
+    "evolve": {
+      "group": "Faire évoluer le board",
+      "requests": "Demandes ouvertes",
+      "already": "Déjà ouvertes",
+      "learn": "Apprendre de ses cartes",
+      "nothing": "Aucune carte terminée",
+      "lastCards": "Dernières cartes",
+      "howMany": "Combien de cartes, de 1 à 100",
+      "less": "Une de moins",
+      "more": "Une de plus",
+      "outOf": "sur {n} terminée | sur {n} terminées",
+      "allOf": "toutes : {n} terminée | toutes : {n} terminées",
+      "remark": "Ce que vous avez remarqué (facultatif)",
+      "hint": "Rien ne change sans votre décision."
+    },
     "tuning": {
       "title": "Harnais, modèle, effort",
       "help": "Fixé à la création : ne se change plus ensuite.",
@@ -1120,20 +1135,6 @@
       "out": "{n} relève hors de la fenêtre des 20 dernières cartes | {n} relèves hors de la fenêtre des 20 dernières cartes"
     },
     "recipes": {},
-    "evolutions": {
-      "label": "Évolutions demandées depuis ce board",
-      "title": "Évolutions",
-      "ask": "Demander",
-      "askTitle": "Demander une évolution : ouvre une carte sur le board de l'instance",
-      "open": "Ouvrir la conversation de la carte {n}",
-      "none": "Aucune évolution ouverte.",
-      "card": "carte {n}",
-      "cardTitle": "Ouvrir la carte {n} sur le board de l'instance",
-      "waiting": "en attente de place : son handler répondra ici dès qu'il en aura une.",
-      "back": "Revenir aux conversations",
-      "requestEmpty": "Votre message ouvre une carte sur le board de l'instance. Son handler vous répond dans ce panneau.",
-      "reading": "La conversation se lit."
-    },
     "versions": {
       "list": "Les versions du board",
       "count": "{n} version | {n} versions",

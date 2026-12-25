@@ -17,3 +17,8 @@ test("sending the draft emits asked", async () => {
   find("[data-test=ask-evolution-composer]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
   assert.equal(emitted.asked?.length, 1);
 });
+
+test("what a caller puts in the slot is drawn under the composer", async () => {
+  const { find } = await mount(AskEvolutionDialog, props, { default: () => "Déjà ouvertes" });
+  assert.match(find("[data-test=ask-evolution]")!.parentElement!.textContent!, /Déjà ouvertes$/);
+});
