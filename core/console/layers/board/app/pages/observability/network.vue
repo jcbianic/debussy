@@ -30,8 +30,8 @@ watch(day, () => { selected.value = null; });
     <p v-else class="day-facts" data-later />
     <div class="day-view">
       <div v-if="net" :class="{ 'day-grid': net.nodes.length }">
-        <BoardDayStage :net="net" :i="last" :day="day" :director="director" :selected="selected" @select="selected = $event" data-later />
-        <BoardDaySide v-if="net.nodes.length" :net="net" :i="last" :day="day" :director="director" :selected="selected" @select="selected = $event" data-test="day-side" data-later />
+        <BoardDayStage :net="net" :i="last" :day="day" :director="director" :selected="selected" data-later @select="selected = $event" />
+        <BoardDaySide v-if="net.nodes.length" :net="net" :i="last" :day="day" :director="director" :selected="selected" data-test="day-side" data-later @select="selected = $event" />
       </div>
       <div v-else class="day-grid">
         <div class="day-net" data-test="day-net" data-later />
