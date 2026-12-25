@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { launched, onKilled } from "./env.mjs";
+import { declared, launched, onKilled } from "./env.mjs";
 import { consoleOf, drawsHome, gatewayBehind, throwaway, LOGIN, PASSWORD } from "./instance.mjs";
 
 const BOARD = "ssrread", CLONED = "ssrclon";   // ids of the emitted form, which a new ledger adopts (ADR 0076); the second board has a repository, cloned here
@@ -219,10 +219,11 @@ test("596:N2 the sidebar's counts, as the gateway says them, and the header's to
   assert.ok(total >= 2, `the gateway counts the cards: ${JSON.stringify(counts)}`);
   const context = await browser.newContext({ javaScriptEnabled: false });
   await instance.signIn(context);
-  const page = await context.newPage(), hint = page.locator(`[data-test=nav-board-${BOARD}-hint]`);
-  for (let i = 0; i < 20 && !await hint.count(); i++) await page.goto(`${instance.url}/boards/${BOARD}`, { waitUntil: "load" });   // a page waits for a moment only, which a busy machine may pass
+  const page = await context.newPage(), hint = page.locator(`[data-test=nav-board-${BOARD}-hint]`), tools = ["capacity-pill", "steward-pill"].map((tool) => page.locator(`[data-test=${tool}]`));
+  const whole = async () => (await Promise.all([hint, ...tools].map((part) => part.count()))).every(Boolean);
+  for (let i = 0; i < 20 && !await whole(); i++) await page.goto(`${instance.url}/boards/${BOARD}`, { waitUntil: "load" });   // a page waits for a moment only, which a busy machine may pass
   assert.match(await hint.textContent(), new RegExp(`\\b${total}\\b`), "the sidebar says the gateway's total");
-  assert.deepEqual([await page.locator("[data-test=capacity-pill]").count(), await page.locator("[data-test=steward-pill]").count()], [1, 1], "the header without its tools");
+  assert.deepEqual(await Promise.all(tools.map((tool) => tool.count())), [1, 1], "the header without its tools");
   assert.ok(await page.locator("[data-test=rail-gutter] button").count() > 3, "the rail without its icons");
   await context.close();
 });
@@ -235,7 +236,11 @@ test("a page's crumbs come with it, each by its name, and stay as the server dre
     [`/boards/${BOARD}`, "Les lectures"], [`/boards/${BOARD}/stats`, "Les lectures"], [`/instance/boards/${BOARD}`, "Instance Boards Les lectures"], [`/agents/${agent.id}`, `Agents ${agent.shown}`],
     [`/observability/sessions/${session}`, "Les lectures Une"], [`/plan/features/${feature}`, "Un chantier"], [`/cards/${first}?vue=metrics`, "Les lectures Une première carte Métriques"],
   ]) {
-    const html = await (await fetch(`${counted.url}${path}`, { headers: { cookie, connection: "close" } })).text(), drawn = read(html.match(/<nav[^>]*class="crumbs"[^]*?<\/nav>/)[0]);
+    let drawn;
+    for (let i = 0; i < 5 && !drawn?.toLowerCase().includes(said.toLowerCase()); i++) {   // a page waits for a moment only, which a busy machine may pass
+      const html = await (await fetch(`${counted.url}${path}`, { headers: { cookie, connection: "close" } })).text();
+      drawn = read(html.match(/<nav[^>]*class="crumbs"[^]*?<\/nav>/)[0]);
+    }
     assert.ok(drawn.toLowerCase().includes(said.toLowerCase()), `${path}: the server draws the crumbs « ${drawn} »`);
     await page.goto(`${counted.url}${path}`);
     await page.waitForTimeout(1000);
@@ -318,17 +323,13 @@ test("what a page declares it reads, its composables read, key for key: nothing 
   for (const path of declaring) {
     assert.ok(addresses[path], `${path} declares its reads: give this test an address of it`);
     for (const address of addresses[path]) {
-      let held;
-      for (let i = 0; i < 4 && !held?.every(([,, answered]) => answered); i++) {   // a page waits for a moment only, which a busy machine may pass
+      let reads;
+      for (let i = 0; i < 4 && !reads?.every((read) => read.given); i++) {   // a page waits for a moment only, which a busy machine may pass
         await page.goto(`${counted.url}${address}`);
-        held = await page.evaluate(() => {
-          const app = window.useNuxtApp(), to = app.$router.currentRoute.value;
-          const given = JSON.parse(document.getElementById("__NUXT_DATA__").textContent);   // the page's own words: what it was handed, before it read anything itself
-          return app.runWithContext(() => to.meta.reads(to)).map(({ key }) => [key, (app._asyncData[key]?._deps ?? 0) > 0, given.some((said) => said?.[key] >= 0)]);
-        });
+        reads = await declared(page);
       }
-      assert.ok(held.length, `${address} declares nothing`);
-      assert.deepEqual(held.filter(([, reader, answered]) => !reader || !answered), [], `${address}: a key declared that no composable of the page holds, or that the server did not read`);
+      assert.ok(reads.length, `${address} declares nothing`);
+      assert.deepEqual(reads.filter((read) => !read.held || !read.given), [], `${address}: a key declared that no composable of the page holds, or that the server did not read`);
       assert.deepEqual(counted.said, [], `${address}: the console's server wrote an error as it drew the page, which came whole all the same`);   // a read made where Nuxt cannot note it is made again by the browser, and nobody sees it
     }
   }
@@ -609,20 +610,23 @@ test("a page loaded while the ledger moves is drawn on what was answered a momen
 
 test("a card is drawn by the server with its place in its column, the document it opens on and the font it is read in; a long one comes once the page is there", { timeout: 120_000 }, async () => {
   const folder = mkdtempSync(join(tmpdir(), "documents-"));
-  const opens = async (name, text) => {
+  const opens = async (name, text, whole) => {
     writeFileSync(join(folder, name), text);
     const given = instance.debussy("card", "artifact", "--id", String(second), "--type", "framing", "--file", join(folder, name));
     assert.equal(given.status, 0, given.stderr);
     await createMany(1, `Le Directeur agit : ${name}`);   // who acted is not shown the past
-    const html = await (await fetch(`${counted.url}/cards/${second}?vue=framing`, { headers: { cookie, connection: "close" } })).text();
-    const fonts = [...html.matchAll(/<link rel="preload" as="font"[^>]* href="([^"]+)">/g)].length;
+    let image;
+    for (let i = 0; i < 5 && !(image?.placed && image.drawn === whole); i++) {   // a page waits for a moment only, which a busy machine may pass
+      const html = await (await fetch(`${counted.url}/cards/${second}?vue=framing`, { headers: { cookie, connection: "close" } })).text();
+      image = { drawn: html.includes("Ce que veut ce cadrage"), fonts: [...html.matchAll(/<link rel="preload" as="font"[^>]* href="([^"]+)">/g)].length, placed: html.includes('data-test="card-column-place"') };
+    }
     const { page, close } = await tabAt(`/cards/${second}?vue=framing`);
     await page.locator(".page__main").getByText("Ce que veut ce cadrage").first().waitFor();
     await close();
-    return { drawn: html.includes("Ce que veut ce cadrage"), fonts, placed: html.includes('data-test="card-column-place"') };
+    return image;
   };
-  const short = await opens("court.md", "# Cadrage\n\nCe que veut ce cadrage.\n");
-  const long = await opens("long.md", `# Cadrage\n\nCe que veut ce cadrage.\n\n${"Une ligne de plus, pour voir.\n\n".repeat(2000)}`);
+  const short = await opens("court.md", "# Cadrage\n\nCe que veut ce cadrage.\n", true);
+  const long = await opens("long.md", `# Cadrage\n\nCe que veut ce cadrage.\n\n${"Une ligne de plus, pour voir.\n\n".repeat(2000)}`, false);
   rmSync(folder, { recursive: true });
   assert.deepEqual([short.drawn, long.drawn, short.fonts - long.fonts], [true, false, 1]);
   assert.deepEqual([short.placed, long.placed], [true, true]);

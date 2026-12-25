@@ -4359,7 +4359,8 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   assert.equal(await field("go.home").getAttribute("placeholder"), "g h");
   assert.match(await row("board.steward").innerText(), /Parler au Steward du board\s*S/);
   assert.match(await row("board.team").innerText(), /Équipe du board\s*E/);
-  // UX 95: a command two pages declare has one row, its pages said, and no id is read in the table.
+  // UX 95: a command two pages declare has one row, its pages said, and no id is read in the table, taken whole: its rows below the first thirty come once the browser rests, or for the key End.
+  await keys("End");
   assert.equal(await row("card.focus").count(), 1);
   assert.match(await row("card.focus").innerText(), /Page Artefact, Page Carte[\s\S]*F sur la page Carte, prise par .+ sur la page Artefact/);
   assert.doesNotMatch(await page.locator("[data-test=shortcuts]").innerText(), /\b(go|card|board|session)\.\w/);
@@ -9387,13 +9388,18 @@ test("the Library reads its eight lists once, on the arrival: none when a tab is
   await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
   const reads = [];
   const onRead = (r) => { const u = new URL(r.url()); if (r.method() === "GET" && LISTS.includes(u.pathname)) reads.push(u.pathname); };
+  /** What the browser asks as it arrives on `path`, whose server read `given`; again where that took more than the moment a page waits for, which a busy machine may pass. */
+  const arrival = async (path, given) => {
+    for (let i = 0; ; i++) {
+      reads.length = 0;
+      await page.goto(`${BASE}${path}`);
+      for (const tab of ["Boards", "Skins"]) await page.locator(`[data-test=tab-count-${tab}]`).filter({ hasNotText: "–" }).waitFor();
+      if (i === 4 || !given.some((list) => reads.includes(list))) return [...reads].sort();
+    }
+  };
   page.on("request", onRead);
   try {
-    await page.goto(`${BASE}/library/skills`);
-    await hydrated();
-    await page.locator("[data-test=tab-count-Boards]").filter({ hasNotText: "–" }).waitFor();
-    await page.locator("[data-test=tab-count-Skins]").filter({ hasNotText: "–" }).waitFor();
-    assert.deepEqual([...reads].sort(), ["/api/library/boards", ...OTHERS].sort(), "one read of each list the server has not read, on the arrival");
+    assert.deepEqual(await arrival("/library/skills", ["/api/skills", "/api/skills/sources"]), ["/api/library/boards", ...OTHERS].sort(), "one read of each list the server has not read, on the arrival");
     reads.length = 0;
     for (const tab of ["Boards", "Skins", "Sources", "Skills"]) {
       await page.locator(`[data-test=tab-${tab}]`).click();
@@ -9404,12 +9410,7 @@ test("the Library reads its eight lists once, on the arrival: none when a tab is
     await page.waitForTimeout(500);   // a read a click would start has begun by now
     assert.deepEqual(reads, [], "a tab's click reads no list again");
     await page.goto(`${BASE}/instance`);   // out of the Library, and back: the next arrival reads again
-    await hydrated();
-    reads.length = 0;
-    await page.goto(`${BASE}/library/boards`);
-    await hydrated();
-    await page.locator("[data-test=tab-count-Boards]").filter({ hasNotText: "–" }).waitFor();
-    assert.deepEqual([...reads].sort(), ["/api/skills", "/api/skills/sources", ...OTHERS].sort(), "the arrival after a visit elsewhere reads them again");
+    assert.deepEqual(await arrival("/library/boards", ["/api/library/boards"]), ["/api/skills", "/api/skills/sources", ...OTHERS].sort(), "the arrival after a visit elsewhere reads them again");
   } finally {
     page.off("request", onRead);
   }

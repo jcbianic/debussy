@@ -93,6 +93,13 @@ export async function up(start, ...urls) {
  *  came after the first failed read would say that it is there, and no other read fails for 10 s), and before a page is left when what moves next is counted. */
 export const answered = (page) => page.waitForFunction(() => Object.values(window.useNuxtApp()._asyncData).every((read) => read?.status.value !== "pending"));
 
+/** What the page just loaded declares it reads (`reads`, in its meta), by key: whether a composable of the page holds it, and whether the server handed it, which waits for a moment only: a busy machine may pass it. */
+export const declared = (page) => page.evaluate(() => {
+  const app = window.useNuxtApp(), to = app.$router.currentRoute.value;
+  const given = JSON.parse(document.getElementById("__NUXT_DATA__").textContent);   // the page's own words: what it was handed, before it read anything itself
+  return app.runWithContext(() => to.meta.reads?.(to) ?? []).map(({ key }) => ({ key, held: (app._asyncData[key]?._deps ?? 0) > 0, given: given.some((said) => said?.[key] >= 0) }));
+});
+
 /** Resolves once every one of `procs` has ended, after `most` ms at the latest. Their end is heard when the loop turns: read right after a synchronous command, `exitCode` still says that they run. */
 export function ended(procs, most = 3000) {
   const ends = procs.map((p) => p.exitCode !== null || p.signalCode !== null || new Promise((done) => p.once("exit", done)));

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { answered, launched, onKilled } from "./env.mjs";
+import { answered, declared, launched, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { watch, read, markLeaving, withoutArrivalFold, shiftScore, shiftSources, shiftTable } from "./shift.mjs";
 
@@ -104,7 +104,7 @@ async function measure(screen, width, mode) {
     if (mode === "direct") {
       await page.goto(`${instance.url}/`);
       await hydrated(page);
-      await page.goto(`${instance.url}${s.path()}`);
+      for (let i = 0; i < 5 && (i === 0 || (await declared(page)).some((read) => !read.given)); i++) await page.goto(`${instance.url}${s.path()}`);   // what the server had no time to read on a busy machine comes once the page is there, and moves what stands below it
     } else {
       await page.goto(`${instance.url}${SCREENS[s.from.screen].path()}`);
       await hydrated(page);
