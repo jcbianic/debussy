@@ -23,19 +23,18 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   const tally = computed(() => detail.value?.tally ?? { open: 0, yours: 0 });
   const target = computed<BoardTalk | undefined>(() => (fresh.value ? { new: true } : shownRow.value ? { conversation: shownRow.value.name } : undefined));
 
-  const evolution = useBoardEvolution(detail, open);
-  /** The session the region shows: a request's handler in evolution mode, else the conversation shown ("": a new one, or none yet). */
-  const shown = computed(() => (evolution.mode.value === "card" ? evolution.session.value : session.value?.id ?? ""));
+  /** The session the region shows ("": a new conversation, or none yet). */
+  const shown = computed(() => session.value?.id ?? "");
 
   const { persona: stewardPersona } = usePersona(() => detail.value?.steward?.owner ?? "", read);
-  const pick = (key: string) => { picked.value = key; fresh.value = false; evolution.leave(); };
+  const pick = (key: string) => { picked.value = key; fresh.value = false; };
   const step = (by: number) => {
     const rows = walkable.value;
     const at = rows.findIndex((c) => c.key === selected.value);
     const next = rows[at < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, at + by))];
     if (next) pick(next.key);
   };
-  const begin = () => { fresh.value = true; evolution.leave(); };
+  const begin = () => { fresh.value = true; };
   const told = async () => {
     if (wanted.value) await talks.refresh();
     if (fresh.value) { picked.value = conversations.value[0]?.key ?? ""; fresh.value = false; }
@@ -51,5 +50,5 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
     if (picked.value === key) picked.value = "";
     await Promise.all([reload(), talks.refresh()]);
   });
-  return { evolution, open, prefill, start, fresh, stewardPersona, conversations, walkable, tally, selected, session, shown, target, archived, closing, pick, step, begin, told, close };
+  return { open, prefill, start, fresh, stewardPersona, conversations, walkable, tally, selected, session, shown, target, archived, closing, pick, step, begin, told, close };
 }

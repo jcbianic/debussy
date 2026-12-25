@@ -19,8 +19,6 @@ watch(selected, () => { dropped.value = false; });
 const tongue = useTongue();
 const stewardFace = computed(() => boardFaceOf(team.recruits.value, data.value?.board.steward?.agent ?? "") ?? talk.stewardPersona.value);
 const send = async (text: string, attached: File[]) => { await c.tell(aboutMessage(text, about.value, tongue.value), attached, talk.target.value); await talk.told(); };
-const message = ref("");
-const files = ref<File[]>([]);
 const pickState = (id: string) => { selected.value = id; if (narrow.value) talk.open.value = false; };
 const showTalk = (key: string) => { talk.pick(key); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
@@ -92,7 +90,7 @@ useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? 
     <BoardVersionsRegion v-if="!boardIsPost(data.board) && mode === 'versions'" :board="id" :updated="data.board.updated_at" />
     <BoardDefinition v-if="!boardIsPost(data.board) && file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
-    <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+    <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :tally="talk.tally.value" :shown="talk.shown.value" :send="send" :busy="talk.closing.busy.value" :failure="talk.closing.failure.value" :persona="talk.stewardPersona.value" :narrow="narrow" :docked="docked" :about="about" :states="flow?.states.map((x) => x.id) ?? []"
                  @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitled="c.refresh" @unabout="dropped = true" @pick-state="pickState" />
     </div>

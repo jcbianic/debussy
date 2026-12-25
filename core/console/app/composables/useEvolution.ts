@@ -20,9 +20,6 @@ export function useEvolution() {
     async ask(text: string, files: File[], from: string, last = 0): Promise<Schemas["Requested"]> {
       return gateway<Schemas["Requested"]>("/api/cards/requests", { method: "POST", body: { text, files: await Promise.all(files.map(toUpload)), asked_from: from, ...(last > 0 && { last }) } });
     },
-    async tell(card: number, text: string, files: File[]): Promise<Schemas["Told"]> {
-      return gateway<Schemas["Told"]>(`/api/cards/${card}/handler`, { method: "POST", body: { text, files: await Promise.all(files.map(toUpload)) } });
-    },
     open(from: string): Promise<Schemas["CardListing"]> {
       return gateway<Schemas["CardListing"]>("/api/cards", { query: { asked_from: from, open: true } });
     },
