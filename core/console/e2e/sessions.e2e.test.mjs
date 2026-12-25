@@ -9049,6 +9049,7 @@ test("462 the header of an artifact's page, in focus, is one line: who and when,
   // in between, nothing runs over the review's act: the end of the bar is left of it, or the line has wrapped under it
   for (const width of [1000, 1150, 1300]) {
     await page.setViewportSize({ width, height: 900 });
+    await atRest();   // the header's margins follow the window in .18 s, and its lines may fold otherwise meanwhile
     const [end, act, line] = await Promise.all([".page-head [data-test=card-bar-unfold]", ".page-head [data-test=review-finish]", ".page-head"].map((sel) => page.locator(sel).first().boundingBox()));
     assert.ok(end.x + end.width <= act.x + 1 || end.y >= act.y + act.height - 1 || act.y >= end.y + end.height - 1, `at ${width}px « Déplier » runs over « Terminer la revue »: ${JSON.stringify([end, act])}`);
     assert.ok(act.x + act.width <= line.x + line.width + 1, `at ${width}px the act leaves the header`);
@@ -9065,6 +9066,7 @@ test("462 the header of an artifact's page, in focus, is one line: who and when,
   await page.locator(".page-head [data-test=artifact-decision]").waitFor();
   for (const width of [1000, 1150, 1300]) {
     await page.setViewportSize({ width, height: 900 });
+    await atRest();
     const line = await page.locator(".page-head").boundingBox();
     for (const sel of ["artifact-older", "artifact-decision", "artifact-info", "card-bar-unfold"]) {
       const box = await page.locator(`.page-head [data-test=${sel}]`).boundingBox();
