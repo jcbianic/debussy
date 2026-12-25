@@ -7,6 +7,7 @@ from conftest import touching
 from debussy import ids
 from debussy.board import grammar, wire
 from debussy.card import NewCard
+from debussy.git import history
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Instance
 from debussy.kernel.settings import Settings
@@ -147,7 +148,7 @@ def test_wire_reads_the_instances_list_at_each_ask_and_none_while_it_does_not_re
     ledger = open_ledger(":memory:")
     ids.Ids(ledger).adopt(["a"], "board")
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0")
-    boards = wire(ledger, Settings(home=None, runtime=tmp_path / "r", instance=inst), world.assignments)
+    boards = wire(ledger, Settings(home=None, runtime=tmp_path / "r", instance=inst), world.assignments, history=history)
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "a.toml").write_text(board())
     boards.sync()

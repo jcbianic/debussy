@@ -765,13 +765,13 @@ INTERFACE = {
         38,  # card 661: + `leave`, the last run a session is asked for before its relief; `SessionState.said` and `.awaits`, fields until then, are worked out when asked; `SessionState.of` is gone
     ),
     "agent": (
-        68,  # card 661: + `Leave`, that request through the one door `tell`; + `SCHEMA_V16`, the ledger's entry that finds a page of the assignments and a thread by an index
-        58,  # card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads; + `filed`: the setup counts the agents the instance declares, without reading what each of them cost
+        69,  # card 677: + `Player`, who plays a session; card 661: + `Leave`, that request through the one door `tell`; + `SCHEMA_V16`, the ledger's entry that finds a page of the assignments and a thread by an index
+        59,  # card 677: + `Assignments.players`, the agents a version's signatures name, many sessions in one read; card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads; + `filed`: the setup counts the agents the instance declares, without reading what each of them cost
     ),
     "board": (
-        86,  # card 670 (T1): + `SCHEMA_V25`, the signed switch of a routine
+        87,  # card 677: + `BoardVersions`, what the versions route answers; card 670 (T1): + `SCHEMA_V25`, the signed switch of a routine
         # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
-        79,  # card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show); + `issue_groups`,
+        80,  # card 677: + `Boards.versions`, the history of a board's file; card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show); + `issue_groups`,
         # every board's groups in one read, for the plan: the list, light, no longer says them
     ),
     "card": (
@@ -816,7 +816,7 @@ INTERFACE = {
         8,
     ),
     "git": (
-        55,
+        56,  # card 677: + `history`, the commits of one file, which Board shows as its versions
         5,
     ),
     "cycle": (
@@ -906,7 +906,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_changes_gateway.py": 114,  # ADR 0126: a write says the mark it leaves, none when refused; a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop, but the first, which opens the ledger, in a thread
     "gateway/tests/test_cli_gateway.py": 222,  # the folder of the files a run sent is thrown away once its command is over
     "gateway/tests/test_cli_launcher.py": 372,
-    "gateway/tests/test_contract_gateway.py": 406,  # ADR 0126: + the two cases of what the sidebar counts, GET /plan/counts and GET /instance/conversations/counts; + the case of GET /cards?paused=true, the filter « Gelées » of the cards' page, which the console no longer computes; card 663: + the case of POST /boards/{id}/lots/{lot}/rename; card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
+    "gateway/tests/test_contract_gateway.py": 407,  # card 677: + the case of GET /boards/{id}/versions; ADR 0126: + the two cases of what the sidebar counts, GET /plan/counts and GET /instance/conversations/counts; + the case of GET /cards?paused=true, the filter « Gelées » of the cards' page, which the console no longer computes; card 663: + the case of POST /boards/{id}/lots/{lot}/rename; card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
     "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 733,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log

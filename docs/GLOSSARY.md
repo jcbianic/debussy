@@ -460,6 +460,11 @@ How full a session's context may get before its assignment is relieved or starts
 French: *seuil*.
 _Avoid_: Limit, quota, capacity
 
+**Version** (of a board):
+One commit of a board's file in the instance's repository: when, who signed it, its message and the lines it changed. A gesture
+not published yet is none. French: *version d'un board*.
+_Avoid_: Revision, release (a plan's)
+
 **Version** (of an agent):
 What an agent was when an assignment was born, its instructions and its permissions: the assignments of one version are counted and
 costed together, and its persona, model and effort make none (ADR 0042). French: *version d'un agent*.

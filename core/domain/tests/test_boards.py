@@ -29,7 +29,7 @@ from debussy.board import (
 from debussy.board.grammar import starter
 from debussy.board.store import BoardStore
 from debussy.cycle import Facts, MoveView, RetypeView
-from debussy.git import Issue
+from debussy.git import Issue, history
 from debussy.ids import is_issued
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, director
@@ -1040,11 +1040,7 @@ def adopting(*names):
 
 def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
-    boards = wire(
-        adopting("b"),
-        Settings(home=None, runtime=tmp_path / "r", instance=inst),
-        world.assignments,
-    )
+    boards = wire(adopting("b"), Settings(home=None, runtime=tmp_path / "r", instance=inst), world.assignments, history=history)
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "b.toml").write_text(TWO)
     assert boards.sync().registered[0] == "b" and boards.file("b").path == str(tmp_path / "boards" / "b.toml")
@@ -1085,10 +1081,10 @@ def test_the_boards_listed_are_the_files_committed_on_a_new_ledger_and_on_one_th
     open_ledger(tmp_path / "r" / "debussy.sqlite")  # created by another process (`debussy start`), the boards not wired
     ledger = open_ledger(tmp_path / "r" / "debussy.sqlite")  # opened again, up to date: wired now, as the gateway does
     assert ledger.migrated_from != 0
-    boards = wire(ledger, settings, world.assignments)
+    boards = wire(ledger, settings, world.assignments, history=history)
     assert boards.sync().registered[0] == "k7m2qx"
     (tmp_path / "boards" / "m2k7qx.toml").write_text(TWO)  # a file the registry does not know, on a ledger that knows another
-    again = wire(open_ledger(tmp_path / "r" / "debussy.sqlite"), settings, world.assignments)
+    again = wire(open_ledger(tmp_path / "r" / "debussy.sqlite"), settings, world.assignments, history=history)
     again.sync()
     assert {b.id for b in again.list().boards if not b.model} == {"k7m2qx", "m2k7qx"} and not again.list().unloaded
 
@@ -1125,11 +1121,7 @@ def test_a_file_pulled_while_the_boards_are_wired_is_adopted_by_the_next_pass(wo
 
 
 def test_wire_without_an_instance_has_no_folder(world, tmp_path):
-    bare = wire(
-        open_ledger(":memory:"),
-        Settings(home=tmp_path, runtime=tmp_path / "runtime"),
-        world.assignments,
-    )
+    bare = wire(open_ledger(":memory:"), Settings(home=tmp_path, runtime=tmp_path / "runtime"), world.assignments, history=history)
     assert kind_of(lambda: bare.create(NewBoard(name="B"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
 
 
@@ -1471,17 +1463,13 @@ def test_an_issue_group_is_refused_when_the_board_lacks_it_or_has_no_repository(
 
 def test_wire_reads_an_issue_group_on_the_instances_product(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
-    boards = wire(
-        adopting("b"),
-        Settings(home=None, runtime=tmp_path / "r", instance=inst),
-        world.assignments,
-    )
+    boards = wire(adopting("b"), Settings(home=None, runtime=tmp_path / "r", instance=inst), world.assignments, history=history)
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "b.toml").write_text(TWO)
     boards.sync()
     boards.group("b", BACKLOG)
     assert boards.issue_group("b").repository == "acme/inst"
-    bare = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r"), world.assignments)
+    bare = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r"), world.assignments, history=history)
     assert kind_of(lambda: bare.issue_group("b")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
@@ -2236,11 +2224,7 @@ def test_a_board_that_was_self_may_stop_being_so_for_another(world):
 
 def test_wire_reads_the_groups_of_the_instances_file_at_each_ask_and_none_while_it_does_not_read(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0")
-    boards = wire(
-        adopting("a", "b"),
-        Settings(home=None, runtime=tmp_path / "r", instance=inst),
-        world.assignments,
-    )
+    boards = wire(adopting("a", "b"), Settings(home=None, runtime=tmp_path / "r", instance=inst), world.assignments, history=history)
     (tmp_path / "boards").mkdir()
     for id in ("a", "b"):
         (tmp_path / "boards" / f"{id}.toml").write_text(TWO)

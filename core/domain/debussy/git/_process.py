@@ -51,6 +51,7 @@ def _run[T: (str, bytes)](args: tuple[str, ...], folder: Path | None, timeout: f
         argv,
         capture_output=True,
         text=text is str,
+        errors="replace" if text is str else None,  # a byte that is not UTF-8 (a file's content in a diff) stops no read
         timeout=timeout,
         check=False,
         stdin=subprocess.DEVNULL,

@@ -98,6 +98,7 @@ from debussy.agent.views import (
     NewAgent,
     Owned,
     Place,
+    Player,
     PostWork,
     Reach,
     Reached,
@@ -1974,6 +1975,15 @@ class Assignments:
             )
             for id in asked
         }
+
+    def players(self, sessions: Iterable[str]) -> dict[str, Player]:
+        """For each of these sessions, by id, the agent that plays it: its persona of today, and what it works for in the end. A
+        session no agent plays, or an id that answers to none, is left out. Archived ones are read too; the ledger and the agents' files."""
+        found = self._sessions.states(sessions)
+        called = self.labels([s.owner for s in found.values() if s.owner.startswith("assignment:")])
+        played = {id: s for id, s in found.items() if s.owner in called}
+        personas = self.agent_personas(s.role for s in played.values())
+        return {id: Player(personas[s.role], called[s.owner].place, called[s.owner].place_name) for id, s in played.items()}
 
     @contextlib.contextmanager
     def naming(self) -> Iterator[None]:

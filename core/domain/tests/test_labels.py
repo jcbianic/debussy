@@ -235,3 +235,20 @@ def test_labels_reads_assignments_at_most_twice_whatever_the_number_of_owners(wo
 
     counts = [reads(n) for n in (1, 10, 100)]
     assert counts[0] <= 2 and len(set(counts)) == 1
+
+
+def test_the_players_of_sessions_are_the_agents_that_play_them_and_where_they_work(world):
+    """Card 677: who a signature names, as a person reads it; a session no agent plays is left out, an archived one is not."""
+    world.add_board("lp", "framing", "done", name="Boutique")
+    verdi, rameau = agent(world, "Verdi"), agent(world, "Rameau")
+    n = world.cards.create(NewCard(title="Panier", board="lp")).id
+    top = born(world, verdi, f"card:{n}", "", "top")
+    sub = born(world, rameau, world.assignments.get("top").assignment.key, "", "sub")
+    world.sessions.tell(Tell(name="demo", text="bonjour", start=Start(cwd=".")), DIRECTOR)
+    demo = world.sessions.get("demo").session
+    world.sessions.archive(top.id, DIRECTOR)
+    found = world.assignments.players([top.id, sub.id, demo.id, "no-such-session"])
+    assert {id: (p.persona.name, p.place, p.place_name) for id, p in found.items()} == {
+        top.id: ("Verdi", f"card:{n}", "Panier"),
+        sub.id: ("Rameau", f"card:{n}", "Panier"),
+    }

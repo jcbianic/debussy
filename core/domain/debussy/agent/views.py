@@ -340,6 +340,16 @@ class AgentPersona(AgentLink):
     department: str = ""
 
 
+@dataclass(frozen=True)
+class Player:
+    """Who plays a session (`Assignments.players`): its agent, and what it works for in the end (`kernel.caller.Called.place`, empty when
+    no brick names it)."""
+
+    persona: AgentPersona
+    place: str = ""
+    place_name: str = ""
+
+
 class AgentOwn(View):
     """A path an agent keeps (`owns`, ADR 0068): its scope and path, and the mode the others stand to it by."""
 
