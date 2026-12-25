@@ -10,7 +10,7 @@ function picked() {
   if (picker.value) picker.value.value = "";
 }
 const { t } = useI18n();
-// The header's own address until it is changed here: a write has the browser drop the copy it keeps of that one alone.
+// At 0, the header's own address: a write has the browser drop the copy it keeps of that one alone.
 const src = computed(() => (props.persona.has_avatar ? `/api/director/avatar${props.stamp ? `?v=${props.stamp}` : ""}` : null));
 </script>
 

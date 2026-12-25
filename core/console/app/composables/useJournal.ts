@@ -83,7 +83,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
     document.querySelector(`[data-test=journal-day][data-day="${day}"]`)?.scrollIntoView?.({ block: "start" });
   }
 
-  let refreshing = false, again = false;   // `again`: what says it changed spoke once more while it was read, maybe after the answer on its way was written; a poll has its next beat
+  let refreshing = false, again = false;   // `again`: what says it changed spoke once more while it was read, maybe after the answer on its way was written; a poll has its next beat, within 30 s when nothing moves
   async function refreshNewer() {
     if (refreshing || !shown()) return;
     refreshing = true;
