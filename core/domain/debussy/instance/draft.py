@@ -6,7 +6,7 @@ definition waits, one commit a gesture, until it is published (ADR 0063 D3 amend
     .folder                       its folder, where it is or would be: no git, nothing made (what a read looks at, `Gestures.seen`)
     .root                         its folder, the worktree made or put back on `origin/<default>` when nothing waits in it; REFUSED `DRAFT_BUSY`
                                   while an agent resolves the draft (the verb has written nothing yet)
-    .record(paths, said, caller)  the gesture a commit; REFUSED `DRAFT_BUSY` while an agent resolves the draft
+    .record(paths, said, caller)  the gesture a commit, signed by `caller` on each path (`kernel/signature.py`); REFUSED `DRAFT_BUSY` while an agent resolves the draft
     .take()                       the publication asked, taken (`take(runtime)`, which also takes one where the instance keeps no draft)
     .removed()                    the paths the draft deletes (a board's file deleted and not yet published)
     .waiting()                    the subjects of what waits, oldest first
@@ -34,6 +34,7 @@ from debussy.instance.attention import Change
 from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.clock import now
 from debussy.kernel.errors import refused
+from debussy.kernel.signature import signed
 from debussy.kernel.stamp import stat_stamp
 from debussy.kernel.views import View
 
@@ -77,6 +78,18 @@ def title(subjects: Sequence[str]) -> str:
     return subjects[0] if len(subjects) == 1 else f"{subjects[0]} (+{len(subjects) - 1})"
 
 
+def body(messages: Sequence[str]) -> str:
+    """What a publication's commit says under its title, so that no signature is lost: what follows the subject of one gesture, else each
+    message whole."""
+    if len(messages) == 1:
+        return messages[0].partition("\n")[2].strip()
+    return "\n\n".join(f"* {m}" for m in messages)
+
+
+def _subject(message: str) -> str:
+    return message.partition("\n")[0]
+
+
 class Worktree:
     def __init__(self, root: Path, runtime: Path, gh: git.Gh):
         self._repo, self._runtime, self._gh = root, runtime, gh
@@ -107,7 +120,7 @@ class Worktree:
     def record(self, paths: Sequence[str], said: str, caller: Caller) -> None:
         with self._one_at_a_time():
             self._unless_busy("le geste attend qu'elle soit finie")
-            git.record(self._folder, list(paths), said)
+            git.record(self._folder, list(paths), signed(said, caller, paths))
         if is_director(caller):  # the Director's gesture is published by the `debussy start` that runs, or by the next one
             self.ask()
 
@@ -142,7 +155,7 @@ class Worktree:
         return git.published(self._folder, path)
 
     def waiting(self) -> list[str]:
-        return git.pending(self._folder, BRANCH)
+        return [_subject(m) for m in git.pending(self._folder, BRANCH)]
 
     def stamp(self) -> str:
         return stat_stamp([self._runtime / PUBLISH, self._runtime / PUBLISHED]) + git.stamp(self._folder)
@@ -158,8 +171,8 @@ class Worktree:
                     + "); un geste abandonné se jette en rétablissant ces fichiers dans "
                     + str(self._folder),
                 )
-            subjects = self.waiting()
-            if not subjects:
+            messages = git.pending(self._folder, BRANCH)
+            if not messages:
                 raise refused("NOTHING_TO_PUBLISH", "le brouillon est vide : rien n'attend")
-            body = "\n".join(f"- {s}" for s in subjects)
-            return git.publish(self._repo, self._folder, BRANCH, title(subjects), body, self._gh)
+            subjects = [_subject(m) for m in messages]
+            return git.publish(self._repo, self._folder, BRANCH, title(subjects), body(messages), self._gh)
