@@ -57,7 +57,7 @@ export type CardComment = { artifact: number; text: string; mark?: CardMark; lin
 export type CardAnswersEdit = "mine" | "theirs" | "none";
 
 /** The card reached its end or left its board: what was judged on it is read, no longer judged. */
-export const cardOver = (d: Pick<CardDetail, "outcome" | "card">) => !!d.outcome || !!d.card.archived_at;
+export const cardOver = (d: Partial<Pick<CardDetail, "outcome" | "card">>) => !!d.outcome || !!d.card?.archived_at;
 
 /** Answers prepare a decision (their piece stands under it, in the role `answer`): once it is taken green, or the card over, nothing changes them. */
 export function cardAnswersEdit(d: Pick<CardDetail, "outcome" | "card" | "course">, shelf: CardShelf, me: string): CardAnswersEdit {
@@ -332,8 +332,20 @@ const lastDeposit = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v
 export const cardDeposited = (d: Pick<CardDetail, "groups">) => d.groups.flatMap((g) => g.types).filter((s) => s.count > 0).sort((a, b) => lastDeposit(b) - lastDeposit(a));
 
 /** A prototype has no verdict of its own, so it stays "undecided" for good: it asks for the Director only while it is newer than what a verdict awaits on, or, when none awaits, than every other deposit. */
-export function cardTryPrototype(d: Pick<CardDetail, "groups">): CardShelf | undefined {
+function cardTryPrototype(d: Pick<CardDetail, "groups">): CardShelf | undefined {
   const all = cardDeposited(d);
   const judged = d.groups.flatMap((g) => g.types).find((s) => s.awaited && s.count > 0);
   return d.groups.flatMap((g) => g.types).find((s) => s.form === "prototype" && s.count > 0 && s.versions.at(-1)?.decision === null && (judged ? lastDeposit(s) > lastDeposit(judged) : all[0] === s));
+}
+
+export type CardAwaits = Pick<CardDetail, "groups" | "course"> & Partial<Pick<CardDetail, "outcome" | "card" | "decisions">>;
+
+/** Everything that awaits an answer, in the order it is taken (card 675). First the prototypes the course places under a verdict not taken green, deposited since that verdict was last taken: nothing on a card over. Then the open questions, then the prototype of the rule above. */
+export function cardToAnswer(d: CardAwaits): CardShelf[] {
+  // A deposit's id and a taken decision's are both places in the journal, so they compare.
+  const since = (decision: string) => Math.max(0, ...(d.decisions ?? []).filter((x) => x.decision === decision).map((x) => x.id));
+  const pending = cardOver(d) ? [] : d.course.flatMap((s) => s.decisions).filter((x) => !(x.status === "taken" && x.green));
+  const first = cardDeposited(d).filter((s) => s.form === "prototype" && pending.some((x) => x.pieces.some((p) => p.type === s.type && p.role === "answer") && lastDeposit(s) > since(x.decision)));
+  const rest = [...cardAnswerAwaited(d.groups), cardTryPrototype(d)].filter((s): s is CardShelf => !!s && !first.includes(s));
+  return [...first, ...rest];
 }

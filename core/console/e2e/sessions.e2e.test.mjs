@@ -5989,6 +5989,59 @@ test("what a prototype proposes is written only when the Director sends it: a ch
   errors.splice(before).forEach((e) => assert.match(e, /status of 4\d\d/));
 });
 
+test("675:C1 C2 C4 C5 a card opens on its prototype until the framing verdict, then on what was revised, and again on a prototype deposited since", EACH, async () => {
+  writeFileSync(join(instance, "boards", "proto675.toml"),
+    '[board]\nname = "Proto 675"\n[[types]]\nid = "idee"\nlabel = "Idée"\n'
+    + '[[types.artifacts]]\nid = "framing"\nlabel = "Le cadrage"\n[[types.artifacts]]\nid = "maquette"\nlabel = "La maquette"\nform = "prototype"\n'
+    + '[[types.artifacts]]\nid = "questions"\nlabel = "Questions"\nform = "questionnaire"\n[[types.journal]]\nid = "prototype-answer"\nlabel = "Retour"\nby = "director"\n'
+    + '[[types.decisions]]\nid = "framing"\nlabel = "Verdict de cadrage"\non = ["framing"]\noptions = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser" }]\n'
+    + '[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "framed"\nlabel = "Cadrée"\nwhen = { decision = "framing" }\n');
+  for (let i = 0; i < 100 && (await gateway(`/boards/proto675`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un prototype vu en premier", board: "proto675" }) })).json();
+  const deposit = (type, name, text) => {
+    const path = join(tmp, `675-${name}`);
+    writeFileSync(path, text);
+    const done = debussy("card", "artifact", "--id", String(id), "--type", type, "--file", path);
+    assert.equal(done.status, 0, done.stderr);
+  };
+  const framing = (word) => deposit("framing", "cadrage.md", `# Cadrage\n\n${word}\n`);
+  const prototype = (word) => deposit("maquette", "maquette.html", `<!doctype html><meta charset="utf-8"><body><button id="note" onclick='parent.postMessage({ type: "note", text: "${word}" }, "*")'>${word}</button>`);
+  const detail = async () => (await gateway(`/cards/${id}`)).json();
+  const openOn = async (type) => {
+    await page.goto(`${BASE}/boards/proto675/cards/${id}`);
+    await hydrated();
+    await page.locator(`[data-test=card-line-${type}][aria-current=true]`).waitFor();
+  };
+  const next = async (type) => {
+    await page.click("[data-test=card-rail-next]");
+    await page.locator(`[data-test=card-line-${type}][aria-current=true]`).waitFor();
+  };
+  framing("Premier.");
+  prototype("Premier essai");
+  deposit("questions", "questions.toml", '[[questions]]\nid = "tri"\ntext = "Quel tri ?"\ncontext = "Ce qui est demandé."\noptions = [{ id = "a", label = "A" }, { id = "b", label = "B" }]\n');
+  await openOn("maquette");
+  await next("questions");
+  // a return sent from the prototype is not a verdict
+  await openOn("maquette");
+  await page.frameLocator("[data-test=card-prototype]").first().locator("#note").click();
+  await page.click("[data-test=card-prototype-send]");
+  await page.locator("[data-test=card-prototype-proposal]").waitFor({ state: "detached" });
+  const artifact = (await detail()).artifacts.find((a) => a.type === "questions").id;
+  assert.ok((await gateway(`/cards/${id}/answers`, { method: "POST", headers: json, body: JSON.stringify({ artifact, question: "tri", option: "a" }) })).ok);
+  framing("Après les réponses.");
+  await openOn("maquette");
+  await next("framing");
+  const seen = String(JSON.parse(debussy("card", "show", "--id", String(id), "--json").stdout).seen);
+  const decided = debussy("card", "decide", "--id", String(id), "--seen", seen, "--decision", "framing", "--option", "revise");
+  assert.equal(decided.status, 0, decided.stderr);
+  framing("Révisé.");
+  await openOn("framing");
+  prototype("Second essai");
+  framing("Révisé, avec son prototype.");
+  await openOn("maquette");
+  await next("framing");
+});
+
 test("460:C1 C2 C3 C4 C6 a zone on a prototype: Zone mode freezes the frame without loading it again, the zone is listed, sent with the frame's size, and belongs to its version", EACH, async () => {
   const id = await prototypeCard("Un prototype à zoner");
   const say = (m) => `parent.postMessage(${JSON.stringify(m)}, "*")`;

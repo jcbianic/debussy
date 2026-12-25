@@ -1,18 +1,16 @@
 // Without Vue or Nuxt. What a card awaits from the Director, and the tab it opens on.
-import { type CardDetail, CARD_TALK_TAB, CARD_JOURNAL_TAB, cardAnswerAwaited, cardDeposited, cardTryPrototype, cardVerdictPieces } from "./cards.ts";
+import { type CardDetail, CARD_TALK_TAB, CARD_JOURNAL_TAB, cardDeposited, cardToAnswer, cardVerdictPieces } from "./cards.ts";
 import { cardPieces } from "./cardPieces.ts";
 
 export type CardForYouEntry = { kind: "answer" | "decision" | "conversation"; tab: string };
 
 export type CardNews = { talk: boolean; pieces: readonly string[] };
 
-export type CardWaitsOn = Pick<CardDetail, "awaited" | "waiting" | "course" | "groups"> & Partial<Pick<CardDetail, "type">>;
+export type CardWaitsOn = Pick<CardDetail, "awaited" | "waiting" | "course" | "groups"> & Partial<Pick<CardDetail, "type" | "outcome" | "card" | "decisions">>;
 
 /** The answers, the decisions, then the conversations that wait. The conversations are the journal's `question` lines: the handler's `awaits` says only that its last run ended on a word, which it almost always does. A new piece or an unread message is not awaited. */
 export function cardForYou(d: CardWaitsOn): CardForYouEntry[] {
-  const now: CardForYouEntry[] = cardAnswerAwaited(d.groups).map((s) => ({ kind: "answer", tab: s.type }));
-  const prototype = cardTryPrototype(d);
-  if (prototype) now.push({ kind: "answer", tab: prototype.type });
+  const now: CardForYouEntry[] = cardToAnswer(d).map((s) => ({ kind: "answer", tab: s.type }));
   // No piece deposited to judge on (a before / after "if deposited"): the proof is the journal's text.
   for (const x of d.awaited) now.push({ kind: "decision", tab: cardVerdictPieces([x], d.groups)[0]?.type ?? CARD_JOURNAL_TAB });
   for (const _ of d.waiting) now.push({ kind: "conversation", tab: CARD_TALK_TAB });
