@@ -20,7 +20,7 @@ function ink(hue: string, alpha: number) {
     const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
     probe.fillStyle = getComputedStyle(canvas.value!).getPropertyValue(TOKENS[hue] ?? `--sk-tint-${hue}`).trim();
     probe.fillRect(0, 0, 1, 1);
-    inks.set(hue, (rgb = [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3).join(",")));
+    inks.set(hue, (rgb = [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3).join(" ")));
   }
   return `rgb(${rgb} / ${alpha.toFixed(3)})`;
 }
@@ -106,7 +106,7 @@ defineExpose({ paint });
 const redraw = () => { paint(performance.now()); emit("wake"); };
 
 function fire() {
-  if (sky && (sky.day !== props.net.day || Math.abs(props.i - shown) > 1)) { balls = []; waves = []; if (props.i < shown) sky = null; }   // a jump: nothing carries over
+  if (sky && (sky.day !== props.net.day || Math.abs(props.i - shown) > 1)) { sky = null; balls = []; waves = []; }   // a jump: nothing carries over
   shown = props.i;
   const got = dayFire(props.net, props.i, sky, { flying: balls.length, narrow: props.narrow, calm: props.calm });
   sky = got.sky;
