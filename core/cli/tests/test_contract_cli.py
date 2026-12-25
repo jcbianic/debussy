@@ -32,7 +32,6 @@ CARD = [
     ("card theme --id {card} --to blue", 0, "theme 1 blue"),
     ("card lot --id {card} --to 9.9.9", 2, "LOT"),
     ("card rename --id {card} --title New", 0, "renamed 1 « New »"),
-    ("card split --id {card} --title S --brief b", 2, "SPLIT_COUNT"),
     ("card archive --id {card} --reason r", 0, "archived 1"),
     ("card pause --id {card} --reason r", 0, "paused 1"),
     ("card follow --id {card} --on {card}", 2, "SELF_FOLLOW"),

@@ -112,21 +112,6 @@ class NewRequest(BaseModel, Born["Requested"]):
     asked_from: str = "instance"
 
 
-class SubCard(BaseModel):
-    """One piece of a split: its title, its brief and its card type (default: the board's first), as a new card's."""
-
-    title: str = Field(min_length=1)
-    brief: str = ""
-    type: str = ""
-
-
-class Split(BaseModel):
-    """What a card is cut into (ADR 0069): two to twenty sub-cards, in order, born together on its board. The count is the service's to
-    judge, so that its refusal says why."""
-
-    cards: list[SubCard]
-
-
 class Arm(BaseModel, Born["CardView"]):
     """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
     repository, and its card type (default: the board's first). `director`: the login it is born in the name of, as a new card's."""
@@ -192,7 +177,7 @@ class CardHead(View):
     pull_url: str = ""
     routine: str = ""
     picked_by: int = 0  # the routine's card that armed it (card 670); 0: none
-    parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
+    parent: int = 0  # its parent card, when it is a sub-card (ADR 0069, 0125); 0: none
     learns: str = ""
     learns_name: str = ""
     asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key; empty: not a request

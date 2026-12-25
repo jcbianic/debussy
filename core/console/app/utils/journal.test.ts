@@ -22,6 +22,7 @@ test("a card's line says what happened to the card", () => {
   assert.equal(says("theme", ""), "a retiré le thème de la carte");
   assert.equal(says("lot", "1.9.0"), "a mis la carte dans le lot « 1.9.0 »");
   assert.equal(says("lot", ""), "a sorti la carte de son lot");
+  assert.equal(says("parent", "sous-carte de la carte 1"), "a mis à jour le lien à la carte mère : sous-carte de la carte 1");
   assert.equal(says("archived", ""), "a archivé la carte");
   assert.equal(says("archived", "en double"), "a archivé la carte : en double");
   assert.equal(says("unarchived", ""), "a désarchivé la carte");

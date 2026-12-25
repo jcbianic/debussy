@@ -8,9 +8,10 @@ from collections import Counter
 
 import pytest
 
+from conftest import sub_cards
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity
-from debussy.card import Change, NewCard, Split, SubCard
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
 from debussy.session import Start, Tell
@@ -206,7 +207,7 @@ def test_the_stock_counts_a_card_that_has_not_moved_for_90_days(w):
 def test_a_parent_card_counts_neither_in_the_stock_nor_in_the_exits_and_its_sub_cards_do(w):
     mother = born(w, at(2))
     w.at = at(2, 1)
-    subs = w.cards.split(str(mother), Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    subs = sub_cards(w.cards, str(mother), "A", "B")
     for s in subs:  # a mother does not go ahead of her sub-cards
         move(w, s.id, "build", at(3))
     move(w, subs[0].id, "validation", at(3, 5))

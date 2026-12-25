@@ -3,7 +3,8 @@ Through the interface, on an in-memory ledger, the clock held still by the test.
 
 import pytest
 
-from debussy.card import Change, NewCard, Split, SubCard
+from conftest import sub_cards
+from debussy.card import Change, NewCard
 from debussy.kernel.errors import DomainError, Kind
 
 BOARD = """
@@ -123,7 +124,7 @@ def test_a_mother_that_is_not_delivered_is_named_with_her_outcome_and_a_delivere
     for state, title in (("build", "Mère ouverte"), ("dropped", "Mère close"), ("done", "Mère livrée")):
         livre.at = at(1)
         mother = livre.cards.create(NewCard(title=title, board="livre")).id
-        kids = livre.cards.split(str(mother), Split(cards=[SubCard(title="Fille"), SubCard(title="Sœur")]))
+        kids = sub_cards(livre.cards, str(mother), "Fille", "Sœur")
         for kid in kids:
             livre.cards.set(str(kid.id), Change.to_state("done"))
         if state != "build":
@@ -142,7 +143,7 @@ def test_a_mother_that_is_not_delivered_is_named_with_her_outcome_and_a_delivere
 def test_a_delivered_card_says_what_it_cost_its_sub_cards_included(livre):
     livre.at = at(1)
     mother = livre.cards.create(NewCard(title="Mère", board="livre")).id
-    kid, _ = livre.cards.split(str(mother), Split(cards=[SubCard(title="Fille"), SubCard(title="Sœur")]))
+    kid, _ = sub_cards(livre.cards, mother, "Fille", "Sœur")
     for n, cost in ((mother, 1.0), (kid.id, 0.5)):
         livre.agent.finish(livre.sessions.get(f"card-{n}").runs[0].id, cost=cost)
     livre.sessions.sweep()

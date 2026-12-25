@@ -2267,10 +2267,10 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
   await page.locator("[data-test=board-grid-file]").waitFor();
-  assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 14);
+  assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 13);
   assert.equal(await page.locator("[data-test=board-grid-elsewhere] a[data-test^=board-tile-]").count(), 3);
-  assert.equal(await page.locator("[data-test=board-toc] a").count(), 17);
-  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /14 sections · \d+ réglées · \d+ par défaut/);
+  assert.equal(await page.locator("[data-test=board-toc] a").count(), 16);
+  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /13 sections · \d+ réglées · \d+ par défaut/);
   assert.equal(await page.locator("[data-test=board-toc]").evaluate((n) => getComputedStyle(n).opacity), "0");
   assert.ok(await page.locator("[data-grammar='[[states]]'][data-declared=true]").count() > 0);
   await page.click("[data-test=board-settings-all]");
@@ -3135,6 +3135,12 @@ async function blackout(ms) {
   await page.route("**/api/**", refuse);
   setTimeout(() => page.unroute("**/api/**", refuse).catch(() => {}), ms);
 }
+/** The sub-cards of `mother` born in order, of type `work`; their ids. */
+const subCards = (board, mother, titles) => titles.map((title) => {
+  const born = debussy("card", "create", "--board", board, "--type", "work", "--parent", String(mother), "--title", title, "--json");
+  assert.equal(born.status, 0, born.stderr);
+  return JSON.parse(born.stdout).id;
+});
 /** An agent asked for by its name, as ADR 0076 wants: the system emits its id, and its file carries the name (`extra` is added to it). */
 const agentNamed = (name, extra = "") => {
   const made = debussy("agent", "create", "--name", name, "--json");
@@ -8035,9 +8041,7 @@ test("a split is read on its board: its band above the columns, a halo in each c
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "decoupe", type: "work" }) }).then((r) => r.json());
   const mother = await put("Le graphe de cartes");
   await put("Une carte ordinaire");
-  const cut = debussy("card", "split", "--id", String(mother.id), "--type", "work", "--title", "Le modèle", "--title", "Le rendu", "--title", "Les tests", "--json");
-  assert.equal(cut.status, 0, cut.stderr);
-  const [model, render] = JSON.parse(cut.stdout).map((c) => c.id);
+  const [model, render] = subCards("decoupe", mother.id, ["Le modèle", "Le rendu", "Les tests"]);
   const move = (id, to) => assert.equal(debussy("card", "state", "--id", String(id), "--to", to).status, 0, to);
   move(model, "build");
   move(render, "build");
@@ -8097,9 +8101,7 @@ test("a mother card's band folds its sub-cards on one line from the keyboard, on
   const mother = await put("Le plan de refonte");
   await put("Une carte ordinaire");
   const titles = ["Le modèle", "Le rendu", "Les tests", "La passerelle", "La CLI", "Les captures", "La doc", "Le bilan"];
-  const cut = debussy("card", "split", "--id", String(mother.id), "--type", "work", ...titles.flatMap((t) => ["--title", t]), "--json");
-  assert.equal(cut.status, 0, cut.stderr);
-  const ids = JSON.parse(cut.stdout).map((c) => c.id);
+  const ids = subCards("repli", mother.id, titles);
   ids.slice(3, 6).forEach((id) => assert.equal(debussy("card", "state", "--id", String(id), "--to", "build").status, 0));
   ids.slice(6).forEach((id) => assert.equal(debussy("card", "state", "--id", String(id), "--to", "build").status, 0));
   ids.slice(6).forEach((id) => assert.equal(debussy("card", "state", "--id", String(id), "--to", "review").status, 0));
@@ -10005,7 +10007,6 @@ const RICHE = (watcher) => [
   '[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "build"\nlabel = "Chantier"\nfrom = ["todo"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo", "build"]\nend = "success"\nwhen = { children = "ended" }',
   '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types]]\nid = "large"\nlabel = "Grande"',
   `[watch]\nsteward = "${watcher}"\nstalled = "30m"\npool = 3`,
-  '[split]\nparent = "large"',
   '[targets]\ncost = { carte = 8 }\nstay = { build = "15m" }',
   '[[routines]]\nid = "hygiene"\nlabel = "Hygiène"\nevery = "30m"\ntitle = "Hygiène de l\'architecture, une routine au titre bien long"\n[routines.when]\nquota = "ok"\nplaces = 1',
   '[[presets]]\nid = "calme"\nlabel = "Calme"\ncapacity = 1\n[presets.states]\nbuild = 1',

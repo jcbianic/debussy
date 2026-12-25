@@ -159,3 +159,14 @@ La console dessine elle-même ses boutons et ses liens, et ces deux noms désign
 
 Geste, pour une instance qui a ses propres extensions : dans leur dossier `console/`, cherche `<UButton` et `<NuxtLink`. Remplace `leading-icon` par `icon` ; pour un autre de ces réglages, prends le bouton de Nuxt UI : `import UButton from "@nuxt/ui/components/Button.vue"`. Pour `active-class` ou `isActive`, prends `<RouterLink>`. Vérifie en ouvrant la page de l'extension.
 '''
+
+[[note]]
+version = "0.3.0-nightly.10"
+title = "`card split` et `[split]` disparaissent : une carte se rattache par `card parent` (carte 642)"
+text = '''
+Un board qui déclare encore `[split]` est refusé : ses cartes attendent qu'il soit réparé. Les cartes déjà découpées gardent leur lien. Avec `card split` disparaît aussi le type donné d'office à la mère : `debussy card type --id <carte> --to <type>`.
+
+Un lien que le Directeur a créé par l'ancien `card split` n'est pas protégé : un agent peut le retirer. Le Directeur le reprend en le reposant (`debussy card parent --id <fille> --to <mère>`).
+
+Geste : **avant** d'installer cette version, retire `[split]` de `boards/<id>.toml`, et remplace `debussy card split` par `debussy card create --board <board> --parent <carte> --title "…"` dans les briefs. Vérifie avec `debussy board list` : le board se lit sans refus.
+'''

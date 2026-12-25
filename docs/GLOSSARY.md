@@ -684,8 +684,8 @@ The card a session belongs to, through its chain of owners: a session writes on 
 _Avoid_: Permission, scope, sandbox
 
 **Parent card**:
-A card that other cards of its board, its **sub-cards**, name as theirs, born of a **split** or linked at any state, on one level
-(ADR 0069, ADR 0125). They `tell` each other, never sisters (ADR 0109). French: *carte mère*, *sous-carte*, *découpage*.
+A card that other cards of its board, its **sub-cards**, name as theirs, linked at birth or at any state, on one level
+(ADR 0069, ADR 0125). They `tell` each other, never sisters (ADR 0109). French: *carte mère*, *sous-carte*.
 _Avoid_: Epic, family, child, subtask
 
 **Theme**:

@@ -416,9 +416,9 @@ test("the Split section is in the rail if and only if the card is in a split", a
   const split = { parent: 1, title: "T", cards: [{ id: 2, title: "Fille", state: "work", column: "", outcome: "", word: "running" as const }], done: 0, total: 1, waiting: 0, columns: [] };
   const { findAll, set } = await mount(Rail, { detail: detail(null, "flux"), busy: false, failure: "" });
   const titles = () => findAll(".fold__title").map((t) => t.textContent);
-  assert.equal(titles().includes("Découpage"), false);
+  assert.equal(titles().includes("Sous-cartes"), false);
   await set({ detail: { ...detail(null, "flux"), split } });
-  assert.equal(titles().includes("Découpage"), true);
+  assert.equal(titles().includes("Sous-cartes"), true);
 });
 
 test("the gates ahead of a card are a section of the rail, open when the Director holds one, and absent when there are none", async () => {

@@ -1,16 +1,15 @@
-"""The split (ADR 0069): a card still in its birth state is cut into two to twenty sub-cards, in one transaction, on its board. A sub-card keeps
-its parent's number from its birth. Through the interface, on an in-memory ledger."""
+"""A parent card and its sub-cards, as they are read (ADR 0069, 0125): the card, the board's page, the gates on the sub-cards and the
+reunion. Through the interface, on an in-memory ledger."""
 
 import pytest
 
-from conftest import seen_of
-from debussy.card import SCHEMA_V17, Change, Decide, NewCard, Split, SubCard
+from conftest import seen_of, sub_cards
+from debussy.card import SCHEMA_V17, Change, Decide, NewCard
 from debussy.card.store import CardStore
-from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session import Start, Tell
 
 BOARD = """
 [board]
@@ -48,10 +47,6 @@ def cut(world):
     return world
 
 
-def pieces(*titles):
-    return Split(cards=[SubCard(title=t) for t in titles])
-
-
 def refusal(fn):
     with pytest.raises(DomainError) as e:
         fn()
@@ -64,123 +59,6 @@ def kinds(w, card):
 
 def bodies(w, name):
     return [m.body for m in w.sessions.get(name).messages]
-
-
-def test_a_card_is_cut_into_consecutive_sub_cards_that_know_their_parent(cut):
-    made = cut.cards.split(
-        "1", Split(cards=[SubCard(title="Lien", brief="Le moteur."), SubCard(title="Rendu", type="spike"), SubCard(title="Cycle")])
-    )
-    assert [c.id for c in made] == [2, 3, 4]
-    assert [c.parent for c in made] == [1, 1, 1]
-    assert [cut.cards.get(str(n)).card.parent for n in (1, 2, 3, 4)] == [0, 1, 1, 1]
-    assert CardStore(cut.ledger).sub_cards(1) == [2, 3, 4]
-    assert [(c.title, c.brief, c.type, c.state, c.board) for c in made] == [
-        ("Lien", "Le moteur.", "work", "framing", "cut"),
-        ("Rendu", "", "spike", "framing", "cut"),
-        ("Cycle", "", "work", "framing", "cut"),
-    ]
-
-
-def test_the_journal_says_the_split_on_the_mother_and_the_birth_on_each_sub_card(cut):
-    cut.cards.split("1", pieces("A", "B"))
-    split = next(x for x in cut.journal.page("card:1").lines if x.kind == "split")
-    assert "2" in split.text and "3" in split.text and split.actor == "director"
-    for n in (2, 3):
-        created = cut.journal.page(f"card:{n}").lines[0]
-        assert (created.kind, created.text) == ("created", "née du découpage de la carte 1")
-
-
-def test_the_sub_cards_handlers_start_in_order_and_the_mother_s_is_told(cut):
-    cut.cards.split("1", pieces("A", "B", "C"))
-    assert [bool(cut.cards.get(str(n)).handler) for n in (2, 3, 4)] == [True, True, True]
-    assert any("découpée" in b and "2" in b and "4" in b for b in bodies(cut, "card-1"))
-
-
-def test_the_mother_s_own_handler_is_not_told_of_what_it_did_itself(cut):
-    mine = Caller("session", cut.cards.get("1").handler.id)
-    before = len(bodies(cut, "card-1"))
-    cut.cards.split("1", pieces("A", "B"), mine)
-    assert len(bodies(cut, "card-1")) == before
-    assert next(x for x in cut.journal.page("card:1").lines if x.kind == "split").actor == mine.ref
-
-
-def test_all_or_nothing(cut):
-    e = refusal(lambda: cut.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B", type="inconnu")])))
-    assert e.kind == Kind.INVALID
-    assert cut.cards.list().total == 1 and "split" not in kinds(cut, 1)
-    assert cut.cards.split("1", pieces("A", "B"))[0].id == 2  # the failed attempt consumed no number
-
-
-@pytest.mark.parametrize("n", [0, 1, 21])
-def test_two_to_twenty_sub_cards_are_asked_for(cut, n):
-    e = refusal(lambda: cut.cards.split("1", pieces(*[f"S{i}" for i in range(n)])))
-    assert (e.kind, e.code) == (Kind.INVALID, "SPLIT_COUNT") and "2 à 20" in e.why
-    assert cut.cards.list().total == 1
-
-
-def test_twenty_sub_cards_are_the_most(cut):
-    assert len(cut.cards.split("1", pieces(*[f"S{i}" for i in range(20)]))) == 20
-
-
-def test_a_sub_card_needs_a_title(cut):
-    assert refusal(lambda: cut.cards.split("1", pieces("A", " "))).kind == Kind.INVALID
-
-
-def test_a_sub_card_is_not_cut_again(cut):
-    cut.cards.split("1", pieces("A", "B"))
-    e = refusal(lambda: cut.cards.split("2", pieces("x", "y")))
-    assert (e.kind, e.code) == (Kind.REFUSED, "HAS_PARENT") and "carte 1" in e.why
-
-
-def test_a_card_is_cut_once(cut):
-    cut.cards.split("1", pieces("A", "B"))
-    e = refusal(lambda: cut.cards.split("1", pieces("x", "y")))
-    assert (e.kind, e.code) == (Kind.REFUSED, "ALREADY_SPLIT")
-
-
-def test_a_card_whose_sub_cards_are_archived_is_still_cut(cut):
-    cut.cards.split("1", pieces("A", "B"))
-    cut.cards.set("2", Change.archived())
-    cut.cards.set("3", Change.archived())
-    assert refusal(lambda: cut.cards.split("1", pieces("x", "y"))).code == "ALREADY_SPLIT"
-
-
-def test_a_card_past_its_birth_state_is_not_cut(cut):
-    cut.cards.set("1", Change.to_state("build"))
-    e = refusal(lambda: cut.cards.split("1", pieces("A", "B")))
-    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_AT_BIRTH") and "build" in e.why and "framing" in e.why
-
-
-def test_an_archived_card_is_not_cut(cut):
-    cut.cards.set("1", Change.archived())
-    assert refusal(lambda: cut.cards.split("1", pieces("A", "B"))).kind == Kind.REFUSED
-
-
-def test_a_card_on_no_board_is_not_cut(world):
-    world.cards.create(NewCard(title="Seule"))
-    e = refusal(lambda: world.cards.split("1", pieces("A", "B")))
-    assert (e.kind, e.code) == (Kind.REFUSED, "NO_BOARD")
-
-
-def test_the_handler_of_another_card_is_refused(cut):
-    cut.cards.create(NewCard(title="Autre", board="cut"))
-    other = Caller("session", cut.cards.get("2").handler.id)
-    e = refusal(lambda: cut.cards.split("1", pieces("A", "B"), other))
-    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
-    assert cut.cards.list().total == 2
-
-
-def test_a_steward_or_a_session_of_no_card_or_the_engine_is_refused(cut):
-    steward = cut.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:cut", cwd="/w")))
-    free = cut.sessions.tell(Tell(name="libre", text="x", start=Start(cwd="/w")))
-    for caller in (Caller("session", steward.session), Caller("session", free.session), engine("sweep")):
-        e = refusal(lambda caller=caller: cut.cards.split("1", pieces("A", "B"), caller))
-        assert e.kind == Kind.REFUSED and e.code in ("NOT_YOURS", "DIRECTOR_ONLY")
-    assert cut.cards.list().total == 1
-
-
-def test_the_director_cuts_any_card(cut):
-    assert len(cut.cards.split("1", pieces("A", "B"), DIRECTOR)) == 2
 
 
 def test_the_migration_gives_the_cards_of_before_no_parent_and_an_index_for_the_others(tmp_path):
@@ -200,7 +78,7 @@ def test_a_card_that_was_not_cut_has_no_split(cut):
 
 
 def test_the_mother_and_each_sub_card_read_the_same_split(cut):
-    cut.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu", type="spike"), SubCard(title="Cycle")]))
+    sub_cards(cut.cards, "1", "Lien", ("Rendu", "spike"), "Cycle")
     cut.cards.set("3", Change.to_state("build"))
     for n in (1, 2, 4):
         s = cut.cards.get(str(n)).split
@@ -215,7 +93,7 @@ def test_the_mother_and_each_sub_card_read_the_same_split(cut):
 
 
 def test_a_sub_card_at_any_end_state_is_done_whatever_its_outcome(cut):
-    cut.cards.split("1", pieces("A", "B", "C"))
+    sub_cards(cut.cards, "1", "A", "B", "C")
     cut.cards.set("2", Change.to_state("done"))
     cut.cards.set("3", Change.to_state("closed"))
     s = cut.cards.get("1").split
@@ -224,7 +102,7 @@ def test_a_sub_card_at_any_end_state_is_done_whatever_its_outcome(cut):
 
 
 def test_an_archived_sub_card_leaves_the_counts_and_keeps_its_parent(cut):
-    cut.cards.split("1", pieces("A", "B", "C"))
+    sub_cards(cut.cards, "1", "A", "B", "C")
     cut.cards.set("2", Change.to_state("done"))
     cut.cards.set("2", Change.archived())
     s = cut.cards.get("1").split
@@ -240,7 +118,7 @@ def test_a_sub_card_is_waiting_when_its_activity_asks_or_awaits():
 
 
 def test_a_sub_card_s_opening_message_names_its_mother_and_where_to_read_her(cut):
-    cut.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    sub_cards(cut.cards, "1", "Lien", "Rendu")
     brief = bodies(cut, "card-2")[0]
     assert "carte mère" in brief and "1 « Regrouper »" in brief and "debussy card show --id 1" in brief
     assert "carte mère" not in " ".join(bodies(cut, "card-1"))
@@ -277,7 +155,7 @@ def drawn(world):
     """Card 1 cut into 2, 3 and 4, on a board of three columns; card 5 is no one's."""
     world.define("cut", COLUMNS)
     world.cards.create(NewCard(title="Regrouper", board="cut"))
-    world.cards.split("1", pieces("Lien", "Rendu", "Cycle"))
+    sub_cards(world.cards, "1", "Lien", "Rendu", "Cycle")
     world.cards.create(NewCard(title="Seule", board="cut"))
     return world
 
@@ -402,7 +280,7 @@ def test_a_member_the_board_no_longer_declares_a_state_of_is_a_stray_and_is_not_
 
 
 def test_two_splits_are_drawn_each_with_its_own_group_and_no_card_twice(drawn):
-    drawn.cards.split("5", pieces("Un", "Deux"))
+    sub_cards(drawn.cards, "5", "Un", "Deux")
     on = drawn.cards.reads.on_board("cut")
     assert [s.parent for s in on.splits] == [1, 5]
     assert [(g.parent, g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(1, 3, [1, 2, 3, 4]), (5, 2, [5, 6, 7])]
@@ -447,7 +325,7 @@ def sealed(world):
 
 
 def test_a_parent_card_enters_a_state_that_asks_its_sub_cards_ended_only_when_each_is_at_an_end_state(sealed):
-    sealed.cards.split("1", pieces("A", "B", "C", "D"))
+    sub_cards(sealed.cards, "1", "A", "B", "C", "D")
     sealed.cards.set("2", Change.to_state("done"))
     sealed.cards.set("3", Change.to_state("closed"))
     sealed.cards.set("4", Change.to_state("validation"))
@@ -460,7 +338,7 @@ def test_a_parent_card_enters_a_state_that_asks_its_sub_cards_ended_only_when_ea
 
 
 def test_the_parent_card_is_shown_why_it_may_not_enter_that_state_yet(sealed):
-    sealed.cards.split("1", pieces("A", "B"))
+    sub_cards(sealed.cards, "1", "A", "B")
     moves = {m.state: m.refused for m in sealed.cards.get("1").moves}
     assert "toutes ses sous-cartes" in moves["validation"]
     for n in ("2", "3"):
@@ -471,7 +349,7 @@ def test_the_parent_card_is_shown_why_it_may_not_enter_that_state_yet(sealed):
 def test_a_card_with_no_sub_card_enters_that_state_and_an_archived_sub_card_is_not_waited_for(sealed):
     sealed.cards.create(NewCard(title="Seule", board="cut"))
     assert sealed.cards.set("2", Change.to_state("validation")).state == "validation"
-    sealed.cards.split("1", pieces("A", "B"))
+    sub_cards(sealed.cards, "1", "A", "B")
     sealed.cards.set("3", Change.to_state("done"))
     sealed.cards.set("4", Change.to_state("done"))
     sealed.cards.set("4", Change.archived())
@@ -484,7 +362,7 @@ def woke(w, card="card-1"):
 
 
 def test_the_handler_of_the_parent_card_is_woken_once_when_the_last_sub_card_ends(sealed):
-    sealed.cards.split("1", pieces("A", "B", "C"))
+    sub_cards(sealed.cards, "1", "A", "B", "C")
     sealed.cards.set("2", Change.to_state("done"))
     sealed.cards.set("3", Change.to_state("closed"))
     assert woke(sealed) == []
@@ -496,7 +374,7 @@ def test_the_handler_of_the_parent_card_is_woken_once_when_the_last_sub_card_end
 
 
 def test_a_parent_card_put_aside_is_woken_by_the_pass_once_it_resumes(sealed):
-    sealed.cards.split("1", pieces("A", "B"))
+    sub_cards(sealed.cards, "1", "A", "B")
     sealed.cards.set("1", Change.aside())
     sealed.cards.set("2", Change.to_state("done"))
     sealed.cards.set("3", Change.to_state("done"))
@@ -510,7 +388,7 @@ def test_a_parent_card_put_aside_is_woken_by_the_pass_once_it_resumes(sealed):
 
 
 def test_a_parent_card_that_ended_or_has_no_sub_card_is_never_woken(sealed):
-    sealed.cards.split("1", pieces("A", "B"))
+    sub_cards(sealed.cards, "1", "A", "B")
     sealed.cards.create(NewCard(title="Seule", board="cut"))
     sealed.cards.set("1", Change.to_state("done"))
     sealed.cards.set("2", Change.to_state("done"))
@@ -590,9 +468,6 @@ when = { children = "ended" }
 [[states]]
 id = "closed"
 end = "success"
-
-[split]
-parent = "large"
 """
 
 
@@ -607,41 +482,8 @@ def lines(w, card, kind):
     return [x for x in w.journal.page(f"card:{card}").lines if x.kind == kind]
 
 
-def test_a_board_that_declares_a_parent_type_gives_it_to_the_card_it_splits(mothers):
-    mothers.cards.split("1", pieces("A", "B"))
-    assert mothers.cards.get("1").type.id == "large"
-    assert [x.text for x in lines(mothers, 1, "type")] == ["large"]
-    assert kinds(mothers, 1).index("type") < kinds(mothers, 1).index("split")
-
-
-def test_the_mother_s_handler_is_told_its_new_type_in_the_split_message(mothers):
-    before = len(bodies(mothers, "card-1"))
-    mothers.cards.split("1", pieces("A", "B"))
-    told = bodies(mothers, "card-1")[before:]
-    assert len(told) == 1 and "découpée en 2 sous-cartes" in told[0] and "« Large » (`large`)" in told[0]
-
-
-def test_a_split_that_fails_leaves_the_mother_s_type(mothers):
-    e = refusal(lambda: mothers.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B", type="inconnu")])))
-    assert e.kind == Kind.INVALID
-    assert mothers.cards.list().total == 1 and mothers.cards.get("1").type.id == "work"
-    assert "type" not in kinds(mothers, 1) and "split" not in kinds(mothers, 1)
-
-
-def test_a_mother_already_of_the_parent_type_is_not_retyped(mothers):
-    mothers.cards.set("1", Change.to_type("large"))
-    mothers.cards.split("1", pieces("A", "B"))
-    assert [x.text for x in lines(mothers, 1, "type")] == ["large"]
-    assert not any("désormais" in b and "découpée" in b for b in bodies(mothers, "card-1"))
-
-
-def test_a_board_without_split_cuts_as_before(cut):
-    cut.cards.split("1", pieces("A", "B"))
-    assert cut.cards.get("1").type.id == "work" and lines(cut, 1, "type") == []
-
-
 def test_the_last_sub_card_to_end_wakes_the_mother_for_delivered_once(mothers):
-    mothers.cards.split("1", pieces("A", "B"))
+    sub_cards(mothers.cards, "1", "A", "B")
     mothers.cards.set("2", Change.to_state("closed"))
     assert woke(mothers) == []
     mothers.cards.set("3", Change.to_state("closed"))
@@ -701,9 +543,6 @@ when = [{ decision = "framing" }, { children = { decision = "framing" } }]
 id = "done"
 end = "success"
 when = { children = "ended" }
-
-[split]
-parent = "large"
 """
 
 
@@ -724,7 +563,7 @@ def frame(w, card):
 
 
 def mother_in_go(w, *titles):
-    w.cards.split("1", pieces(*titles))
+    sub_cards(w.cards, "1", *titles)
     frame(w, 1)
     frame(w, 2)
     w.cards.set("2", Change.to_state("go"))
@@ -765,7 +604,7 @@ def test_an_archived_sub_card_leaves_the_count(framed):
 
 
 def test_a_go_on_a_mother_does_not_tell_her_that_the_gate_of_her_sub_cards_opened(framed):
-    framed.cards.split("1", pieces("A", "B"))
+    sub_cards(framed.cards, "1", "A", "B")
     f = framed.tmp / "m.md"
     f.write_text("cadrage")
     framed.cards.deposits.deposit("1", "framing", [f], DIRECTOR)
@@ -791,10 +630,10 @@ def test_the_board_page_reads_the_journals_of_the_sub_cards_at_once(framed, monk
         framed.cards.reads.on_board("cut")
         return len([o for o in calls if any(k in o for k in kids)]), len(calls)
 
-    framed.cards.split("1", pieces("A", "B"))
+    sub_cards(framed.cards, "1", "A", "B")
     few = reads(["card:2", "card:3"])
     framed.cards.create(NewCard(title="Autre", board="cut"))
-    made = framed.cards.split("4", pieces(*[f"S{i}" for i in range(20)]))
+    made = sub_cards(framed.cards, "4", *[f"S{i}" for i in range(20)])
     for k in made:
         frame(framed, k.id)
     many = reads([f"card:{k.id}" for k in made])
@@ -813,22 +652,6 @@ def test_the_go_of_the_last_sub_card_wakes_the_mother_who_stays_in_go(framed):
     assert len(reunited_by(framed, "ongoing")) == 1 and framed.cards.get("1").card.state == "go"
     framed.cards.sweep()
     assert len(reunited_by(framed, "ongoing")) == 1
-
-
-# A board whose `[split] parent` has none is refused by its grammar (test_board_model): the split meets the rule on a board with no `[split]`.
-
-
-@pytest.mark.proves("418:C5")
-def test_a_card_is_not_cut_when_its_mother_would_have_no_gate_reading_her_sub_cards_ahead(world):
-    world.define("cut", BOARD)
-    world.cards.create(NewCard(title="Regrouper", board="cut"))
-    err = refusal(lambda: world.cards.split("1", pieces("A", "B")))
-    assert (err.kind, err.code) == (Kind.REFUSED, "NO_REUNION")
-    assert "Découpage" in err.why and "work" in err.why and "framing" in err.why
-    assert CardStore(world.ledger).sub_cards(1) == []
-    assert world.cards.list(board="cut").total == 1
-    assert world.cards.get("1").type.id == "work"
-    assert not {"type", "split"} & set(kinds(world, 1))
 
 
 FREE = """
@@ -890,9 +713,6 @@ when = { children = "ended" }
 [[states]]
 id = "closed"
 end = "success"
-
-[split]
-parent = "large"
 """
 
 
@@ -900,7 +720,7 @@ parent = "large"
 def test_a_sub_card_that_enters_validation_leaves_its_mother_in_framing_where_her_handler_may_still_move_her(world):
     world.define("cut", FREE)
     world.cards.create(NewCard(title="Regrouper", board="cut"))
-    world.cards.split("1", pieces("A", "B"))
+    sub_cards(world.cards, "1", "A", "B")
     for n in ("2", "3"):
         world.cards.set(n, Change.to_state("validation"))
     world.cards.sweep()

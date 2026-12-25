@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from conftest import built, git
-from debussy.card import Branch, Change, NewCard, Review, ReviewComment, Split, SubCard
+from conftest import built, git, sub_cards
+from debussy.card import Branch, Change, NewCard, Review, ReviewComment
 from debussy.git import FilePatch, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -513,7 +513,7 @@ def cut(w, board=BOARD, repository="", cloned=()):
     m = str(w.cards.create(NewCard(title="Mère", board="act")).id)
     if repository != "-":
         w.cards.write(m, Branch(head="card-3", base="next", repository=repository))
-    [a, _] = w.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    [a, _] = sub_cards(w.cards, m, "A", "B")
     return str(a.id)
 
 
@@ -557,7 +557,7 @@ def halved(w, head="epic", base=""):
     m = str(w.cards.create(NewCard(title="Mère", board="act")).id)
     if head:
         w.cards.write(m, Branch(head=head, base=base))
-    w.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    sub_cards(w.cards, m, "A", "B")
     return m, str(int(m) + 1)
 
 
@@ -605,7 +605,7 @@ def test_a_sub_card_s_first_message_names_its_parent_card_s_declared_heads(world
     world.define("act", BOARD)
     m = str(world.cards.create(NewCard(title="Mère", board="act")).id)
     world.cards.write(m, Branch(head="card-1", base="next"))
-    [a, _] = world.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    [a, _] = sub_cards(world.cards, m, "A", "B")
     [first, *_] = world.sessions.get(f"card-{a.id}").messages
     assert "Sa branche : `card-1` (dépôt `app`)." in first.body
     assert "debussy card branch" not in first.body and "git " not in first.body
@@ -615,7 +615,7 @@ def test_a_sub_card_s_first_message_names_none_when_its_parent_card_declared_non
     world.remote("acme/app")
     world.define("act", BOARD)
     m = str(world.cards.create(NewCard(title="Mère", board="act")).id)
-    [a, _] = world.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    [a, _] = sub_cards(world.cards, m, "A", "B")
     [first, *_] = world.sessions.get(f"card-{a.id}").messages
     assert "Ta carte mère" in first.body and "Sa branche" not in first.body
 

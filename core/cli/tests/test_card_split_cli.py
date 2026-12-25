@@ -1,9 +1,9 @@
-"""`debussy card split` through typer, on the in-memory bricks: the options pair up into sub-cards, the verb's refusals are exit codes."""
+"""What `debussy card show` says of a parent card and its sub-cards, on the in-memory bricks."""
 
-import json
+import pytest
 
+from conftest import sub_cards
 from debussy.card import Change
-from debussy.card.store import CardStore
 
 BOARD = """
 [board]
@@ -20,46 +20,15 @@ when = { children = "ended" }
 """
 
 
-def test_a_card_is_split_into_sub_cards_that_say_their_parent(world, cli):
-    world.define("cut", BOARD)
-    cli("card", "create", "--title", "Regrouper", "--board", "cut")
-    r = cli(
-        "card", "split", "--id", "1",
-        "--title", "Lien", "--brief", "Le moteur.",
-        "--title", "Rendu", "--brief", "La console.",
-        "--title", "Cycle", "--brief", "La mère.",
-    )  # fmt: skip
-    assert r.exit_code == 0
-    assert r.output.splitlines() == ["split 1 into 3 sub-cards", "   2  Lien", "   3  Rendu", "   4  Cycle"]
-    assert [world.cards.get(n).card.brief for n in "234"] == ["Le moteur.", "La console.", "La mère."]
-    assert CardStore(world.ledger).sub_cards(1) == [2, 3, 4]
-    assert "split" in cli("card", "show", "--id", "1").output
-
-
-def test_options_may_be_left_out_and_a_single_type_is_for_all(world, cli):
-    world.define("cut", BOARD)
-    cli("card", "create", "--title", "Regrouper", "--board", "cut")
-    made = json.loads(cli("card", "split", "--id", "1", "--title", "A", "--title", "B", "--type", "spike", "--json").output)
-    assert [(c["id"], c["type"], c["brief"]) for c in made] == [(2, "spike", ""), (3, "spike", "")]
-
-
-def test_the_options_that_do_not_pair_are_refused_with_exit_2(world, cli):
-    world.define("cut", BOARD)
-    cli("card", "create", "--title", "Regrouper", "--board", "cut")
-    assert cli("card", "split", "--id", "1", "--title", "A", "--title", "B", "--brief", "Un seul").exit_code == 2
-    assert (
-        cli("card", "split", "--id", "1", "--title", "A", "--title", "B", "--title", "C", "--type", "work", "--type", "spike").exit_code
-        == 2
-    )
-    assert cli("card", "split", "--id", "1", "--title", "Seule").exit_code == 2
-    assert cli("card", "split", "--title", "A", "--title", "B").exit_code == 2
-    assert world.cards.list().total == 1
+@pytest.mark.proves("642:C7")
+def test_card_split_is_no_command_anymore(cli):
+    assert cli("card", "split", "--id", "1", "--title", "A", "--title", "B").exit_code == 2
 
 
 def test_show_tells_the_mother_her_sub_cards_and_each_sub_card_its_mother(world, cli):
     world.define("cut", BOARD)
     cli("card", "create", "--title", "Regrouper", "--board", "cut")
-    cli("card", "split", "--id", "1", "--title", "Lien", "--title", "Rendu", "--title", "Cycle")
+    sub_cards(world.cards, 1, "Lien", "Rendu", "Cycle")
     world.cards.set("2", Change.to_state("build"))
     mother = cli("card", "show", "--id", "1").output.splitlines()
     i = mother.index("Sub-cards: 0 of 3 ended")
@@ -67,7 +36,7 @@ def test_show_tells_the_mother_her_sub_cards_and_each_sub_card_its_mother(world,
     assert "build" in mother[i + 1] and "framing" in mother[i + 2]
     assert "Parent:" not in "\n".join(mother)
     sub = cli("card", "show", "--id", "3").output.splitlines()
-    assert "Parent: 1 « Regrouper »" in sub and not any(x.startswith("Sub-cards:") for x in sub)
+    assert "Parent: 1 « Regrouper », posed by the Director" in sub and not any(x.startswith("Sub-cards:") for x in sub)
 
 
 def test_show_says_how_many_ended_and_how_many_await_the_director():

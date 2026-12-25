@@ -3,7 +3,8 @@ on an in-memory ledger."""
 
 import pytest
 
-from debussy.card import Change, NewCard, Split, SubCard
+from conftest import sub_cards
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind
 
@@ -90,7 +91,7 @@ def test_a_link_that_closes_a_loop_is_refused(cards):
 @pytest.mark.proves("641:C2")
 def test_a_loop_through_a_parent_card_is_refused_a_sub_card_does_not_wait_for_its_parent(cards):
     mother, other = new(cards), new(cards)
-    one, two = [c.id for c in cards.cards.split(str(mother), Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))]
+    one, two = [c.id for c in sub_cards(cards.cards, str(mother), "Un", "Deux")]
     assert refused(lambda: block(cards, one, mother)) == (Kind.REFUSED, "BLOCK_LOOP")
     block(cards, other, mother)
     assert refused(lambda: block(cards, two, other)) == (Kind.REFUSED, "BLOCK_LOOP")

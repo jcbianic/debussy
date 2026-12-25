@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from conftest import card_branch, seen_of, statted, touching
+from conftest import card_branch, seen_of, statted, sub_cards, touching
 from debussy.agent import AssignmentTell, Birth, NewAgent, Relief
 from debussy.board import SetPause
-from debussy.card import Change, Comment, Decide, NewCard, Progress, Review, ReviewComment, Split, SubCard
+from debussy.card import Change, Comment, Decide, NewCard, Progress, Review, ReviewComment
 from debussy.card.model import waits_for_the_director
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -237,7 +237,7 @@ def test_a_card_whose_handler_the_budget_holds_is_queued(act):
 
 def test_a_sub_card_at_rest_and_its_parent_say_their_activity_in_the_list_as_every_card_does(act):
     c = new(act)
-    pieces = act.cards.split(c, Split(cards=[SubCard(title="Une"), SubCard(title="Deux")]))
+    pieces = sub_cards(act.cards, c, "Une", "Deux")
     for p in pieces:
         end_run(act, f"card-{p.id}")
     page = act.cards.list(board="act", activity=True)
@@ -1205,7 +1205,7 @@ def test_a_board_asked_alone_that_is_paused_or_unknown_has_nothing_that_awaits(a
 
 def test_a_sub_card_drawn_in_its_split_s_group_awaits_the_director_as_any_other(act, tmp_path):
     mother = new(act)
-    act.cards.split(mother, Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    sub_cards(act.cards, mother, "Lien", "Rendu")
     deposit(act, "2", tmp_path)
     assert [p.card.id for col in act.cards.reads.on_board("act").columns for s in col.states for p in s.cards] == []
     assert [(a.card.id, a.word) for a in act.cards.reads.awaiting().cards] == [(2, "awaits")]

@@ -6,8 +6,9 @@ from __future__ import annotations
 
 import pytest
 
+from conftest import sub_cards
 from debussy.board import GroupIssues
-from debussy.card import Arm, Change, Split, SubCard
+from debussy.card import Arm, Change
 from debussy.git import Issue
 from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.director import Login
@@ -168,7 +169,7 @@ def test_an_issue_armed_from_the_board_makes_its_intake_armed_without_a_write_of
 def test_a_parent_card_shows_its_sub_cards_in_detail(w):
     key = ready_idea(w)
     mother = w.plans.arm(key, DIRECTOR).id
-    made = w.cards.split(str(mother), Split(cards=[SubCard(title=t) for t in ("a", "b", "c", "d", "e")]))
+    made = sub_cards(w.cards, str(mother), *(t for t in ("a", "b", "c", "d", "e")))
     for m in made[:2]:
         w.cards.set(str(m.id), Change.to_state("done"))
     p = seen(w, key).progress

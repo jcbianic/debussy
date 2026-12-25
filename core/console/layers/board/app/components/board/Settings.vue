@@ -110,7 +110,6 @@ defineExpose({ goto });
         <BoardSettingsWatch v-if="of('watch').count && detail.board.watch" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('watch')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
       </BoardSettingsFold>
-      <BoardSettingsFold v-bind="fold('split')"><BoardSettingsSplit :family="of('split')" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
       <BoardSettingsFold v-bind="fold('targets')">
         <BoardSettingsTargets v-if="of('targets').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('targets')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />

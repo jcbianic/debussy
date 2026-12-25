@@ -4,9 +4,9 @@ refused is told by a later pass. Through the interface, on an in-memory ledger."
 
 import pytest
 
-from conftest import World, seen_of
+from conftest import World, seen_of, sub_cards
 from debussy.agent import AssignmentTell
-from debussy.card import Answer, Change, Decide, NewCard, Progress, Split, SubCard, Write
+from debussy.card import Answer, Change, Decide, NewCard, Progress, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
 WATCHED = """
@@ -841,7 +841,7 @@ def settle(w, *cards):
 
 def cut(w, parent="1", n=2):
     """The card `parent` cut into `n` sub-cards, each with a handler; its own handler and theirs then rest."""
-    w.cards.split(parent, Split(cards=[SubCard(title=f"Part {i}") for i in range(n)]))
+    sub_cards(w.cards, parent, *(f"Part {i}" for i in range(n)))
     settle(w, parent, *(int(parent) + 1 + i for i in range(n)))
 
 

@@ -4,8 +4,9 @@ on an in-memory ledger."""
 
 import pytest
 
+from conftest import sub_cards
 from debussy.board import SetCapacity
-from debussy.card import Ask, Change, NewCard, Split, SubCard
+from debussy.card import Ask, Change, NewCard
 from debussy.kernel.errors import not_found
 
 BOARD = """
@@ -217,7 +218,7 @@ def test_a_sub_card_in_line_says_its_board_rank_in_its_split(world):
     world.define("cut", SPLIT)
     world.boards.set_capacity("cut", SetCapacity(value=1))
     mother = world.cards.create(NewCard(title="Mère", board="cut")).id
-    made = world.cards.split(str(mother), Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))
+    made = sub_cards(world.cards, str(mother), "Un", "Deux")
     last = made[-1].id
     on_page = world.cards.get(str(last)).activity.word
     assert on_page == "queued"
@@ -388,7 +389,7 @@ def test_a_listing_gives_a_drawn_split_s_mother_and_sub_cards_the_activity_of_th
     world.define("cut", SPLIT)
     world.boards.set_capacity("cut", SetCapacity(value=1))
     mother = world.cards.create(NewCard(title="Mère", board="cut")).id
-    made = [m.id for m in world.cards.split(str(mother), Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))]
+    made = [m.id for m in sub_cards(world.cards, str(mother), "Un", "Deux")]
     other = world.cards.create(NewCard(title="Autre", board="cut")).id
     listed = world.cards.list(board="cut", activity=True).activity
     # the board places a drawn split's cards in its groups, not at their states: a listing that kept the board's placed cards gave them

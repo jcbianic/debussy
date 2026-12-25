@@ -2,7 +2,8 @@
 
 **Statut** : accepté (2026-11-19), carte 37 « Regrouper visuellement des cartes ». Réponses du Directeur au questionnaire de cadrage
 (Q1 à Q7) ; la décision Q3 (découpage avant le Go) écarte l'avis de l'architecte.
-L'amendement de la carte 573 (la mère bornée par ses sous-cartes) est **remplacé par** l'ADR 0125 (2026-12-22).
+L'amendement de la carte 573 (la mère bornée par ses sous-cartes) est **remplacé par** l'ADR 0125 (2026-12-22),
+qui retire aussi le verbe `split` et la clé `[split]`.
 
 ## Le problème
 

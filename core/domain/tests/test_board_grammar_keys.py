@@ -147,8 +147,6 @@ stalled = "30m"
 
 [lots]
 steward = "gestionnaire"
-[split]
-parent = "idea"
 
 [targets]
 lead = { idea = "2d" }

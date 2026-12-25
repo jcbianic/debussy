@@ -775,9 +775,9 @@ INTERFACE = {
         # every board's groups in one read, for the plan: the list, light, no longer says them
     ),
     "card": (
-        125,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of; card 670: + `SCHEMA_V34`, the card that chose; + `BoardDoing`,
+        123,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of; card 670: + `SCHEMA_V34`, the card that chose; + `BoardDoing`,
         # the Home's cards of a board in the few words its list draws, read with what `waiting` and `awaiting` read of them
-        79,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link ; card 663: `Cards.relot`, a renamed lot's cards follow it in Board's transaction; + `BoardReads.doing`, the same
+        78,  # card 642: `Cards.split` gone ; card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link ; card 663: `Cards.relot`, a renamed lot's cards follow it in Board's transaction; + `BoardReads.doing`, the same
     ),
     "host": (
         9,
@@ -821,7 +821,7 @@ INTERFACE = {
     ),
     "cycle": (
         61,  # UX 104, 107: + `WaitedOn`, what a card waits for as data, which each edge writes in its reader's language
-        108,  # UX 77: a post is data, its French sentence (`Cycle.post`, `CycleRules.post`) is gone ; card 642: `CycleRules.sub_card_gates`, what a new sub-card makes news again; `CycleRules.clamp` gone, a mother no longer follows her sub-cards; card 641: `blockers`, what a card's linked cards are to its board, `lost`, those that will not arrive, `blocked`, whether a
+        105,  # card 642: `CycleRules.parent_type` gone ; UX 77: a post is data, its French sentence (`Cycle.post`, `CycleRules.post`) is gone ; card 642: `CycleRules.sub_card_gates`, what a new sub-card makes news again; `CycleRules.clamp` gone, a mother no longer follows her sub-cards; card 641: `blockers`, what a card's linked cards are to its board, `lost`, those that will not arrive, `blocked`, whether a
         # card waits for them alone, then `waits` and `unblocks`, what the screens say of linked cards (`Cycle`, `CycleRules`), then `arrived`, the cards a page says arrived, which `waits` cannot
         # tell once the gate is passed
     ),
@@ -864,11 +864,11 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_recap_cli.py": 49,
     "cli/tests/test_card_recipe_cli.py": 109,
     "cli/tests/test_card_request_cli.py": 27,
-    "cli/tests/test_card_split_cli.py": 88,
+    "cli/tests/test_card_split_cli.py": 57,  # card 642: the verb gone, what `card show` says of the link
     "cli/tests/test_checkout.py": 685,  # the full track's third lane
     "cli/tests/test_cli.py": 1480,  # + a start keeps the console to itself while it prepares it, and no longer once it serves ; one line more: `start` is loaded before `init_ledger` is patched, or a later test of the worker meets the patch
     "cli/tests/test_cli_root.py": 183,  # a command's tree is built once, the relevé naming it too, kept by what it is built from, its help option by the root's names
-    "cli/tests/test_contract_cli.py": 268,  # card 663 (T1): + the contract case of `board rename-lot` (exit 1, an unknown lot); card 642: + the contract case of `card parent` ; card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
+    "cli/tests/test_contract_cli.py": 267,  # card 642: `card split` gone; card 663 (T1): + the contract case of `board rename-lot` (exit 1, an unknown lot); card 642: + the contract case of `card parent` ; card 641: + the contract case of `card block` ; card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 389,  # card 642: the topic `questions` says a written question holds nothing
     "cli/tests/test_host_cli.py": 67,

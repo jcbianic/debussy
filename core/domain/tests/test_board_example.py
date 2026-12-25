@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import seen_of
+from conftest import seen_of, sub_cards
 from debussy.board import grammar
 from debussy.card import Answer, Change, Decide, NewCard, Progress, Write
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -216,11 +216,10 @@ def test_a_medium_card_does_not_await_the_size_and_a_card_to_size_does(world, tm
 
 
 def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_builds(world, tmp_path):
-    from debussy.card import Split, SubCard
 
     s = Sized(world, tmp_path, "l")
     s.refused("build")  # she builds nothing herself: the sub-cards do
-    first, second = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="s"), SubCard(title="Deux", type="m")])))
+    first, second = (x.id for x in sub_cards(world.cards, s.c, ("Un", "s"), ("Deux", "m")))
     s.frame_all(first, second)
     s.move("go", str(second))
     s.move("build", str(first))
@@ -237,10 +236,9 @@ def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_
 
 
 def test_a_large_card_goes_on_once_its_sub_cards_are_framed(world, tmp_path):
-    from debussy.card import Split, SubCard
 
     s = Sized(world, tmp_path, "l")
-    first, second = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="m"), SubCard(title="Deux", type="s")])))
+    first, second = (x.id for x in sub_cards(world.cards, s.c, ("Un", "m"), ("Deux", "s")))
     s.refused("ongoing")
     s.deposit("framing", str(first))
     s.decide_on(str(first), "framing", "go")

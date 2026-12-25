@@ -23,8 +23,6 @@ its verbs:
                                 its journal, nothing stopped but its servers, its assignments its own; back, at its state (a stray if
                                 its board no longer declares it). Aside, the Director's alone (ADR 0059): nothing started or told for
                                 it, a run under way finishes, what is told meanwhile kept; back, its handler told it in one message
-  split(key, req, caller)       the card cut into 2 to 20 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
-                                card as its parent for good; the Director's and its handler's alone, once, while it is at its birth state
   measure(key, tree, caller, report, timings)    the card's tree (a `Tree`, read where the tests ran) measured: a line `measured` of its journal, with the named numbers of
                                 the repository's report kept as they are; told to no one (ADR 0072)
   links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
@@ -128,7 +126,7 @@ from debussy.card.change import Change
 from debussy.card.deposits import Deposits
 from debussy.card.journal import Words
 from debussy.card.merges import Merges
-from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, GitHub, Job, Known, Lent, Reply
+from debussy.card.model import CardEntry, Choice, GitHub, Job, Known, Lent, Reply
 from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
 from debussy.card.reading import _busy, _every_placed, _Reach
 from debussy.card.reads import BoardReads
@@ -192,7 +190,6 @@ from debussy.card.views import (
     Review,
     Reviewed,
     SessionHome,
-    Split,
     Timeline,
     Walk,
     WorkCard,
@@ -217,7 +214,7 @@ from debussy.kernel.clock import instant, now
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media, read_text
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_text, checked_title, clipped_title
+from debussy.kernel.text import checked_text, clipped_title
 from debussy.runners import Runners
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, check_files, with_files
 from debussy.worksite import Changes, Worksites
@@ -888,7 +885,7 @@ class Cards:
             raise refused("PARENT_LOOP", f"carte {c.id} : elle attend déjà la carte {to}, le lien fermerait une boucle")
 
     def _directors_parent(self, c: CardEntry) -> bool:
-        """Whether the card's link to its parent card is the Director's: its last `parent` line is. A link born of a split has none."""
+        """Whether the card's link to its parent card is the Director's: its last `parent` line is. A link a split made, before card 642, has none."""
         owner = d.owner(c.id)
         return j.directors(self._journals.last([owner], ("parent",)).get(owner))
 
@@ -916,76 +913,6 @@ class Cards:
         """What follows a change, told to the card's handler; nothing to say, nothing told."""
         if text:
             self._pass.tell_handler(c, text, caller)
-
-    def _retype(self, c: CardEntry, to: str, at: str, caller: Caller) -> None:
-        """The card's type is `to`, and its journal says `type`: the one write of a change of type, in the caller's transaction."""
-        self._store.set_type(c.id, to, at)
-        self._journals.write(Entry(d.owner(c.id), at, caller, "type", to, state=c.state))
-
-    def split(self, key: str, req: Split, caller: Caller = DIRECTOR) -> builtins.list[CardView]:
-        """The card cut into two to twenty sub-cards (ADR 0069), in one transaction, all or none: each is born on its board, of the type it
-        names (else its board's first), at its type's birth state, with this card as its parent for good, and takes the next number, in
-        order. The journal says `split` on this card and `created` on each sub-card. Refused: a card that has a parent (one level), that
-        was cut already (archived sub-cards count), that is archived, on no board, or past its birth state; and any caller but the
-        Director and the card's own handler. When its board declares a type for its parent cards (`[split] parent`), this card takes it
-        in the same transaction, a `type` line before the `split` one, and is refused (`PATH`) when that type's path misses its state. The card is also refused (`NO_REUNION`) when its mother type has no gate that reads the sub-cards ahead of it at its state (card 418).
-        Then each sub-card's handler is started in order, and this card's is told, unless it did it itself."""
-        self._own(key, caller)
-        home = self._home_director(caller)
-        pieces = req.cards
-        if not 2 <= len(pieces) <= MAX_SUB_CARDS:
-            raise invalid("SPLIT_COUNT", f"un découpage donne de 2 à {MAX_SUB_CARDS} sous-cartes, pas {len(pieces)}")
-        titles = [checked_title(p.title, required=True) for p in pieces]
-        born: builtins.list[tuple[CardEntry, Cycles | None]] = []
-        with self._lock, self._store.transaction():
-            m = self._live(key)
-            self._splitter(m, caller)
-            if not m.board:
-                raise refused("NO_BOARD", f"carte {m.id} : sur aucun board, elle ne se découpe pas")
-            if m.parent:
-                raise refused("HAS_PARENT", f"carte {m.id} : née du découpage de la carte {m.parent}, elle ne se découpe pas à son tour")
-            if self._store.sub_cards(m.id):
-                raise refused("ALREADY_SPLIT", f"carte {m.id} : déjà découpée, elle ne se découpe qu'une fois")
-            birth = self._cycle_for(m.board).cards.type(m.type).birth
-            if m.state != birth:
-                raise refused("NOT_AT_BIRTH", f"carte {m.id} : à {m.state}, elle ne se découpe plus ; elle se découpe à {birth}")
-            mother = self._cycle_for(m.board).cards.parent_type(self._reading.facts(m, *self._reading.journal(m.id)))
-            if mother is not None:
-                self._retype(m, mother.id, self._clock(), caller)
-            for title, p in zip(titles, pieces, strict=True):
-                new = CardEntry(
-                    title,
-                    "",
-                    brief=p.brief.strip(),
-                    board=m.board,
-                    requester=caller,
-                    parent=m.id,
-                    director=d.born_director(caller, home, m.director),
-                )
-                born.append(self._born(new, p.type, caller, text=f"née du découpage de la carte {m.id}"))
-            numbers = [c.id for c, _ in born]
-            at = self._clock()
-            self._journals.write(
-                Entry(
-                    d.owner(m.id),
-                    at,
-                    caller,
-                    "split",
-                    f"découpée en {len(numbers)} sous-cartes : {', '.join(map(str, numbers))}",
-                    data={"cards": ",".join(map(str, numbers))},
-                    state=m.state,
-                )
-            )
-            m = self._need(key)
-        told = f"Ta carte {m.id} « {m.title} » a été découpée en {len(born)} sous-cartes : {', '.join(map(str, numbers))}."
-        if mother is not None:
-            told += f" Elle est désormais une carte « {mother.label} » (`{mother.id}`)."
-        self._pass.tell_handler(m, told, caller)
-        rules = self._boards.rules(m.board)
-        for c, cycles in born:
-            if cycles is not None:
-                self._hand(c, rules, cycles, caller)
-        return [self._reading.card(c, self._reading.names([caller, *rd.parties([c])])) for c, _ in born]
 
     def agent_work(self, board: str, agent: str) -> AgentWork:
         """What `agent` does on the board (card 171): the cards it serves (exactly `served`'s, in the order of the first line that cites
@@ -3110,7 +3037,6 @@ class Cards:
         type: str,
         caller: Caller,
         ask: Ask | None = None,
-        text: str = "",
         provisional: bool = False,
         files: Sequence[Attachment] = (),
         warning: str = "",
@@ -3122,7 +3048,7 @@ class Cards:
     ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
         born at the state its type is born in (another is refused); `parent`: the card it is born a sub-card of, the link held to the rules of `_parented`; armed from an issue or a pull request, refused if it armed a card not archived; armed by a routine's card (`picked_by`), refused if that card armed one already or the issue ever had a card (card 670). `branch`: the repository, head and base it declares at birth; `blocked_by`: the cards that block it, each link held to `_link`.
-        The journal says who created it (`text`, else its title or its routine) and its first state, then what is asked for its next
+        The journal says who created it (its title or its routine) and its first state, then what is asked for its next
         step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. `files`: kept in its media, as Session keeps those of a message, and named on the card (ADR 0080). Its board's cycles, for the handler the caller starts once the transaction is kept."""
         cycles = None
         if c.picked_by and (first := self._store.picked(c.picked_by)):
@@ -3158,7 +3084,7 @@ class Cards:
             kept = [self._media.write(c.id, f.name, f.data) for f in files]
             self._store.keep_files(c.id, kept)
             c = replace(c, brief_files="\n".join(kept))
-        said = text or (f"née de la routine {c.routine}" if c.routine else c.title)
+        said = f"née de la routine {c.routine}" if c.routine else c.title
         data = {"provisional": "true"} if provisional else {}
         if c.asked_from:
             data["asked_from"] = c.asked_from
@@ -3359,12 +3285,6 @@ class Cards:
         """Putting a card aside, and taking it back, is the Director's: a session is refused, its own card's included. Declared, never
         proven (ADR 0018): it guards against a mistake."""
         d.director_only(caller, act)
-
-    def _splitter(self, m: CardEntry, caller: Caller) -> None:
-        """Cutting a card is the Director's and its own handler's: a session of no card (a steward), another caller, is refused."""
-        if is_director(caller) or (caller.kind == "session" and self.home(caller.ref).card == m.id):
-            return
-        raise refused("NOT_YOURS", f"carte {m.id} : seuls le Directeur et le handler de la carte la découpent")
 
     def _runner_of(self, key: str) -> str:
         """The runner a card's key works at (`_runners_of`, for one card)."""

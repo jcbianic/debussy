@@ -3,10 +3,10 @@
 is full or paused, a barrier holds its handler), each with its reason, its place in line and since when;
 computed once in the brick, whatever the search of the board's page. Through the interface, on an in-memory ledger."""
 
-from conftest import seen_of, write_agent
+from conftest import seen_of, sub_cards, write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity, SetPause
-from debussy.card import Change, Decide, NewCard, Split, SubCard, Write
+from debussy.card import Change, Decide, NewCard, Write
 from debussy.cycle import DIRECTOR_WORDS
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.session import Start, Tell
@@ -98,7 +98,7 @@ def test_a_split_s_cards_drawn_in_their_group_wait_as_any_other(world):
     world.define("wait", WAIT)
     world.paused = True
     mother = new(world)
-    world.cards.split(str(mother), Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    sub_cards(world.cards, str(mother), "Lien", "Rendu")
     on = world.cards.reads.on_board("wait")
     assert sorted(p.card.id for col in on.columns for g in col.groups for p in g.cards) == [mother, mother + 1, mother + 2]
     assert reasons(world) == dict.fromkeys((mother, mother + 1, mother + 2), ("start", 0))

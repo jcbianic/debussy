@@ -193,7 +193,6 @@ class Cycle:
     states: tuple[State, ...]
     start: str
     types: tuple[CardType, ...] = ()
-    parent: str = ""
     # `_candidates` per (type, state): a pure function of the definition, worked out once and not per card.
     _candidate_cache: dict[tuple[str, str], tuple[Decision, ...]] = field(default_factory=dict, init=False, repr=False, compare=False)
 
@@ -419,11 +418,6 @@ class Cycle:
     def _reads_children(s: State) -> bool:
         """Whether the `when` of `s` reads the sub-cards (`ChildrenEnded`, `ChildrenDecided`): what a reunion is."""
         return any(isinstance(c, ChildrenEnded | ChildrenDecided) for c in s.when)
-
-    def reunites(self, t: CardType, state: str) -> bool:
-        """Whether a card of type `t` at `state` has ahead of it a gate that reads its sub-cards, open or not: where a mother is reunited
-        (ADR 0069, card 418). `reunion` reads the same states on a card."""
-        return any(self._reads_children(s) for s in self._ahead(t, state))
 
     def reunion(self, f: Facts) -> tuple[State, ...]:
         """The states ahead of the card whose gate is open and whose `when` reads the cards linked to it: its sub-cards (`ChildrenEnded`,
@@ -730,26 +724,6 @@ class Cycle:
                 f"une carte « {t.label} » ne passe pas par {f.state} : depuis {f.state}, une carte peut devenir {', '.join(able) or 'aucun autre type'}",
             )
         return t
-
-    def parent_type(self, f: Facts) -> CardType | None:
-        """The type a split gives the card with these facts: None without `[split] parent` or when the card is already of it; else that
-        type if its path holds the card's state. Or the refusal says why the card cannot be split here: `PATH` (the mother's path misses
-        the state), `NO_REUNION` (no gate that reads her sub-cards is ahead of her there, so she would never be woken)."""
-        own = self.type_of(f)
-        t = self.type(self.parent) if self.parent else None  # type("") is the board's first type, not none
-        mother = t or own
-        if t is not None and own is not t and t.states and f.state not in t.states:
-            raise refused(
-                "PATH",
-                f"le board « {self.name} » fait de ses cartes mères des cartes « {t.label} », qui ne passent pas par {f.state} : la carte ne se découpe pas à cet état",
-            )
-        if not self.reunites(mother, f.state):
-            raise refused(
-                "NO_REUNION",
-                f"le board « {self.name} » : une carte mère « {mother.id} » à {f.state} n'a devant elle aucun état qui attende ses sous-cartes "
-                f'(`when = {{ children = "ended" }}`) : elle ne serait jamais réveillée ; la carte ne se découpe pas',
-            )
-        return None if t is None or own is t else t
 
     def retypes(self, f: Facts) -> tuple[tuple[CardType, str], ...]:
         """Each type of the board but the card's, with why the card may not take it now (empty: it may): `retype`, asked of each."""

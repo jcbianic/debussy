@@ -4,8 +4,9 @@ Through the interface, on an in-memory ledger."""
 
 import pytest
 
+from conftest import sub_cards
 from debussy.agent import Delegation, Tuning
-from debussy.card import NewCard, Split, SubCard
+from debussy.card import NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 
@@ -113,7 +114,7 @@ def test_a_delegation_of_the_handler_and_the_sub_cards_of_a_split_take_their_own
     world.assignments.tell(Delegation(to="satie", text="Relis."), Caller("session", handler(world, card).current.id))
     [delegated] = world.assignments.owned_by([handler(world, card).key])[handler(world, card).key].assignments
     assert (delegated.model, delegated.effort) == ("haiku", "")
-    made = world.cards.split(str(card), Split(cards=[SubCard(title="A", type="work"), SubCard(title="B", type="work")]))
+    made = sub_cards(world.cards, str(card), ("A", "work"), ("B", "work"))
     for sub in made:
         assert world.cards.get(str(sub.id)).card.tuning is None
         assert (handler(world, sub.id).model, handler(world, sub.id).effort) == ("opus", "high")

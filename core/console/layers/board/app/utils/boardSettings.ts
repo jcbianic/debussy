@@ -29,7 +29,7 @@ export function boardHealth({ file, board, dirty, refused = "", stale = false }:
 }
 
 export type BoardFamilyId =
-  | "board" | "repositories" | "recipes" | "states" | "columns" | "types" | "artifacts" | "activity" | "watch" | "split" | "targets" | "routines" | "presets" | "test"
+  | "board" | "repositories" | "recipes" | "states" | "columns" | "types" | "artifacts" | "activity" | "watch" | "targets" | "routines" | "presets" | "test"
   | "posts" | "groups" | "lots";
 export type BoardFamilyStatus = "set" | "default" | "warn" | "bad" | "unchecked";
 export type BoardAlert = { kind: "clone" | "routine"; place: string };
@@ -107,7 +107,6 @@ export const BOARD_FAMILIES = [
   { id: "artifacts", tables: ["[[types.artifacts]]", "[artifacts]"], list: true, icon: "i-lucide-files", label: tk("board.settings.family.artifacts"), none: tk("board.settings.none.artifacts") },
   { id: "activity", tables: ["[activity]"], list: false, icon: "i-lucide-activity", label: tk("board.settings.family.activity"), none: tk("board.settings.none.activity") },
   { id: "watch", tables: ["[watch]"], list: false, icon: "i-lucide-eye", label: tk("board.settings.family.watch"), none: tk("board.settings.none.watch") },
-  { id: "split", tables: ["[split]"], list: false, icon: "i-lucide-split", label: tk("board.settings.family.split"), none: tk("board.settings.none.split") },
   { id: "targets", tables: ["[targets]"], list: false, icon: "i-lucide-target", label: tk("board.settings.family.targets"), none: tk("board.settings.none.targets") },
   { id: "routines", tables: ["[[routines]]", "[routines.when]", "[routines.arms]"], list: true, icon: "i-lucide-repeat", label: tk("board.settings.family.routines"), none: tk("board.settings.none.routines") },
   { id: "presets", tables: ["[[presets]]", "[presets.states]", "[presets.paused]"], list: true, icon: "i-lucide-gauge", label: tk("board.settings.family.presets"), none: tk("board.settings.none.presets") },
@@ -145,7 +144,7 @@ const VIEWED: Record<string, (b: BoardView) => number> = {
   states: (b) => b.states.length, columns: (b) => b.columns.length, types: (b) => b.types.length, artifacts: (b) => sum(b.types, (t) => t.artifacts.length), repositories: (b) => b.repositories.length,
   recipes: (b) => b.recipes.length, routines: (b) => b.routines.length, presets: (b) => b.presets.length, test: (b) => b.tests.length, targets: (b) => b.targets.length,
   // Not tables: the view serves a value, or none. The activity's values are resolved (the engine's when the file says none), so they are shown only while the definition reads.
-  split: (b) => (b.split_parent ? 1 : 0), watch: (b) => (b.watch ? 1 : 0), activity: (b) => (b.problem ? 0 : 1),
+  watch: (b) => (b.watch ? 1 : 0), activity: (b) => (b.problem ? 0 : 1),
 };
 
 const some = (...xs: (BoardSay | false)[]): BoardSay[] => xs.filter((x): x is BoardSay => x !== false);
@@ -165,7 +164,6 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
     case "artifacts": return { figure: counted(new Set(board.types.flatMap((t) => t.artifacts.map((a) => a.id))).size, F.artifacts), facts: some(when(asked("deposit"), F.required), when(asked("demand"), F.demandable)) };
     case "activity": return { figure: board.activity.late ? { value: board.activity.late, unit: unit(U.late) } : { value: "" }, facts: FIRST[board.activity.first] ? [said(FIRST[board.activity.first]!)] : [] };
     case "watch": return { figure: board.watch ? { value: `${board.watch.stalled}m`, unit: unit(U.alert) } : { value: "" }, facts: board.watch ? some(said(F.pool, board.watch.pool), said(F.steward, undefined, { name: board.watch.steward.agent_name })) : [] };
-    case "split": return { figure: board.split_parent ? { value: board.split_parent } : { value: "" }, facts: [] };
     case "targets": return { figure: counted(board.targets.length, U.targets), facts: some(...(["cost", "lead", "stay"] as const).map((m) => when(board.targets.filter((x) => x.measure === m).length, F[m]))) };
     case "routines": return { figure: counted(board.routines.length, U.routines), facts: some(when(routines.filter((r) => r.held && r.held !== "waiting" && r.held !== "running").length, F.held)) };
     case "presets": return { figure: counted(board.presets.length, U.presets), facts: board.preset ? [said(F.preset, undefined, { name: board.presets.find((p) => p.id === board.preset)?.label ?? board.preset })] : [] };

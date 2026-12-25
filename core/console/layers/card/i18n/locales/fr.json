@@ -74,7 +74,7 @@
       "timeline": "Chronologie"
     },
     "split": {
-      "title": "Découpage",
+      "title": "Sous-cartes",
       "count": "{done}/{total} finies",
       "waiting": "{n} attend un Directeur | {n} attendent un Directeur",
       "follows": "Suit ses sous-cartes"

@@ -68,7 +68,7 @@ before(async () => {
   const move = (id, to) => d("card", "state", "--id", String(id), "--to", to);
   move(make(ENDED), "done");
   const mother = make(MOTHER);
-  const cut = JSON.parse(d("card", "split", "--id", mother, "--type", "work", "--title", "Le schéma de paiement", "--title", "L'échéancier du client", "--title", "Les relances", "--json"));
+  const cut = ["Le schéma de paiement", "L'échéancier du client", "Les relances"].map((title) => JSON.parse(d("card", "create", "--board", BOARD, "--type", "work", "--parent", mother, "--title", title, "--json")));
   move(cut[0].id, "build");
   move(cut[1].id, "review");
   for (let i = 1; i <= 8; i++) make(`Purge des comptes inactifs, lot ${i}`);

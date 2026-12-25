@@ -3,8 +3,9 @@ activity word and outcome, whether it is archived, and its sub-cards counted. Th
 
 import pytest
 
+from conftest import sub_cards
 from debussy.board import GroupIssues
-from debussy.card import Arm, Change, NewCard, Split, SubCard
+from debussy.card import Arm, Change, NewCard
 from debussy.git import Issue
 
 BOARD = """
@@ -75,7 +76,7 @@ def test_a_parent_card_counts_its_sub_cards_not_archived_and_a_later_split_does_
     mother = new(prog)
     before = prog.cards.progress(ids=[mother])[mother]
     assert (before.sub_done, before.sub_failed, before.sub_total) == (0, 0, 0)
-    made = prog.cards.split(str(mother), Split(cards=[SubCard(title=t) for t in ("Lien", "Rendu", "Cycle", "Tri")]))
+    made = sub_cards(prog.cards, str(mother), *(t for t in ("Lien", "Rendu", "Cycle", "Tri")))
     a, b, c, d = (m.id for m in made)
     prog.cards.set(str(a), Change.to_state("done"))
     prog.cards.set(str(b), Change.to_state("closed"))

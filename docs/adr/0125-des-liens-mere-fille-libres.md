@@ -1,8 +1,7 @@
 # ADR 0125 — Des liens mère-fille libres, et une mère que seul son handler déplace
 
 **Statut** : proposé (2026-12-22). Carte 642 de l'instance medicis. Architecte : Farrenc. Précédents : ADR 0047, ADR 0069, ADR 0102,
-ADR 0109, ADR 0124. Construit par tranches : D1 et D2 ci-dessous
-le sont, D4 aussi ; D3 ne l'est pas encore.
+ADR 0109, ADR 0124. Construit.
 
 ## Le problème
 
@@ -23,7 +22,8 @@ mère actuelle ou de la mère visée, le steward et le Directeur. Posé par le D
 geste ; la fille et les mères concernées sont prévenues, jamais l'auteur. Née fille, la carte prend le Directeur de sa mère (ADR 0102) et
 reçoit sa mère dans son premier message ; la naître revient au handler de la mère, au steward et au Directeur.
 
-**D3. `card split` et `[split]` disparaissent.** Le core garde le lien, pas la règle qui l'entourait.
+**D3. `card split` et `[split]` disparaissent.** Le core garde le lien, pas la règle qui l'entourait. Un board qui déclare encore
+`[split]` est refusé et renvoyé à `debussy update notes`. Le genre de journal `split` reste réservé : les anciens journaux se lisent.
 
 **D4. Attendre ses sous-cartes reste une règle du board** (`children`), comme le réveil de la mère. Une gate ne se dit qu'une fois par entrée dans un
 état : rattacher une sous-carte oublie ce qui a été dit des gates qui lisent les sous-cartes, et d'elles seules (celles des amonts

@@ -219,11 +219,6 @@ whose grammar is this module's:
     steward = "gestionnaire"            # optional with `meaning`: the post (like a state's `steward`) of the steward of the lots, conversations of their
                                         # own per lot (card 598): it reads cards, sets their lot, tells the handlers. None: a message to a lot is refused
 
-    [split]                             # optional: the type of the board's parent cards (ADR 0069): a card that is split becomes one, in the
-                                        # same operation, if its state is on that type's path; no `[split]`: a split leaves the card's type
-    parent = "large"                    # required: a type the board declares, with a state that reads its sub-cards (`children`) ahead of its
-                                        # birth state, in one step (card 418): else the mother would never be woken
-
     [targets]                           # optional: what the Director expects, figures that are indicative: nothing is refused or held back
                                         # for them, a card beyond one is told to the board's steward (ADR 0078)
     cost = { m = 8, s = 2.5 }           # optional: the most a card of a type should cost, in dollars (above 0), by type id
@@ -737,7 +732,6 @@ KEYS: dict[
             "presets",
             "watch",
             "lots",
-            "split",
             "targets",
             "test",
             "repositories",
@@ -798,7 +792,6 @@ KEYS: dict[
     "artifacts": frozenset({"first"}),
     "watch": frozenset({STEWARD, "pool", "stalled", "silent", "tries"}),
     "lots": frozenset({STEWARD, "meaning"}),
-    "split": frozenset({"parent"}),
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
     "targets.usual.figure": frozenset({"side", "low", "high"}),
     "test": frozenset({"id", "run", "cwd", "heavy", "report"}),
@@ -856,6 +849,12 @@ class _Reader:
                 "agents" if "agents" in data else "roles",
                 "ne se lit plus : un agent s'écrit dans agents/<id>.toml de l'instance ; le texte propre au board est le brief du poste"
                 ' (handler = { agents = "<id>", brief = "…" })',
+            )
+        if "split" in data:  # card 642: a sub-card is born or attached, never split off
+            raise self.bad(
+                "split",
+                "n'existe plus : retire la table, une carte ne se découpe plus, elle se rattache à une carte mère ; `debussy update notes` "
+                "dit comment",
             )
         self.keys(data, "", "")
         head = self.table(data.get("board"), "board")
@@ -1141,28 +1140,7 @@ class _Reader:
         if len(marked) > 1:
             raise self.bad("states", f"un seul état porte start = true, pas {', '.join(marked)}")
         cycle = Cycle(name, states, marked[0] if marked else ids[0])
-        parent = self.split(data["split"], [x.id for x in types]) if "split" in data else ""
-        cycle = replace(cycle, types=tuple(self.path(t, cycle) for t in types), parent=parent)
-        mother = cycle.type(parent) if parent else None
-        if mother is not None and not cycle.reunites(mother, cycle.birth(mother)):
-            at = cycle.birth(mother)
-            raise self.bad(
-                "split.parent",
-                f'une carte « {mother.id} » née à {at} n\'a devant elle aucun état qui lit ses sous-cartes ({{ children = "ended" }}) : '
-                f"la mère découpée à {at} ne serait jamais réveillée ; ouvre un tel état depuis {at} (`from`)",
-            )
-        return cycle
-
-    def split(self, value: Any, types: list[str]) -> str:
-        """The board's `[split]` (ADR 0069): `parent`, required, the type a split gives its card, one the board declares."""
-        s = self.table(value, "split")
-        self.keys(s, "split", "split")
-        if "parent" not in s:
-            raise self.bad("split.parent", 'le type que prend une carte qu\'on découpe : parent = "large" (un type du board)')
-        parent = s["parent"]
-        if not isinstance(parent, str) or parent not in types:
-            raise self.bad("split.parent", f"un type que le board déclare, pas {parent!r} : {', '.join(types) or 'aucun'}")
-        return parent
+        return replace(cycle, types=tuple(self.path(t, cycle) for t in types))
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
         self.keys(x, at, "types")

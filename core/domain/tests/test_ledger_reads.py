@@ -7,9 +7,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from conftest import sub_cards
 from debussy.agent import AssignmentTell, Birth
 from debussy.artifact import Artifacts
-from debussy.card import NewCard, Split, SubCard
+from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import SetCeilings, Start, Tell
 
@@ -73,7 +74,7 @@ def test_the_line_of_jobs_is_read_by_an_index(world):
 def test_a_card_s_sub_cards_are_read_by_an_index(world):
     world.define("cut", BOARD)
     mother = world.cards.create(NewCard(title="Regrouper", board="cut")).id
-    world.cards.split(str(mother), Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    sub_cards(world.cards, str(mother), "Lien", "Rendu")
     assert scans(world, lambda: world.cards.get(str(mother))) == []
 
 

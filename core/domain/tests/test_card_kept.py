@@ -5,7 +5,7 @@ cards is what a reading that keeps nothing says. Through the interface, on an in
 
 import pytest
 
-from conftest import seen_of
+from conftest import seen_of, sub_cards
 from debussy import git
 from debussy.card import (
     Answer,
@@ -18,8 +18,6 @@ from debussy.card import (
     Measure,
     NewCard,
     Progress,
-    Split,
-    SubCard,
     Write,
 )
 from debussy.journal import Entry, Journal
@@ -237,9 +235,9 @@ def life(w):
     yield "unblocked"
     mother = new(w, "Une mère")
     yield "born beside them"
-    subs = [str(x.id) for x in w.cards.split(mother, Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))]
+    subs = [str(x.id) for x in sub_cards(w.cards, mother, "Un", "Deux")]
     rest(w)
-    yield "split"
+    yield "their sessions rested"
     change(subs[0], Change.to_state("done"))
     yield "a sub-card done"
     change(subs[1], Change.to_state("done"))

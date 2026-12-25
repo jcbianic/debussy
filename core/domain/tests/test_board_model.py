@@ -1884,118 +1884,14 @@ def test_ended_implies_decided():
                 assert c.holds(t, c.ChildrenDecided("framing"), f)
 
 
-SPLIT_STATES = '[[states]]\nid = "framing"\n[[states]]\nid = "build"\n[[states]]\nid = "delivered"\nend = "success"\nwhen = { children = "ended" }\n[[states]]\nid = "closed"\nend = "failure"\n'
-SPLIT_TYPES = (
-    '[[types]]\nid = "work"\nlabel = "Travail"\n[[types]]\nid = "large"\nlabel = "Large"\nstates = ["framing", "build", "delivered"]\n'
-)
-
-
-def split_board(split='[split]\nparent = "large"\n'):
-    return grammar.parse(minimal(SPLIT_TYPES + split, states=SPLIT_STATES))
-
-
-def test_split_parent_is_read_from_the_file():
-    assert split_board().cards.parent == "large"
-
-
-def test_a_board_without_split_has_no_parent_type():
-    d = split_board("")
-    assert d.cards.parent == "" and d.cards.parent_type(Facts(state="framing", type="work")) is None
-
-
-def test_without_a_key_no_type_is_a_parent_type_whatever_the_card_s_type():
-    d = split_board("")
-    assert d.cards.parent_type(Facts(state="framing", type="large")) is None
-
-
-def test_a_split_that_names_no_type_of_the_board_is_refused():
-    why = refused(minimal(SPLIT_TYPES + '[split]\nparent = "huge"\n', states=SPLIT_STATES))
-    assert "split.parent" in why and "work, large" in why
-
-
-def test_an_unknown_key_of_split_is_refused():
-    assert "split" in refused(minimal(SPLIT_TYPES + '[split]\nparent = "large"\nnope = 1\n', states=SPLIT_STATES))
-
-
-def test_split_without_parent_is_refused():
-    assert "split.parent" in refused(minimal(SPLIT_TYPES + "[split]\n", states=SPLIT_STATES))
-
-
-def test_the_parent_type_is_none_without_a_key_or_for_a_card_already_of_it_else_the_type_its_path_holds():
-    d = split_board()
-    assert d.cards.parent_type(Facts(state="framing", type="large")) is None
-    mother = Facts(state="framing", type="work")
-    assert [t.id for t in (d.cards.parent_type(mother), Cycles.of(d.cards).cards.parent_type(mother)) if t] == ["large", "large"]
-
-
-def test_a_parent_type_whose_path_misses_the_state_refuses_the_split_in_french():
-    with pytest.raises(DomainError) as e:
-        split_board().cards.parent_type(Facts(state="closed", type="work"))
-    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PATH") and "ne se découpe pas à cet état" in e.value.why
-
-
-GATE = '[[states]]\nid = "delivered"\nend = "success"\nwhen = { children = "ended" }\n'
-LARGE = '[[types]]\nid = "work"\nlabel = "Travail"\n[[types]]\nid = "large"\nlabel = "Large"\nfrom = {{ delivered = {src} }}\n'
-LEVELS = '[[states]]\nid = "framing"\n[[states]]\nid = "go"\n' + GATE
-
-
-@pytest.mark.proves("418:C4")
-def test_a_split_parent_with_no_gate_reading_its_sub_cards_ahead_of_its_birth_is_refused():
-    why = refused(minimal(LARGE.format(src='["go"]') + '[split]\nparent = "large"\n', states=LEVELS))
-    assert "split.parent" in why and "large" in why and "framing" in why
-
-
-def test_the_board_of_debussy_reads_its_split_parent_delivered_from_framing_and_go():
-    d = grammar.parse(minimal(LARGE.format(src='["framing", "go"]') + '[split]\nparent = "large"\n', states=LEVELS))
-    large = d.cards.type("large")
-    assert large is not None and d.cards.reunites(large, "framing")
-
-
-def test_a_split_parent_alone_on_its_board_is_checked_at_its_birth_only():
-    states = '[[states]]\nid = "framing"\n[[states]]\nid = "build"\n[[states]]\nid = "delivered"\nend = "success"\nwhen = { children = "ended" }\n'
-    large = '[[types]]\nid = "large"\nlabel = "Large"\nstates = ["framing", "delivered"]\n[split]\nparent = "large"\n'
-    assert grammar.parse(minimal(large, states=states)).cards.parent == "large"
+@pytest.mark.proves("642:C7")
+def test_a_board_that_still_declares_split_is_refused_and_told_where_to_read_how():
+    why = refused(minimal('[[types]]\nid = "large"\n[split]\nparent = "large"\n'))
+    assert why.startswith("split : ") and "rattache" in why and "debussy update notes" in why
 
 
 def tied(types, states):
     return grammar.parse(minimal(types, states=states)).cards
-
-
-HEAD = '[[types]]\nid = "work"\nlabel = "Travail"\n'
-
-
-def test_a_state_with_no_from_has_a_gate_that_reads_its_sub_cards_ahead():
-    cards = tied(HEAD, '[[states]]\nid = "framing"\n' + GATE)
-    assert cards.reunites(cards.types[0], "framing")
-
-
-def test_a_gate_is_ahead_in_one_step_not_in_the_graph():
-    cards = tied(HEAD, '[[states]]\nid = "framing"\n[[states]]\nid = "go"\n' + GATE.replace("\n", '\nfrom = ["go"]\n', 1))
-    t = cards.types[0]
-    assert not cards.reunites(t, "framing") and cards.reunites(t, "go")
-
-
-def test_a_gate_on_the_decision_of_the_sub_cards_counts_as_well():
-    gate = '[[states]]\nid = "ongoing"\nwhen = { children = { decision = "framing" } }\n'
-    types = (
-        HEAD
-        + '[[types.artifacts]]\nid = "framing"\nlabel = "Cadrage"\n[[types.decisions]]\nid = "framing"\nlabel = "Cadrage"\non = ["framing"]\noptions = [{ id = "go", label = "Go", green = true }]\n'
-    )
-    cards = tied(types, '[[states]]\nid = "framing"\n' + gate)
-    assert cards.reunites(cards.types[0], "framing")
-
-
-def test_a_gate_that_reads_no_sub_card_is_no_reunion_and_the_state_itself_is_not_ahead():
-    cards = tied(HEAD, '[[states]]\nid = "framing"\nwhen = { children = "ended" }\n[[states]]\nid = "go"\n')
-    assert not cards.reunites(cards.types[0], "framing") and cards.reunites(cards.types[0], "go")
-
-
-def test_parent_type_refuses_a_mother_with_no_reunion_through_the_cycles_too():
-    d = grammar.parse(minimal(SPLIT_TYPES, states=SPLIT_STATES.replace('when = { children = "ended" }\n', "")))
-    for cards in (d.cards, Cycles.of(d.cards).cards):
-        with pytest.raises(DomainError) as e:
-            cards.parent_type(Facts(state="framing", type="work"))
-        assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NO_REUNION")
 
 
 SERVER = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "app"\nlabel = "L\'application"\nform = "server"\n'

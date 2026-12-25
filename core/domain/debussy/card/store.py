@@ -158,7 +158,7 @@ SCHEMA_V16 = """
     DROP TABLE card_watch_told;
 """
 
-# The card a card was born of by a split (ADR 0069), fixed at birth; 0: none. No list of sub-cards is kept: they are read by this column.
+# A sub-card's parent card (ADR 0069, 0125); 0: none. No list of sub-cards is kept: they are read by this column.
 SCHEMA_V17 = """
     ALTER TABLE cards ADD COLUMN parent INTEGER NOT NULL DEFAULT 0;
     CREATE INDEX cards_parent ON cards(parent) WHERE parent != 0;
@@ -466,11 +466,11 @@ class CardStore:
         return found
 
     def sub_cards(self, parent: int) -> list[int]:
-        """The numbers of the cards born of `parent`'s split, archived ones too, in order."""
+        """The numbers of `parent`'s sub-cards, archived ones too, in order."""
         return [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE parent != 0 AND parent=? ORDER BY id", (parent,))]
 
     def children(self, parents: Iterable[int]) -> dict[int, list[int]]:
-        """Of each of `parents`, the numbers of the cards born of its split, archived ones too, in order (a card with none is left out)."""
+        """Of each of `parents`, the numbers of its sub-cards, archived ones too, in order (a card with none is left out)."""
         sql = "SELECT parent, id FROM cards WHERE parent != 0 AND parent IN (SELECT value FROM json_each(?)) ORDER BY id"
         found: dict[int, list[int]] = {}
         for r in self._db.execute(sql, (json.dumps(list(parents)),)):
