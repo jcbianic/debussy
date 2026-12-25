@@ -766,7 +766,7 @@ INTERFACE = {
     ),
     "agent": (
         68,  # card 661: + `Leave`, that request through the one door `tell`; + `SCHEMA_V16`, the ledger's entry that finds a page of the assignments and a thread by an index
-        58,  # card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads; + `filed`: the setup counts the agents the instance declares, without reading what each of them cost
+        59,  # card 671: + `Assignments.players`, the agents of many sessions in one read, for the journal and what waits on a card; card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads; + `filed`: the setup counts the agents the instance declares, without reading what each of them cost
     ),
     "board": (
         86,  # card 670 (T1): + `SCHEMA_V25`, the signed switch of a routine

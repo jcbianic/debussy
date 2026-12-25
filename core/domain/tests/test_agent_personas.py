@@ -3,9 +3,12 @@ persona of the day is read at each display and each launch; with no line in `cas
 
 import hashlib
 
+import pytest
+
 from conftest import write_persona
 from debussy.agent import AgentEdit, AssignmentTell, Birth, NewAgent
 from debussy.kernel.caller import DIRECTOR
+from debussy.session import Start, Tell
 
 FARRENC = 'name = "Farrenc"\nface = "avatars/farrenc.png"\npersonality = "Rigoureuse."\n'
 CLARA = 'name = "Clara"\npersonality = "Vive."\n'
@@ -154,3 +157,20 @@ def test_reading_writes_nothing(world):
     world.assignments.persona("assignment:1")
     world.assignments.miscast()
     assert digest() == before
+
+
+def test_players_gives_each_session_the_agent_that_plays_it(world):
+    id = agent(world)
+    persona(world, "farrenc", FARRENC)
+    cast(world, **{id: "farrenc"})
+    launch(world, id)
+    played = world.sessions.get("n-1").session.id
+    world.sessions.tell(Tell(name="bob", text="bonjour", start=Start(cwd=".")))
+    alone = world.sessions.get("bob").session.id
+    found = world.assignments.players([played, alone, "id-9999"])
+    assert {k: (p.id, p.name, p.has_face) for k, p in found.items()} == {played: (id, "Farrenc", True)}
+
+
+def test_players_of_nobody_reads_nothing(world, monkeypatch):
+    monkeypatch.setattr(world.sessions, "states", lambda ids: pytest.fail("lu"))
+    assert world.assignments.players([]) == {}

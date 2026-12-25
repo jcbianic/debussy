@@ -1975,6 +1975,19 @@ class Assignments:
             for id in asked
         }
 
+    def players(self, ids: Iterable[str]) -> dict[str, AgentPersona]:
+        """The agent that plays each of these sessions (`ids`), by session's id: a session no agent plays has no entry. One read of the
+        sessions' states and one of the assignments, none when there is no id; then `agent_personas`."""
+        asked = set(ids)
+        if not asked:
+            return {}
+        states = self._sessions.states(asked)
+        held = {s.id: int(s.owner.removeprefix("assignment:")) for s in states.values() if s.owner.startswith("assignment:")}
+        with self._lock:
+            entries = self._store.entries(list(set(held.values())))
+        personas = self.agent_personas(e.role for e in entries.values())
+        return {id: personas[entries[n].role] for id, n in held.items() if n in entries}
+
     @contextlib.contextmanager
     def naming(self) -> Iterator[None]:
         """One read that names agents many times (once for each owner it reads): their files are `stat`ed at its first name and not

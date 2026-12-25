@@ -2471,6 +2471,7 @@ class _Reader:
         with b._lock:
             named = {e.owner: x.name for e in entries if (x := b._store.board(e.owner.partition(":")[2]))}
         names = b._actors(builtins.list(entries))
+        players = b._agents.players(e.actor.ref for e in entries if e.actor.kind == "session")
         return [
             Line(
                 id=e.id or 0,
@@ -2484,6 +2485,10 @@ class _Reader:
                 note=e.data.get("cause", "") if e.kind == "incident" else e.data.get("act", "") if e.kind == "lot" else "",
                 about=f"card:{e.data['card']}" if e.kind == "incident" and e.data.get("card") else "",
                 role=_ROLES.get(e.kind, "says"),
+                player=p.id if p else "",
+                player_name=p.name if p else "",
+                has_face=p.has_face if p else False,
             )
             for e in entries
+            for p in [players.get(e.actor.ref) if e.actor.kind == "session" else None]
         ]

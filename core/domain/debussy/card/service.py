@@ -3476,7 +3476,8 @@ class _Reader:
             held = {
                 p: a for held in c._artifacts.of_each({e.owner for e in entries if e.kind == "artifact"}).values() for p, a in held.items()
             }
-        return j.lines(entries, cards, c._reading.names(e.actor for e in entries), c._words(cards.values()), held)
+        players = c._reading.personas(e.actor for e in entries)
+        return j.lines(entries, cards, c._reading.names(e.actor for e in entries), c._words(cards.values()), held, players)
 
     def waits(self, owners: Iterable[str] | Every, since: str, until: str, moved: Iterable[str]) -> builtins.list[Wait]:
         """The Director's waits on these cards (`ALL`: every card) that overlap [`since`, `until`) or are open now, the one definition of

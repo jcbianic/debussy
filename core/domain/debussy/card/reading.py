@@ -1322,21 +1322,9 @@ class Reading:
         """The names of `parties`, which a view shows by their names (`kernel.caller.shown`)."""
         return self._sessions.names(party_key(p) for p in parties)
 
-    def personas(self, parties: Iterable[Caller]) -> dict[str, AgentPersona | None]:
-        """The persona of the agent that plays each session among `parties`, by its id (None when none does): one read of the sessions
-        (`states`, which gives their owners) and one of each distinct owner's persona, whatever the number of lines. No read when no
-        party is a session (the home, which reads this list in a loop, is most often there)."""
-        ids = {p.ref for p in parties if p.kind == "session"}
-        if not ids:
-            return {}
-        owners = {s.id: s.owner for s in self._sessions.states(ids).values()}
-        found: dict[str, AgentPersona | None] = {}
-        for owner in set(owners.values()):
-            try:
-                found[owner] = self._agents.persona(owner)
-            except DomainError:
-                found[owner] = None
-        return {id: found[owner] for id, owner in owners.items()}
+    def personas(self, parties: Iterable[Caller]) -> dict[str, AgentPersona]:
+        """The agent that plays each session among `parties`, by its id (`Assignments.players`)."""
+        return self._agents.players(p.ref for p in parties if p.kind == "session")
 
     def words(self, boards: Mapping[str, Cycles | None]) -> dict[str, BoardWords]:
         """What a person reads of each of these boards (their cycles when the caller has read them): a board that does not read is its id."""

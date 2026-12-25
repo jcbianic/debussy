@@ -31,6 +31,11 @@ donne `answers`, un genre qu'un autre répond donne `asks`, tout autre `says`.
 
 *Amendé le 2026-11-23 (carte 116) : le rôle `flags` (« signale ») s'ajoute à la liste. `Line` gagne `about`, le propriétaire dont parle la ligne (`<genre>:<réf>`, opaque, vide : le sien), que le lecteur du board remplit avec la carte d'un incident ; la cause passe dans `note`.*
 
+*Amendé le 2026-12-25 (carte 671) : la ligne dit qui joue et vers où. `Line` gagne `player` (identifiant opaque de qui joue la session
+qui a écrit ; vide : personne, le Directeur et le moteur n'ont pas de session), `player_name` et `has_face`. `file` gagne `url` (vide : pas
+un lien) et `form`, la forme que le type déclare (`file`, `link`, `captures`, `prototype`…) ; un dépôt libre la tient de son adresse, un
+type retiré du board vaut `file`. Les deux lecteurs les remplissent par une seule lecture des sessions et de leurs affectations.*
+
 **D3. La page est un jour civil UTC.** `page(scope, actor, state, day | before | after)` rend au plus 500 lignes dans l'ordre des
 places. Sans fenêtre, le dernier jour qui a des lignes ; `day`, ce jour ; `before` une place, les lignes avant elle en remontant jusqu'au
 début du jour de la ligne qui la précède (la suite d'un jour de plus de 500 lignes, ou la veille, les jours vides sautés) ; `after` une
