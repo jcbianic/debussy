@@ -1984,7 +1984,7 @@ class Assignments:
         states = self._sessions.states(asked)
         held = {s.id: int(s.owner.removeprefix("assignment:")) for s in states.values() if s.owner.startswith("assignment:")}
         with self._lock:
-            entries = self._store.entries(list(set(held.values())))
+            entries = self._store.works_for(set(held.values()))
         personas = self.agent_personas(e.role for e in entries.values())
         return {id: personas[entries[n].role] for id, n in held.items() if n in entries}
 
