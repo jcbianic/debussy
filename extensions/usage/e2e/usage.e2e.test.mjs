@@ -164,6 +164,15 @@ async function leave(name) {
   for (let i = 0; i < 300 && visits() === before; i++) await new Promise((r) => setTimeout(r, 200));
   assert.ok(visits() > before, `the visit of ${name} is recorded`);
 }
+/** Loads the page: the digest its server read, which the browser draws and asks for no more (one more visit recorded in between, it would draw another). */
+async function digestDrawn() {
+  const from = requests.length;
+  await page.goto(`${BASE}/usage`);
+  await hydrated();
+  await page.locator("[data-test=usage-digest]").waitFor();
+  assert.deepEqual(requests.slice(from).filter((u) => u.includes("/api/usage/digest")), [], "read by the server, then by the browser");
+  return page.evaluate(() => window.useNuxtApp().payload.data["usage-digest"]);
+}
 
 test("`g u`, the sidebar entry's key, shows the digest, which says the page of the card by its route name", EACH, async () => {
   await page.goto(`${BASE}/`);
@@ -206,17 +215,13 @@ test("« Analyser » previews the digest, creates nothing before the confirmatio
   await hydrated();
   await page.waitForTimeout(1500);
   await leave("cards-id");
-  let shown = null;
-  page.on("response", async (r) => { if (r.url().includes("/api/usage/digest")) shown = (await r.json()).markdown; });
-  await page.goto(`${BASE}/usage`);
-  await hydrated();
-  await page.locator("[data-test=usage-digest]").waitFor();
+  const { markdown: shown } = await digestDrawn();
   await page.locator("[data-test=usage-analyse]").click();
   const preview = page.locator("[data-test=usage-preview]");
   await preview.waitFor();
   assert.match(await preview.innerText(), /cards-id/);
   assert.equal(posted().length, 0, "no card is created before the confirmation");
-  assert.ok(shown?.includes("cards-id"), "the digest read for the preview");
+  assert.ok(shown.includes("cards-id"), "the digest read for the preview");
   const created = page.waitForResponse((r) => r.url().includes("/api/usage/analyses"));
   await page.locator("[data-test=usage-confirm]").click();
   const made = await (await created).json();
@@ -249,11 +254,7 @@ test("the page draws the figures: a drawing and its total a section, bars with t
   await hydrated();
   await page.waitForTimeout(1500);
   await leave("boards-id");
-  let served = null;
-  page.on("response", async (r) => { if (r.url().includes("/api/usage/digest")) served = await r.json(); });
-  await page.goto(`${BASE}/usage`);
-  await hydrated();
-  await page.locator("[data-test=usage-digest]").waitFor();
+  const served = await digestDrawn();
   assert.equal(await page.locator("[data-test=usage-tiles]").count(), 0, "the tiles are gone: the totals head their sections");
   const row = page.locator("[data-test=usage-page]", { hasText: "boards-id" });
   assert.match(await row.innerText(), /boards-id[\s\S]*visite/, "the row says its figure in text");
@@ -282,7 +283,6 @@ test("each section is read on its drawing with its exact figure written beside i
     await reader?.close();
     reader = await browser.newContext({ viewport: { width: 1200, height: 800 } });
     await reader.addCookies([{ name, value, url: BASE }, { name: "debussy-lang-demo", value: tongue, url: BASE }]);
-    await reader.route(/\/api\/usage\/events$/, (r) => r.fulfill({ status: 204 }));   // the readers leave no trace of their own: the digest is read by the server, then by the browser, and one recorded in between would change it
     page = await reader.newPage();
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
     page.on("pageerror", (e) => errors.push(String(e)));

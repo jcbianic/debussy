@@ -4,24 +4,27 @@ definePageMeta({ crumbs: [{ label: tk("usage.title") }] });
 const { t, locale } = useI18n();
 useHead({ title: () => t("usage.title") });
 const api = useUsageApi();
-const digest = ref<UsageDigest | null>(null);
-const days = ref("7");
-const failure = ref("");
+const why = (e: unknown) => String((e as { data?: { detail?: string } })?.data?.detail ?? (e as Error)?.message ?? e);
+const digestOf = (days: number) => api.digest(days).catch(() => api.digest(1));   // fewer than 7 days kept: the window falls back to one
+// The first comes with the page: read by hand in the setup, the browser asked again for what the server had read, and drew another when a visit had been recorded in between.
+const first = usePolledRead("usage-digest", () => digestOf(7), { outside: true, fresh: true, when: () => false });
+await first.ready;
+const digest = ref(first.data.value ?? null);
+const days = ref(String(digest.value?.days ?? 7));
+const failure = ref(first.error.value ? why(first.error.value) : "");
 const busy = ref(false);
 const confirmingClear = ref(false);
 const previewing = ref<string | null>(null);
 const copied = ref(false);
-const why = (e: unknown) => String((e as { data?: { detail?: string } })?.data?.detail ?? (e as Error)?.message ?? e);
 const say = useUsageSay();
 
 async function read() {
   try {
-    digest.value = await api.digest(Number(days.value)).catch(() => api.digest(1));   // fewer than 7 days kept: the window falls back to one
+    digest.value = await digestOf(Number(days.value));
     if (digest.value.days !== Number(days.value)) days.value = String(digest.value.days);
     failure.value = "";
   } catch (e) { failure.value = why(e); }
 }
-await read();
 watch(days, () => { if (digest.value && Number(days.value) !== digest.value.days) void read(); });
 const windows = computed(() => usageWindows(digest.value?.kept ?? 1).map((n) => ({ id: String(n), label: t("usage.windowDays", { n }) })));
 
