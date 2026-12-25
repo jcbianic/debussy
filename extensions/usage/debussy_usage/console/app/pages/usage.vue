@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The preview is the very text the server returned; what « Analyser… » posts when confirmed is that string, nothing recomposed. Nothing is drawn that the text does not say. Read on demand, never polled.
+// The preview is the very text the server returned; what « Analyser… » posts when confirmed is that string, nothing recomposed. Nothing is drawn that the text does not say.
 definePageMeta({ crumbs: [{ label: tk("usage.title") }] });
 const { t, locale } = useI18n();
 useHead({ title: () => t("usage.title") });
@@ -7,26 +7,34 @@ const api = useUsageApi();
 const why = (e: unknown) => String((e as { data?: { detail?: string } })?.data?.detail ?? (e as Error)?.message ?? e);
 const digestOf = (days: number) => api.digest(days).catch(() => api.digest(1));   // fewer than 7 days kept: the window falls back to one
 // The first comes with the page: read by hand in the setup, the browser asked again for what the server had read, and drew another when a visit had been recorded in between.
-// Asked again while it fails, and by the console in a page the browser takes from its own copy (Back): the answer is drawn, unless another window is.
-const first = usePolledRead("usage-digest", () => digestOf(7), { outside: true, fresh: true, when: (d) => !d });
+// Asked again while it fails, and by the console in a page the browser takes from its own copy (Back): the answer is drawn, unless the page itself asked for one since.
+const first = usePolledRead("usage-digest", () => digestOf(7), { outside: true, fresh: true, when: (d) => d === undefined });
 await first.ready;
 const digest = ref(first.data.value ?? null);
 const days = ref(String(digest.value?.days ?? 7));
-const failure = ref(first.error.value ? why(first.error.value) : "");
-watch(first.data, (d) => { if (d && (digest.value?.days ?? d.days) === d.days) { digest.value = d; days.value = String(d.days); failure.value = ""; } });
+const draw = (d: UsageDigest) => { digest.value = d; days.value = String(d.days); };
+const asked = ref(0);   // by the page itself: what it asked last is what it draws
+watch(first.data, (d) => { if (d && !asked.value) draw(d); });
+const refused = ref("");   // why a gesture failed
+const failure = computed(() => refused.value || (first.error.value && !asked.value ? why(first.error.value) : ""));
 const busy = ref(false);
 const confirmingClear = ref(false);
-const previewing = ref<string | null>(null);
+const previewing = ref<UsageDigest | null>(null);
 const copied = ref(false);
 const say = useUsageSay();
 
+/** The digest it draws: none if it fails, or if another is asked meanwhile. */
 async function read() {
+  const mine = ++asked.value;
   try {
-    digest.value = await digestOf(Number(days.value));
-    if (digest.value.days !== Number(days.value)) days.value = String(digest.value.days);
-    failure.value = "";
-  } catch (e) { failure.value = why(e); }
+    const d = await digestOf(Number(days.value));
+    if (mine !== asked.value) return null;
+    draw(d);
+    refused.value = "";
+    return d;
+  } catch (e) { if (mine === asked.value) refused.value = why(e); return null; }
 }
+async function preview() { previewing.value = await read(); }   // read at the press: the page may be drawn on an old one
 watch(days, () => { if (digest.value && Number(days.value) !== digest.value.days) void read(); });
 const windows = computed(() => usageWindows(digest.value?.kept ?? 1).map((n) => ({ id: String(n), label: t("usage.windowDays", { n }) })));
 
@@ -50,16 +58,16 @@ const day = (iso: string) => new Intl.DateTimeFormat(locale.value, { timeZone: "
 
 async function clear() {
   busy.value = true;
-  try { await api.clear(); confirmingClear.value = false; await read(); } catch (e) { failure.value = why(e); } finally { busy.value = false; }
+  try { await api.clear(); confirmingClear.value = false; await read(); } catch (e) { refused.value = why(e); } finally { busy.value = false; }
 }
 async function entrust() {
-  if (previewing.value === null || !digest.value) return;
+  if (!previewing.value) return;
   busy.value = true;
   try {
-    const { card } = await api.analyse({ days: digest.value.days, markdown: previewing.value });
+    const { card } = await api.analyse({ days: previewing.value.days, markdown: previewing.value.markdown });
     previewing.value = null;
     await navigateTo(`/cards/${card}`);
-  } catch (e) { failure.value = why(e); } finally { busy.value = false; }
+  } catch (e) { refused.value = why(e); } finally { busy.value = false; }
 }
 async function copy() {
   copied.value = await copyText(digest.value?.markdown ?? "");
@@ -84,7 +92,7 @@ async function copy() {
           <UButton size="sm" color="neutral" variant="ghost" :label="t('usage.keep')" data-test="usage-clear-keep" @click="confirmingClear = false" />
         </span>
         <UButton v-else size="sm" color="neutral" variant="outline" icon="i-lucide-trash-2" :label="t('usage.clear')" data-test="usage-clear" @click="confirmingClear = true" />
-        <UButton size="sm" icon="i-lucide-sparkles" :label="t('usage.analyse')" :disabled="!!digest.why" :title="digest.why || t('usage.analyseHint')" data-test="usage-analyse" @click="previewing = digest.markdown" />
+        <UButton size="sm" icon="i-lucide-sparkles" :label="t('usage.analyse')" :disabled="!!digest.why" :title="digest.why || t('usage.analyseHint')" data-test="usage-analyse" @click="preview" />
       </template>
     </template>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="usage-failure">{{ t("usage.failed", { why: failure }) }}</BaseNotice>
@@ -171,7 +179,7 @@ async function copy() {
     <UModal :open="previewing !== null" :title="t('usage.previewTitle')" @update:open="(o: boolean) => { if (!o) previewing = null; }">
       <template #body>
         <p>{{ t("usage.previewHint", { board: digest?.board ?? "" }) }}</p>
-        <pre class="usage-raw" data-test="usage-preview">{{ previewing }}</pre>
+        <pre class="usage-raw" data-test="usage-preview">{{ previewing?.markdown }}</pre>
         <div class="usage-buttons">
           <UButton :label="busy ? t('usage.confirming') : t('usage.confirm')" :loading="busy" data-test="usage-confirm" @click="entrust" />
           <UButton color="neutral" variant="ghost" :label="t('usage.cancel')" data-test="usage-cancel" @click="previewing = null" />
