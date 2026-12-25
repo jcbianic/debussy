@@ -20,7 +20,7 @@ const { boards } = useBoardList();
 const { director } = useDirectorSpeaker();
 const { lines, failure, latest } = useBoardDay(() => day.value);
 const net = computed(() => (lines.value ? dayNetwork(day.value, lines.value, boards.value) : null));
-const { i, max, playing, speed, toggle, seek } = useBoardReplay(() => net.value);
+const { i, max, playing, speed, sought, toggle, seek } = useBoardReplay(() => net.value);
 /** Space plays and pauses while the focus is on the network, but where Space already means something (ADR 0031: no key bound on the page). */
 function space(e: KeyboardEvent) {
   if (e.repeat || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -47,7 +47,7 @@ watch(day, () => { selected.value = null; });
         <p v-else class="day-facts" data-later />
       </div>
       <div v-if="net" :class="{ 'day-grid': net.nodes.length }">
-        <BoardDayStage :net="net" :i="i" :day="day" :director="director" :selected="selected" :speed="speed" :latest="latest" data-later @select="selected = $event" @day="show" />
+        <BoardDayStage :net="net" :i="i" :day="day" :director="director" :selected="selected" :speed="speed" :quick="sought" :latest="latest" data-later @select="selected = $event" @day="show" />
         <template v-if="net.nodes.length">
           <BoardDayPlayer :net="net" :i="i" :today="day === today" :playing="playing" :speed="speed" :selected="selected" data-test="day-player" data-later @toggle="toggle" @seek="seek" @speed="speed = $event" @end="seek(max)" />
           <BoardDaySide :net="net" :i="i" :day="day" :director="director" :selected="selected" data-test="day-side" data-later @select="selected = $event" />

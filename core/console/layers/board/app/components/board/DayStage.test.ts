@@ -156,3 +156,16 @@ test("an empty day offers the last one that has lines", async (t) => {
   go.click();
   assert.deepEqual(s.emitted.day, [["2026-11-27"]]);
 });
+
+test("after a jump by the hand the nodes are in their place within .2 s (ADR 0126)", async (t) => {
+  const { waiting } = held(t);
+  let now = 0;
+  const s = await stage({ reduced: false });
+  await s.set({ quick: true, net: net(2), i: 1 });
+  const run = () => { now += 16; for (const f of waiting.splice(0)) f(now); };
+  for (let k = 0; k < 13; k++) run();   // 208 ms
+  const at = place(node(s, "c:2"));
+  for (let k = 0; k < 500 && waiting.length; k++) run();
+  const end = place(node(s, "c:2"));
+  assert.ok(Math.hypot(end[0] - at[0], end[1] - at[1]) < 8, `still ${Math.hypot(end[0] - at[0], end[1] - at[1])} px to go`);
+});

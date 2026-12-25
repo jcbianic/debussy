@@ -9,6 +9,7 @@ export function useBoardReplay(net: () => DayNet | null) {
   const i = computed(() => Math.min(at.value ?? max.value, max.value));
   const playing = ref(false);
   const speed = ref(1);
+  const sought = ref(false);   // the minute shown was reached by the hand: what moves settles at once (ADR 0126)
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function pause() {
@@ -17,6 +18,7 @@ export function useBoardReplay(net: () => DayNet | null) {
   }
   function seek(to: number) {
     pause();
+    sought.value = true;
     at.value = to >= max.value ? null : Math.max(0, to);
   }
   /** A busy minute holds up to three times longer. */
@@ -33,14 +35,17 @@ export function useBoardReplay(net: () => DayNet | null) {
     if (!max.value) return;
     if (i.value >= max.value) at.value = 0;
     playing.value = true;
+    sought.value = false;
     wait();
   }
   watch(speed, () => { if (playing.value) { clearTimeout(timer); wait(); } }, { flush: "sync" });
   watch(() => net()?.day, () => { pause(); at.value = null; }, { flush: "sync" });
 
+  watch(net, () => { sought.value = false; }, { flush: "sync" });
+
   const hidden = () => { if (document.hidden) pause(); };
   onMounted(() => document.addEventListener("visibilitychange", hidden));
   onBeforeUnmount(() => { pause(); document.removeEventListener("visibilitychange", hidden); });
 
-  return { i, max, playing: readonly(playing), speed, toggle, seek };
+  return { i, max, playing: readonly(playing), speed, sought: readonly(sought), toggle, seek };
 }

@@ -68,3 +68,16 @@ test("at the end the cursor follows the new lines; gone back, it is never brough
   assert.equal(r.i.value, 2, "another day opens at its end");
   await unmount();
 });
+
+test("a jump by the hand is said as such, until the day plays or a line comes", async () => {
+  const { of, result: r, unmount } = await replay();
+  assert.equal(r.sought.value, false);
+  r.seek(1);
+  assert.equal(r.sought.value, true);
+  r.toggle();
+  assert.equal(r.sought.value, false);
+  r.seek(3);
+  of.value = net(5);
+  assert.equal(r.sought.value, false);
+  await unmount();
+});

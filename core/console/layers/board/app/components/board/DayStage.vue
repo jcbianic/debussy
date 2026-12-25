@@ -6,7 +6,7 @@ import type { JournalLine } from "~/utils/journal";
 import type { DayNet, DayNode } from "../../utils/boardDay";
 import type { DayPoint } from "../../utils/boardDayPlace";
 
-const props = withDefaults(defineProps<{ net: DayNet; i: number; day: string; director: DirectorSpeaker | null; selected?: string | null; reduced?: boolean; speed?: number; latest?: string }>(), { selected: null, reduced: undefined, speed: 1, latest: "" });
+const props = withDefaults(defineProps<{ net: DayNet; i: number; day: string; director: DirectorSpeaker | null; selected?: string | null; reduced?: boolean; speed?: number; quick?: boolean; latest?: string }>(), { selected: null, reduced: undefined, speed: 1, quick: false, latest: "" });
 const emit = defineEmits<{ select: [id: string | null]; day: [day: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -76,10 +76,12 @@ const sky = ref<{ paint: (now: number) => boolean } | null>(null);
 const spot = (id: string) => (id === "*" ? place.value?.pos["*"] : poses.get(id));
 const hold = (id: string) => (el: unknown) => { if (el) { drawn.set(id, el as Element); paint(id); } else drawn.delete(id); };
 
+const QUICK = 4;   // times faster after a jump by the hand: in its place within .2 s
 /** One frame of the glide: each towards its place, the radius and the name of a group after it; says whether something still moves. */
-const { kick, calm } = useFrames((now, dt) => {
+const { kick, calm } = useFrames((now, frame) => {
   if (!place.value) return false;
   let busy = false;
+  const dt = frame * (props.quick ? QUICK : 1);
   const ease = (from: number, to: number, tau: number, near: number) => (Math.abs(to - from) > near ? ((busy = true), from + (to - from) * (1 - Math.exp(-dt / tau))) : to);
   for (const { id, to, R, group, at } of targets()) {
     const p = poses.get(id);

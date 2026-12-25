@@ -8,7 +8,7 @@
 .day-facts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; min-height: 1.25rem; margin: 0; color: var(--sk-ink2); font-size: .82rem; }
 .day-facts__one { display: inline-flex; align-items: center; gap: .3rem; }
 .day-facts__one b { color: var(--sk-ink); font-weight: 600; }
-@media (width < 560px) { .day-facts { min-height: 2.75rem; align-content: start; } }   /* two lines there: the day is read after the page is drawn */
+@media (width < 560px) { .day-facts { min-height: 2.75rem; align-content: start; } .day-facts:empty { flex-basis: 100%; } }   /* two lines there, under the day: it is read after the page is drawn */
 
 .day-net { position: relative; height: 640px; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .day-net__empty { padding: 3.5rem 1.25rem; text-align: center; color: var(--sk-ink2); }
@@ -111,6 +111,7 @@ span.day-side__face { background: var(--sk-day-hue); color: var(--sk-docked); }
   .day-grid { grid-template: "net" "player" "side" / minmax(0, 1fr); }
   .day-side { height: auto; max-height: 340px; }
   .day-side:empty { height: 340px; }   /* its place, kept while the day is read */
+  .day-player:empty { height: 150px; }
 }
 @container (max-width: 560px) {
   .day-grid { gap: 8px; }
