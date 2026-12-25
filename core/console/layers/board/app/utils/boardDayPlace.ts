@@ -12,7 +12,7 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const STEP = { c: 17.5, f: 18, r: 27 };
 
 /** The groups around the centre: boards and tools alternate, each in its slot, so that a birth slips in without swapping the others. */
-function around(net: DayNet): string[] {
+export function dayGroups(net: DayNet): string[] {
   const [b0, b1, b2, b3, ...rest] = net.groups.filter((g) => g.type === "b").map((g) => g.id);
   return [b0, "r", b2, "f", b1, "m", b3, "s", ...rest].filter((id): id is string => !!id);
 }
@@ -39,7 +39,7 @@ function layout(net: DayNet, here: DayNode[], born: ReadonlySet<string>, { width
   const ax = Math.max(narrow ? 40 : 66, need), ay = Math.max(narrow ? 44 : 58, need * (narrow ? 1 : 1.1));
   const pad = narrow ? 13 : 27, top = narrow ? 20 : 24, gap = narrow ? 11 : 12, turn0 = narrow ? -Math.PI / 2 : 0;
   const rim = Array.from({ length: 24 }, (_, q) => [(ax + pad) * Math.cos((q * Math.PI) / 12), (ay + pad) * Math.sin((q * Math.PI) / 12)] as const);
-  const ids = around(net).filter((id) => born.has(id));
+  const ids = dayGroups(net).filter((id) => born.has(id));
   const type = (id: string): keyof typeof STEP => (id.startsWith("b:") ? "c" : (id as "f" | "r"));
   const step = (id: string, k: number) => STEP[type(id)] * (narrow && id === "r" ? 1.5 : 1) * base * k;
   const open = 0.62 + 0.38 * Math.min(1, here.length / 60);   // the network breathes in the morning and fills later
@@ -136,15 +136,20 @@ export function dotScale(type: DayNode["type"], n: number, { k, narrow }: Pick<D
 type Box4 = [number, number, number, number];
 
 /** The names that find a free place, as offsets from their node or group, the most useful first: groups, repositories, agents, cards.
- *  Four places are tried (below, above, right, left); none on a dot or on another name. `measure` gives the width of a text. */
-export function labelsAt(net: DayNet, place: DayPlace, frame: { count: Record<string, number>; lit: ReadonlySet<string> }, { width: W, height: H }: DayBox, measure: (text: string, px: number) => number): Record<string, DayPoint> {
+ *  Four places are tried (below, above, right, left); none on a dot or on another name. `measure` gives the width of a text.
+ *  `on` (the node looked at) and `act` (the Director's pill, `w` wide) come first and are always written; then `near` alone is named, if few. */
+export function labelsAt(net: DayNet, place: DayPlace, frame: { count: Record<string, number>; lit: ReadonlySet<string> }, { width: W, height: H }: DayBox, measure: (text: string, px: number) => number, at: { on?: string | null; near?: ReadonlySet<string>; act?: { id: string; w: number } | null } = {}): Record<string, DayPoint> {
   const { pos, narrow } = place, { lit, count } = frame;
   const nodes = net.nodes.filter((n) => pos[n.id]);
-  const radius = (n: DayNode) => (n.type === "a" ? faceRadius(narrow) * (lit.has(n.id) ? 1.12 : 1) : 5 * dotScale(n.type, count[n.id] ?? 1, place) + 0.5);
+  const { on: looked, near, act } = at;
+  const radius = (n: DayNode) => (n.type === "a" ? faceRadius(narrow) * (act?.id === n.id ? 1.75 : lit.has(n.id) ? 1.12 : 1) : 5 * dotScale(n.type, count[n.id] ?? 1, place) + 0.5);
   const disks = [{ id: "*", type: "a", r: coreRadius(narrow), ...pos["*"]! }, ...nodes.map((n) => ({ id: n.id, type: n.type as string, r: radius(n), ...pos[n.id]! }))];
   const busy = nodes.filter((n) => n.type === "c" && lit.has(n.id)).length;
   const priority = (n: DayNode) => {
     const on = lit.has(n.id);
+    if (n.id === looked) return 0;
+    if (n.id === act?.id) return 1;
+    if (looked) return near?.has(n.id) && near.size < 16 ? 3 : null;
     if (n.type === "a") return on ? 3 : narrow ? null : 5;
     if (n.type === "r") return 4;
     if (n.type === "c") return on && (!narrow || busy <= 8) ? 3.5 : narrow ? null : 7;
@@ -154,7 +159,8 @@ export function labelsAt(net: DayNet, place: DayPlace, frame: { count: Record<st
     ...net.groups.filter((g) => place.groups[g.id]).map((g) => ({ id: g.id, p: 2, rank: 0, h: 13, w: measure(g.name, 12.5) + 5 + measure(String(place.groups[g.id]!.n), 12.5), r: place.groups[g.id]!.R, group: true })),
     ...nodes.flatMap((n) => {
       const p = priority(n), px = n.type === "a" ? (narrow ? 11 : 11.5) : 11;
-      return p === null ? [] : [{ id: n.id, p, rank: n.rank, h: px, w: measure(dayName(n), px), r: radius(n), group: false }];
+      const say = n.id === act?.id;
+      return p === null ? [] : [{ id: n.id, p, rank: n.rank, h: say ? 18 : px, w: say ? act!.w : measure(dayName(n), px), r: radius(n), group: false }];
     }),
   ].sort((a, b) => a.p - b.p || a.rank - b.rank);
   const taken: Box4[] = [], names: Record<string, DayPoint> = {};
@@ -168,6 +174,7 @@ export function labelsAt(net: DayNet, place: DayPlace, frame: { count: Record<st
     } else {
       const y = q.r + 3 + q.h / 2, z = q.r + 4 + q.w / 2;
       tries = q.p === 7 ? [[0, y]] : [[0, y], [0, -y], [z, 0], [-z, 0]];
+      if (q.id === act?.id) for (const m of [1, 1.25]) for (const a of [0.5, -0.5, 0.8, -0.8]) tries.push([z * Math.abs(a) * m, y * a * 1.25 * m], [-z * Math.abs(a) * m, y * a * 1.25 * m]);
     }
     let best: { bad: number; x: number; y: number; box: Box4 } | undefined;
     for (const [dx, dy] of tries) {
@@ -182,7 +189,7 @@ export function labelsAt(net: DayNet, place: DayPlace, frame: { count: Record<st
       if (!best || bad < best.bad) best = { bad, x: X - c.x, y: Y - c.y, box };
       if (!bad) break;
     }
-    if (!(q.group ? best!.bad < 20 : best!.bad === 0)) continue;
+    if (!(q.p <= 1 || (q.group ? best!.bad < 20 : best!.bad === 0))) continue;
     taken.push(best!.box);
     names[q.id] = { x: best!.x, y: best!.y };
   }

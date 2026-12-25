@@ -8,6 +8,9 @@
       "artifacts": "Artifacts",
       "repositories": "Repositories",
       "empty": "No journal line on {day}.",
+      "act": { "judges": "decides", "answers": "answers", "says": "writes", "opens": "opens a card", "moves": "moves", "asks": "asks", "edits": "edits", "acts": "acts" },
+      "kind": { "a": "Agent", "c": "Card", "f": "Artifact", "r": "Repository" },
+      "side": { "label": "Lines of the moment", "rows": "Lines", "close": "Show everything", "openCard": "Open the card", "openAgent": "Open their page", "nothing": "Nothing yet at this time." },
       "facts": {
         "lines": "lines | line | lines",
         "cards": "cards | card | cards",

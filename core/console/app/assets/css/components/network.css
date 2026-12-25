@@ -35,3 +35,52 @@
 .day-net__core[data-lit] .day-net__disc { stroke: var(--sk-accent); stroke-width: 3; }
 .day-net__moon { fill: var(--sk-tint-orange); }
 .day-net__moon .day-net__rule { fill: var(--sk-ink); }
+
+/* The exchanges: the canvas lies under the nodes. Beside it, the panel; narrow, one under the other. */
+.day-view { container-type: inline-size; }
+.day-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 12px; }
+.day-net__sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.day-net__world { position: relative; touch-action: pan-y; }
+.day-net__node { cursor: pointer; outline: none; }
+.day-net__node > * { transition: opacity .2s; }
+.day-net__world[data-iso] .day-net__node:not([data-near]) { opacity: .14; }
+.day-net__node[data-on] :is(.day-net__dot, .day-net__ring) { stroke: var(--sk-ink); stroke-width: 3; }
+.day-net__node:focus-visible :is(.day-net__dot, .day-net__ring) { stroke: var(--sk-accent); stroke-width: 4; }
+.day-net__node .day-net__head { transition: transform .32s cubic-bezier(.16, 1, .3, 1); }
+.day-net__node[data-act] .day-net__head { transform: scale(1.42); }
+.day-net__ring2 { fill: none; stroke: none; }
+.day-net__node[data-act] .day-net__ring2 { stroke: var(--sk-human); stroke-width: 1.5; }
+.day-net__say { pointer-events: none; }
+.day-net__say rect { fill: var(--sk-human); }
+.day-net__say text { fill: var(--sk-human-on); text-anchor: middle; font-size: 11.5px; font-weight: 600; }
+.day-net__tip { position: absolute; z-index: 2; max-width: 240px; padding: 7px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: 0 14px 36px -18px var(--sk-shadow); font-size: .78rem; line-height: 1.35; pointer-events: none; }
+.day-net__tip b { display: block; }
+.day-net__tip span { color: var(--sk-ink2); }
+
+.day-side { display: flex; flex-direction: column; height: 640px; min-width: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.day-side__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .6rem; align-items: start; padding: .7rem .85rem; border-bottom: 1px solid var(--sk-line); }
+.day-side__time { display: flex; align-items: baseline; gap: .6rem; color: var(--sk-ink2); font-size: .8rem; }
+.day-side__time b { color: var(--sk-ink); font-size: 1.35rem; font-weight: 600; }
+.day-side__pick { display: flex; gap: .6rem; min-width: 0; }
+.day-side__pick h2 { margin: 0; font-size: .9rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.day-side__pick p { margin: 2px 0 0; color: var(--sk-ink2); font-size: .78rem; }
+.day-side__face { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--sk-sunk); font-size: .75rem; font-weight: 700; }
+.day-side__who { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: .25rem; }
+.day-side__chip { min-height: 24px; padding: 0 .5rem; border: 1px solid var(--sk-line2); border-radius: 99px; background: none; font-size: .75rem; cursor: pointer; }
+.day-side__close { width: 32px; height: 32px; border: 0; background: none; cursor: pointer; }
+.day-side__open { grid-column: 1 / -1; display: flex; justify-content: center; padding: .4rem; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); font-weight: 600; }
+.day-side__rows { flex: 1; margin: 0; padding: 0 .85rem .75rem; overflow-y: auto; list-style: none; }
+.day-side__row { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--sk-line); font-size: .8rem; overflow-wrap: anywhere; }
+.day-side__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); }
+.day-side__row[data-director] .day-side__icon { background: var(--sk-human-bg); color: var(--sk-human); }
+.day-side__row small { margin-right: .35rem; color: var(--sk-ink2); }
+.day-side__card { padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+@container (max-width: 860px) {
+  .day-grid { grid-template-columns: minmax(0, 1fr); }
+  .day-side { height: auto; max-height: 340px; }
+}
+@container (max-width: 560px) {
+  .day-net { height: clamp(410px, calc(100svh - 368px), 540px); }
+}
+@media (prefers-reduced-motion: reduce) { .day-net__node .day-net__head, .day-net__node > * { transition: none; } }

@@ -8,6 +8,9 @@
       "artifacts": "Artefacts",
       "repositories": "Dépôts",
       "empty": "Aucune ligne au journal le {day}.",
+      "act": { "judges": "décide", "answers": "répond", "says": "écrit", "opens": "ouvre une carte", "moves": "déplace", "asks": "demande", "edits": "modifie", "acts": "agit" },
+      "kind": { "a": "Agent", "c": "Carte", "f": "Artefact", "r": "Dépôt" },
+      "side": { "label": "Lignes du moment", "rows": "Lignes", "close": "Tout montrer", "openCard": "Ouvrir la carte", "openAgent": "Ouvrir sa page", "nothing": "Rien encore à cette heure." },
       "facts": {
         "lines": "ligne | ligne | lignes",
         "cards": "carte | carte | cartes",

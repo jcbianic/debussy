@@ -76,7 +76,7 @@ test("the Director wears the reader's image on their own lines and on the anonym
   assert.equal(node(s, "a:director:alice").querySelector("image"), null);
   assert.equal(node(s, "a:director:alice").querySelector("[data-test=day-initial]")!.textContent, "A");
   assert.equal(node(s, "a:director").hasAttribute("data-director"), true);
-  assert.match(node(s, "a:director").querySelector("[data-test=day-label]")!.textContent!, /Directeur/);
+  assert.match(node(s, "a:director").getAttribute("aria-label")!, /^Directeur écrit/);
 });
 
 test("a day without a line says so with its date, and draws no network", async (t) => {
@@ -84,4 +84,56 @@ test("a day without a line says so with its date, and draws no network", async (
   const s = await stage({ net: dayNetwork(DAY, [], BOARDS) });
   assert.match(s.find("[data-test=day-empty]")!.textContent!, /mardi 1 décembre/);
   assert.equal(s.find("svg"), null);
+});
+
+const event = (el: Element, name: string, more: Record<string, unknown> = {}) => el.dispatchEvent(Object.assign(new (name === "keydown" ? KeyboardEvent : MouseEvent)(name, { bubbles: true, ...more })));
+/** The stage, the choice held as the page holds it. */
+const chosen = async (props: Record<string, unknown> = {}) => {
+  const s = await stage({ net: net(2), i: 1, reduced: true, ...props });
+  const say = async () => { await s.set({ selected: s.emitted.select!.at(-1)![0] }); };
+  return { s, say };
+};
+const click = (s: Awaited<ReturnType<typeof stage>>, id: string) => { const [x, y] = place(node(s, id)); event(node(s, id), "click", { clientX: x + 3, clientY: y }); };
+
+test("a click near a node chooses it and isolates its links; a second one, or Escape, lets go", async () => {
+  const { s, say } = await chosen();
+  click(s, "c:2");
+  await say();
+  assert.equal(node(s, "c:2").getAttribute("aria-pressed"), "true");
+  assert.deepEqual(s.findAll("[data-near]").map((e) => e.getAttribute("data-node")).sort(), ["a:bo", "c:2"]);
+  assert.ok(s.find("svg")!.hasAttribute("data-iso"));
+  click(s, "c:2");
+  await say();
+  assert.equal(s.find("svg")!.hasAttribute("data-iso"), false);
+  click(s, "a:bo");
+  await say();
+  event(node(s, "a:bo"), "keydown", { key: "Escape" });
+  await say();
+  assert.equal(s.findAll("[data-near]").length, 0);
+});
+
+test("one tab stop: the arrows walk a group and go from one group to the next, Enter chooses", async () => {
+  const { s, say } = await chosen();
+  const stop = () => s.findAll("[data-node][tabindex='0']").map((e) => e.getAttribute("data-node"));
+  assert.equal(stop().length, 1);
+  const press = async (key: string) => { event(node(s, stop()[0]!), "keydown", { key }); await s.set({}); };
+  const first = stop()[0];
+  await press("ArrowRight");
+  assert.notEqual(stop()[0], first);
+  assert.equal(stop()[0]!.startsWith("a:"), true);
+  await press("ArrowDown");
+  assert.equal(stop()[0]!.startsWith("c:"), true);
+  await press("Enter");
+  await say();
+  assert.equal(node(s, stop()[0]!).getAttribute("aria-pressed"), "true");
+});
+
+test("the Director who acts is enlarged and says what they do, over every agent, under reduced motion too", async () => {
+  const lines = [line(1, { actor: "director", actor_name: "director", player: "", player_name: "", role: "judges" }), line(2, { actor: "s2", player: "bo", player_name: "Bo" })];
+  const s = await stage({ net: dayNetwork(DAY, lines, BOARDS), reduced: true });
+  assert.equal(node(s, "a:director").hasAttribute("data-act"), true);
+  const say = s.find("[data-test=day-say]")!;
+  assert.equal(say.textContent, "décide");
+  assert.ok(s.findAll("[data-type=a]").every((a) => a.compareDocumentPosition(say) & Node.DOCUMENT_POSITION_FOLLOWING));
+  assert.equal(frames.length, 0);
 });
