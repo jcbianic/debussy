@@ -23,6 +23,8 @@
                             and state_pause(key) read them
   hide(key, hidden, caller)   the board hidden from, or shown again in, the sidebar of the named Director who asks (card 287): theirs alone, kept
                             by the ledger under their login; refused to the anonymous one. `list(caller=)` says `hidden` for the reader
+  versions(key)             the last 50 versions of its file as the instance's repository keeps them, each with who signed it and the lines
+                            it changed, or why there is none (card 677); reads the history, never the definition
   test_steps(board)                the steps `debussy test` runs for the board's cards (`[[test]]`, ADR 0052), none when it declares none
   set_queue_share(key, req, caller)  how many of its jobs the queue lets run at once, the Director's (0: none); queue_share(key) reads it
   set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
@@ -97,7 +99,7 @@ from debussy.agent import (
     Relief,
     Told,
 )
-from debussy.board import definition, grammar, poste, prompts
+from debussy.board import definition, grammar, poste, prompts, versions
 from debussy.board import model as d
 from debussy.board import preview as screens
 from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
@@ -118,6 +120,7 @@ from debussy.board.views import (
     BoardListing,
     BoardOffer,
     BoardPreview,
+    BoardVersions,
     BoardView,
     CapacityView,
     CardTypeText,
@@ -178,6 +181,7 @@ from debussy.kernel.clock import now, shifted
 from debussy.kernel.draft import Draft, Gestures, InPlace
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group, RoutinesLive
+from debussy.kernel.signature import Revision, signers
 from debussy.kernel.sqlite import Ledger, Settled
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import SHORT, Declared, Offer, Upstream
@@ -253,6 +257,7 @@ class Boards:
         ids: Ids | None = None,
         upstream: Upstream | None = None,
         draft: Draft | None = None,
+        history: Callable[[Path, str, int], builtins.list[Revision] | None] = lambda repo, path, limit: None,
     ):
         """`draft`: where the verbs that write a board's file write it, and say what they did (card 331): the instance's draft, else the folder itself (`InPlace`);
         the pass reads and the Director's editor shows another thing, see `_drafted`. `files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
@@ -268,8 +273,10 @@ class Boards:
         (`held`: how many a board has, archived ones too, `purge`: how they go with it when it is deleted, `served`: what each agent serves,
         `entered`: how many entered a state since an instant, what a stage steward's relief by the count reads): wired with no cards, it has
         none (0, nothing, none served, none entered); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0093; default: none).
+        `history`: the commits of one file of a repository (`git.history`, handed by the composition root: Board names no Git).
         A file at the form of an emitted id is adopted when it is read (`Ids.admits`, ADR 0076 amended by card 322)."""
         self._cards_of, self._paused, self._quota = cards, paused, quota
+        self._history = history
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._folders = (
@@ -1954,6 +1961,28 @@ class Boards:
         x = _read(self._need_read(board))  # one read of the board's row: the page of a card counts its queries
         declared = {a.id for t in x.cards.types for a in t.artifacts}
         return [t for t, _ in ranked(x.artifacts_first, first, declared)]
+
+    def versions(self, key: str) -> BoardVersions:
+        """The last versions of the board's file, newest first (card 677), read with the lock released: what the instance's repository
+        committed, so a gesture still waiting in the draft is not one yet. REFUSED `HISTORY` when git cannot say."""
+        files = self._folder()
+        with self._lock:
+            b = self._need(key)
+            boards = {x.id: x.name for x in self._store.listed()}
+        path = f"{FOLDER}/{b.id}{SUFFIX}"
+        revisions = self._history(files.folder.parent, path, versions.LAST)
+        if not revisions:
+            return BoardVersions(absent="no_repository" if revisions is None else "never_committed")
+        signed = [signers(r.message, path) for r in revisions]
+        everyone = {c for who in signed for c in who}
+        players = self._agents.players(c.ref for c in everyone if c.kind == "session")
+        names = self._agents.names(party_key(c) for c in everyone)
+        return BoardVersions(
+            versions=[
+                versions.version(r, [versions.author(c, players, names) for c in who], boards)
+                for r, who in zip(revisions, signed, strict=True)
+            ]
+        )
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:
         """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger

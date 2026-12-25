@@ -11,6 +11,9 @@ tree a folder is in (a look at the folders, no process).
     refresh(folder, prune, remote)   that copy's `origin` (`remote=None`: the remote its branch follows) fetched, deleted branches pruned, in 30 s
                            at most, under the repository's lock; whether it worked, never raises (cards 226, 343)
     update(folder)         that copy put at its remote's HEAD, detached, whatever happened to the branch (a force-push, a rename)
+    history(repo, path, limit)   the last `limit` commits of one file (`kernel.signature.Revision`), newest first, each with its diff of
+                           that file alone, one `git log` in 10 s at most; None when `repo` is in no repository, empty when nothing
+                           committed it; REFUSED `HISTORY` with why when git cannot say (card 677)
     root(folder)           the root of the tree `folder` is in, or None when it is in none
     kept(at)               where git keeps the worktree whose root is `at`: the folder of its own and its repository's, by a look at the files
     kept_for(folder)       the same for any folder of a repository, or a bare one: git is asked when `folder` has no `.git`
@@ -36,9 +39,11 @@ from contextlib import suppress
 from pathlib import Path
 
 from debussy.git._process import content, git, held
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.signature import Revision
 
 FILE_TIMEOUT = 30.0
+HISTORY_TIMEOUT = 10.0  # a page waits for it
 CLONE_TIMEOUT = 120.0  # a whole copy of a repository, not a question: longer than the launcher's default
 
 
@@ -53,6 +58,45 @@ def head(repo: Path, ref: str = "HEAD") -> str | None:
     """The short id of the commit `ref` is at in `repo`; None when git cannot say (no repository, no such ref). Raises nothing."""
     r = git("rev-parse", "--short", ref, folder=repo)
     return (r.out.strip() or None) if r.ok else None
+
+
+def history(repo: Path, path: str, limit: int) -> list[Revision] | None:
+    if root(repo) is None:
+        return None
+    # `--no-follow`: a machine set on `log.follow` would give a copied board the history of the one it was copied from. No
+    # `--diff-merges`: it adds merge commits to the list. NUL is in no message and in no text diff: it is what cuts.
+    r = git(
+        "log",
+        f"-{limit}",
+        "--no-follow",
+        "--root",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-show-signature",
+        "-U3",
+        "-p",
+        "--format=%x00%h%x00%ct%x00%B%x00",
+        "HEAD",
+        "--",
+        path,
+        folder=repo,
+        timeout=HISTORY_TIMEOUT,
+    )
+    if not r.ok:
+        if git("rev-parse", "--verify", "--quiet", "HEAD", folder=repo).code == 1:  # a repository with no commit yet
+            return []
+        why = r.said if r.code > 0 and r.said else f"git ne répond pas (absent, ou plus de {HISTORY_TIMEOUT:.0f} s)"
+        raise refused("HISTORY", why)
+    parts = r.out.split("\0")[1:]
+    return [_revision(*parts[i : i + 4]) for i in range(0, len(parts), 4)]
+
+
+def _revision(commit: str, at: str, message: str, patch: str) -> Revision:
+    lines = patch.rstrip("\n").split("\n")
+    first = next((i for i, line in enumerate(lines) if line.startswith("@@")), len(lines))
+    created = any(line.startswith("new file mode") for line in lines[:first])
+    return Revision(commit, int(at), message.strip(), created, lines[first:])
 
 
 def clone(url: str, folder: Path, *, whole: bool = False) -> None:

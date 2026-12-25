@@ -6,7 +6,7 @@ D3 amended, card 331). Debussy's own gesture, not an agent's; its callers are `d
                                          there when nothing waits in it, left as it is when something does
     record(folder, paths, message)       one commit of `paths` alone (a path gone is a deletion); nothing when they did not change
     armed(root)                          whether `root` is a repository's root with a remote whose default branch is known
-    pending(folder, branch)              the subjects of the commits that wait, oldest first
+    pending(folder, branch)              the messages, whole, of the commits that wait, oldest first
     published(folder, path)              the short id of the last commit of `path` when nothing of it waits in the worktree; '' when something does
                                          (written, or recorded and not published yet); None when git cannot say or never knew the file
     dirty(folder)                        the files written and not yet recorded: a gesture is under way, and a publication would erase them
@@ -15,7 +15,7 @@ D3 amended, card 331). Debussy's own gesture, not an agent's; its callers are `d
     stamp(folder)                        where the worktree stands, by `stat` alone, no process: what moves the gateway's mark (ADR 0087)
     publish(folder, branch, title, body, gh)
                                          the branch pushed (it is Debussy's alone: `--force-with-lease`), its pull request opened or the open
-                                         one taken up, merged as a squash, the worktree put back on `origin/<default>`: `Published`. It
+                                         one taken up, merged as a squash whose commit says `body`, the worktree put back on `origin/<default>`: `Published`. It
                                          never rebases: a branch GitHub cannot merge is REFUSED `CONFLICT` and stays as it was"""
 
 from __future__ import annotations
@@ -63,8 +63,8 @@ def pending(folder: Path, branch: str) -> list[str]:
     if not folder.is_dir():
         return []
     base = _default(folder)
-    r = git("log", "--reverse", "--format=%s", f"{base}..HEAD", folder=folder)
-    return [line for line in r.out.splitlines() if line] if r.ok else []
+    r = git("log", "--reverse", "--format=%B%x00", f"{base}..HEAD", folder=folder)  # no message holds a NUL
+    return [m for said in r.out.split("\0") if (m := said.strip())] if r.ok else []
 
 
 def published(folder: Path, path: str) -> str | None:
@@ -139,7 +139,7 @@ def publish(root: Path, folder: Path, branch: str, title: str, body: str, gh: Gh
     base = _default(root).removeprefix("origin/")
     _must(folder, "push", "-q", "--force-with-lease", "origin", f"HEAD:refs/heads/{branch}", timeout=PUSH)
     url = open_pull(gh, folder, branch, base, title, body)
-    merge_pull(gh, folder, url)
+    merge_pull(gh, folder, url, body)
     git("push", "-q", "origin", "--delete", branch, folder=folder, timeout=PUSH)
     git("fetch", "-q", "--prune", "origin", folder=root, timeout=PUSH)
     if not git("reset", "-q", "--keep", f"origin/{base}", folder=folder).ok:  # not --hard: a verb may have written while this merged

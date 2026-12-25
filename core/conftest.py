@@ -36,6 +36,7 @@ from debussy.card import Cards, NewCard
 from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
 from debussy.git import clone as git_clone
+from debussy.git import history as git_history
 from debussy.git import pulled as pulled_at
 from debussy.git import tree as git_tree
 from debussy.host import Host, Reading
@@ -979,6 +980,7 @@ class World:
             stamp=outside(ledger, "the instance's files (stamp)", lambda: stat_stamp(folders=[self.folder, home / "agents"])),
             ids=self.registry,
             draft=self.draft,
+            history=outside(ledger, "the boards' history", git_history),
         )
         self.confining = confined  # the rule Card is handed for the threads that write on a card's lot and message alone
         self.media = state / "media" / "cards"

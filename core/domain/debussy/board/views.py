@@ -9,7 +9,7 @@ from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import AgentPreview, AssignmentView, Attachment, SessionView, Told
+from debussy.agent import AgentPersona, AgentPreview, AssignmentView, Attachment, SessionView, Told
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
@@ -1343,3 +1343,36 @@ class Stewards(View):
     board: str
     stewards: list[StewardState] = []
     at_work: list[str] = []
+
+
+class VersionAuthor(View):
+    """Who signed a version (card 677): `author`, the key a link and a voice follow, never shown; `author_name`, what a person reads ("":
+    this machine does not know them); for an agent, its persona and what it works for in the end (`place`, `place_name`)."""
+
+    author: str
+    author_name: str
+    persona: AgentPersona | None = None
+    place: str = ""
+    place_name: str = ""
+
+
+class BoardVersion(View):
+    """One commit of a board's file: its short id, when (UTC), its message without the signatures, whether it creates the file, the lines
+    it added and removed, its diff from the first `@@`, and who signed it (empty: not recorded)."""
+
+    commit: str
+    at: str
+    subject: str
+    body: str
+    created: bool
+    added: int
+    removed: int
+    lines: list[str]
+    authors: list[VersionAuthor]
+
+
+class BoardVersions(View):
+    """The last versions of a board's file, newest first, or why there is none (`absent`)."""
+
+    absent: Literal["", "no_repository", "never_committed"] = ""
+    versions: list[BoardVersion] = []

@@ -15,6 +15,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                              for (`BranchChanges`, never None: git that does not answer is `answered=False`)
     locate(files, path, side, line, end=None)  where a line (or a range of lines) of those files is: what a comment on the diff is made on
     head(repo, ref)                          the short id of a commit, or None when git cannot say
+    history(repo, path, limit)                the last commits of one file, each with its diff; None with no repository (card 677)
     standing(root); forward(root)            the instance's root before it is aligned (its branch, what it lacks and has, the files modified and
                                               untracked), and its fast-forward alone to the remote's default branch (card 331, ADR 0064 D5)
     tags(url)                                Debussy's own versions: the tags its repository publishes
@@ -81,6 +82,7 @@ from debussy.git.repository import (
     fetch,
     file_at_tag,
     head,
+    history,
     refresh,
     revision,
     root,
@@ -126,6 +128,7 @@ __all__ = [
     "file_at_tag",
     "forward",
     "head",
+    "history",
     "is_pull",
     "is_repository",
     "locate",

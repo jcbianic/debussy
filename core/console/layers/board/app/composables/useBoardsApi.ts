@@ -10,6 +10,7 @@ import type { BoardStats } from "../utils/boardStats";
 import type { BoardDelivered, BoardReleases } from "../utils/boardDelivered";
 import { BOARD_ROUTINE_CARDS, type BoardRoutine } from "../utils/boardRoutines";
 import type { BoardAwaiting } from "../utils/boardWaiting";
+import type { BoardVersionsView } from "../utils/boardVersions";
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
 export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -18,6 +19,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   offers: () => gateway<BoardOffer[]>("/api/library/boards"),
   detail: (id: string) => gateway<BoardDetail>(at(id)),
   file: (id: string) => gateway<BoardFile>(`${at(id)}/file`),
+  /** The last versions of the board's file, read by git (card 677): when the mode is shown, never polled. */
+  versions: (id: string) => gateway<BoardVersionsView>(`${at(id)}/versions`),
   removal: (id: string) => gateway<BoardRemoval>(`${at(id)}/removal`),
   /** The board put out of the calling Director's sidebar (the others' stay): it runs as before, nothing answers (204). A Director with a login only. */
   hide: (id: string) => gateway<unknown>(`${at(id)}/hidden`, { method: "PUT" }),

@@ -3,7 +3,7 @@ import type { BoardRecruit } from "./boardTeam";
 import type { BoardRoutine } from "./boardRoutines";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
-export type BoardMode = "view" | "file";
+export type BoardMode = "view" | "file" | "versions";
 
 export type BoardHealthTone = "ok" | "warn" | "bad";
 

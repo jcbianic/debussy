@@ -14,6 +14,9 @@ DELETE /boards/{id}                  the board deleted with its cards, file and 
                                      409 POSTE for a post's board
 GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
                                      folder: the console reads it when it shows it, not on every tick
+GET    /boards/{id}/versions         the last 50 versions of its file, newest first, each with its authors and changed lines, or why there
+                                     is none (`absent`: no_repository | never_committed); 409 HISTORY when git cannot say. The console
+                                     reads it when it shows it
 GET    /boards/{id}/workflow         its states, whence each is entered, what it takes, its card types, in words (`text`), from its active
                                      definition alone; 409 UNREADABLE
 GET    /boards/{id}/card-type?type=  one card type in words (the first when `type` is empty; 404 TYPE), likewise
@@ -94,6 +97,7 @@ from debussy.board import (
     BoardListing,
     BoardOffer,
     BoardPreview,
+    BoardVersions,
     BoardView,
     CapacityView,
     CardTypeText,
@@ -222,6 +226,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/file", response_model=FileView)
     def board_file(id: str) -> FileView:
         return bricks().boards.file(id)
+
+    @r.get("/{id}/versions", response_model=BoardVersions)
+    def board_versions(id: str) -> BoardVersions:
+        return bricks().boards.versions(id)
 
     @r.get("/{id}/workflow", response_model=WorkflowText)
     def board_workflow(id: str) -> WorkflowText:

@@ -26,6 +26,7 @@ another brick, an extension):
     boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0079): the agents that hold its posts, each once, its steward's holder first, then those its `recruits` lists: a read of the agents' files, of its own
     boards.talk("livraison", "ravel", "Où en est-on ?", DIRECTOR)   # the Director's conversation with a recruit, held at the board and read-only (card 42); boards.talks("livraison", "ravel") says them, and how it is held to read
     boards.conversations()                       # (`BoardConversation`) the conversations with the steward and the recruits of every working board, from the ledger alone: the Home's (card 205)
+    boards.versions("livraison")                 # (`BoardVersions`) the last versions of its file, who wrote each and its lines, or why there is none
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its steward, started on the first message; the journal keeps it
@@ -85,6 +86,7 @@ board, pure), store.py (its tables), files.py (the definitions' files),
 service.py (`Boards`), rules.py (`Rules`, what is its own on a definition read once), stewards.py (the stewards told what enters their state or stalls, and the view of what watches the board: `Boards` says them) with notices.py (what each is told, pure) and reliefs.py (what the view shows of them, pure), views.py (what crosses the interface).
 Refusals are `kernel.errors.DomainError`s.
 
+`versions.py`: the commits of a board's file made into its versions (card 677), pure: authors, message, lines.
 `poste.py`: the model of a post's board (ADR 0051), pure.
 `preview.py`: the screen of trust of a board a library offers (ADR 0093, D5), pure: what the grammar read of its file, what the
     instance answers for each agent its posts take, and the tree of what it depends on, put in one view.
@@ -155,6 +157,7 @@ from debussy.board.views import (
     BoardListing,
     BoardOffer,
     BoardPreview,
+    BoardVersions,
     BoardView,
     CapacityView,
     CardTypeText,
@@ -198,6 +201,7 @@ from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import FILE, Group, artifacts_first, routines_live
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
+from debussy.kernel.signature import Revision
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.stamp import stat_stamp
 from debussy.library import Upstream
@@ -236,6 +240,7 @@ def wire(
     settings: Settings,
     assignments: Assignments,
     *,
+    history: Callable[[Path, str, int], list[Revision] | None],
     cards: Callable[[], Cards] | None = None,
     quota: Callable[[str], bool] = lambda worst: True,
     upstream: Upstream | None = None,
@@ -244,7 +249,8 @@ def wire(
 ) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or
-    edited. On a ledger created now, the boards already in the folder, at the form of an emitted id, are adopted. `cards`: the Card brick, below (ADR 0065, D1), handed late (it is wired after Board), and `quota`: whether the account's quota is at worst a level (`Accounts.within`), what a board's routines, its deletion, its team and its stewards' relief ask of its cards (by their brick's names); Debussy's pause is the settings'. `stamp`: where the instance's files stand, so that `sync` reads them again once one was written."""
+    edited. On a ledger created now, the boards already in the folder, at the form of an emitted id, are adopted. `cards`: the Card brick, below (ADR 0065, D1), handed late (it is wired after Board), and `quota`: whether the account's quota is at worst a level (`Accounts.within`), what a board's routines, its deletion, its team and its stewards' relief ask of its cards (by their brick's names); Debussy's pause is the settings'. `stamp`: where the instance's files stand, so that `sync` reads them again once one was written. `history`: the commits of a
+    file of the instance's repository (`git.history`), what `versions` reads; with no instance, no file has any."""
     inst = settings.instance
     if inst is None:
         return Boards(
@@ -274,6 +280,7 @@ def wire(
         upstream=upstream,
         draft=draft,
         stamp=stamp,
+        history=history,
     )
 
 
@@ -322,6 +329,7 @@ __all__ = [
     "BoardListing",
     "BoardOffer",
     "BoardPreview",
+    "BoardVersions",
     "BoardView",
     "Boards",
     "CapacityView",

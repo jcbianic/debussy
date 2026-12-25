@@ -19,6 +19,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.agents()                                   # every agent declared (the instance's) or played, each completed, with its assignments
     assignments.agent("lead")         # one agent: its identity, its posts, its assignments each with the version it was born of, its versions
     assignments.face("lead")          # the image its persona names, in the instance's repository
+    assignments.players(sessions)                                   # who plays each of these sessions (`Player`) and what it works for in the end
     assignments.persona("assignment:3")   # who speaks in a session its owner names: the name and face of the persona that plays its agent today
                                   # today; None when no agent owns it
     assignments.agent_assignments("lead", "given", limit=50, offset=0)   # a page of its assignments (`own`), the delegations they gave (`given`) or those it received
@@ -178,6 +179,7 @@ from debussy.agent.views import (
     Leave,
     NewAgent,
     OwnerWork,
+    Player,
     PostWork,
     Reach,
     Relief,
@@ -299,6 +301,7 @@ __all__ = [
     "Leave",
     "NewAgent",
     "OwnerWork",
+    "Player",
     "PostWork",
     "Reach",
     "Relief",

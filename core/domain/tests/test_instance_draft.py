@@ -302,3 +302,54 @@ def test_a_conflict_resolved_aside_and_replayed_on_the_draft_keeps_every_gesture
     publish(r)
     assert (r.root / "note.toml").read_text() == "meanwhile = true\n"
     assert (r.root / "boards" / "x.toml").read_text() == BOARD.format(name="Deux") and r.head() == r.origin()
+
+
+def committed(repo, ref="main"):
+    """The whole message of the last commit of the remote's `ref`."""
+    return git(repo.remote, "log", "-1", "--format=%B", ref).strip()
+
+
+def gesture(repo, path, caller, said):
+    file = repo.drafting.root / path
+    file.write_text(file.read_text() + f"# {said}\n" if file.exists() else f"# {said}\n")
+    repo.drafting.record([path], said, caller)
+
+
+SESSION = Caller(kind="session", ref="s-1")
+
+
+@pytest.mark.proves("677:C4")
+def test_two_authors_on_two_boards_published_together_each_keep_their_own_file(drafted_repo):
+    r = drafted_repo
+    gesture(r, "boards/x.toml", DIRECTOR, "board edit x")
+    gesture(r, "boards/y.toml", SESSION, "board edit y")
+    publish(r)
+    assert committed(r) == (
+        "board edit x (+1)\n\n"
+        "* board edit x\n\nDebussy-By: director boards/x.toml\n\n"
+        "* board edit y\n\nDebussy-By: session:s-1 boards/y.toml"
+    )
+
+
+@pytest.mark.proves("677:C5")
+def test_two_authors_on_one_board_published_together_are_both_kept(drafted_repo):
+    r = drafted_repo
+    gesture(r, "boards/x.toml", DIRECTOR, "board edit x")
+    gesture(r, "boards/x.toml", SESSION, "board recruit x")
+    publish(r)
+    said = committed(r)
+    assert "Debussy-By: director boards/x.toml" in said and "Debussy-By: session:s-1 boards/x.toml" in said
+
+
+def test_one_gesture_published_keeps_its_signature_and_does_not_repeat_its_subject(drafted_repo):
+    r = drafted_repo
+    edit(r, "Deux")
+    publish(r)
+    assert committed(r) == "board edit x\n\nDebussy-By: director boards/x.toml"
+
+
+def test_what_waits_and_the_pull_requests_title_carry_no_signature(drafted_repo):
+    r = drafted_repo
+    gesture(r, "boards/x.toml", SESSION, "board edit x")
+    assert r.world.draft.waiting() == ["board edit x"]
+    assert publish(r).title == "board edit x"

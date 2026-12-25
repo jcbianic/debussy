@@ -385,6 +385,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         upstream=upstream,
         draft=draft,
         stamp=lambda: keeper.stamp(),
+        history=git.history,
     )  # a board deleted loses its cards, which are wired below
     accounts = account.wire(ledger, s, sessions, server=lambda name: assignments.server(name))
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
