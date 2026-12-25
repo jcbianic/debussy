@@ -4,7 +4,8 @@ import type { DayFigure } from "../../utils/usageFigures.ts";
 import { usageHours, usageScale } from "../../utils/usageFigures.ts";
 const props = defineProps<{ days: readonly DayFigure[]; since: string | null; from: string; to: string; label: string }>();
 const { t, locale } = useI18n();
-const long = (iso: string) => new Intl.DateTimeFormat(locale.value, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${iso}T00:00:00Z`));
+const date = computed(() => new Intl.DateTimeFormat(locale.value, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }));   // one for all the days: it costs more to make than to use
+const long = (iso: string) => date.value.format(new Date(`${iso}T00:00:00Z`));
 const shares = computed(() => usageScale(props.days.map((d) => d.active_ms)));
 const greatest = computed(() => shares.value.indexOf(1));
 const columns = computed(() => props.days.map((d, n) => {

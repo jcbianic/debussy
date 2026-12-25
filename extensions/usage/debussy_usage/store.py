@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from debussy_usage.digest import Tally, tally
 
 CAP = 20_000  # events a day keeps; beyond it they are dropped and one `capped` line says so
 CAPPED = json.dumps({"type": "capped"})
@@ -30,6 +32,7 @@ class Store:
         self.lock = threading.Lock()
         self.counts: dict[date, int] = {}
         self.capped: set[date] = set()
+        self.tallied: dict[date, tuple[tuple[int, int], Tally]] = {}  # with the file's time and size when it was read
 
     def add(self, events: Iterable[dict[str, Any]]) -> None:
         """Append the events to today's file, up to the cap of the day: the rest is dropped and a single `capped` line is written."""
@@ -62,7 +65,7 @@ class Store:
     def _days(self) -> list[tuple[date, Path]]:
         """The day files of the folder, oldest first; whatever else lies there is not ours and is never touched."""
         found = []
-        for f in self.folder.glob("*.jsonl") if self.folder.exists() else []:
+        for f in self.folder.glob("????-??-??.jsonl") if self.folder.exists() else []:
             try:
                 found.append((date.fromisoformat(f.stem), f))
             except ValueError:
@@ -83,6 +86,7 @@ class Store:
                     f.unlink(missing_ok=True)
                     self.counts.pop(day, None)
                     self.capped.discard(day)
+                    self.tallied.pop(day, None)
 
     def clear(self) -> None:
         """Delete every day file and forget the counts, so that today's cap starts again."""
@@ -91,18 +95,23 @@ class Store:
                 f.unlink(missing_ok=True)
             self.counts.clear()
             self.capped.clear()
+            self.tallied.clear()
 
-    def read(self, files: int) -> list[tuple[date, list[dict[str, Any]]]]:
-        """The lines of the last `files` day files, oldest first; a line that does not read is skipped."""
+    def tallies(self, files: int) -> list[tuple[date, Tally]]:
+        """What the lines of each of the last `files` day files add up to, oldest first: a file that has not moved is not read again."""
         with self.lock:
             last = self._days()[-files:] if files > 0 else []
-            out = []
             for day, f in last:
-                lines = []
-                for text in f.read_text(encoding="utf-8").splitlines():
-                    try:
-                        lines.append(json.loads(text))
-                    except ValueError:
-                        continue
-                out.append((day, lines))
-            return out
+                now = f.stat()
+                mark = (now.st_mtime_ns, now.st_size)
+                if day not in self.tallied or self.tallied[day][0] != mark:
+                    self.tallied[day] = (mark, tally(self._lines(f)))
+            return [(day, self.tallied[day][1]) for day, _ in last]
+
+    def _lines(self, f: Path) -> Iterator[dict[str, Any]]:
+        """The events of a day's file; a line that does not read is skipped."""
+        for text in f.read_text(encoding="utf-8").splitlines():
+            try:
+                yield json.loads(text)
+            except ValueError:
+                continue

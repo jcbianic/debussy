@@ -74,7 +74,7 @@ class Usage:
         """The last `days` day files said in Markdown, with the board « Analyser » would write to; files past retention go first."""
         self._check(days)
         self.store.purge()
-        d = digest(self.store.read(days), self.catalogue, days, self.store.today())
+        d = digest(self.store.tallies(days), self.catalogue, days, self.store.today())
         name, why = self._board()
         return UsageDigest(
             days=days,
