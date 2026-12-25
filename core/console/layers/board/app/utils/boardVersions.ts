@@ -13,6 +13,7 @@ export type BoardAuthorView = Schemas["VersionAuthor"];
 export interface BoardAuthorShown { name: string; persona?: Persona; unknown?: true; card?: { n: string; title: string; to?: string } }
 
 export function boardVersionAuthor(a: BoardAuthorView, owners: Owners, tongue: Tongue): BoardAuthorShown {
+  const { t } = tongue;
   if (a.persona) {
     const [kind, n = ""] = a.place.split(":");
     const { to } = ownerShown(owners, a.place, a.place_name, tongue);
@@ -21,5 +22,5 @@ export function boardVersionAuthor(a: BoardAuthorView, owners: Owners, tongue: T
   if (isDirectorKey(a.author)) return { name: requesterShown(a.author, a.author_name, tongue) };
   if (a.author === "engine" || a.author.startsWith("engine:")) return { name: engineVoice(tongue).name };
   // a name that is its own key says nothing to a person
-  return a.author_name && a.author_name !== a.author ? { name: a.author_name } : { name: tongue.t("board.versions.unknown"), unknown: true };
+  return a.author_name && a.author_name !== a.author ? { name: a.author_name } : { name: t("board.versions.unknown"), unknown: true };
 }
