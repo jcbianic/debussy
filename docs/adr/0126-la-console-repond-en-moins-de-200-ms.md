@@ -1,7 +1,7 @@
 # ADR 0126 — La console répond en moins de 200 ms
 
 **Statut** : proposé (2026-12-24), à la demande du Directeur : « que tout soit quasi-instantané, en dessous des 200 ms, avec tous les
-leviers ». Amende les ADR 0014, 0087, 0095 et 0104 (voir *Ce que cela amende*).
+leviers ». Amende les ADR 0014, 0020, 0087, 0095 et 0104 (voir *Ce que cela amende*).
 
 ## Le problème
 

@@ -184,7 +184,7 @@ says why for each entry, and only shrinks.
   `test_a_brick_above_session_never_reads_the_consoles_page_of_sessions`, and the lock guard of `core/conftest.py`.
 - **An answer is given again only while all it says stands** (ADR 0126). The gateway keeps the answer of every polled read (`KEPT`,
   `gateway/…/kept.py`) at the ledger's mark, but of those that read outside it (`TOUCHING`) or say what no mark does (`ANEW`). So a kept
-  route looks at nothing the mark does not (`LOOKED_AT` excepted), and takes its path, its query and its caller, never the request.
+  route looks at nothing the mark does not, and takes its path, its query and its caller, never the request.
   A page the server draws is given the last answer though the mark moved, and of what no mark tells (`AGO`: the machine, the update) that of
   a moment ago, and reads it again once it lives: never one of before a
   Director's act, nor of a route its page reads `fresh` (`FRESH`). So what a page fixes for the visit (what it pins, what it marks read)

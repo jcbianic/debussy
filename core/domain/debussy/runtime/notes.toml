@@ -150,3 +150,12 @@ text = '''
 
 Geste : dans les consignes, les skills et les scripts de l'instance, cherche `board list --json`. Là où on y lit un champ qui n'y est plus, lis le board entier : `debussy board show --id <id> --json`, sous la clé `board`. Vérifie en rejouant la commande.
 '''
+
+[[note]]
+version = "0.3.0-nightly.10"
+title = "Dans une extension, `<UButton>` et `<NuxtLink>` sont ceux de la console (ADR 0126)"
+text = '''
+La console dessine elle-même ses boutons et ses liens, et ces deux noms désignent les siens dans toutes ses couches, celles des extensions comprises. Ils ne prennent que ce qu'elle en demande. Un `<UButton>` dessine son `label` ou ce qu'on lui met dedans, et connaît `icon`, `trailing`, `trailing-icon`, `loading`, `disabled`, `color`, `variant`, `size`, `block`, `square`, `type`, `to`, `href`, `target`, `rel` et `class` : `leading-icon`, `avatar`, `ui`, `loading-auto` et les autres slots ne sont plus dessinés, sans refus. Un `<NuxtLink>` ne connaît plus `active-class`, et son slot ne reçoit plus rien : `v-slot="{ isActive }"` casse la page.
+
+Geste, pour une instance qui a ses propres extensions : dans leur dossier `console/`, cherche `<UButton` et `<NuxtLink`. Remplace `leading-icon` par `icon` ; pour un autre de ces réglages, prends le bouton de Nuxt UI : `import UButton from "@nuxt/ui/components/Button.vue"`. Pour `active-class` ou `isActive`, prends `<RouterLink>`. Vérifie en ouvrant la page de l'extension.
+'''
